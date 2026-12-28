@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {LORE} from '../app/lore.ts';
-import {CREST,RANK,signature,cover} from '../app/seals.ts';
-import {STAGE_ORDER} from '../app/stage-profile.ts';
+import {CREST,RANK,signature,cover,soft} from '../app/seals.ts';
+import {STAGES,STAGE_ORDER} from '../app/stage-profile.ts';
 const read=(f:string)=>readFileSync(new URL('../app/'+f,import.meta.url),'utf8'),css=read('screens.css').replace(/\/\*[^]*?\*\//g,'').replace(/url\("[^"]*"\)/g,'none');
 /** Splits at the top level only: calc(a,b) stays whole. */
 const parts=(s:string)=>{const out=[''];let deep=0;for(const c of s){if(c==='(')deep++;if(c===')')deep--;if(c===','&&!deep)out.push('');else out[out.length-1]+=c;}return out;};
@@ -32,3 +32,17 @@ test('every note is signed with one or two characters and lies on one of three s
  for(const a of authors){const n=[...signature(a)].length;assert.ok(n===1||n===2,a);}
  assert.deepEqual([...new Set(authors.map(cover))].sort(),[0,1,2]);
 });
+test('a long name breaks between its words and stays the same name',()=>{
+ for(const s of STAGE_ORDER){const name=STAGES[s].name,cut=soft(name);assert.equal(cut.replace(/\u200b/g,''),name);for(const part of cut.split('\u200b'))assert.ok([...part].length<=8,part);}
+});
+test('the sheet stays small and leans on names that exist',()=>{
+ const whole=read('screens.css');assert.ok(Buffer.byteLength(whole)<=52*1024,Buffer.byteLength(whole)+' bytes');
+ // Names a component or the page writes onto the element itself.
+ const given=/^--(?:tex-\w+(?:-tall)?|p|i|n|r|ts|held|seen)$/,made=whole+read('hud.css');
+ for(const [,name] of css.matchAll(/var\((--[\w-]+)/g))assert.ok(given.test(name)||new RegExp(name+'\\s*:').test(made),name);
+ assert.equal((whole.match(/\{/g)??[]).length,(whole.match(/\}/g)??[]).length);
+});
+test('no dash of a foreign script stands in a sentence',()=>{
+ for(const f of ['front.tsx','veil.tsx','pause-book.tsx','pact-cards.tsx','result.tsx','archive.tsx','settings-panel.tsx','bindings-panel.tsx'])assert.doesNotMatch(read(f),/\u2014/,f);
+});
+test('four words in one row may leave the line of their name',()=>{assert.match(css,/\.row\[data-many\]\{[^}]*flex-wrap:wrap/);assert.match(read('settings-panel.tsx'),/data-many=\{options\.length>3/);});

@@ -36,7 +36,7 @@ export const MOTIF:Record<StageId,Motif>={
  // A low bridge over black water, a gate that stands in it, and behind it the stair of a hundred red ones to a hall with its lamp still burning.
  shrine:{from:4,bend:.30,drop:-.30,floor:.34,pig:'#8A2E1E',ground:'#33241F',glow:'#E0A24E',stairs:10,water:'#070D1A',mist:[[-.03,.150,.24,.040],[.27,.115,.32,.034],[-.04,.40,.17,.030]],
   far:d=>{const Y=d.vy*d.h,X=d.vx*d.w,S=d.depth,hx=d.x;
-   d.moon(X-.45*d.reach,Y-.39*S,.050*S);
+   d.moon(X-.45*d.reach,Y-.315*S,.046*S);
    // The hill of the stair, two ridges deep.
    for(const [o,a,c] of [[0,.30,'#141E34'],[.06,.225,'#101829']] as const)d.raw([...Array.from({length:25},(_,i):P=>{const x=i/24*d.w,u=(x-hx-o*S)/S;return [x,Y-a*S*Math.exp(-u*u*3.2)-.016*S*Math.sin(u*9+o*40)-.05*S];}),[d.w,Y],[0,Y]],c);
    wing(d,X-.12*S,-.02*d.w,Y+.004*S,.026*S,.066*S,9);wing(d,X+.16*S,d.w*1.02,Y+.004*S,.026*S,.066*S,9);

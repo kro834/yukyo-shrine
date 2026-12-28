@@ -149,7 +149,10 @@ vec3 pondMirror(float open){
  // Every ripple shows the eye a paler and a darker side, where there is no lamp to draw it too.
  bounce*=1.0+clamp(12.0*dot(slope,eye.xz),-.4,.4);
  // The dark has more light than the sky one sees: what lies about would be told apart by nobody without it.
- vec3 dusk=fogColor;
+ vec3 dusk=vec3(.004,.006,.010);
+ #ifdef USE_FOG
+  dusk=fogColor;
+ #endif
  #if NUM_HEMI_LIGHTS>0
   dusk+=mix(hemisphereLights[0].skyColor,vec3(dot(hemisphereLights[0].skyColor,vec3(.3333))),.7)*.045;
  #endif

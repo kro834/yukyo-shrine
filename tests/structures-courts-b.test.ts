@@ -30,9 +30,9 @@ const slide=(at:Position,dx:number,dz:number,boxes:readonly Obstacle[]):Position
 function raise(build:Kind['build'],p:Placed,stage:StageId,mobile:boolean){
   const kit=createBuildKit({stage,seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile,obstacles:[],site:{} as never}),{batch}=kit,box=batch.box.bind(batch),geometry=batch.geometry.bind(batch);
   let total=0,since=0,most=0,crown=0,wide=0,print='';
-  const note=(n:number,y:number,...sides:number[])=>{total+=n;since+=n;if(y>4.5)crown+=n;wide=Math.max(wide,...sides);print+=n+':'+y.toFixed(3)+';';};
-  batch.box=((...a:Parameters<typeof box>)=>{const f=a[8]??ALL;let n=0;for(let b=0;b<6;b++)if(f&1<<b)n+=2;note(n,a[2],a[4],a[5],a[6]);return box(...a);}) as typeof batch.box;
-  batch.geometry=((...a:Parameters<typeof geometry>)=>{const g=a[1];g.computeBoundingBox();const b=g.boundingBox!;note((g.index?.count??g.getAttribute('position').count)/3,(b.min.y+b.max.y)/2,b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z);return geometry(...a);}) as typeof batch.geometry;
+  const note=(n:number,x:number,y:number,z:number,...sides:number[])=>{total+=n;since+=n;if(y>4.5)crown+=n;wide=Math.max(wide,...sides);print+=[n,x,y,z,...sides].map(v=>v.toFixed(3)).join()+';';};
+  batch.box=((...a:Parameters<typeof box>)=>{const f=a[8]??ALL;let n=0;for(let b=0;b<6;b++)if(f&1<<b)n+=2;note(n,a[1],a[2],a[3],a[4],a[5],a[6]);return box(...a);}) as typeof batch.box;
+  batch.geometry=((...a:Parameters<typeof geometry>)=>{const g=a[1];g.computeBoundingBox();const b=g.boundingBox!;note((g.index?.count??g.getAttribute('position').count)/3,(b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2,b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z);return geometry(...a);}) as typeof batch.geometry;
   const skin:Skin={stage,fine:!mobile,random:seededRandom(77)};
   for(const _ of build(kit,p,skin)){most=Math.max(most,since);since=0;}
   return {total,most:Math.max(most,since),crown,wide,print};
@@ -68,7 +68,7 @@ test('both courts lead from the hall to the lane behind them, in the deep court 
 test('the bridge of 遠見の橋 narrows without ever holding a body, and only its far end is tight',()=>{
   const p=court(pines,'error',pines.plans![0]),boxes=[...assemble([p],{stage:'error',seed:1}).boxes],width=(z:number)=>{let at=({x:0,z} as Position),l=at.x,r=at.x;for(let n=0;n<160;n++){l=slide({x:l,z},-.01,0,boxes).x;r=slide({x:r,z},.01,0,boxes).x;}return r-l+2*RADIUS;};
   const widths=[5,1,-3,-7,-9.5].map(width);for(let n=1;n<widths.length;n++)assert.ok(widths[n]<widths[n-1],widths.join());
-  assert.ok(widths[0]>2.6&&widths[0]<=3,String(widths[0]));assert.ok(widths[4]>=1.45,String(widths[4]));
+  assert.ok(widths[0]>2.6&&widths[0]<=3,String(widths[0]));assert.ok(widths[4]>=1.45&&widths[4]<=1.65,String(widths[4]));
   // Rails never stop an eye; they sink with everything else.
   for(const b of pines.plan.boxes)assert.ok(b.maxY!<=1.05&&b.maxY!>=.5);
   for(let n=0;n<16;n++){const a=n/16*Math.PI*2;let at={x:0,z:-4};for(let k=0;k<200;k++)at=slide(at,Math.cos(a)*.08,Math.sin(a)*.08,boxes);assert.ok(Math.abs(at.x)<1.5||at.z>5.5||at.z<-9.5,JSON.stringify(at));}

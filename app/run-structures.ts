@@ -16,12 +16,10 @@ const EARSHOT=70,WASH=26,STILL=8;
 const RULES=0x2c7d15;
 /** What the rules ask of the bell. */
 type Bell={strike(at:Position):boolean;rest(seconds:number):void;readonly clock:{readonly phase:0|1|2}};
-/** Fields the masks may bring along. Asked for by name, so that this works before they do and after. */
-type Pursuit={standIn?:((p:Position)=>Position|null)|null;quiet?:((x:number,z:number)=>number)|null;avoid?:((x:number,z:number)=>boolean)|null;den?:Den|null};
 /** The structures while a run lasts: what their machines ask of masks, bell, lamps and ear, and what body, ground and hand
  * ask of them. Everything of theirs lies on the ground floor; whoever stands on a deck above is none of their business. */
 export function createRunStructures({seed,stage,camera,layout,enemies,signals,cues,search,house,raised}:Place,now:Moment){
-  const plan=layout.structures,here=camera.position,told=new Set<string>(),reserved=(x:number,z:number)=>plan.reserved(Math.round(x/4),Math.round(z/4));
+  const plan=layout.structures,here=camera.position,told=new Set<string>();
   let random=seededRandom((seed^RULES)>>>0),looked=0,spun=0;
   /** Told later: the night is made after the ground, which has to know the gates. */
   const own:{night:Bell|null;lessMotion:boolean}={night:null,lessMotion:false};
@@ -42,12 +40,8 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
     masksNear(at,metres){if(!now.awake)return 0;let n=0;for(const e of enemies.actors)if(e.floor<.5&&Math.hypot(e.position.x-at.x,e.position.z-at.z)<=metres)n++;return n;},
     phase:()=>own.night?.clock.phase??0,
   };
-  const run=createStructureRuntime(plan,ctx,()=>own.lessMotion),masks:Follower[]=[];
-  const low=()=>now.elevation<.5,pursuit:Pursuit=enemies as unknown as Pursuit;
-  if('standIn' in pursuit)pursuit.standIn=p=>run.standIn(p);
-  if('avoid' in pursuit)pursuit.avoid=reserved;
-  const store=plan.placed.findIndex(p=>p.kind==='azekura');if('den' in pursuit)pursuit.den=store<0?null:new Den(plan.placed[store],()=>run.state(store)===1);
-  const quiet='quiet' in pursuit;if(quiet)pursuit.quiet=(x,z)=>run.hush(x,z);
+  const run=createStructureRuntime(plan,ctx,()=>own.lessMotion),masks:Follower[]=[],low=()=>now.elevation<.5,store=plan.placed.findIndex(p=>p.kind==='azekura');
+  enemies.standIn=p=>run.standIn(p);enemies.den=store<0?null:new Den(plan.placed[store],()=>run.state(store)===1);
   const send:Send=(id,to,wait,seconds)=>enemies.carry(id,to,wait,seconds);
   /** The mask on the visitor's heels leaps after him, and none is left standing in a gate. */
   const herd=(live:number)=>{
@@ -68,8 +62,8 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
     gates:(who:'visitor'|'masks'|'small'):Obstacle[]=>run.gates(who==='small'||who==='visitor'&&now.posture.crouching?'visitor-low':who),
     prompt:()=>run.prompt(here,now.elevation,!now.posture.crouching),interact:()=>run.interact(here,now.elevation),
     pace:(p:Position,elevation:number)=>elevation<.5?run.pace(p):1,
-    /** Factor on the noise the visitor makes, unless the masks ask for it themselves. */
-    hush:(p:Position,elevation:number)=>elevation<.5&&!quiet?run.hush(p.x,p.z):1,
+    /** Factor on the noise the visitor makes: steps, doors and slams ask for it themselves. */
+    hush:(p:Position,elevation:number)=>elevation<.5?run.hush(p.x,p.z):1,
     loud:(p:Position,elevation:number)=>elevation<.5&&run.zone('loud',p.x,p.z)>0,
     zone:(kind:Parameters<typeof run.zone>[0],p:Position)=>run.zone(kind,p.x,p.z),
     get dip(){return run.dip;},

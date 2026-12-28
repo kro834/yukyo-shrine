@@ -6,6 +6,7 @@ import type {MaterialKey} from '../../world-materials.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
 import {flat,openMouths,plan,ramp} from '../plan.ts';
 import type {Dir,Kind,Mouth,Placed,Rule,RuleContext} from '../types.ts';
+import {around,plinth} from './sazae-wall.ts';
 import {CROWN_LAMP,CROWN_POWER,DECK,GAP,HANGING,LOG_Y,PIVOT,raiseCrown,strikerParts} from './shoro-crowns.ts';
 
 /** 鐘楼. A ramp winds round a boarded skirt up to an open loft at DECK. */
@@ -73,7 +74,8 @@ function rule(p:Placed,ctx:RuleContext):Rule{
     step(dt){
       if(!(dt>0))dt=0;
       const before=since;since+=dt;if(struck)shut+=dt;if(before<HIT&&since>=HIT)ctx.cue('log',loft);
-      // Every bell of the night is this one; the phase is what the night shows of its bells. The note is already in the
+      // The first two bells of the night are this one; the phase is what the night shows of them. After the second it is
+      // gone from its beam, and whatever tolls then, no log has struck it. The note is already in the
       // air, so the log comes in on its way to the bronze, through the place where it was at rest. One that a hand has
       // let go is on that way already, or has only just met it: that blow is the one.
       const now=ctx.phase();if(phase!==null&&now>phase&&!(since<HIT+SETTLED)){left=logSway(since);since=SWING/2;}phase=now;return null;
@@ -152,6 +154,7 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   // Forecourt, and what stands round it.
   for(const x of [-4,0,4])b.box(x,-.06,4,4,.12,4,s.ground,PY);
   for(const edge of [[0,2,2],[0,2,1],[1,2,1],[2,2,1],[2,2,0]] as Mouth[])enclosure(b,s,fine,edge,isOpen(...edge));
+  plinth(kit,b,p,around(kit,p),fine);
   // The skirt: south front, east and north under the decks, west under the ramp, and the core the ramps lean against.
   skirt(b,s,fine,[-2,1.98],[6,1.98],[0,1],.46,[0,0],[DECK,DECK],true);
   skirt(b,s,fine,[5.86,2],[5.86,-6],[1,0],.26,[0,0],[DECK,DECK],false,true);

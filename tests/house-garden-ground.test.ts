@@ -3,15 +3,19 @@ import {test} from 'node:test';
 import type {StaticBatch} from '../app/static-batch.ts';
 import {DIR,type Dir,type Motif} from '../app/corridor-plans.ts';
 import {raiseGardenGround} from '../app/house/garden-ground.ts';
-import {CEILING,DECK} from '../app/house/ground-above.ts';
+import {cellUnderDeck,crest} from '../app/house/bridges.ts';
+import {CEILING,DECK,lidOf} from '../app/house/ground-above.ts';
 import {castWells} from '../app/house/ground-light.ts';
 import {FLAME,lanternPlace,stoneLantern} from '../app/house/ground-lantern.ts';
 import {steppingPlace} from '../app/house/ground-water.ts';
 import {QUIET,WATER,WET,joined,squaresOf,survey} from '../app/house/ground-plan.ts';
+import {DYKE} from '../app/layout-envelope.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import {layoutOf,perCell,raised,STAGES,type Piece} from './house-bench.ts';
 const kept=new Map<string,ReturnType<typeof raised>>();
-const world=(stage:StageId,seed:number,mobile=false)=>{const k=stage+seed+mobile;let w=kept.get(k);if(!w)kept.set(k,w=raised(stage,seed,raiseGardenGround,{mobile}));return w;};
+const world=(stage:StageId,seed:number,mobile=false)=>{const k=stage+seed+mobile;let w=kept.get(k);if(!w){
+  // One world weighs tens of megabytes: only the first seed is asked for again.
+  w=raised(stage,seed,raiseGardenGround,{mobile});if(seed===1){w.kit.batch.build();kept.set(k,w);}}return w;};
 const middle=(p:Piece)=>[Math.round((p.min[0]+p.max[0])/8),Math.round((p.min[2]+p.max[2])/8)] as const;
 const GARDENED:readonly StageId[]=['shrine','abyss','outer','orchestra','circus','error','ultrareal'];
 
@@ -66,16 +70,65 @@ test('under planks everything stays below the boards or above every head',()=>{
 test('every garden with a lamp has its stone lantern on the northern rim',()=>{
   for(const stage of GARDENED){
     const {lamps,layout}=world(stage,1),low=lamps.filter(l=>Math.abs(l.position.y-.72)<1e-6),want=layout.plan.gardens.filter(g=>g.lamp);assert.equal(low.length,want.length,stage);
-    for(const g of want){const {x,z}=lanternPlace(g.lamp!,WET.has(g.motif)||g.motif==='shaft'||g.motif==='well'),l=low.find(o=>o.position.x===x&&o.position.z===z);assert.ok(l);assert.equal(l.power,3.5);assert.equal(g.lamp![1],Math.min(...g.cells.map(c=>c[1])));}
+    for(const g of want){const {x,z}=lanternPlace(g.lamp!,WET.has(g.motif)||g.motif==='shaft'||g.motif==='well'),l=low.find(o=>o.position.x===x&&o.position.z===z);assert.ok(l);assert.equal(l.power,3.5);assert.ok(z<g.lamp![1]*4-.5&&z>g.lamp![1]*4-1.5&&x===g.lamp![0]*4,'north');assert.equal(g.lamp![1],Math.min(...g.cells.map(c=>c[1])));}
   }
 });
 test('a garden without a sky has a ceiling over every cell, at the height that its walls reach',()=>{
   for(const stage of GARDENED){
-    const {pieces,layout}=world(stage,1),map=survey(layout),open=new Set<string>();for(const p of map.plots.values())if(!p.sky)for(const [i,j] of squaresOf(p,2))open.add(i+','+j);
+    const {pieces,layout,kit}=world(stage,1),map=survey(layout),open=new Set<string>();for(const p of map.plots.values())if(!p.sky)for(const [i,j] of squaresOf(p,2))open.add(i+','+j);
     for(const p of pieces){if(p.garden||p.max[0]-p.min[0]<1.9||p.max[2]-p.min[2]<1.9)continue;const [cx,cz]=middle(p),plot=map.at(cx,cz)??map.at(Math.floor(p.min[0]/4+.5),Math.floor(p.min[2]/4+.5));if(!plot||p.max[1]+p.lift-plot.level<3)continue;
-      const high=plot.deck?DECK:layout.relief.gardens[plot.over.id].ground+(CEILING[stage as 'abyss']??DECK);assert.ok(p.max[1]+p.lift<=high+.001);for(let i=p.min[0]/2;i<p.max[0]/2;i++)for(let j=p.min[2]/2;j<p.max[2]/2;j++)open.delete(i+','+j);}
+      const high=plot.deck?DECK:lidOf(kit,plot.over);assert.ok(p.max[1]+p.lift<=high+.001);for(let i=p.min[0]/2;i<p.max[0]/2;i++)for(let j=p.min[2]/2;j<p.max[2]/2;j++)open.delete(i+','+j);}
     assert.equal(open.size,0,stage);
   }
+});
+test('no rock hangs into a bridge or before the face of somebody at a rail, and where it had to go up the walls go with it',()=>{
+  let raised_=0;
+  for(const [stage,seeds] of [['abyss',[1,2,4,17]],['orchestra',[1,17]],['ultrareal',[1,17]]] as const)for(const seed of seeds){
+    const {pieces,layout,kit}=world(stage,seed),map=survey(layout),lowest=new Map<string,number>(),walls=new Map<string,number>();
+    for(const p of pieces){
+      if(p.garden||p.max[1]+p.lift<(map.at(...middle(p))?.level??-9)+3)continue;const deep=Math.min(p.max[0]-p.min[0],p.max[2]-p.min[2]),flat=deep>.01;
+      // A high weir is masonry, no ceiling.
+      if(flat&&deep<1.9&&p.material!=='wood'&&p.material!=='steel')continue;
+      if(!flat){const k=((p.min[0]+p.max[0])/2).toFixed(1)+','+((p.min[2]+p.max[2])/2).toFixed(1);walls.set(k,Math.max(walls.get(k)??-9,p.max[1]+p.lift));continue;}
+      for(let x=Math.round((p.min[0]+.3)/4);x<=Math.round((p.max[0]-.3)/4);x++)for(let z=Math.round((p.min[2]+.3)/4);z<=Math.round((p.max[2]-.3)/4);z++){const k=x+','+z;lowest.set(k,Math.min(lowest.get(k)??99,p.min[1]+p.lift));}
+    }
+    for(const p of map.plots.values()){
+      if(p.deck||p.sky)continue;const low=lowest.get(p.x+','+p.z)!,own=layout.relief.gardens[p.garden.id].ground+CEILING[stage];
+      if(p.bridge)assert.ok(low>=crest(layout,p.x,p.z)+layout.grid.get(p.x+','+p.z)!.h+.5,`${stage} ${seed} bridge ${p.x},${p.z} ${low}`);
+      else for(const d of [0,1,2,3] as const){
+        const x=p.x+DIR[d][0],z=p.z+DIR[d][1],side=map.side(p,d),k=(p.x*4+DIR[d][0]*1.985).toFixed(1)+','+(p.z*4+DIR[d][1]*1.985).toFixed(1),q=map.at(x,z),top=lidOf(kit,p.garden);
+        if(q&&(q.deck?DECK:lidOf(kit,q.over))<top-.05||side==='structure')assert.ok((walls.get(k)??-9)>=top-.001,`${stage} ${seed} open step ${side} ${x},${z}`);
+        if(side!=='house'&&side!=='mass'&&side!=='grove')continue;
+        if(layout.plan.edges.some(e=>e.x===x&&e.z===z&&e.dir===(d^1)&&e.bay==='rail'))assert.ok(low>=crest(layout,x,z)+3.8,`${stage} ${seed} rail ${x},${z} ${low}`);
+        const lid=lidOf(kit,p.garden);if(lid<own+.05||layout.grid.has(x+','+z)&&cellUnderDeck(x,z))continue;raised_++;
+        assert.ok((walls.get(k)??-9)>=lid-.001,`${stage} ${seed} slit over ${side} ${x},${z}`);
+      }
+    }
+  }
+  assert.ok(raised_>20);
+});
+test('every garden of this unit has a floor that looks up under every metre of it, and a roof that looks down where it has no sky',()=>{
+  for(const [stage,seed,mobile] of [['shrine',2,false],['shrine',2,true],['outer',1,false],['circus',1,false],['error',1,false],['orchestra',2,false],['ultrareal',2,true],['abyss',2,true]] as const){
+    const {kit,layout}=raised(stage,seed,raiseGardenGround,{mobile}),map=survey(layout),floor=new Map<string,number[]>(),roof=new Map<string,number[]>();
+    for(const {geometry} of kit.batch.build()){
+      const p=geometry.getAttribute('position'),index=geometry.index!;
+      for(let i=0;i<index.count;i+=3){
+        const [a,b,c]=[0,1,2].map(k=>index.getX(i+k)),ax=p.getX(a),az=p.getZ(a),bx=p.getX(b)-ax,bz=p.getZ(b)-az,cx=p.getX(c)-ax,cz=p.getZ(c)-az,turn=bz*cx-bx*cz;if(Math.abs(turn)<.01)continue;
+        const y=(p.getY(a)+p.getY(b)+p.getY(c))/3,to=turn>0?floor:roof;
+        for(let x=Math.ceil(ax+Math.min(0,bx,cx)-.5);x+.5<=ax+Math.max(0,bx,cx);x++)for(let z=Math.ceil(az+Math.min(0,bz,cz)-.5);z+.5<=az+Math.max(0,bz,cz);z++){
+          const px=x+.5-ax,pz=z+.5-az,u=(pz*cx-px*cz)/turn,v=(bz*px-bx*pz)/turn;if(u<-1e-6||v<-1e-6||u+v>1+1e-6)continue;const k=x+','+z,l=to.get(k);if(l)l.push(y);else to.set(k,[y]);
+        }
+      }
+    }
+    for(const p of map.plots.values())for(let i=-2;i<2;i++)for(let j=-2;j<2;j++){
+      const k=(p.x*4+i)+','+(p.z*4+j);if(p.mine&&(p.wet||!p.bridge))assert.ok(floor.get(k)?.some(y=>y>p.level-.2&&y<p.level+.4),`${stage} ${mobile} ${p.garden.motif} ${k}`);
+      if(!p.sky)assert.ok(roof.get(k)?.some(y=>Math.abs(y-(p.deck?DECK:lidOf(kit,p.over)))<1.5),`${stage} ${mobile} roof ${k}`);
+    }
+  }
+});
+test('a dyke stands wherever a moat looks at lowered land, and nowhere else',()=>{
+  const {pieces,layout}=world('outer',1),dykes=pieces.filter(p=>p.material==='stone'&&Math.abs(p.min[1]+2.6)<1e-6),want=layout.backs.filter(w=>w.open);assert.ok(want.length>50);assert.equal(dykes.length,want.length);
+  for(const w of want)assert.ok(dykes.some(p=>Math.abs((p.min[0]+p.max[0])/2-w.x)+Math.abs((p.min[2]+p.max[2])/2-w.z)<.01&&Math.abs(p.max[1]-DYKE)<1e-6&&p.lift===0));
 });
 test('the opera has 24 chairs in one well and 40 pipes in another',()=>{
   for(const seed of [1,2,3]){const {kit,pieces}=world('orchestra',seed),cast=castWells(kit);assert.equal(cast.seats.length,24);assert.ok(cast.pipes);assert.notEqual(cast.pipes!.garden,cast.chairs);assert.equal(pieces.filter(p=>(p.material==='steel'||p.material==='gold')&&Math.abs(p.min[1]-.96)<.002&&p.max[1]>2.6).length,40);}

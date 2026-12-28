@@ -9,9 +9,11 @@ export type Placed=Spot&{yaw:number;tall:number};
 export function rowsOf(court:Court):Placed[]{
   const {spots,clear,random,watcher}=court,wave=(k:number)=>(random()-.5)*k;let best:{s:Spot;alongX:boolean}|undefined,step=1.3,deep=1.45;
   find:for([step,deep] of [[1.45,1.6],[1.25,1.4],[1.05,1.1],[.95,.95],[.8,.85]] as const){
-    let most=-1;for(const s of spots)for(const alongX of [true,false]){
+    let most=-9;for(const s of spots)for(const alongX of [true,false]){
       let free=9;for(const i of [-3,0,3])for(const j of [-1,1]){const a=i*step,b=j*deep;free=Math.min(free,clear(s.x+(alongX?a:b),s.z+(alongX?b:a)));}
-      if(free>=.65&&free>most+1e-6){most=free;best={s,alongX};}
+      if(free<.65)continue;
+      // In a large court they do not hide in the middle: whoever comes to a rail has them before him.
+      const w=watcher(s.x,s.z),worth=Math.min(free,1.8)-.05*Math.hypot(w.x-s.x,w.z-s.z);if(worth>most+1e-6){most=worth;best={s,alongX};}
     }
     if(best)break find;
   }

@@ -2,6 +2,7 @@ import {ALL,NX,NY,PX,PY} from '../../static-batch.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
 import {height,sounding} from '../lift.ts';
 import {box,plan} from '../plan.ts';
+import {around} from './sazae-wall.ts';
 import type {Kit} from '../../build-kit.ts';
 import type {MaterialKey} from '../../world-materials.ts';
 import type {Kind,Placed,Plan,Shape,Skin} from '../types.ts';
@@ -9,8 +10,8 @@ import type {Kind,Placed,Plan,Shape,Skin} from '../types.ts';
 /** Highest crest in metres. The masks' eyes, the flash and the lamps still measure along a flat floor, and 1.4 m is the
  * most a deck may rise before that stops being true. With a sight that knows the ground, 2.2 hides a man from the far bank. */
 export const CREST=1.4;
-/** Level of the moat, and half the width of the deck. */
-const WATER=-.45,HALF=1.45,RAIL=1.53;
+/** Half the width of the deck, and the height of its rail over the middle of the side. */
+const HALF=1.45,RAIL=1.53;
 const crestOf=(cells:number)=>Math.min(CREST,.4*cells);
 const arch=(cells:number):Shape=>({k:'arch',axis:0,length:cells*4,crest:crestOf(cells)});
 const bridge=(n:number):Plan=>plan({rows:['o'.repeat(n)],mouths:[[0,0,2],[n-1,0,0]],need:2,stub:0,turns:[0,1],gain:10,water:true,outer:()=>'rail',
@@ -19,7 +20,7 @@ const bridge=(n:number):Plan=>plan({rows:['o'.repeat(n)],mouths:[[0,0,2],[n-1,0,
   zones:[{kind:'hush',value:1.3,rects:[[-n*2,-2,n*2,2]]}]});
 
 /** The bow with everything a carpenter measures on it. */
-type Bow={b:Bench;kit:Kit;fine:boolean;random:()=>number;/** length */L:number;/** pieces it is bent from */n:number;H:(u:number)=>number};
+type Bow={b:Bench;kit:Kit;fine:boolean;random:()=>number;/** length */L:number;/** pieces it is bent from */n:number;H:(u:number)=>number;/** the surface of its moat, which may lie far below the banks */W:number;pool:MaterialKey};
 const spans=(n:number,visit:(u0:number,u1:number,i:number)=>void,from=-1,to=1)=>{for(let i=0;i<n;i++)visit(from+(to-from)*i/n,from+(to-from)*(i+1)/n,i);};
 /** A member that follows the bow at a side and a height over the deck. */
 const bent=({b,L,n,H}:Bow,z:number,over:number,w:number,h:number,key:MaterialKey,pieces=n,top=true)=>
@@ -58,7 +59,7 @@ function* railing(o:Bow,key:MaterialKey,cap:MaterialKey):Generator<void>{
 /** 刎木: four tiers of timber leaning out of each bank, each longer than the one it lies on and each end under a little
  * roof of its own. They come out of the water, so that the bow seems to grow from the bottom of the moat. */
 function tiers(o:Bow,key:MaterialKey,cover:MaterialKey){
-  const {b,L,H,fine}=o,deep=.27,under=(d:number)=>H(L/2-d)-.36,tierCount=fine?4:3;
+  const {b,L,H,fine}=o,WATER=Math.max(-1.1,o.W),deep=.27,under=(d:number)=>H(L/2-d)-.36,tierCount=fine?4:3;
   for(const e of [-1,1])for(let t=0;t<tierCount;t++){
     const reach=L*(.105+.265*t/(tierCount-1)),drop=(tierCount-1-t)*deep+deep/2,tip=under(reach)-drop,root=Math.max(-.2,reach-2.9),foot=Math.min(under(Math.max(0,root))-drop,WATER-.12),at=(d:number,y:number,z:number):P3=>[e*(L/2-d),y,z];
     for(const z of fine?[-1.16,0,1.16]:[-1.16,1.16])b.beam(at(root,foot,z),at(reach,tip,z),.25,deep-.03,key,true,false);
@@ -71,8 +72,10 @@ function tiers(o:Bow,key:MaterialKey,cover:MaterialKey){
   }
 }
 /** Dressed stone under both ends; the water stands against it. */
-function banks({b,L,fine,random}:Bow,key:MaterialKey='stone'){
+function banks({b,L,fine,random,W}:Bow,key:MaterialKey='stone'){
   for(const e of [-1,1]){
+    // Over deep water the banks are walls: one more course for every man's height, each a little forward of the one above.
+    for(let y=-1.15,n=1;y>W-.2;y-=1.2,n++)b.box(e*(L/2-.2-.05*n),Math.max(W-.4,y-1.2)/2+y/2,0,.78+.1*n,y-Math.max(W-.4,y-1.2)+.04,3.78+.1*n,key,ALL&~NY);
     if(!fine){b.box(e*(L/2-.2),-.62,0,.7,1.1,3.7,key,ALL&~NY);continue;}
     b.box(e*(L/2-.12),-.12,0,.5,.22,3.84,key,ALL&~NY);
     let z=-1.9;while(z<1.5){const w=Math.min(1.9-z,.8+random()*.6);b.box(e*(L/2-.16-random()*.06),-.72,z+w/2,.62,.98,w-.03,key,ALL&~NY&~PY);z+=w;}
@@ -92,7 +95,7 @@ function lamps({b,L,fine}:Bow,frame:MaterialKey,roof:MaterialKey,color='#ffb066'
 /** The other half of the circle: the bow once more, hanging under the surface. Only what a reflection shows of it, the
  * sides and what lies underneath. Where the moat is drawn as clear dark water it stands there at every quality, without
  * a second picture of the world. */
-function mirrored({b,L,n,H,fine}:Bow,side:MaterialKey,rail:MaterialKey|null,lit=true){
+function mirrored({b,L,n,H,fine,W:WATER}:Bow,side:MaterialKey,rail:MaterialKey|null,lit=true){
   const down=(y:number)=>2*WATER-y,m=fine?n:Math.ceil(n*.7);
   const strip=(z:number,lo:number,hi:number,key:MaterialKey)=>spans(m,(a,c)=>{
     const u=a*L/2,v=c*L/2,A:P3=[u,down(H(u)+hi),z],B:P3=[v,down(H(v)+hi),z],C:P3=[v,down(H(v)+lo),z],D:P3=[u,down(H(u)+lo),z];z>0?b.quad(key,A,B,C,D):b.quad(key,B,A,D,C);});
@@ -104,7 +107,7 @@ function mirrored({b,L,n,H,fine}:Bow,side:MaterialKey,rail:MaterialKey|null,lit=
 /** An opaque moat would hide the image, so it is built only for a house whose water is clear. */
 function moat(o:Bow,side:MaterialKey,rail:MaterialKey|null){
   if((o.kit as Kit&{clearWater?:boolean}).clearWater){o.b.done();mirrored(o,side,rail);return;}
-  for(let u=-o.L/2+2;u<o.L/2;u+=4)o.b.box(u,WATER-.02,0,4,.04,4,'water',PY);
+  for(let u=-o.L/2+2;u<o.L/2;u+=4)o.b.box(u,o.W-.02,0,4,.04,4,o.pool,PY);
 }
 
 /** 祭殿, エラー: a black bow, vermilion rails, bronze caps. */
@@ -131,7 +134,7 @@ function* natural(o:Bow){
   skinOf(o,1.8,0,'rock');for(let i=0;i<n;i++)for(let k=0;k+1<ring;k++)b.quad('rock',at(i+1,k),at(i+1,k+1),at(i,k+1),at(i,k));
   b.done();yield;
   const teeth=Math.round(L/(fine?.62:1.2));for(const s of [-1,1])for(let i=0;i<teeth;i++){const u=-L/2+L*(i+.5)/teeth,h=.28+random()*random()*.8,r=.16+random()*.14,z=s*(1.66+random()*.1),y=H(u)-.06,t:P3=[u+(random()-.5)*.2,y+h,z],c=[0,1,2,3].map((k):P3=>[u+Math.cos(k*Math.PI/2)*r,y,z-Math.sin(k*Math.PI/2)*r]);for(let k=0;k<4;k++)b.quad('rock',c[k],c[(k+1)%4],t,t);}
-  b.done();yield;lamps(o,'steel','steel','#8fd0c4');moat(o,'rock',null);
+  b.done();yield;lamps(o,'steel','steel','#8fd0c4');if(o.W<-1.2)banks(o,'rock');moat(o,'rock',null);
 }
 /** サーカス: a ringmaster's plank way; over it the frame of a tightrope, its rope still taut. */
 function* tightrope(o:Bow){
@@ -196,8 +199,8 @@ function* glazed(o:Bow){
 const SKINS:Record<Skin['stage'],(o:Bow)=>Generator<void>>={shrine:drum,error:drum,outer:earthen,abyss:natural,circus:tightrope,orchestra:keyboard,mountain:oreBridge,parallel:footbridge,ultrareal:glazed};
 
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
-  const shape=arch(p.plan.rows[0].length),L=p.plan.rows[0].length*4;
-  const o:Bow={b:bench(kit,p.centre.x,p.centre.z,p.turn),kit,fine:skin.fine&&!kit.mobile,random:skin.random,L,n:kit.mobile||!skin.fine?6+L/8:Math.round(L*.6)+2,H:u=>height(shape,0,0,u,0)};
+  const a=around(kit,p),shape=arch(p.plan.rows[0].length),L=p.plan.rows[0].length*4;
+  const o:Bow={b:bench(kit,p.centre.x,p.centre.z,p.turn),kit,fine:skin.fine&&!kit.mobile,random:skin.random,L,n:kit.mobile||!skin.fine?6+L/8:Math.round(L*.6)+2,H:u=>height(shape,0,0,u,0),W:Math.min(-.45,a.level),pool:kit.layout?.plan?.gardens?'pond':'water'};
   yield* SKINS[skin.stage](o);o.b.done();
 }
 const MARK=['............','............','............','....####....','..##.##.##..','.#.######.#.','#.##....##.#','.##......##.','.#........#.','............','###.####.###','............'];

@@ -7,6 +7,7 @@ import {ALL,NX,NY,NZ,PX,PY,PZ} from '../../static-batch.ts';
 import {DIR,box,flat,plan,ramp,winder} from '../plan.ts';
 import {columns,planLift,shapeAt} from '../lift.ts';
 import {bench,type Bench,type Grain,type P3} from '../joinery.ts';
+import {around,type Around} from './sazae-wall.ts';
 
 // 懸造り: a stage on crossed stilts over black water, half of it under a roof thrown against the rock, one gap in its rail.
 // Local metres: stage x −6…2, z −4…4, landing x −6…−2, z −8…−4, ramp in the column x 2…6 from the south.
@@ -99,24 +100,27 @@ function treads(b:Bench,s:Shape,cx:number,cz:number,key:MaterialKey,n:number,thi
 }
 
 // ---- Under the boards ----------------------------------------------------------------------------------------------
-function ground(b:Bench,l:Look,p:Placed,fine:boolean){
+function ground(b:Bench,l:Look,p:Placed,fine:boolean,a:Around){
+  // The water of the garden runs on below the stage, however far down it lies: only the basin is held up to the walk.
+  const pool=a.wet&&l.pool==='water'?'pond':l.pool,deep=Math.min(DEEP-.06,a.level),foot=deep-.3;
   // Four sheets, none so large that sight could not hide it.
-  for(const x of [-3,3])for(const z of [-4,4])b.box(x,DEEP-.06,z,6,.03,8,l.pool,PY);
+  for(const x of [-3,3])for(const z of [-4,4])b.box(x,deep-.015,z,6,.03,8,pool,PY);
   treads(b,shapeAt(p.plan,p.plan.rows[0].indexOf('v'),0)!,-4,-6,l.kerb,fine?6:4,.1);
   // The basin into which one falls: stone to the knee, black water to the shin, open only to its lane.
-  if(l.pool==='water')b.box(-4,WATER-.02,-6,3.7,.03,3.7,l.pool,PY);
+  if(l.pool==='water')b.box(-4,WATER-.02,-6,3.7,.03,3.7,pool,PY);
   const open=p.plan.mouths[1][2];for(const to of [0,2,3] as const){if(to===open)continue;const [dx,dz]=DIR[to];
-    b.box(-4+dx*2,-.2,-6+dz*2,dx?.36:4,.8,dz?.36:4,l.kerb,ALL&~NY);b.box(-4+dx*2,.24,-6+dz*2,dx?.44:4.08,.08,dz?.44:4.08,l.kerb,ALL&~NY);}
+    b.box(-4+dx*2,(.2+foot)/2,-6+dz*2,dx?.36:4,.2-foot,dz?.36:4,l.kerb,ALL&~NY);b.box(-4+dx*2,.24,-6+dz*2,dx?.44:4.08,.08,dz?.44:4.08,l.kerb,ALL&~NY);}
   // Under the stage goes nobody: a lower stone, over which one sees the posts stand.
-  b.box(-4,-.2,-4,3.64,.6,.3,l.kerb,PY|NZ|PZ);
+  b.box(-4,(.1+foot)/2,-4,3.64,.1-foot,.3,l.kerb,PY|NZ|PZ);
+  if(foot<-1){const [dx,dz]=DIR[open];b.box(-4+dx*1.98,(DEEP+foot)/2,-6+dz*1.98,dx?.1:4,DEEP-foot,dz?.1:4,l.kerb,ALL&~(PY|NY));}
 }
 function crag(kit:Kit,b:Bench,p:Placed,fine:boolean){
   const wide=columns(p.plan)===5,rock=(x:number,y:number,z:number,w:number,h:number,d:number)=>{const c=b.at([x,y,z]),t=p.turn&1;kit.rock(c[0],c[1],c[2],t?d:w,h,t?w:d);};
   rock(-3.9,.3,6.2,3.7,2.5,2.9);if(fine||wide)rock(-1.5,1.0,6.5,2.3,4.3,2.4);if(fine)rock(3.4,-.1,-6.1,3.2,1.5,2.5);
   if(wide){rock(-8.1,2.2,3.7,3.2,6.6,7.2);rock(8.2,1.2,-3,2.8,4.6,7);if(fine){rock(-8.2,.4,-4.6,2.9,2.8,5);rock(8.3,.3,4.6,2.6,2.4,5);}}
 }
-function stilts(b:Bench,l:Look,fine:boolean){
-  const xs=fine?[-5.7,-3.2,-.8,1.7]:[-5.7,-2,1.7],zs=fine?[-3.5,-1.2,1.2,3.6]:[-3.5,.1,3.6],foot=DEEP-.1,head=TOP-.55;
+function stilts(b:Bench,l:Look,fine:boolean,water:number){
+  const xs=fine?[-5.7,-3.2,-.8,1.7]:[-5.7,-2,1.7],zs=fine?[-3.5,-1.2,1.2,3.6]:[-3.5,.1,3.6],foot=Math.min(DEEP-.1,water-.25),head=TOP-.55;
   for(const x of xs)for(const z of zs)b.post(x,z,foot,head,fine?.16:.17,l.post,false,fine?8:5);
   // 貫: ties through the posts, their ends left long; every second one lower, as they wedge past each other.
   for(const [i,y] of (fine?[.75,2.05]:[1.4]).entries()){for(const z of zs)b.box(-2,y,z,7.8,.17,.09,l.tie,ALL&~NY&~(PX|NX));for(const x of xs)b.box(x,y+(i?-.2:.2),.05,.09,.17,7.8,l.tie,ALL&~(PZ|NZ));}
@@ -145,7 +149,8 @@ function deck(b:Bench,l:Look,fine:boolean){
   // Light from below stands in the cracks.
   if(fine)for(const [x,z,d] of [[-4.86,-2.6,1.5],[-4.0,-2.35,1.9],[-3.14,-2.7,1.1]])b.box(x,TOP+.004,z,.022,.004,d,'light',PY);
 }
-function stair(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground){
+function stair(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground,water:number){
+  const DEEP=Math.min(-.5,water-.25);
   const i=p.plan.mouths[0][0],foot=p.plan.mouths[0][2];
   treads(b,shapeAt(p.plan,i,3)!,4,6,l.board,fine?10:6,.09);treads(b,shapeAt(p.plan,i,2)!,4,2,l.board,fine?10:6,.09);treads(b,shapeAt(p.plan,i,1)!,4,-2,l.board,fine?8:6,.09);
   for(const x of [2.12,5.88]){
@@ -157,13 +162,13 @@ function stair(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground){
   for(const y of [.12,2.2])b.box(2,TOP+y,0,1.08,.12,1.08,l.tie);
   for(const [dx,dz] of fine?[[-1,0],[0,-1]]:[[-1,0]]){b.box(2+dx*.485,TOP+1.18,dz*.485,dx?.02:.62,1.3,dz?.02:.62,l.tie,ALL&~(PY|NY));b.box(2+dx*.5,TOP+1.18,dz*.5,dx?.012:.03,1.24,dz?.012:.03,l.cap,ALL);}
 }
-function rails(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground){
+function rails(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground,deep:number){
   const r=(a:readonly [number,number],c:readonly [number,number],dx:number,dz:number,first=true,last=true)=>rail(b,l,fine,h,a,c,dx,dz,first,last),foot=p.plan.mouths[0][2];
   r([-5.9,-4],[-4.8,-4],0,1);r([-3.2,-4],[2,-4],0,1);r([-5.9,-4],[-5.9,3.9],1,0,false);r([-5.9,3.9],[2,3.9],0,-1,false);r([2,.5],[2,3.9],-1,0,false,false);
   r([2,-4],[5.9,-4],0,1,false);r([5.9,-4],[5.9,0],-1,0,false);r([5.9,0],[5.9,4],-1,0,false,foot!==1);
   if(foot===1)r([5.9,4],[5.9,7.9],-1,0,false);else r([2.1,7.9],[6,7.9],0,-1,false);
   r([2.1,4],[2.1,7.9],1,0);r([2.1,.5],[2.1,4],1,0,false,false);
-  if(foot!==1)b.box(6,.9,4,.94,2.9,.94,l.kerb,ALL&~NY);
+  if(foot!==1)b.box(6,(2.35+deep)/2,4,.94,2.35-deep,.94,l.kerb,ALL&~NY);
   // Two taller posts say that this is no hole in the rail but a place.
   for(const x of [-4.8,-3.2]){b.box(x,TOP+.62,-4,.2,1.24,.2,l.post,ALL&~(PY|NY));b.box(x,TOP+1.29,-4,.27,.12,.27,l.cap);}
 }
@@ -264,12 +269,12 @@ function extras(b:Bench,skin:Skin,l:Look,fine:boolean){
 }
 
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
-  const whole=bench(kit,p.centre.x,p.centre.z,p.turn),b=kit.mountain?thrifty(whole):whole,l=lookOf(skin.stage),fine=!kit.mobile&&skin.fine,lift=planLift(p.plan),h:Ground=(x,z)=>lift(x,z)??0,rest=()=>b.done();
+  const whole=bench(kit,p.centre.x,p.centre.z,p.turn),b=kit.mountain?thrifty(whole):whole,l=lookOf(skin.stage),fine=!kit.mobile&&skin.fine,a=around(kit,p),lift=planLift(p.plan),h:Ground=(x,z)=>lift(x,z)??0,rest=()=>b.done();
   // What reaches out over a neighbouring deck is still part of the ground storey, so `kit.ground` stays as it is.
-  ground(b,l,p,fine);if(l.crag||columns(p.plan)===5)crag(kit,b,p,fine);rest();yield;
-  stilts(b,l,fine);rest();yield;
-  deck(b,l,fine);stair(b,l,p,fine,h);rest();yield;
-  rails(b,l,p,fine,h);lamps(b,l);extras(b,skin,l,fine);rest();yield;
+  ground(b,l,p,fine,a);if(l.crag||columns(p.plan)===5)crag(kit,b,p,fine);rest();yield;
+  stilts(b,l,fine,a.level);rest();yield;
+  deck(b,l,fine);stair(b,l,p,fine,h,a.level);rest();yield;
+  rails(b,l,p,fine,h,Math.min(-.55,a.level-.25));lamps(b,l);extras(b,skin,l,fine);rest();yield;
   for(const _ of hall(b,l,fine)){rest();yield;}
   rest();
 }

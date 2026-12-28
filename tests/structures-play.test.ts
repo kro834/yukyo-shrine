@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {RADIUS,SPRINT_SPEED,WALK_SPEED,type Position} from '../app/movement.ts';
+import {pointHits,segmentHits} from '../app/spatial.ts';
+import type {StageId} from '../app/stage-profile.ts';
+import {DIR} from '../app/structures/plan.ts';
+import {cellCode} from '../app/structures/shell.ts';
+import type {Placed} from '../app/structures/types.ts';
+import {STAGES} from './house-bench.ts';
+import {raisedRun} from './raised-run.ts';
+
+// Somebody who has never read a plan walks from the start through every structure of whole worlds, by the rules of the run and on
+// his own feet: in at each mouth and out at each other, over every floor, and whatever offers itself to the hand is pressed.
+const DT=.05,EYES=1.68;
+/** Nobody's eyes may make such a leap in one step, neither on a stair nor in a fall: metres. */
+const JOLT=.62;
+/** Seconds after which a way that does not open is not a way, and after which a machine that cannot be worked again is given up. */
+const PATIENCE=2.4,WAIT=30;
+const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z),code=(p:Position)=>cellCode(Math.round(p.x/4),Math.round(p.z/4));
+const cellOf=(c:number):Position=>({x:((c>>7)-64)*4,z:((c&127)-64)*4});
+const STEPS=[128,1,-128,-1];
+
+function robot(stage:StageId,seed:number){
+  const {w,camera,place,view,torch}=raisedRun(stage,seed),{layout}=place,plan=layout.structures,works=view.works,here=()=>camera.position;
+  const nodes=new Set<number>(),open=new Map<number,number>(),shut=new Map<number,number>();let clock=0,still=0,height=NaN,worst=0;
+  for(const c of layout.walked)if(!pointHits(place.obstacles,c.x*4,c.z*4,RADIUS))nodes.add(cellCode(c.x,c.z));
+  /** The sides on which a cell is open as the house was built; what moves is asked anew each time. */
+  const sides=(c:number)=>{let bits=open.get(c);if(bits===undefined){bits=0;const a=cellOf(c);for(let d=0;d<4;d++){const n=c+STEPS[d],b=cellOf(n);if(nodes.has(n)&&plan.joined(a.x/4,a.z/4,b.x/4,b.z/4)&&!segmentHits(place.obstacles,a.x,a.z,b.x,b.z))bits|=1<<d;}open.set(c,bits);}return bits;};
+  const edge=(a:number,b:number)=>Math.min(a,b)*32768+Math.max(a,b),barred=(a:number,b:number)=>(shut.get(edge(a,b))??-1)>clock;
+  /** Cells from here to one of the goals, or null. Machines count as they stand; doors and gates of the house only once they have been tried. */
+  const route=(from:number,to:ReadonlySet<number>,within?:(cell:number)=>boolean)=>{
+    const before=new Map([[from,-1]]),queue=[from],gates=works.gates('small');
+    for(const a of queue){
+      if(to.has(a)){const way:number[]=[];for(let c=a;c!==from;c=before.get(c)!)way.unshift(c);return way;}
+      for(let d=0;d<4;d++)if(sides(a)>>d&1){const b=a+STEPS[d],p=cellOf(a),q=cellOf(b);if(before.has(b)||barred(a,b)||within&&!within(b)&&!to.has(b))continue;if(gates.length&&segmentHits(gates,p.x,p.z,q.x,q.z))continue;before.set(b,a);queue.push(b);}
+    }
+    return null;
+  };
+  const where=()=>{const p=here(),n=plan.at(Math.round(p.x/4),Math.round(p.z/4));return `${stage} ${seed} at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}${n<0?'':' in '+plan.placed[n].name+' '+JSON.stringify(plan.placed[n].local(p.x,p.z))}`;};
+  const step=()=>{
+    const caught=w.step(DT),p=here();clock+=DT;camera.rotation.y+=w.takeTurn!();w.drainCues();
+    assert.ok(Number.isFinite(p.x+p.y+p.z+camera.rotation.y),where()+': nowhere');
+    if(!w.riding)assert.ok(!pointHits(w.obstacles,p.x,p.z,RADIUS-.03),where()+': inside a wall');
+    const floor=w.soundState().elevation,y=p.y+(floor<.5?place.raised(p.x,p.z)??0:0),jolt=Math.abs(y-height);height=y;
+    if(jolt>worst&&!caught)worst=jolt;assert.ok(!(jolt>JOLT)||caught,`${where()}: the eyes leap ${jolt.toFixed(2)} m`);
+    return caught;
+  };
+  /** One step of the legs towards a point. */
+  const tread=(to:Position,running=true)=>{
+    const p=here(),dx=to.x-p.x,dz=to.z-p.z,d=Math.hypot(dx,dz)||1,pace=Math.min(running&&!w.crouching&&w.canRun()?SPRINT_SPEED:WALK_SPEED,d/DT),yaw=camera.rotation.y,sx=dx/d*pace,sz=dz/d*pace;
+    const v={x:sx*Math.cos(yaw)-sz*Math.sin(yaw),z:sx*Math.sin(yaw)+sz*Math.cos(yaw)},from={x:p.x,z:p.z};
+    const at=stage==='ultrareal'?w.move(v.x/pace,v.z/pace,yaw,running&&!w.crouching,DT):w.travel(v,yaw,running&&!w.crouching&&w.canRun(),DT);
+    p.set(at.x,at.y,at.z);still=apart(p,from)<pace*DT*.1?still+1:0;return step();
+  };
+  const crawls=(c:number)=>{const n=plan.at((c>>7)-64,(c&127)-64);return n>=0&&!!plan.placed[n].plan.crawl;};
+  /** Walks to a neighbour cell. False when something stands in the way that no hand opens. */
+  const enter=(next:number)=>{
+    const from=code(here()),to=cellOf(next),low=crawls(next)||crawls(from);let blocked=0;
+    if(w.crouching!==low&&!(w.crouching&&!low))w.toggleCrouch();
+    while(apart(here(),to)>.3){
+      if(tread(to))return false;
+      if(still>1){const f=w.focus();if(f?.kind==='door'&&f.verb==='開ける')w.press();blocked+=DT;}
+      if(blocked>PATIENCE){shut.set(edge(from,next),clock+60);return false;}
+    }
+    if(w.crouching&&!crawls(next))w.toggleCrouch();return true;
+  };
+  /** On foot to the nearest of these cells. */
+  const go=(goals:Iterable<number>,within?:(cell:number)=>boolean)=>{
+    const to=new Set(goals);
+    for(let tries=0;tries<40;tries++){
+      const from=code(here()),way=route(from,to,within);if(!way)return false;if(!way.length){while(apart(here(),cellOf(from))>.4)tread(cellOf(from),false);return true;}
+      // Off the line between two cells one first goes back to the middle of the own one.
+      if(apart(here(),cellOf(from))>.5&&!pointHits(w.obstacles,cellOf(from).x,cellOf(from).z,RADIUS))for(let n=0;n<30&&apart(here(),cellOf(from))>.3;n++)tread(cellOf(from),false);
+      for(const c of way)if(!enter(c))break;
+      if(to.has(code(here()))&&apart(here(),cellOf(code(here())))<.5)return true;
+    }
+    return false;
+  };
+  const start=(mode:'gallery'|'normal')=>{w.setView({firstNight:false,textScale:1,lessMotion:false,softFlash:false});w.setMode(mode);height=NaN;camera.position.set(0,EYES,14);step();};
+  return {w,camera,place,view,torch,plan,works,here,go,route,tread,step,start,where,nodes,get worst(){return worst;},get clock(){return clock;},forget(){height=NaN;}};
+}
+type Robot=ReturnType<typeof robot>;
+const lanes=(p:Placed)=>p.mouths.map(m=>cellCode(m.lane[0],m.lane[1]));
+const own=(r:Robot,p:Placed)=>(c:number)=>r.plan.at((c>>7)-64,(c&127)-64)===p.index;
+/** What the hand is offered where he stands, if it belongs to a structure. */
+const offered=(r:Robot)=>{const f=r.w.focus();return f?.kind==='mechanism'?f.detail:'';};
+/** Presses, rides to the end, and stands on a floor from which the whole house can be reached. */
+function use(r:Robot,home:number){
+  const {w}=r,before=offered(r);assert.equal(w.press(),'mechanism',r.where()+': '+before);
+  let t=0;do{r.step();t+=DT;assert.ok(t<20,r.where()+': a ride without an end');}while(w.riding);
+  for(let n=0;n<14;n++)r.step();
+  if(w.soundState().elevation<.5)assert.ok(r.route(code(r.here()),new Set([home])),`${r.where()}: no way home after ${before}`);
+}
+/** In at every mouth, out at every other, over every floor. */
+function explore(r:Robot,p:Placed,used:Set<string>){
+  const home=cellCode(0,3),mouths=lanes(p),inside=own(r,p),floors=p.cells.filter(c=>c.floor&&r.nodes.has(cellCode(c.x,c.z))).map(c=>cellCode(c.x,c.z)),name=`${r.where()} → ${p.name}`;
+  assert.ok(r.go(mouths),name+': not reached on foot');
+  const press=()=>{const text=offered(r);if(!text||used.has(p.index+text)||r.w.soundState().elevation>.5)return false;used.add(p.index+text);use(r,home);return true;};
+  const met=new Set<number>();
+  for(const lane of mouths){
+    // From the lane before it into the first cell, and on over whatever has not been trodden yet.
+    if(!r.go([lane]))assert.fail(`${r.where()}: the mouth at ${JSON.stringify(cellOf(lane))} of ${p.name} is not reached`);
+    for(const c of floors){
+      if(met.has(c))continue;if(!r.route(code(r.here()),new Set([c]),inside))continue;
+      if(!r.go([c],inside))assert.fail(`${r.where()}: ${p.name} does not let him through to ${JSON.stringify(p.local(cellOf(c).x,cellOf(c).z))}`);
+      met.add(c);if(press()&&!inside(code(r.here())))break;
+    }
+    const {drop}=p.plan;if(!drop)continue;
+    // The gap in the rail is no cell of its own.
+    const [x,z,d]=drop.edge,brink=p.point(x-DIR[d][0]*1.2,z-DIR[d][1]*1.2);
+    if(!used.has(p.index+drop.prompt)&&r.go([code(brink)])){for(let n=0;n<60&&apart(r.here(),brink)>.25;n++)r.tread(brink,false);assert.equal(offered(r),drop.prompt,r.where());press();}
+  }
+  // A machine that stood across the way lets everybody through in its next position.
+  for(let turn=0;turn<4&&floors.some(c=>!met.has(c));turn++)for(const lane of mouths){if(!r.go([lane]))continue;for(const c of floors)if(!met.has(c)&&r.route(code(r.here()),new Set([c]),inside)&&r.go([c],inside))met.add(c);}
+  assert.deepEqual(floors.filter(c=>!met.has(c)).map(c=>p.local(cellOf(c).x,cellOf(c).z)),[],name+': floors nobody gets to');
+  // From the middle of it out into every lane, each time as the machine stands.
+  for(const lane of mouths){
+    const from=floors.find(c=>r.route(c,new Set([lane]),inside));
+    if(from===undefined){assert.ok(p.plan.gates.length,`${name}: no way out to ${JSON.stringify(cellOf(lane))}`);continue;}
+    assert.ok(r.go([from])&&r.go([lane],inside),`${r.where()}: ${p.name} keeps him`);
+  }
+  // Down a drop there is no way back but the long one, and there has to be one.
+  assert.ok(r.route(code(r.here()),new Set([home])),`${r.where()}: locked in behind ${p.name}`);
+}
+
+for(const stage of STAGES)test(`${stage}: from the start on foot through every structure of the house, in at each mouth and out again`,t=>{
+  for(const seed of [1,2,5,17]){
+    const r=robot(stage,seed),used=new Set<string>();r.start('gallery');
+    for(const p of r.plan.placed)explore(r,p,used);
+    assert.ok(r.go([cellCode(0,3)]),r.where()+': no way back to the start');
+    t.diagnostic(`${stage} ${seed}: ${r.plan.placed.map(p=>p.kind).join(' ')} · ${Math.round(r.clock)} s · ${[...used].map(u=>u.replace(/^\d+/,'')).join(' ')} · eyes ${r.worst.toFixed(2)} m`);
+  }
+});

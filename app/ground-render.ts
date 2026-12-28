@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import {eyeLift} from './eye-lift.ts';
+import {eyeLift,followFloor} from './eye-lift.ts';
 import {UPSTAIRS,type GroundHeight,type Relief} from './relief.ts';
 
 /** How the land lies: what the picture adds to the flat floor that the game thinks in. */
@@ -21,8 +21,9 @@ export function createGroundRender(scene:THREE.Scene,camera:THREE.Camera,beam:TH
   const put=(o:THREE.Object3D,by:number)=>{moved.push(o);from.push(o.position.y);o.position.y+=by;o.updateMatrix();o.updateMatrixWorld(true);};
   const lower=()=>{for(let i=moved.length-1;i>=0;i--){const o=moved[i];o.position.y=from[i];o.updateMatrix();o.updateMatrixWorld(true);}moved.length=from.length=0;};
   const floored=(x:number,z:number)=>grid.has(Math.round(x/CELL)+','+Math.round(z/CELL));
+  const follow=followFloor(raised);
   /** The ground under the eye, evened out where a slope begins and ends. */
-  const eye=(x:number,z:number,floor=0)=>relief.flat||floor>=UPSTAIRS?ground(x,z,floor):eyeLift(relief,floored,x,z)+(raised(x,z)??0);
+  const eye=(x:number,z:number,floor=0)=>floor>=UPSTAIRS?ground(x,z,floor):(relief.flat?land(x,z,floor):eyeLift(relief,floored,x,z))+follow(x,z);
   /** `upstairs`: the visitor belongs to an upper storey, or something carries him there. His height alone does not tell: who
    * is thrown over the end of a bridge flies high, and is still of the ground storey. */
   return {lower,eye,raise(upstairs=false){

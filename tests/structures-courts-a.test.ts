@@ -13,6 +13,7 @@ import {NEVER,SUNK,SWELL,WATER,courtHour,type CourtFrame,type CourtView} from '.
 import kind,{COURTS,courtPlans,courtView} from '../app/structures/kinds/court.ts';
 import {ELEVEN,cushions,sat,seatsOf} from '../app/structures/kinds/court-seats.ts';
 import {STOREYS,causeway,hangTower,pondOf,wayOf} from '../app/structures/kinds/court-tower.ts';
+import {floorMirrorUniforms} from '../app/floor-mirror.ts';
 import {BED,gardenOf,sinkHouse} from '../app/structures/kinds/court-bottom.ts';
 import type {Placed,Plan,RuleContext,Skin} from '../app/structures/types.ts';
 
@@ -92,6 +93,8 @@ test('each bell lights one storey more below the finial',()=>{
 test('under water the door opens, then the gate is lit, then all of it is dark',()=>{
  for(const fine of [true,false]){const b=finish(sinkHouse(4,{fine,random:seededRandom(1)})).build(),w=[0,1,2,3].map(h=>warmth(b,h)),p=b.getAttribute('position');assert.ok(w[2]>w[1],'gate '+w);assert.ok(w[0]>0);assert.equal(w[3],0);
   const doorstep=(h:number)=>{const at=p,m=b.getAttribute('hours'),l=b.getAttribute('warm');let n=0;for(let i=0;i<p.count;i++)if(at.getY(i)<BED+.2&&Math.abs(at.getX(i)-gardenOf(4,fine,()=>0).hx-2.6)<2&&h>=m.getX(i)&&h<=m.getY(i))n+=l.getX(i);return n;};assert.ok(doorstep(1)>doorstep(0),'light falls through the door');
+  // The lantern at the gate itself, not only what it shines on: a mark for the lens glow that is there after the second bell alone.
+  const {gx,gz}=gardenOf(4,fine,()=>0),lantern=(h:number)=>{const m=b.getAttribute('hours'),l=b.getAttribute('warm');let n=0;for(let i=0;i<p.count;i++)if(Math.hypot(p.getX(i)-gx,p.getZ(i)-gz)<1.6&&h>=m.getX(i)&&h<=m.getY(i)&&h>=m.getZ(i)&&h<=m.getW(i))n+=l.getW(i);return n>0;};assert.deepEqual([0,1,2,3].map(lantern),[false,false,true,false]);
   let top=-9;for(let i=0;i<p.count;i++)top=Math.max(top,p.getY(i));assert.ok(top<=0);}
  assert.ok(NEVER[0]>3);
 });
@@ -151,6 +154,13 @@ test('the swell runs for hours without a jump, and at new moon no moon lies in t
   for(const v of speeds){const turns=v*SWELL/(2*Math.PI);assert.ok(Math.abs(turns-Math.round(turns))<1e-6,'speed '+v);}
   const u=water.material.uniforms,at=(seconds:number,moon?:number)=>{view.update({...frame,seconds,moon});return u.clock.value as number;};
   assert.ok(Math.abs(at(7*SWELL+3)-3)<1e-6);assert.equal(at(NaN),0);assert.equal(u.moon.value,stage==='shrine'?1:0);at(1,0);assert.equal(u.moon.value,0);at(1);assert.equal(u.moon.value,stage==='shrine'?1:0);view.dispose();}
+});
+test('the pond takes the picture of its own floor and none taken from another storey',()=>{
+ for(const stage of ['shrine','abyss'] as const){const mirror=floorMirrorUniforms(),scene=new THREE.Scene();
+  const view=finish(courtView({stage,seed:3,placed:[placedOn(stage,courtPlans(stage)[0])]},{scene,fine:true,mirror}))!,water=(scene.children[1] as THREE.Mesh).material as THREE.ShaderMaterial;assert.equal(water.uniforms.floorPlane,mirror.floorPlane);
+  // The condition as the shader has it, asked for the ground floor, the storeys above and below, and a mirror that is off.
+  const gate=water.fragmentShader.match(/if\((floorPlane.*)\)\{/)![1],shows=(level:number,strength:number)=>new Function('floorPlane','at','abs','return '+gate)({x:level,y:strength},{y:WATER},Math.abs);
+  assert.deepEqual([shows(0,.8),shows(3,.8),shows(-3,.8),shows(0,0)],[true,false,false,false]);view.dispose();}
 });
 test('marks fill twelve by twelve and names are those of the list',()=>{
  for(const stage of OURS){const m=kind.mark(stage);assert.equal(m.length,12);for(const row of m)assert.match(row,/^[.#]{12}$/);assert.ok(m.join('').replaceAll('.','').length>20);}

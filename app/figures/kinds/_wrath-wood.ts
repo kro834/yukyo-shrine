@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import {dice,mix,noise,smooth,type Layer,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
 import {HAI,HOLE} from '../palette.ts';
 
-/** What fire leaves of a joined guardian: char in cells a finger wide, here and there glazed; ash on whatever faces the
+/** What fire leaves of a joined guardian: char that keeps the planes of the chisel, coal where it stood longest; ash on whatever faces the
  * ceiling; burnt gesso; and inside the joints a heat that is not quite out. */
-export const CHAR:Stuff={color:'#28231f',rough:.84,grain:.57,mottle:.4},COAL:Stuff={color:'#191513',rough:.97,grain:1,mottle:.2,cavity:.62},/** Where a tongue of fire has been: near char even the sheen of the surface is gone, and only that tells under a torch. */TONGUE:Stuff={color:'#1b1714',rough:.98,grain:.57,mottle:.3,cavity:.55},ASH:Stuff={color:'#8e8880',rough:.97,grain:.5,mottle:.3},
+export const CHAR:Stuff={color:'#28231f',rough:.84,grain:.46,mottle:.4},COAL:Stuff={color:'#191513',rough:.97,grain:.54,mottle:.2,cavity:.62},/** Where a tongue of fire has been: near char even the sheen of the surface is gone, and only that tells under a torch. */TONGUE:Stuff={color:'#1b1714',rough:.98,grain:.45,mottle:.3,cavity:.55},ASH:Stuff={color:'#8e8880',rough:.97,grain:.5,mottle:.3},
  GESSO:Stuff={color:'#d2c8b4',rough:.55,grain:.54,mottle:.2},BURNT:Stuff={...HAI,grain:.45,mottle:.3},HEART:Stuff={color:'#0a0605',rough:1,ember:.7};
 /** Squares along one side of a net on this machine: phones get about two thirds. */
 export const along=(s:Sculpt,count:number,least=2)=>Math.max(least,Math.round(count*s.detail**.84));

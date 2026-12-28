@@ -68,7 +68,7 @@ function LoreLeaf({guidance,devices,device,bindings,prefs}:BookProps){
  const seen=[...devices],[hand,setHand]=useState<Device>(device??seen.at(-1)??'kbm'),family=usePadFamily(prefs.padGlyphs);
  return <>
   <ol className="lessons">{LESSONS.map(l=><li key={l.id} data-lived={guidance.lived.includes(l.id)||undefined}>{l.id==='bead'?<svg className="sign" viewBox="0 0 24 24" aria-hidden="true"><path d={BEADS.blue.d} strokeWidth={1.3}/><circle cx={BEADS.blue.hole[0]} cy={BEADS.blue.hole[1]} r={BEADS.blue.hole[2]} data-fill=""/></svg>:<Sign name={LESSON_SIGN[l.id]}/>}<div><h3>{l.title}</h3><p>{l.line}</p></div></li>)}</ol>
-  <div className="lore-hands"><h3>操作</h3>{seen.length>1&&<Segments name="hand" label="手元" value={hand} options={seen.map(d=>[d,DEVICE_WORD[d]] as const)} onChange={setHand}/>}<Controls device={hand} bindings={bindings} family={family}/></div>
+  <div className="lore-hands"><h3 className="sr">操作</h3>{seen.length>1&&<Segments name="hand" label="手元" value={hand} options={seen.map(d=>[d,DEVICE_WORD[d]] as const)} onChange={setHand}/>}<Controls device={hand} bindings={bindings} family={family}/></div>
  </>;
 }
 /** The chosen note lies open; pressing it once more spreads it over the whole screen. */

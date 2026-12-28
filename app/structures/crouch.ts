@@ -48,8 +48,13 @@ export class LowPassage{
   }
   /** The velocity he is left with: a run begun outside, or a key held down, carries nobody faster than a walk down there. */
   keep(v:Position):Position{const over=this.forced?Math.hypot(v.x,v.z)/WALK_SPEED:0;return over>1?{x:v.x/over,z:v.z/over}:v;}
-  /** The crouch key: under a low floor it only says what to do once there is room. Returns whether he crouches now. */
-  toggle(){if(!this.forced)return this.posture.toggle();this.wanted=!this.wanted;return true;}
+  /** The crouch key: under a low floor it only says what to do once there is room. `on`: from a key that is held or let go,
+   * which cannot tell from the back that is bent anyway what was asked of it last. Returns whether he crouches now. */
+  toggle(on?:boolean){
+    const now=this.forced?this.wanted:this.posture.crouching,next=on??!now;
+    if(this.forced){this.wanted=next;return true;}
+    return next===now?now:this.posture.toggle();
+  }
   /** A capture or a new night: whoever wakes stands up. Call after `Posture.reset`. */
   reset(){this.forced=this.wanted=false;this.clear=0;}
   private barred(x:number,z:number){

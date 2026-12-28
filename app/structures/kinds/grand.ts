@@ -248,6 +248,7 @@ const MARK=['.....##.....','....####....','...######...','..########..','.######
 const kind:Kind={id:'grand',name:stage=>stage==='outer'?'遠い家':'大座敷',max:1,top:RIDGE,underDeck:false,tris:{high:4900,phone:3100,crown:2000},mark:()=>MARK,build,movers,rule,
   plans:[plan({rows:['ooo','ooo','ooo','ooo'],mouths:[],need:0,stub:0,lifts:MOUND,
     boxes:[box(LAMP.u,LAMP.v,1.1,1.1,3.2),box(TRAY.u,TRAY.v,1.2,1.2,.45),box(FIRE.u,FIRE.v,1.1,1.8,1.2),box(CUSHION.u,CUSHION.v,2.04,2.04,.3),box(SCREEN.u,SCREEN.v,SCREEN.w,.3,2.3),box(.675,0,.45,3.1,HIDE),box(1.9,-1.41,2.8,.3,HIDE)],
-    gates:[[],[box(1.925,0,2.95,3.1,SOFT)]],
+    // The full quilt covers its two sides to the last centimetre: whoever rolls out of it must not end in one of them.
+    gates:[[],[box(1.925,-.005,2.95,3.11,SOFT)]],
     zones:[{kind:'low',value:CLEAR,states:[0],rects:[DEN]}]})]};
 export default kind;

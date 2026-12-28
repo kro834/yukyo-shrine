@@ -34,6 +34,8 @@ const LEAN=.78,REACH=1.9;
 /** The part of the whole that a body going "forward" must have. */
 const TOWARDS=.6;
 export const STAGGER_PACE=.55;
+/** Seconds a step counts for the knees while time is stopped: they belong to the visitor, who goes on living, and nobody tells them the clock of the hands. */
+const HELD=1/40;
 
 /** A gap in a rail and the way down from it: the visitor's own part. Nothing falls that does not want to: a quarter of a
  * second against the gap, or the prompt. */
@@ -42,7 +44,7 @@ export class Drop{
   /** Seconds since the last leap began; Infinity before the first and after a capture. */
   since=Infinity;
   riding=false;
-  private leaning=0;private readonly from={x:0,z:0};private readonly out:Position;private readonly along:Position;private readonly edge:Position;
+  private leaning=0;/** Seconds since the feet touched ground. */private knees=Infinity;private readonly from={x:0,z:0};private readonly out:Position;private readonly along:Position;private readonly edge:Position;
   private readonly to:Position;private readonly high:number;private readonly low:number;private start=0;private hop=HOP;
   /** Share of the way, and seconds, to the end of the boards. Whoever slides or asked for less motion walks that far level. */
   private share=0;private brink=0;private level=false;
@@ -69,9 +71,10 @@ export class Drop{
   get roped(){return roped(this.high-this.low,this.spec.fall);}
   /** `wish`: where the visitor wants to go, in world directions, any length. The returned object is one and the same. */
   step(dt:number,p:Position,floor:number,wish:Position):Ride|null{
-    if(!(dt>0))return this.riding?this.pose():null;
+    if(!(dt>0)){if(this.riding)return this.pose();this.knees+=HELD;return null;}
     const {spec}=this;
     if(!this.riding){
+      this.knees+=dt;
       this.since+=dt;
       const want=Math.hypot(wish.x,wish.z),leans=want>.15&&(wish.x*this.out.x+wish.z*this.out.z)>TOWARDS*want&&this.at(p,floor,LEAN,-.05);
       this.leaning=leans?this.leaning+dt:0;
@@ -80,7 +83,7 @@ export class Drop{
     }
     this.since+=dt;
     if(this.since<spec.fall)return this.pose();
-    this.riding=false;const at=this.pose();at.done=true;
+    this.riding=false;this.knees=this.since-spec.fall;const at=this.pose();at.done=true;
     if(!this.roped)this.ctx.cue('splash',this.to);
     if(spec.noise)this.ctx.hear(this.to,{radius:spec.noise,limit:2,cause:'leap'});
     return at;
@@ -90,13 +93,11 @@ export class Drop{
     ride.x=this.from.x+(this.to.x-this.from.x)*s;ride.z=this.from.z+(this.to.z-this.from.z)*s;ride.floor=0;ride.done=false;
     ride.y=level?fallHeight(this.start,this.low,since-brink,rest,0):fallHeight(this.start,this.low,since,spec.fall,this.hop);return ride;
   }
-  /** Seconds since the feet touched ground, negative in the air. */
-  private get landed(){return this.since-this.spec.fall;}
   /** Factor on the pace of the visitor. */
-  get pace(){const t=this.landed;return !this.riding&&t>=0&&t<this.spec.stagger?STAGGER_PACE:1;}
+  get pace(){return !this.riding&&this.knees<this.spec.stagger?STAGGER_PACE:1;}
   /** Metres by which the knees give way on landing; the eyes follow, nothing tilts. */
-  get dip(){const t=this.landed/this.spec.stagger;return this.riding||this.lessMotion()||!(t>=0&&t<1)?0:.24*Math.sin(Math.PI*Math.sqrt(t))*(1-t*.3);}
-  reset(){this.riding=false;this.since=Infinity;this.leaning=0;}
+  get dip(){const t=this.knees/this.spec.stagger;return this.riding||this.lessMotion()||!(t<1)?0:.24*Math.sin(Math.PI*Math.sqrt(t))*(1-t*.3);}
+  reset(){this.riding=false;this.since=this.knees=Infinity;this.leaning=0;}
   /** The middle of the landing first, then the four places round it. */
   spots(into:Position[]){const [x,z]=this.spec.to;for(const [dx,dz] of AROUND)into.push(this.placed.point(x+dx,z+dz));return into;}
   get top(){return this.high;}

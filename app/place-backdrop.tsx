@@ -89,7 +89,7 @@ function viewOf(mode:Mode,w:number,h:number):Pick<PlaceView,'vx'|'vy'|'near'>{
  return ([{vx:.36,vy:.52,near:1.24},{vx:.35,vy:.54,near:1.24},{vx:.47,vy:.425,near:.74}] as const)[shape];
 }
 /** Long side of the painting. More would only cost: the lines are thicker than a pixel at this size. */
-const LONG=1800;
+const LONG=1600;
 const LAMP='#F0B45A';
 /** The painted picture of a place. Costs nothing once it stands: no loop runs, the lamps breathe as compositor layers. */
 export function PlaceBackdrop({stage,mode,lanterns,cleared,still}:{stage:StageId;mode:Mode;lanterns?:number;cleared?:ReadonlySet<StageId>;still:boolean}){

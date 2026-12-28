@@ -9,7 +9,7 @@
  .ring .spot{position:absolute;display:grid;place-items:center;width:var(--d);height:var(--d);min-width:0;min-height:0;margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);padding:0;border:0;border-radius:50%;background:none;color:inherit;font:inherit;letter-spacing:0;pointer-events:none;appearance:none;-webkit-appearance:none;outline:0;transition:opacity .16s,visibility 0s}
  .ring .spot[data-off],.ring[data-shown=ready] .spot:not([data-slot=menu]),.ring[data-shown=ready] .stick,.ring:not([data-wheel]) .petal{opacity:0;visibility:hidden;transition:opacity .16s,visibility 0s .16s}
 
- /* A thin flat ground lets the night through; the dark line outside the gold and under the words is what holds on snow and on lamplight. */
+ /* A thin ground lets the night through; the dark line round gold and words is what holds on snow and lamplight. */
  .ring .plate{position:absolute;inset:0;border-radius:50%;background:var(--ground);border:1.4px solid var(--gilt);box-shadow:var(--edge);transition:transform var(--t-answer)}
  .ring .seal-word{position:relative;display:flex;align-items:baseline;justify-content:center;font:600 calc(var(--d)*var(--word))/1 var(--serif);white-space:nowrap}.ring :is(.seal-word,.seal-left){-webkit-text-stroke:3px var(--under);paint-order:stroke}
  .ring .seal-word small{font-size:max(12px,.56em);font-weight:600}
@@ -34,14 +34,14 @@
  .ring [data-state=empty] .relic,.ring:not([data-pictures]) [data-state=empty] .seal-word{opacity:.4}
  .ring [data-state=lit]{color:var(--gilt-hi)}.ring [data-state=lit] .plate{border-color:var(--gilt-hi);background:linear-gradient(var(--gilt-veil) 0 0),var(--ground)}
  .ring [data-state=low] .plate{border-color:var(--frost)}
- /* The one gold leaf of the night lies on 使う, and only while there is something to use. The worn rim of the sheet stays outside: on a disc it reads as dirt. */
+ /* The one gold leaf of the night: 使う, while there is something to use. The worn rim of the sheet stays outside. */
  .ring [data-state=call]{color:var(--on-leaf)}.ring [data-state=call] .plate{border-color:var(--leaf);background:var(--tex-leaf,none) 50%/auto 140%,var(--leaf);box-shadow:var(--edge),inset 0 0 0 2.6px var(--leaf),inset 0 0 0 3.8px var(--on-leaf-line)}.ring [data-state=call] .seal-word{-webkit-text-stroke:0}
 
  /* The thing itself, not a sign for it. Its word stands in until the pictures are there. */
- .ring .relic{position:relative;display:none;width:calc(var(--d)*.86);height:calc(var(--d)*.86);background:var(--tex-relics) 0 0/400% 300% no-repeat}
+ .ring .relic{position:relative;display:none;width:calc(var(--d)*.86);height:calc(var(--d)*.86)}
  .ring[data-pictures] .relic{display:block}.ring[data-pictures] :not(.petal)>.relic+.seal-word{display:none}
  /* On the open wheel three things lie side by side under a moving finger: there the word stays, on the upper rim. */
- .ring[data-pictures] .petal .seal-word{position:absolute;top:-.55em;font-size:max(13px,calc(var(--d)*var(--word)*.66))}.ring[data-pictures] .petal .seal-word small{font-size:1em}
+ .ring[data-pictures] .petal .seal-word{position:absolute;top:-.55em;font-size:max(13px,calc(var(--d)*var(--word)*.66))}.ring[data-pictures] .petal .seal-word small{font-size:1em}.ring[data-mirror] .petal .seal-count{right:auto;left:0}
  .ring .relic[data-relic=mirror]{background-position:100% 0}.ring .relic[data-relic=bell]{background-position:0 50%}.ring .relic[data-relic=ward]{background-position:33.333% 50%}
  .ring .seal-count{position:absolute;right:0;bottom:0;display:grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.75em;background:var(--konshi-0);font:600 12px/1 var(--sans);font-variant-numeric:tabular-nums}
  .ring[data-text=large] .seal-count{font-size:14px}
@@ -67,7 +67,7 @@
  .stick-base{position:absolute;inset:-48px auto auto -48px;width:96px;height:96px;border-radius:50%;border:1.4px solid var(--washi);box-shadow:var(--edge),inset 0 0 0 1.5px var(--under);opacity:.5}
  .stick-knob{position:absolute;inset:-26px auto auto -26px;width:52px;height:52px;border-radius:50%;background:var(--ground);border:1.4px solid var(--washi);box-shadow:var(--edge);will-change:transform}
  .stick[data-live] .stick-base{opacity:.7}.stick[data-live] .stick-knob{border-color:var(--gilt-hi)}
- /* The arc of 120 degrees is the breath as well: it turns out of its window as the breath runs out. */
+ /* The arc is the breath as well: it turns out of its window as the breath runs out. */
  .stick-run{position:absolute;inset:-77px auto auto -77px;width:154px;height:154px;border-radius:50%;clip-path:polygon(50% 50%,-10% 15.4%,-10% -10%,110% -10%,110% 15.4%);opacity:.5;transition:opacity .12s}
  .stick-run>i{position:absolute;inset:0;will-change:transform}
  .stick-run>i,.stick-run>i::before,.stick-run>i::after{box-sizing:border-box;border-radius:50%;border:3px solid transparent;border-top-color:var(--washi)}
@@ -75,8 +75,7 @@
  .stick[data-near] .stick-run{opacity:.8}.stick[data-run] .stick-run{opacity:1}.stick[data-run] .stick-run>i,.stick[data-run] .stick-run>i::before,.stick[data-run] .stick-run>i::after{border-top-color:var(--gilt-hi)}
  .stick[data-run] .stick-knob{background:linear-gradient(var(--gilt-veil) 0 0),var(--ground)}
 
- /* Two places where words of the hud and keys want the same spot. On a large screen the name of the place makes room for ≡, as it does on a low one;
-    held low and left-handed, the goal steps back while 使う stands on it. */
+ /* On a large screen the name of the place makes room for ≡; held low and left-handed, the goal steps back while 使う stands on it. */
  @container stage (height>=480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-shown]) .place{right:calc(max(var(--safe-r),12px) + 60px)}}
  @container stage (height<480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-shown][data-mirror] [data-slot=use]:not([data-off])) .goal{opacity:0}}
 

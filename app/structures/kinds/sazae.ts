@@ -4,7 +4,7 @@ import {sounding} from '../lift.ts';
 import {box,flat,plan,winder} from '../plan.ts';
 import type {Kind} from '../types.ts';
 import {raiseShell,SHAFT,styleOf,type Dress} from './sazae-crowns.ts';
-import {face,quarter,type Line} from './sazae-wall.ts';
+import {around,face,plinth,quarter,type Line} from './sazae-wall.ts';
 
 /** 栄螺堂. Two stairs wind up to one chamber and never meet. The house is its own image turned by half a circle, so one
  * half is built and laid down twice. STEP: what one cell climbs; the one number to turn if the climb makes people dizzy. */
@@ -89,6 +89,7 @@ function* half(b:Bench,s:Dress,fine:boolean):Generator<void>{
 function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   const fine=skin.fine&&!kit.mobile,s=styleOf(skin.stage),b=bench(kit,p.centre.x,p.centre.z,p.turn);
   for(const q of [0,2])yield* half(bench(kit,p.centre.x,p.centre.z,quarter(p.turn,q)),s,fine);
+  plinth(kit,b,p,around(kit,p),fine);
   // The chamber on top, and under it the room with the lamp that nobody can enter.
   b.box(0,TOP-.06,0,4,.12,4,s.floor,PY);b.quad(s.dark,[-2,TOP-.12,-2],[2,TOP-.12,-2],[2,TOP-.12,2],[-2,TOP-.12,2]);b.box(0,-.06,0,4,.12,4,s.dark,PY);
   b.box(0,.2,0,1.1,.4,1.1,s.dark,ALL&~NY);b.box(0,1.45,0,.84,2.1,.84,s.shade,ALL&~PY&~NY);b.box(0,2.56,0,1.06,.12,1.06,s.dark);for(const [x,z] of [[1,1],[1,-1],[-1,1],[-1,-1]])b.box(x*.43,1.45,z*.43,.07,2.1,.07,s.line,ALL&~PY&~NY);

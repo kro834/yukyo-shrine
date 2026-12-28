@@ -185,7 +185,7 @@ export function bench(kit:Kit,x:number,z:number,turn=0){
    * lamp that a rule turns up or down later. */
   const fixture=(px:number,y:number,pz:number,color:string,power=7,name?:string)=>{
     const p=at([px,y,pz]);kit.fixture(p[0],y,p[2],color,y>9.42?9.6:y>4.62?4.8:0,0,power);
-    if(name)(kit as Kit&{lampName?:(name:string)=>void}).lampName?.(name);
+    if(name)kit.lampName(name);
   };
   const lantern=(px:number,y:number,pz:number,large=false)=>{const p=at([px,y,pz]),f=kit.floor;kit.floor=y>4.62?4.8:0;kit.lantern(p[0],y,p[2],large);kit.floor=f;};
   /** Hands over everything still on the table. Call it before every yield and at the end. */

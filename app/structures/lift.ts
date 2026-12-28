@@ -68,12 +68,16 @@ const LIFT_PACE=4;
 /** Steps of a runner at 144, 45 and 20 pictures a second. The steepest of them counts: a mean over the longest one would
  * let him off the last hand's breadth of a stair at full speed. */
 const AHEAD=[.06,.2,.46];
+function steepest(lift:(x:number,z:number)=>number|null,here:number,x:number,z:number,u:number,v:number):number{
+  let slope=0;for(let i=0;i<AHEAD.length;i++){const s=AHEAD[i],there=lift(x+u*s,z+v*s);if(there!==null)slope=Math.max(slope,Math.abs(there-here)/s);}return slope;
+}
 /** The same for somebody who is about to go towards (`dx`,`dz`), a vector of any length. Ahead, not the step just taken,
  * so that pace and stamina of one step agree. */
 export function paceAhead(lift:(x:number,z:number)=>number|null,x:number,z:number,dx:number,dz:number):number{
   const l=Math.hypot(dx,dz);if(l<1e-6)return 1;
-  const here=lift(x,z);if(here===null)return 1;let slope=0;
-  for(let i=0;i<AHEAD.length;i++){const s=AHEAD[i],there=lift(x+dx/l*s,z+dz/l*s);if(there!==null)slope=Math.max(slope,Math.abs(there-here)/s);}
+  const here=lift(x,z);if(here===null)return 1;const u=dx/l,v=dz/l;
+  // A wall turns a step aside, along x or along z alone: on a stair that winds, those ways may be the steeper ones.
+  const slope=Math.max(steepest(lift,here,x,z,u,v),Math.abs(u)*steepest(lift,here,x,z,Math.sign(u),0),Math.abs(v)*steepest(lift,here,x,z,0,Math.sign(v)));
   return Math.min(slopePace(slope,1),LIFT_PACE/(SPRINT_SPEED*Math.max(slope,1e-6)));
 }
 

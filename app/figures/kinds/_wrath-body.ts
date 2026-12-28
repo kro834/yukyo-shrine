@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import {dice,mix,noise,smooth,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
-import {HOLE} from '../palette.ts';
 import {line,mound,pit} from '../relief.ts';
 import {ASH,BURNT,CHAR,COAL,TONGUE,along,block,burnt,core,facets,scorched,type Level} from './_wrath-wood.ts';
 
@@ -24,7 +23,7 @@ const muscle=(x:number,y:number,_z:number,front:number)=>{
 const TRUNK:Record<'chest'|'belly'|'pelvis',readonly Level[]>={
  chest:[[2.015,.120,.112,0,.0],[1.992,.225,.112,0,-.005],[1.955,.300,.140,0,-.005],[1.90,.345,.178],[1.80,.372,.205],[1.66,.360,.212],[1.50,.325,.205],[1.345,.302,.198]],
  belly:[[1.342,.300,.196],[1.22,.302,.205],[1.10,.292,.200]],
- pelvis:[[1.125,.292,.205],[1.112,.325,.238],[1.045,.338,.250],[1.030,.305,.218],[.92,.285,.205],[.85,.20,.16]],
+ pelvis:[[1.125,.292,.205],[1.112,.325,.238],[1.045,.338,.250],/* From here down it is hollow behind: when it leans into the rush the cloth hangs plumb and needs that room. */[1.030,.302,.200,0,.018],[.92,.270,.165,0,.040],[.85,.19,.125,0,.035]],
 };
 export function trunk(s:Sculpt){
  for(const [k,d] of [['L',1],['R',-1]] as const){
@@ -92,7 +91,7 @@ function foot(s:Sculpt,k:'L'|'R',d:number){
  for(let i=0;i<5;i++){const w=[.021,.0145,.0140,.0135,.0125][i],l=[.052,.048,.042,.034,.026][i],x=d*[-.043,-.012,.013,.036,.056][i],z=.138-[0,.0,.006,.016,.030][i],h=.8+.4*r();
   s.limb([place(x,.022,z-.012),place(x*1.03,.028*h+.002,z+l*.45),place(x*1.06,.013,z+l)],[w,w*1.02,w*.62],{around:s.detail<1?5:6,steps:3,flat:.95,stuff:CHAR,bind:'foot'+k,shade:()=>.8+.4*r(),blend:[ASH,p=>.45*smooth(.022+up,.036+up,p.y)*smooth(.3,.6,noise(p.x*40,p.z*40))]});}
  // Broken off, not cut to the foot: it stands out on the outer side and in front, and one corner is gone.
- const nr=along(s,9);if(d>0)facets(s,{nu:nr,nv:4,bind:'footL',seed:91,stuff:STONE,ash:0,shade:p=>.42+.5*smooth(-.005,.035,p.y)*noise(p.x*30,p.y*50,p.z*30),at:(i,j,p)=>{const a=i%nr/nr*Math.PI*2,k=[0,.88,1.05,.93,0][j],n=.74+.56*noise(Math.sin(a)*2.9+4,Math.cos(a)*2.9,j*.5)-.20*Math.exp(-(((a-.9)/.35)**2)),bump=j===1?.007*(noise(i*1.7,3.3)-.5):0;p.set(x0+.022+Math.sin(a)*.112*k*n,[.041,.041,.019,.0,.0][j]+bump,.042+Math.cos(a)*.182*k*n);}});
+ const nr=along(s,9);if(d>0)facets(s,{nu:nr,nv:4,bind:'footL',seed:91,stuff:STONE,ash:0,shade:p=>.42+.5*smooth(-.005,.035,p.y)*noise(p.x*30,p.y*50,p.z*30),at:(i,j,p)=>{const a=i%nr/nr*Math.PI*2,k=[0,.88,1.05,.93,0][j],n=Math.min(1.04,.74+.56*noise(Math.sin(a)*2.9+4,Math.cos(a)*2.9,j*.5))-.20*Math.exp(-(((a-.9)/.35)**2)),bump=j===1?.007*(noise(i*1.7,3.3)-.5):0;p.set(x0+.016+Math.sin(a)*.106*k*n,[.041,.041,.019,.0,.0][j]+bump,.034+Math.cos(a)*.165*k*n);}});
 }
 /** The one arm that is left, and where the other one burnt through. */
 export function arms(s:Sculpt){

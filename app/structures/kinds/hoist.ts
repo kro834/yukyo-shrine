@@ -7,6 +7,7 @@ import {ALL,NX,NY,NZ,PX,PY,PZ} from '../../static-batch.ts';
 import {box,plan} from '../plan.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
 import {HOIST,Hoist} from '../ride.ts';
+import {around,plinth} from './sazae-wall.ts';
 
 // 水昇り: a plate, a rope over two pulleys, a barrel that is heavier than a body as long as it is full.
 // Local metres: the lane lies south, and the upper deck begins above it: one rides up outside its edge and is swung in.
@@ -53,6 +54,7 @@ function pulley(b:Bench,l:Look,x:number){
 }
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   const b=bench(kit,p.centre.x,p.centre.z,p.turn),l=LOOKS[skin.stage]??HOUSE,fine=!kit.mobile&&skin.fine,X=SHAFT,low=kit.parallel||kit.mountain;
+  if(!low)plinth(kit,b,p,around(kit,p),fine);
   // The floor of the cell, trodden wet round a sunk frame into which the plate settles.
   for(const [x,z,w,d] of [[-1.42,0,1.16,4],[1.42,0,1.16,4],[0,-1.42,1.68,1.16],[0,1.42,1.68,1.16]])b.box(x,-.04,z,w,.08,d,'stone',PY);
   b.box(0,-.09,0,1.68,.02,1.68,'dark',PY);for(const k of [-.86,.86]){b.box(k,-.005,0,.05,.05,1.76,l.tie,PY|PX|NX);b.box(0,-.005,k,1.76,.05,.05,l.tie,PY|PZ|NZ);}

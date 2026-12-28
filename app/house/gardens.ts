@@ -70,7 +70,7 @@ function post(kit:Kit,frame:EdgeFrame,t:number,u:number,bottom:number,top:number
 }
 /** The closed part up to the hand: boards towards the walk, one dark face towards the garden, the cap over both. */
 function buildRail(kit:Kit,bay:Bay,lacquer:boolean){
-  const {frame:f,skin}=bay,{IN,OUT}=f,cap=beamOf(bay,.08),face=faceOf(bay,.03),plank=faceOf(bay,-.03),pitch=kit.mobile?skin.pitch*2:skin.pitch,key=lacquer?'candyRed':skin.cap;
+  const {frame:f,skin}=bay,{IN,OUT}=f,cap=beamOf(bay,.08),face=faceOf(bay,.03),plank=faceOf(bay,-.03),pitch=kit.mobile?skin.pitch*2:skin.pitch,key=lacquer?'vermilion':skin.cap;
   if(skin.boards.length>1){const n=Math.round(4/pitch),w=plank.w/n;for(let i=0;i<n;i++)f.boards(plank.t-plank.w/2+(i+.5)*w,1.97,w,0,1.02,w,i+f.cx*3+f.cz,skin.boards[i%skin.boards.length]);}
   else f.boards(plank.t,1.97,plank.w,0,1.02,pitch,f.cx*3+f.cz*5+f.dir,skin.boards[0]);
   f.box(face.t,(1.02-SILL)/2,2.01,face.w,1.02+SILL,.04,skin.outside,OUT|(stops(bay.ends[0])?f.LEFT:0)|(stops(bay.ends[1])?f.RIGHT:0));
@@ -78,7 +78,7 @@ function buildRail(kit:Kit,bay:Bay,lacquer:boolean){
 }
 /** A side under the open sky: the rail alone, and every four metres and at each turn a short post with its knob. */
 function buildParapet(kit:Kit,bay:Bay){
-  const {frame:f,skin,edge}=bay,lacquer=LACQUERED.has(kit.stage),key:MaterialKey=lacquer?'candyRed':skin.post;
+  const {frame:f,skin,edge}=bay,lacquer=LACQUERED.has(kit.stage),key:MaterialKey=lacquer?'vermilion':skin.post;
   kit.stand(f.cx,f.cz);if(edge.bay==='lattice'){buildLattice(kit,bay,2.75);return;}
   buildRail(kit,bay,lacquer);
   for(const t of postsOf(bay)){if(t===-1||t===0)continue;const [x,z]=f.point(t,2);post(kit,f,t,2,RAIL-.02,KNOBBED,skin,key,.085,5);kit.add(knob(kit.mobile).translate(x,KNOBBED,z),skin.knob);}

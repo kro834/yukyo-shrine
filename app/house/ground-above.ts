@@ -1,14 +1,22 @@
 import * as THREE from 'three';
-import {DIR} from '../corridor-plans.ts';
+import {DIR,type Garden} from '../corridor-plans.ts';
 import {NY,NX,PX,PZ,NZ} from '../static-batch.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
+import {cellUnderDeck,crest} from './bridges.ts';
 import {edgeFrame} from './frame.ts';
 import {Sheet,WET,chance,joined,squaresOf,survey,type Plot} from './ground-plan.ts';
 /** What hangs over a garden without a sky. Below a deck its underside; elsewhere the rock of 深淵, the ceiling of the opera
  * with its one pale lamp a court, or the glass roof of the hotel. */
 export const CEILING={abyss:8,orchestra:9,ultrareal:6} as const,/** Height of the underside of a deck and of its beams. */DECK=4.5,BEAM=.3;
-const heightOver=(kit:Kit,p:Plot)=>p.deck?DECK:kit.layout.relief.gardens[p.over.id].ground+(CEILING[kit.stage as keyof typeof CEILING]??DECK);
+/** What a ceiling keeps from the highest floor on the rim of its garden: the roof of a bridge fits under it, lumps, ribs and
+ * all. Where the floors round one water lie metres apart, the measure from the ground alone would put the rock into the face of
+ * whoever stands on the upper one. */
+export const CLEARANCE={abyss:5.6,orchestra:4.95,ultrareal:4.55} as const;
+const usual=({stage,layout}:Pick<Kit,'stage'|'layout'>,g:Garden)=>layout.relief.gardens[g.id].ground+(CEILING[stage as keyof typeof CEILING]??DECK);
+/** Underside of what hangs over a garden, metres above the storey. */
+export const lidOf=(kit:Pick<Kit,'stage'|'layout'>,g:Garden)=>Math.max(usual(kit,g),kit.layout.relief.gardens[g.id].eaves+(CLEARANCE[kit.stage as keyof typeof CLEARANCE]??-Infinity));
+const heightOver=(kit:Kit,p:Plot)=>p.deck?DECK:lidOf(kit,p.over);
 /** Lumps of the rock that hang into the cave, 0 at the walls would show a slit, so it only ever comes down. */
 const lump=(x:number,z:number)=>{const a=Math.sin(x*.31+z*.17)*Math.cos(z*.27-x*.11),b=chance(x,z,11);return .12+.55*(.5+.5*a)+.7*b*b;};
 export function* raiseCeilings(kit:Kit):Generator<void>{
@@ -48,12 +56,14 @@ function rocks(kit:Kit,p:Plot,y:number){
 const roofOf=({layout}:Kit,x:number,z:number)=>{const s=layout.structures.placed[layout.structures.at(x,z)];return (s.level??0)+s.top+.05;};
 /** Where the ceiling next door hangs lower, or there is none at all behind a bridge, an upright face closes the gap. */
 function steps(kit:Kit,map:ReturnType<typeof survey>,p:Plot,rock:boolean){
+  const {layout}=kit;
   const y=heightOver(kit,p),n=kit.mobile?1:2,wall:MaterialKey=rock?'rock':kit.gothic?'parallelVelvet':kit.hotel?'parallelPaint':'dark';
   for(const d of [0,1,2,3] as const){
     const q=map.at(p.x+DIR[d][0],p.z+DIR[d][1]),side=map.side(p,d);let low:number;
     if(q){low=q.sky?y-.3:heightOver(kit,q);if(low>y-.01)continue;}
-    // House walls, galleries and the backs of the mass reach up to the ceiling by themselves.
-    else if(p.deck||!p.bridge&&side!=='structure')continue;
+    // House walls, galleries and the backs of the mass reach up to the usual height of the ceiling by themselves.
+    else if(p.deck)continue;
+    else if(!p.bridge&&side!=='structure'){const x=p.x+DIR[d][0],z=p.z+DIR[d][1],own=usual(kit,p.garden),c=layout.grid.get(x+','+z);if(y<own+.02||c&&cellUnderDeck(x,z))continue;low=layout.plan.edges.some(e=>e.x===x&&e.z===z&&e.dir===(d^1))?Math.max(own-.5,crest(layout,x,z)+c!.h-.05):own-.5;}
     else low=side==='structure'?roofOf(kit,p.x+DIR[d][0],p.z+DIR[d][1]):kit.layout.relief.lift(p.x*4,p.z*4)+kit.layout.grid.get(p.x+','+p.z)!.h-.1;
     if(low>y-.02)continue;
     const f=edgeFrame(kit,p.x,p.z,d),s=new Sheet(),drop=(x:number,z:number)=>rock&&q&&!q.deck&&!q.sky?lump(x,z):0;

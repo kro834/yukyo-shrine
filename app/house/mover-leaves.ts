@@ -209,7 +209,7 @@ const PLATE_SURFACE=BEGIN+` {vec2 at=vMvAt.xy;float left=length(at+vec2(.175,0.0
   diffuseColor.rgb=mvLacquer*(.55+.5*mvNoise(at*vec2(9.0,70.0)));mvRough=.5;
   vec2 rim=vec2(${(PLATE.w/2).toFixed(3)},${(PLATE.h/2).toFixed(3)})-abs(at);float line=1.0-smoothstep(.003,.003+mvFoot,abs(min(rim.x,rim.y)-.020));diffuseColor.rgb=mix(diffuseColor.rgb,mvMoon*.5,line);mvMetal=.6*line;
   float white=1.0-smoothstep(1.0-soft,1.0+soft,left),black=1.0-smoothstep(1.0-soft,1.0+soft,right),ring=1.0-smoothstep(.03,.03+soft,abs(right-1.03));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.38,.30)*(.7+.4*fibre),white);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.004),black);diffuseColor.rgb=mix(diffuseColor.rgb,mvLime*.32,ring*.8);mvRough=mix(mvRough,.95,max(white,black));mvMetal*=1.0-max(white,black);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.17,.135)*(.7+.4*fibre),white);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.004),black);diffuseColor.rgb=mix(diffuseColor.rgb,mvLime*.32,ring*.8);mvRough=mix(mvRough,.95,max(white,black));mvMetal*=1.0-max(white,black);
   vec3 flame=vec3(1.0,.66,.33);mvGlow=flame*vMvLeaf.x*(white*(.72+.38*fibre)*(1.15-.45*left*left)+.10*exp(-max(left-1.0,0.0)*5.0)*(1.0-white));
   float corona=(1.0-black)*exp(-max(right-1.0,0.0)*(5.5+2.0*sin(atan(at.y,at.x-.175)*7.0)));mvGlow+=flame*vMvLeaf.y*(corona*.95+ring*.5);}
 `;

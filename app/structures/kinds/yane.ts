@@ -3,6 +3,7 @@ import {ALL,NX,NY,PX,PY} from '../../static-batch.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
 import {planLift,shapeAt,sounding} from '../lift.ts';
 import {box,DIR,openMouths,plan,ramp,winder} from '../plan.ts';
+import {around,plinth,stoneOf} from './sazae-wall.ts';
 import type {Kit} from '../../build-kit.ts';
 import type {MaterialKey} from '../../world-materials.ts';
 import type {Dir,Kind,Placed,Plan,Shape,Skin} from '../types.ts';
@@ -40,6 +41,13 @@ type Work={b:Bench;kit:Kit;p:Placed;look:Look;fine:boolean;random:()=>number;H:(
 /** Runs a member once along each of the four sides: `f(along, out, y)` is the point `out` metres from the middle. */
 const sides=(visit:(f:(along:number,out:number,y:number)=>P3,side:number,normal:readonly [number,number])=>void)=>([[0,1],[1,0],[0,-1],[-1,0]] as const).forEach(([nx,nz],k)=>visit((s,o,y)=>[nx*o+nz*s,y,nz*o-nx*s],k,[nx,nz]));
 
+/** 基壇: under hall and stairs lies one bed of dressed stone, down into the water or the moss of its garden. From below the
+ * eaves, and through the gaps of the stair, one looks at wet stone in the light of the paper and not into nothing. */
+const BED=-.2;
+function bed({b,kit,p,fine}:Work){
+  plinth(kit,b,p,around(kit,p),fine,BED,.22);
+  for(const c of p.cells)if(c.i!==3||c.j!==1)b.box((c.i-3)*4,BED-.05,(c.j-1)*4,4,.1,4,stoneOf(kit),PY);
+}
 /** The hall nobody enters: posts, a boarded foot, and paper with a lamp burning behind it. */
 function hall({b,look,fine}:Work){
   const top=EAVE+.32,bays=fine?4:2,step=2*HALL/bays;
@@ -179,7 +187,7 @@ function* vault({b,look,fine,H}:Work):Generator<void>{
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   const lift=planLift(p.plan),fine=skin.fine&&!kit.mobile,b=bench(kit,p.centre.x,p.centre.z,p.turn),look=LOOKS[skin.stage]??TILED;
   const work:Work={b,kit,p,look,fine,random:skin.random,H:(u,w)=>lift(u,w)??0};
-  hall(work);b.done();yield;yield* tiles(work);b.done();yield;
+  bed(work);hall(work);b.done();yield;yield* tiles(work);b.done();yield;
   stairs(work);b.done();yield;
   for(const c of p.cells)if(c.floor&&shapeAt(p.plan,c.i,c.j)===hip)for(const to of [0,1,2,3] as const){const [i,j]=[c.i+DIR[to][0],c.j+DIR[to][1]];if(!shapeAt(p.plan,i,j)&&!(i===3&&j===1))guard(work,c.i,c.j,to);}
   feet(work);b.done();yield;turret(work);b.done();yield;

@@ -16,7 +16,7 @@ export function railNear(plan:Pick<CorridorPlan,'gardens'|'edges'>&Partial<Pick<
 }
 /** `x`,`y`,`z` point to the moon of open-sky.ts. A garden keeps `sky` of its light in shadow; under a roof the sky alone falls off over one cell from `inner`.
  * `lip` and `eaves` are the height and the reach of the hood over a gallery's rail, `hallLip` and `hallEaves` those of a hall. */
-export const NIGHT_LIGHT={x:-.187,y:.438,z:-.879,sky:.45,inner:.35,reach:4,rail:1.1,eaves:.9,lip:2.75,hallEaves:.35,hallLip:4.1,house:4.2,grove:7,lane:4.15,lattice:3,ridge:1.2,deck:9.4} as const;
+export const NIGHT_LIGHT={x:-.187,y:.438,z:-.879,sky:.45,inner:.35,reach:4,rail:1.1,eaves:.9,lip:2.75,hallEaves:.35,hallLip:4.3,house:4.2,grove:7,lane:4.15,lattice:3,ridge:1.2,deck:9.4} as const;
 /** The night over one point. The moon stands over it from `low` to `high`, two heights in metres of the world: below `low` a
  * rail or a roof far off covers it, above `high` the eaves overhead do. `sky` is the share of the open sky, moon aside. */
 export type NightAt={low:number;high:number;sky:number};

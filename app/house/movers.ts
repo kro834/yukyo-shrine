@@ -31,8 +31,9 @@ function roofless(kit:Kit,c:PlanCell){
 }
 /** Underside of what really hangs over a cell beside its walls: canvas sags lower than the plan, and so does the rim of a coffer. */
 const ceiling=(kit:Kit,c:PlanCell)=>Math.min(c.h,seam(kit,c));
-/** Whether the wall beside a mouth is thick enough to swallow a leaf. Rock and canvas are not: there the pocket is seen. */
-const swallows=(kit:Kit,kind:string|undefined)=>!kit.circus&&!kit.mountain&&(kit.gothic||kit.hotel||kit.parallel||kind!=='cave'&&kind!=='field');
+/** Whether the wall beside a mouth is thick enough to swallow a leaf. Rock and canvas are not, and the shop fronts of an alley have
+ * bays through which it would show: there the pocket is seen. */
+const swallows=(kit:Kit,kind:string|undefined)=>!kit.circus&&!kit.mountain&&(kit.gothic||kit.hotel||kit.parallel||kind!=='cave'&&kind!=='field'&&kind!=='yokocho');
 /** Boards are written past the finish of the kit: here they take the cloth of the place themselves, or two more materials are drawn. */
 const planks=(kit:Kit,key:MaterialKey):MaterialKey=>kit.hotel?'hotelOak':kit.parallel||kit.mountain&&key==='dark'?'steel':key;
 /** A lath over a joint, its edges planed off: an upright edge of a few millimetres would only glitter in the light of the visitor. */

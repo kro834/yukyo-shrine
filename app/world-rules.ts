@@ -69,13 +69,14 @@ export function createRules(site:Site){
   };
   /** Everybody who can push a leaf of the house or stand in its way; one list, and one body each for as long as the house stands. */
   const pushers:Pusher[]=[],pool:Pusher[]=[],hourNow:NightState={live:0,firstNight:false,tolls:0,phase:0,warning:false,origin:null,chased:false,finale:false};
+  const pusher=(i:number,p:Position)=>{const b=pool[i]??={x:0,z:0,vx:0,vz:0,visitor:false};pushers[i]=b;b.x=p.x;b.z=p.z;return b;};
   const gather=(live:number)=>{
-    const {legs}=body;let n=0;const next=(x:number,z:number)=>{const b=pool[n]??={x:0,z:0,vx:0,vz:0,visitor:false};pushers[n++]=b;b.x=x;b.z=z;return b;};
+    const {legs}=body;let n=0;
     // On the ground floor only: whoever walks upstairs at the same place opens nothing down here.
-    if(now.elevation<.5){const b=next(camera.position.x,camera.position.z);b.visitor=true;b.still=false;b.vx=legs.way.x*legs.pace;b.vz=legs.way.z*legs.pace;b.wait=undefined;b.into=-1;}
+    if(now.elevation<.5){const b=pusher(n++,camera.position);b.visitor=true;b.still=false;b.vx=legs.way.x*legs.pace;b.vz=legs.way.z*legs.pace;b.wait=undefined;b.into=-1;}
     if(now.mode!=='gallery')for(const e of enemies.actors){
       if(e.floor>=.5)continue;
-      const b=next(e.position.x,e.position.z),still=live<=0||!!e.dormant||e.brain.mode==='stunned'||(e.wakeIn??0)>0,walks=!still&&!mannerStands(e.manner)&&!((e.wakeTurn??0)>0);
+      const b=pusher(n++,e.position),still=live<=0||!!e.dormant||e.brain.mode==='stunned'||(e.wakeIn??0)>0,walks=!still&&!mannerStands(e.manner)&&!((e.wakeTurn??0)>0);
       b.visitor=false;b.still=still;b.vx=walks?Math.sin(e.facing):0;b.vz=walks?Math.cos(e.facing):0;b.wait=isFinale(e.kind)?FINALE_BALANCE[e.kind].doorDelay:undefined;b.into=enemies.boundFor(e);
     }
     pushers.length=n;return pushers;
