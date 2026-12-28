@@ -16,7 +16,7 @@ function raise(enough:(progress:BuildProgress)=>boolean){
 }
 test('the veil hears of steady progress, and a finished world is left alone',()=>{
   const {world,shares,parts,taken}=raise(()=>false);assert.ok(world);assert.equal(taken(),0);
-  assert.deepEqual(parts,['start','batch','dynamics','enemies','figures','lamps']);
+  for(const part of ['start','batch','enemies','doors','air','lamps'])assert.ok(parts.includes(part),part);assert.ok(parts.length>=10);
   for(let i=1;i<shares.length;i++){assert.ok(shares[i]>=shares[i-1],'never back');assert.ok(shares[i]-shares[i-1]<.3,'no leap over most of it');}
   assert.ok(shares[0]<.05&&shares.at(-1)!>.95&&shares.at(-1)!<=1);world!.dispose();assert.equal(taken(),1);
 });

@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {Vector3} from 'three';
 import type {Garden,Motif} from '../app/corridor-plans.ts';
 import {underUpperDeck} from '../app/ground-clearance.ts';
+import {PAPERS} from '../app/house/court-cherry.ts';
 import {DEPTH,RING} from '../app/house/court-depths.ts';
 import {FIGURES,TALLEST,rowsOf} from '../app/house/court-figures.ts';
 import {GATE} from '../app/house/court-gate.ts';
-import {HANGS,courtOf,sidesOf} from '../app/house/court-ground.ts';
+import {HANGS,courtOf,sidesOf,swell} from '../app/house/court-ground.ts';
 import {SUNK,fileOf} from '../app/house/court-sunken.ts';
+import {lidOf} from '../app/house/ground-above.ts';
+import {lanternPlace} from '../app/house/ground-lantern.ts';
+import {WET} from '../app/house/ground-plan.ts';
 import {dressOf,raiseGreatCourts} from '../app/house/great-courts.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import {STAGES,layoutOf,raised,type Piece} from './house-bench.ts';
@@ -34,7 +39,10 @@ test('the same seed gives the same pieces',()=>{
 test('nothing leaves its garden below the eaves, and nothing stands where a building stands',()=>{
   for(const [stage,seed] of WORLDS){
     const r=world(stage,seed),plan=r.layout.plan!,own=new Set(gardens(r).flatMap(g=>g.cells.filter(([x,z])=>g.motif==='torii'||!(r.layout.structures.at(x,z)>=0)).map(c=>c+'')));
+    const first=new Set(gardens(r,'torii').flatMap(g=>g.cells.map(c=>c+'')));
     for(const p of r.pieces){
+      // In the first court gate and building share the water; everywhere else a building has its cells for itself.
+      const cell=middle(p);if(!first.has(cell+'')&&Math.hypot((p.min[0]+p.max[0])/2,(p.min[2]+p.max[2])/2-GATE.z)>6)assert.ok(!(r.layout.structures.at(...cell)>=0),`${stage} ${seed} ${p.material} ${p.min} stands in a building`);
       for(const x of [p.min[0]+.02,p.max[0]-.02])for(const z of [p.min[2]+.02,p.max[2]-.02]){
         const at=Math.round(x/4)+','+Math.round(z/4);
         // Nobody walks nearer to the edge of a cell than .7 m, and a bent whip has a box larger than itself.
@@ -119,4 +127,77 @@ test('triangles stay inside the budget of a garden, and work comes in small slic
 test('no lamp of a court hangs where a walker would look for its shade',()=>{
   for(const [stage,seed] of WORLDS)for(const l of world(stage,seed).lamps){assert.ok(l.position.y<1);assert.ok(l.power<=2.5);}
   assert.equal(layoutOf('parallel',1).plan!.gardens.length,0);
+});
+/** The stone lantern that garden-ground.ts sets into a court of this unit. */
+const lampOf=(r:ReturnType<typeof raised>,g:Garden)=>g.lamp&&!(r.layout.structures.at(g.lamp[0],g.lamp[1])>=0)?lanternPlace(g.lamp,WET.has(g.motif)||g.motif==='shaft'||g.motif==='well'):null;
+test('the stone lantern of a court has ground under its foot, and nothing grows through it',()=>{
+  let pits=0,groves=0;
+  for(const [stage,seed] of WORLDS)for(const mobile of [false,true]){const r=world(stage,seed,mobile);for(const g of gardens(r)){
+    const p=lampOf(r,g);if(!p)continue;const at=`${stage} ${seed} #${g.id} ${g.motif}`,own=inside(r,g),over=(q:Piece,m:number)=>q.min[0]<p.x+m&&q.max[0]>p.x-m&&q.min[2]<p.z+m&&q.max[2]>p.z-m;
+    if(g.motif==='shaft'){pits++;assert.ok(own.some(q=>q.material!=='outdoorTimber'&&Math.abs(q.max[1])<.03&&q.min[0]<=p.x-.25&&q.max[0]>=p.x+.25&&q.min[2]<=p.z-.25&&q.max[2]>=p.z+.25),`${at}: the lantern hangs over the pit`);}
+    if(g.motif==='bamboo')groves++;
+    for(const q of own)if(q.garden&&q.max[1]>.12&&q.min[1]<.95&&q.max[0]-q.min[0]<3&&q.material!=='foliage')assert.ok(!over(q,.12),`${at}: ${q.material} ${q.min} ${q.max} stands in the lantern`);
+    const c=courtOf(r.kit,g);if(g.motif!=='torii'&&c.cells.length)assert.ok(swell(c,.34)(p.x,p.z)===0,`${at}: the ground rises over its plinth`);
+  }}
+  assert.ok(pits>8&&groves>8);
+});
+test('the rope over a well ends in what hangs over it',()=>{
+  let seen=0;
+  for(const [stage,seed] of WORLDS){const r=world(stage,seed);for(const g of gardens(r,'well'))for(const p of inside(r,g)){
+    if(!/^(rope|steel)$/.test(p.material)||p.max[1]-p.min[1]<2)continue;seen++;
+    const top=p.max[1]+p.lift,lid=underUpperDeck(p.min[0]-.05,p.max[0]+.05,p.min[2]-.05,p.max[2]+.05)?4.5:lidOf(r.kit,g);assert.ok(top>lid-.03&&top<lid+.08,`${stage} ${seed} #${g.id} ends at ${top}, the lid hangs at ${lid}`);
+    assert.ok(Math.abs(p.min[1]+p.lift-r.layout.relief.gardens[g.id].ground-.03)<.02,`${stage} ${seed} #${g.id} begins at ${p.min[1]+p.lift}`);
+  }}
+  assert.ok(seen>12);
+});
+test('the ropes between tent poles never leave their court for a roof',()=>{
+  let seen=0;
+  for(const seed of [1,3,5]){const r=world('circus',seed),courts=gardens(r,'bamboo').map(g=>courtOf(r.kit,g));for(const p of r.pieces){
+    if(p.material!=='rope'||p.min[1]<2)continue;seen++;const x=(p.min[0]+p.max[0])/2,z=(p.min[2]+p.max[2])/2;assert.ok(Math.max(...courts.map(c=>c.clear(x,z)))>.6,`circus ${seed} ${p.min} ${p.max}`);
+  }}
+  assert.ok(seen>10);
+});
+test('in a broad court the five gates stand in the middle',()=>{
+  let broad=0;
+  for(const [stage,seed] of WORLDS)for(const g of gardens(world(stage,seed),'vermilion')){const c=courtOf(world(stage,seed).kit,g);if(c.clear(c.mid.x,c.mid.z)<8)continue;broad++;const m=fileOf(c).at[2];assert.ok(Math.hypot(m.x-c.mid.x,m.z-c.mid.z)<3,`${stage} ${seed} #${g.id}`);}
+  assert.ok(broad);
+});
+test('every triangle has an area and shows the side to which its normals point',()=>{
+  for(const [stage,seed,mobile] of [['shrine',1,false],['shrine',2,true],['circus',5,false],['outer',2,false],['abyss',1,false]] as const)raised(stage,seed,function*(kit){
+    const take=kit.batch.geometry;
+    kit.batch.geometry=(m,g)=>{
+      const p=g.getAttribute('position'),n=g.getAttribute('normal'),i=g.index,count=i?i.count:p.count,q=[0,1,2].map(()=>new Vector3()),up=new Vector3(),e=new Vector3(),f=new Vector3(),v=new Vector3();
+      for(let k=0;k<count;k+=3){
+        up.set(0,0,0);for(let c=0;c<3;c++){const a=i?i.getX(k+c):k+c;q[c].fromBufferAttribute(p,a);up.add(v.fromBufferAttribute(n,a));}
+        e.subVectors(q[1],q[0]).cross(f.subVectors(q[2],q[0]));const area=e.length();
+        assert.ok(area>1e-9,`${stage} ${seed} ${m}: a triangle without area`);assert.ok(e.dot(up)/area>-.05,`${stage} ${seed} ${m}: a triangle turned inside out at ${q[0].toArray()}`);
+      }
+      take.call(kit.batch,m,g);
+    };
+    yield* raiseGreatCourts(kit);
+  },{mobile});
+});
+test('the bib and the candle are on the side that looks at the rail',()=>{
+  let seen=0;
+  for(const [stage,seed] of WORLDS){if(stage==='circus')continue;const r=world(stage,seed);for(const g of gardens(r,'jizo')){
+    const c=courtOf(r.kit,g),own=inside(r,g),cloth=own.find(p=>p.material==='candyRed')!,flame=own.find(p=>p.material==='light')!,mid=(p:Piece)=>({x:(p.min[0]+p.max[0])/2,z:(p.min[2]+p.max[2])/2}),b=mid(cloth),l=mid(flame);
+    const f=rowsOf(courtOf(r.kit,g)).reduce((a,o)=>Math.hypot(o.x-b.x,o.z-b.z)<Math.hypot(a.x-b.x,a.z-b.z)?o:a),w=c.watcher(f.x,f.z),d=Math.hypot(w.x-f.x,w.z-f.z),toward=(p:{x:number;z:number})=>((p.x-f.x)*(w.x-f.x)+(p.z-f.z)*(w.z-f.z))/d;
+    seen++;assert.ok(toward(b)>.04&&toward(l)>.25,`${stage} ${seed} looks away: ${toward(b)} ${toward(l)}`);
+  }}
+  assert.ok(seen>3);
+});
+test('the dead cherry carries all its papers, and no whip hangs down to where a face would be',()=>{
+  let seen=0;
+  for(const [stage,seed] of WORLDS){if(stage==='circus')continue;for(const mobile of [false,true]){const r=world(stage,seed,mobile);for(const g of gardens(r,'cherry')){
+    const t=courtOf(r.kit,g).heart(),own=inside(r,g),off=(p:Piece)=>Math.hypot(Math.max(0,p.min[0]-t.x,t.x-p.max[0]),Math.max(0,p.min[2]-t.z,t.z-p.max[2]));seen++;
+    assert.equal(own.filter(p=>p.material==='paper').length,mobile?28:PAPERS);
+    // The limbs that grow out of the trunk begin lower, and rise away from it.
+    for(const p of own)if(p.garden&&p.min[1]>.3&&(p.material==='paper'||off(p)>.35))assert.ok(p.min[1]>=(p.material==='paper'?HANGS-.01:2.5),`${stage} ${seed} ${p.material} hangs to ${p.min[1]}`);
+  }}}
+  assert.ok(seen>5);
+});
+test('a grove is as dense as it was drawn: 28 culms in nine cells',()=>{
+  for(const [stage,seed] of WORLDS){if(stage==='circus')continue;const r=world(stage,seed);for(const g of gardens(r,'bamboo')){
+    const cells=courtOf(r.kit,g).cells.length,n=inside(r,g).filter(p=>p.material==='outdoorTimber'&&p.max[1]>2).length;assert.ok(n>=.75*cells*28/9&&n<=cells*28/9+1,`${stage} ${seed} #${g.id} ${n} culms in ${cells} cells`);
+  }}
 });

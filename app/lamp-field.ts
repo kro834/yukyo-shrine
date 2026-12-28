@@ -18,6 +18,8 @@ const SIZE=4,EYE=1.1,FLOORS=[0,4.8,9.6],CHANNELS=7,FADE=.55,FAR=60,GUTTER=1.2;
 const BEYOND=40,EVERY=4;
 /** Milliseconds of work between two chances for the page to draw. */
 const SLICE=4;
+/** Rows of texels, and cells full of questions to the night, that are done without looking at the clock. */
+const ROWS=64,ASK=8;
 /** The whole sky, as the map writes it. */
 const OPEN_SKY=DataUtils.toHalfFloat(1);
 type Hue=readonly [number,number,number];
@@ -70,8 +72,7 @@ export class LampField{
  constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:(x:number,z:number,floor?:number)=>number,night?:Night,sliced=false){
   this.pale=pale;this.sight=sight;this.lamps=lamps;this.doors=doors;this.texels=texels;this.floors=floors;this.area=sight.columns*sight.rows;this.scratch=new Float64Array(texels*texels*CHANNELS);
   const width=this.width=sight.columns*texels,height=this.height=sight.rows*texels;this.layers=sight.layers;this.minX=sight.minX*SIZE-SIZE/2;this.minZ=sight.minZ*SIZE-SIZE/2;this.metres=[sight.columns*SIZE,sight.rows*SIZE];this.liftLayer=lift?this.layers:null;
-  const plane=width*height;this.light=new Uint16Array(plane*(this.layers+(lift?1:0))*4);const tint=this.tint=new Uint8Array(plane*this.layers*4);this.notes=new Uint8Array(plane*this.layers*2).fill(255);
-  for(let k=0;k<tint.length;k+=4){tint[k]=255;tint[k+1]=186;tint[k+2]=122;}
+  const plane=width*height;this.light=new Uint16Array(plane*(this.layers+(lift?1:0))*4);this.tint=new Uint8Array(plane*this.layers*4);this.notes=new Uint8Array(plane*this.layers*2);
   this.under=Float32Array.from(lamps,l=>l.lift??lift?.(l.x,l.z,l.floor)??0);
   if(lift)this.ground=new Float32Array(plane);
   this.power=Float64Array.from(lamps,l=>l.power>0?l.power:0);this.full=this.power.slice();this.hues=lamps.map(({color:c})=>[c[0],c[1],c[2]]);
@@ -81,7 +82,9 @@ export class LampField{
  /** Does what the constructor left to do, a few milliseconds at a time. */
  *raise():Generator<void>{const {work}=this;this.work=null;if(!work)return;let from=performance.now();for(const _ of work)if(performance.now()-from>SLICE){yield;from=performance.now();}}
  private *fill(lift?:(x:number,z:number,floor?:number)=>number,night?:Night):Generator<void>{
-  const {lamps,width,height,light,ground,texels}=this,step=SIZE/texels,base=this.layers*height*width*4;
+  const {lamps,width,height,light,tint,notes,ground,texels}=this,step=SIZE/texels,base=this.layers*height*width*4;
+  // Ten megabytes that nobody has touched yet take their time: a storey's worth of rows after the other.
+  for(let from=0;from<tint.length;from+=ROWS*width*4){const to=Math.min(tint.length,from+ROWS*width*4);for(let k=from;k<to;k+=4){tint[k]=255;tint[k+1]=186;tint[k+2]=122;}notes.fill(255,from/2,to/2);yield;}
   if(ground&&lift)for(let j=0;j<height;j++){
    for(let i=0;i<width;i++){const h=lift(this.minX+(i+.5)*step,this.minZ+(j+.5)*step),p=base+(j*width+i)*4;ground[j*width+i]=h;light[p]=DataUtils.toHalfFloat(h);if(!night)light[p+3]=0xbc00;}
    yield;
@@ -141,10 +144,10 @@ export class LampField{
  private *night(night:Night):Generator<void>{
   const {sight,texels,width,height,light,tint,ground}=this,{columns,rows}=sight,step=SIZE/texels,base=this.layers*height*width*4,here={low:0,high:0,sky:0},most=NIGHT_BOUNDS.most;
   const half=(v:number)=>DataUtils.toHalfFloat(Math.max(NIGHT_BOUNDS.least,Math.min(most,v))),asked=new Uint8Array(columns*rows);
-  for(let cj=0;cj<rows;cj++){for(let ci=0;ci<columns;ci++){
+  let done=0;for(let cj=0;cj<rows;cj++){for(let ci=0;ci<columns;ci++){
    const cx=ci+sight.minX,cz=cj+sight.minZ;asked[cj*columns+ci]=night.asked(cx,cz)?1:0;
    // Away from the gardens one answer holds for the whole cell.
-   const whole=!asked[cj*columns+ci];if(whole)night.read(cx*SIZE,cz*SIZE,here);
+   const whole=!asked[cj*columns+ci];if(whole)night.read(cx*SIZE,cz*SIZE,here);else if(++done%ASK===0)yield;
    for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
     const q=(cj*texels+j)*width+ci*texels+i,p=base+q*4,h=ground![q];if(!whole)night.read(this.minX+(ci*texels+i+.5)*step,this.minZ+(cj*texels+j+.5)*step,here);
     light[p+1]=half(here.low-h);light[p+2]=half(here.high-h);light[p+3]=DataUtils.toHalfFloat(here.sky);
@@ -162,14 +165,15 @@ export class LampField{
   for(const straight of [false,true])for(let cj=0;cj<rows;cj++){for(let ci=0;ci<columns;ci++)if(asked[cj*columns+ci])for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)if((di||dj)&&(!di||!dj)===straight)copy(ci,cj,di,dj);yield;}
  }
  /** Where feet have polished the boards: along the middle of every corridor one cell wide, round its bends and up to its
-  * doors. Rooms and squares are crossed anywhere and keep no line. */
+  * doors, whether these stand open or not: feet of a hundred years did it, not of this night. Rooms and squares are crossed
+  * anywhere and keep no line. */
  private *wear():Generator<void>{
   const {sight,area,texels,width,height,notes}=this,{columns,rows}=sight,leaf=new Set<string>();
   for(const {spec:d} of this.doors){const cx=d.alongX?Math.round(d.x/SIZE):Math.floor(d.x/SIZE),cz=d.alongX?Math.floor(d.z/SIZE):Math.round(d.z/SIZE);leaf.add((d.alongX?'s':'e')+((cz-sight.minZ)*columns+cx-sight.minX));}
   for(let layer=0;layer<this.layers;layer++){
-   const base=layer*area,east=(c:number)=>!sight.blockedEast(base+c),south=(c:number)=>!sight.blockedSouth(base+c),square=new Uint8Array(area);
+   const base=layer*area,east=(c:number)=>!sight.blockedEast(base+c)&&!(!layer&&leaf.has('e'+c)),south=(c:number)=>!sight.blockedSouth(base+c)&&!(!layer&&leaf.has('s'+c)),square=new Uint8Array(area);
    for(let c=0;c<area-columns;c++)if((c+1)%columns&&east(c)&&east(c+columns)&&south(c)&&south(c+1))square[c]=square[c+1]=square[c+columns]=square[c+columns+1]=1;
-   for(let cj=1;cj<rows-1;cj++){yield;for(let ci=1;ci<columns-1;ci++){
+   for(let cj=1;cj<rows-1;cj++)for(let ci=1;ci<columns-1;ci++){if(ci%ASK===1)yield;
     const c=cj*columns+ci;if(square[c])continue;const door=(side:string,cell:number)=>!layer&&leaf.has(side+cell);
     const ways=[east(c)||door('e',c),east(c-1)||door('e',c-1),south(c)||door('s',c),south(c-columns)||door('s',c-columns)];if(!ways.includes(true))continue;
     for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
@@ -177,7 +181,7 @@ export class LampField{
      if(ways[0])off=Math.min(off,Math.hypot(z,Math.min(0,x)));if(ways[1])off=Math.min(off,Math.hypot(z,Math.max(0,x)));if(ways[2])off=Math.min(off,Math.hypot(x,Math.min(0,z)));if(ways[3])off=Math.min(off,Math.hypot(x,Math.max(0,z)));
      notes[(layer*height*width+(cj*texels+j)*width+ci*texels+i)*2]=Math.round(Math.min(1,off/WEAR_SPAN)*255);
     }
-   }}
+   }
   }
  }
  /** Paper glows as much as its lamp burns: writes the level around a lamp, on every storey its shade reaches into. */

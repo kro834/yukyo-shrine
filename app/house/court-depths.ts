@@ -98,7 +98,7 @@ export function* well(court:Court):Generator<void>{
     for(let i=0;i<4;i++){const a=i*Math.PI/2+shift*3,c=Math.cos(a),s=Math.sin(a);kit.add(strip([[x+c*1.13,.43,z+s*1.13],[x+c*1.16-s*.03,.31,z+s*1.16+c*.03],[x+c*1.14+s*.02,.19,z+s*1.14-c*.02]],[-s*.045,0,c*.045]),'paper');}
   }else if(!garden.sky){
     // The rope comes down out of the dark and is taut. It ends in whatever hangs over it, and that is measured from the storey, not from the garden.
-    const a=random()*6.3,p=[x+Math.cos(a)*.08,z+Math.sin(a)*.08] as const,here=kit.layout.relief.gardens[garden.id].ground,top=underUpperDeck(x-.12,x+.12,z-.12,z+.12)?4.5:lidOf(kit,garden)+.02;
+    const a=random()*6.3,p=[x+Math.cos(a)*.08,z+Math.sin(a)*.08] as const,here=kit.layout.relief.gardens[garden.id].ground,top=underUpperDeck(x-.12,x+.12,z-.12,z+.12)?4.48:lidOf(kit,garden)+.02;
     kit.level(0);kit.add(limb([[p[0],top,p[1]],[x,here+.03,z]],()=>.022,fine?4:3,{coat:'metre'}),kit.hotel?'steel':'rope');kit.level(here);
   }else{
     // The bucket stands beside the well, its rope goes over the rim and down.

@@ -10,11 +10,12 @@ export function fileOf({spots,clear,rails,mid}:Court):File{
   for(const half of [1.95,1.6,1.3])for(const step of [3.2,2.8,2.4,2,1.6]){
     let best:File|undefined,most=-Infinity;
     for(const s of spots)for(const alongX of [true,false]){
-      const at=Array.from({length:5},(_,i)=>({x:s.x+(alongX?(i-2)*step:0),z:s.z+(alongX?0:(i-2)*step)}));
-      const free=Math.min(...at.flatMap(p=>[-half,0,half].map(o=>clear(p.x+(alongX?0:o),p.z+(alongX?o:0)))),clear(s.x+(alongX?2.6*step:0),s.z+(alongX?0:2.6*step)),clear(s.x-(alongX?2.6*step:0),s.z-(alongX?0:2.6*step)));
+      // The ends first: most places are out of the question after one look.
+      let free=9;const look=(a:number,o:number)=>{if(free>=.3)free=Math.min(free,clear(s.x+(alongX?a:o),s.z+(alongX?o:a)));};
+      look(-2.6*step,0);look(2.6*step,0);for(const i of [-2,2,-1,1,0])for(const o of [-half,half,0])look(i*step,o);
       if(free<.3)continue;
       // As near to the middle as may be: a broad court would otherwise push them into its first corner, where only one gallery sees them.
-      const v=Math.min(free,1.5)-.03*Math.hypot(s.x-mid.x,s.z-mid.z);if(v>most+1e-6){most=v;best={at,alongX,half,way:1};}
+      const v=Math.min(free,1.5)-.03*Math.hypot(s.x-mid.x,s.z-mid.z);if(v>most+1e-6){most=v;best={at:[-2,-1,0,1,2].map(i=>({x:s.x+(alongX?i*step:0),z:s.z+(alongX?0:i*step)})),alongX,half,way:1};}
     }
     if(best){
       // One looks along the file from its whole end: that is the one nearer to a rail.

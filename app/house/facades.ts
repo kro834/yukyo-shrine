@@ -170,11 +170,13 @@ function roof(kit:Kit,{f,top,ends,skin,tight}:Front,mode:'full'|'eave'){
 /** A little roof of its own over a wall that stands under the open sky. */
 function coping(kit:Kit,{f,top,ends,skin}:Pick<Front,'f'|'top'|'ends'|'skin'>){
   const out=sheets(kit),crest=top+.42,P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},along:Point=[-f.dz||0,0,f.dx];
+  // Where two of these cross at a corner their undersides would lie in one plane.
+  const sill=top-.05-(f.dx?.008:0);
   for(const w of [1,-1]){
     const u=2+w*.55,tip=(e:End,s:number)=>s*(e.turn==='out'&&e.same?2+w*.55:e.turn==='in'&&e.same?2-w*.55:2),a=tip(ends[0],-1),b=tip(ends[1],1),look:Point=[f.dx*w,0,f.dz*w];
     out.face(skin.roof,[P(a,top,u),P(b,top,u),P(2,crest,2),P(-2,crest,2)],UP);
     out.face(skin.soffit,[P(a,top-.09,u),P(b,top-.09,u),P(b,top+.03,u),P(a,top+.03,u)],look,along);
-    out.face(skin.soffit,[P(a,top-.05,u),P(b,top-.05,u),P(2,top-.05,2),P(-2,top-.05,2)],DOWN,along);
+    out.face(skin.soffit,[P(a,sill,u),P(b,sill,u),P(2,sill,2),P(-2,sill,2)],DOWN,along);
   }
   for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(!e.same||e.turn==='end')out.face(skin.gable,[P(s*2,top-.05,1.45),P(s*2,crest,2),P(s*2,top-.05,2.55)],[along[0]*s,0,along[2]*s]);
   out.done();
@@ -203,9 +205,9 @@ export function fieldWall(kit:Kit,w:Wall){
   if(!rocky)laneCoping(kit,w,PRECINCT);
 }
 const shutEdges=new WeakMap<object,Set<string>>();
-/** Every edge between two cells that a wall or a door closes, by its middle in metres. */
+/** Every edge between two cells that a wall of full height or a door closes, by its middle in metres. */
 function shut(layout:Kit['layout']){
-  let set=shutEdges.get(layout.walls);if(!set)shutEdges.set(layout.walls,set=new Set([...layout.walls,...layout.doors].map(w=>w.x+','+w.z)));return set;
+  let set=shutEdges.get(layout.walls);if(!set)shutEdges.set(layout.walls,set=new Set([...layout.walls.filter(w=>!w.open&&w.h>=2),...layout.doors].map(w=>w.x+','+w.z)));return set;
 }
 /** The little roof over a wall between two places that have none. */
 export function laneCoping(kit:Kit,w:Wall,top:number){

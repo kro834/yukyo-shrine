@@ -5,8 +5,10 @@ import type {Placed,StructurePlan} from './types.ts';
 
 /** How fast a mask gets on under a floor it does not fit under, m/s, and by how much its figure is drawn lower there. */
 export const LOW_MASK_PACE=1.9,LOW_DROP=1.2;
-/** Metres beyond the last lintel at which a visitor may straighten up, and over which a mask bends down or rises. */
-export const LOW_HOLD=.5,LOW_BEND=.9;
+/** Metres beyond the last lintel at which a visitor may straighten up; from which on a mask bows before a lintel, and at which
+ * it has to be down, for a hat goes ahead of the feet and a back follows its wish with a delay. Behind one it rises the same way. */
+export const LOW_HOLD=.5,LOW_BEND=2.4;
+const BENT_BY=.55;
 
 /** Bounds of one crouching place in the world with its clear height. Plain numbers: masks ask in every step. */
 type Low={x1:number;z1:number;x2:number;z2:number;clear:number};
@@ -81,7 +83,7 @@ export function lowBend(plan:Pick<StructurePlan,'placed'>):(x:number,z:number,fa
   return (x,z,facing)=>{
     let near=LOW_BEND;
     for(let i=0;i<rects.length;i++){const o=rects[i];if(x>o.x1-LOW_BEND&&x<o.x2+LOW_BEND&&z>o.z1-LOW_BEND&&z<o.z2+LOW_BEND)near=Math.min(near,ahead(o,x,z,Math.sin(facing),Math.cos(facing)));}
-    const t=1-near/LOW_BEND;return t*t*(3-2*t);
+    const t=Math.min(1,(LOW_BEND-near)/(LOW_BEND-BENT_BY));return t*t*(3-2*t);
   };
 }
 /** Factor on the pace of a mask that is about to go towards (`dx`,`dz`) at `speed` m/s: uphill as slow as anybody, and

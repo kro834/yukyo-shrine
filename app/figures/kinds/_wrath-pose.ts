@@ -26,12 +26,12 @@ const POSES={
  gather:{...STAND,hip:1.0,look:1,hx:-.39,hy:1.985,hz:.17,ex:-.35,ey:-.5,ez:.8,...palm(.06,0,Math.PI-.10),curl:-.1,shut:.3},
  windup:{...STAND,hip:.415,back:-.23,lean:.25,bend:.10,look:1,nod:0,hx:-.385,hy:2.02,hz:.10,ex:-.5,ey:-.2,ez:-.8,...palm(.10,0,Math.PI+.03),curl:-.22,stance:1,rx:-.245,rz:.02,lx:.24,lz:.05,open:1,heat:1,shut:1},
  /* The elbow already points back while the arm is up: bent in the rush it stays behind the shoulder and does not swing out into the wall. */
- rush:{...STAND,hip:.72,back:-.255,lean:.36,bend:.21,twist:0,look:1,hx:-.22,hy:1.93,hz:.36,ex:-.5,ey:-.2,ez:-.8,...palm(.34,0,Math.PI-.10),curl:-.05,shut:0},
+ rush:{...STAND,hip:.72,back:-.255,lean:.33,bend:.20,twist:0,look:1,hx:-.22,hy:1.93,hz:.36,ex:-.5,ey:-.2,ez:-.8,...palm(.34,0,Math.PI-.10),curl:-.05,shut:0},
  /** It has thrown itself past you and stands beside itself for a second. */
  recover:{...STAND,hip:1.0,back:-.02,lean:-.03,bend:.02,tip:.05,nod:.35,turn:.78,cant:-.10,hx:-.46,hy:1.0,hz:.03,skew:1,shut:.55,curl:.75},
- trace:{...STAND,hip:.72,back:-.255,lean:.36,bend:.19,twist:0,nod:-.30,hx:-.40,hy:1.02,hz:.20,ex:-1,ey:-.4,ez:-.4,...palm(-.5,1.1,0),shut:.2},
+ trace:{...STAND,hip:.72,back:-.255,lean:.33,bend:.18,twist:0,nod:-.30,hx:-.40,hy:1.02,hz:.20,ex:-1,ey:-.4,ez:-.4,...palm(-.5,1.1,0),shut:.2},
  giveup:{...STAND,hip:.90,back:-.08,lean:.14,bend:.16,tip:.06,nod:.58,hx:-.40,hy:.86,hz:.20,shut:.8},
- stun:{...STAND,hip:.52,back:-.235,lean:.24,bend:.22,tip:-.16,nod:.58,turn:.12,cant:.10,hx:-.37,hy:.36,hz:.22,ex:-.7,ey:0,ez:-.8,...palm(-.15,1.5,-.05),curl:.8,stance:1,rx:-.215,ry:.185,rz:-.40,rp:1.10,lx:.235,lz:.09,gap:.012,skew:.5,shut:.35},
+ stun:{...STAND,hip:.52,back:-.235,lean:.24,bend:.22,tip:-.16,nod:.58,turn:.12,cant:.10,hx:-.37,hy:.36,hz:.22,ex:-.7,ey:0,ez:-.8,...palm(-.15,1.5,-.05),curl:.8,stance:1,rx:-.215,ry:.200,rz:-.40,rp:1.10,lx:.235,lz:.09,gap:.012,skew:.5,shut:.35},
 } satisfies Record<string,Pose>;
 type Name=keyof typeof POSES;
 const KEYS=Object.keys(STAND) as (keyof Pose)[],group=(...k:(keyof Pose)[])=>k;
@@ -45,7 +45,7 @@ const COURSE:Record<Name,Course>={stand:CALM,sleep:CALM,loom:CALM,gather:CALM,tr
 /** A palm turns the shorter way round, or half way it would spin on the spot. */
 const PALM=group('q0','q1','q2','q3'),short=(from:Pose,to:Pose)=>PALM.reduce((n,k)=>n+from[k]*to[k],0)<0?-1:1;
 const fallen=(t:number)=>t<=0?0:t>=1?1:t*t*(2.2-1.2*t),dropped=(t:number)=>mix(THREE.MathUtils.clamp(t,0,1),smooth(0,1,t),.15),eased=(t:number)=>smooth(0,1,t);
-type Memory={now:Pose;from:Pose;scene:string;yaw:number;pitch:number;hit:number;/** Where the elbow pointed last. */elbow:THREE.Vector3;/** Height of your eyes when it last saw them. */brow:number;feet:readonly Step[]};
+type Memory={now:Pose;from:Pose;scene:string;yaw:number;pitch:number;hit:number;/** Where the elbow pointed last. */elbow:THREE.Vector3;/** How far the wrist is on its way round the shoulder. */past:number;/** Height of your eyes when it last saw them. */brow:number;feet:readonly Step[]};
 /** How far a foot is drawn from its footfall, and how much steeper; and where it was drawn last. */
 type Step={off:THREE.Vector4;last:THREE.Vector3};
 const memories=new WeakMap<Rig,Memory>();
@@ -62,7 +62,7 @@ function scene(f:Frame):Name{
 }
 export function pose(f:Frame){
  const r=f.rig,w=f.stride,name=scene(f),goal=POSES[name],key=name+(f.beat??'');let m=memories.get(r);
- if(!m)memories.set(r,m={now:{...goal},from:{...goal},scene:key,yaw:0,pitch:0,hit:9,elbow:new THREE.Vector3(),brow:1.6,feet:[0,1].map(()=>({off:new THREE.Vector4(0,0,0,0),last:new THREE.Vector3()}))});
+ if(!m)memories.set(r,m={now:{...goal},from:{...goal},scene:key,yaw:0,pitch:0,hit:9,elbow:new THREE.Vector3(),past:0,brow:1.6,feet:[0,1].map(()=>({off:new THREE.Vector4(0,0,0,0),last:new THREE.Vector3()}))});
  if(m.scene!==key){m.scene=key;Object.assign(m.from,m.now);m.hit=0;}else m.hit+=f.dt;
  // The clock of the attack counts by itself; everything else counts from the change. Startled it has only a third of a second.
  const t=f.beat?f.into:m.hit*(name==='windup'?1.5:1),c=COURSE[name],p=m.now,go=(keys:readonly (keyof Pose)[],[from,to]:readonly [number,number],how:(t:number)=>number)=>{const q=how((t-from)/(to-from)),way=short(m.from,goal);for(const k of keys)p[k]=mix(m.from[k],goal[k]*(PALM.includes(k)?way:1),q);};
@@ -93,8 +93,9 @@ export function pose(f:Frame){
  if(p.stance<1&&!rushing){const swing=.05*w.wave(1,.05)*steps;target.z+=swing;target.y+=.3*Math.abs(swing);}
  if(f.quarry)m.brow=f.quarry.y;if(near>0){a.set(-.06,THREE.MathUtils.clamp(m.brow-.11,.85,1.75),.42);target.lerp(a,near);quat.setFromEuler(euler.set(.30,0,Math.PI-.05));hold.slerp(quat,near);pole.lerp(b.set(-1,-.5,.1),near);}
  r.solve();
- // On its way up or down the wrist passes the shoulder in front and on the outside, not through it.
- r.at('armR',a);const past=smooth(0,.6,1-((target.y-a.y)/.30)**2)*(1-near);target.x=mix(target.x,Math.min(target.x,a.x-.05),past);target.z=mix(target.z,Math.max(target.z,a.z+.25),past);
+ // On its way up or down the wrist passes the shoulder in front and on the outside, not through it. It takes time to go round: an arm
+ // that falls crosses that height within two frames, and in the rush, where the shoulder comes up to the hand, it has no business there.
+ r.at('armR',a);{const aside=name==='rush'?0:smooth(0,.6,1-((target.y-a.y)/.30)**2)*(1-near);m.past+=THREE.MathUtils.clamp(aside-m.past,-f.dt/.07,f.dt/.07);}const past=m.past;target.x=mix(target.x,Math.min(target.x,a.x-.05),past);target.z=mix(target.z,Math.max(target.z,a.z+.25),past);
  // And a hand that turns over keeps its fingers within the width of the body.
  b.set(0,-.27,0).applyQuaternion(hold).add(target);const spread=Math.hypot(b.x,b.z),out=Math.max(0,spread-.50)/Math.max(spread,.01);target.x-=b.x*out;target.z-=b.z*out;r.reach('armR',target,pole,hold);
  // A corridor is narrow: an elbow that would swing out too far is drawn in towards the chest.
@@ -120,13 +121,14 @@ function legs(f:Frame,p:Pose,slide:number,steps:readonly Step[]){
   // At this speed a foot in the air would be left a whole step behind or be thrown one ahead; it stays under the body instead.
   if(!foot.load){const z=target.z;if(z<-.31){const far=-.31-z;target.z=-.31-.05*(1-Math.exp(-far/.05));target.y+=.22*Math.min(.3,far);}else if(z>.29)target.z=.29+.03*(1-Math.exp((.29-z)/.03));}
   // Neither heel nor toes may stand out beyond the shoulders.
-  const wide=Math.hypot(target.x,target.z+.05);if(wide>.42){const k=(.42+.03*(1-Math.exp((.42-wide)/.03)))/wide;target.x*=k;target.z=(target.z+.05)*k-.05;}
+  const wide=Math.hypot(target.x,target.z+.05),most=right?.42:.39;if(wide>most){const k=(most+.03*(1-Math.exp((most-wide)/.03)))/wide;target.x*=k;target.z=(target.z+.05)*k-.05;}
   // A leg this heavy is not flung forward, even when the ground is suddenly fast: what it lags behind it keeps when it lands.
   if(!foot.load&&slide<0){b.copy(target).sub(step.last).setY(0);const far=b.length(),most=9*f.dt;if(far>most){target.x=step.last.x+b.x*most/far;target.z=step.last.z+b.z*most/far;o.x=target.x-a.x;o.z=target.z-a.z;}}
   step.last.copy(target);
   // While it is still arriving the legs hang drawn up; they are the last thing that comes down.
   if(f.arrive>0){const up=smooth(.01,.13,f.arrive);target.y+=.20*up;target.z+=.06*up;}
-  const pitch=q+o.w;if(pitch>0)target.y=Math.max(target.y,Math.min(0,foot.y)+ankle*Math.cos(pitch)+toe*Math.sin(pitch));
+  // And whatever it is on its way to, toes, heel and rock stay on the floor.
+  const pitch=q+o.w;target.y=Math.max(target.y,Math.min(0,foot.y)+ankle*Math.cos(pitch)+(pitch>0?toe:right?-.045:-.10)*Math.sin(pitch));
   const low=mix(.45,1,swift)*smooth(.80,.46,p.hip)*(1-smooth(.2,1,p.rp)*(right?1:0));pole.set(s*mix(.24,.74,low),.05,1);hold.setFromEuler(euler.set(pitch,s*mix(.16,.62,low),0,'YXZ'));r.reach('leg'+k,target,pole,hold);
  }
 }

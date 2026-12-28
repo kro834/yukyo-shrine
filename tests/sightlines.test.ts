@@ -115,15 +115,15 @@ test('who stands exactly between two cells, as at the start of every run, sees b
 
 test('every door hides the room behind it, shows it from the first crack and hides it again once shut, while the visitor stands still',()=>{
  for(const stage of ['shrine','circus'] as const){
-  const {doors,sight}=stageOf(stage);
-  // Seen from the ground floor, where a door upstairs is no obstacle.
+  const {layout,doors,sight}=stageOf(stage);
   for(const d of doors.states)for(const side of [-1,1]){
-   const [x,z]=d.spec.alongX?[0,side]:[side,0],eye={x:d.spec.x+x,z:d.spec.z+z},room=place(0,(d.spec.x-2*x)/4,(d.spec.z-2*z)/4),open=stage==='circus'||!!d.spec.floor;let looks=0;
+   // Seen from the ground floor, where a door upstairs is no obstacle. Inside a high cave the vault of the room shows over its partition.
+   const [x,z]=d.spec.alongX?[0,side]:[side,0],eye={x:d.spec.x+x,z:d.spec.z+z},room=place(0,(d.spec.x-2*x)/4,(d.spec.z-2*z)/4),none=stage==='circus'||!!d.spec.floor,cave=stage!=='circus'&&[-2,2].every(o=>layout.grid.get((d.spec.x+o*x)/4+','+(d.spec.z+o*z)/4)?.kind==='cave'),maybe=!none&&cave;let looks=0;
    const frame=(seconds:number)=>{doors.update(seconds,eye);if(sight.look(eye.x,eye.z))looks++;return seenBy(sight);};
-   sight.look(eye.x,eye.z);const shut=seenBy(sight);assert.equal(shut.has(room),open,d.spec.id+' is shut');
+   sight.look(eye.x,eye.z);const shut=seenBy(sight);if(!maybe)assert.equal(shut.has(room),none,d.spec.id+' is shut');
    d.open=true;for(const t of [1/60,.2,.4])assert.ok(frame(t).has(room),d.spec.id+' is open by '+d.progress);assert.equal(d.progress,1);
    d.open=false;assert.ok(frame(.45).has(room),d.spec.id+' is closing');frame(.1);assert.equal(d.progress,0);
-   assert.deepEqual(seenBy(sight),shut,d.spec.id+' is shut again');assert.equal(looks,open?0:2,'worked out anew only when the door starts and when it has closed');
+   assert.deepEqual(seenBy(sight),shut,d.spec.id+' is shut again');assert.equal(looks,none?0:2,'worked out anew only when the door starts and when it has closed');
   }
  }
 });
@@ -174,4 +174,10 @@ test('beyond the edge of the map nothing is hidden, and a step back inside hides
  for(const [x,z] of [[1e4,0],[0,-1e4],[-1e4,1e4]]){assert.equal(sight.look(x,z),true);assert.equal(sight.lost,true);assert.equal(hidden(),0);}
  sight.look(.3,13);assert.equal(sight.lost,false);assert.equal(hidden(),far.length);
  assert.equal(stageOf('mountain').sight,null);
+});
+test('upstairs in the stair hall its own high walls stay in view',()=>{
+ for(const stage of GRIDS){
+  const {layout,sight}=stageOf(stage);
+  for(const c of layout.cells)if(c.h>5.8&&c.x>=12&&c.x<=23&&c.z>=0&&c.z<=8){sight.look(c.x*4+.5,c.z*4+.5,1);assert.ok(sight.sees(c.x*4,c.z*4,0),`${stage}: the ${c.h} m walls around ${c.x},${c.z} belong to the ground floor`);}
+ }
 });

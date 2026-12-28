@@ -65,7 +65,7 @@ function lookOf(kit:Kit):EndLook{
   if(kit.hotel)return {frame:'hotelOak',shelf:'hotelOak',back:'hotelShade',lit:'washiLit',gate:'hotelBrass',cup:'hotelBrass',color:'#e0b888'};
   if(kit.parallel)return {frame:'steel',shelf:'steel',back:'parallelPaint',lit:'coolLight',gate:'parallelBlue',cup:'parallelTiles',color:'#c4d2cc'};
   if(kit.mountain)return {frame:'wood',shelf:'wood',back:'black',lit:'washiLit',gate:'rust',cup:'steel',color:'#e6b67c'};
-  return {frame:'dark',shelf:'wood',back:'plaster',lit:'washiLit',gate:'candyRed',cup:'pottery',color:'#f4bb78'};
+  return {frame:'dark',shelf:'wood',back:'plaster',lit:'washiLit',gate:'vermilion',cup:'pottery',color:'#f4bb78'};
 }
 /** Nothing of a wall stands out farther than this: rails, lattices and boards end behind it. */
 const WALL=1.72;
@@ -214,7 +214,7 @@ function cabinet(f:Wall,e:End,look:EndLook){
 }
 /** An offering stand on a cloth, and something lies on it. */
 function stand(f:Wall,e:End,look:EndLook){
-  const {IN,LEFT,RIGHT,plain}=f,u=1.53,low=.67,n=plain?8:12,red:MaterialKey=f.kit.circus?'circusRed':'candyRed';
+  const {IN,LEFT,RIGHT,plain}=f,u=1.53,low=.67,n=plain?8:12,red:MaterialKey=f.kit.circus?'circusRed':'vermilion';
   f.box(0,low/2,1.56,.84,low,.36,red,side(f)|PY);for(let i=plain?-1:-3;i<=(plain?1:3);i++)f.box(i*(plain?.25:.115),low/2-.02,1.372,.035,low-.04,.022,red,side(f));
   f.box(0,low+.15,u,.32,.30,.32,look.shelf,side(f));f.box(0,low+.325,u,.40,.05,.40,look.shelf,ALL_BUT_BACK(f));
   // The jewel-shaped openings of a real one are cut through on three sides.

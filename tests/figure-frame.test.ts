@@ -87,13 +87,13 @@ void test('a dragged hem is wet below, has a dried line above, and nobody but th
  const cotton=new Sculpt();cotton.bone('b',null,[0,0,0]);cotton.ball([0,0,0],[.1,.1,.1],{stuff:{...MOMEN,mottle:0},bind:'b'});const c=cotton.geometry().getAttribute('tone').array as Uint8Array;assert.ok((c[1]/255)**2>.5);
 });
 void test('a shape made in slices is the shape made at once, and is shared by all who ask for the same design',()=>{
- const shape=(plain:boolean):Design=>({build:plain?s=>{for(const _ of parts(s));}:s=>parts(s),pose(){}}),parts=function*(s:Sculpt){s.bone('hips',null,[0,1,0]);s.bone('head','hips',[0,1.5,0]);s.loft([{at:[0,0,0],rx:.2},{at:[0,1.6,0],rx:.2}],{level:true,around:40,steps:40,stuff:{...SUMI,weave:1},bind:p=>[['hips',1-p.y/2],['head',p.y/2]]});yield;s.ball([0,1.7,0],.1,{stuff:MOMEN,bind:'head'});};
+ const shape=(plain:boolean):Design=>({build:plain?s=>{for(const _ of parts(s));}:s=>parts(s),pose(){}}),parts=function*(s:Sculpt){s.bone('hips',null,[0,1,0]);s.bone('head','hips',[0,1.5,0]);s.loft([{at:[0,0,0],rx:.2},{at:[0,1.6,0],rx:.2}],{level:true,around:40,steps:40,stuff:{...SUMI,weave:1},bind:p=>[['hips',1-p.y/2],['head',p.y/2]]});yield;s.ball([0,1.7,0],[.1,.1,.1],{stuff:MOMEN,bind:'head'});};
  const one=shape(true),two=shape(false),whole=cast('whole',one),work=castInSlices('sliced',two);let pauses=0,step=work.next();while(!step.done){pauses++;step=work.next();}
  assert.ok(pauses>4,'it pauses: '+pauses);for(const [name,a] of Object.entries(whole.geometry.attributes))assert.deepEqual(step.value.geometry.getAttribute(name).array,a.array,name);
  assert.deepEqual(step.value.geometry.index!.array,whole.geometry.index!.array);assert.equal(cast('another name',two),step.value);assert.notEqual(cast('whole',two),whole,'two designs of one name are two shapes');
 });
 void test('shadows know what has fallen off and who is not there yet, with one program for everybody',()=>{
- const fig=figure(),other=figure(1),depth=fig.mesh.customDepthMaterial as THREE.MeshDepthMaterial,shader={uniforms:{} as Record<string,unknown>,...THREE.ShaderLib.depth} as unknown as THREE.WebGLProgramParametersWithUniforms;shader.uniforms={};
+ const fig=figure(),other=figure(1),depth=fig.mesh.customDepthMaterial as THREE.MeshDepthMaterial,shader={...THREE.ShaderLib.depth} as unknown as THREE.WebGLProgramParametersWithUniforms;shader.uniforms={};
  assert.notEqual(depth,other.mesh.customDepthMaterial);assert.equal(depth.customProgramCacheKey(),figureShadow(fig.uniforms).customProgramCacheKey());depth.onBeforeCompile(shader,null as unknown as THREE.WebGLRenderer);
  assert.equal(shader.uniforms.figurePresence,fig.uniforms.presence);assert.equal(shader.uniforms.figureShed,fig.uniforms.shed);assert.match(shader.fragmentShader,/figureHere\*1\.12\)discard/);assert.match(shader.vertexShader,/skinning_vertex>\s+if\(uv\.x>99\.5\)/);
  const e=being();play(fig,e,1,.1);assert.ok(fig.mesh.castShadow);

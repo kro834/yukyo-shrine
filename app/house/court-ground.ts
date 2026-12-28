@@ -18,7 +18,13 @@ export const EAVES=1.2;
 /** Lowest point of what hangs, and highest of what stands: nothing slender ends in between, or somebody takes it for a visitor. */
 export const HANGS=2.6,STANDS=1.15;
 export function courtOf(kit:Kit,garden:Garden){
-  const taken=(x:number,z:number)=>kit.layout.structures?.at(x,z)>=0,cells=garden.cells.filter(([x,z])=>!taken(x,z)),own=new Set(cells.map(([x,z])=>x+','+z)),has=(x:number,z:number)=>own.has(x+','+z);
+  const taken=(x:number,z:number)=>kit.layout.structures?.at(x,z)>=0,cells=garden.cells.filter(([x,z])=>!taken(x,z)),own=new Set(cells.map(([x,z])=>x*1024+z)),has=(x:number,z:number)=>own.has(x*1024+z);
+  /** The cells round a cell that do not belong to the garden and touch it: from none but these a point can be measured. */
+  const strangers=new Map<number,readonly number[]>(),around=(cx:number,cz:number)=>{
+    const id=cx*1024+cz,old=strangers.get(id);if(old)return old;const list:number[]=[];
+    for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const x=cx+i,z=cz+j;if(!has(x,z)&&(has(x-1,z)||has(x+1,z)||has(x,z-1)||has(x,z+1)||has(x-1,z-1)||has(x+1,z-1)||has(x-1,z+1)||has(x+1,z+1)))list.push(x*4,z*4);}
+    strangers.set(id,list);return list;
+  };
   const known=new Map<number,number>();
   /** Where garden-ground.ts sets the stone lantern of this court: nothing grows through it, and the ground lies level under it. */
   const lamp=garden.lamp&&!taken(garden.lamp[0],garden.lamp[1])?lanternPlace(garden.lamp,WET.has(garden.motif)||garden.motif==='shaft'||garden.motif==='well'):null;
@@ -26,7 +32,7 @@ export function courtOf(kit:Kit,garden:Garden){
   const clear=(x:number,z:number)=>{
     const id=Math.round(x*20)*16384+Math.round(z*20),old=known.get(id);if(old!==undefined)return old;
     const cx=Math.round(x/4),cz=Math.round(z/4);let best=has(cx,cz)?9:0;
-    if(best)for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)if(!has(cx+i,cz+j))best=Math.min(best,Math.hypot(Math.max(0,Math.abs(x-(cx+i)*4)-2),Math.max(0,Math.abs(z-(cz+j)*4)-2)));
+    if(best){const list=around(cx,cz);for(let i=0;i<list.length;i+=2){const a=Math.max(0,Math.abs(x-list[i])-2),b=Math.max(0,Math.abs(z-list[i+1])-2),d=Math.sqrt(a*a+b*b);if(d<best)best=d;}}
     if(best&&lamp)best=Math.min(best,Math.max(0,Math.hypot(x-lamp.x,z-lamp.z)-FOOT));known.set(id,best);return best;
   };
   /** How far one gets from a point in a direction before the rim is nearer than `margin`. */

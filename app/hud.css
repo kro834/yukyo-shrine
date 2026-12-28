@@ -50,7 +50,7 @@
  .goal,.place,.tray,.dock,.stamina{transition:opacity var(--t-in) var(--ease)}
  .hud [data-off],.hud [data-level=off]{opacity:0;visibility:hidden;transition:opacity var(--t-out) linear,visibility 0s var(--t-out)}.hud [data-level=dim]{opacity:.6}
 
- /* 方位の帯. Letters, ticks and lines carry a dark edge, so that a lit paper door behind them costs nothing */
+ /* 方位の帯. A dark edge holds everything on a lit paper door */
  .strip{top:calc(var(--safe-t) + 12*var(--u));left:50%;width:calc(360*var(--u));margin-left:calc(-180*var(--u));height:calc(52*var(--u));contain:layout style;font-family:var(--serif)}
  .strip-window{position:absolute;inset:0 0 auto;height:calc(26*var(--u));overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent)}
  .strip-band{position:absolute;left:50%;width:300%;height:100%;will-change:transform}
@@ -62,7 +62,7 @@
  .strip-band [data-c=blue]{color:var(--bead-blue)}.strip-band [data-c=red]{color:var(--bead-red)}.strip-band [data-c=gold]{color:var(--bead-gold)}.strip-band text[data-c]{fill:currentColor}
  .strip-rule{position:absolute;left:0;right:0;top:calc(26*var(--u));height:var(--rule);background:linear-gradient(90deg,transparent,var(--gilt) 10% 90%,transparent)}
  .strip-rule::before{content:'';position:absolute;inset:-2px 6%;background:var(--under);z-index:-1}.strip-rule::after{content:'';position:absolute;left:8%;right:8%;top:calc(4*var(--u));height:var(--hair);background:var(--gilt-line)}
- /* 線香 instead of the gold rule: it burns from the right, the ember rides on its tip */
+ /* 線香 burns from the right, the ember rides on its tip */
  .strip-incense,.strip-ember{position:absolute;left:8%;right:8%;top:calc(25.5*var(--u));height:max(3px,calc(3*var(--u)));opacity:0;transform-origin:0 50%;will-change:transform}.strip-incense{background:var(--stick)}
  .strip-ember::after{content:'';position:absolute;right:calc(-3.5*var(--u));top:50%;width:calc(7*var(--u));height:calc(7*var(--u));margin-top:calc(-3.5*var(--u));border-radius:50%;background:radial-gradient(var(--ember-hi) 24%,var(--ember) 52%,transparent 72%)}
  .strip[data-incense] .strip-rule{background:linear-gradient(90deg,transparent,var(--stick-bed) 10% 90%,transparent)}.strip[data-incense] .strip-incense,.strip[data-incense] .strip-ember{opacity:1}.strip[data-incense=hunt] .strip-incense{background:var(--shu)}
@@ -74,7 +74,7 @@
  .strip-mark[data-edge='-1']>span{transform:none}.strip-mark[data-edge='1']>span{transform:translateX(-100%)}
  .strip-mark[data-edge='-1']>span::after,.strip-mark[data-edge='1']>span::after{content:'';width:.42em;height:.7em;background:currentColor;clip-path:polygon(100% 0,0 50%,100% 100%);order:-1}.strip-mark[data-edge='1']>span::after{order:3;transform:scaleX(-1)}
  .strip-mark[data-mark=bundle]>span{color:var(--drop)}.strip-mark[data-mark=stairs]>span,.strip-mark[data-mark=station]>span{color:var(--washi)}.strip-mark[data-mark=toll]>span{color:var(--shu-text)}
- /* 影 in the glass: a drop of ink with a frosted rim. A tail says which way it leaves this floor, an empty rim that it sleeps */
+ /* 影 in the glass. A tail: another floor. An empty rim: it sleeps */
  .strip-blots{position:absolute;inset:0;contain:layout style}.strip-blots i{position:absolute;left:0;top:calc(17*var(--u));width:100%;height:calc(20*var(--u));opacity:0;transform-origin:0 50%}
  .strip-blots i::before{content:'';position:absolute;left:calc(-10*var(--u));top:0;width:calc(20*var(--u));height:calc(20*var(--u));background:radial-gradient(var(--frost) 22%,var(--konshi-0) 30%);border:max(1.8px,calc(2.2*var(--u))) solid var(--frost);border-radius:52% 48% 56% 44%/46% 58% 42% 54%}
  .strip-blots [data-asleep]::before{background:none;border-width:max(1px,calc(1.1*var(--u)));opacity:.7}
@@ -88,7 +88,7 @@
  .tray-group{display:flex;position:relative}.tray:not([data-level=bright]) .tray-group[data-none]:not([data-c=blue]){display:none}
  .bead{position:relative;width:var(--pitch);height:var(--bead);font-size:var(--bead)}.bead>*{position:absolute;left:50%;top:0;margin-left:-.5em;width:1em;height:1em}
  .bead svg{fill:#060a1380;fill-rule:evenodd;stroke:var(--washi);stroke-width:1.15;overflow:visible}.bead[data-s=empty] svg{opacity:.5}
- /* What one has is the brightest thing on the cord: the dark glass is printed twice, light upon light. */
+ /* Dark glass printed twice, light upon light: what one has is brightest */
  .bead .relic{background-image:var(--tex-relics),var(--tex-relics);background-blend-mode:screen;animation:hang 420ms var(--ease) .26s both;transform-origin:50% 0}
  .bead[data-s=offered]::after{content:'';position:absolute;left:18%;right:18%;bottom:calc(-1*var(--u));height:max(2px,calc(2*var(--u)));background:var(--gilt);box-shadow:0 0 0 1px var(--under)}
 
@@ -138,8 +138,8 @@
  .captive{width:calc(250*var(--u));aspect-ratio:1;margin-bottom:calc(10*var(--u));fill:var(--shu);overflow:visible}.captive path{animation:press 90ms var(--ease-in) both;transform-origin:50% 50%}.captive [data-wall]{animation-delay:calc(180ms + 70ms*var(--n))}
  .hud:has(.caught){z-index:6}.hud:has(.caught)>:not(.caught){opacity:0;visibility:hidden}
  .caught h2{font-size:var(--fs-head);font-weight:600;letter-spacing:.34em;text-indent:.34em}.caught p{font-size:var(--fs-body);font-weight:600;letter-spacing:.1em}.caught [data-lesson]{margin-top:calc(10*var(--u));color:var(--ember)}
- /* 手記: a slip of the paper it was written on, darkened for eyes that have been in the night */
- .note-card{--slip:var(--cover-priest);top:calc(var(--safe-t) + 190*var(--u));right:calc(var(--safe-r) + 24*var(--u));height:calc(330*var(--u));display:flex;flex-direction:column;gap:calc(3*var(--u));writing-mode:vertical-rl;font-family:var(--serif);color:var(--on-paper);background:linear-gradient(#060a1330,#060a1330),var(--tex-washi,none) 0 0/256px,var(--paper);box-shadow:0 0 0 1px var(--under);animation:bleed var(--t-in) var(--ease) both;padding:calc(32*var(--u)) calc(10*var(--u)) calc(52*var(--u))}
+ /* 手記: a slip of its own paper, darkened for eyes used to the night */
+ .note-card{--slip:var(--cover-priest);top:calc(var(--safe-t) + 190*var(--u));right:calc(var(--safe-r) + 24*var(--u));height:min(330*var(--u),100cqh - 315*var(--u));display:flex;flex-direction:column;gap:calc(3*var(--u));writing-mode:vertical-rl;font-family:var(--serif);color:var(--on-paper);background:linear-gradient(#060a1330,#060a1330),var(--tex-washi,none) 0 0/256px,var(--paper);box-shadow:0 0 0 1px var(--under);animation:bleed var(--t-in) var(--ease) both;padding:calc(32*var(--u)) calc(10*var(--u)) calc(52*var(--u))}
  .note-card[data-hand=girl]{--slip:var(--cover-girl)}.note-card[data-hand=scholar]{--slip:var(--cover-scholar)}.note-card::before{content:'';position:absolute;inset:0 0 auto;height:calc(20*var(--u));background:var(--slip);border-bottom:var(--hair) solid var(--gilt)}
  .note-card b{font-size:calc(19*var(--u)*var(--ts-big));font-weight:600;letter-spacing:.12em;line-height:1.5}.note-card small{align-self:flex-end;font-size:var(--fs-small);font-weight:600;letter-spacing:.12em;color:var(--on-paper-2-night)}.note-card em{text-wrap:balance;font-weight:600;font-size:var(--fs-label);letter-spacing:.08em;color:var(--on-paper-shu-night)}.note-card .print{position:absolute;left:calc(9*var(--u));bottom:calc(10*var(--u));width:calc(30*var(--u));height:auto}
  .intro{left:0;right:0;top:30%;display:grid;justify-items:center;font-family:var(--serif);text-align:center}.intro h2{word-break:keep-all;font-size:calc(40*var(--u)*var(--ts-big));font-weight:600;letter-spacing:.3em;text-indent:.3em;line-height:1.5}.intro p{font-size:var(--fs-label);font-weight:600;letter-spacing:.14em;color:var(--washi-2)}
@@ -164,25 +164,26 @@
   .goal{top:56px;left:calc(max(var(--safe-l),12px) - 2px);max-width:calc(50cqw - 176px)}.tell{top:58px;left:176px;right:176px}.tell p{max-width:100%;letter-spacing:.06em;line-height:1.35}.slash{width:190px;height:19px}
   .hand{bottom:calc(var(--safe-b) + 14px)}.hand p{font-size:min(var(--fs-label),18px)}.hand p,.prompt{max-width:calc(100% - 400px)}.captive{width:150px}.caught{gap:3px}.intro{top:66px}.intro>div{padding:2px 44px;border-image-width:16px 44px}.intro h2{font-size:calc(24px*min(var(--ts-big),1.15));line-height:1.3;letter-spacing:.18em;text-indent:.18em}.intro p{display:none}.hud:has(.tell-line) .intro{visibility:hidden}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
  }
- /* 360 by 640 and smaller: a line at the top stays one line, and what the hand is told ends above the eye */
+ /* What the hand is told ends above the eye */
  @container stage (height<700px) and (aspect-ratio<3/4){.hud .hand{top:calc(var(--safe-t) + 143px)}.hud:has(.prompt) .eye small{display:none}.hand p{font-size:min(var(--fs-label),16px);line-height:1.3}}
  @container stage (width<360px) and (aspect-ratio<3/4){.place{top:calc(var(--safe-t) + 102px)}.place b{font-size:min(calc(18px*var(--ts-big)),20px);letter-spacing:.06em}.goal{max-width:calc(100% - 122px)}}
- /* 667 by 375 and smaller: a line at the top needs the room of the goal and of the place */
+ /* 667 by 375 and smaller: words stand where the keys leave room, on either hand */
  @container stage (height<480px) and (aspect-ratio>=3/4) and (width<740px){
-  .intro h2{font-size:21px;letter-spacing:.06em;text-indent:.06em}
-  .strip{width:220px;margin-left:-110px}.tray{--pitch:17px;--bead:24px;gap:5px}.goal{max-width:calc(50cqw - 122px)}.place b{font-size:15px}
-  .tell{left:120px;right:192px}.tell p{font-size:calc(17px*var(--ts-big));letter-spacing:.06em}.tell-line[data-rank='3'] p{font-size:calc(19px*var(--ts-big));letter-spacing:.08em}.hand p{max-width:calc(100% - 340px);font-size:min(var(--fs-label),15px);line-height:1.5}.prompt{max-width:calc(100% - 420px);left:calc(50% - 20px)}.prompt small{font-size:min(var(--fs-small),14px)}
+  .hud{--lead:60px;--trail:258px;--lean:-36px}.stage:has(.ring[data-mirror]) .hud{--lead:258px;--trail:60px;--lean:36px}
+  .intro{top:40%;left:calc(2*var(--lean))}.intro>div{padding:2px 8px}.intro h2{font-size:21px;letter-spacing:.06em;text-indent:.06em}
+  .strip{width:200px;margin-left:-100px}.tray{--pitch:16px;--bead:24px;gap:5px}.goal{max-width:calc(50cqw - 116px)}.goal b{font-size:min(var(--fs-body),17px);letter-spacing:.06em}.goal small{font-size:min(var(--fs-small),13px)}.place b{font-size:15px}
+  .tell,.hand{left:var(--lead);right:var(--trail)}.tell p{font-size:min(calc(17px*var(--ts-big)),21px);letter-spacing:.06em}.tell-line[data-rank='3'] p{font-size:min(calc(19px*var(--ts-big)),22px)}.hand p{max-width:100%;font-size:min(var(--fs-label),15px);line-height:1.5}.eye{top:42%}.prompt{top:50%;max-width:calc(100% - 420px)}.eye,.prompt{left:calc(50% + var(--lean))}.prompt small{font-size:min(var(--fs-small),14px)}
  }
  /* Where height is short the slip lies on its side */
- @container stage (height<720px) and (aspect-ratio<3/4){.intro{top:auto;bottom:calc(var(--safe-b) + 322px)}.intro>div{padding:2px 20px;border-image-width:16px 44px}.intro h2{line-height:1.25}.intro p{display:none}.hand{top:calc(var(--safe-t) + 164px)}.hud:has(.note-card) .hand{top:calc(var(--safe-t) + 132px + 4.6*var(--fs-label));right:0}.note-card{top:calc(var(--safe-t) + 104px)}.note-card small{position:absolute;opacity:0}}
+ @container stage (height<720px) and (aspect-ratio<3/4){.intro{top:auto;bottom:calc(var(--safe-b) + 50.5cqh)}.intro>div{padding:2px 20px;border-image-width:16px 44px}.intro h2{line-height:1.25}.intro p{display:none}.hud:has(.note-card) .hand{top:calc(var(--safe-t) + 132px + 4.6*var(--fs-label));right:0}.note-card{top:calc(var(--safe-t) + 104px)}.note-card small{position:absolute;opacity:0}}
  @container stage ((height<720px) and (aspect-ratio<3/4)) or ((height<480px) and (aspect-ratio>=3/4)){
   .hud:has(.note-card) .goal{opacity:0}.note-card{writing-mode:horizontal-tb;height:auto;width:262px;gap:0;padding:8px 56px 8px 24px}.note-card b{font-size:calc(16px*var(--ts-big))}.note-card small{align-self:auto}.note-card em{margin-right:-34px}.note-card::before{inset:0 auto 0 0;width:14px;height:auto;border:0;border-right:1px solid var(--gilt)}.note-card .print{left:auto;right:12px;bottom:auto;top:12px;width:30px}
  }
- /* A tablet lying: the menu stands in the corner of the place, and the slip hangs under it, clear of the thumb */
+ /* A tablet lying: the slip hangs under the menu */
  @container stage (height>=480px) and (aspect-ratio>=3/4){
   .hud[data-device=touch] .place{right:calc(var(--safe-r) + 68px)}.hud[data-device=touch] .note-card{top:calc(var(--safe-t) + 80*var(--u));height:calc(310*var(--u))}
  }
- /* On a low screen it ends above the ring of the thumb, also in large letters: the seal alone names the author */
+ /* It ends above the thumb: the seal alone names the author */
  @container stage (height<480px) and (aspect-ratio>=3/4){.note-card{top:62px;right:auto;left:calc(max(var(--safe-l),12px) + 8px)}.note-card b{font-size:min(calc(16px*var(--ts-big)),17px);letter-spacing:.04em}.note-card small{position:absolute;opacity:0}.note-card em{line-height:1.35}}
 }
 @layer state{

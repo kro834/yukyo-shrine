@@ -185,7 +185,7 @@
  .screen #pause-leaf.leaf-map{padding-bottom:0}.pause-acts{position:sticky;bottom:0;padding-block:var(--d8) var(--d12);background:var(--konshi-1)}.pause-acts::before{content:'';position:absolute;inset:auto 0 100%;height:18px;background:linear-gradient(#0c142400,var(--konshi-1));pointer-events:none}
  .lore-hands .row{grid-template-columns:auto 1fr}.controls{grid-template-columns:1fr 1fr}.controls-touch{grid-template-columns:1fr}
  .leaf-notes{flex-direction:column}/* as tall as the longest title, no taller */.note-slips{flex:none;max-height:46%}.note-slip{flex:1;width:auto;height:auto;padding-bottom:var(--d12)}
- .segments label{padding:0 .2em}.row{grid-template-columns:minmax(0,1.25fr) minmax(0,1.7fr) calc(48*var(--u)*var(--tb));gap:var(--d10)}.bindings th:first-child{width:24%}.bindings td{padding:calc(2*var(--u))}}
+ .segments label{padding:0 .5em}.row{grid-template-columns:minmax(0,1.25fr) minmax(0,1.7fr) calc(48*var(--u)*var(--tb));gap:var(--d10)}.bindings th:first-child{width:24%}.bindings td{padding:calc(2*var(--u))}}
 @container screen (height<480px) and (aspect-ratio>=1/1){
  .pause{inset:0;padding:0 var(--safe-r) var(--safe-b) var(--safe-l);grid-template-columns:minmax(0,1fr) calc(64*var(--u))}.pause-head{padding:0 var(--d10) 0 var(--d24)}
  .pause-tabs{gap:var(--d4);padding-top:var(--d4)}.pause-tabs button{min-height:44px;font-size:calc(17*var(--u)*var(--tc));letter-spacing:.1em}#pause-leaf{padding:var(--d10) var(--d24)}

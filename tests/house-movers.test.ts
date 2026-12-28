@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import {blindSheet,gateLeaf,moonLeaf,platePane} from '../app/house/mover-leaves.ts';
 import {createHouseMovers,gatePlates,knock,lifted,raiseGateFrames,slide,type LeafMoment} from '../app/house/movers.ts';
+import {UNDER_DECK,underUpperDeck} from '../app/ground-clearance.ts';
 import {BLIND,LEAF,MoverRuntime} from '../app/mover-motion.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import type {WorldMaterials} from '../app/world-materials.ts';
@@ -105,3 +106,50 @@ test('one mesh of each kind, finished once, gone without a trace',()=>{
   }
 });
 test('a rehearsal leaves the picture as it was',()=>{const {leaves,at,mesh}=house();leaves.update(at());const n=mesh('moon-doors').count,m=new THREE.Matrix4(),was=(mesh('moon-doors').getMatrixAt(0,m),m.toArray());leaves.rehearse(()=>{});leaves.update(at({seconds:1.1}));mesh('moon-doors').getMatrixAt(0,m);assert.deepEqual(m.toArray(),was);assert.equal(mesh('moon-doors').count,n);});
+/** Bodies that run to and fro through every pair of leaves, three bells and the end, as the rules play them. */
+function night(stage:StageId,seed:number,each:(h:ReturnType<typeof house>,time:number)=>void){
+  const h=house(stage,seed),{runtime,leaves,at}=h,planes=[...h.layout.movers.moons,...h.layout.movers.gates],dt=1/20,tolls=[24,48,72];let draws=0;const draw=()=>((draws=(draws*16807+11)%2147483647)/2147483647);
+  const bodies=Array.from({length:5},(_,i)=>({x:0,z:0,vx:0,vz:0,visitor:!i,left:0}));
+  for(let time=0;time<112;time+=dt){
+    for(const b of bodies){
+      b.left-=dt;if(b.left<=0){const p=planes[Math.floor(draw()*planes.length)],u=draw()<.5?-3:3,t=draw()*1.6-.8,speed=(2+draw()*5)*-Math.sign(u);[b.x,b.z,b.vx,b.vz]=p.alongX?[p.x+t,p.z+u,0,speed]:[p.x+u,p.z+t,speed,0];b.left=7/Math.abs(speed)+draw();}
+      const x=b.x+b.vx*dt,z=b.z+b.vz*dt;if(!runtime.walls.some(w=>x>w.minX-LEAF.radius&&x<w.maxX+LEAF.radius&&z>w.minZ-LEAF.radius&&z<w.maxZ+LEAF.radius)){b.x=x;b.z=z;}
+    }
+    const rung=tolls.filter(t=>t<=time).length;runtime.step(dt,dt,bodies,{live:time,firstNight:false,tolls:rung,phase:Math.min(2,rung) as 0|1|2,warning:tolls.some(t=>time<t&&time>t-12),origin:{x:0,z:0},chased:time%30<8,finale:time>=84});
+    leaves.update(at({eye:{x:bodies[0].x,y:1.68,z:bodies[0].z},seconds:time}));each(h,time);
+  }
+  return h;
+}
+test('through a whole night every leaf is drawn where it stops a body',()=>{
+  let off=0,moved=0;const was=new Map<string,number>();
+  const h=night('shrine',17,({runtime,mesh},time)=>{
+    [[runtime.moons.map(m=>({plane:m.door,p:m.pair.p})),'moon-doors'],[runtime.gates.map(g=>({plane:g.gate,p:g.pair.p})),'bell-gates']].forEach(([list,name],kind)=>(list as {plane:typeof runtime.moons[number]['door'];p:number}[]).forEach(({plane,p},i)=>{
+      const [l,r]=reachOf(mesh(name as string),i,plane),box=LEAF.travel*p,k=name+' '+i;if(was.get(k)!==p)moved++;was.set(k,p);
+      assert.ok(Math.abs(l[1]+r[0])<.003,`${k} is lopsided at ${time}`);
+      // A gate stands in its box but for the trembling before the bell and the knock; a moon door is ahead of its box, never behind it.
+      assert.ok(r[0]>=box-.0065,`${k} at ${time}: ${r[0]} behind ${box}`);assert.ok(r[0]<=(kind?box+.0085:slide(p,true)+.0085),`${k} at ${time}: ${r[0]} before ${box}`);off=Math.max(off,r[0]-box);
+    }));
+  });
+  assert.ok(moved>2000,`${moved}`);assert.ok(off<=LEAF.travel/4+.01,`${off}`);assert.ok(h.runtime.ended&&h.runtime.gates.every(g=>g.pair.p===1)&&h.runtime.blinds.every(b=>b.roll===1));
+});
+test('a new run on a new clock hears nothing of the last one',()=>{
+  const {runtime,leaves,at}=house(),b=runtime.blinds[0].blind,eye=(along:number)=>({x:b.x+(b.alongX?0:along),y:1.68,z:b.z+(b.alongX?along:0)}),all=()=>true;
+  leaves.update(at({seconds:50,eye:eye(.5)}));for(const m of runtime.moons)m.pair.set(1);leaves.update(at({seconds:50.02,eye:eye(-2.6)}));assert.equal(leaves.moving(all),true);
+  runtime.reset();leaves.update(at({seconds:0}));leaves.update(at({seconds:.02}));assert.equal(leaves.moving(all),false,'the shadows of every lamp would be drawn again and again');
+  for(let s=49.9;s<52;s+=.05){leaves.update(at({seconds:s}));assert.equal(leaves.moving(all),false,`something stirs at ${s}`);}
+});
+test('while time stands still no shadow is drawn twice for a leaf that has just struck',()=>{
+  const {runtime,leaves,at}=house(),all=()=>true;leaves.update(at());runtime.moons[0].pair.set(1);leaves.update(at({seconds:1.02}));leaves.update(at({seconds:1.05}));assert.equal(leaves.moving(all),true);
+  leaves.update(at({seconds:1.05}));leaves.update(at({seconds:1.05}));assert.equal(leaves.moving(all),false);
+});
+test('a blind never jumps, wherever the eye goes, and one that was hardly touched hardly sways',()=>{
+  const {layout,leaves,at,mesh}=house(),b=layout.movers.blinds[0],a=()=>mesh('blinds').geometry.getAttribute('aLeaf');let seconds=1;
+  const pose=(along:number,beside:number)=>{leaves.update(at({eye:{x:b.x+(b.alongX?beside:along),y:1.68,z:b.z+(b.alongX?along:beside)},seconds:seconds+=1/60}));return [a().getY(0),a().getW(0)];};
+  // Four metres a second past its edge, as at a crossing, and along the lane.
+  for(const way of [(k:number)=>[.5,k],(k:number)=>[k,.3]] as const){let was=pose(way(3)[0],way(3)[1])[0];for(let k=3;k>-3;k-=4/60){const [along,beside]=way(k),now=pose(along,beside)[0];assert.ok(Math.abs(now-was)<.16,`${now-was} at ${along}, ${beside}`);was=now;}for(let k=0;k<120;k++)pose(5,0);}
+  for(const k of [1.6,1.47,1.6])pose(k,0);let sway=0;for(let k=0;k<90;k++)sway=Math.max(sway,Math.abs(pose(1.6,0)[1]));assert.ok(sway<.01,`${sway}`);
+});
+test('below an upper storey no board reaches into its floor',()=>{
+  const {pieces}=raised('orchestra',1,raiseGateFrames),/** The ends of the boards stick a finger into the joint of the walls. */finger=.06,under=pieces.filter(p=>underUpperDeck(p.min[0]+finger,p.max[0]-finger,p.min[2],p.max[2])&&underUpperDeck(p.min[0],p.max[0],p.min[2]+finger,p.max[2]-finger));assert.ok(under.length>20);
+  for(const p of under)assert.ok(p.max[1]<=UNDER_DECK+1e-6,`${p.material} ${p.max[1]}`);
+});

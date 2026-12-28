@@ -48,7 +48,7 @@ function temple(b:Bench,stage:StageId,fine:boolean,skin:MaterialKey='tile'){
   for(const [nx,nz] of SIDES){if(fine)b.arm(nx?nx*1.6:-1.6*nz,7.62,nz?nz*1.6:1.6*nx,nx,nz,1.5,.15,.2,'dark');b.block(nx*1.6,7.6,nz*1.6,.36,.42,'dark',true);b.block(nx?nx*1.6:-1.6*nz,7.8,nz?nz*1.6:1.6*nx,.42,.24,'dark',true);}
   for(const [nx,nz] of SIDES)b.beam([nx?nx*2.1:-2.5,8.1,nz?nz*2.1:-2.5],[nx?nx*2.1:2.5,8.1,nz?nz*2.1:2.5],.18,.2,'dark',false,false);
   b.quad('dark',[-2.3,8.3,-2.3],[2.3,8.3,-2.3],[2.3,8.3,2.3],[-2.3,8.3,2.3]);
-  b.roof({e:4.8,ye:8,i:1.3,yi:11.3,wall:2.2,lift:.46,sag:.15,courses:4,across:6,pitch:fine?1.2:9,skin,timber:'dark',edge:'dark',rafter:[.10,.13],laps:false,ceiling:false,under:8.44});
+  b.roof({e:4.8,ye:8,i:1.3,yi:11.3,wall:2.2,lift:.46,sag:.15,courses:4,across:6,pitch:fine?1.35:9,skin,timber:'dark',edge:'dark',rafter:[.10,.13],laps:false,ceiling:false,under:8.44});
   b.box(0,11.32,0,2.75,.3,2.75,'dark',CAP);
 }
 /** The small gable over the lamp (入母屋), ridge from east to west, a fin at either end. */

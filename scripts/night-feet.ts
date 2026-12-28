@@ -1,4 +1,5 @@
 /** The body of a visitor: it walks to a point that he sees, round whatever stands in between, through the hands of the page. */
+import {sprintFactor} from '../app/locomotion.ts';
 import {SPRINT_SPEED,WALK_SPEED,type Position} from '../app/movement.ts';
 import type {Eyes,World} from './night-world.ts';
 export const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z),turn=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a)),toward=(a:Position,b:Position)=>Math.atan2(a.x-b.x,a.z-b.z);
@@ -59,7 +60,9 @@ export class Feet{
  private put(m:{x:number;y:number;z:number}){this.world.camera.position.set(m.x,m.y,m.z);}
  private stride(to:Position,run:boolean,dt:number,gaze:number|null,stray:number){
   const {w,camera,stage}=this.world,p=camera.position,dx=to.x-p.x,dz=to.z-p.z,d=Math.hypot(dx,dz)||1e-6,heading=Math.atan2(-dx,-dz),off=Math.abs(turn(heading-camera.rotation.y));this.look(gaze??heading+stray,dt);
-  const sprint=run&&w.canRun(),top=(sprint?SPRINT_SPEED:WALK_SPEED)*(off>1.2&&gaze===null?.45:1);this.pace=Math.min(top,this.pace+PUSH*dt);
+  const sprint=run&&w.canRun(),top=(sprint?SPRINT_SPEED:WALK_SPEED)*(off>1.2&&gaze===null?.45:1);
+  // Backwards and sideways nobody sprints as he does forwards.
+  const back=turn(heading-camera.rotation.y);this.pace=Math.min(sprint?Math.max(WALK_SPEED,top*sprintFactor(-Math.sin(back),-Math.cos(back))):top,this.pace+PUSH*dt);
   const v=Math.min(this.pace,d/dt),yaw=camera.rotation.y,wx=dx/d*v,wz=dz/d*v,sx=wx*Math.cos(yaw)-wz*Math.sin(yaw),sz=wx*Math.sin(yaw)+wz*Math.cos(yaw),was={x:p.x,z:p.z};
   const m=stage==='ultrareal'?w.move(sx/Math.max(v,1e-6)*Math.min(1,d),sz/Math.max(v,1e-6)*Math.min(1,d),yaw,sprint,dt):w.travel({x:sx,z:sz},yaw,sprint,dt);
   this.put(m);const gone=apart(m,was);this.metres+=gone;this.running=m.running;const slow=w.crouching?.4:1,asked=(stage==='ultrareal'?.45:1)*slow*Math.min(v,WALK_SPEED)*dt;

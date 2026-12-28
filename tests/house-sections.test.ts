@@ -96,7 +96,7 @@ test('every lamp of the plan hangs where the table says',()=>{
 });
 test('the numbers of the pieces and their price',()=>{
   // A straight gate cell, the last piece of its file: posts 1.64 beside the middle, tie at 2.80, lintel up to 3.55 and its tips 3.65.
-  const {layout,kit}=world('shrine',2),{pieces}=world('shrine',2,false,raiseSections),at=byCell(pieces),c=layout.cells.find(o=>o.section==='torii'&&wayOf(kit,o).run===0)!,mine=(at.get(c.x+','+c.z)??[]).filter(p=>Math.abs((p.min[2]+p.max[2])/2-c.z*4)<1.9),reds=mine.filter(p=>p.material==='candyRed');
+  const {layout,kit}=world('shrine',2),{pieces}=world('shrine',2,false,raiseSections),at=byCell(pieces),c=layout.cells.find(o=>o.section==='torii'&&wayOf(kit,o).run===0)!,mine=(at.get(c.x+','+c.z)??[]).filter(p=>Math.abs((p.min[2]+p.max[2])/2-c.z*4)<1.9),reds=mine.filter(p=>p.material==='vermilion');
   assert.ok(Math.abs(Math.min(...reds.map(p=>p.min[0]))-(c.x*4-1.95))<.06);assert.ok(Math.abs(Math.max(...reds.map(p=>p.max[1]))-3.65)<.02);assert.ok(Math.abs(Math.min(...reds.filter(p=>p.min[1]>1).map(p=>p.min[1]))-2.8)<.01);
   const budget:Record<string,readonly [number,number]>={torii:[3*110+70,3*60],hall:[54+110+110,38+70+60],crossing:[120,60],low:[96,56]};
   for(const stage of STAGES)for(const mobile of [false,true]){

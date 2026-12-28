@@ -208,7 +208,7 @@ function* shell(b:Bench,l:Look,o:Shell):Generator<void>{
 /** Posts, ties and bracket sets that carry it; blinds half let down at the back, over them the dark. */
 function frame(b:Bench,l:Look,fine:boolean,brackets:boolean){
   const {ye}=HALL,head=ye-(brackets?.5:.14),xs=[-5.72,-2,1.72],zs=[0,3.75];
-  for(const x of xs)for(const z of zs)if(!(x>1&&z===0)){b.post(x,z,TOP,head,.15,l.post,false,fine?8:5);}
+  for(const x of xs)for(const z of zs)if(!(x>1&&z===0)){b.post(x,z,TOP,head,.15,l.post,false,fine?7:5);}
   b.box(2,(TOP+2.2+head)/2,0,.3,head-TOP-2.2,.3,l.post,ALL&~(PY|NY));
   for(const z of zs){b.box(-2,head-.14,z,7.8,.24,.12,l.tie,ALL&~(PX|NX));if(fine)b.box(-2,TOP+2.12,z,7.5,.1,.16,l.tie,ALL&~(PX|NX));}
   for(const x of [xs[0],xs[2]])b.box(x,head-.14,1.9,.12,.24,3.8,l.tie,ALL&~(PZ|NZ));
@@ -219,17 +219,17 @@ function frame(b:Bench,l:Look,fine:boolean,brackets:boolean){
 function lamps(b:Bench,l:Look,fine:boolean){
   const cord=(x:number,y0:number,y1:number,z:number)=>b.box(x,(y0+y1)/2,z,.03,y1-y0,.03,'dark',ALL&~(PY|NY));
   if(l.roof==='none'){b.box(-4,TOP+.8,3.5,.1,1.6,.1,l.post);andon(b,-4,TOP+1.85,3.5,.34,fine);b.fixture(-4,5.6,1.6,l.light,5);}
-  else{andon(b,-4,5.72,.35,.42,fine);cord(-4,6.05,6.75,.35);b.fixture(-4,5.6,0,l.light,5);}
+  else{andon(b,-4,5.72,.35,.42,fine);cord(-4,6.05,6.75,.35);b.fixture(-4,5.6,0,l.light,7);}
   // The one on the front rail stands over the pool and not over the boards, and so it lights what is higher than a storey:
   // posts, brackets, the inside of the roof, and the faces of those who look out.
-  b.box(-1.7,TOP+.62,-4.12,.1,1.24,.1,l.post,ALL&~(PY|NY));andon(b,-1.7,TOP+1.5,-4.12,.3,fine);b.fixture(-1.7,TOP+1.55,-4.15,l.light,5);
+  b.box(1.6,TOP+.62,-4.12,.1,1.24,.1,l.post,ALL&~(PY|NY));andon(b,1.6,TOP+1.5,-4.12,.3,false);b.fixture(1.6,TOP+1.55,-4.15,l.light,8);
   andon(b,-4,3.02,-3.05,.26,fine);cord(-4,3.2,3.6,-3.05);b.fixture(-4,3.3,-3,l.under,2.5);
   andon(b,2.34,2.35,7.5,.26,fine);b.box(2.2,2.68,7.7,.5,.06,.06,'dark');b.box(2.1,1.6,7.88,.12,2.4,.12,l.post);b.fixture(2.5,2.4,7.4,l.light,4);
 }
 function* hall(b:Bench,l:Look,fine:boolean):Generator<void>{
   const {x,z,wx,wz,ye}=HALL;
   switch(l.roof){
-    case 'hip':frame(b,l,fine,fine);yield;yield* shell(b,l,{gable:.5,lift:.42,sag:.13,along:fine?6:4,across:fine?4:2,rafters:fine?l===SHRINE?.78:.92:0,edge:.16});break;
+    case 'hip':frame(b,l,fine,fine);yield;yield* shell(b,l,{gable:.5,lift:.42,sag:.13,along:fine?6:4,across:fine?4:2,rafters:fine?.97:0,edge:.16});break;
     // 茅葺き: a thick soft edge, hardly any curve, and no brackets: this was built by the people who use it.
     case 'thatch':frame(b,l,fine,false);yield;yield* shell(b,l,{gable:.72,lift:.12,sag:.05,along:fine?6:4,across:fine?4:2,rafters:fine?.8:0,edge:.42});break;
     case 'tent':frame(b,l,fine,false);yield;yield* shell(b,l,{gable:1,lift:.3,sag:.2,along:fine?12:6,across:fine?8:4,rafters:0,stripe:'circusIvory',edge:.34});

@@ -11,7 +11,7 @@ import type {MaterialKey} from '../world-materials.ts';
 import {BOAT,bayOf,boatCeiling,coffered,covered,lid,seam,veranda,wayOf,type Way} from './cells.ts';
 
 /** Lacquer that still reads as red by the light of one paper lamp; the cedar red of the beams would be black there. */
-const VERMILION:MaterialKey='candyRed';
+const VERMILION:MaterialKey='vermilion';
 const DOWN_X=NY|PX|NX,DOWN_Z=NY|PZ|NZ,SIDES=ALL&~PY&~NY;
 /** What makes a hall, a low passage, a file of gates and a crossing: columns and coffers, the ceiling like the bottom of a
  * boat, torii, the raised coffer with its lamp. */
@@ -52,7 +52,7 @@ function buildHall(kit:Kit,c:Cell,red:boolean){
   if(east&&south&&hall(1,1)&&!central)buildColumn(kit,b,c,columnOf(kit,c,red),h);
   if(!own||central){b.done();return;}
   if(c.kind==='cave'&&!kit.gothic&&!kit.circus){if(c.lamp)hangDrum(kit,b,c,veranda(kit,c)?h:kit.site.cave.heightAt(x,z));b.done();return;}
-  const works=c.kind==='factory'||c.kind==='cistern'||c.kind==='bath',beam:MaterialKey=red?VERMILION:works?'steel':'wood';
+  const works=c.kind==='factory'||c.kind==='cistern'||c.kind==='bath',beam:MaterialKey=works?'steel':columnOf(kit,c,red).arms??'wood';
   if(kit.circus)buildTent(kit,b,c,h);
   else if(kit.gothic){
     lid(kit,c,'stone',h,.18);if(east)archRib(b,h,1,fine);if(south)archRib(b,h,0,fine);

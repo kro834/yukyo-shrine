@@ -6,6 +6,8 @@ export type BeatKind='rim'|'level'|'landing'|'above'|'pillar';
 export type Beat={building:number;kind:BeatKind;/** From here the figure is in full view. */watch:At;/** Here it stands, twelve metres away or more. */stand:At;/** One step to here and it is out of sight. */leave:At;metres:number};
 export const BEAT:Readonly<Record<string,BeatKind>>={nakaniwa:'rim',soro:'level',hashigakari:'landing',noboriro:'above',ohiroma:'pillar'},BEAT_REACH={near:12,far:30} as const;
 const EYE=1.68,FACE=1.9;
+/** Cells between two places of one landmark. */
+const APART=2.5;
 /** Can a person in one cell see a person in another: straight over rails and water, never through a wall, a lattice, a door or the ground. */
 export function planSight(plan:CorridorPlan,relief?:Pick<Relief,'blocked'>){
  const garden=new Set([...plan.gardens.flatMap(g=>g.cells.map(([x,z])=>key(x,z))),...plan.lowered.map(c=>key(c.x,c.z))]),rail=new Set(plan.edges.filter(e=>e.bay==='rail').map(e=>key(e.x,e.z)+'|'+e.dir)),way=(x:number,z:number)=>{const c=plan.grid.get(key(x,z));return !!c&&c.section!=='room';};
@@ -24,8 +26,9 @@ export function planSight(plan:CorridorPlan,relief?:Pick<Relief,'blocked'>){
 export function createBeats(plan:CorridorPlan,relief:Pick<Relief,'blocked'|'lift'>,joined:(ax:number,az:number,bx:number,bz:number)=>boolean=()=>true){
  const sees=planSight(plan,relief),green=new Uint8Array(128*128),walk=(x:number,z:number)=>{const c=plan.grid.get(key(x,z));return !!c&&c.section!=='room'&&!stairSide(x,z);};
  for(const g of plan.gardens)for(const [x,z] of g.cells)green[(x+64)*128+z+64]=1;
- function* search(index:number):Generator<void,Beat|null>{const b=plan.buildings[index],kind=BEAT[b.form];if(!kind)return null;
-  const cells=plan.cells.filter(c=>c.building===b.index&&c.section!=='room'&&(kind==='landing'||c.section!=='bridge'||c.kind===b.kind)&&walk(c.x,c.z)&&Math.abs(c.x-b.cx)<=8&&Math.abs(c.z-b.cz)<=8);let best:{score:number;beat:Beat}|null=null;
+ /** Its places, the best first. A figure may stand at any of them, whichever the visitor comes to; no two stand side by side. */
+ function* search(index:number,many=1):Generator<void,Beat[]>{const b=plan.buildings[index],kind=BEAT[b.form];if(!kind)return [];
+  const cells=plan.cells.filter(c=>c.building===b.index&&c.section!=='room'&&(kind==='landing'||c.section!=='bridge'||c.kind===b.kind)&&walk(c.x,c.z)&&Math.abs(c.x-b.cx)<=8&&Math.abs(c.z-b.cz)<=8),best=new Map<PlanCell,{score:number;beat:Beat}>();let top=0;
   /** How well a pair tells the story of the place; 0 is no pair at all. */
   const value=(w:PlanCell,s:PlanCell,m:number)=>{
    const ax=Math.abs(w.x-s.x),az=Math.abs(w.z-s.z);
@@ -34,10 +37,11 @@ export function createBeats(plan:CorridorPlan,relief:Pick<Relief,'blocked'|'lift
    if(kind==='landing')return (w.section==='bridge')===(s.section==='bridge')?0:1+m/20-(ax&&az?.5:0);
    // Over the garden, and for 双廊 a little ahead or behind, as if it kept pace.
    let over=0;const n=Math.max(ax,az);for(let i=1;i<n;i++)over+=green[(Math.round(w.x+(s.x-w.x)*i/n)+64)*128+Math.round(w.z+(s.z-w.z)*i/n)+64];if(!over)return 0;return kind==='level'?(s.section==='bridge'?0:1+over/4-Math.abs(m-15)/10):1+over-(ax&&az?1:0);};
-  for(const w of cells){yield;for(const s of cells){const m=Math.hypot(w.x-s.x,w.z-s.z)*4;if(m<BEAT_REACH.near||m>BEAT_REACH.far)continue;const score=value(w,s,m);if(score<=0||best&&score<=best.score)continue;const from=[w.x,w.z] as const,to=[s.x,s.z] as const;if(!sees(from,to))continue;
-   const out=DIR.map(([a,c])=>[s.x+a,s.z+c] as const).find(([x,z])=>walk(x,z)&&joined(s.x,s.z,x,z)&&!sees(from,[x,z]));if(!out)continue;best={score,beat:{building:b.index,kind,watch:from,stand:to,leave:out,metres:Math.round(m*10)/10}};}}
-  return (best as {beat:Beat}|null)?.beat??null;}
- return Object.assign((building:number)=>finish(search(building)),{search});
+  for(const w of cells){yield;for(const s of cells){const m=Math.hypot(w.x-s.x,w.z-s.z)*4;if(m<BEAT_REACH.near||m>BEAT_REACH.far)continue;const score=value(w,s,m);if(score<=0||score<=(many>1?best.get(s)?.score??0:top))continue;const from=[w.x,w.z] as const,to=[s.x,s.z] as const;if(!sees(from,to))continue;
+   const out=DIR.map(([a,c])=>[s.x+a,s.z+c] as const).find(([x,z])=>walk(x,z)&&joined(s.x,s.z,x,z)&&!sees(from,[x,z]));if(!out)continue;top=Math.max(top,score);best.set(s,{score,beat:{building:b.index,kind,watch:from,stand:to,leave:out,metres:Math.round(m*10)/10}});}}
+  const list:Beat[]=[];for(const {beat} of [...best.values()].sort((p,q)=>q.score-p.score))if(list.length<many&&list.every(o=>Math.hypot(o.stand[0]-beat.stand[0],o.stand[1]-beat.stand[1])>=APART))list.push(beat);
+  return list;}
+ return Object.assign((building:number):Beat|null=>finish(search(building))[0]??null,{search});
 }
 export const finish=<T>(work:Generator<void,T>):T=>{for(;;){const step=work.next();if(step.done)return step.value;}};
 export const planBeats=(plan:CorridorPlan,relief:Pick<Relief,'blocked'|'lift'>):Beat[]=>{const of=createBeats(plan,relief);return plan.buildings.flatMap(b=>of(b.index)??[]);};

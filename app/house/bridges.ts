@@ -102,7 +102,8 @@ export function buildRoof(kit:Kit,cover:Cover,skin:RoofSkin){
   const faces=(c:Cover|undefined,d:Dir)=>!!c?.edges.some(e=>e.dir===d);
   const sides=([0,1,2,3] as const).map((d):Side=>{
     if(faces(cover,d))return free(kit.layout,{x:cx,z:cz,dir:d})?'eave':'back';const n=next(d);
-    if(like(n))return n!.tight===cover.tight?'ridge':'gable';if(n)return height(n)<height(cover)?'step':'into';
+    // A flatter roof with its eaves at the same height, as beside a deck, leaves the gable of this one bare above it.
+    if(like(n))return n!.tight===cover.tight?'ridge':'gable';if(n)return Math.abs(height(n)-height(cover))<.02?n.rise<H-.02?'gable':'into':height(n)<height(cover)?'step':'into';
     return !kit.layout.grid.has((cx+DIR[d][0])+','+(cz+DIR[d][1]))||faces(cover,(d^1) as Dir)?'back':'gable';
   });
   const over=cover.tight?0:OVERHANG,far=(d:Dir)=>sides[d]==='eave'?2+over:2,runs=(d:Dir)=>sides[d]!=='eave'&&sides[d]!=='back',valley=H*over/(2+over);
@@ -125,9 +126,9 @@ export function buildRoof(kit:Kit,cover:Cover,skin:RoofSkin){
       if(sides[d]==='step'){const drop=Math.min(height(cover)-height(next(d)!),2.6);out.face(skin.gable,[at(d,2,l,2,0),at(d,2,r,2,0),at(d,2,r,2,-drop),at(d,2,l,2,-drop)],look);}
     }
     if(sides[d]!=='eave'||!over)continue;
-    // Where the gallery turns round the garden, the eaves of its two arms meet in a valley beyond the corner of the cell.
-    const turn=(e:Dir)=>sides[e]==='ridge'&&!faces(next(e),d)&&like(covers.get((cx+DIR[e][0]+DIR[d][0])+','+(cz+DIR[e][1]+DIR[d][1])));
-    const ends=[l,r].map(e=>{const t=runs(e)?turn(e)?2+over:2:far(e);if(t>2&&runs(e))slope(at(e,2,d,2,valley),at(e,2,d,2+over,0),at(e,t,d,2+over,0));return {e,t};}),[a,b]=ends;
+    // In a corner of the garden the eaves of both sides meet in a valley over it, whatever closes the corner behind them: each ends where the other one begins.
+    const turn=(e:Dir)=>{const n=covers.get((cx+DIR[e][0]+DIR[d][0])+','+(cz+DIR[e][1]+DIR[d][1]));return !faces(next(e),d)&&like(n)&&n!.tight===cover.tight&&faces(n,(e^1) as Dir);};
+    const [a,b]=[l,r].map(e=>({e,t:runs(e)?turn(e)?2-over:2:far(e)}));
     out.face(skin.soffit,[at(a.e,2,d,2,0),at(a.e,a.t,d,2+over,0),at(b.e,b.t,d,2+over,0),at(b.e,2,d,2,0)],DOWN,[DIR[l][0],0,DIR[l][1]]);
     out.face(skin.soffit,[at(a.e,a.t,d,2+over+.004,-.09),at(a.e,a.t,d,2+over+.004,.03),at(b.e,b.t,d,2+over+.004,.03),at(b.e,b.t,d,2+over+.004,-.09)],look,[DIR[l][0],0,DIR[l][1]]);
   }
@@ -171,9 +172,10 @@ export function buildHood(kit:Kit,frame:{point(t:number,u:number):[number,number
   const air=kit.air,step=kit.mobile?1:.5,DEEP=.09,HALF=.035;kit.air='garden';
   for(let t=-2+step/2;t<2;t+=step){
     const short=(e:HoodEnd,room:number)=>e.lip<0?Math.min(1,room/reach):1,end=2+reach*Math.min(short(left,t+2),short(right,2-t))-.03;if(end<2.2)continue;
-    const y0=y(2)-THICK,y1=y(end)-THICK;
+    // They taper outwards and end behind the board of the lip: seen from a garden a deeper one would be an open trough.
+    const y0=y(2)-THICK,y1=y(end)-THICK,tip=Math.min(DEEP,Math.max(.02,y1-y(lip)+.045+(end<lip-.05?DEEP:0)));
     // Two faces that meet in an edge below: at this size nobody can tell them from three.
-    for(const s of [-1,1])out.face(skin.rafter,[P(t+s*HALF,y0,2),P(t,y0-DEEP,2),P(t,y1-DEEP,end),P(t+s*HALF,y1,end)],[side[0]*s,-.4,side[2]*s],outward);
+    for(const s of [-1,1])out.face(skin.rafter,[P(t+s*HALF,y0,2),P(t,y0-DEEP,2),P(t,y1-tip,end),P(t+s*HALF,y1,end)],[side[0]*s,-.4,side[2]*s],outward);
   }
   out.done();kit.air=air;
 }

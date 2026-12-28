@@ -1,0 +1,84 @@
+/** What a visitor does once the last pursuer has risen: to the altar by lanterns and by the light over the gate, eight seconds in the
+ * ring with the pursuer in view, and out through the gate. */
+import type {Position} from '../app/movement.ts';
+import {RITE_RADIUS} from '../app/shrine-goal.ts';
+import {apart,toward,turn} from './night-feet.ts';
+import {cellOf,middle} from './night-sheet.ts';
+import type {Seen,Visitor} from './night-visitor.ts';
+export class Last{
+ private readonly v:Visitor;private route:number[]=[];private think=0;private spot:Position|null=null;private spotFor=0;private wait=0;private pick=-1;private asked=0;
+ /** The gate stands open: told by the end of the rite, and kept over a capture. */
+ open=false;
+ constructor(v:Visitor){this.v=v;}
+ reset(){this.route=[];this.think=this.spotFor=this.wait=0;this.spot=null;this.pick=-1;}
+ act(dt:number){
+  const {v}=this,{w}=v.world,rite=w.riteStatus(),altar=v.sheet.marks(0).find(m=>m.kind==='altar'),it=v.pursuer(5);
+  if(w.crouching)w.toggleCrouch();
+  if(rite)this.open=false;else if(this.ringing)this.open=true;this.ringing=!!rite;
+  if(it&&it.at===v.t&&it.distance<9&&v.defend(dt,it))return;
+  if(it&&it.distance<v.traits.stop)v.use('stop');
+  if(altar&&rite&&apart(v.p,altar)<RITE_RADIUS-.6){v.mood='rite';this.circle(dt,altar,it);return;}
+  if(this.open){this.gate(dt,altar??null);return;}
+  if(altar&&!rite&&apart(v.p,altar)<6){
+   v.mood='offer';const front={x:altar.x,z:altar.z-1.45},f=w.focus();
+   if(f?.kind==='altar'){if((this.asked-=dt)<=0){w.press();this.asked=.3;}v.feet.rest(dt,toward(v.p,altar));return;}
+   if(apart(front,v.p)<.4)v.feet.rest(dt,toward(v.p,altar));else if(!v.feet.go([front],.25,true,dt))v.feet.rest(dt,toward(v.p,altar));return;
+  }
+  v.mood='way';this.homeward(dt,altar?{x:altar.x,z:altar.z-1.9}:null,it);
+ }
+ private ringing=false;
+ /** Round the altar, always toward the side where it is not, and never with the back to it. */
+ private circle(dt:number,altar:Position,it:Seen|null){
+  const {v}=this,p=v.p;
+  if((this.spotFor-=dt)<=0||!this.spot){
+   this.spotFor=.25;let best=-Infinity;const old=this.spot;this.spot=null;
+   if(it&&it.distance<11)for(let a=0;a<16;a++)for(const r of [2.6,4.4,6.1]){
+    const q={x:altar.x+Math.sin(a*Math.PI/8)*r,z:altar.z+Math.cos(a*Math.PI/8)*r};if(!v.eyes.free(q.x,q.z,.5)||!v.feet.open(p,q))continue;
+    const mid={x:(p.x+q.x)/2,z:(p.z+q.z)/2},s=Math.min(apart(q,it),apart(mid,it)*1.7)-apart(p,q)*.12+(old&&apart(q,old)<.1?.6:0);if(s>best){best=s;this.spot=q;}
+   }
+  }
+  if(!this.spot||apart(this.spot,p)<.3){v.feet.rest(dt,it?toward(p,it):v.world.camera.rotation.y+dt*2.6);return;}
+  v.feet.go([this.spot],.25,!!it&&it.distance<8,dt);
+ }
+ private gate(dt:number,altar:Position|null){
+  const {v}=this,g=v.world.w.goalPosition,p=v.p,near=altar?apart(p,altar)<22:apart(p,g)<20;v.mood='gate';
+  if(!near){this.homeward(dt,{x:g.x,z:g.z-2},v.pursuer(5));return;}
+  const inside=Math.abs(p.x-g.x)<1.05&&p.z>g.z-1.6;if(!v.feet.go(inside?[{x:g.x,z:g.z+1.5}]:[{x:g.x,z:g.z-1.1}],.2,true,dt)){this.homeward(dt,{x:g.x,z:g.z-2},null);}
+ }
+ /** Where the lights say that the altar is, if he has not seen it. */
+ private bearing():Position|null{
+  const {v}=this,{torii}=v.world.w.marks();if(torii)return v.along(torii.angle,torii.distance);
+  let best:Position|null=null,near=60;for(const m of v.sheet.marks(0))if(m.kind==='lantern'&&m.lean!==null){const d=apart(m,v.p);if(d<near){near=d;const a=m.lean*Math.PI/4;best={x:m.x+Math.sin(a)*40,z:m.z-Math.cos(a)*40};}}return best;
+ }
+ private homeward(dt:number,goal:Position|null,it:Seen|null){
+  const {v}=this,{sheet,mine,feet}=v,floor=v.world.w.place().floor,here=cellOf(v.p);
+  if(floor!==0){this.stairs(dt,floor);return;}
+  if((this.think-=dt)<=0||!this.route.length){
+   this.think=it?1.2:2.5;const dear=it?(i:number)=>{const d=apart(middle(i),it);return d<9?(9-d)*7:0;}:()=>0;mine.run(sheet.ink(0),here,dear,sheet.shut);this.route=[];
+   const cell=goal?cellOf(goal):-1;
+   if(goal&&mine.reaches(cell))this.route=mine.way(cell);
+   else{
+    const to=goal??this.bearing();let best=-1,out=-1,least=Infinity;
+    for(const o of sheet.openings(0)){if(!mine.reaches(o.from))continue;const s=mine.price[o.from]+(to?apart(middle(o.to),to)*1.6:0)+(o.door?26:0)+(o.to===this.pick?-14:0);if(s<least){least=s;best=o.from;out=o.to;}}
+    if(best>=0){this.pick=out;this.route=[...mine.way(best),out];}else{sheet.forget();}
+   }
+  }
+  const {route}=this;while(route.length&&(route[0]===here||apart(v.p,middle(route[0]))<1.4))route.shift();
+  for(let k=Math.min(3,route.length-1);k>0;k--)if(route[k]===here){route.splice(0,k+1);break;}
+  if(!route.length){feet.rest(dt,v.world.camera.rotation.y+dt*3);return;}
+  if(!feet.go(route.slice(0,4).map(middle),1,true,dt)||feet.stuck>1){
+   const from=here,to=route[0];for(let d=0;d<4;d++)if(from+[-97,1,97,-1][d]===to)sheet.close(from,d,20);feet.dropped();route.length=0;
+   feet.rest(dt,it?turn(toward(v.p,it)):null);
+  }
+ }
+ private climbing:{x:number;z:number;from:number}|null=null;
+ private stairs(dt:number,floor:number){
+  const {v}=this,{sheet,mine,feet}=v;
+  if(this.climbing&&this.climbing.from===floor){if(feet.go([this.climbing],.5,true,dt)&&feet.stuck<1.2)return;this.climbing=null;feet.dropped();}
+  mine.run(sheet.ink(floor as 1|2),cellOf(v.p),()=>0,sheet.shut);let best:Position|null=null,least=Infinity;
+  for(const m of sheet.marks(floor as 1|2))if(m.kind==='stairs'&&!m.up){const s=apart(v.p,m);if(s<least){least=s;best=m;}}
+  if(!best){feet.rest(dt,v.world.camera.rotation.y+dt*3);return;}
+  if(least<1.2){this.climbing={x:best.x,z:best.z-22,from:floor};return;}
+  const way=mine.way(cellOf(best)).map(middle);if(!feet.go([...way.slice(0,3),best],.6,true,dt))feet.rest(dt);
+ }
+}

@@ -97,7 +97,8 @@ type Key=MoverPart['key'];
 type DrumDress={look:Look;/** second look for the slot and the lintels */inner:Look;post:Key;panel:Key;rail:Key;trim:Key;eave:readonly [Key,Key];floor:Key;tints?:Partial<Record<'panel'|'eaveA'|'eaveB',string>>};
 const LIBRARY:DrumDress={look:'drawers',inner:'drawers',post:'red',panel:'wood',rail:'red',trim:'gold',eave:['wood','wood'],floor:'wood'};
 const DRUMS:Record<StageId,DrumDress>={shrine:LIBRARY,outer:LIBRARY,error:LIBRARY,
-  abyss:{...LIBRARY,look:'plates',inner:'plates',post:'steel',panel:'steel',rail:'red',trim:'steel',eave:['steel','red'],floor:'steel'},
+  // Down there everything is the colour of water: the one thing that turns keeps its vermilion and its brass.
+  abyss:{...LIBRARY,look:'plates',inner:'plates',post:'red',panel:'steel',rail:'red',trim:'gold',eave:['steel','red'],floor:'steel'},
   circus:{...LIBRARY,look:'mirror',inner:'mirror',post:'gold',panel:'steel',eave:['red','wood'],trim:'gold'},
   orchestra:{...LIBRARY,look:'pipes',inner:'plain',post:'wood',panel:'steel',rail:'wood',eave:['wood','wood'],tints:{panel:'#4b2a20'}},
   mountain:{...LIBRARY,look:'plates',inner:'plain',post:'wood',panel:'steel',rail:'steel',trim:'red',eave:['steel','steel']},
@@ -132,22 +133,22 @@ export function drumParts(skin:Skin):readonly MoverPart[]{
     beam('wood',[.05,.07,2.5],[g*.675,1.03,0],[0,0,0],{gloss:.26,...(skin.stage==='parallel'?{}:{tint:'#6d4a2f'})});if(fine)for(const z of S)beam('steel',[.07,.035,.05],[g*.715,1.02,z*.95]);
   }
   beam(d.floor,[WIDTH-.06,.045,2*FACE-.06],[0,.04,0],[0,0,0],{gloss:skin.stage==='ultrareal'?.9:.6});
-  beam(d.panel==='steel'?'steel':'wood',[WIDTH-.04,.06,2*FACE-.12],[0,SLOT+.12,0],[0,0,0],skin.stage==='parallel'?{}:{tint:'#1c1410'});
+  beam(d.panel==='steel'?'steel':'wood',[WIDTH-.04,.06,2*FACE-.12],[0,SLOT+.12,0],[0,0,0],skin.stage==='parallel'?{}:{tint:'#4a3524'});
   out.push({part:'lathe',shape:'spool',key:'steel',size:[.46,.56,.46],at:[0,4.12,0],group:'drum'});
   return out;
 }
 
 // ---- The hall ----------------------------------------------------------------------------------------------------------
 type Fill='sutra'|'pipes'|'valves'|'mirrors'|'ore'|'bare';
-type Dress={post:MaterialKey;wall:MaterialKey;dado:MaterialKey;beam:MaterialKey;shelf:MaterialKey;roof:readonly [MaterialKey,MaterialKey];floor:MaterialKey;ceiling:MaterialKey;pane:MaterialKey;trim:MaterialKey;fill:Fill;lamp:string;sag:number};
+type Dress={post:MaterialKey;wall:MaterialKey;dado:MaterialKey;beam:MaterialKey;shelf:MaterialKey;roof:readonly [MaterialKey,MaterialKey];floor:MaterialKey;ceiling:MaterialKey;pane:MaterialKey;trim:MaterialKey;fill:Fill;lamp:string;/** the body of the lamp */bulb?:MaterialKey;sag:number};
 const HALL:Dress={post:'red',wall:'plaster',dado:'dark',beam:'dark',shelf:'red',roof:['tile','tile'],floor:'planks',ceiling:'wood',pane:'washiLit',trim:'gold',fill:'sutra',lamp:'#ffb066',sag:.09};
 const HALLS:Record<StageId,Dress>={shrine:HALL,error:HALL,ultrareal:HALL,
   outer:{...HALL,post:'wood',shelf:'wood'},
-  abyss:{...HALL,post:'rust',wall:'concrete',dado:'rust',beam:'steel',shelf:'steel',roof:['rust','roofMetal'],floor:'concrete',ceiling:'steel',pane:'coolLight',trim:'steel',fill:'valves',lamp:'#a9d3c4'},
+  abyss:{...HALL,post:'rust',wall:'concrete',dado:'rust',beam:'steel',shelf:'steel',roof:['rust','roofMetal'],floor:'concrete',ceiling:'steel',trim:'steel',fill:'valves',lamp:'#a9d3c4',bulb:'coolLight'},
   circus:{...HALL,post:'circusBrass',wall:'circusIvoryPaint',dado:'circusPaint',beam:'circusBrass',shelf:'circusPaint',roof:['circusRed','circusIvory'],ceiling:'circusRed',pane:'circusGlow',trim:'circusBrass',fill:'mirrors',lamp:'#ffc98a',sag:.2},
   orchestra:{...HALL,post:'dark',wall:'wood',shelf:'dark',roof:['roofMetal','roofMetal'],fill:'pipes',lamp:'#ffbe85'},
   mountain:{...HALL,post:'wood',wall:'planks',dado:'rust',beam:'wood',shelf:'wood',roof:['roofMetal','rust'],pane:'light',trim:'rust',fill:'ore'},
-  parallel:{...HALL,floor:'parallelTiles',ceiling:'parallelCeiling',pane:'coolLight',trim:'plaster',fill:'bare',lamp:'#dfe9e6'}};
+  parallel:{...HALL,floor:'parallelTiles',ceiling:'parallelCeiling',pane:'coolLight',trim:'plaster',fill:'bare',lamp:'#dfe9e6',bulb:'coolLight'}};
 /** Bits of a box face by direction: east, south, west, north. */
 const FACES=[PX,PZ,NX,NZ] as const,UPRIGHT=ALL&~PY&~NY;
 
@@ -254,7 +255,7 @@ function inside(kit:Kit,b:Bench,o:Sides,dress:Dress,skin:Skin,q:number,open:bool
   if(fine)for(const d of [3.1,4.9])o.put(q,0,4.22,d,3.7,.2,.18,dress.beam,ALL&~PY&~o.across(q));
   // Its two side walls, each seen in the frame of the direction it closes.
   for(const g of S){const f=q+(g>0?1:3)&3,s=(d:number)=>g>0?-d:d,a=Math.min(s(2.15),s(5.72)),e=Math.max(s(2.15),s(5.72));furnish(b,o,dress,skin,f,a,e,1.84,3.2,horse&&g>0);o.face(f,a,e,3.2,4.34,2.0,dress.wall,false);o.put(f,(a+e)/2,3.26,1.93,e-a,.13,.2,dress.post,o.front(f)|NY|PY);}
-  const lamp=o.at(q,0,4,3.0);b.box(lamp[0],3.0,lamp[2],.28,.42,.28,dress.pane==='coolLight'?'coolLight':'light',UPRIGHT);for(const y of [2.77,3.23])b.box(lamp[0],y,lamp[2],.35,.05,.35,dress.beam);b.box(lamp[0],3.78,lamp[2],.025,1.06,.025,dress.beam,UPRIGHT);
+  const lamp=o.at(q,0,4,3.0);b.box(lamp[0],3.0,lamp[2],.28,.42,.28,dress.bulb??'light',UPRIGHT);for(const y of [2.77,3.23])b.box(lamp[0],y,lamp[2],.35,.05,.35,dress.beam);b.box(lamp[0],3.78,lamp[2],.025,1.06,.025,dress.beam,UPRIGHT);
   b.fixture(lamp[0],3.0,lamp[2],dress.lamp,4.5);
 }
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{

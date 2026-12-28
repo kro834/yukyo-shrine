@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {DIR,HEADROOM,type Dir} from '../app/corridor-plans.ts';
-import {cellUnderDeck,openSides} from '../app/house/bridges.ts';
+import {buildHood,cellUnderDeck,openLane,openSides} from '../app/house/bridges.ts';
 import {raiseRails,roofedCells} from '../app/house/gardens.ts';
+import {NX,NY,NZ,PX,PZ} from '../app/static-batch.ts';
 import {STAGES,layoutOf,raised,type Piece} from './house-bench.ts';
+import type {Kit} from '../app/build-kit.ts';
 import type {StageId} from '../app/stage-profile.ts';
 
 type World=ReturnType<typeof raised>;
@@ -94,4 +96,91 @@ test('the eaves run on over the way out into the first court',()=>{
 });
 test('the lookouts leave out what has a roof here',()=>{
   const layout=layoutOf('shrine',2),set=roofedCells(layout);for(const k of openSides(layout).covers.keys())assert.ok(set.has(k));for(const c of layout.cells)if(c.sky)assert.ok(set.has(c.x+','+c.z));
+});
+/** Every box and post of the open sides with the faces it was given, and the sides themselves with what goes on at each end. */
+function joints(stage:StageId,seed:number){
+  type Box={min:number[];max:number[];faces:number;material:string};
+  const boxes=new Map<string,Box[]>(),{layout}=raised(stage,seed,function*(kit:Kit){
+    const {box}=kit.batch,geometry=kit.batch.geometry,note=(b:Box)=>{const floor=kit.batch.lift?.((b.min[0]+b.max[0])/2,(b.min[2]+b.max[2])/2)??0;b.min[1]+=floor;b.max[1]+=floor;const cx=Math.round((b.min[0]+b.max[0])/8),cz=Math.round((b.min[2]+b.max[2])/8);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const k=(cx+i)+','+(cz+j),l=boxes.get(k);if(l)l.push(b);else boxes.set(k,[b]);}};
+    kit.batch.box=(m,x,y,z,w,h,d,uv,faces=63,style)=>{note({min:[x-w/2,y-h/2,z-d/2],max:[x+w/2,y+h/2,z+d/2],faces,material:m});box.call(kit.batch,m,x,y,z,w,h,d,uv,faces,style);};
+    kit.batch.geometry=(m,g)=>{geometry.call(kit.batch,m,g);const {min,max}=g.boundingBox!;note({min:min.toArray(),max:max.toArray(),faces:63,material:m});};
+    yield* raiseRails(kit);
+  }),{edges,covers}=openSides(layout);
+  const at=(x:number,z:number,dx:number,dz:number)=>edges.get(x+','+z)?.find(e=>DIR[e.dir][0]===dx&&DIR[e.dir][1]===dz);
+  const ends=layout.plan.edges.flatMap(e=>([-1,1] as const).map(s=>{
+    const [dx,dz]=DIR[e.dir],rx=-dz*s||0,rz=dx*s||0,out=at(e.x,e.z,rx,rz),across=at(e.x+dx+rx,e.z+dz+rz,-rx||0,-rz||0),on=at(e.x+rx,e.z+rz,dx,dz),next=out??across??on,floor=layout.relief.plane(e.x,e.z)(e.x*4+rx*2,e.z*4+rz*2);
+    // Metres towards this end, up from the floor there, and outwards.
+    const own=(boxes.get(e.x+','+e.z)??[]).map(b=>{const f=(i:number,m:'min'|'max',a:number,c:number)=>(b[m][i]-(i?e.z:e.x)*4)*(i?c:a),t=[f(0,'min',rx,rz)+f(2,'min',rx,rz),f(0,'max',rx,rz)+f(2,'max',rx,rz)],u=[f(0,'min',dx,dz)+f(2,'min',dx,dz),f(0,'max',dx,dz)+f(2,'max',dx,dz)];return {t0:Math.min(...t),t1:Math.max(...t),u0:Math.min(...u),u1:Math.max(...u),y0:b.min[1]-floor,y1:b.max[1]-floor,faces:b.faces,material:b.material,ending:!!(b.faces&(rx>0?PX:rx<0?NX:rz>0?PZ:NZ))};});
+    return {edge:e,s,next,own,turn:out?'out':across?'in':on?'on':'',roofed:covers.has(e.x+','+e.z),nextRoofed:!!next&&(covers.has(next.x+','+next.z)||!layout.grid.get(next.x+','+next.z)!.sky&&!openLane(stage,layout.grid.get(next.x+','+next.z)!)),where:`${stage} ${seed} ${e.x},${e.z},${e.dir} ${s}`};
+  }));
+  return {layout,ends};
+}
+test('nothing at the joints is hollow: caps from below, beams where the roof ends, lattices beside rails',()=>{
+  let lone=0,slits=0,caps=0;
+  for(const {edge,next,own,turn,roofed,nextRoofed,where} of joints('shrine',2).ends){
+    if(next&&next.bay!=='mouth'&&roofed&&!nextRoofed&&turn){
+      // Beyond this end there is only the night: the lintel shows its end there and has a post of its own under it.
+      lone++;const lintel=own.filter(b=>b.material==='dark'&&near(b.y1-b.y0,.18)&&near(b.u0,1.925,.002)&&near(b.u1,2.075,.002)&&b.t1>1.9&&b.t0<0);assert.ok(lintel.length&&lintel.every(b=>b.ending),`hollow lintel ${where} ${turn}`);
+      assert.ok(own.some(b=>near(b.t1-b.t0,.16,.03)&&near(b.u1-b.u0,.16,.03)&&b.t1>1.9&&b.t0>1.8&&b.y0<1.2&&b.y1>3.1),`no post under the end of ${where} ${turn}`);
+      assert.ok(turn==='on'||!own.some(b=>b.material==='gold'&&b.t0>1.8&&b.t1<2.2&&b.u0>1.8&&b.u1<2.2),`a knob in the post of ${where}`);
+    }
+    if(edge.bay==='lattice'&&next?.bay==='rail'){slits++;assert.ok(own.some(b=>b.t0>1.85&&b.t1<=2.03&&near(b.u0,turn==='on'?1.922:1.95,.002)&&near(b.u1,2.09,.002)&&b.y0<=-.3&&b.y1>=2.6&&b.ending),`slit beside the lattice ${where} ${turn}`);}
+    if(edge.bay==='rail')for(const b of own)if(near(b.y1-b.y0,.09,.001)&&near(b.u1-b.u0,.16,.001)&&b.t0<0&&b.t1>1){caps++;assert.ok(b.faces&NY,'cap open from below '+where);}
+    // The wall over a neighbour that lies lower keeps clear of the plaster of the bay itself.
+    for(const a of own)if(a.material==='plaster'&&a.u1-a.u0<.001&&a.u0>2&&a.u0<2.02)assert.ok(!own.some(b=>b.material==='plaster'&&b.u1-b.u0>.05&&Math.abs(b.u1-a.u0)<.003&&Math.min(a.t1,b.t1)-Math.max(a.t0,b.t0)>.1&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>.1),'two sheets of plaster in one plane '+where);
+  }
+  assert.ok(lone>40&&slits>200&&caps>1000,`${lone} ${slits} ${caps}`);
+});
+test('the sheets of a lattice reach up behind what closes the bay above them',()=>{
+  let fills=0;
+  for(const [stage,seed] of [['shrine',2],['orchestra',1]] as const)for(const {edge,own,where} of joints(stage,seed).ends){
+    if(edge.bay!=='lattice')continue;const sheet=own.filter(b=>near(b.u0,2.06,.002)&&near(b.u1,2.09,.002)&&Math.abs(b.t0+b.t1)<.3);assert.ok(sheet.length,where);
+    // Whoever leans on the lattice looks up at the plaster over it.
+    for(const b of own)if(near(b.u0,1.95,.002)&&near(b.u1,2.01,.002)&&b.t1>1.8&&b.y0>1.7){fills++;assert.ok(b.faces&NY,'plaster open from below '+where);}
+    // The lowest of the plaster and the lintel over this bay.
+    const above=own.filter(b=>Math.abs(b.t0+b.t1)<.3&&b.t1>1.8&&b.u0>1.9&&b.u1<2.08&&b.u1-b.u0>.05&&b.y0>1.7&&b.y1-b.y0>.15).map(b=>b.y0);if(above.length)assert.ok(sheet.some(b=>b.y1>=Math.min(...above)+.03),`slit over the lattice ${where}: ${sheet.map(b=>b.y1.toFixed(2))} under ${above.map(y=>y.toFixed(2))}`);
+  }
+  assert.ok(fills>100,'fills '+fills);
+});
+test('in a corner of the garden the eaves of its two sides meet, and neither runs into the other',()=>{
+  const seenAt=new Set<string>();let boards=0,twice=0;
+  raised('shrine',2,function*(kit:Kit){
+    const {geometry}=kit.batch;
+    kit.batch.geometry=(m,g)=>{
+      geometry.call(kit.batch,m,g);if(m!=='dark')return;const p=g.getAttribute('position'),n=g.index?g.index.count:p.count,at=(i:number)=>g.index?g.index.getX(i):i;
+      for(let i=0;i<n;i+=3){
+        const [a,b,c]=[at(i),at(i+1),at(i+2)],y=p.getY(a),X=[a,b,c].map(v=>p.getX(v)),Z=[a,b,c].map(v=>p.getZ(v)),turn=(X[1]-X[0])*(Z[2]-Z[0])-(Z[1]-Z[0])*(X[2]-X[0]);
+        // Level boards that one sees from below, in points a tenth of a metre apart that lie on no joint.
+        if(Math.abs(p.getY(b)-y)>1e-4||Math.abs(p.getY(c)-y)>1e-4||turn<=0)continue;const h=y+(kit.batch.lift?.((Math.min(...X)+Math.max(...X))/2,(Math.min(...Z)+Math.max(...Z))/2)??0);
+        for(let u=Math.ceil((Math.min(...X)-.0337)*10);u*.1+.0337<Math.max(...X);u++)for(let v=Math.ceil((Math.min(...Z)-.0413)*10);v*.1+.0413<Math.max(...Z);v++){
+          const x=u*.1+.0337,z=v*.1+.0413;if([0,1,2].some(k=>{const l=(k+1)%3;return (X[l]-X[k])*(z-Z[k])-(Z[l]-Z[k])*(x-X[k])<0;}))continue;
+          const key=u+','+v+','+Math.round(h*50);boards++;if(seenAt.has(key))twice++;else seenAt.add(key);
+        }
+      }
+    };
+    yield* raiseRails(kit);
+  });
+  assert.ok(boards>20000,'boards '+boards);assert.equal(twice,0,'points of the eaves with two boards at one height');
+});
+test('a rafter ends behind the board of the lip',()=>{
+  // Its two sides have no third one at the tip: hanging below the board they would show an open trough to the garden.
+  for(const [reach,drop] of [[.9,.7],[.35,.1]] as const){
+    const parts:number[][]=[],kit={mobile:false,air:null,add:(g:{getAttribute(n:string):{array:ArrayLike<number>}},m:string)=>{if(m==='dark')parts.push([...g.getAttribute('position').array]);}} as unknown as Kit;
+    buildHood(kit,{point:(t,u)=>[t,u],dx:0,dz:1},3.5,reach,drop,{lip:0,closed:false},{lip:0,closed:false},{top:'wood',under:'wood',rafter:'dark'});
+    const rafters=parts.at(-1)!;assert.ok(rafters.length>100);let deep=0;
+    for(let i=0;i<rafters.length;i+=3){const y=rafters[i+1],u=rafters[i+2];if(u>2+reach-.05)assert.ok(y>=3.5-drop-.051,`tip at ${y.toFixed(3)} under ${(3.5-drop-.05).toFixed(3)}`);else if(y<3.5-.12)deep++;}
+    assert.ok(deep>0,'at the wall they are as deep as timber');
+  }
+});
+test('over a flatter roof next door the gable of the steeper one is closed',()=>{
+  let steps=0;
+  for(const [stage,seed] of [['shrine',2],['outer',2]] as const){
+    const {pieces,layout}=raised(stage,seed,raiseRails),{covers}=openSides(layout);
+    for(const c of covers.values())for(const [i,[dx,dz]] of DIR.entries()){
+      const n=covers.get((c.x+dx)+','+(c.z+dz));if(!n||Math.abs(n.level+n.h-c.level-c.h)>.02||n.rise>c.rise-.1||c.edges.some(e=>e.dir===i))continue;
+      steps++;const a=dx?0:2,at=dx?c.x*4+dx*2:c.z*4+dz*2,b=2-a,mid=(dx?c.z:c.x)*4;
+      assert.ok(pieces.some(p=>(p.material==='plaster')&&p.min[a]<=at+.01&&p.max[a]>=at-.01&&p.min[b]<=mid-1.9&&p.max[b]>=mid+1.9&&p.max[1]+p.lift>=c.level+c.h+c.rise),`${stage} ${seed} ${c.x},${c.z} open towards ${n.x},${n.z}`);
+    }
+  }
+  assert.ok(steps>3,'steps '+steps);
 });

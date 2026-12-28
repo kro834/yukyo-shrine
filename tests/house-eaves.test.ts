@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import {DIR,band,type Dir} from '../app/corridor-plans.ts';
 import type {Kit} from '../app/build-kit.ts';
 import {cellUnderDeck,openLane,openSides} from '../app/house/bridges.ts';
 import {litWall,raiseEaves} from '../app/house/eaves.ts';
-import {PRECINCT} from '../app/house/facades.ts';
+import {FACE,PRECINCT} from '../app/house/facades.ts';
+import {POST} from '../app/house/interior.ts';
 import {dirOf} from '../app/house/panels.ts';
 import {buildPosts,buildTransoms,buildWall,buildWallFittings,insideOf} from '../app/house/walls.ts';
 import type {Wall} from '../app/shrine-layout.ts';
@@ -29,6 +31,28 @@ function bays(stage:StageId,seed:number){
   for(const w of walls){if(w.garden===undefined||w.open)continue;const [x,z]=insideOf(w),gx=x-w.insideX,gz=z-w.insideZ;if(grid.has(x+','+z)&&!(structures!.at(gx,gz)>=0))list.push({wall:w,gx,gz,dir:dirOf(-w.insideX,-w.insideZ),garden:w.garden,back:false});}
   for(const w of backs){if(w.open||w.garden!<0)continue;const gx=Math.round((w.x+w.insideX*2)/4),gz=Math.round((w.z+w.insideZ*2)/4);if(!(structures!.at(gx,gz)>=0||structures!.at(gx-w.insideX,gz-w.insideZ)>=0))list.push({wall:w,gx,gz,dir:dirOf(w.insideX,w.insideZ),garden:w.garden!,back:true});}
   return list;
+}
+
+/** What the pieces of `raised` do not tell: which faces of a box are drawn, and the shape of a rock. */
+type Face={axis:number;sign:number;plane:number;lo:[number,number];hi:[number,number];material:string;centre:string};
+function faces(stage:StageId,seed:number,raise:(kit:Kit)=>Iterable<unknown>){
+  const list:Face[]=[],rock:THREE.BufferGeometry[]=[],black:THREE.BufferGeometry[]=[];
+  const r=raised(stage,seed,kit=>{
+    const {batch}=kit,{box,geometry}=batch;
+    batch.box=(m,x,y,z,w,h,d,uv,mask=63,style)=>{const c=[x,y+(batch.lift?.(x,z)??0),z],s=[w,h,d];for(let k=0;k<6;k++)if(mask>>k&1){const axis=k>>1,sign=k&1?-1:1,[a,b]=[0,1,2].filter(v=>v!==axis);list.push({axis,sign,plane:c[axis]+sign*s[axis]/2,lo:[c[a]-s[a]/2,c[b]-s[b]/2],hi:[c[a]+s[a]/2,c[b]+s[b]/2],material:m,centre:c.map(v=>v.toFixed(3)).join()});}box.call(batch,m,x,y,z,w,h,d,uv,mask,style);};
+    batch.geometry=(m,g)=>{if(m==='rock')rock.push(g.clone());if(m==='black')black.push(g.clone());geometry.call(batch,m,g);};
+    return raise(kit);
+  });
+  return {...r,faces:list,rock,black};
+}
+/** Square metres on which two drawn faces lie in one plane and look the same way, by the two materials. */
+function fights(list:readonly Face[]){
+  const planes=new Map<string,Face[]>(),sum=new Map<string,number>();for(const f of list){const k=f.axis+','+f.sign+','+Math.round(f.plane*500),l=planes.get(k);if(l)l.push(f);else planes.set(k,[f]);}
+  for(const l of planes.values()){l.sort((a,b)=>a.lo[0]-b.lo[0]);for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length&&l[j].lo[0]<l[i].hi[0]-.002;j++){
+    const a=l[i],b=l[j],w=Math.min(a.hi[0],b.hi[0])-b.lo[0],h=Math.min(a.hi[1],b.hi[1])-Math.max(a.lo[1],b.lo[1]);if(h<.002||Math.abs(a.plane-b.plane)>.0015||a.centre===b.centre)continue;
+    const k=[a.material,b.material].sort().join(' ');sum.set(k,(sum.get(k)??0)+w*h);
+  }}
+  return sum;
 }
 
 test('every stage raises for any seed, desktop and phone; the closed ones get nothing',()=>{
@@ -120,4 +144,55 @@ test('walls close up to the higher of two ceilings, and between them the way sta
 });
 test('the walls of 祭殿回廊 cost no more than the ones they replace',()=>{
   const was=368924,now=raised('shrine',1,raiseWalls).total,phone=raised('shrine',1,raiseWalls,{mobile:true}).total;if(process.env.SHOW)console.log('walls',now,phone);assert.ok(now<=was,String(now));assert.ok(phone<now*.85,String(phone));
+});
+test('no two members of a front lie in one plane: rails between posts, stones round a corner, the shared posts of the walls inside',()=>{
+  for(const stage of OPEN){
+    const {faces:list}=faces(stage,1,raiseEaves),upright=fights(list.filter(f=>f.axis!==1)),all=[...upright.values()].reduce((a,b)=>a+b,0),line=stage+' '+[...upright].map(([k,v])=>k+' '+v.toFixed(2)).join(', ');
+    if(process.env.SHOW)console.log(line);assert.ok(all<15&&(upright.get('dark dark')??0)<4,line);
+  }
+  // The posts of the timber walls come out to 2.18: what lies flat on the front stands before them.
+  assert.ok(FACE>=2+POST/2+.008);
+});
+test('one cannot look into a wall: every bay without posts shows its ends, and an earthen wall is closed round its free corner',()=>{
+  const KINDS=new Set(['shop','factory','bath','cistern','yokocho']);let closed=0,free=0;
+  for(const stage of TIMBER){
+    const {faces:list,layout}=faces(stage,1,raiseWalls),{grid}=layout,ends=new Map<string,number>();
+    for(const f of list){if(f.axis===1)continue;const k=f.centre.split(',');ends.set(k[0]+','+k[2],(ends.get(k[0]+','+k[2])??0)|1<<(f.axis+(f.sign>0?0:1)));}
+    const plaster=list.filter(f=>f.axis!==1&&(f.material==='plaster'||f.material==='rock'));
+    for(const w of layout.walls){
+      if(w.open||w.h<2)continue;const [x,z]=insideOf(w),bridge=openSides(layout).covers.has(x+','+z);
+      if(KINDS.has(w.kind??'')&&!(bridge&&w.kind==='yokocho')){closed++;assert.equal(ends.get(w.x.toFixed(3)+','+w.z.toFixed(3)),15,`${stage} ${w.kind} ${w.x},${w.z}`);}
+      if(w.kind!=='field'||bridge)continue;
+      for(const e of [-1,1]){
+        const [rx,rz]=w.alongX?[e,0]:[0,e],has=(a:number,b:number)=>grid.has(a+','+b);if(!has(x+rx,z+rz)||!has(x+rx-w.insideX,z+rz-w.insideZ)||[...layout.walls.filter(v=>!v.open&&v.h>=2),...layout.doors].some(v=>v.x===w.x+rx*4&&v.z===w.z+rz*4))continue;
+        const axis=w.alongX?2:0,corner=(w.alongX?w.x:w.z)+e*2,own=plaster.filter(f=>f.axis===axis&&Math.abs(f.plane-(w.alongX?w.z:w.x))<.2&&f.lo[0]<=(axis?corner:Infinity)&&(axis?e>0?f.hi[0]>corner+.12&&f.lo[0]<corner:f.lo[0]<corner-.12&&f.hi[0]>corner:e>0?f.hi[1]>corner+.12&&f.lo[1]<corner:f.lo[1]<corner-.12&&f.hi[1]>corner));free++;assert.ok(own.length,`${stage} ${w.x},${w.z} is open at ${corner}`);
+      }
+    }
+  }
+  assert.ok(closed>100&&free>0,closed+' '+free);
+});
+test('behind a wall of rock or of the alley there is the front of the house, and never the front before the rock',()=>{
+  for(const stage of ['shrine','outer','abyss'] as const){
+    const {rock,faces:list,layout}=faces(stage,1,raiseWalls);let seen=0;
+    for(const g of rock){
+      const w=g.userData.wall as Wall|undefined;if(!w||w.garden===undefined||w.twoSided)continue;seen++;const p=g.getAttribute('position'),n=g.getAttribute('normal');let deep=0;
+      for(let i=0;i<p.count;i++){deep=Math.max(deep,(w.x-p.getX(i))*w.insideX+(w.z-p.getZ(i))*w.insideZ);assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<1e-4);}
+      assert.ok(deep<FACE-2,`${stage} ${w.x},${w.z} rock is ${deep.toFixed(2)} deep`);assert.ok(g.boundingBox!.containsPoint(new THREE.Vector3(p.getX(0),p.getY(0),p.getZ(0))));
+    }
+    assert.ok(seen>5,stage+' '+seen);
+    for(const w of layout.walls)if(w.kind==='yokocho'&&!w.open&&!w.twoSided&&w.garden!==undefined)for(const f of list)if(f.material==='dark'&&f.axis===(w.alongX?2:0)&&f.sign===-(w.insideX+w.insideZ)&&f.lo[0]<=(w.alongX?w.x:Infinity)){const [x,,z]=f.centre.split(',').map(Number);if(Math.abs(x-w.x)<.5&&Math.abs(z-w.z)<.5)assert.ok((f.plane-(w.alongX?w.z:w.x))*f.sign<FACE-2,`${stage} ${w.x},${w.z} back of the shop at ${f.plane}`);}
+  }
+});
+test('the side of a grove stands beside the gable of the next house, and the survey lets a frame pass',()=>{
+  let cheeks=0;
+  for(const g of faces('shrine',1,raiseEaves).black){
+    const p=g.getAttribute('position'),index=g.index,at=(i:number,a:number)=>{const k=index?index.getX(i):i;return a?p.getZ(k):p.getX(k);};
+    for(let i=0;i<(index?.count??p.count);i+=3)for(const a of [0,1]){const v=at(i,a);if(Math.abs(at(i+1,a)-v)+Math.abs(at(i+2,a)-v)>1e-4)continue;const t=Math.abs(v-Math.round(v/4)*4);if(t<1.9)continue;cheeks++;assert.ok(t<1.975,`a cheek at ${v.toFixed(3)} lies in the line between two bays`);}
+  }
+  assert.ok(cheeks>4,String(cheeks));
+  // Fifteen hundred edges in one go were the longest step of the whole unit.
+  let asked=0;raised('shrine',1,function*(kit){
+    const {layout}=kit,{grid}=layout,get=grid.get;openSides(layout);assert.ok(layout.plan.edges.length>1000);
+    grid.get=k=>{asked++;return get.call(grid,k);};try{raiseEaves(kit).next();}finally{grid.get=get;}
+  });assert.ok(asked>0&&asked<1000,'cells asked for before the first frame: '+asked);
 });

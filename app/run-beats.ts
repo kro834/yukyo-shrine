@@ -2,6 +2,7 @@ import {AREA_MULTIPLIERS,createAreaLookup} from './area-rules.ts';
 import {BEAT,BEAT_REACH,HOP,cellAt,cellsTo,createBeats,createLinks,raiseScene,type Scene} from './beats.ts';
 import {BEAT_ORDER,SWEEP_NEAR,SWEEP_PACE,atEase} from './encounter-director.ts';
 import type {Position} from './movement.ts';
+import {gatedCells} from './movers.ts';
 import type {NightClock} from './night-clock.ts';
 import {SUSPECT_AT} from './notice.ts';
 import {apart,riding,type Moment,type Place} from './run-state.ts';
@@ -10,7 +11,7 @@ import {rayHits,segmentHits} from './spatial.ts';
 /** 立ち姿, played: an ordinary mask is where one sees it and does not meet it. It walks there by the order that every patrol
  * obeys, waits out of sight until the visitor is about to look that way, takes one step and stands; once it has been seen it
  * takes its step back and walks its round. Its eyes and ears are open all the while, and nobody is told anything. */
-export const STAGING={night:3,first:180,/** Seconds between two of them. */rest:45,/** Seconds before another try, when nobody got to stand. */again:5,seen:1.2,stay:8,/** For so long it waits out of sight beyond the hour it expected. */wait:60,/** Metres of way within which a visitor is on the way there. */from:8,to:200,/** The last metres, in which nobody else is sent after them. */hush:60,/** Cells by which another place must be nearer before the mask gives up the first. */detour:6} as const;
+export const STAGING={night:3,first:180,/** Seconds between two of them. */rest:45,/** Seconds before another try, when nobody got to stand. */again:2,seen:1.2,stay:8,/** For so long it waits out of sight beyond the hour it expected. */wait:60,/** Metres of way within which a visitor is on the way there. */from:8,to:200,/** The last metres, in which nobody else is sent after them. */hush:32,/** Cells by which another place must be nearer before the mask gives up the first. */detour:3} as const;
 /** Half the view as a cosine, as everywhere in the rules; heights of the visitor's eyes and of a masked face; metres to which a face is made out. */
 const VIEW=Math.cos(.75),EYES=1.68,FACE=1.5,SIGHT=36;
 /** A held mask looks at a point so far ahead of it; within .45 m it would have arrived. */
@@ -23,8 +24,12 @@ const TRAIL=9,LEAP=12;
 const CLEAR_OF=12;
 /** Whoever walks through the house also looks about: they come later than the way is long. A mask that is late all the same is called off unseen. */
 const LOITER=2;
+/** Seconds of way that a mask may still have before it when it goes straight to its place: nobody's path is known for longer. */
+const LAST=9;
 /** Pace of an order and pace near its end. The hotel is walked through at less than half of it. */
 const PACE={far:SWEEP_PACE,own:2.6},HOTEL={far:1.45,own:.85};
+/** Places of one landmark that are kept ready; one of them is played. */
+const PLACES=6;
 /** One step is a cell. Where that does not take it out of sight, up to so many. */
 const STEPS=3;
 /** What a place is worth from which the figure is just ahead for one step of the visitor, or beside them for two. */
@@ -44,8 +49,11 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
   const joined=(ax:number,az:number,bx:number,bz:number)=>{const d=HOP.indexOf((bx-ax)*128+bz-az as 1);return d>=0&&!!(links[(ax+64)*128+az+64]&1<<d);};
   function* scout():Generator<void,void>{
     links=createLinks(enemies.graph);yield;const colour=createAreaLookup(layout.walked);red=p=>colour(p)==='red';yield;
-    const beats=createBeats(plan,layout.relief,joined);yield;
-    for(const b of plan.buildings)if(BEAT[b.form]){const beat=yield* beats.search(b.index),scene=beat&&(yield* raiseScene(beat,links,enemies.nodes,(a,b)=>line(obstacles,a,b)));if(scene)scenes.push(scene);yield;}
+    const beats=createBeats(plan,layout.relief,joined),gated=gatedCells(layout.movers,plan);yield;
+    for(const b of plan.buildings)if(BEAT[b.form]){// Nobody is posted on a bridge that the bell may shut.
+      for(const beat of yield* beats.search(b.index,PLACES)){
+        const scene=!gated.has(beat.stand.join())&&!gated.has(beat.leave.join())&&(yield* raiseScene(beat,links,enemies.nodes,(a,b)=>line(obstacles,a,b)));if(scene)scenes.push(scene);yield;
+      }}
   }
   let search:Generator<void,void>|null=scout();
 
@@ -121,7 +129,7 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
   const choose=({home}:Scene,n:number,time:number)=>{
     let best:Enemy|null=null,least=Infinity;
     for(const e of enemies.actors){
-      if(!atEase(e,pursuer.id)||e.leash||e.floor>.3||e.order&&!e.order.arrived&&e.order.stop!==BEAT_ORDER||enemies.flights.has(e.id))continue;
+      if(!atEase(e,pursuer.id)||e.leash||e.floor>.3||e.order&&!e.order.arrived&&e.order.pace===0&&e.order.stop!==BEAT_ORDER||enemies.flights.has(e.id))continue;
       const d=home[cellAt(e.position)];if(!(d>=0&&d<least)||seconds(e,d)>time||apart(e.position,here)<SIGHT&&line(now.walls,here,e.position)||meets(home,cellAt(e.position),n))continue;
       best=e;least=d;
     }
@@ -145,12 +153,12 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
     return used.has(scene.beat.building)||far*4<STAGING.from||far*4>STAGING.to||before<0?Infinity:far-2*(before-far);
   };
   /** Somebody for the place that the visitor is coming to; whoever waits at another one already (`old`) is called off for it. */
-  const cast=(old:Act|null=null)=>{
+  const cast=(old:Act|null)=>{
     const at=trail[head],past=trail[(head+1)%TRAIL];if(at<0||past<0||at===past)return;
-    let best:Act|null=null,soon=old?rank(old.scene)-STAGING.detour:Infinity;
+    let best:Act|null=null,soon=old?Math.min(rank(old.scene),STAGING.to)-STAGING.detour:Infinity;
     for(const scene of scenes){
-      const r=rank(scene);if(scene===old?.scene||r>=soon)continue;const far=scene.view[at];
-      const n=expect(scene,at);if(!n)continue;
+      const r=rank(scene);if(scene===old?.scene||r>=soon)continue;const far=scene.view[at];if(far>=scene.view[past])continue;
+      const n=follow(scene.view,at);if(n<2)continue;foresee(scene,n);
       const time=eta(far)*LOITER,mask=choose(scene,n,time),leave=mask&&wayOut(scene);if(!mask||!leave)continue;
       soon=r;best={scene,mask,leave,steps:plot.steps,first:middle(plot.first),then:middle(plot.then),phase:'walk',left:time+STAGING.wait,seen:0};
     }
@@ -161,7 +169,7 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
   const ours=(e:Enemy)=>e.order?.stop===BEAT_ORDER;
   /** It walks this errand and nothing else: whoever has heard, seen or suspected something is an ordinary mask again. */
   const willing=(e:Enemy)=>enemies.actors.includes(e)&&ours(e)&&(e.order!.arrived||e.patrol?.id===BEAT_ORDER)&&!e.dormant&&e.brain.mode==='patrol'&&!e.investigate&&(e.alert??0)<SUSPECT_AT;
-  const release=(why:string)=>{const a=act!;held=null;act=null;ended=why;tension.lend(null);rest=a.phase==='stand'||a.phase==='leave'?STAGING.rest:STAGING.again;if(ours(a.mask))enemies.command({mask:a.mask.id,stop:null,pace:0});};
+  const release=(why:string)=>{const a=act!;held=null;act=null;ended=why;tension.lend(null);rest=a.seen>0?STAGING.rest:STAGING.again;if(ours(a.mask))enemies.command({mask:a.mask.id,stop:null,pace:0});};
   const arrived=(e:Enemy,p:Position)=>e.order!.arrived||apart(e.position,p)<THERE;
   const before=(p:Position)=>{const yaw=camera.rotation.y,dx=p.x-here.x,dz=p.z-here.z;return -Math.sin(yaw)*dx-Math.cos(yaw)*dz>=VIEW*Math.hypot(dx,dz);};
   const shown=(e:Enemy)=>apart(e.position,here)<SIGHT&&line(now.walls,here,e.position);
@@ -175,26 +183,33 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
     const {mask:e,scene,leave}=a;if(!willing(e))return release('noticed');const showing=a.phase!=='walk'&&a.phase!=='wait';if(showing&&!calm())return release('hour');
     a.left-=live;const far=scene.view[cellAt(here)];
     if(a.phase==='stand'){
-      if(shown(e)&&before(e.position)){a.seen+=live;tension.glimpsed();}
+      if(shown(e)&&before(e.position)){
+        // One that nobody sees was none: neither the place nor the night has had its figure yet.
+        if(a.seen===0){used.add(scene.beat.building);count++;}
+        a.seen+=live;tension.glimpsed();
+      }
       if(a.seen>=STAGING.seen||a.left<=0){send(e,leave);a.phase='leave';a.left=STAGING.stay;}
       return;
     }
     if(a.phase==='leave'){if(arrived(e,leave)||a.left<=0)walkOff(a);return;}
     if(a.left<=0)return release('late');
     if(a.phase==='step'){
-      if(arrived(e,scene.stand)){hold(e,pose(a));a.phase='stand';a.left=STAGING.stay;used.add(scene.beat.building);count++;}
+      if(arrived(e,scene.stand)){hold(e,pose(a));a.phase='stand';a.left=STAGING.stay;}
       return;
     }
     // Until it stands, nobody may see it: then it is a patrol like any other. It may set out and wait while somebody else
     // is met or fled from; it shows itself in the quiet only.
     if(shown(e))return release('seen');if(far<0||far*4>STAGING.to+STAGING.hush)return release('gone');
-    const near=far*4<=STAGING.hush;if(tick&&!near&&tension.tempo!=='contact'&&calm()){cast(a);if(act!==a)return;}
-    tension.lend(near&&a.phase==='wait'&&tension.tempo==='quiet'?e.id:null);
-    if(a.phase==='walk'){if(arrived(e,leave)){hold(e,bearing(e.position,scene.stand));a.phase='wait';a.left=eta(far)+STAGING.wait;}}
-    else if(far>0&&speed>.5&&far*4<=speed*lead(a.steps)+2&&tension.tempo==='quiet'&&calm()){
+    if(tick&&tension.tempo!=='contact'&&calm()){cast(a);if(act!==a)return;}
+    tension.lend(far*4<=STAGING.hush&&a.phase==='wait'&&tension.tempo==='quiet'?e.id:null);
+    if(a.phase==='walk'&&arrived(e,leave)){hold(e,bearing(e.position,scene.stand));a.phase='wait';a.left=eta(far)+STAGING.wait;return;}
+    // So long before the visitor, and no later: it stands there when they look, and nobody sees it come. Whoever is still on
+    // the way when that moment is there walks on to the place without a halt.
+    const needs=a.phase==='wait'?lead(a.steps):seconds(e,scene.home[cellAt(e.position)]),spare=far*4-speed*needs;
+    if(far>0&&speed>.5&&needs<=LAST&&spare<=2&&spare>=-3&&tension.tempo==='quiet'&&calm()){
       // They need not come the way they were expected, so where it looks and where it goes is decided only now.
       if(!expect(scene,cellAt(here)))return release('gone');const out=wayOut(scene);if(!out)return release('gone');
-      a.leave=out;a.first=middle(plot.first);a.then=middle(plot.then);send(e,scene.stand);a.phase='step';a.left=lead(a.steps)*3;
+      a.leave=out;a.first=middle(plot.first);a.then=middle(plot.then);send(e,scene.stand);a.phase='step';a.left=needs*2+2;
     }
   };
   return {
@@ -205,7 +220,7 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
       clock+=live;rest-=live;const tick=remember(live);
       if(act)return perform(act,live,tick);
       if(search){if(search.next().done)search=null;}
-      if(tick&&count<STAGING.night&&rest<=0&&clock>=from&&tension.tempo!=='contact'&&calm())cast();
+      if(tick&&count<STAGING.night&&rest<=0&&clock>=from&&tension.tempo!=='contact'&&calm())cast(null);
     },
     /** Dusk. The masks are at home again and have no orders; the house is the same, so its places are kept. */
     reset(firstNight:boolean){act=held=null;tension.lend(null);used.clear();trail.fill(-1);head=second=speed=clock=rest=count=0;lastX=lastZ=NaN;from=firstNight?STAGING.first:0;ended='';},

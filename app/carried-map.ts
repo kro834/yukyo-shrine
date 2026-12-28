@@ -52,7 +52,7 @@ function* drawPlans({layout}:MapSite):Generator<string,readonly [MapPlan,MapPlan
 }
 type Plate=MapPlate&Pick<MapThing,'rise'>;
 /** The plates of the structures. The hoist lifts a body a storey, so right after its own plate follows a second one for the sheet above, known from the gallery it comes out on. */
-const platesOf=({structures}:MapSite['layout']):Plate[]=>mapPlates(structures).flatMap((p,i):Plate[]=>structures.placed[i].kind!=='hoist'?[p]:[{...p,rise:1},{...p,id:p.id+'-above',floor:1,rise:-1,cells:p.cells.flatMap(c=>STEPS.map(([dx,dz])=>({x:c.x+dx,z:c.z+dz}))).filter(c=>SECOND_DECK.grid.has(c.x+','+c.z))}]);
+const platesOf=({structures}:MapSite['layout']):Plate[]=>mapPlates(structures).flatMap((p,i):Plate[]=>structures.placed[i].kind!=='hoist'?[p]:[{...p,rise:1},{...p,id:p.id+'-above',floor:4.8,rise:-1,cells:p.cells.flatMap(c=>STEPS.map(([dx,dz])=>({x:c.x+dx,z:c.z+dz}))).filter(c=>SECOND_DECK.grid.has(c.x+','+c.z))}]);
 /** Which district the ground of a cell belongs to, −1 for the ways between two districts. */
 function owners({layout,districts}:MapSite){
   const plots=layout.sectors.map(s=>({s,index:districts.findIndex(d=>d.centre.x===(s.x1+s.x2)*2&&d.centre.z===(s.z1+s.z2)*2)}));
@@ -106,7 +106,7 @@ export class CarriedMap{
   /** A structure is known from the first of its floor on the sheet, and used by whoever has stood on it. */
   private recognise(){
     this.plates.forEach((p,i)=>{
-      if(p.used)return;const {level}=this.inks[p.floor as Storey];
+      if(p.used)return;const {level}=this.inks[storeyOf(p.floor)];
       // Whoever only passes the upper end has not been lifted.
       for(const {x,z} of p.cells){const ink=level[cellIndex(x,z)];if(ink)this.memory.notice(p.id);if(ink>1&&!p.floor){p.used=true;break;}}
       if(p.floor)p.used=this.plates[i-1].used;

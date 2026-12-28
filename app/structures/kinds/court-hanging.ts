@@ -39,8 +39,8 @@ function* ground(b:Bench,p:Placed,skin:Skin):Generator<void>{
   const open=new Set(openMouths(p).map(m=>m.join()));
   const rows=p.plan.rows.length,south=rows*4-10;
   for(let k=0;k<5;k++){const at=(k-2)*4;
-    if(k<rows)for(const x of [-10,10])b.box(x,.475,at,.36,.95,4,'parallelGreen',ALL&~NY);
-    if(!open.has(k+',0,3'))b.box(at,.475,-10,4,.95,.36,'parallelGreen',ALL&~NY);if(!open.has(k+','+(rows-1)+',1'))b.box(at,.475,south,4,.95,.36,'parallelGreen',ALL&~NY);}
+    if(k<rows)for(const x of [-10,10])b.box(x,.475,at,.36,.95,4,'moss',ALL&~NY);
+    if(!open.has(k+',0,3'))b.box(at,.475,-10,4,.95,.36,'moss',ALL&~NY);if(!open.has(k+','+(rows-1)+',1'))b.box(at,.475,south,4,.95,.36,'moss',ALL&~NY);}
   // What has fallen out of the open half of the roof lies where it fell.
   for(let n=skin.fine?9:4;n>0;n--){const x=1.1+skin.random()*3.1,z=-1.2+skin.random()*5.4,a=skin.random()*Math.PI,c=Math.cos(a)*.15,s=Math.sin(a)*.15,y=.012+skin.random()*.05;
     facing(b,'tile',[[x-c-s,.012,z-s+c],[x+c-s,y,z+s+c],[x+c+s,y,z+s-c],[x-c+s,.012,z-s-c]],[0,1,0]);}
@@ -51,7 +51,7 @@ function* ground(b:Bench,p:Placed,skin:Skin):Generator<void>{
 function* soil(b:Bench,skin:Skin):Generator<void>{
   const {fine,random}=skin;
   // A piece of garden torn out of its district: turf below, broken earth all round.
-  for(let i=0;i<4;i++)for(let j=0;j<4;j++){const x=-7+i*3.5,z=-6.4+j*3.2;facing(b,'parallelGreen',[[x,GARDEN,z],[x+3.5,GARDEN,z],[x+3.5,GARDEN,z+3.2],[x,GARDEN,z+3.2]],[0,-1,0]);}
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){const x=-7+i*3.5,z=-6.4+j*3.2;facing(b,'moss',[[x,GARDEN,z],[x+3.5,GARDEN,z],[x+3.5,GARDEN,z+3.2],[x,GARDEN,z+3.2]],[0,-1,0]);}
   const n=fine?28:16,rim:P3[]=[],lip:P3[]=[],top:P3[]=[];
   for(let k=0;k<n;k++){
     const t=k/n*4,side=Math.floor(t),f=(t-side)*2-1,[ex,ez]=[[f,-1],[1,f],[-f,1],[-1,-f]][side],out=.1+random()*.6;
@@ -63,13 +63,13 @@ function* soil(b:Bench,skin:Skin):Generator<void>{
   for(const [x,z,w,d] of [[7.3,-1.6,.9,.16],[-7.3,2.4,.8,.13]] as const)b.box(x,GARDEN+.42,z,w,d*2,d*2,'steel',ALL);
   // The path to the door, a hedge on three sides, a letter box at the gate.
   for(let k=0;k<4;k++)b.box(1.9+(k%2?.12:-.1),GARDEN-.03,4.95+k*.42,.62,.06,.34,'pavement',ALL&~PY);
-  for(const s of [-1,1])b.box(s*6.6,GARDEN-.45,0,.55,.9,7.8,'parallelGreen',ALL&~PY);
-  b.box(-1.9,GARDEN-.45,6,6.6,.9,.5,'parallelGreen',ALL&~PY);b.box(4.6,GARDEN-.45,6,3.4,.9,.5,'parallelGreen',ALL&~PY);
+  for(const s of [-1,1])b.box(s*6.6,GARDEN-.45,0,.55,.9,7.8,'moss',ALL&~PY);
+  b.box(-1.9,GARDEN-.45,6,6.6,.9,.5,'moss',ALL&~PY);b.box(4.6,GARDEN-.45,6,3.4,.9,.5,'moss',ALL&~PY);
   b.box(2.75,GARDEN-.55,6,.07,1.1,.07,'steel',ALL&~PY);b.box(2.75,GARDEN-1.2,6,.34,.42,.26,'candyRed');
   b.done();yield;
   // 柿: a tree that lets nothing fall.
   b.beam([-5.4,GARDEN,3.1],[-5.25,GARDEN-1.5,3.25],.22,.2,'rope',false,false);if(fine)for(const [x,z] of [[-5.9,2.7],[-4.8,3.7]] as const)b.beam([-5.3,GARDEN-1.2,3.2],[x,GARDEN-2,z],.09,.09,'rope',false,false);
-  for(const [x,y,z,r] of fine?[[-5.75,2.05,2.75,.85],[-4.95,2.3,3.6,.8],[-5.35,2.85,3.05,.62]]:[[-5.3,2.2,3.15,1.05]])b.geometry(new THREE.SphereGeometry(r,fine?8:7,fine?6:4).scale(1.1,.72,1).translate(x,GARDEN-y,z),'parallelGreen');
+  for(const [x,y,z,r] of fine?[[-5.75,2.05,2.75,.85],[-4.95,2.3,3.6,.8],[-5.35,2.85,3.05,.62]]:[[-5.3,2.2,3.15,1.05]])b.geometry(new THREE.SphereGeometry(r,fine?8:7,fine?6:4).scale(1.1,.72,1).translate(x,GARDEN-y,z),'moss');
   if(fine)for(let k=0;k<7;k++){const a=random()*6.3;b.box(-5.3+Math.cos(a)*1.05,GARDEN-1.9-random()*1.1,3.2+Math.sin(a)*1,.09,.09,.09,'candyRed');}
   b.done();yield;
   // Washing on the line. It hangs upward.

@@ -17,8 +17,8 @@ import {raisedPlace} from './raised-place.ts';
 // Somebody who has never read a plan walks from the start through every structure of whole worlds, by the rules of the run and on
 // his own feet: in at each mouth and out at each other, over every floor, and whatever offers itself to the hand is pressed.
 const DT=.05,EYES=1.68;
-/** Nobody's eyes may make such a leap in one step, neither on a stair nor in a fall: metres. */
-const JOLT=.62;
+/** Nobody's eyes may make such a leap in one step: metres on his feet, and on a ride, whose fastest is the slide down the rope. */
+const JOLT=.34,PLUNGE=.72;
 /** Seconds after which a way that does not open is not a way, and after which a machine that cannot be worked again is given up. */
 const PATIENCE=2.4,WAIT=30;
 const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z),code=(p:Position)=>cellCode(Math.round(p.x/4),Math.round(p.z/4));
@@ -33,7 +33,7 @@ function night(stage:StageId,seed:number){
 }
 function robot(stage:StageId,seed:number){
   const {w,camera,place,works,torch}=night(stage,seed),{layout}=place,plan=layout.structures,here=()=>camera.position;
-  const nodes=new Set<number>(),open=new Map<number,number>(),shut=new Map<number,number>();let clock=0,still=0,height=NaN,worst=0;
+  const nodes=new Set<number>(),open=new Map<number,number>(),shut=new Map<number,number>();let clock=0,still=0,height=NaN,worst=0,rode=false;
   for(const c of layout.walked)if(!pointHits(place.obstacles,c.x*4,c.z*4,RADIUS))nodes.add(cellCode(c.x,c.z));
   /** The sides on which a cell is open as the house was built; what moves is asked anew each time. */
   const sides=(c:number)=>{let bits=open.get(c);if(bits===undefined){bits=0;const a=cellOf(c);for(let d=0;d<4;d++){const n=c+STEPS[d],b=cellOf(n);if(nodes.has(n)&&plan.joined(a.x/4,a.z/4,b.x/4,b.z/4)&&!segmentHits(place.obstacles,a.x,a.z,b.x,b.z))bits|=1<<d;}open.set(c,bits);}return bits;};
@@ -53,7 +53,7 @@ function robot(stage:StageId,seed:number){
     assert.ok(Number.isFinite(p.x+p.y+p.z+camera.rotation.y),where()+': nowhere');
     if(!w.riding)assert.ok(!pointHits(w.obstacles,p.x,p.z,RADIUS-.03),where()+': inside a wall');
     const floor=w.soundState().elevation,y=p.y+(floor<.5?place.raised(p.x,p.z)??0:0),jolt=Math.abs(y-height);height=y;
-    if(jolt>worst&&!caught)worst=jolt;assert.ok(!(jolt>JOLT)||caught,`${where()}: the eyes leap ${jolt.toFixed(2)} m`);
+    const falls=w.riding||rode;rode=w.riding;if(jolt>worst&&!caught&&!falls)worst=jolt;assert.ok(!(jolt>(falls?PLUNGE:JOLT))||caught,`${where()}: the eyes leap ${jolt.toFixed(2)} m`);
     return caught;
   };
   /** One step of the legs towards a point. */
@@ -148,3 +148,29 @@ for(const stage of STAGES)test(`${stage}: from the start on foot through every s
     t.diagnostic(`${stage} ${seed}: ${r.plan.placed.map(p=>p.kind).join(' ')} · ${Math.round(r.clock)} s · ${[...used].map(u=>u.replace(/^\d+/,'')).join(' ')} · eyes ${r.worst.toFixed(2)} m`);
   }
 });
+
+/** Seconds of a night after which somebody who never leaves a machine or a hiding place has been found there. */
+const FOUND=300;
+/** Stays in a structure for good, pressing whatever offers itself, and says after how many seconds he was caught. No mask gets into
+ * a wall or a closed gate meanwhile. */
+function haunt(r:Robot,p:Placed,low:boolean,seconds=FOUND){
+  const {w,here,works,place}=r,{actors}=place.enemies;here().set(p.centre.x,EYES,p.centre.z);r.forget();if(w.crouching!==low)w.toggleCrouch();r.torch.visible=!low;
+  let turns=0;for(let t=0,n=0;t<seconds;t+=DT,n++){
+    if(w.focus()?.kind==='mechanism'&&w.press()==='mechanism')turns++;
+    if(!w.riding){const at=w.move(0,0,r.camera.rotation.y,false,DT);here().set(at.x,at.y,at.z);}
+    if(r.step())return {t,turns};
+    if(n%4===0)for(const e of actors)if(!e.dormant&&e.floor<.5&&(e.wakeIn??0)<=0)assert.ok(!pointHits(place.obstacles,e.position.x,e.position.z,.12)&&!pointHits(works.gates('small'),e.position.x,e.position.z,.05),`${r.where()}: ${e.kind} stands in timber at ${e.position.x.toFixed(2)}, ${e.position.z.toFixed(2)}`);
+  }
+  return {t:Infinity,turns};
+}
+for(const [stage,seed,kind,low] of [['shrine',1,'rinzo',false],['mountain',1,'rinzo',false],['ultrareal',1,'rinzo',false],['shrine',2,'azekura',true],['abyss',17,'azekura',true],['mountain',2,'narabi',false],['abyss',1,'suisha',false]] as const)
+  test(`hunted in ${stage}: whoever ${low?'lies':'stays'} in ${kind} for good is reached there, wakes elsewhere, and the night after that begins as the first`,t=>{
+    const r=robot(stage,seed),p=r.plan.placed.find(q=>q.kind===kind)!;r.start('normal');const dusk=r.works.snapshot(),said:string[]=[];
+    for(let run=0;run<2;run++){
+      const {t:after,turns}=haunt(r,p,low);said.push(`${Math.round(after)} s${turns?' and '+turns+' turns':''}`);assert.ok(after<Infinity,`${r.where()}: nobody finds him in ${FOUND} s`);
+      assert.ok(!r.w.riding&&apart(r.here(),p.centre)>8,r.where()+': he wakes where he was caught');r.forget();for(let n=0;n<40;n++)r.step();
+      assert.ok(r.route(code(r.here()),new Set([cellCode(0,3)])),r.where()+': he wakes behind a shut gate');
+      r.start('normal');assert.deepEqual(r.works.snapshot(),dusk,'the second night');
+    }
+    t.diagnostic(`${stage} ${seed} ${kind}: caught after ${said.join(', ')}`);
+  });

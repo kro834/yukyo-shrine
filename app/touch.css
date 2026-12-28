@@ -75,12 +75,12 @@
  .stick[data-near] .stick-run{opacity:.8}.stick[data-run] .stick-run{opacity:1}.stick[data-run] .stick-run>i,.stick[data-run] .stick-run>i::before,.stick[data-run] .stick-run>i::after{border-top-color:var(--gilt-hi)}
  .stick[data-run] .stick-knob{background:linear-gradient(var(--gilt-veil) 0 0),var(--ground)}
 
- /* On a large screen the name of the place makes room for ≡; held low and left-handed, the goal steps back while 使う stands on it. */
+ /* Held low and left-handed, the goal and the slip change sides with the keys. */
  @container stage (height>=480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-shown]) .place{right:calc(max(var(--safe-r),12px) + 60px)}}
- @container stage (height<480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-shown][data-mirror] [data-slot=use]:not([data-off])) .goal{opacity:0}}
+ @container stage (height<480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-mirror]) :is(.goal,.note-card){left:auto;right:calc(max(var(--safe-r),12px) + 8px)}.stage:has(.ring[data-mirror]) .goal{top:57px}}
 
  @media (prefers-reduced-motion:no-preference){
-  /* The moment the flash or the hour is back, its rim takes the light once. */
+  /* When the flash or the hour is back, its rim takes the light once. */
   .ring :is([data-slot=burst],[data-slot=stop])[data-state=ready] .plate::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--gilt-hi);opacity:0;animation:ring-back .5s ease-out}
  }
  @keyframes ring-back{from{opacity:.9;transform:scale(.9)}to{opacity:0;transform:scale(1.12)}}

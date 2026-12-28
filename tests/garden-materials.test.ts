@@ -113,3 +113,18 @@ test('the pictures reach the graphics card as they were made',()=>{
   // Where nothing grows the leaf colour goes on: black there would be a dark rim round every leaf.
   for(const {data,width} of levels.slice(0,5)){let bare=0;for(let n=0;n<width*width;n++)if(!data[n*4+3]){bare++;assert.ok(data[n*4]+data[n*4+1]+data[n*4+2]>40,width+' px, texel '+n);}assert.ok(bare>0||width<=32);}
 });
+test('a wall in the beam of the flashlight stands in the water in front of it',()=>{
+  const lamps=lampFieldUniforms(),m=dressed().pond;lampFieldFinish(m,lamps);const {fragmentShader:text,uniforms}=program(m);
+  assert.match(text,/if\(torchSpotColor\.g>0\.0\)\{vec3 to=torchSpot\.xyz-at;lamps\+=torchSpotColor\*pondGlint\(to,/);assert.equal(uniforms.torchSpot,lamps.torchSpot);
+  // Without the lamp map there is no flashlight to ask for, and nothing may be named that nobody has declared.
+  const bare=program(dressed().pond).fragmentShader,from=bare.lastIndexOf('#ifdef LAMP_STREAK_KEEP',bare.indexOf('torchSpotColor'));assert.ok(from>0);assert.equal(count(bare.slice(from+5,bare.indexOf('torchSpotColor')),'#if')-count(bare.slice(from+5,bare.indexOf('torchSpotColor')),'#endif'),0);
+});
+test('mirrored sky and mirrored houses do not part the water into pale and dark floes, and unlit water is no hole',()=>{
+  const text=program(dressed().pond).fragmentShader,house=text.match(/house=dusk\*\(POND_NIGHT\?([\d.]+):/),night=text.match(/night=dusk\*\(([\d.]+)-([\d.]+)\*sqrt\(ray\.y\)\)/),steep=text.match(/facing=1\.0-clamp\(dot\(eye,up\),0\.0,1\.0\),bounce=([\d.]+)\+/);assert.ok(house&&night&&steep);
+  // Between a glance along the water and one straight down the sky is at most two thirds brighter than a wall.
+  for(const y of [.02,.1,.3,.7]){const share=(+night[1]-+night[2]*Math.sqrt(y))/+house[1];assert.ok(share<1.67&&share>.8,y+': '+share);}
+  assert.ok(+steep[1]*+house[1]>=.1);
+  // How far one ripple of the steepest kind throws the spot that is asked for sky, forty metres off: no farther than a cell.
+  const calm=text.match(/calm=mix\(vec3\(-eye\.x,eye\.y,-eye\.z\),ray,([\d.]+)\)/);assert.ok(calm);const y=.11,at=(slope:number)=>4.4/(y+2*slope*+calm[1]);assert.ok(Math.abs(at(-.02)-at(.02))<=8);
+  assert.match(text,/ridge=at\.xz\+calm\.xz\*across/);
+});

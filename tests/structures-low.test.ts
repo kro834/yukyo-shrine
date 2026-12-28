@@ -10,7 +10,7 @@ import {seededRandom} from '../app/seeded-random.ts';
 import {Enemies} from '../app/shrine-gameplay.ts';
 import {pointHits,segmentHits} from '../app/spatial.ts';
 import type {StageId} from '../app/stage-profile.ts';
-import {LowPassage,lowAt,maskPace} from '../app/structures/crouch.ts';
+import {LowPassage,lowAt,lowBend,maskPace} from '../app/structures/crouch.ts';
 import azekura,{CLEAR,CREAK,DEN,Den,RIM_LOW} from '../app/structures/kinds/azekura.ts';
 import narabi,{BOOK,LATER,NEST,signOf} from '../app/structures/kinds/narabi.ts';
 import {stand} from '../app/structures/plan.ts';
@@ -88,6 +88,12 @@ test('a crouch key that is held, let go and held again under the floor is obeyed
   }
   // The key that is pressed once for down and once for up does what it always did.
   const posture=new Posture(),low=new LowPassage({placed:[p]},posture);assert.equal(low.toggle(),true);assert.equal(low.toggle(),false);
+});
+
+test('a mask that comes running has its hat under the rim before it gets there',()=>{
+  // The figure follows the wished bend by eight parts a second; a wide hat and the lean carry the head 60 cm ahead of the feet.
+  const p=lay(azekura,0),bend=lowBend({placed:[p]}),{cell,lane}=p.mouths[0],dx=cell[0]-lane[0],dz=cell[1]-lane[1],facing=Math.atan2(dx,dz),edge={x:cell[0]*4-dx*2,z:cell[1]*4-dz*2};
+  for(const [speed,least] of [[1.5,.9],[4,.7],[6.5,.55]]){let share=0;for(let s=4;s>.6;s-=speed/60){const goal=bend(edge.x-dx*s,edge.z-dz*s,facing);share=goal+(share-goal)*Math.exp(-8/60);}assert.ok(share>=least,`${speed} m/s: bent by ${share.toFixed(2)}`);}
 });
 
 test('ten seconds, one creak, and nothing falls shut on a back',()=>{

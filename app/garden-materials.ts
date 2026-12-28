@@ -97,7 +97,7 @@ const SAGS=/lamp-field-v\d+-sag/;
  * knows where the sky is open: both are asked at the spot over which the mirrored ray passes at the height of a lamp and
  * at the height of a ridge. */
 function pondFinish(material:THREE.MeshStandardMaterial,clock:{value:number},noise:{value:THREE.Texture},plain:boolean){
-  composeFinish(material,'garden-pond-v3'+(plain?'-plain':''),shader=>{
+  composeFinish(material,'garden-pond-v5'+(plain?'-plain':''),shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenTime:clock});
     put(shader,'fragmentShader',PARS_END,PARS_END+'\n'+(plain?'#define POND_PLAIN\n':'')+(SAGS.test(material.customProgramCacheKey())?'#define POND_BURNS(at) lampVoltage(at)\n':'#define POND_BURNS(at) 1.0\n')+POND_PARS);
     // The common light model must not add its own gloss: it only knows one lamp per spot, and not the right one.
@@ -154,7 +154,7 @@ vec3 pondMirror(){
   pondWave(p,vec2(14.1,-9.3),1.25,.0080+.014*breath,slope,rough);pondWave(p,vec2(9.0,27.0),1.9,.0060+.018*breath,slope,rough);
  #endif
  vec3 up=normalize(vec3(-slope.x,1.0,-slope.y)),ray=reflect(-eye,up);ray.y=max(ray.y,.02);
- float facing=1.0-clamp(dot(eye,up),0.0,1.0),bounce=.11+.80*facing*facing*facing*facing;
+ float facing=1.0-clamp(dot(eye,up),0.0,1.0),bounce=.15+.76*facing*facing*facing*facing;
  // Every ripple shows the eye a paler and a darker side, where there is no lamp to draw it too.
  bounce*=1.0+clamp(12.0*dot(slope,eye.xz),-.4,.4);
  // The dark has more light than the sky one sees: what lies about would be told apart by nobody without it.
@@ -166,10 +166,12 @@ vec3 pondMirror(){
   dusk+=mix(hemisphereLights[0].skyColor,vec3(dot(hemisphereLights[0].skyColor,vec3(.3333))),.7)*.045;
  #endif
  // Under a roof there is no pale sky to stand out against, and the walls are all there is to be seen in the water.
- vec3 night=dusk*(1.35-.8*sqrt(ray.y)),moon=vec3(0.0),house=dusk*(POND_NIGHT?.38:1.1),lamps=vec3(0.0);float sky=POND_NIGHT?1.0:0.0;
+ vec3 night=dusk*(1.35-.8*sqrt(ray.y)),moon=vec3(0.0),house=dusk*(POND_NIGHT?.80:1.1),lamps=vec3(0.0);float sky=POND_NIGHT?1.0:0.0;
  #ifdef LAMP_STREAK_KEEP
   // Over the ridges stands the sky, below them the dark of the houses; the underside of a deck hangs as high as a ridge.
-  float across=min(4.4/ray.y,70.0);vec2 ridge=at.xz+ray.xz*across;
+  // The ripples may only fray that line: at full strength they toss a spot forty metres off by ten, and the water lies in
+  // pale and dark floes. For the same reason the houses are hardly darker than the night over them.
+  vec3 calm=mix(vec3(-eye.x,eye.y,-eye.z),ray,.25);float across=min(4.4/max(calm.y,.02),70.0);vec2 ridge=at.xz+calm.xz*across;
   #ifdef FOG_EXP2
    // Far houses drown in the haze, below as above: without it every gap between two roofs would be a hard patch.
    house=mix(dusk*.95,house,exp(-fogDensity*fogDensity*across*across*3.0));
@@ -184,6 +186,8 @@ vec3 pondMirror(){
   #endif
   // The lamps in sight that stand nearest have an image of their own, in the very place where it belongs.
   for(int i=0;i<streakCount;i++)if(streakLamp[i].w>0.0)lamps+=streakColor[i]*lampTone*(lampMix.x*streakLamp[i].w*POND_BURNS(streakLamp[i].xyz)*pondGlint(streakLamp[i].xyz-at,eye,slope,rough,.0085,.45,far));
+  // What the flashlight falls on beyond the water stands in it too, as wide and as soft as the lit patch is.
+  if(torchSpotColor.g>0.0){vec3 to=torchSpot.xyz-at;lamps+=torchSpotColor*pondGlint(to,eye,slope,rough+.08*torchSpot.w/(dot(to,to)+1.0),.03,.3,far);}
  #endif
  #if NUM_DIR_LIGHTS>0
   vec3 to=inverseTransformDirection(directionalLights[0].direction,viewMatrix),shine=directionalLights[0].color;float m=dot(ray,to);

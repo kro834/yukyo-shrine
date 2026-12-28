@@ -38,8 +38,8 @@ const HOUSE:Cloth={mat:'tatami',quilt:'circusRed',tint:'#6d2026',sheet:'linen',p
 const CLOTHS:Partial<Record<StageId,Cloth>>={
   parallel:{mat:'tatami',quilt:'candyPink',tint:'#b86a8c',sheet:'linen',pale:'#8f8570',lacquer:'candyYellow',bowl:'candyBlue',cushion:'candyBlue',fire:'candyRed',pull:'candyYellow',roof:'tile'},
   ultrareal:{...HOUSE,lacquer:'wood',cushion:'parallelVelvet'},
-  // There the house reads its own mats as stone.
-  orchestra:{...HOUSE,mat:'rope'},
+  // There the house reads its own mats as stone, so these are sheets of coarse cloth, and the bed is laid with something paler.
+  orchestra:{...HOUSE,mat:'linen',sheet:'paper'},
   outer:{...HOUSE,roof:'rope'}};
 const clothOf=(stage:StageId)=>CLOTHS[stage]??HOUSE;
 
@@ -177,7 +177,7 @@ function* bed(b:Bench,p:Placed,skin:Skin,cloth:Cloth):Generator<void>{
   // Pillow: the ends stay, the middle is a moving part.
   // It tapers toward them, as anything stuffed and sewn up does.
   for(const s of [-1,1]){
-    const ring=(x:number,h:number,d:number):P3[]=>[[u+s*x,.44-h,-3.3-d],[u+s*x,.44+h,-3.3-d],[u+s*x,.44+h,-3.3+d],[u+s*x,.44-h,-3.3+d]],rings=[ring(.47,.21,.475),ring(.8,.19,.45),ring(1.02,.10,.33)];
+    const ring=(x:number,h:number,d:number):[P3,P3,P3,P3]=>[[u+s*x,.44-h,-3.3-d],[u+s*x,.44+h,-3.3-d],[u+s*x,.44+h,-3.3+d],[u+s*x,.44-h,-3.3+d]],rings=[ring(.47,.21,.475),ring(.8,.19,.45),ring(1.02,.10,.33)];
     for(let k=0;k<2;k++){const [i,o]=[rings[k],rings[k+1]],key=k?cloth.quilt:cloth.sheet;for(const [e,g,out] of [[0,1,[0,0,-1]],[1,2,[0,1,0]],[2,3,[0,0,1]]] as [number,number,P3][])facing(b,key,[i[e],i[g],o[g],o[e]],out);}
     facing(b,cloth.sheet,rings[0],[-s,0,0]);facing(b,cloth.quilt,rings[2],[s,0,0]);}
   // 枕屏風 in two folds; a head board in the hotel. Behind it one is not seen from the northern door.

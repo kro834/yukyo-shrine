@@ -35,7 +35,7 @@ test('a garden keeps the light of its sky in the shadow of the house, and a towe
 test('on every stage the light keeps its bounds: none indoors, none under a closed sky, never less than the sky gives',()=>{
  for(const stage of ALL){
   const l=createSectorLayout(17,stage),{plan}=l,sight=createLampSight(stage,l,l.doors.map(spec=>({spec,progress:0}))),night=nightOver(l,sight);
-  if(!plan.edges.length){assert.equal(night,null,stage);continue;}
+  if(!plan.gardens.some(g=>g.sky)){assert.equal(night,null,stage);continue;}
   assert.ok(night);const houses=new Set(l.structures.placed.flatMap(p=>p.cells.map(c=>key(c.x,c.z)))),behind=new Set(plan.edges.filter(e=>e.bay==='rail').map(e=>key(e.x,e.z)));let ground=0,lit=0,boards=0,silver=0;
   for(const g of plan.gardens)for(const [x,z] of g.cells){if(houses.has(key(x,z)))continue;for(const d of [-1.2,.4,1.7]){const v=night.floor(x*4+d,z*4-d);if(!g.sky){assert.equal(v,0,stage);continue;}assert.ok(v===1||v===N.sky,`${stage} ${v}`);ground++;if(v===1)lit++;}}
   for(const c of plan.cells){
@@ -46,9 +46,26 @@ test('on every stage the light keeps its bounds: none indoors, none under a clos
  }
 });
 
+test('no lantern, beam or rock below a ceiling lies in the night, and none under the cloth of the circus',()=>{
+ for(const stage of ALL){
+  const l=createSectorLayout(17,stage),{plan}=l,night=nightOver(l,createLampSight(stage,l,[])),out={low:0,high:0,sky:0};
+  // Rock and ceilings close over the gardens of these three: the old rule holds there, and it knows no sky at all.
+  if(stage==='abyss'||stage==='orchestra'||stage==='ultrareal'){assert.equal(night,null,stage);continue;}
+  if(!night)continue;let covered=0,cloth=0;
+  for(const c of plan.cells){
+   const tent=stage==='circus'&&!c.sky&&(c.kind==='yokocho'||c.kind==='field');if(tent){cloth++;assert.equal(night.asked(c.x,c.z)&&night.read(c.x*4,c.z*4,out).sky===1,false,`${stage} ${c.x},${c.z} is open to the sky`);}
+   if(c.sky||night.asked(c.x,c.z))continue;night.read(c.x*4+.4,c.z*4-.3,out);if(out.low===Infinity)continue;
+   covered++;assert.ok(out.low>=l.relief.lift(c.x*4,c.z*4)+c.h-.01,`${stage} ${c.x},${c.z} ${c.kind}: the night begins at ${out.low} below a ceiling of ${c.h}`);
+  }
+  // Nor does a rock in a garden that lies below the upper decks.
+  for(const g of plan.gardens)if(!g.sky)for(const [x,z] of g.cells)assert.equal(night.read(x*4+.4,z*4-.3,out).low,Infinity,`${stage}: garden ${g.id}`);
+  assert.ok(covered>500,`${stage}: ${covered}`);if(stage==='circus')assert.ok(cloth>50,`${cloth}`);
+ }
+});
+
 test('the map carries the night in the layer of its ground, whole or in slices, and without gardens it says so',()=>{
  const layout=createSectorLayout(17,'shrine'),open=nightOver(layout,createLampSight('shrine',layout,[]))!.asked,lamps=[{x:.3,y:2.7,z:12,floor:0,color:[1,.5,.2] as const,power:7}],build=(sliced:boolean)=>{const sight=createLampSight('shrine',layout,[]);return new LampField(sight,lamps,[],4,0,undefined,layout.ground,nightOver(layout,sight)!,sliced);};
- const whole=build(false),parts=build(true);assert.ok(parts.light.every(v=>!v),'nothing is done before it is asked for');for(const _ of parts.raise());
+ const whole=build(false),parts=build(true);assert.ok(parts.light.every(v=>!v)&&parts.tint.every(v=>!v),'nothing is done before it is asked for');for(const _ of parts.raise());
  assert.deepEqual(parts.light,whole.light);assert.deepEqual(parts.tint,whole.tint);assert.deepEqual(parts.notes,whole.notes);assert.equal([...whole.raise()].length,0);
  const base=whole.width*whole.height*whole.liftLayer!*4,read=(x:number,z:number)=>{const p=base+(Math.floor(z-whole.minZ)*whole.width+Math.floor(x-whole.minX))*4;return [0,1,2,3].map(k=>DataUtils.fromHalfFloat(whole.light[p+k]));};
  const garden=layout.plan.gardens.find(g=>g.sky&&g.type==='court'&&g.cells.length>8)!,[x,z]=garden.cells[4],[ground,low,high,sky]=read(x*4,z*4);
@@ -60,6 +77,15 @@ test('the map carries the night in the layer of its ground, whole or in slices, 
  const room=layout.rooms.find(r=>r.x2-r.x1>1)!;assert.equal(read(room.x1*4+4,room.z1*4+4)[3],0);
  const wide=createSectorLayout(17,'parallel'),plain=new LampField(createLampSight('parallel',wide,[]),lamps,[],4,0,undefined,wide.ground);
  assert.equal(DataUtils.fromHalfFloat(plain.light[plain.width*plain.height*plain.liftLayer!*4+3]),-1,'the old rule holds there');
+});
+
+test('between two chances to draw the night is asked about a few cells at most',()=>{
+ const layout=createSectorLayout(17,'shrine'),sight=createLampSight('shrine',layout,[]),night=nightOver(layout,sight)!,read=night.read;let asked=0,most=0;
+ night.read=(x,z,out)=>{if(night.asked(Math.round(x/4),Math.round(z/4)))asked++;return read(x,z,out);};
+ // On a clock that is always late, every slice is as short as the work can be cut.
+ const field=new LampField(sight,[],[],8,0,undefined,layout.ground,night,true),clock=performance.now;let late=0;performance.now=()=>late+=1e3;
+ try{for(const _ of field.raise()){most=Math.max(most,asked);asked=0;}}finally{performance.now=clock;}
+ assert.ok(most>0&&most<=8*64,`${most} questions in one go`);
 });
 
 test('whatever falls into a garden is looked for from its own rail, or from the open country that borders on it',()=>{

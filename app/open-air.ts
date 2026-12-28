@@ -41,8 +41,8 @@ export function createNight(plan:CorridorPlan,relief:Pick<Relief,'lift'|'gardens
  for(const s of house.structures??[])if(!AIRY.has(s.kind))for(const c of s.cells){const i=at(c.x,c.z);bare[i]=0;body[i]=1;top[i]=(s.level??0)+s.top;highest=Math.max(highest,top[i]);}
  // The ray runs north and a little west: only two of the four sides are ever crossed.
  const dx=hx>0?0:1,dz=hz>0?2:3,own:NightAt={low:0,high:0,sky:0};
- /** No way out for the ray; what lies on top of the roof still stands in the night. */
- const shut=(out:NightAt,i:number)=>{out.low=floor[i]+NIGHT_BOUNDS.indoors;out.high=-Infinity;};
+ /** No way out for the ray; what lies on top of the roof still stands in the night, and no beam or lantern below the ceiling does. */
+ const shut=(out:NightAt,i:number)=>{out.low=floor[i]+Math.max(NIGHT_BOUNDS.indoors,cells[i]?.h??0);out.high=-Infinity;};
  const ray=(x:number,z:number,out:NightAt)=>{
   let cx=Math.round(x/4),cz=Math.round(z/4),i=at(cx,cz),inside=!bare[i],low=-Infinity,s=0;out.high=Infinity;
   let sx=((cx+(hx>0?.5:-.5))*4-x)/hx,sz=((cz+(hz>0?.5:-.5))*4-z)/hz;
@@ -72,7 +72,7 @@ export function createNight(plan:CorridorPlan,relief:Pick<Relief,'lift'|'gardens
  };
  const asked=(cx:number,cz:number)=>{const i=at(cx,cz);if(bare[i])return true;const c=cells[i];if(!c||c.section==='room'||!rail[i])return false;for(let d=0;d<4;d++)if(rail[i]>>d&1&&bare[i+STEP[d]])return true;return false;};
  const read=(x:number,z:number,out:NightAt)=>{
-  const cx=Math.round(x/4),cz=Math.round(z/4),i=at(cx,cz);if(!asked(cx,cz)){out.low=body[i]||house.deck?.(cx,cz)?Infinity:floor[i]+NIGHT_BOUNDS.indoors;out.high=-Infinity;out.sky=0;return out;}ray(x,z,out);if(bare[i]){out.sky=1;return out;}
+  const cx=Math.round(x/4),cz=Math.round(z/4),i=at(cx,cz);if(!asked(cx,cz)){out.low=body[i]||garden[i]>=0||house.deck?.(cx,cz)?Infinity:floor[i]+Math.max(NIGHT_BOUNDS.indoors,cells[i]?.h??0);out.high=-Infinity;out.sky=0;return out;}ray(x,z,out);if(bare[i]){out.sky=1;return out;}
   let v=0;for(let d=0;d<4;d++){if(!(rail[i]>>d&1)||!bare[i+STEP[d]])continue;const off=2-(d<2?(x-cx*4)*DIR[d][0]:(z-cz*4)*DIR[d][1]);v=Math.max(v,L.inner*(1-Math.min(1,off/L.reach))**2);}
   out.sky=v;return out;
  };

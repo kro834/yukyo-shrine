@@ -1,8 +1,10 @@
 /** Where the work on a world stands when one of its named steps is reached, as a share of the whole, and how many smaller
- * steps follow until the next name in this list. Processor time in a browser, middle of all nine stages; single ones stray
- * from it by up to a quarter, because one is rich in rooms and the next in bare rock. */
+ * steps follow until the next name in this list. Processor time, middle of all nine stages; single ones stray from it by up
+ * to a fifth, because one is rich in rooms and the next in bare rock. */
 const COURSE:Readonly<Record<string,{at:number;steps:number}>>={
-  start:{at:.03,steps:13100},batch:{at:.63,steps:260},dynamics:{at:.71,steps:2},enemies:{at:.74,steps:15},figures:{at:.87,steps:2},lamps:{at:.96,steps:4},
+  start:{at:.01,steps:15200},
+  batch:{at:.56,steps:110},fields:{at:.61,steps:1},dynamics:{at:.615,steps:3},enemies:{at:.635,steps:8},lanterns:{at:.645,steps:17},
+  doors:{at:.66,steps:440},figures:{at:.835,steps:1},air:{at:.845,steps:190},lamps:{at:.95,steps:350},rite:{at:.985,steps:1},beads:{at:.995,steps:4},
 };
 const PARTS=Object.keys(COURSE);
 /** Does a piece of work that comes in steps all at once: for whoever cannot wait, and for tests. */

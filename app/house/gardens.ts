@@ -74,7 +74,8 @@ function buildRail(kit:Kit,bay:Bay,lacquer:boolean){
   if(skin.boards.length>1){const n=Math.round(4/pitch),w=plank.w/n;for(let i=0;i<n;i++)f.boards(plank.t-plank.w/2+(i+.5)*w,1.97,w,0,1.02,w,i+f.cx*3+f.cz,skin.boards[i%skin.boards.length]);}
   else f.boards(plank.t,1.97,plank.w,0,1.02,pitch,f.cx*3+f.cz*5+f.dir,skin.boards[0]);
   f.box(face.t,(1.02-SILL)/2,2.01,face.w,1.02+SILL,.04,skin.outside,OUT|(stops(bay.ends[0])?f.LEFT:0)|(stops(bay.ends[1])?f.RIGHT:0));
-  f.box(cap.t,RAIL-.045,2,cap.w,.09,.16,key,IN|OUT|PY|tipsOf(bay));
+  // It stands out over the boards: whoever crouches at the rail, or looks up from a lower terrace, sees it from below.
+  f.box(cap.t,RAIL-.045,2,cap.w,.09,.16,key,IN|OUT|PY|NY|tipsOf(bay));
 }
 /** A side under the open sky: the rail alone, and every four metres and at each turn a short post with its knob. */
 function buildParapet(kit:Kit,bay:Bay){
@@ -107,21 +108,22 @@ function buildBay(kit:Kit,bay:Bay){
   const {layout}=kit,{frame:f,skin,cell,edge,ends,beside}=bay,{IN,OUT}=f,h=openSides(layout).covers.get(cell.x+','+cell.z)?.h??cell.h,lattice=edge.bay==='lattice',deck=cellUnderDeck(cell.x,cell.z);
   const {under,crown}=beamsAt(kit,edge)!;
   // Where the next side has no beams, or higher or lower ones, one looks at the ends of these: they are closed, and a post of their own carries them.
-  const next=beside.map(e=>e&&beamsAt(kit,e)),shown=(i:0|1)=>!!beside[i]&&!(next[i]&&next[i].under<=under+.02&&next[i].crown>=crown-.02),alone=turns(ends[0])&&shown(0),bar=beamOf(bay,.07,.07,alone),wall=beamOf(bay,.053,.009,alone),tips=tipsOf(bay)|(shown(0)?f.LEFT:0)|(shown(1)?f.RIGHT:0);
+  const next=beside.map(e=>e&&beamsAt(kit,e)),shown=(i:0|1)=>!!beside[i]&&!(next[i]&&next[i].under<=under+.02&&next[i].crown>=crown-.02),alone=turns(ends[0])&&shown(0),bar=beamOf(bay,.075,.075,alone),wall=beamOf(bay,.053,.009,alone),tips=tipsOf(bay)|(shown(0)?f.LEFT:0)|(shown(1)?f.RIGHT:0);
   const posts=postsOf([ends[0]==='on'&&!next[0]?'gap':ends[0],ends[1]==='on'&&!next[1]?'gap':ends[1]]);if(alone&&!next[0])posts.push(-2);
   kit.stand(f.cx,f.cz);
   if(lattice)buildLattice(kit,bay,Math.min(2.75,under));else if(edge.bay==='rail')buildRail(kit,bay,false);
   if(edge.bay!=='mouth')for(const t of posts)post(kit,f,t,2,lattice?0:RAIL-.02,under,skin);
-  f.box(bar.t,under+LINTEL/2,2,bar.w,LINTEL,.14,skin.lintel,IN|OUT|NY|tips);
+  // Six millimetres before the flats of a post that runs past it to a higher one at a corner.
+  f.box(bar.t,under+LINTEL/2,2,bar.w,LINTEL,.15,skin.lintel,IN|OUT|NY|tips);
   // Below the hood's root lies the lintel, above it the wall that carries the roof.
   const foot=lattice?Math.min(2.75,under):under+LINTEL;
-  if(lattice&&under-foot>.02)f.box(wall.t,(foot+under)/2,1.98,wall.w,under-foot,.06,skin.fill,IN|OUT|tips);
+  if(lattice&&under-foot>.02)f.box(wall.t,(foot+under)/2,1.98,wall.w,under-foot,.06,skin.fill,IN|OUT|NY|tips);
   const above=crown-under-LINTEL;if(above>.02)f.box(wall.t,crown-above/2,1.978,wall.w,above,.062,skin.fill,OUT|(h-under-LINTEL>.03?IN|tips:0));
   const floor=layout.relief.plane(cell.x,cell.z),level=crest(layout,cell.x,cell.z),low=level-Math.min(floor(...f.point(-2,1.9)),floor(...f.point(2,1.9)),floor(cell.x*4,cell.z*4));
   kit.level(level);
   if(low>.02){
     // The roof of a climbing cell stands level: what opens between it and the sloping wall is closed with plaster.
-    const out=sheets(kit),P=(t:number,y:number):Point=>{const [x,z]=f.point(t,2.0085);return [x,y,z];},drop=(t:number)=>level-floor(...f.point(t,1.9));
+    const out=sheets(kit),P=(t:number,y:number):Point=>{const [x,z]=f.point(t,2.004);return [x,y,z];},drop=(t:number)=>level-floor(...f.point(t,1.9));
     out.face(skin.fill,[P(-2,crown),P(2,crown),P(2,crown-drop(2)-.02),P(-2,crown-drop(-2)-.02)],[f.dx,0,f.dz]);out.done();
   }
   if(!skin.hood){if(!deck&&free(layout,edge))ledge(bay,crown);}
@@ -150,17 +152,18 @@ function buildUpper(kit:Kit,bay:Bay,level:number,crown:number){
 }
 /** 格子: closed to the eye, but one hears the garden through it. */
 function buildLattice(kit:Kit,bay:Bay,top:number){
-  const {frame:f,skin,ends}=bay,{IN,OUT,LEFT,RIGHT}=f,n=kit.mobile?5:9,a=faceOf(bay,.06),low=-SILL,air=kit.air;
-  f.box(a.t,(top+low)/2,2.075,a.w,top-low,.03,'black',IN);f.box(a.t,(top+low)/2,2.045,a.w,top-low,.03,skin.outside,OUT);
+  const {frame:f,skin,ends,beside}=bay,{IN,OUT,LEFT,RIGHT}=f,n=kit.mobile?5:9,a=faceOf(bay,.06),low=-SILL,air=kit.air,/** Up behind the plaster or the lintel, so that no slit stays between them. */head=top+.05;
+  f.box(a.t,(head+low)/2,2.075,a.w,head-low,.03,'black',IN);f.box(a.t,(head+low)/2,2.045,a.w,head-low,.03,skin.outside,OUT);
   kit.air='garden';
   for(let i=0;i<n;i++)f.box(-2+(i+.5)*4/n,top/2,1.985,.045,top,.045,skin.cap,IN|LEFT|RIGHT);
   for(const y of kit.mobile?[.9]:[.5,1.4,2.3])f.box(0,y,1.955,4,.05,.03,skin.cap,IN|(y>1.6?NY:PY));
   if(!kit.mobile)for(const y of [.8,2])f.box(a.t,y,2.075,a.w,.07,.03,skin.lintel,OUT);
   kit.air=air;
-  // Beside a rail or a way through one sees the lattice from its end: a jamb closes it there.
+  // Beside a rail, round a corner as well, or a way through one sees the lattice from its end: a jamb closes it there.
   for(const [i,s] of [-1,1].entries()){
-    const turn=ends[i];if(turn!=='gap'&&(turn!=='on'||facing(kit.layout,f.cx-(f.dz||0)*s,f.cz+f.dx*s,f.dx,f.dz)?.bay==='lattice'))continue;
-    f.box(s*1.97,(top+low)/2,2.012,.06,top-low,.156,skin.lintel,ALL&~(PY|NY));
+    if(ends[i]==='end'||beside[i]?.bay==='lattice')continue;
+    // At a corner it stands behind the flats of the post there, elsewhere before those of the last one.
+    const [near,far]=[turns(ends[i])?1.95:1.922,2.09];f.box(s*1.97,(top+low)/2,(near+far)/2,.06,top-low,far-near,skin.lintel,ALL&~(PY|NY));
   }
   // Without a roof above it the lattice ends in a cap of its own.
   if(bay.cell.sky||openLane(kit.stage,bay.cell)&&!openSides(kit.layout).covers.has(f.cx+','+f.cz))f.box(a.t,top+.05,2,a.w,.1,.2,skin.lintel,ALL&~((ends[0]==='on'?LEFT:0)|(ends[1]==='on'?RIGHT:0)));

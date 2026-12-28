@@ -31,8 +31,8 @@ function night(stage:StageId,seed:number){
     const at=w.travel({x:dx/d*v,z:dz/d*v},0,run,dt);p.set(at.x,at.y,at.z);w.step(dt);w.takeTurn!();
   };
   /** Middles of the cells from one mouth to the other, both lanes included. */
-  const way=(p:Placed,a:number,b:number)=>{
-    const own=new Set(p.cells.filter(c=>c.floor).map(c=>c.x+','+c.z)),from=p.mouths[a].lane.join(),to=p.mouths[b].lane.join();for(const m of p.mouths)for(const c of [m.lane,...m.stub])own.add(c.join());
+  const way=(p:Placed,a:number,b:number|string)=>{
+    const own=new Set(p.cells.filter(c=>c.floor).map(c=>c.x+','+c.z)),from=p.mouths[a].lane.join(),to=typeof b==='string'?b:p.mouths[b].lane.join();for(const m of p.mouths)for(const c of [m.lane,...m.stub])own.add(c.join());
     const before=new Map([[from,'']]);for(const [k] of before){const [x,z]=k.split(',').map(Number);for(const [dx,dz] of DIR){const n=(x+dx)+','+(z+dz);if(own.has(n)&&!before.has(n)&&layout.joined(x,z,x+dx,z+dz))before.set(n,k);}}
     const out:Position[]=[];if(!before.has(to))return out;for(let k=to;k;k=before.get(k)!){const [x,z]=k.split(',').map(Number);out.unshift({x:x*4,z:z*4});}return out;
   };
@@ -42,14 +42,15 @@ function night(stage:StageId,seed:number){
 }
 type Night=ReturnType<typeof night>;
 const made=new Map<string,Night>(),opened=(stage:StageId,seed:number)=>{const k=stage+seed,n=made.get(k)??night(stage,seed);made.set(k,n);return n;};
-const PLACES=[['shrine',1],['shrine',5],['circus',7],['abyss',17]] as const;
+const PLACES=[['shrine',1],['circus',7],['outer',5],['abyss',17]] as const;
 
 for(const [stage,seed] of PLACES)test(`${stage} ${seed}: over every stair in both directions, at every clock, and the eyes never jump`,t=>{
   const n=opened(stage,seed),{w,camera}=n;n.begin('gallery');const told:string[]=[];
   for(const p of n.plan.placed)if(CLIMB.includes(p.kind)&&p.mouths.length>1){
-    let most=0,turn=0;
-    for(const [a,b] of [[0,1],[1,0]])for(const fps of [20,60,144]){
-      const run=!!(turn++&1)||fps===60,dt=1/fps,way=n.way(p,a,b);assert.ok(way.length>2,`${n.where(p)}: no way through`);n.stand(way[0]);n.steps(1);
+    let most=0,turn=0;const {drop}=p.plan,brim=p.kind==='butai'&&drop?p.point(drop.edge[0]-DIR[drop.edge[2]][0]*2,drop.edge[1]-DIR[drop.edge[2]][1]*2):null;
+    for(const back of [false,true])for(const fps of [20,60,144]){
+      // Off the stage only a leap leads to the other mouth: there one goes up to the gap and back.
+      const run=!!(turn++&1)||fps===60,dt=1/fps,way=brim?n.way(p,0,Math.round(brim.x/4)+','+Math.round(brim.z/4)):n.way(p,+back,+!back);if(brim&&back)way.reverse();assert.ok(way.length>2,`${n.where(p)}: no way through`);n.stand(way[0]);n.steps(1);
       let last=n.eyes(),i=1,time=0;
       while(i<way.length){
         if(apart(camera.position,way[i])<.45){i++;continue;}
@@ -86,21 +87,21 @@ test('off the stage: in the gallery, with time standing still, and out of a hand
 });
 test('the mask on the heels leaps after the visitor and stands on its feet afterwards',()=>{
   const n=opened('shrine',1),p=n.find('butai')!,{w,enemies}=n;n.begin('normal');assert.ok(brink(n,p));
-  const e=enemies.actors.find(e=>!e.dormant&&e.homeFloor===0)!,[x,z,d]=p.plan.drop!.edge,at=p.point(x-DIR[d][0]*4.6,z-DIR[d][1]*4.6),update=enemies.update;
+  const e=enemies.actors.find(e=>!e.dormant&&e.homeFloor===0)!,[x,z,d]=p.plan.drop!.edge,at=p.point(x-DIR[d][0]*2.2,z-DIR[d][1]*2.2),update=enemies.update;
   e.position={...at};e.floor=e.destinationFloor=0;e.brain.mode='chase';assert.equal(w.press(),'mechanism');let flew=false;
-  try{enemies.update=function(this:typeof enemies,...a:Parameters<typeof update>){e.brain.mode='chase';update.apply(this,a);return false;};
+  try{enemies.update=function(this:typeof enemies,...a:Parameters<typeof update>){e.brain.mode='chase';update.apply(this,a);e.brain.mode='chase';return false;};
     for(let i=0;i<20*8;i++){w.step(.05);w.takeTurn!();flew||=enemies.flights.has(e.id);}
   }finally{enemies.update=update;}
   assert.ok(flew,'it leaps');assert.ok(!enemies.flights.has(e.id));assert.ok(!pointHits(n.place.obstacles,e.position.x,e.position.z,.2),'and lands free: '+JSON.stringify(p.local(e.position.x,e.position.z)));
 });
 test('the bell tolls twice for whoever strikes it, on two nights alike, and is still in the finale',()=>{
   const n=opened('shrine',1),p=n.find('shoro')!,{w}=n,spots=p.cells.filter(c=>c.floor);
-  const strike=()=>{for(const c of spots)for(const [dx,dz] of [[0,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]]){n.stand({x:c.x*4+dx,z:c.z*4+dz});if(pointHits(w.obstacles,n.camera.position.x,n.camera.position.z,RADIUS))continue;n.steps(1);const f=w.focus();if(f?.kind==='mechanism'&&f.detail.includes('撞'))return true;}return false;};
-  for(let round=0;round<2;round++){n.begin('normal');assert.ok(strike(),'night '+round+': nothing to strike');const before=w.nightStatus().warningIn;assert.equal(w.press(),'mechanism');n.steps(60);assert.ok(w.nightStatus().warningIn<before);}
+  const met:string[]=[],strike=()=>{for(const c of spots)for(const [dx,dz] of [[0,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]]){n.stand({x:c.x*4+dx,z:c.z*4+dz});if(pointHits(w.obstacles,n.camera.position.x,n.camera.position.z,RADIUS))continue;n.steps(1);const f=w.focus();met.push(`${JSON.stringify(p.local(n.camera.position.x,n.camera.position.z))} ${w.soundState().elevation} ${f?.kind} ${f?.detail}`);if(f?.kind==='mechanism'&&f.detail.includes('撞'))return true;}return false;};
+  for(let round=0;round<2;round++){n.begin('normal');assert.ok(strike(),`night ${round}: nothing to strike: ${met.join(', ')}`);const before=w.nightStatus().warningIn;assert.equal(w.press(),'mechanism');n.steps(60);assert.ok(w.nightStatus().warningIn<before);}
   n.begin('gallery');strike();n.steps(20);assert.equal(w.riding,false);
 });
 test('the hoist takes the visitor up to the gallery and never into a wall',()=>{
-  for(const [stage,seed] of [['shrine',5],['circus',7]] as const){
+  for(const [stage,seed] of [['outer',5],['circus',7]] as const){
     const n=opened(stage,seed),p=n.find('hoist')!,{w}=n;n.begin('gallery');assert.ok(p,stage);
     n.stand(p.point(0,0));n.steps(1);const f=w.focus();assert.equal(f?.kind,'mechanism',n.where(p));assert.equal(w.press(),'mechanism');
     let last=n.eyes(),seconds=0;do{w.step(1/60);w.takeTurn!();seconds+=1/60;const y=n.eyes();assert.ok(Math.abs(y-last)<.25,`${n.where(p)}: ${y-last}`);last=y;assert.ok(seconds<20);}while(w.riding||seconds<.5);

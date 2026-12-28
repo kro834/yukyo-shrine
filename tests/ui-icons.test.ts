@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {BEAD,beadDistance} from '../app/relics/geometry.ts';
-import {SHOW_POSE} from '../app/relics/motion.ts';
+import {PICTURE,SHOW_POSE} from '../app/relics/motion.ts';
 import {actionGlyph,tokenGlyph,type PadFamily} from '../app/input-glyphs.ts';
 import {ACTIONS,DEFAULT_BINDINGS,type Token} from '../app/bindings.ts';
 /** The signs live in components, which a bare Node cannot load: the literal of a constant is cut out of the text and read as what it is, data. */
@@ -57,9 +57,8 @@ test('every sign that a component names is there',()=>{
 const along=(d:string)=>{const p=points(d),out:[number,number][]=[];for(let i=1;i+2<p.length;i+=3)for(const t of [.25,.5,.75,1]){const [a,b,c,e]=[p[i-1],p[i],p[i+1],p[i+2]],u=1-t;out.push([0,1].map(k=>u**3*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t**3*e[k]) as [number,number]);}return out;};
 test('the outline of an empty bead is the outline of the bead itself',()=>{
  // Height of its picture and the middle of it, in metres; the picture is taken in SHOW_POSE.
- const FRAME={blue:[.224,.014],red:[.236,.013],gold:[.402,.016]} as const;
  for(const kind of ['blue','red','gold'] as const){
-  const [h,middle]=FRAME[kind],[,turn,lean]=SHOW_POSE[kind],k=BEAD[kind].size/BEAD[kind].span,c=Math.cos(lean),s=Math.sin(lean),line=along(BEADS[kind].d);assert.ok(line.length>=64,kind);
+  const [h,middle]=PICTURE[kind],[,turn,lean]=SHOW_POSE[kind],k=BEAD[kind].size/BEAD[kind].span,c=Math.cos(lean),s=Math.sin(lean),line=along(BEADS[kind].d);assert.ok(line.length>=64,kind);
   for(let i=0;i<64;i++){
    const [px,py]=line[Math.floor(i*line.length/64)],x=(px-12)*h/24,y=(12-py)*h/24+middle,off=beadDistance(kind,(x*c+y*s)/Math.cos(turn)/k,(y*c-x*s)/k)*k/h*24;
    assert.ok(Math.abs(off)<=.35,`${kind} ${px.toFixed(2)},${py.toFixed(2)}: ${off.toFixed(2)}`);

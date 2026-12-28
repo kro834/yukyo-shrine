@@ -64,7 +64,7 @@ function hall({b,look,fine}:Work){
 }
 /** The floor of this place. Two pitches of rolls: the closer one along the edge, where the cover tiles end in a disc. */
 function* tiles({b,look,fine,random}:Work):Generator<void>{
-  b.roof({e:ROOF,ye:EAVE,i:TURRET-.02,yi:CROWN+.01,wall:HALL,lift:0,sag:0,courses:look.rib?6:4,across:look.vault||!look.rib?2:4,pitch:fine?1:2,skin:look.skin,timber:look.timber,edge:look.edge,laps:!!look.rib,ceiling:false});
+  b.roof({e:ROOF,ye:EAVE,i:TURRET-.02,yi:CROWN+.01,wall:HALL,lift:0,sag:0,courses:look.rib?6:4,across:look.vault||!look.rib?2:4,pitch:fine?1:2.3,skin:look.skin,timber:look.timber,edge:look.edge,laps:!!look.rib,ceiling:false});
   if(!look.rib)return;
   b.done();yield;
   const roll=(f:(s:number,o:number,y:number)=>P3,s:number,inner:number,r:number,key:MaterialKey)=>{
@@ -97,7 +97,7 @@ function stairs(work:Work){
   for(const [i,j] of [[0,2],[1,2],[5,0],[6,0]] as const){
     const s=shapeAt(p.plan,i,j)!,cx=(i-3)*4,cz=(j-1)*4;
     if(s.k==='ramp'){
-      const n=Math.max(4,Math.round(Math.abs(s.h1-s.h0)/(fine?.2:.3))),up=s.h1>s.h0?1:-1;
+      const n=Math.max(4,Math.round(Math.abs(s.h1-s.h0)/(fine?.2:.25))),up=s.h1>s.h0?1:-1;
       for(let k=0;k<n;k++){
         // Each tread half above and half below the slope the eyes glide on.
         const u0=cx-2+4*k/n,u1=u0+4/n,y=s.h0+(s.h1-s.h0)*(k+.5)/n,below=y-Math.abs(s.h1-s.h0)/n;
@@ -115,7 +115,7 @@ function stairs(work:Work){
       }
       // The newel is what keeps a foot off the steep inner end.
       const nx=hx-(ax+bx)*.3,nz=hz-(az+bz)*.3,top=Math.max(s.h0,s.h1)+1.35;b.box(nx,top/2-.15,nz,.56,top+.3,.56,look.post,ALL&~PY&~NY);b.box(nx,top+.06,nz,.72,.12,.72,look.edge);
-      b.lathe([[.20,.12],[.13,.22],[.24,.42],[.20,.56],[0,.80]],top,look.rail==='red'?'gold':look.rail,fine?8:4,nx,nz);
+      b.lathe(fine?[[.20,.12],[.13,.22],[.24,.42],[.20,.56],[0,.80]]:[[.18,.12],[.24,.44],[0,.80]],top,look.rail==='red'?'gold':look.rail,fine?8:4,nx,nz);
     }
     b.done();
     for(const to of [0,1,2,3] as const){
@@ -160,7 +160,7 @@ function turret(work:Work){
     return;
   }
   const tent=head==='tent',cabin=head==='cabin';
-  b.roof({e:tent?2.7:3.05,ye:top+.08,i:.12,yi:tent?10.0:cabin?9.3:9.7,wall:TURRET-.1,lift:tent||cabin?0:.26,sag:tent?.10:cabin?0:.12,courses:cabin?2:4,across:tent||cabin?2:4,pitch:tent?.9:fine?.5:1.5,skin:tent?'circusRed':look.skin,timber:look.timber,edge:look.edge,laps:false});
+  b.roof({e:tent?2.7:3.05,ye:top+.08,i:.12,yi:tent?10.0:cabin?9.3:9.7,wall:TURRET-.1,lift:tent||cabin?0:.26,sag:tent?.10:cabin?0:.12,courses:cabin?2:4,across:tent||cabin?2:4,pitch:tent?.9:fine?.5:1.9,skin:tent?'circusRed':look.skin,timber:look.timber,edge:look.edge,laps:false});
   if(head==='drum'){b.hoju(9.65,.5);for(const [x,z] of [[1,1],[1,-1],[-1,1],[-1,-1]] as const)if(fine)b.futaku(x*2.96,top+.22,z*2.96);}
   else if(tent){b.box(0,10.15,0,.05,.7,.05,'circusBrass',ALL&~NY);b.quad('circusIvory',[0,10.22,0],[.62,10.35,.04],[.62,10.35,.04],[0,10.48,0]);b.quad('circusIvory',[.62,10.35,.04],[0,10.22,0],[0,10.48,0],[.62,10.35,.04]);
     // Masts at the corners of the tent, guyed to its crown.

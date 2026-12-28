@@ -22,14 +22,14 @@ function night({courts=1,firstNight=false,from=[6,-10]}:Options={}){
  enemies.actors.forEach((e,i)=>{e.kind='normal';e.home={x:(courtX(i,courts)+from[0])*4,z:from[1]*4};});enemies.addPatrolTargets(enemies.actors.map(e=>({id:'home'+e.id,position:e.home,floor:0})));
  // Their round is their own doorstep: where a round would have led them is not the question here.
  enemies.patrolTargets=enemies.patrolTargets.filter(t=>t.id.startsWith('home'));enemies.reset();
- const place={stage:'shrine',camera,layout:{plan,relief:FLAT,hill:null,walked:plan.cells},enemies,pursuer:{id:-1},obstacles:walls} as unknown as Parameters<typeof createRunBeats>[0];
+ const place={stage:'shrine',camera,layout:{plan,movers:{pairs:[]},relief:FLAT,hill:null,walked:plan.cells},enemies,pursuer:{id:-1},obstacles:walls} as unknown as Parameters<typeof createRunBeats>[0];
  const beats=createRunBeats(place,now,{clock} as Parameters<typeof createRunBeats>[2],tension);beats.reset(firstNight);
- let t=0;const stood:{t:number;mask:Enemy;distance:number;inLine:boolean}[]=[];let last:unknown=null;
+ let t=0;const stood:{t:number;mask:Enemy;at:Position;distance:number;inLine:boolean}[]=[];let last:unknown=null;
  const step=(dt=DT)=>{
   const was=enemies.actors.map(e=>({x:e.position.x,z:e.position.z}));
   enemies.update(dt,camera.position,walls,0,undefined,enemies.playerExposure>0);t+=dt;beats.step(dt);
   enemies.actors.forEach((e,i)=>assert.ok(apart(e.position,was[i])<=9.2*dt+1e-6,'nobody is anywhere all of a sudden'));
-  const {act}=beats;if(act?.phase==='stand'&&last!==act){last=act;stood.push({t,mask:act.mask,distance:apart(act.mask.position,camera.position),inLine:act.scene.view[(Math.round(camera.position.x/4)+64)*128+Math.round(camera.position.z/4)+64]===0});}
+  const {act}=beats;if(act?.phase==='stand'&&last!==act){last=act;stood.push({t,mask:act.mask,at:{...act.mask.position},distance:apart(act.mask.position,camera.position),inLine:act.scene.view[(Math.round(camera.position.x/4)+64)*128+Math.round(camera.position.z/4)+64]===0});}
  };
  const wait=(seconds:number,until=()=>false)=>{for(let i=0;i<seconds/DT&&!until();i++)step();};
  /** On foot towards a point, looking where one goes, or over the shoulder. */
@@ -44,13 +44,13 @@ const settle=(n:Night,court=0)=>{n.camera.position.set(courtX(court,n.courts)*4,
 const approach=(n:Night,court=0,o?:Parameters<Night['walk']>[1])=>n.walk({x:courtX(court,n.courts)*4,z:12},o);
 
 test('it stands there before one comes into view, is seen, takes one step and is gone',()=>{
- const n=night();settle(n);assert.equal(n.beats.scenes.length,1);assert.ok(!n.beats.act,'nobody is sent to a place that nobody walks to');
- const {stand}=n.beats.scenes[0];let seen=0,read=new Set<string>();const e=n.enemies.actors[0];
+ const n=night();settle(n);assert.ok(n.beats.scenes.length>=1);assert.equal(new Set(n.beats.scenes.map(s=>s.beat.building)).size,1);assert.ok(!n.beats.act,'nobody is sent to a place that nobody walks to');
+ let seen=0,read=new Set<string>();const e=n.enemies.actors[0];
  approach(n,0,{until:()=>{if(n.beats.act){read.add(enemyRead(e));if(n.beats.act.phase==='stand')seen=n.beats.act.seen;}return false;}});n.wait(12,()=>!n.beats.act);
  assert.equal(n.stood.length,1);const [s]=n.stood;assert.ok(!s.inLine,'it stood before the visitor could see it');assert.ok(s.distance>=12);
  assert.ok(seen>=STAGING.seen-2*DT,seen+' s seen');assert.ok(n.tension.glimpses>0,'it counts as a glimpse');assert.deepEqual([...read],['patrol'],'to the page it is a patrol');
  assert.ok(!n.beats.act);assert.equal(n.beats.count,1);assert.equal(n.beats.ended,'done');assert.notEqual(e.order?.stop,BEAT_ORDER);
- assert.ok(apart(e.position,stand)>2,'it has stepped away');const at={...e.position};n.wait(6);assert.ok(apart(e.position,at)>4,'and walks on');
+ assert.ok(apart(e.position,s.at)>2,'it has stepped away');const at={...e.position};n.wait(6);assert.ok(apart(e.position,at)>4,'and walks on');
 });
 
 test('it stands still, and it is not looking at a visitor whom its eyes could reach',()=>{

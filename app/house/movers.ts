@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type {Kit} from '../build-kit.ts';
 import {DIR,key,type Dir,type PlanCell} from '../corridor-plans.ts';
+import {UNDER_DECK,underUpperDeck} from '../ground-clearance.ts';
 import {mountainOutdoor} from '../mountain-plan.ts';
 import {BLIND,GATE,LEAF,type LeafPair,type MoverRuntime} from '../mover-motion.ts';
 import {FRAME,type Movers,type Plane} from '../movers.ts';
@@ -20,7 +21,7 @@ const LINTEL={under:LEAF.height,high:.20,half:.10} as const,POST=.18,POCKET={fro
 /** Ridge and lip of the little roof over a mouth that stands under the open sky. */
 const HOOD={ridge:3.66,lip:3.32,out:.70,half:2.12} as const;
 /** The plate of a gate: below this room it is left out; its rim, the shelf that keeps the rain off, and all of it together. */
-const SMALLEST_PLATE=.17,RIM=.035,SHELF=.05,CASE=PLATE.h+RIM*2+SHELF;
+const SMALLEST_PLATE=.16,RIM=.035,SHELF=.05,CASE=PLATE.h+RIM*2+SHELF;
 /** Below the upper storeys nothing may stand higher. */
 const DECKS=4.5;
 /** Whether a cell shows the night above it instead of a ceiling. */
@@ -51,6 +52,8 @@ function cladding(f:EdgeFrame,t:number,u:number,width:number,bottom:number,top:n
   f.put(sheet.translate(t,y,-u),key);if(f.kit.mobile)return;
   const n=Math.max(1,Math.round(width/(pitch*1.4)));for(let i=1;i<n;i++){const g=batten(high);if(outside)g.rotateY(Math.PI);f.put(g.translate(t-width/2+width*i/n,y,-u+way*.001),key);}
 }
+/** Single boards do not pass the clamp of the kit that ends everything else at the underside of an upper storey. */
+const below=(c:PlanCell,top:number)=>underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2)?Math.min(top,UNDER_DECK):top;
 type Mouth={near:PlanCell;far:PlanCell;/** Where the leaves stand in a lining, on either side of the plane. */lined:readonly [boolean,boolean];posts:MaterialKey};
 /** A small roof of boards over the far side, the near side or both. */
 function hood(f:EdgeFrame,far:boolean,near:boolean,skin:MaterialKey){
@@ -80,7 +83,7 @@ function mouth(f:EdgeFrame,{near,far,lined,posts}:Mouth){
   // A groove of worn wood for the feet of the leaves, flush enough to walk over.
   f.box(0,.007,2,LEAF.half*2,.014,.13,posts,PY|f.IN|f.OUT);
   const from=LINTEL.under+high;if(top>from+.05){
-    cladding(f,0,1.948,wide*2,from,top,.31,1,boards);cladding(f,0,2.052,wide*2,from,top,.31,4,boards,true);
+    cladding(f,0,1.948,wide*2,from,below(near,top),.31,1,boards);cladding(f,0,2.052,wide*2,from,below(far,top),.31,4,boards,true);
     if(top>from+.7)f.box(0,(from+top)/2+.1,2,wide*2,.10,.15,posts,ALL&~ends);
   }
   if(open[0]||open[1])hood(f,open[1],open[0],'dark');
@@ -175,10 +178,12 @@ const KNOCK={moon:.006,gate:.003,every:.11,dies:.09,over:.42} as const;
 /** The gates that the next bell will open shiver before it: metres, beats a second, how long and how often. */
 const SHIVER={by:.006,beats:7,over:.4,every:2} as const;
 /** A blind gives way before your face, lies over you while you pass, and falls behind you. Metres along your way. */
-const LIFT={angle:62*Math.PI/180,from:1.5,full:.35,past:1.75,down:2.45,beside:1.55,/** Below this eye it is only brushed aside. */low:[1.0,1.3]} as const;
+const LIFT={angle:62*Math.PI/180,from:1.5,full:.35,past:1.75,down:2.45,/** Metres beside its middle at which it no longer cares. */beside:[1.25,2.0],/** Below this eye it is only brushed aside. */low:[1.0,1.3]} as const;
 const SWAY={beats:.9,over:1.4,dies:.45,fallen:.17,rolled:.07} as const;
 /** Seconds in which the lit disc of a plate changes over. */
 const TURNOVER=.6;
+/** Lifted by less than this share, a blind was hardly touched and falls back without much ado. */
+const TOUCHED=.12;
 const smooth=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
 /** Metres a leaf has slid. The moon doors are quick at first and settle; a gate goes its slow, even way. The picture is never
  * less open than the leaf that a body can bump into. */
@@ -189,14 +194,14 @@ export const knock=(since:number,by:number)=>since<0||since>KNOCK.over?0:by*Math
 export const lifted=(along:number)=>along<0?1-smooth(LIFT.full,LIFT.from,-along):1-smooth(LIFT.past,LIFT.down,along);
 type Hung={mesh:THREE.InstancedMesh;leaf:THREE.InstancedBufferAttribute;/** What each slot shows, and how. */shown:Int32Array;as:Float64Array;count:number};
 /** One pair as the picture has it. */
-type Pair={pair:LeafPair;moon:boolean;colour:string;x:number;z:number;y:number;turn:number;/** Phase of its moon, or 1 for a black gate. */is:number;/** Opening of the last picture, and when and how hard it struck its end. */p:number;struck:number;by:number};
-type Curtain={blind:MoverRuntime['blinds'][number];x:number;z:number;y:number;turn:number;/** From which side the visitor came. */side:number;lift:number;roll:number;from:number;by:number;sway:number;/** Whether it hung otherwise one picture ago. */stirred:boolean};
+type Pair={pair:LeafPair;moon:boolean;colour:string;x:number;z:number;y:number;turn:number;/** Phase of its moon, or 1 for a black gate. */is:number;/** Opening of the last picture, and when and how hard it struck its end. */p:number;struck:number;by:number;/** Its knock in the last picture, and whether that was another one than before. */end:number;stirred:boolean};
+type Curtain={blind:MoverRuntime['blinds'][number];x:number;z:number;y:number;turn:number;/** From which side the visitor came. */side:number;lift:number;/** The highest it was lifted since it last hung. */peak:number;roll:number;from:number;by:number;sway:number;/** Whether it hung otherwise one picture ago. */stirred:boolean};
 /** The leaves of the moon doors and the bell gates, and the blinds. Everything about them is decided in mover-motion.ts. */
 export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
   const {plan,runtime,stage,mobile,ground}=site,at=new THREE.Matrix4(),size=new THREE.Vector3(),all:Hung[]=[];
-  const pairOf=(plane:Plane,pair:LeafPair,moon:boolean,colour:string,is:number):Pair=>({pair,moon,colour,x:plane.x,z:plane.z,y:ground(plane.x,plane.z,0),turn:plane.alongX?0:Math.PI/2,is,p:pair.p,struck:-9,by:0});
+  const pairOf=(plane:Plane,pair:LeafPair,moon:boolean,colour:string,is:number):Pair=>({pair,moon,colour,x:plane.x,z:plane.z,y:ground(plane.x,plane.z,0),turn:plane.alongX?0:Math.PI/2,is,p:pair.p,struck:-Infinity,by:0,end:0,stirred:false});
   const last=Math.max(1,plan.moons.length-1),moons=runtime.moons.map(({door,pair})=>pairOf(door,pair,true,'',door.index/last)),gates=runtime.gates.map(({gate,pair})=>pairOf(gate,pair,false,gate.colour,gate.colour==='black'?1:0));
-  const curtains=runtime.blinds.map((blind):Curtain=>({blind,x:blind.blind.x,z:blind.blind.z,y:ground(blind.blind.x,blind.blind.z,0)+BLIND.maxY,turn:blind.blind.alongX?0:Math.PI/2,side:0,lift:0,roll:blind.roll,from:-9,by:0,sway:0,stirred:false})),numbers=curtains.map((_,i)=>(i*.618034)%1);
+  const curtains=runtime.blinds.map((blind):Curtain=>({blind,x:blind.blind.x,z:blind.blind.z,y:ground(blind.blind.x,blind.blind.z,0)+BLIND.maxY,turn:blind.blind.alongX?0:Math.PI/2,side:0,lift:0,peak:0,roll:blind.roll,from:-Infinity,by:0,sway:0,stirred:false})),numbers=curtains.map((_,i)=>(i*.618034)%1);
   const panes=(plates.get(plan)??[]).flat().map(p=>({...p,y:p.y+ground(p.x,p.z,0)}));
   const hang=(name:string,geometry:()=>THREE.BufferGeometry,look:Parameters<typeof leafSurface>[0],room:number):Hung|null=>{
     if(!room)return null;
@@ -209,7 +214,15 @@ export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
     const h={mesh,leaf,shown:new Int32Array(room).fill(-1),as:new Float64Array(room*2).fill(NaN),count:0};all.push(h);return h;
   };
   const moonRow=hang('moon-doors',()=>moonLeaf(mobile),'moon',moons.length*2),gateRow=hang('bell-gates',()=>gateLeaf(mobile),'gate',gates.length*2),blindRow=hang('blinds',()=>blindSheet(mobile),'blind',curtains.length),plateRow=hang('gate-plates',platePane,'plate',panes.length);
-  let seconds=NaN,white=runtime.open==='black'?0:1,black=runtime.open==='white'?0:1,rehearsing=false;
+  const rows=[moons,gates] as const;let seconds=NaN,white=0,black=0,rehearsing=false;
+  /** Shows everything as the runtime has it, at rest. A new run starts its clock anew: what rang or swayed on the old one would
+   * otherwise ring again when the new one gets there. */
+  const settle=()=>{
+    for(const list of rows)for(const g of list){g.p=g.pair.p;g.struck=-Infinity;g.end=0;g.stirred=false;}
+    for(const c of curtains){c.roll=c.blind.roll;c.from=-Infinity;c.lift=c.peak=c.sway=0;}
+    white=runtime.open==='black'?0:1;black=runtime.open==='white'?0:1;
+  };
+  settle();
   /** Writes a slot if it shows something else than it did; `a` and `b` are all that can change about one thing. */
   const fresh=(h:Hung,slot:number,id:number,a:number,b:number)=>{if(h.shown[slot]===id&&h.as[slot*2]===a&&h.as[slot*2+1]===b)return false;h.shown[slot]=id;h.as[slot*2]=a;h.as[slot*2+1]=b;return true;};
   const close=(h:Hung,count:number,changed:boolean)=>{
@@ -227,7 +240,7 @@ export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
   const step=(g:Pair,dt:number,o:LeafMoment)=>{
     const {p}=g.pair;
     if(p!==g.p){if((p===1||p===0)&&!o.still){g.struck=o.seconds;g.by=(g.moon?KNOCK.moon:KNOCK.gate)*(dt>0?Math.min(1,Math.abs(p-g.p)/dt/1.6):0);}g.p=p;}
-    const end=p===1||p===0?knock(o.seconds-g.struck,g.by)*(p?-1:1):0;return slide(p,g.moon)+end;
+    const end=p===1||p===0?knock(o.seconds-g.struck,g.by)*(p?-1:1):0;g.stirred=end!==g.end;g.end=end;return slide(p,g.moon)+end;
   };
   const doors=(list:readonly Pair[],h:Hung|null,dt:number,o:LeafMoment)=>{
     if(!h)return;let n=0,changed=false;const bell=list===gates&&!o.still&&gathering();
@@ -244,8 +257,8 @@ export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
   const curtain=(c:Curtain,o:LeafMoment)=>{
     const dx=o.eye.x-c.x,dz=o.eye.z-c.z,cos=Math.cos(c.turn),sin=Math.sin(c.turn),beside=Math.abs(dx*cos-dz*sin),across=dx*sin+dz*cos;
     if(!c.lift||!c.side)c.side=Math.sign(across)||1;
-    const reach=beside<LIFT.beside&&o.eye.y<4?lifted(-c.side*across)*(.16+.84*smooth(LIFT.low[0],LIFT.low[1],o.eye.y)):0,roll=c.blind.roll;
-    if(!reach&&c.lift){c.from=o.seconds;c.by=SWAY.fallen*-c.side;}
+    const reach=beside<LIFT.beside[1]&&o.eye.y<4?lifted(-c.side*across)*(.16+.84*smooth(LIFT.low[0],LIFT.low[1],o.eye.y))*(1-smooth(LIFT.beside[0],LIFT.beside[1],beside)):0,roll=c.blind.roll;
+    if(reach)c.peak=Math.max(c.peak,reach);else if(c.lift){c.from=o.seconds;c.by=SWAY.fallen*-c.side*smooth(0,TOUCHED,c.peak);c.peak=0;}
     if(roll>=1&&c.roll<1){c.from=o.seconds;c.by=SWAY.rolled;}
     const since=o.seconds-c.from,lift=c.lift,sway=c.sway;c.stirred=reach!==lift||roll!==c.roll;c.lift=reach;c.roll=roll;
     c.sway=o.still||since<0||since>SWAY.over?0:c.by*Math.exp(-since/SWAY.dies)*Math.sin(2*Math.PI*SWAY.beats*since)*(1-smooth(SWAY.over*.7,SWAY.over,since));if(c.sway!==sway)c.stirred=true;
@@ -259,9 +272,9 @@ export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
     }
     close(h,n,changed);
   };
+  const kindle=(v:number,by:number,on:boolean)=>on?Math.min(1,v+by):Math.max(0,v-by);
   const signs=(h:Hung|null,dt:number,o:LeafMoment)=>{
-    if(!h)return;const by=o.still?1:dt/TURNOVER,to=(v:number,on:boolean)=>on?Math.min(1,v+by):Math.max(0,v-by);
-    white=to(white,runtime.open!=='black');black=to(black,runtime.open!=='white');let n=0,changed=false;
+    if(!h)return;const by=o.still?1:dt/TURNOVER;white=kindle(white,by,runtime.open!=='black');black=kindle(black,by,runtime.open!=='white');let n=0,changed=false;
     for(let i=0;i<panes.length;i++){
       const p=panes[i];if(!near(o,p.x,p.z))continue;const slot=n++;if(!fresh(h,slot,i,white,black))continue;changed=true;
       at.makeRotationY(p.yaw).scale(size.set(p.scale,p.scale,1)).setPosition(p.x,p.y,p.z);h.mesh.setMatrixAt(slot,at);h.leaf.setXYZW(slot,white,black,0,0);
@@ -271,12 +284,12 @@ export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
   return {
     /** Once a frame, after the rules have moved everything. */
     update(o:LeafMoment){
-      if(rehearsing)return;const dt=seconds<=o.seconds?o.seconds-seconds:0;seconds=o.seconds;
+      if(rehearsing)return;if(o.seconds<seconds)settle();const dt=seconds<=o.seconds?o.seconds-seconds:0;seconds=o.seconds;
       doors(moons,moonRow,dt,o);doors(gates,gateRow,dt,o);cloths(blindRow,o);signs(plateRow,dt,o);
     },
     /** Whether a leaf is on its way where `near` says yes: then the shadows of the lamp there are drawn again. */
     moving(near:(x:number,z:number)=>boolean){
-      for(const list of [moons,gates])for(const g of list)if((g.pair.p!==g.p||seconds-g.struck<KNOCK.over)&&near(g.x,g.z))return true;
+      for(const list of rows)for(const g of list)if((g.pair.p!==g.p||g.stirred)&&near(g.x,g.z))return true;
       for(const c of curtains)if((c.stirred||c.blind.roll!==c.roll)&&near(c.x,c.z))return true;
       return false;
     },

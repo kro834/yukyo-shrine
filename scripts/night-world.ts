@@ -7,7 +7,9 @@ import {MirrorInventory} from '../app/mirror-inventory.ts';
 import {MINE_SPEED} from '../app/mountain-plan.ts';
 import type {Obstacle,Position} from '../app/movement.ts';
 import type {PlayMode} from '../app/play-mode.ts';
+import {UPPER_HEIGHT} from '../app/annex.ts';
 import {UPSTAIRS} from '../app/relief.ts';
+import type {DoorLeaf} from '../app/door-motion.ts';
 import {looksPast} from '../app/shrine-gameplay.ts';
 import {SPAWN} from '../app/shrine-layout.ts';
 import {nearbyObstacles,pointHits,rayHits,segmentHits} from '../app/spatial.ts';
@@ -28,11 +30,14 @@ export type World=ReturnType<typeof raise>;
 export function raise(stage:StageId,seed:number){
  const place=raisedPlace(stage,seed),camera=new THREE.PerspectiveCamera(),torch={visible:true};camera.rotation.order='YXZ';
  // The stream of the run goes on where the placement left it. Kept on a tape, a second night draws the same numbers as the first.
- const tape:number[]=[];let at=0;const random=()=>{if(at===tape.length)tape.push(place.random());return tape[at++];};
+ const tape:number[]=[];let at=0,forced:number|null=null;const random=()=>{if(forced!==null){const n=forced;forced=null;return n;}if(at===tape.length)tape.push(place.random());return tape[at++];};
  const circus=place.circusPlan&&new CircusRuntime(place.circusPlan,stage==='mountain'?{maxSpeed:MINE_SPEED,acceleration:8,braking:10}:undefined);
  const rules=createRules({...place,random,camera,mirrors:new MirrorInventory(place.mirrorPickups),torch,circus}),w=rules.surface;
  const facing=place.enemies.actors.map(e=>e.facing),{beads,notes,doors}=place;
- return {stage,seed,place,rules,w,camera,torch,enemies:place.enemies,
+ return {stage,seed,place,
+  /** Puts one number before those that the run would draw next. */
+  next(n:number){forced=n;},
+  rules,w,camera,torch,enemies:place.enemies,
   /** Dusk, as the page brings it about. What the page gets by building the house anew is put back by hand. */
   begin(mode:PlayMode){
    at=0;torch.visible=true;place.enemies.actors.forEach((e,i)=>{e.facing=facing[i];});
@@ -71,17 +76,16 @@ export class Eyes{
  }
  /** Whether anything but paper stands between two points on this storey. */
  clear(a:Position,b:Position){return !segmentHits(this.world.w.obstacles,a.x,a.z,b.x,b.z);}
- private leaves=new Set<Obstacle>();private paper:readonly Obstacle[]|null=null;private colour='';private inside=-2;private cell=-1;
- /** Whatever would open to this body. A leaf that is being slid, a door of the moon, a gate of the colour of the hour or one that
-  * he stands behind: all of that is seen from where he is about to walk. */
+ private leaves=new Set<Obstacle>();private doorsAt:unknown=-1;private houseAt=-1;private cell=-1;private readonly hung=new Map<number,DoorLeaf[]>();
+ /** Whatever would open to this body: a leaf that is slid or pushed, a door of the moon, a gate of the colour of the hour or one that he
+  * stands behind. All of that is seen from where he is about to walk. An open leaf on hinges is a board that sticks out. */
  private yielding(){
-  const {rules,camera,place}=this.world,{houseMovers:m}=rules,floor=rules.view.elevation>4?4.8:0,list=place.doors.blockers(floor),cell=Math.round(camera.position.x)*4096+Math.round(camera.position.z);
-  if(list===this.paper&&m.open===this.colour&&cell===this.cell&&this.inside===m.revision)return this.leaves;
-  this.paper=list;this.colour=m.open;this.cell=cell;this.inside=m.revision;const out=this.leaves=new Set<Obstacle>();
-  const swung=new Set<string>();for(const d of place.doors.states)if(d.spec.opening&&(d.open||d.progress>.1))swung.add(d.spec.x+','+d.spec.z);
-  if(!swung.size)for(const o of list)out.add(o);
-  else for(const o of list){let open=false;for(const k of swung){const [x,z]=k.split(',').map(Number);if(Math.abs((o.minX+o.maxX)/2-x)<.9&&Math.abs((o.minZ+o.maxZ)/2-z)<.9){open=true;break;}}if(!open)out.add(o);}
-  m.walls.forEach((box,i)=>{const n=i>>1,g=m.gates[n-m.moons.length];if(!g||m.open==='both'||g.gate.colour===m.open||(camera.position.x-g.gate.x)*g.gate.out[0]+(camera.position.z-g.gate.z)*g.gate.out[1]<0)out.add(box);});
+  const {rules,camera:{position:p},place}=this.world,{houseMovers:m}=rules,doors=place.doors as typeof place.doors&{walls?:(floor:number)=>Obstacle[];revision?:number},floor=rules.view.elevation>4?UPPER_HEIGHT:0,list=doors.walls?.(floor)??doors.blockers(floor),cell=(Math.round(p.x)*4096+Math.round(p.z))*2+(floor?1:0);
+  if((doors.revision??list)===this.doorsAt&&cell===this.cell&&this.houseAt===m.revision)return this.leaves;
+  this.doorsAt=doors.revision??list;this.cell=cell;this.houseAt=m.revision;const out=this.leaves=new Set<Obstacle>();
+  let leaves=this.hung.get(floor);if(!leaves)this.hung.set(floor,leaves=doors.states.filter(d=>Math.abs((d.spec.floor??0)-floor)<.5));if(!doors.walls)leaves=leaves.filter(d=>d.spec.opening||d.progress<.92);
+  for(let i=0;i<list.length;i++)if(!(leaves[i].spec.opening&&(leaves[i].open||leaves[i].progress>.1)))out.add(list[i]);
+  m.walls.forEach((box,i)=>{const n=i>>1,g=m.gates[n-m.moons.length];if(!g||m.open==='both'||g.gate.colour===m.open||(p.x-g.gate.x)*g.gate.out[0]+(p.z-g.gate.z)*g.gate.out[1]<0)out.add(box);});
   return out;
  }
  /** Is there room for a body here, doors taken for open? */
