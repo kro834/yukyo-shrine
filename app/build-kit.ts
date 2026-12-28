@@ -40,7 +40,7 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
     return m;
   };
   // World-scale UVs avoid stretched grain on walls, beams and long pipes.
-  const metreUV:Partial<Record<MaterialKey,BoxUV>>={pavement:{scale:1/2.4},rust:{scale:1/2.2},concreteWall:{scale:1/2.16},concrete:{scale:1/3},planks:{scale:1/1.5,grain:'floor'},rock:{scale:1/2.7},plaster:{scale:1/2},earth:{scale:1},wood:{scale:.38,grain:'timber-photo'},dark:{scale:.38,grain:'timber-photo'},red:{scale:.38,grain:'timber'},tile:{scale:.3},steel:{scale:.3},stone:{scale:.3},paper:{scale:.3},tatami:{scale:.3},circusRed:{scale:1},circusIvory:{scale:1},linen:{scale:1},
+  const metreUV:Partial<Record<MaterialKey,BoxUV>>={pavement:{scale:1/2.4},rust:{scale:1/2.2},concreteWall:{scale:1/2.16},concrete:{scale:1/3},planks:{scale:1/1.5,grain:'floor'},rock:{scale:1/2.7},plaster:{scale:1/2},earth:{scale:1},wood:{scale:.38,grain:'timber-photo'},dark:{scale:.38,grain:'timber-photo'},red:{scale:.38,grain:'timber'},tile:{scale:.3},steel:{scale:.3},stone:{scale:.3},paper:{scale:.3},tatami:{scale:.3},circusRed:{scale:1},circusIvory:{scale:1},
     ...(hotel||parallel?{parallelPaint:{scale:.5},parallelCarpet:{scale:1/.6},parallelVelvet:{scale:1/.6},parallelTiles:{scale:1/1.9},parallelBlue:{scale:.5},parallelCeiling:{scale:.5},parallelWindow:{scale:.5},parallelGreen:{scale:.5}}:{}),
     ...(hotel?Object.fromEntries(Object.keys(HOTEL_MATERIALS).map(key=>[key,{scale:key==='hotelLinen'?3.5:key==='hotelOak'?.35:1}])):{})};
   const add=(g:THREE.BufferGeometry,key:MaterialKey)=>{

@@ -1,11 +1,11 @@
-import {memo,useMemo,useRef} from 'react';
+import {memo,useRef} from 'react';
 import {OCTANTS} from './districts.ts';
 import {Icon,type InkName} from './glyph.tsx';
 import {BLOT,BLOTS,slot,stepAngle,stepLevel,wrapAngle,type MotionFrame} from './hud-motion.ts';
 import {hudBit,stripX} from './hud-rules.ts';
 import {useHud,useMotion} from './use-hud.ts';
 /** The band shows a turn and a half with north in its middle, so that 90° to either side of any heading are always on it. */
-const NAMES=Array.from({length:13},(_,i)=>({name:OCTANTS[(i+2)%8],x:i/12*100,cardinal:i%2===0})),BAND=Math.PI*3,TAU=Math.PI*2;
+const NAMES=Array.from({length:13},(_,i)=>({octant:(i+2)%8,x:i/12*100,cardinal:i%2===0})),BAND=Math.PI*3;
 /** Percent of the element's own width: one writer serves every layout, and a turned phone needs no measuring. */
 const across=(x:number)=>`translate3d(${x.toFixed(2)}%,0,0)`;
 type MarkKey='torii'|'bundle'|'stairs'|'station'|'toll';
@@ -50,12 +50,12 @@ export const BearingStrip=memo(function BearingStrip(){
  const band=useRef<HTMLDivElement>(null),stick=useRef<HTMLElement>(null),ember=useRef<HTMLElement>(null);
  const incense=useHud(s=>s.view&hudBit('incense')?s.night.state:undefined),reading=useHud(s=>s.marks.reading);
  useMotion(band,slide);useMotion(stick,burn);useMotion(ember,ride);
- // The band repeats after a full turn, so one direction may stand on it twice.
- const flames=useMemo(()=>reading?.lean==null?[]:[-1,0,1].map(turn=>(reading.lean!*Math.PI/4+turn*TAU+BAND/2)/BAND*100).filter(x=>x>0&&x<100),[reading]);
+ // A lantern leans to one of the eight directions, so its flame stands beside that name; the band may show the name twice.
+ const leans=(octant:number)=>reading?.lean===octant?reading.colour:undefined;
  return <div className="strip" data-incense={incense} aria-hidden="true">
   <div className="strip-window"><div className="strip-band" ref={band}>
-   <svg>{NAMES.map(n=><text key={n.x} x={n.x+'%'} y="100%" dy="-.3em" data-cardinal={n.cardinal||undefined}>{n.name}</text>)}</svg>
-   {flames.map(x=><span key={x} className="strip-lean" data-c={reading!.colour} style={{left:x+'%'}}><Icon name="flame" thin/></span>)}
+   <svg>{NAMES.map(n=><text key={n.x} x={n.x+'%'} y="100%" dy="-.3em" data-cardinal={n.cardinal||undefined} data-c={leans(n.octant)}>{OCTANTS[n.octant]}</text>)}</svg>
+   {NAMES.map(n=>leans(n.octant)&&<span key={n.x} className="strip-lean" data-c={leans(n.octant)} data-cardinal={n.cardinal||undefined} style={{left:n.x+'%'}}><Icon name="flame" thin/></span>)}
   </div></div>
   <i className="strip-now"/><i className="strip-rule"/><i className="strip-incense" ref={stick}/><i className="strip-ember" ref={ember}/>
   <MirrorBlots/>{MARKS.map(m=><Mark key={m.key} mark={m}/>)}

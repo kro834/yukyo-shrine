@@ -6,7 +6,6 @@ import {buildMountainRoom} from '../mountain-scenery.ts';
 import {buildParallelRoom} from '../parallel-world.ts';
 import {buildCircusRoom} from '../circus-rooms.ts';
 import {propFootprint,type ScannedPlacement} from '../scanned-props.ts';
-import {buildChest,secondPiece} from './stores.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import type {Kit} from '../build-kit.ts';
 
@@ -40,18 +39,18 @@ export function buildAltar(kit:Kit,x:number,z:number,scale=1){
 
 /** Furniture of one room, kept off the circulation axis through its doors. */
 export function buildRoom(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
-  const {hotel,mountain,parallel,circus,gothic,obstacles,add,box,cylinder,jar,block,fixture,circusFixture,lantern}=kit;
+  const {hotel,mountain,parallel,circus,obstacles,add,box,cylinder,jar,block,fixture,circusFixture,lantern}=kit;
   const {scanned:scannedPlacements,beds:hotelBedSites}=out;
   if(hotel){buildHotelRoom(room,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5),block,hotelBedSites,altarRoom);return;}
   if(parallel){buildParallelRoom(room,add,block,altarRoom);return;}
   if(mountain){buildMountainRoom(room,add,block,altarRoom);return;}
   if(circus){buildCircusRoom(room,add,block,circusFixture,altarRoom);return;}
-  if(room.themeId){kit.roomProps=room.themeId.startsWith('orchestra-');buildHorrorArea(room,{box,cylinder,fixture,block,jar,second:(x,z,w,d,h)=>{const number=Number(room.id.slice(-2)),piece=secondPiece(number);piece?.(kit,{x,z,w,d,h,seed:kit.seed^number*7919});return !!piece;}},altarRoom);kit.roomProps=false;return;}
+  if(room.themeId){kit.roomProps=room.themeId.startsWith('orchestra-');buildHorrorArea(room,{box,cylinder,fixture,block,jar},altarRoom);kit.roomProps=false;return;}
   if(altarRoom)return;
   const cx=(room.x1+room.x2)*2,cz=(room.z1+room.z2)*2;
   lantern(cx,room.h-.7,cz,room.h>=3.7);box(cx,room.h-.2,cz,.03,.8,.03,'dark');
   if(room.id.startsWith('expansion-')){
-    const number=Number(room.id.slice(-2)),theme=(number-1)%9;
+    const theme=(Number(room.id.slice(-2))-1)%9;
     const accents:MaterialKey[]=['steel','gold','red','stone','wood','water','paper','dark','gold'];
     const m=accents[theme];
     box(cx,.012,cz,(room.x2-room.x1+1)*4-1,.024,(room.z2-room.z1+1)*4-1,theme===4?'tatami':theme===3?'stone':'planks');
@@ -59,25 +58,16 @@ export function buildRoom(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
       const x=cx+side*3,z=cz+side*3;
       if([1,4,6,8].includes(theme)){
         const kind=theme===4?'stool':theme===6?'vase':'chair',y=kind==='vase'?.82:.024;
-        const placement:ScannedPlacement={kind,x,y,z,yaw:side<0?Math.PI/4:-Math.PI*3/4},foot=propFootprint(placement);
-        const stand=side>0?secondPiece(number):null,size={x,z,w:foot.maxX-foot.minX,d:foot.maxZ-foot.minZ,h:foot.maxY!,seed:kit.seed^number*7919};
-        if(kind==='vase')block(x,z,.46,.46,.82);
-        obstacles.push(foot);
-        // Carved chairs belong to the concert hall; a storehouse keeps its things in chests and sealed jars.
-        if(kind==='vase'){if(stand)stand(kit,{...size,w:.46,d:.46});else{box(x,.42,z,gothic?.46:.55,.8,gothic?.46:.55,'wood');if(gothic)scannedPlacements.push(placement);else kit.jar(x,1.16,z);}}
-        else if(stand)stand(kit,size);
-        else if(gothic)scannedPlacements.push(placement);
-        else buildChest(kit,size);
-        continue;
+        if(kind==='vase'){box(x,.42,z,.46,.8,.46,'wood');block(x,z,.46,.46,.82);}
+        const placement:ScannedPlacement={kind,x,y,z,yaw:side<0?Math.PI/4:-Math.PI*3/4};
+        scannedPlacements.push(placement);obstacles.push(propFootprint(placement));continue;
       }
-      const maxY=theme===2?room.h:theme===0?3:theme===5?.8:2.3,stand=side>0&&theme!==2?secondPiece(number):null;
-      block(x,z,1.9,1.7,maxY);
-      if(stand){stand(kit,{x,z,w:1.9,d:1.7,h:maxY-(theme===0?.6:0),seed:kit.seed^number*7919});continue;}
       if(theme===0){box(x,1.55,z,1.7,2.8,.12,'steel');box(x,3,z,1.9,.13,.22,'gold');}
       else if(theme===2){cylinder(x,room.h/2,z,.28,room.h,'red');}
       else if(theme===5){box(x,.35,z,2,.7,1.5,'stone');box(x,.72,z,1.8,.03,1.3,'water');}
       else if(theme===7){for(const y of [.5,1.2,1.9]){box(x,y,z,1.7,.1,1,'wood');for(let j=0;j<6;j++)box(x-.65+j*.24,y+.18,z,.15,.28,.65,'paper');}}
       else {cylinder(x,.7,z,.55,1.4,m,.7);cylinder(x,1.5,z,.7,.18,'gold');}
+      block(x,z,1.9,1.7,theme===2?room.h:theme===0?3:theme===5?.8:2.3);
     }
     return;
   }

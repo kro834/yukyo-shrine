@@ -5,11 +5,13 @@ import {FLAME} from './crossing-lanterns.ts';
 /** The faint light of a bead at the foot of a closed door: a wash up the paper and a tongue across the corridor floor.
  * One additive draw, drawn on the visitor's side of the leaf only; nothing at all is submitted in the light. */
 export function createDoorGlow(scene:THREE.Scene,doors:readonly GlowDoor[],paper:boolean,o:{width?:number;/** Height of relief above the flat floor. */lift?:(x:number,z:number)=>number}={}):{update(data:Float32Array,count:number,seconds:number):void;dispose():void}{
+ // Added to paper that some lamp already lights, a pale tint would only look like more lamp: the glow is deeper than the flame.
+ const tint=(hex:string,gain:number)=>{const c=new THREE.Color(hex);return c.setRGB(c.r*(.35+.65*c.r)*gain,c.g*(.35+.65*c.g)*gain,c.b*(.35+.65*c.b)*gain);};
  const width=o.width??2.9,geometry=new THREE.InstancedBufferGeometry(),at=(count:number,size:number)=>new THREE.InstancedBufferAttribute(new Float32Array(count*size),size).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
  // y is the height on the leaf, z the way out over the floor; the two sheets share the sill.
  geometry.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,.5,1.9,0,-.5,1.9,0,-.5,0,0,.5,0,0,.5,0,1.6,-.5,0,1.6],3));geometry.setIndex([0,1,2,0,2,3,4,6,5,4,7,6]);
  const place=at(DARK.capacity,4),light=at(DARK.capacity,3);geometry.setAttribute('glowPlace',place);geometry.setAttribute('glowLight',light);
- const material=new THREE.ShaderMaterial({uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),glowTime:{value:0},glowPaper:{value:paper?1:0},glowWidth:{value:width},glowTints:{value:[new THREE.Color(FLAME.blue).multiplyScalar(1.15),new THREE.Color(FLAME.red),new THREE.Color(FLAME.gold)]}},
+ const material=new THREE.ShaderMaterial({uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),glowTime:{value:0},glowPaper:{value:paper?1:0},glowWidth:{value:width},glowTints:{value:[tint(FLAME.blue,1.9),tint(FLAME.red,1.65),tint(FLAME.gold,1.4)]}},
   transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
   vertexShader:`attribute vec4 glowPlace;attribute vec3 glowLight;uniform float glowTime,glowWidth;uniform vec3 glowTints[3];varying vec3 vAt;varying vec3 vGlow;varying float vSheet;
 #include <fog_pars_vertex>

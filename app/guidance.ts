@@ -36,13 +36,15 @@ const ESCAPES:readonly {key:string;when:(s:Signals,m:Memory)=>boolean;done:(s:Si
  {key:'run',when:()=>true,done:(s,m)=>s.ran-m.ranAt>=6,text:'[sprint] 角を曲がれ'},
 ];
 const LAST={hatred:'憎悪は、闇でも追ってくる',wrath:'憤怒は突進の後、足が止まる',ring:'輪の中では、影が遅くなる'} as const;
+/** In the dark the key would light the torch again, so only the second half is said. */
+const STILL='止まれ';
 /** Order within a tier is the order of urgency. */
 const HINTS:readonly Hint[]=[
  {id:'last',tier:3,times:3,seconds:4,when:s=>!!s.finale&&s.topRank<3,done:never,text:s=>LAST[s.rite?'ring':s.finale??'hatred']},
  {id:'chase',tier:3,times:4,seconds:4,when:s=>s.threat==='chase',done:never,text:()=>''},
  {id:'bell',tier:2,times:2,seconds:12,urgent:true,when:s=>s.bell==='warning',done:(s,m)=>s.bellDistance!==null&&s.bellDistance>=CLEAR&&m.shownFor>=2.5,text:s=>s.bellDistance===null?'鐘の余韻。離れろ':s.bellDistance>=CLEAR?'ここなら凌げる':'鐘の余韻。離れろ あと'+metresLeft(s.bellDistance)+'m'},
  // Standing in the dark at a door is how rooms are read; it teaches hiding only when something was looking.
- {id:'hide',tier:2,times:3,seconds:5,silent:true,urgent:true,when:(s,m)=>s.notice>=NOTICED&&s.torch||m.cue>0,done:(s,m)=>m.still>=1.2&&m.noticed>0,text:()=>'[light] 消して、止まれ'},
+ {id:'hide',tier:2,times:3,seconds:5,silent:true,urgent:true,when:(s,m)=>s.notice>=NOTICED&&s.torch||m.cue>0,done:(s,m)=>m.still>=1.2&&m.noticed>0,text:s=>s.torch?'[light] 消して、止まれ':STILL},
  {id:'lantern',tier:2,times:2,seconds:6,silent:true,when:s=>s.lantern,done:s=>s.used.lantern>0,text:()=>'[use] 火を移せ。炎の数だけ勾玉がある'},
  {id:'dark',tier:2,times:3,seconds:6,when:s=>s.lanternRead&&s.torch&&s.blueDoor,done:s=>s.eyes>=.9&&s.blueDoor,text:()=>'[light] 灯りを消せ。勾玉は襖に滲む'},
  {id:'tool',tier:2,times:2,seconds:5,silent:true,when:s=>(s.threat==='search'||s.threat==='gaze')&&s.bells>0,done:s=>s.used.item>0,text:()=>'[item] 鈴を投げて影をそらせ'},
@@ -58,7 +60,7 @@ const IDS=HINTS.map(h=>h.id),LIVED:Readonly<Record<LessonId,(s:Signals)=>boolean
 };
 const CAUSES:readonly CaptureCause[]=['light','steps','near','bell','door','fire','hatred','wrath'];
 /** Every sentence a hint can show, for the check of the copy. */
-export const HINT_TEXTS:readonly string[]=[...ESCAPES.map(e=>e.text),...Object.values(LAST),'鐘の余韻。離れろ あと24m','ここなら凌げる',...HINTS.filter(h=>h.id!=='chase'&&h.id!=='last'&&h.id!=='bell').map(h=>h.text({} as Signals))];
+export const HINT_TEXTS:readonly string[]=[...ESCAPES.map(e=>e.text),...Object.values(LAST),'鐘の余韻。離れろ あと24m','ここなら凌げる',STILL,...HINTS.filter(h=>h.id!=='chase'&&h.id!=='last'&&h.id!=='bell').map(h=>h.text({torch:true} as Signals))];
 /** `[light] 消して、止まれ` → the mark of the button in hand, then the words. */
 export function handParts(text:string):HandPart[]{
  return text.split(/\s*\[(\w+)\]\s*/).flatMap((p,i):HandPart[]=>!p?[]:i%2?[{glyph:p as Extract<HandPart,{glyph:unknown}>['glyph']}]:[{text:p}]);

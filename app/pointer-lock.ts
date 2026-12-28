@@ -12,6 +12,8 @@ export class LockFlow{
   if(this.current==='held')return 0;
   // One quiet try per resume: a page that was refused because it lost focus gets its lock back later.
   if(this.current==='dragging')this.refused=LOCK.refusals-1;
+  // A refusal from before the menu says nothing about this press.
+  else if(this.current==='free')this.refused=0;
   this.current='wanted';return Math.max(0,Math.ceil(this.lostAt+LOCK.cooldown-now))||0;
  }
  /** A lock can arrive after the menu took the wish back: the state then stays `free` and the page must let go of it. */

@@ -24,7 +24,7 @@ const PHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
 const insetsOf=(w,h)=>w===390&&h===844?{top:47,bottom:34}:w===844&&h===390?{left:47,right:47,bottom:21}:w>=800&&h>=800?{top:24,bottom:20}:null;
 
 /** options: width, height, touch, base, storage (localStorage entries), seed (of Math.random), scale (share of the canvas
- * that is drawn), gallery of init scripts. Returns the page with a log of everything that went wrong in it. */
+ * that is drawn), clock (whether the probe takes the clock over). Returns the page with a log of everything that went wrong in it. */
 export async function openBrowser({width=1280,height=720,touch=false,base='http://localhost:5176',storage={},seed=17,scale=.12,clock=true}={}){
  const browser=await playwright().chromium.launch({args:ARGS});
  try{
@@ -254,7 +254,8 @@ export function probe({seed,scale,clock,storage}){
     if(!o.live||!touch||scroller)continue;
     // A target may be larger than it looks: what counts is what a finger 21.5 px off the middle still hits.
     const hits=(dx,dy)=>{const h=document.elementFromPoint(cx+dx,cy+dy),l=e.closest('label');return !!h&&(h===e||e.contains(h)||!!l&&l.contains(h));};
-    const wide=r.width>=43.5||hits(-21.5,0)&&hits(21.5,0),tall=r.height>=43.5||hits(0,-21.5)&&hits(0,21.5);if(!wide||!tall)say('small target',e,text,Math.round(r.width)+' x '+Math.round(r.height)+' px');
+    // Here the layers have to let the finger through as they really do.
+    style.disabled=true;const wide=r.width>=43.5||hits(-21.5,0)&&hits(21.5,0),tall=r.height>=43.5||hits(0,-21.5)&&hits(0,21.5);style.disabled=false;if(!wide||!tall)say('small target',e,text,Math.round(r.width)+' x '+Math.round(r.height)+' px');
    }
    const things=[...words.map(o=>({...o,word:true})),...presses.filter(o=>o.live).map(o=>({...o,word:false}))];
    for(let i=0;i<things.length;i++)for(let j=i+1;j<things.length;j++){

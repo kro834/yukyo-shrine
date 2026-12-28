@@ -16,17 +16,18 @@ export function bipedBones(s:Sculpt,b:Stature){
  }
 }
 export function bipedLimbs(r:Rig){for(const k of ['L','R']){r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,[0,0,-1]);}}
-export type Carriage={/** Pelvis drop in metres. */low?:number;/** Rise and fall per step. */bob?:number;/** Sideways weight shift. */sway?:number;/** Pelvis turn with each stride, radians. */twist?:number;/** Forward tilt of the whole trunk from the hips. */lean?:number};
+export type Carriage={/** Pelvis drop in metres. */low?:number;/** Rise and fall per step. */bob?:number;/** Sideways weight shift. */sway?:number;/** Pelvis turn with each stride, radians. */twist?:number;/** Forward tilt of the whole trunk from the hips. */lean?:number;/** Which leg takes which footfall, as in `plantFeet`; the pelvis does not answer to an empty one. */order?:readonly string[]};
 /** Moves the pelvis over the feet. Call before posing the spine; follow with `rig.solve()` and `plantFeet`. */
 export function carry(f:Frame,c:Carriage){
  const h=f.rig.bone('hips'),w=f.stride,rest=f.rig.joint('hips').y;let y=rest-(c.low??0)+(c.bob??0)*w.wave(2,.12);
  // The pelvis never rises beyond what the loaded legs can span.
- const span=f.rig.span('legL')*.995,ankle=f.rig.joint('footL').y,drop=rest-f.rig.joint('thighL').y;for(const foot of w.feet){if(!foot.bear)continue;const flat=Math.hypot(foot.z,foot.x*.4),most=drop+ankle+foot.y+Math.max(0,foot.pitch)*.11+Math.sqrt(Math.max(.05,span*span-flat*flat));if(most<y)y+=(most-y)*foot.bear;}
+ const span=f.rig.span('legL')*.995,ankle=f.rig.joint('footL').y,drop=rest-f.rig.joint('thighL').y;w.feet.forEach((foot,i)=>{if(!foot.bear||c.order?.[i]==='')return;const flat=Math.hypot(foot.z,foot.x*.4),most=drop+ankle+foot.y+Math.max(0,foot.pitch)*.11+Math.sqrt(Math.max(.05,span*span-flat*flat));if(most<y)y+=(most-y)*foot.bear;});
  h.position.y=y;h.position.x=(c.sway??0)*w.wave(1,.02);h.rotation.set((c.lean??0),(c.twist??0)*w.wave(1,.25),-(c.sway??0)*1.4*w.wave(1,.02));
 }
 const target=new THREE.Vector3(),pole=new THREE.Vector3(),hold=new THREE.Quaternion(),euler=new THREE.Euler();
-/** Puts both feet on their footfalls. `order` maps footfalls to legs; `toe` is the distance from ankle to ball. */
-export function plantFeet(f:Frame,o:{toe?:number;knees?:number;turnout?:number;order?:readonly string[]}={}){
- const toe=o.toe??.12,ankle=f.rig.joint('footL').y;f.stride.feet.forEach((foot,i)=>{const k=(o.order??['R','L'])[i],side=k==='L'?1:-1,p=foot.pitch,back=p>0?toe:-.045;
-  target.set(foot.x,foot.y+ankle*Math.cos(p)+back*Math.sin(p),foot.z+back-back*Math.cos(p)+ankle*Math.sin(p));pole.set(side*(o.knees??.12),0,1);hold.setFromEuler(euler.set(p,side*(o.turnout??.10),0));f.rig.reach('leg'+k,target,pole,hold);});
+/** Puts both feet on their footfalls. `order` maps footfalls to legs, and an empty name is a footfall that is no foot, such
+ * as a staff; `toe` is the distance from ankle to ball; `pole` is where the knees point, given for the left leg. */
+export function plantFeet(f:Frame,o:{toe?:number;knees?:number;turnout?:number;order?:readonly string[];pole?:Vec}={}){
+ const toe=o.toe??.12,ankle=f.rig.joint('footL').y;f.stride.feet.forEach((foot,i)=>{const k=(o.order??['R','L'])[i];if(!k)return;const side=k==='L'?1:-1,p=foot.pitch,back=p>0?toe:-.045;
+  target.set(foot.x,foot.y+ankle*Math.cos(p)+back*Math.sin(p),foot.z+back-back*Math.cos(p)+ankle*Math.sin(p));if(o.pole)pole.set(side*o.pole[0],o.pole[1],o.pole[2]);else pole.set(side*(o.knees??.12),0,1);hold.setFromEuler(euler.set(p,side*(o.turnout??.10),0));f.rig.reach('leg'+k,target,pole,hold);});
 }

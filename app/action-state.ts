@@ -90,7 +90,8 @@ export class ActionState{
   const live=this.down.get(source);
   if(down){
    if(live!==undefined)return;
-   this.down.set(source,true);if(source!==PS)this.tapped=true;if(action)this.hits.add(action);return;
+   // The PS button opens the system's own menu: it is no sign that somebody wants to play.
+   this.down.set(source,source!==PS);if(source!==PS)this.tapped=true;if(action)this.hits.add(action);return;
   }
   if(live===undefined)return;
   this.down.delete(source);if(live&&action&&!this.held(action))this.lifts.add(action);

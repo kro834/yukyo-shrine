@@ -97,7 +97,8 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
   router.configure({settle:PRESS.settle*text,runMode});sync();
  },[layout,mirror,scale,runMode,onTouchStart,carried,text,router,sync]);
  // The screen and its cut-outs. env() has no event of its own; padded into an element it becomes a size that can be observed.
- useLayoutEffect(()=>{
+ // Not a layout effect: the root is our parent, and its ref is filled only after ours have run.
+ useEffect(()=>{
   const el=root.current,edge=probe.current;if(!el||!edge)return;
   const measure=()=>{
    const c=getComputedStyle(edge),v=(s:string)=>parseFloat(s)||0,next:Box={w:el.clientWidth,h:el.clientHeight,safe:{top:v(c.paddingTop),right:v(c.paddingRight),bottom:v(c.paddingBottom),left:v(c.paddingLeft)}};

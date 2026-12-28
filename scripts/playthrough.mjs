@@ -156,7 +156,8 @@ async function play(view,{tour}){
    await qa('padSet',{axes:[0,0,0,0]});}
   await idle(3);
  };
- const click=async(list,what)=>{const hit=await find(list);if(!hit)throw new Stop('cannot find '+what);await device.press(hit);await idle(4);return hit;};
+ const click=async(list,what)=>{// A control may wait for something, as 探索に戻る does for the mouse.
+  let hit=await find(list);for(let i=0;!hit&&i<12;i++){await idle(8);await sleep(100);hit=await find(list);}if(!hit)throw new Stop('cannot find '+what);await device.press(hit);await idle(4);return hit;};
 
  // Walking ---------------------------------------------------------------------------------------------------------------
  let paces=0,deaths=0,replans=0;const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);

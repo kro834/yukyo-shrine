@@ -49,6 +49,7 @@ test('the bell counts the metres down in steps and says when it is enough',()=>{
 test('hiding is learned from standing still in the dark while something looked, not from reading rooms',()=>{
  const g=fresh();run(g,quiet({torch:false,moving:false}),10);assert.ok(!g.store.learned.includes('hide'));
  assert.deepEqual(run(g,quiet({notice:.3}),2).said,['[light] 消して、止まれ']);run(g,quiet({torch:false,moving:false,notice:.1}),2);assert.ok(g.store.learned.includes('hide'));
+ assert.deepEqual(run(fresh(),quiet({noticeCue:true,torch:false}),1).said,['止まれ'],'the key would light it again');
  const eyes=fresh();run(eyes,quiet({torch:false,eyes:.95,blueDoor:true}),2);assert.ok(eyes.store.learned.includes('dark')===false,'only what was asked for counts there');
  assert.deepEqual(run(eyes,quiet({lanternRead:true,blueDoor:true}),5).said,['[light] 灯りを消せ。勾玉は襖に滲む']);run(eyes,quiet({lanternRead:true,torch:false,eyes:.95,blueDoor:true}),2);assert.ok(eyes.store.learned.includes('dark'));
 });
@@ -84,7 +85,7 @@ test('a first night, an old hand, and the first two times of each mistake',()=>{
  const g=fresh();assert.deepEqual([g.captured('light'),g.captured('light'),g.captured('light'),g.captured('bell')],[true,true,false,true]);assert.equal(g.store.causes.light,3);
 });
 test('hints are short, name buttons by what they do, and use the words of the house',()=>{
- assert.equal(HINT_TEXTS.length,19);
+ assert.equal(HINT_TEXTS.length,20);
  for(const text of HINT_TEXTS){const words=handParts(text).map(p=>'text' in p?p.text:'').join('');assert.ok([...words].length<=20,words);assert.doesNotMatch(words,BANNED);}
  assert.deepEqual(handParts('振り向いて [burst] 閃光を浴びせろ'),[{text:'振り向いて'},{glyph:'burst'},{text:'閃光を浴びせろ'}]);assert.deepEqual(handParts('[move] 歩く'),[{glyph:'move'},{text:'歩く'}]);
 });

@@ -40,21 +40,9 @@
  .glyph[data-shape=round],.glyph[data-shape=place]{background:var(--plate);border-radius:50%}
  .glyph svg{display:block;width:1.75em;height:1.75em;fill:currentColor}.glyph circle{fill:none;stroke:currentColor;stroke-width:1.3}.glyph circle[data-on]{fill:currentColor;stroke:none}
  .glyph-word{font-weight:600;color:var(--gilt-hi);white-space:nowrap}
- /* A power is a character, a thing is its picture. Gold line: it can be used. */
- .seal{--d:calc(48*var(--u));position:relative;display:grid;place-items:center;width:var(--d);height:var(--d);color:var(--washi);flex:none}.seal>span:not([class]){display:contents}
- .plate{position:absolute;inset:0;background:var(--plate);border:max(1.2px,calc(1.2*var(--u))) solid var(--gilt);border-radius:calc(2*var(--u));box-shadow:0 0 0 1.5px var(--under)}
- .seal-well{position:absolute;inset:2px;overflow:hidden;border-radius:1px}.seal-fill{position:absolute;inset:0;background:var(--gilt-veil);transform-origin:50% 100%;transform:scaleY(0)}
- .seal-glyph{position:relative;font:600 calc(var(--d)*.56)/1 var(--serif)}.relic.seal-glyph{font-size:calc(var(--d)*.86)}
- .seal-left{position:absolute;inset:0;display:grid;place-items:center;padding-top:.12em;font:600 calc(var(--d)*.46)/1 var(--sans);font-variant-numeric:tabular-nums}
- .seal-count{position:absolute;right:calc(-3*var(--u));bottom:calc(-3*var(--u));min-width:1.5em;height:1.5em;display:grid;place-items:center;font:600 var(--fs-small,12px)/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--washi);background:var(--konshi-0);border-radius:.75em}
- .seal-strike{position:absolute;inset:0;background:linear-gradient(to top right,transparent 47%,var(--shu) 47.5% 53%,transparent 53.5%)}
- .seal[data-state=cooling] .plate,.seal[data-state=struck] .plate,.seal[data-state=empty] .plate{border-color:var(--gilt-2)}
- .seal[data-state=cooling] b.seal-glyph,.seal[data-state=active] b.seal-glyph{position:absolute;left:7%;top:6%;font-size:max(12px,calc(var(--d)*.27));color:var(--washi-2)}
- .seal[data-state=cooling] .relic,.seal[data-state=active] .relic{opacity:.25}.seal[data-state=empty] .seal-glyph,.seal[data-state=struck] .seal-glyph{opacity:.4}
- .seal[data-state=active]{color:var(--frost)}.seal[data-state=active] .plate{border-color:var(--frost)}.seal[data-state=active] .seal-fill{background:var(--frost-veil)}
 }
 @layer hud{
- .hud{position:absolute;inset:0;pointer-events:none;contain:strict;font-size:var(--fs-label);line-height:1.6;color:var(--washi)}
+ .hud{position:absolute;inset:0;z-index:3;pointer-events:none;contain:strict;font-size:var(--fs-label);line-height:1.6;color:var(--washi)}
  .hud>*{position:absolute}.hud .v{writing-mode:vertical-rl;text-orientation:mixed}
  .goal,.place,.tray,.dock,.stamina{transition:opacity var(--t-in) var(--ease)}
  .hud [data-off],.hud [data-level=off]{opacity:0;visibility:hidden;transition:opacity var(--t-out) linear,visibility 0s var(--t-out)}.hud [data-level=dim]{opacity:.6}
@@ -67,8 +55,8 @@
  .strip-band::before{background:repeating-linear-gradient(90deg,var(--under) 0 calc(3*var(--hair)),transparent 0 calc(100%/36));transform:translateX(calc(-1*var(--hair)))}.strip-band::after{background:repeating-linear-gradient(90deg,var(--gilt) 0 var(--hair),transparent 0 calc(100%/36))}
  .strip-band>svg{position:absolute;inset:0 0 auto;width:100%;height:calc(100% - 5*var(--u));overflow:visible}
  .strip-band text{font:600 var(--fs-small) var(--serif);text-anchor:middle;fill:var(--gilt);stroke:var(--under);stroke-width:3px;paint-order:stroke;stroke-linejoin:round}.strip-band text[data-cardinal]{font-size:max(15px,calc(17*var(--u)*var(--ts-big)));fill:var(--gilt-hi)}
- .strip-lean{position:absolute;bottom:calc(3*var(--u));margin-left:-.5em;font-size:calc(17*var(--u))}.strip-lean .icon{overflow:visible}.strip-lean .icon [data-fill]{stroke:var(--under);stroke-width:3;paint-order:stroke}
- .strip-lean[data-c=blue]{color:var(--bead-blue)}.strip-lean[data-c=red]{color:var(--bead-red)}.strip-lean[data-c=gold]{color:var(--bead-gold)}
+ .strip-lean{position:absolute;bottom:calc(6*var(--u));margin-left:calc(-.95em - 1.05*var(--fs-small));font-size:calc(17*var(--u))}.strip-lean[data-cardinal]{margin-left:calc(-1.5em - .3*var(--fs-small))}.strip-lean .icon{overflow:visible}.strip-lean .icon [data-fill]{stroke:var(--under);stroke-width:3;paint-order:stroke}
+ .strip-band [data-c=blue]{color:var(--bead-blue)}.strip-band [data-c=red]{color:var(--bead-red)}.strip-band [data-c=gold]{color:var(--bead-gold)}.strip-band text[data-c]{fill:currentColor}
  .strip-rule{position:absolute;left:0;right:0;top:calc(26*var(--u));height:var(--rule);background:linear-gradient(90deg,transparent,var(--gilt) 10% 90%,transparent)}
  .strip-rule::before{content:'';position:absolute;inset:-2px 6%;background:var(--under);z-index:-1}.strip-rule::after{content:'';position:absolute;left:8%;right:8%;top:calc(4*var(--u));height:var(--hair);background:var(--gilt-line)}
  /* 線香 instead of the gold rule: it burns from the right, the ember rides on its tip */
@@ -125,12 +113,24 @@
  /* 力と道具 */
  .dock{right:calc(var(--safe-r) + 24*var(--u));bottom:calc(var(--safe-b) + 24*var(--u));display:flex;gap:calc(9*var(--u));padding-bottom:calc(27*var(--u))}
  .dock .glyph{position:absolute;top:calc(100% + 5*var(--u));height:1.6em;min-width:1.6em;font-size:var(--fs-small)}.dock .glyph svg{width:1.6em;height:1.6em}.dock .glyph[data-shape=wide]{padding:0 .35em}
- .seal-word{position:absolute;bottom:calc(100% + 4*var(--u));font:600 max(12px,calc(13*var(--u)*var(--ts-big)))/1.3 var(--serif);letter-spacing:.06em;white-space:nowrap;-webkit-text-stroke:3px var(--under);paint-order:stroke}
+ /* A power is a character, a thing is its picture. Gold line: it can be used. */
+ .dock .seal{--d:calc(48*var(--u));border:0;background:none;font:inherit;position:relative;display:grid;place-items:center;width:var(--d);height:var(--d);color:var(--washi);flex:none}
+ .dock .plate{position:absolute;inset:0;background:var(--plate);border:max(1.2px,calc(1.2*var(--u))) solid var(--gilt);border-radius:calc(2*var(--u));box-shadow:0 0 0 1.5px var(--under)}
+ .dock .seal-well{position:absolute;inset:2px;overflow:hidden;border-radius:1px}.dock .seal-fill{position:absolute;inset:0;background:var(--gilt-veil);transform-origin:50% 100%;transform:scaleY(0)}
+ .dock .seal-glyph{position:relative;font:600 calc(var(--d)*.56)/1 var(--serif)}.dock .relic.seal-glyph{font-size:calc(var(--d)*.86)}
+ .dock .seal-left{position:absolute;inset:0;display:grid;place-items:center;padding-top:.12em;font:600 calc(var(--d)*.46)/1 var(--sans);font-variant-numeric:tabular-nums}
+ .dock .seal-count{position:absolute;right:calc(-3*var(--u));bottom:calc(-3*var(--u));min-width:1.5em;height:1.5em;display:grid;place-items:center;font:600 var(--fs-small,12px)/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--washi);background:var(--konshi-0);border-radius:.75em}
+ .dock .seal-strike{position:absolute;inset:0;background:linear-gradient(to top right,transparent 47%,var(--shu) 47.5% 53%,transparent 53.5%)}
+ .dock .seal[data-state=cooling] .plate,.dock .seal[data-state=struck] .plate,.dock .seal[data-state=empty] .plate{border-color:var(--gilt-2)}
+ .dock .seal[data-state=cooling] b.seal-glyph,.dock .seal[data-state=active] b.seal-glyph{position:absolute;left:7%;top:6%;font-size:max(12px,calc(var(--d)*.27));color:var(--washi-2)}
+ .dock .seal[data-state=cooling] .relic,.dock .seal[data-state=active] .relic{opacity:.25}.dock .seal[data-state=empty] .seal-glyph,.dock .seal[data-state=struck] .seal-glyph{opacity:.4}
+ .dock .seal[data-state=active]{color:var(--frost)}.dock .seal[data-state=active] .plate{border-color:var(--frost)}.dock .seal[data-state=active] .seal-fill{background:var(--frost-veil)}
+ .dock .seal-word{position:absolute;bottom:calc(100% + 4*var(--u));font:600 max(12px,calc(13*var(--u)*var(--ts-big)))/1.3 var(--serif);letter-spacing:.06em;white-space:nowrap;-webkit-text-stroke:3px var(--under);paint-order:stroke}
 
  /* 囚 */
  .caught{inset:0;display:grid;justify-items:center;align-content:center;gap:calc(6*var(--u));background:var(--night);text-align:center;font-family:var(--serif)}
  .captive{width:calc(250*var(--u));aspect-ratio:1;margin-bottom:calc(10*var(--u));fill:var(--shu);overflow:visible}.captive path{animation:press 90ms var(--ease-in) both;transform-origin:50% 50%}.captive [data-wall]{animation-delay:calc(180ms + 70ms*var(--n))}
- .hud:has(.caught)>:not(.caught){opacity:0;visibility:hidden}
+ .hud:has(.caught){z-index:6}.hud:has(.caught)>:not(.caught){opacity:0;visibility:hidden}
  .caught h2{font-size:var(--fs-head);font-weight:600;letter-spacing:.34em;text-indent:.34em}.caught p{font-size:var(--fs-body);font-weight:600;letter-spacing:.1em}.caught [data-lesson]{margin-top:calc(10*var(--u));color:var(--ember)}
  /* 手記: a slip of the paper it was written on, darkened for eyes that have been in the night */
  .note-card{--slip:#1d2f2e;top:calc(var(--safe-t) + 190*var(--u));right:calc(var(--safe-r) + 24*var(--u));height:calc(330*var(--u));display:flex;flex-direction:column;gap:calc(3*var(--u));writing-mode:vertical-rl;font-family:var(--serif);color:var(--on-paper);background:linear-gradient(#060a1330,#060a1330),var(--tex-fibre) 0 0/256px,var(--paper);box-shadow:0 0 0 1px var(--under);animation:bleed var(--t-in) var(--ease) both;padding:calc(32*var(--u)) calc(10*var(--u)) calc(52*var(--u))}

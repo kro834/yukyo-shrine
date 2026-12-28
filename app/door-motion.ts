@@ -107,7 +107,8 @@ export class DoorHands{
   if(old&&moved>0&&moved<b.stride)for(const leaf of i.leaves){
    const d=leaf.spec;if(!leaf.open||d.opening||!sameFloor(d,i.floor))continue;
    const was=normalTo(d,old),now=normalTo(d,p);if(was===0||Math.sign(now)===Math.sign(was)||Math.abs(alongOf(d,p))>=b.side)continue;
-   this.passed={leaf,age:0,shut:this.armed?.leaf===leaf};this.armed=null;
+   // A press just before the plane was already kept for the far side; the crossing must not wipe it.
+   this.passed={leaf,age:0,shut:this.armed?.leaf===leaf||this.passed?.leaf===leaf&&this.passed.shut};this.armed=null;
   }
   if(this.passed&&i.held&&this.passed.age<=b.grace+1e-9)this.passed.shut=true;
   if(old){old.x=p.x;old.z=p.z;}else this.last={x:p.x,z:p.z};

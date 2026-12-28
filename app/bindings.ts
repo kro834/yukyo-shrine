@@ -40,7 +40,8 @@ function sanitizeFamily(raw:unknown,f:Family):Bindings[Family]{
  for(const a of mine)if(Array.isArray(v[a]))out[a]=claim(v[a]);
  // Actions the stored table has never heard of get their defaults, unless the player already uses those for something else.
  for(const a of mine)if(!out[a])out[a]=claim(DEFAULT_BINDINGS[f][a]??[]);
- for(const a of REQUIRED[f])if(!out[a]?.length){
+ // Taking a default back can leave another indispensable action empty, so go round until none is; each one can only lose what is not its own.
+ for(let a:ActionId|undefined;a=[...REQUIRED[f]].find(x=>!out[x]?.length);){
   const t=DEFAULT_BINDINGS[f][a]![0],owner=mine.find(o=>out[o]?.includes(t));
   if(owner)out[owner]=out[owner]!.filter(x=>x!==t);
   out[a]=[t];

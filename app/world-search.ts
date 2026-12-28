@@ -1,0 +1,166 @@
+import {STAIRS} from './annex.ts';
+import {fireHear} from './attention.ts';
+import {raiseMap,storeyOf} from './carried-map.ts';
+import type {CircusPlan} from './circus-types.ts';
+import {CrossingLanterns,lanternBlocker,lanternCue,lanternLight,lanternSites,type LanternEvent,type Reading,type Site} from './crossing-lanterns.ts';
+import {DARK,DoorReader,NightEyes,UPPER_ROOMS,doorGlow,glowDoors,roomBeads} from './dark-sight.ts';
+import {districtAt,districts,searchLine,type District,type DistrictOf} from './districts.ts';
+import {isFinale} from './enemy-traits.ts';
+import {LAMP_LIT,exposure} from './exposure.ts';
+import {lightBlocked} from './flash-visibility.ts';
+import type {House} from './house/raise.ts';
+import {LAMP_FATE,LampFate,fateOrder,type FateLamp} from './lamp-fate.ts';
+import type {Bead} from './magatama.ts';
+import type {Obstacle,Position} from './movement.ts';
+import {noteClue,type NoteClue} from './note-clues.ts';
+import type {Placement} from './placement.ts';
+import type {PlayMode} from './play-mode.ts';
+import type {OmenId} from './run-omens.ts';
+import type {createSectorLayout} from './sector-layout.ts';
+import {seededRandom} from './seeded-random.ts';
+import type {ShrineGoal} from './shrine-goal.ts';
+import type {Doors} from './shrine-gameplay.ts';
+import {SPAWN} from './shrine-layout.ts';
+import {segmentHits} from './spatial.ts';
+import {STAGES,type StageId} from './stage-profile.ts';
+import {HIGH_STAIRS,floorBand} from './vertical-layout.ts';
+import {homeLean,homeTree} from './way-home.ts';
+import type {CueQueue} from './world-cues.ts';
+import type {Search,SearchStep,Signals} from './world-contract.ts';
+
+export type SearchSite=Pick<Placement,'enemies'|'enemyWalls'|'beads'|'notes'|'mirrorPickups'|'itemPickups'>&{
+  stage:StageId;seed:number;layout:ReturnType<typeof createSectorLayout>;doors:Doors;goal:ShrineGoal;circusPlan?:CircusPlan;
+  lamps:House['lamps'];
+  /** Everything on the ground one bumps into. The bodies of the lanterns are added here and to `enemyWalls`. */
+  obstacles:Obstacle[];
+  placeName:(p:Position,elevation:number)=>string;signals:Signals;cues:CueQueue};
+type Layout=SearchSite['layout'];
+/** No lamp this close to the start, the altar, a flight of stairs or a crossing ever goes out. */
+const KEEP=10;
+/** A new moon takes this share of the lamps on top of what the stage takes. */
+const NEW_MOON=.08;
+const EYES=1.5,LIVE=1e-6;
+const around=(p:Position,half:number):Obstacle=>({minX:p.x-half,maxX:p.x+half,minZ:p.z-half,maxZ:p.z+half});
+/** Rails and machines sweep over ground that looks free while the place is being built. */
+const swept=(plan?:CircusPlan):Obstacle[]=>plan?[...plan.track.map(p=>around(p,.75)),...plan.devices.flatMap(d=>[around(d.position,1.7),around(d.control,.6)]),...plan.stations.map(s=>around(s.exit,.6))]:[];
+/** One lantern for every district that has a crossing with a free corner. */
+function placeLanterns(list:readonly District[],{layout,enemies,obstacles,enemyWalls,circusPlan}:SearchSite){
+  const inRoom=(x:number,z:number)=>layout.rooms.some(r=>x>=r.x1*4-2&&x<=r.x2*4+2&&z>=r.z1*4-2&&z<=r.z2*4+2);
+  const sites=lanternSites(list,layout.sectors,enemies.nodes,enemies.graph,inRoom,[...obstacles,...swept(circusPlan)]);
+  for(const s of sites){const body=lanternBlocker(s);obstacles.push(body);enemyWalls.push(body);}
+  return sites;
+}
+/** Every lamp of the house as fate sees it; its number is its place in the list. */
+function mortals(lamps:House['lamps'],goal:ShrineGoal,sites:readonly Site[]):FateLamp[]{
+  const spots=[SPAWN,goal.altar,...sites.map(s=>s.position)],flights=[...STAIRS,...HIGH_STAIRS];
+  const keep=(p:Position)=>spots.some(s=>Math.hypot(p.x-s.x,p.z-s.z)<KEEP)||flights.some(s=>Math.hypot(Math.max(s.minX-p.x,0,p.x-s.maxX),Math.max(s.minZ-p.z,0,p.z-s.maxZ))<KEEP);
+  return lamps.map((l,id)=>({id,x:l.position.x,z:l.position.z,floor:l.floor,keep:keep(l.position)}));
+}
+const holds=(r:Layout['rooms'][number],p:Position)=>p.x>=r.x1*4-2&&p.x<=r.x2*4+2&&p.z>=r.z1*4-2&&p.z<=r.z2*4+2;
+
+/** Looking for things in the dark. Decides what the visitor finds out and which flames burn; who hunts and who is caught
+ * is decided elsewhere. Draws nothing from the streams that place beads, tools and masks. */
+export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>{
+  const {stage,seed,layout,doors,goal,enemies,beads,notes,lamps,signals,cues}=site;
+  const plots=districts(layout.sectors),districtOf:DistrictOf=(p,colour)=>districtAt(plots,p,colour);
+  const sites=placeLanterns(plots,site),lanterns=new CrossingLanterns(sites,districtOf);
+  /** A district without a free crossing has no lantern. */
+  const siteAt=plots.map(d=>sites.findIndex(s=>s.index===d.index));
+  yield 'lanterns';
+  const map=yield* raiseMap({...site,districts:plots,sites});
+  const mortal=mortals(lamps,goal,sites),order=fateOrder(mortal,enemies.nodes,enemies.graph,seededRandom(seed^0x1a4b7));
+  yield 'fate';
+  const wayHome=homeTree(enemies.graph,Math.round(goal.altar.x/4)+','+Math.round(goal.altar.z/4));
+  const rooms=[...layout.rooms,...UPPER_ROOMS],openings=glowDoors(doors.states.map(d=>d.spec),rooms),ajar=(door:number)=>doors.states[door].progress;
+  const eyes=new NightEyes(),reader=new DoorReader(),glow={doors:openings,data:new Float32Array(DARK.capacity*3),count:0};
+  let gallery=false,fate=nightOf([]),breath=1,beadKey=NaN,lit=roomBeads(beads,rooms);
+  // What the lantern in reach is called, and whether it burned before; `offered` is the one a press would light.
+  const prompt={id:'',again:false,progress:0};let offered:Site|null=null,struck=false;
+  const named=new Set<number>(),clues=new Map<string,NoteClue>(),calls:Site[]=[],masks:{position:Position;floor:number;awake:boolean}[]=[];
+  const here={x:0,z:0},eye={x:0,y:0,z:0},spot={kana:'',colour:'blue' as District['colour'],floor:0 as 0|1|2};
+
+  // Where the visitor stands in the current step. The tests of what is in sight read these, so that none is made anew.
+  let walls:Obstacle[]=site.obstacles,band=0;
+  const stand=(p:Position,elevation:number,around:Obstacle[])=>{here.x=eye.x=p.x;here.z=eye.z=p.z;eye.y=elevation+EYES;band=floorBand(elevation);walls=around;};
+  const clear=(a:Position,b:Position)=>!segmentHits(walls,a.x,a.z,b.x,b.z);
+  const shines=(l:FateLamp)=>!lightBlocked(eye,lamps[l.id].position,walls);
+  /** How far a lamp is made out through the haze of this stage, and whether its storeys look down on each other. */
+  const reach=Math.min(80,1/STAGES[stage].density),terraced=stage==='mountain'||stage==='parallel';
+  const inSight=(l:FateLamp)=>Math.hypot(l.x-here.x,l.z-here.z)<reach&&(floorBand(l.floor)===band?shines(l):terraced);
+  const burning=(district:number)=>{const s=lanterns.states[siteAt[district]];return s==='lit'||s==='homeward';};
+
+  function nightOf(omens:readonly OmenId[]){const more=omens.includes('newmoon')?NEW_MOON:0,{dead,cap}=LAMP_FATE[stage],night=new LampFate(gallery?{lamps:mortal,order:[],dead:0,cap:0}:{lamps:mortal,order,dead:dead+more,cap:cap+more});night.start();return night;}
+  const shine=(i:number,seconds:number)=>signals.lantern?.(i,lanternLight(lanterns.states[i],lanterns.readings[i]),seconds);
+  const shineAll=()=>{for(let i=0;i<sites.length;i++)shine(i,0);};
+  /** Which rooms hold a bead changes when one is taken, falls or goes home. */
+  const countRooms=()=>{let key=0;for(const b of beads)key=Math.imul(key,5)+(b.collected||b.offered?1:0)+(b.dropped?2:0)|0;if(key!==beadKey){beadKey=key;lit=roomBeads(beads,rooms);}};
+  const watch=()=>{
+    masks.length=enemies.actors.length;
+    for(let i=0;i<masks.length;i++){const e=enemies.actors[i],m=masks[i]??={position:e.position,floor:0,awake:false};m.position=e.position;m.floor=e.floor;m.awake=!e.dormant&&!isFinale(e.kind)&&e.brain.mode!=='stunned';}
+    return masks;
+  };
+  const answer=(e:LanternEvent,yaw:number)=>{
+    const i=sites.indexOf(e.site);shine(i,e.kind==='snuffed'?.8:.5);
+    if(e.kind==='lit'){
+      const cue=lanternCue(e),lean=e.reading.lean;
+      // For the ear: the same direction as seen from the view, right positive.
+      if(lean!==null){const a=lean*Math.PI/4+yaw;cue.angle=Math.atan2(Math.sin(a),Math.cos(a));}
+      cues.push(cue);map.lit(e.site,e.reading);calls.push(e.site);
+    }else if(e.kind==='changed')map.changed(e.site,e.reading);
+    else if(e.kind==='home')map.changed(e.site,lanterns.readings[i]!);
+  };
+  const reading=(p:Position):Reading|null=>lanterns.readings[siteAt[districtOf(p).index]]??null;
+
+  return {
+    sites,lanterns,glow,
+    get eyes(){return eyes.level;},get breath(){return breath;},get dead(){return fate.dead;},
+    expose(s){
+      stand(s.position,s.elevation,s.walls);
+      const seen=exposure({torch:s.torch,running:s.running,lamp:!s.torch&&!s.running&&(!!fate.nearest(here,s.elevation,LAMP_LIT.radius,shines)||!!lanterns.flameNear(here,s.elevation,clear))});
+      eyes.step(s.dt,seen===0);return seen;
+    },
+    look(s){
+      stand(s.position,s.elevation,s.walls);countRooms();
+      glow.count=doorGlow(openings,lit,here,band,eyes.level,ajar,glow.data);
+      for(const r of reader.step(s.dt,here,s.yaw,band,eyes.level,openings,lit,clear,ajar))map.read(r.room,r.colour);
+      map.look(s.dt,s,burning,clear);
+    },
+    burn(s){
+      stand(s.position,s.elevation,s.walls);struck=s.struck;
+      for(const e of lanterns.step(s.dt,s.liveDt,{position:here,floor:s.elevation,move:s.move,running:s.running,struck,finale:s.finale,touching:s.finale?lanterns.passing(here,s.elevation,clear):null,masks:watch(),beads}))answer(e,s.yaw);
+      // Nobody hears a flame that was lit while time stood still before it goes on.
+      if(calls.length&&s.liveDt>LIVE){for(const from of calls)enemies.hear(from.position,0,fireHear(s.night.phase,s.hearers,enemies.difficulty.search));calls.length=0;}
+      if(gallery)return;
+      for(const out of fate.step(s.liveDt,inSight)){signals.lamp?.(out.id,0,out.seconds);if(out.seconds>1)cues.push({kind:'lamp',act:'gutter'});}
+      breath=fate.breath(s.liveDt,s.night);
+    },
+    took(b){if(!gallery)fate.takeRoom(b.floor<1?layout.rooms.find(r=>holds(r,b.position))??null:null,b.position);},
+    noted(n){
+      const clue=noteClue(notes.filter(m=>m.collected).length,n.position,beads,named,districtOf);
+      if(clue){named.add(clue.district);clues.set(n.id,clue);map.clue(clue.district,clue.colour);}
+      return clue;
+    },
+    tolled(at){if(at){fate.toll();fate.tolled();}map.toll(at);},
+    finale(from){map.toll(null);calls.length=0;lanterns.homeward(from,s=>homeLean(wayHome,s.cell));if(lanterns.lit)cues.push({kind:'homeward',count:lanterns.lit});},
+    captured(){lanterns.cancelHome(beads);eyes.reset();map.toll(null);calls.length=0;shineAll();},
+    reset(mode,omens){
+      const before=fate.dead;gallery=mode==='gallery';fate=nightOf(omens);breath=1;struck=false;offered=null;calls.length=0;
+      for(const id of fate.dead)signals.lamp?.(id,0,0);for(const id of before)if(!fate.dead.has(id))signals.lamp?.(id,1,0);
+      lanterns.reset();eyes.reset();reader.reset();glow.count=0;named.clear();clues.clear();map.reset({whole:gallery,needsLight:mode==='nightmare'});
+      if(gallery){lanterns.lightAll(beads);sites.forEach((s,i)=>map.changed(s,lanterns.readings[i]!));}
+      shineAll();
+    },
+    lantern(s){
+      // Whoever is hunted has no time for it: the press belongs to a door.
+      stand(s.position,s.elevation,s.walls);offered=s.finale||struck?null:lanterns.active??lanterns.near(here,s.yaw,s.elevation,clear);if(!offered)return null;
+      if(offered!==lanterns.active)prompt.again=lanterns.states[sites.indexOf(offered)]==='snuffed';
+      prompt.id=offered.district.kana;prompt.progress=lanterns.progress;return prompt;
+    },
+    kindle(){if(offered)lanterns.begin(offered);},
+    place(p,elevation){const d=districtOf(p);spot.kana=d.kana;spot.colour=d.colour;spot.floor=storeyOf(elevation);return spot;},
+    reading,
+    line(p,elevation,elapsed){const d=districtOf(p);return searchLine({elapsed,floor:storeyOf(elevation),kana:d.kana,colour:d.colour,anyLit:lanterns.lit>0,reading:reading(p)});},
+    clue:note=>clues.get(note)??null,
+    map:()=>map.source,
+  };
+}

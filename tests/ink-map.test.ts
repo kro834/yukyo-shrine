@@ -6,6 +6,7 @@ import {RED_AREAS} from '../app/area-rules.ts';
 import {stairRails,upperDoors,upperPartitions} from '../app/annex.ts';
 import {SECOND_DECK,THIRD_DECK} from '../app/vertical-layout.ts';
 import {HALF,Ink,MapMemory,NOTICED,SPAN,STEPS,buildPlan,cellAt,cellIndex,districtCells,openings,signposts,walkGraph,type MapMark,type MapPlan,type MapSource} from '../app/ink-map.ts';
+import {MAP_SKIN,carriedView,inkTransform,northOf,readSkin,wholeView,type MapView} from '../app/ink-raster.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 
 const stages=Object.keys(STAGES) as StageId[],red=(k:string)=>k==='yokocho'||(RED_AREAS as readonly string[]).includes(k),shut=()=>false,ajar=()=>true;
@@ -150,4 +151,26 @@ void test('the sheet has no word for a mask',()=>{
  type Keys<T> = T extends unknown?keyof T:never;type Mask='enemy'|'enemies'|'actor'|'mask'|'masks'|'chasing'|'sleeper'|'hunter'|'snuffed'|'threat'|'dormant';
  type None<T> = [T] extends [never]?true:false;const words:None<Extract<Keys<MapSource>|Keys<MapMark>|MapMark['kind']|Keys<Ink>,Mask>> = true;assert.ok(words);
  const kinds:Record<MapMark['kind'],true>={lantern:true,stairs:true,altar:true,bead:true,tool:true,mirror:true,note:true,bundle:true,station:true,toll:true,clue:true};assert.equal(Object.keys(kinds).length,11);
+});
+
+const near=(a:number,b:number,by=.02)=>assert.ok(Math.abs(a-b)<=by,a+' is not '+b);
+/** Where a cell lies on the screen, as the browser works it out from the transform of the ink canvas. */
+const through=(v:MapView,x:number,z:number)=>{const n=inkTransform(v).match(/-?[\d.]+/g)!.map(Number),px=(x+HALF+.5)*12+n[4],pz=(z+HALF+.5)*12+n[5],c=Math.cos(n[2])*n[3],s=Math.sin(n[2])*n[3];return [n[0]+px*c-pz*s,n[1]+px*s+pz*c] as const;};
+void test('carried, the way one looks is up and north stays on the rim',()=>{
+ for(const yaw of [0,.7,Math.PI/2,-2.4,9]){
+  const v=carriedView({x:40,z:-24,yaw},300,18),cell=300/37;let [x,y]=through(v,10,-6);near(x,150);near(y,180);
+  [x,y]=through(v,10-Math.sin(yaw)*8,-6-Math.cos(yaw)*8);near(x,150,.6);near(y,180-8*cell,.6);
+  const n=northOf(v,15);assert.ok(n.x>=14.9&&n.x<=285.1&&n.y>=14.9&&n.y<=285.1);assert.ok([n.x,n.y].some(e=>Math.abs(e-15)<.1||Math.abs(e-285)<.1));
+ }
+ // The camera turns left by a positive yaw: looking west, north is to the right.
+ const west=northOf(carriedView({x:0,z:0,yaw:Math.PI/2},300,18),15);near(west.x,285,.1);near(west.y,180,.5);
+});
+void test('laid out whole, every cell of a storey is on the sheet, whatever its plan',()=>{
+ for(const plan of [house('shrine').plan,sketch(['..........']),sketch(['.'])]){
+  const v=wholeView(plan.cell,530,20);plan.cell.forEach((c,i)=>{if(!c)return;const [x,y]=through(v,...xz(i));assert.ok(x>v.cell/2&&y>v.cell/2&&x<530-v.cell/2&&y<530-v.cell/2);});
+ }
+ assert.ok(Number.isFinite(wholeView(new Uint8Array(SPAN*SPAN),530,20).cell));
+});
+void test('a sheet without a style still has its colours',()=>{
+ assert.deepEqual(readSkin({getPropertyValue:()=>''}),MAP_SKIN);assert.equal(readSkin({getPropertyValue:n=>n==='--map-gold'?' #fff ':''}).gold,'#fff');
 });

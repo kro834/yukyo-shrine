@@ -1,10 +1,12 @@
 import {STAIRS,UPPER_HEIGHT,stairRails,upperBarriers,upperPartitions} from './annex.ts';
+import {guardPost} from './guard-post.ts';
 import {hotelLiftBlockers} from './hotel-layout.ts';
 import {placeItemPickups} from './item-bag.ts';
 import {LORE,placeNotes} from './lore.ts';
 import {chooseReadableMagatama,placeMagatama,placeRedMagatama} from './magatama.ts';
 import type {MirrorPickup} from './mirror-inventory.ts';
-import type {Obstacle} from './movement.ts';
+import type {Obstacle,Position} from './movement.ts';
+import {NavField} from './nav-field.ts';
 import type {NotePickup} from './note-mesh.ts';
 import type {createSectorLayout} from './sector-layout.ts';
 import {seededRandom} from './seeded-random.ts';
@@ -28,10 +30,13 @@ export function* placeEverything({stage,seed,layout,doors,obstacles,goal,random}
   const beads=[...placeMagatama(layout.rooms,obstacles,upperFixed),...placeRedMagatama(layout.cells,enemies.nodes.values(),obstacles,seededRandom(seed^0x5231))];
   const goldPoints=[...enemies.nodes.values()].filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!obstacles.some(o=>p.x>o.minX-1&&p.x<o.maxX+1&&p.z>o.minZ-1&&p.z<o.maxZ+1));
   if(!goldPoints.length)throw new Error('No accessible gold location');
-  // The strongest walker starts at the far end of the gold alleys.
-  const pursuer=enemies.actors.find(e=>e.kind==='danger')??enemies.actors.find(e=>e.kind==='errorWeep'&&e.homeFloor===0)??enemies.actors[0],fromSpawn=(p:{x:number;z:number})=>Math.hypot(p.x-SPAWN.x,p.z-SPAWN.z);
-  const home=goldPoints.reduce((a,b)=>fromSpawn(a)>fromSpawn(b)?a:b);pursuer.home={...home};pursuer.position={...home};
   const goldPosition=chooseReadableMagatama(goldPoints,enemies.nodes.values(),obstacles,random);
+  // The strongest walker keeps the gold: near enough to be met there, never on top of it. Where no such post exists it
+  // starts at the far end of the gold alleys.
+  const pursuer=enemies.actors.find(e=>e.kind==='danger')??enemies.actors.find(e=>e.kind==='errorWeep'&&e.homeFloor===0)??enemies.actors[0],fromSpawn=(p:Position)=>Math.hypot(p.x-SPAWN.x,p.z-SPAWN.z);
+  const nav=new NavField(enemies.nodes,enemies.graph),fromGold=nav.distances(Math.round(goldPosition.x/4)+','+Math.round(goldPosition.z/4));
+  const home=guardPost(goldPosition,enemies.nodes,p=>nav.at(fromGold,p),SPAWN,goal.altar)??goldPoints.reduce((a,b)=>fromSpawn(a)>fromSpawn(b)?a:b);
+  pursuer.home={...home};pursuer.position={...home};
   beads.push({id:'gold-yokocho',position:goldPosition,floor:0,color:'gold',collected:false,offered:false,home:{...goldPosition,floor:0}});
   enemies.addPatrolTargets([...beads.map(b=>({id:'room:'+b.id,position:b.position,floor:b.floor})),...layout.expansionAreas.map(r=>({id:r.id,position:{x:(r.x1+r.x2)*2,z:(r.z1+r.z2)*2},floor:0}))]);
   yield 'beads';

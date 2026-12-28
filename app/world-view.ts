@@ -39,6 +39,7 @@ import {STAGES,type StageId} from './stage-profile.ts';
 import type {Torch} from './torch.ts';
 import {floorBand} from './vertical-layout.ts';
 import {warmUp} from './warm-up.ts';
+import type {Search,Signals,ViewNow} from './world-contract.ts';
 import type {Rules} from './world-rules.ts';
 import {createLampSight,createSight} from './world-sight.ts';
 import {dressSurfaces} from './world-surfaces.ts';
@@ -72,12 +73,12 @@ function lampGlow(){
   return new THREE.CanvasTexture(canvas);
 }
 export type ViewSite=Pick<Placement,'enemies'|'beads'|'mirrorPickups'|'notes'|'itemPickups'>&{
-  open:Stage;layout:ReturnType<typeof createSectorLayout>;house:House;rules:Rules;doors:Doors;goal:ShrineGoal;torch:Torch;circus?:CircusRuntime;elevator?:HotelElevator};
+  open:Stage;layout:ReturnType<typeof createSectorLayout>;house:House;rules:Rules;doors:Doors;goal:ShrineGoal;torch:Torch;circus?:CircusRuntime;elevator?:HotelElevator;search:Search;signals:Signals};
 /** Everything that is seen but decides nothing: bodies, lamps, torch, air, picture. Reads the rules, never changes them. */
-export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elevator,enemies,beads,mirrorPickups,notes,itemPickups}:ViewSite){
+export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elevator,search:_search,signals,enemies,beads,mirrorPickups,notes,itemPickups}:ViewSite){
   const {canvas,stage,look,budget,offline,renderer,scene,camera,backgroundColor,environment,lampUniforms,lit}=open;
   const {mats,waterClock,waterReflection,syncBankPath,water,landforms,field,staticTiles,reach,seen,lamps:lightFixtures,circusMeshes,anomalies,hotelBeds,elevatorMeshes,scannedProps,shrubs}=house;
-  const {signals,run,timeStop,mirrors,bells,wards}=rules;
+  const {run,timeStop,mirrors,bells,wards,view:now}=rules;
   const profile=STAGES[stage],stageFog=new THREE.Color(profile.fog),gothic=stage==='orchestra',mountain=stage==='mountain',parallel=stage==='parallel',hotel=stage==='ultrareal',circusStage=stage==='circus';
   const hotelAtmosphere=hotel?new HotelAtmosphere():undefined;
   const floorUniforms=floorMirrorUniforms(),floorMirror=budget.mobile||offline?undefined:new FloorMirror(floorUniforms);
@@ -129,15 +130,15 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   signals.mode=mode=>{fogBlend=1;enemyMeshes.setEnabled(mode!=='gallery');};
   const resizeTargets=()=>{renderer.setPixelRatio(budget.pixelRatio(selectedQuality,innerWidth,innerHeight,devicePixelRatio)*(effects?1:budget.scale));renderer.setSize(innerWidth,innerHeight);effects?.resize();floorMirror?.resize(renderer,selectedQuality==='ultra'?.6:.45);};
   const cellKind=()=>layout.grid.get(Math.round(camera.position.x/4)+','+Math.round(camera.position.z/4))?.kind;
-  const echoing=()=>mirrors.active&&rules.mode!=='gallery';
+  const echoing=()=>mirrors.active&&now.mode!=='gallery';
 
   // ---- The parts of one picture, in the order in which `render` runs them ------------------------------------------------
   const drawAir=(area:string|undefined,frameSeconds:number)=>{
     moodTarget.copy(area==='shop'||area==='factory'||area==='bath'||area==='cistern'||area==='cave'||area==='field'?moods[area]:moods.shrine);
     if(stage!=='shrine')moodTarget.lerp(stageFog,.72);
     scene.fog!.color.lerp(moodTarget,.025);backgroundColor.lerp(moodTarget,.025);
-    fogBlend+=(rules.fogScale-fogBlend)*(1-Math.exp(-frameSeconds/1.35));
-    (scene.fog as THREE.FogExp2).density=(stage==='shrine'?(area==='field'?.019:configuredQuality==='low'?.027:.0205):Math.max(profile.density,configuredQuality==='low'?.027:0))*(rules.mode==='gallery'?1:fogBlend);
+    fogBlend+=(now.fogScale-fogBlend)*(1-Math.exp(-frameSeconds/1.35));
+    (scene.fog as THREE.FogExp2).density=(stage==='shrine'?(area==='field'?.019:configuredQuality==='low'?.027:.0205):Math.max(profile.density,configuredQuality==='low'?.027:0))*(now.mode==='gallery'?1:fogBlend);
   };
   const chooseTiles=(elevation:number)=>{
     const level=elevation>9.3?2:elevation>4.5?1:0;
@@ -146,18 +147,18 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
     for(const t of staticTiles)t.mesh.visible=field.visible(t.region,reach(t.material));
   };
   const lightLamps=(time:number,elevation:number)=>{
-    if(time-lastLight>220){fixtureLighting.select(camera.position,floorBand(elevation),lightFixtures,rules.collision(),4);lastLight=time;}
+    if(time-lastLight>220){fixtureLighting.select(camera.position,floorBand(elevation),lightFixtures,now.collision(),4);lastLight=time;}
     const lightDt=lastLightFrame?Math.min(.1,Math.max(0,(time-lastLightFrame)/1000)):.016;fixtureLighting.step(lightDt);lastLightFrame=time;
     if(lampField.follow(doors.states,camera.position,lightDt)&&!offline)lampTextures.update(renderer);
     torch.update(camera,lightDt);
-    const from=fixtureShadow.light.position,near=(x:number,z:number)=>Math.hypot(x-from.x,z-from.z)<11,clock=rules.environmentTime,clockMoved=clock!==lastShadowClock;lastShadowClock=clock;
+    const from=fixtureShadow.light.position,near=(x:number,z:number)=>Math.hypot(x-from.x,z-from.z)<11,clock=now.environmentTime,clockMoved=clock!==lastShadowClock;lastShadowClock=clock;
     // Pursuers never enter the fixture's shadow atlas (the flashlight shadows them), so their motion does not
     // force a second scene pass every other frame; only doors, devices and bobbing beads refresh it.
     const movingShadow=!!circus&&(circus.snapshot().moving||circus.snapshot().devices.some(d=>d.progress!==d.target))||doors.states.some(d=>d.progress>0&&d.progress<1&&near(d.spec.x,d.spec.z))||clockMoved&&beads.some(b=>!b.collected&&Math.abs(b.floor-from.y)<5&&near(b.position.x,b.position.z))||goal.progress>0&&goal.progress<1&&near(goal.offset.x,GOAL.z+goal.offset.z);
     fixtureShadow.update(fixtureLighting.slots,camera.position,lightDt,time,movingShadow);
     if(gothic)fixtureShadow.light.intensity*=.55;
     if(hotelAtmosphere)fixtureShadow.light.intensity*=hotelAtmosphere.gain(fixtureShadow.light.position);
-    const owned=fixtureShadow.owned;lampUniforms.lampOwner.value.set(owned?.position.x??0,owned?.position.y??-99,owned?.position.z??0,fixtureShadow.share);lampUniforms.lampSag.value.set(clock/1000,rules.mode==='gallery'?0:1);
+    const owned=fixtureShadow.owned;lampUniforms.lampOwner.value.set(owned?.position.x??0,owned?.position.y??-99,owned?.position.z??0,fixtureShadow.share);lampUniforms.lampSag.value.set(clock/1000,now.mode==='gallery'?0:1);
   };
   const surface={
     get visibility(){return {field,sight};},
@@ -198,8 +199,8 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
         }});
     },
     /** `view` is what the page knows: whether a menu lies over the picture, and when the heart was last heard. */
-    render(time:number,view:{menu?:boolean;reducedMotion?:boolean;beatAge?:number|null}={}){
-      const clock=rules.environmentTime,elevation=rules.elevation,gallery=rules.mode==='gallery';
+    render(time:number,view:ViewNow={}){
+      const clock=now.environmentTime,elevation=now.elevation,gallery=now.mode==='gallery';
       waterClock.value=clock/1000;dustParticles.update(clock,camera,torch.visible,canvas.height||innerHeight);
       syncBankPath();anomalies?.update(clock);hotelAtmosphere?.update(clock/1000,!gallery);
       if(circus){const status=circus.snapshot();circusMeshes?.update(status,clock/1000,camera.position);if(mountain&&circusMeshes){const cart=circusMeshes.cart,grade=mountainGrade(status.cart.z);cart.rotation.order='YXZ';cart.rotation.x=-Math.atan(grade*Math.cos(status.yaw));cart.rotation.z=-Math.atan(grade*Math.sin(status.yaw));}}
@@ -217,7 +218,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
         if(reflected)floorMirror!.render(renderer,scene,camera,storey,1-THREE.MathUtils.smoothstep(Math.abs(elevation-storey),.25,1.1),reflectionExcluded);else floorMirror?.off();
         if(effects){
           const threat=run.snapshot(),beat=view.beatAge??(threat.state==='chase'?time/1000%(60/heartbeat(threat.pressure,true,false)!.bpm):null);
-          effects.render(echoing(),{seconds:clock/1000,shadowsReady:reflected,mood:screenMood.step(frameSeconds,{state:view.menu||goal.completed?'quiet':threat.state,gaze:rules.noticed,timeStop:timeStop.remaining,gallery,reducedMotion:!!view.reducedMotion,torch:torch.visible,menu:!!view.menu,beatAge:beat})});
+          effects.render(echoing(),{seconds:clock/1000,shadowsReady:reflected,mood:screenMood.step(frameSeconds,{state:view.menu||goal.completed?'quiet':threat.state,gaze:now.danger.gaze,timeStop:timeStop.remaining,gallery,reducedMotion:!!view.reducedMotion,torch:torch.visible,menu:!!view.menu,beatAge:beat})});
         }else{renderer.render(scene,camera);if(echoing())renderEnemyEcho(renderer,scene,camera);}
       }finally{restoreTerrain?.();}
     },

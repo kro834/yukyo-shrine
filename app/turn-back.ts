@@ -40,5 +40,5 @@ export class TurnBack{
   const undo=this.phase==='swing'&&this.commit,side=this.phase==='back'&&Math.abs(this.delta)>.01?Math.sign(this.delta):sign<0?-1:1;
   this.begin('swing',undo?0:side*Math.PI);this.holding=holding;this.commit=!holding;this.pressed=0;
  }
- private begin(phase:'swing'|'back',to:number){this.from=this.delta+this.offset;this.offset=0;this.to=to;this.levelFrom=this.level;this.clock=0;this.phase=phase;}
+ private begin(phase:'swing'|'back',to:number){this.from=this.delta+=this.offset;this.offset=0;this.to=to;this.levelFrom=this.level;this.clock=0;this.phase=phase;}
 }

@@ -336,7 +336,7 @@ test('item meshes: on a terraced stage a bell keeps its world height after the r
  meshes.dispose();
 });
 
-type ItemWorld={useItem():string;selectItem(kind:'bell'|'ward'):void;cycleItem():unknown;itemStatus():{bell:number;ward:number;selected:string;placed:number}};
+type ItemWorld={useItem(kind?:'bell'|'ward'):string;itemStatus():{bell:number;ward:number;placed:number}};
 const worldFor=(seed:number)=>{
  const g=globalThis as unknown as Record<string,unknown>;g.innerWidth=1280;g.innerHeight=720;g.devicePixelRatio=1;
  const canvas={getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})};
@@ -350,7 +350,7 @@ test('world: items in the gallery are a no-op and never call hear()',t=>{
  const {world,items}=worldFor(71);
  try{
   world.setMode('gallery');const heard=hear.mock.callCount(),before=items.itemStatus();
-  for(const kind of ['bell','ward'] as const){items.selectItem(kind);assert.equal(items.useItem(),'blocked');}
+  for(const kind of ['bell','ward',undefined] as const)assert.equal(items.useItem(kind),'blocked');
   for(let i=0;i<80;i++)world.step(.05);
   assert.equal(hear.mock.callCount(),heard);assert.equal(items.itemStatus().bell,before.bell);assert.equal(items.itemStatus().placed,0);
   assert.ok(world.scene.children.filter(o=>o.name==='item-pickup').length===4);
@@ -363,7 +363,7 @@ test('world: a placed ward survives a capture while carried items are lost',t=>{
   world.setMode('normal');world.drainCues();assert.equal(items.itemStatus().bell,1);
   for(const p of world.scene.children.filter(o=>o.name==='item-pickup'&&o.position.y<2)){if(items.itemStatus().ward>0)break;world.camera.position.set(p.position.x,1.68,p.position.z);world.step(.05);}
   assert.ok(items.itemStatus().ward>0,'a ground ward supply was collected');
-  items.selectItem('ward');assert.equal(items.useItem(),'placed');assert.equal(items.itemStatus().placed,1);
+  assert.equal(items.useItem('ward'),'placed');assert.equal(items.itemStatus().placed,1);
   update.mock.mockImplementation(()=>true);world.step(.05);update.mock.mockImplementation(()=>false);
   const after=items.itemStatus();assert.equal(after.bell,0);assert.equal(after.ward,0);assert.equal(after.placed,1);
  }finally{world.dispose();}
@@ -372,14 +372,14 @@ test('world: a thrown bell spends a bell and rings through hear() with the bell 
  const hear=t.mock.method(Enemies.prototype,'hear',()=>0);t.mock.method(Enemies.prototype,'update',()=>false);
  const {world,items}=worldFor(71);
  try{
-  world.setMode('normal');world.camera.rotation.set(0,0,0);items.selectItem('bell');
+  world.setMode('normal');world.camera.rotation.set(0,0,0);
   const rings=()=>hear.mock.calls.filter(c=>(c.arguments[2] as {limit?:number}|undefined)?.limit===2);
-  assert.equal(world.stopTime(),true);assert.equal(items.useItem(),'thrown');assert.equal(items.itemStatus().bell,0);
+  assert.equal(items.useItem('ward'),'noWard');assert.equal(world.stopTime(),true);assert.equal(items.useItem(),'thrown','with nobody behind, the key throws the bell');assert.equal(items.itemStatus().bell,0);
   for(let i=0;i<60;i++)world.step(.05);
   assert.equal(rings().length,0,'no ring while time is stopped');world.render(100);assert.ok(world.scene.children.some(o=>o.name==='item-bell'&&o.visible),'the landed bell lies in view of the scene');
   for(let i=0;i<200&&!rings().length;i++)world.step(.05);
   assert.equal(rings().length,1);const [point,floor,opts]=rings()[0].arguments as [Position,number,{branches:number;sameFloor:boolean}];
   assert.equal(floor,0);assert.equal(opts.branches,1);assert.equal(opts.sameFloor,true);assert.ok(span(point,world.camera.position)<=14.5);
-  for(let i=0;i<40;i++)world.step(.05);assert.equal(rings().length,1);assert.equal(items.useItem(),'empty');
+  for(let i=0;i<40;i++)world.step(.05);assert.equal(rings().length,1);assert.equal(items.useItem(),'noBell');
  }finally{world.dispose();}
 });

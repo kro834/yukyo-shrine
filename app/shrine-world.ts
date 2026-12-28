@@ -17,7 +17,10 @@ import {ShrineGoal} from './shrine-goal.ts';
 import {Doors} from './shrine-gameplay.ts';
 import type {StageId} from './stage-profile.ts';
 import {Torch} from './torch.ts';
+import type {Signals} from './world-contract.ts';
+import {CueQueue} from './world-cues.ts';
 import {createRules} from './world-rules.ts';
+import {raiseSearch} from './world-search.ts';
 import {openStage,raiseView} from './world-view.ts';
 /** Several parts of one world as a single object; getters stay getters. */
 const joined=<A extends object,B extends object,C extends object>(a:A,b:B,c:C)=>Object.defineProperties({},{...Object.getOwnPropertyDescriptors(a),...Object.getOwnPropertyDescriptors(b),...Object.getOwnPropertyDescriptors(c)}) as A&B&C;
@@ -36,9 +39,11 @@ export function* raiseWorld(canvas:HTMLCanvasElement,rendererOverride:THREE.WebG
   const house=yield* raiseHouse({stage,seed,scene,layout,obstacles,mobile:budget.mobile,offline,altarRoomId:altarRoom.id,lit,circusPlan,elevator});
   obstacles.push(...goal.walls,...(hotel?hotelLiftBlockers():[]));
   const things=yield* placeEverything({stage,seed,layout,doors,obstacles,goal,random});
-  const torch=new Torch(scene),rules=createRules({...things,stage,seed,camera,layout,obstacles,doors,goal,mirrors:new MirrorInventory(things.mirrorPickups),torch,elevator,circus,circusPlan,random,placeName:createPlaceNames(stage,layout)});
+  const signals:Signals={},cues=new CueQueue(),placeName=createPlaceNames(stage,layout);
+  const search=yield* raiseSearch({...things,stage,seed,layout,doors,goal,circusPlan,lamps:house.lamps,obstacles,placeName,signals,cues});
+  const torch=new Torch(scene),rules=createRules({...things,search,signals,cues,stage,seed,camera,layout,obstacles,doors,goal,mirrors:new MirrorInventory(things.mirrorPickups),torch,elevator,circus,circusPlan,random,placeName});
   yield 'rules';
-  const view=yield* raiseView({...things,open,layout,house,rules,doors,goal,torch,circus,elevator});
+  const view=yield* raiseView({...things,search,signals,open,layout,house,rules,doors,goal,torch,circus,elevator});
   return joined({renderer,scene,camera,layout,stage,terrainHeight:mountain?mountainHeight:(_z:number)=>0},rules.surface,view);
 }
 /** The whole place at once. */

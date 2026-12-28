@@ -22,9 +22,9 @@ export function dressSurfaces({stage,mats,anisotropy,mobile,lit,floorUniforms}:{
   }
   const terrainFinishes=new WeakMap<THREE.Material,THREE.Material['onBeforeCompile']>();
   surfaces.setLightingFinish(material=>{if(terrainFinishes.get(material)===material.onBeforeCompile)return;lit(material);floorSheen(material,floorUniforms,!mobile);edgeFinish(material);if(mountain&&material===mats.rock)mountainAtmosphere(material);terrainFinishes.set(material,material.onBeforeCompile);});
-  surfaces.preserveBaseFinish(mats.water,mats.light,mats.washiLit,mats.coolLight,mats.circusGlow,mats.circusRed,mats.circusIvory,mats.tatamiTrim,mats.linen,mats.outdoorTimber);
+  surfaces.preserveBaseFinish(mats.water,mats.light,mats.washiLit,mats.coolLight,mats.circusGlow,mats.circusRed,mats.circusIvory,mats.tatamiTrim,mats.outdoorTimber);
   if(hotel)surfaces.preserveBaseFinish(mats.hotelBulb,mats.hotelLampShade);
-  const linenTargets=hotel?[mats.hotelLinen,mats.hotelShade,mats.hotelLampShade]:circus?[mats.circusRed,mats.circusIvory]:gothic?[mats.linen]:[mats.tatamiTrim,mats.linen];
+  const linenTargets=hotel?[mats.hotelLinen,mats.hotelShade,mats.hotelLampShade]:circus?[mats.circusRed,mats.circusIvory]:gothic?[]:[mats.tatamiTrim];
   if(linenTargets.length)surfaces.add('/materials/textile/rough_linen_diff_1k.jpg',linenTargets,{normal:'/materials/textile/rough_linen_nor_gl_1k.jpg',roughness:'/materials/textile/rough_linen_rough_1k.jpg',repeat:[1/.2707081393,1/.2712999880],normalStrength:.4,preserveFinish:true,lowSize:256,ultra:{full:'/materials/textile/rough_linen_diff_2k.jpg',normal:'/materials/textile/rough_linen_nor_gl_2k.jpg',roughness:'/materials/textile/rough_linen_rough_2k.jpg'}});
   surfaces.add('/cedar.png',[mats.red],{bump:.003,tint:gothic?'#462129':undefined});
   surfaces.add('/weathered-concrete.png',[mats.stone],{bump:.014,tint:'#aaa9a2'});

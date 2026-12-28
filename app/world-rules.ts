@@ -1,23 +1,32 @@
 import type * as THREE from 'three';
 import {STAIRS,UPPER_HEIGHT,floorHeightAt} from './annex.ts';
 import {createAreaLookup} from './area-rules.ts';
+import type {CaptureCause} from './capture-cause.ts';
 import {BurstRecharge} from './burst-recharge.ts';
 import type {CircusPlan} from './circus-types.ts';
 import type {CircusRuntime} from './circus-runtime.ts';
+import {DoorHands,frontDoor,type DoorEvent,type DoorLeaf,type HandsInput} from './door-motion.ts';
+import {DoorIndex} from './door-index.ts';
 import {enemyDirection,enemyFloorHint} from './enemy-direction.ts';
 import {isFinale,ringScale} from './enemy-traits.ts';
 import {lightBlocked} from './flash-visibility.ts';
+import {pickFocus,type Focus} from './focus.ts';
 import {QuietSteps,RunningSteps} from './footsteps.ts';
 import {BEAD_REQUIREMENTS,collectionReady} from './goal-rules.ts';
 import type {HotelElevator} from './hotel-elevator.ts';
+import type {Bearing} from './hud-sample.ts';
 import {ItemBag,ThrownBells,Wards,bellHear,collectItems,throwArc,type ItemKind,type ItemPickup} from './item-bag.ts';
+import type {Known} from './known-threat.ts';
+import {worldVelocity} from './locomotion.ts';
 import {beadInventory,collectMagatama,dropHeld,scatterDropped,spendBeads,type Bead} from './magatama.ts';
 import {mountainHeight} from './mountain-terrain.ts';
 import type {MirrorInventory} from './mirror-inventory.ts';
-import {movePlayer,type Obstacle,type Position} from './movement.ts';
+import {SPRINT_SPEED,movePlayer,type Obstacle,type Position} from './movement.ts';
 import {NightClock,chooseSleepers,nightConfig} from './night-clock.ts';
 import type {NotePickup} from './note-mesh.ts';
 import {SUSPECT_AT} from './notice.ts';
+import {objective} from './objective.ts';
+import type {PactId} from './pacts.ts';
 import {modeAids,noticeRules,type PlayMode} from './play-mode.ts';
 import {CROUCH_PACE,Posture} from './posture.ts';
 import {OMENS,omenMultiplier,omenParams,type OmenId} from './run-omens.ts';
@@ -31,9 +40,12 @@ import {combineObstacles,nearbyObstacles} from './spatial.ts';
 import {stageRules,type StageId} from './stage-profile.ts';
 import {STAIR_LIGHT_VOLUMES} from './stair-light.ts';
 import {Stamina} from './stamina.ts';
-import {TimeStop} from './time-stop.ts';
+import {TIME_STOP_RECHARGE,TimeStop} from './time-stop.ts';
 import {HIGH_STAIRS,floorBand} from './vertical-layout.ts';
-import {CueQueue,surfaceFor,wardBurnAudible} from './world-cues.ts';
+import type {AltarState} from './goal-mesh.ts';
+import type {MoodInput} from './screen-mood.ts';
+import type {ItemResult,PressResult,Run,RulesView,Search,Signals} from './world-contract.ts';
+import {surfaceFor,wardBurnAudible,type CueQueue} from './world-cues.ts';
 
 /** What the builder leaves behind for a run: the house, its people and its things. None of it is replaced during a run. */
 export type Place={
@@ -45,19 +57,20 @@ export type Place={
   torch:{readonly visible:boolean};elevator?:HotelElevator;circus?:CircusRuntime;circusPlan?:CircusPlan;
   /** The stream that chose altar, gold and mirrors; the finale and the place of waking go on drawing from it. */
   random:()=>number;placeName:(p:Position,elevation:number)=>string;
+  search:Search;signals:Signals;cues:CueQueue;
 };
-/** What the picture is told at once instead of reading it every frame. */
-export type Signals={burst?:(hits:number)=>void;mode?:(mode:PlayMode)=>void};
 type Reward='bell'|'ward'|null;
 const OMEN_SECONDS=6,REARM_OMEN_SECONDS=4,NO_MECHANISMS:Obstacle[]=[];
 
 /** A run through the house: what the visitor does, what the masks, the night and the altar answer. Nothing here draws. */
-export function createRules({stage,seed,camera,layout,obstacles,upperFixed,thirdFixed,enemyWalls,doors,enemies,pursuer,goal,beads,notes,itemPickups,mirrors,torch,elevator,circus,circusPlan,random,placeName}:Place){
-  const hotel=stage==='ultrareal',mountain=stage==='mountain',signals:Signals={},areaAt=createAreaLookup(layout.cells);
-  const runningSteps=new RunningSteps(),quietSteps=new QuietSteps(),posture=new Posture(),cues=new CueQueue();
+export function createRules({stage,seed,camera,layout,obstacles,upperFixed,thirdFixed,enemyWalls,doors,enemies,pursuer,goal,beads,notes,itemPickups,mirrors,torch,elevator,circus,circusPlan,random,placeName,search,signals,cues}:Place){
+  const hotel=stage==='ultrareal',mountain=stage==='mountain',areaAt=createAreaLookup(layout.cells);
+  const runningSteps=new RunningSteps(),quietSteps=new QuietSteps(),posture=new Posture();
   const burstRecharge=new BurstRecharge(),timeStop=new TimeStop(),stamina=new Stamina(),run=new RunProgress(),bells=new ThrownBells(),wards=new Wards();
+  // `environmentTime`: milliseconds in which time was running; it stands still while time is stopped.
   let playMode:PlayMode='normal',phaseRevision=0,environmentTime=0,preferredStamina=false;
-  let chasing=false,lastMotion={running:false,moving:false},hotelMotion={x:0,z:0};
+  let chasing=false,lastMotion={running:false,moving:false},walked=lastMotion,hotelMotion={x:0,z:0};
+  const known:Known={state:'none',remembered:0,distance:null};
   // The night clock, its sleepers and the hunt draws use their own seeded streams so magatama, mirror and finale choices are unchanged.
   let night=new NightClock(nightConfig('normal')),sleeperCount=0,pendingWake=0,pendingWakeFor=0,clearPhase:0|1|2|null=null;
   const nightRandom=seededRandom(seed^0x7a11);
@@ -88,6 +101,23 @@ export function createRules({stage,seed,camera,layout,obstacles,upperFixed,third
   const collisionFor=()=>elevation>9.3?thirdFixed:elevation>4.5?upperCollision:groundCollision;
   const fixedFor=(level:number)=>level>9?thirdFixed:level>4?upperFixed:obstacles,floorLevel=()=>floorBand(elevation);
 
+  // ---- Doors answer the body ------------------------------------------------------------------------------------------
+  // 7 m holds every leaf a runner can meet, reach or draw shut.
+  const hands=new DoorHands(),doorIndex=new DoorIndex(doors.states.map(d=>d.spec)),near:DoorLeaf[]=[],still={x:0,z:0};
+  let holding=false,lastWish:Position=still,doorNoise=0,firstNight=false;
+  const handsIn:HandsInput={player:camera.position,wish:still,floor:0,crouching:false,held:false,leaves:near,get bodies(){return playMode==='gallery'?[]:enemies.actors.map(e=>({x:e.position.x,z:e.position.z,floor:floorBand(e.floor)}));},blocked:to=>segmentBlocked(camera.position,to,fixedFor(floorLevel())),front:null};
+  const reachFor=(wish:Position)=>{
+    const level=floorLevel(),i=handsIn;near.length=0;doorIndex.around(camera.position.x,camera.position.z,level,7,n=>near.push(doors.states[n] as DoorLeaf));
+    i.wish=wish;i.floor=level;i.crouching=posture.crouching;i.held=holding;i.front=null;return i;
+  };
+  const doorAhead=()=>{const yaw=camera.rotation.y,{wish,blocked,floor}=handsIn;return frontDoor(near,camera.position,yaw,-Math.sin(yaw)*wish.x-Math.cos(yaw)*wish.z,blocked,floor);};
+  const moveDoor=(e:DoorEvent|null)=>{
+    if(!e)return false;
+    e.leaf.open=e.open;e.leaf.speed=e.speed;cues.push({kind:'door',open:e.open,force:e.force});if(e.force!=='slide')doorNoise=e.force==='shoulder'?1.35:1;return true;
+  };
+  const handsStep=(wish:Position,dt:number)=>{const i=reachFor(wish);if(hands.waiting)i.front=doorAhead();moveDoor(hands.step(dt,i));};
+  const resetHands=()=>{hands.reset();holding=false;doorNoise=0;lastWish=still;};
+
   /** The strongest suspicion in view; `darkOnly` counts only gauges filled by movement in the dark, for the one-time 気配 lesson. */
   const noticeLevel=(darkOnly=false)=>{
     let level=0;const yaw=camera.rotation.y;
@@ -115,8 +145,9 @@ export function createRules({stage,seed,camera,layout,obstacles,upperFixed,third
     enemies.playerMoving=lastMotion.moving;enemies.playerRunning=lastMotion.running&&lastMotion.moving;
     const heard=runningSteps.update(dt,lastMotion.running,lastMotion.moving);
     if(heard&&playMode!=='gallery'&&liveDt>1e-6)enemies.hear(camera.position,elevation,omen.runHearing!==1?{scale:omen.runHearing}:undefined);
+    if(doorNoise&&playMode!=='gallery'&&liveDt>1e-6)enemies.hear(camera.position,elevation,{scale:doorNoise*omen.runHearing});doorNoise=0;
     if(quietSteps.update(dt,lastMotion.moving&&!lastMotion.running,posture.crouching)||heard)cues.push({kind:'step',surface:surfaceFor(stage,kindAt(camera.position),elevation),pace:heard?'run':posture.crouching?'crouch':'walk'});
-    lastMotion={running:false,moving:false};
+    walked=lastMotion;lastMotion={running:false,moving:false};
   };
   const stepDoors=(dt:number,liveDt:number)=>{
     if(playMode!=='gallery'&&liveDt>1e-6)for(const e of enemies.actors)openPursuedDoor(doors,e,e.floor>9.3?thirdFixed:e.floor>4.5?upperFixed:enemyWalls,liveDt);
@@ -177,7 +208,7 @@ export function createRules({stage,seed,camera,layout,obstacles,upperFixed,third
   };
   /** The visitor is caught: what falls, who guards it, and where they come to. */
   const capture=()=>{
-    cues.push({kind:'caught'});chasing=false;elevator?.reset();posture.reset();hotelMotion={x:0,z:0};circus?.reset();phaseRevision++;
+    cues.push({kind:'caught'});resetHands();chasing=false;elevator?.reset();posture.reset();hotelMotion={x:0,z:0};circus?.reset();phaseRevision++;
     // Offerings stay on the altar; held beads fall in a ring where the visitor stood, and the nearest mask is sent to guard them.
     const bundleFloor=floorBand(elevation),near=(p:Position)=>Math.hypot(p.x-camera.position.x,p.z-camera.position.z),bundleNode=enemies.nodesNear(camera.position,bundleFloor,6).sort((a,b)=>near(a)-near(b))[0];
     const bundlePoint=Math.abs(elevation-bundleFloor)>.05&&bundleNode?bundleNode:{x:camera.position.x,z:camera.position.z};
@@ -195,40 +226,42 @@ export function createRules({stage,seed,camera,layout,obstacles,upperFixed,third
       circus?.reset();refreshCollision();playMode=mode;syncStamina();if(mode==='gallery'){goal.offer({blue:0,red:0,gold:1});}
       omens=mode==='gallery'?[]:[...(opts?.omens??[])];omen=omenParams(omens);
       enemies.difficulty=stageRules(stage,mode);enemies.notice=noticeRules(mode);
-      night=new NightClock(nightConfig(mode,omen));enemies.modifiers={blueBalance:night.blueBalance,sense:omen.sense,hearing:omen.hearing};
+      night=new NightClock(nightConfig(mode,{...omen,firstWarningAfter:firstNight?180:undefined}));enemies.modifiers={blueBalance:night.blueBalance,sense:omen.sense,hearing:omen.hearing};
       // Omens that start the night late have already woken the first batch.
       const batches=night.config.sleepers;sleeperCount=batches[0]+batches[1];const asleep=batches.slice(night.config.startTolls).reduce((a,b)=>a+b,0),chosen=sleeperIds();
       pendingWake=0;finaleGrace=0;finales=0;noticedOnce=false;lastReward=null;clearPhase=null;riteWasActive=false;recovering={blue:0,red:0,gold:0};finaleWard=false;
       itemBag=new ItemBag({bell:(mode==='nightmare'?0:1)+omen.startBell,ward:0});bells.reset();wards.reset();for(const p of itemPickups)p.collected=false;
       enemies.setDormant(chosen.slice(chosen.length-asleep));enemies.reset();signals.mode?.(mode);
     },
-    get seed(){return seed;},
-    nightStatus(){return {...night.snapshot(),startTolls:night.config.startTolls,sleeping:enemies.actors.filter(e=>e.dormant).length,reward:lastReward,clearPhase};},
+    get seed(){return seed;},get stage(){return stage;},
+    setView(o:{firstNight:boolean;textScale:number;lessMotion:boolean;softFlash:boolean}){firstNight=o.firstNight;},
+    get running(){return walked.running&&walked.moving;},get lit(){return torch.visible;},get held(){return timeStop.active||run.state==='stunned';},
+    nightStatus(){return {...night.snapshot(),warningIn:night.warningIn(run.elapsed),startTolls:night.config.startTolls,sleeping:enemies.actors.filter(e=>e.dormant).length,reward:lastReward,clearPhase};},
     omenStatus(){return {ids:[...omens],multiplier:omenMultiplier(omens),names:omens.map(id=>OMENS[id].name),lines:omens.map(id=>OMENS[id].line)};},
     itemStatus(){return {...itemBag.snapshot(),placed:wards.placed.length,finaleWard};},
     selectItem(kind:ItemKind){itemBag.select(kind);},
     cycleItem(){return itemBag.cycle();},
-    useItem():'thrown'|'placed'|'empty'|'ramp'|'near'|'full'|'riding'|'blocked'{
+    useItem(kind?:ItemKind):ItemResult{
       if(playMode==='gallery'||goal.completed)return 'blocked';
       if(elevator?.riding||circus?.riding)return 'riding';
-      if(itemBag.selected==='bell'){
+      if((kind??(chasing||enemies.finalKind?'ward':'bell'))==='bell'){
         if(!bells.canThrow())return 'blocked';
-        if(!itemBag.take('bell'))return 'empty';
+        if(!itemBag.take('bell'))return 'noBell';
         // Game space is flat; the mountain lifts everything at render time, so the arc flies in lifted space.
         const lift=mountain?mountainHeight(camera.position.z):0;
         bells.throw(throwArc({x:camera.position.x,y:camera.position.y+lift,z:camera.position.z},camera.rotation.y,camera.rotation.x,collision,p=>floorHeightAt(p,elevation)+(mountain?mountainHeight(p.z):0)),floorBand(elevation));
         cues.push({kind:'item',action:'throw',item:'bell'});return 'thrown';
       }
-      if(itemBag.ward<=0)return 'empty';
+      if(itemBag.ward<=0)return 'noWard';
       const result=wards.place(camera.position,floorBand(elevation),Math.abs(floorHeightAt(camera.position,elevation)-floorBand(elevation))>.05);
       if(result==='placed'){itemBag.take('ward');cues.push({kind:'item',action:'place',item:'ward'});}
       return result;
     },
-    riteStatus(){return goal.riteActive?{progress:goal.rite/goal.riteSeconds,remaining:goal.riteSeconds-goal.rite}:null;},
+    riteStatus(){return goal.riteActive?{progress:goal.rite/goal.riteSeconds,remaining:goal.riteSeconds-goal.rite,breath:goal.breath}:null;},
     omenRemaining(){return enemies.finalKind?Math.max(0,enemies.actors[0]?.wakeIn??0):0;},
     noticeLevel,
     bundleDirection(){const dropped=beads.filter(b=>b.dropped&&!b.collected);return dropped.length?{...enemyDirection(camera.position,dropped[0].position,camera.rotation.y),count:dropped.length}:null;},
-    captureReport(){return {...lastCapture};},
+    captureReport(){return {...lastCapture,cause:'near' as CaptureCause,items:false};},
     get playMode(){return playMode;},
     get riding(){return !!elevator?.riding||(circus?.riding??false);},
     circusStatus(){return circus?.snapshot()??null;},
@@ -265,13 +298,47 @@ export function createRules({stage,seed,camera,layout,obstacles,upperFixed,third
       if(goal.completed)return {x:camera.position.x,z:camera.position.z,y:camera.position.y,running:false};
       if(elevator?.riding){posture.reset();stamina.step(dt,false,false,false);lastMotion={running:false,moving:false};return {...camera.position,running:false};}
       if(circus?.riding){posture.reset();stamina.step(dt,false,false,false);lastMotion={running:false,moving:false};const p=circus.snapshot().cart;return {...p,running:false};}
-      refreshCollision();collision=collisionFor();
+      refreshCollision();collision=collisionFor();if(hands.waiting)handsStep(still,dt); // the hotel walks through here
       const allowed=posture.resolve(sprint,Math.hypot(x,z)>.05)&&stamina.canSprint;
       if(hotel){const blend=1-Math.exp(-dt*12);hotelMotion.x+=(x-hotelMotion.x)*blend;hotelMotion.z+=(z-hotelMotion.z)*blend;x=hotelMotion.x;z=hotelMotion.z;}
       const pos=movePlayer(camera.position,x,z,yaw,allowed,dt*(hotel?(allowed?.48:.50):1)*(posture.crouching?CROUCH_PACE:1),collision),moving=Math.hypot(pos.x-camera.position.x,pos.z-camera.position.z)>.0001;
       stamina.step(dt,sprint,moving,allowed&&moving);lastMotion={running:allowed&&moving,moving};elevation=floorHeightAt(pos,elevation);return {...pos,y:elevation+posture.step(dt),running:allowed&&moving};
     },
     enemyDirections(){return !mirrors.active||playMode==='gallery'?[]:enemies.actors.map(e=>({id:e.id,...enemyDirection(camera.position,e.position,camera.rotation.y),stunned:e.brain.mode==='stunned',level:enemyFloorHint(elevation,e.floor),chasing:e.brain.mode==='chase',dormant:!!e.dormant}));},
+    /** `v` in m/s, seen from the view. Same collision, posture and breath as `move`. */
+    travel(v:Position,heading:number,running:boolean,dt:number){
+      if(goal.completed||elevator?.riding||circus?.riding){hands.reset();lastWish=still;return surface.move(0,0,heading,false,dt);}
+      refreshCollision();collision=collisionFor();
+      const allowed=posture.resolve(running,Math.hypot(v.x,v.z)>.17)&&stamina.canSprint,slow=posture.crouching?CROUCH_PACE:1;
+      lastWish=worldVelocity({x:v.x*slow,z:v.z*slow},heading);handsStep(lastWish,dt);
+      const k=(allowed?hands.pace:1)/SPRINT_SPEED,pos=movePlayer(camera.position,lastWish.x*k,lastWish.z*k,0,true,dt,collision),moving=Math.hypot(pos.x-camera.position.x,pos.z-camera.position.z)>.0001;
+      stamina.step(dt,running,moving,allowed&&moving);lastMotion={running:allowed&&moving,moving};elevation=floorHeightAt(pos,elevation);
+      return {x:pos.x,z:pos.z,y:elevation+posture.step(dt),running:allowed&&moving};
+    },
+    canRun(){return stamina.canSprint;},
+    hold(down:boolean){holding=down;},
+    resetHands,
+    focus():Focus|null{
+      reachFor(lastWish);const front=doorAhead();
+      return pickFocus({mechanism:surface.mechanismNear(),altar:surface.nearAltar(),gold:false,lantern:search.lantern({position:camera.position,yaw:camera.rotation.y,elevation,walls:collision,finale:!!enemies.finalKind}),front:front&&{id:front.spec.id,open:front.open},behind:hands.behind?.spec.id??null,sprinting:Math.hypot(lastWish.x,lastWish.z)>=6});
+    },
+    press():PressResult{
+      const f=surface.focus();
+      if(f?.kind==='lantern'){search.kindle();return 'lantern';}
+      if(f?.kind==='mechanism'||f?.kind==='altar'){const r=surface.interact();return typeof r==='object'?'mechanism':r==='offered'||r==='surplus'?'offer':r!=='empty'?'nothing':goal.riteActive?'hold-the-ring':goal.unlocked?'gate-open':'nothing-to-offer';}
+      const i=reachFor(lastWish),front=doorAhead(),acted=moveDoor(hands.press(i,front));return acted||front||hands.behind?'door':'nothing';
+    },
+    place(){return search.place(camera.position,elevation);},
+    objective(){const c=surface.collection();return objective(playMode,{...c,omen:!!enemies.finalKind&&(enemies.actors[0]?.wakeIn??0)>0,rite:surface.riteStatus(),search:search.line(camera.position,elevation,run.elapsed)||undefined});},
+    known():Known{const s=run.state;known.state=s==='chase'||s==='search'?s:'none';return known;},
+    abilities(){return {burst:{left:burstRecharge.remaining,total:burstRecharge.total,struck:false},stop:{active:timeStop.remaining,left:timeStop.cooldown,total:TIME_STOP_RECHARGE},mirror:{count:mirrors.count,active:mirrors.remaining},bell:itemBag.bell,ward:itemBag.ward};},
+    marks(){
+      const c=beadInventory(beads),bearing=(p:Position):Bearing=>enemyDirection(camera.position,p,camera.rotation.y),held=c.blue+c.red+c.gold>0;
+      return {torii:playMode==='gallery'||goal.unlocked||held?bearing(goal.altar):null,bundle:surface.bundleDirection(),stairs:null,station:null,toll:null,reading:search.reading(camera.position)};
+    },
+    pactStatus():readonly {id:PactId;spent:boolean}[]{return [];},
+    pact(){return {ask:null,answer(_id:PactId|null){}};},
+    mapSource(){return search.map();},
     nearDoor(){return !!doors.nearest(camera.position,camera.rotation.y,fixedFor(floorLevel()),floorLevel());},
     nearAltar(){return playMode!=='gallery'&&goal.nearAltar(camera.position,camera.rotation.y,elevation,collision);},
     interact(){
@@ -313,14 +380,18 @@ export function createRules({stage,seed,camera,layout,obstacles,upperFixed,third
       return false;
     },
   };
-  return {surface,signals,run,timeStop,mirrors,bells,wards,
-    /** Where the visitor stands, 0–9.6 m, and what surrounds them there. */
-    get elevation(){return elevation;},collision:collisionFor,
-    /** Milliseconds in which time was running: it stands still while time is stopped. */
-    get environmentTime(){return environmentTime;},
-    get mode(){return playMode;},get noticed(){return lastNotice;},
-    /** How much thicker the night has made the air. */
-    get fogScale(){return (enemies.finalKind?1.6:night.fogScale)*omen.fogScale;},
-    setStamina(on:boolean){preferredStamina=on;syncStamina();}};
+  const hour={get phase(){return night.phase;},get finale(){return !!enemies.finalKind;}};
+  const danger={state:'none' as MoodInput['state'],gaze:0,distance:null as number|null};
+  const altarNow:AltarState={blue:0,red:0,gold:0,incense:1,rite:null,riteSeconds:0,inRing:true,unlocked:false,progress:0};
+  const view:RulesView={
+    get elevation(){return elevation;},collision:collisionFor,get environmentTime(){return environmentTime;},get mode(){return playMode;},
+    get fogScale(){return (enemies.finalKind?1.6:night.fogScale)*omen.fogScale;},hour,get omens(){return omens;},
+    get danger(){const known=run.snapshot(),state=known.state;danger.gaze=lastNotice;danger.state=goal.completed?'none':state==='chase'||state==='search'||state==='stunned'?state:state==='frozen'?'held':state==='noticed'?'gaze':'none';danger.distance=null;return danger;},
+    altar(){const s=altarNow;s.blue=goal.blueOffered;s.red=goal.redOffered;s.gold=goal.goldOffered;s.incense=1-night.fraction;s.rite=goal.riteActive?goal.rite:null;s.riteSeconds=goal.riteSeconds;s.unlocked=goal.unlocked;s.progress=goal.progress;
+      s.inRing=Math.abs(elevation)<.4&&Math.hypot(camera.position.x-goal.altar.x,camera.position.z-goal.altar.z)<RITE_RADIUS;return s;},
+  };
+  // The compiler keeps the promise made to the page.
+  const promised:Run=surface;void promised;
+  return {surface,view,run,timeStop,mirrors,bells,wards,setStamina(on:boolean){preferredStamina=on;syncStamina();}};
 }
 export type Rules=ReturnType<typeof createRules>;

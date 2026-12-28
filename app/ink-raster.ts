@@ -97,6 +97,24 @@ export function paintIcon(ctx:CanvasRenderingContext2D,name:MapIcon,x:number,y:n
 /** Which part of the sheet is looked at, and how large. x, z: the cell in the middle; cx, cy: where that middle lies on the canvas; turn: clockwise; cell: pixels per cell; pin: pixels of a mark. */
 export type MapView={x:number;z:number;cx:number;cy:number;turn:number;cell:number;pin:number;width:number;height:number};
 const PLAIN:MapView={x:0,z:0,cx:(HALF+.5)*CELL_PX,cy:(HALF+.5)*CELL_PX,turn:0,cell:CELL_PX,pin:20,width:SPAN*CELL_PX,height:SPAN*CELL_PX};
+/** 37 cells across, and the visitor below the middle: what lies ahead is worth more than what was walked. */
+export const CARRIED={cells:37,ahead:.6} as const;
+/** The sheet that is carried: the way one looks is up. `yaw` is that of the camera, positive to the left. */
+export function carriedView(f:{x:number;z:number;yaw:number},size:number,pin:number):MapView{
+ const fine=(v:number)=>Math.round(v*5)/20,step=Math.PI/720;
+ return {x:fine(f.x),z:fine(f.z),cx:size/2,cy:size*CARRIED.ahead,turn:Math.round(f.yaw/step)*step,cell:size/CARRIED.cells,pin,width:size,height:size};
+}
+/** The sheet laid on the table: north up, the whole storey, no more margin than the letter of the north needs. */
+export function wholeView(cells:Uint8Array,size:number,pin:number):MapView{
+ let x1=HALF,x2=-HALF,z1=HALF,z2=-HALF;for(let i=0;i<cells.length;i++)if(cells[i]){const x=i%SPAN-HALF,z=(i/SPAN|0)-HALF;x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z);}
+ if(x2<x1)x1=x2=z1=z2=0;const span=Math.max(x2-x1,z2-z1)+1,cell=(size-pin*2.6)/span;
+ return {x:(x1+x2)/2,z:(z1+z2)/2,cx:size/2,cy:size/2,turn:0,cell,pin,width:size,height:size};
+}
+/** Where north leaves the square sheet: on its edge, seen from the visitor. In CSS pixels from the upper left corner. */
+export function northOf(view:MapView,inset:number):{x:number;y:number}{
+ const dx=Math.sin(view.turn),dy=-Math.cos(view.turn),to=(d:number,from:number,size:number)=>d>1e-6?(size-inset-from)/d:d<-1e-6?(inset-from)/d:Infinity,t=Math.min(to(dx,view.cx,view.width),to(dy,view.cy,view.height));
+ return {x:view.cx+dx*t,y:view.cy+dy*t};
+}
 /** The CSS transform that lays the ink canvas under the marks of the same view. */
 export const inkTransform=(v:MapView)=>{const k=v.cell/CELL_PX,at=(c:number)=>-(c+HALF+.5)*CELL_PX;return `translate(${v.cx.toFixed(2)}px,${v.cy.toFixed(2)}px) rotate(${v.turn.toFixed(4)}rad) scale(${k.toFixed(4)}) translate(${at(v.x).toFixed(2)}px,${at(v.z).toFixed(2)}px)`;};
 type Placed={x:number;y:number;r:number};

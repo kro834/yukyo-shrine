@@ -13,22 +13,30 @@ export const LAMP_FATE:Readonly<Record<StageId,{dead:number;cap:number}>>={
 /** What one toll takes, and how many 4 m steps away the next burning lamp may be. */
 export const TOLL_SHARE=.05,KEEP_STEPS=5;
 const CELL=4,WITNESSED=3,PACE=.15,GUTTER=1.6,QUIET=.55,TAU=Math.PI*2;
+/** Every node within `KEEP_STEPS` of a lamp, as places in one flat list. Hundreds of lamps ask, each of them for some
+ * sixty nodes: over keys of text that took a tenth of a second in one piece. */
+function servedBy(nodes:ReadonlyMap<string,Position>,graph:ReadonlyMap<string,readonly string[]>):(lamp:FateLamp)=>Int32Array{
+ const keys=[...nodes.keys()],spots=[...nodes.values()],ids=new Map(keys.map((key,i)=>[key,i])),first=new Int32Array(keys.length+1),next:number[]=[];
+ keys.forEach((key,i)=>{for(const to of graph.get(key)??[]){const id=ids.get(to);if(id!==undefined)next.push(id);}first[i+1]=next.length;});
+ const seen=new Int32Array(keys.length),queue=new Int32Array(keys.length);let round=0;
+ return lamp=>{
+  // The lamp's own cell, otherwise the nearest free one beside it: a lamp often hangs over a pillar or a table.
+  const cx=Math.round(lamp.x/CELL),cz=Math.round(lamp.z/CELL);let start=-1,best=Infinity;
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const id=ids.get((cx+dx)+','+(cz+dz));if(id===undefined)continue;const far=dx||dz?1+Math.hypot(spots[id].x-lamp.x,spots[id].z-lamp.z):0;if(far<best){best=far;start=id;}}
+  if(start<0)return new Int32Array(0);
+  seen[start]=++round;queue[0]=start;let size=1;
+  for(let step=0,head=0;step<KEEP_STEPS;step++)for(const end=size;head<end;head++)for(let i=first[queue[head]];i<first[queue[head]+1];i++){const to=next[i];if(seen[to]!==round){seen[to]=round;queue[size++]=to;}}
+  return queue.slice(0,size);
+ };
+}
 /** The order in which ground lamps may die. Every place a lamp serves keeps another one within `KEEP_STEPS`, even when
  * the whole list is out, so any part of it can be taken in any order. */
 export function fateOrder(lamps:readonly FateLamp[],nodes:ReadonlyMap<string,Position>,graph:ReadonlyMap<string,readonly string[]>,random:()=>number):number[]{
- const burning=new Map<string,number>(),serves=(lamp:FateLamp)=>{
-  // The lamp's own cell, otherwise the nearest free one beside it: a lamp often hangs over a pillar or a table.
-  const cx=Math.round(lamp.x/CELL),cz=Math.round(lamp.z/CELL);let start='',best=Infinity;
-  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const key=(cx+dx)+','+(cz+dz),p=nodes.get(key);if(!p)continue;const far=dx||dz?1+Math.hypot(p.x-lamp.x,p.z-lamp.z):0;if(far<best){best=far;start=key;}}
-  const steps=new Map<string,number>();if(!start)return [];steps.set(start,0);
-  for(const [key,step] of steps)if(step<KEEP_STEPS)for(const next of graph.get(key)??[])if(!steps.has(next))steps.set(next,step+1);
-  return [...steps.keys()];
- };
- const ground=lamps.filter(l=>floorBand(l.floor)===0).map(lamp=>({lamp,cells:serves(lamp)}));
- for(const {cells} of ground)for(const key of cells)burning.set(key,(burning.get(key)??0)+1);
+ const serves=servedBy(nodes,graph),burning=new Uint16Array(nodes.size),ground=lamps.filter(l=>floorBand(l.floor)===0).map(lamp=>({lamp,cells:serves(lamp)}));
+ for(const {cells} of ground)for(const at of cells)burning[at]++;
  for(let i=ground.length-1;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[ground[i],ground[j]]=[ground[j],ground[i]];}
  const order:number[]=[];
- for(const {lamp,cells} of ground){if(lamp.keep||cells.some(key=>burning.get(key)!<2))continue;for(const key of cells)burning.set(key,burning.get(key)!-1);order.push(lamp.id);}
+ for(const {lamp,cells} of ground){if(lamp.keep||cells.some(at=>burning[at]<2))continue;for(const at of cells)burning[at]--;order.push(lamp.id);}
  return order;
 }
 export type NightBreath={state:'calm'|'warning'|'hunt'|'lull';/** Seconds left of that state. */left:number;phase:0|1|2;finale:boolean;/** Time stands still. */still:boolean;/** No swell. */lessMotion?:boolean};
@@ -71,9 +79,9 @@ export class LampFate{
   const [{id,taken}]=this.doomed.splice(next,1);if(inView&&!taken)this.witnessed--;
   this.out.add(id);this.wait=PACE;return [{id,seconds:inView?GUTTER:QUIET}];
  }
- /** The nearest lamp that burns on a floor. */
- nearest(p:Position,floor:number,radius:number):FateLamp|null{
-  const band=floorBand(floor);let best:FateLamp|null=null,near=radius;for(const l of this.lamps.values()){if(this.out.has(l.id)||floorBand(l.floor)!==band)continue;const far=Math.hypot(l.x-p.x,l.z-p.z);if(far<=near){near=far;best=l;}}return best;
+ /** The nearest lamp that burns on a floor. Without `clear` the caller has to look for walls in between. */
+ nearest(p:Position,floor:number,radius:number,clear?:(lamp:FateLamp)=>boolean):FateLamp|null{
+  const band=floorBand(floor);let best:FateLamp|null=null,near=radius;for(const l of this.lamps.values()){if(this.out.has(l.id)||floorBand(l.floor)!==band)continue;const far=Math.hypot(l.x-p.x,l.z-p.z);if(far<=near&&(!clear||clear(l))){near=far;best=l;}}return best;
  }
  /** The bell itself: every flame ducks and comes back. */
  tolled(){this.rung=0;}

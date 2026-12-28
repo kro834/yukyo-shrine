@@ -1,0 +1,114 @@
+import * as THREE from 'three';
+import {mix,noise,smooth,type Layer,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
+import {face,line,mound,pit} from '../relief.ts';
+
+/** A column of measures read smoothly: pairs of height and value, lowest first. */
+export const measure=(...rows:readonly (readonly [number,number])[])=>{
+ const n=rows.length,slope=(i:number)=>(rows[i+1][1]-rows[i][1])/(rows[i+1][0]-rows[i][0]),tangent=(i:number)=>{if(!i)return slope(0);if(i===n-1)return slope(n-2);const a=slope(i-1),b=slope(i);return a*b<=0?0:2*a*b/(a+b);};
+ return (x:number)=>{if(x<=rows[0][0])return rows[0][1];if(x>=rows[n-1][0])return rows[n-1][1];let i=0;while(x>rows[i+1][0])i++;const h=rows[i+1][0]-rows[i][0],t=(x-rows[i][0])/h,u=t*t,w=u*t;return (2*w-3*u+1)*rows[i][1]+(w-2*u+t)*tangent(i)*h+(3*u-2*w)*rows[i+1][1]+(w-u)*tangent(i+1)*h;};
+};
+/** Nets with rows of their own choosing are exact, so phones get their share here instead of in `Sculpt`. */
+export const part=(s:Sculpt,count:number,least=2)=>Math.max(least,Math.round(count*(s.detail<1?.66:1)));
+
+/** Middle of the head. Everything below is measured from it: x to his left, y up, z forward. */
+const HEAD:Vec=[0,1.76,.02];
+const SKIN:Stuff={color:'#b9ae9c',rough:.55,mottle:.22},HOLLOW:Stuff={color:'#a3978a',rough:.60,mottle:.3},TIRED:Stuff={color:'#857669',rough:.52},LIP:Stuff={color:'#8c6f62',rough:.48},SHAVEN:Stuff={color:'#8f877c',rough:.62},
+ HAIR:Stuff={color:'#3a3835',rough:.30,grain:.12},ROOTS:Stuff={color:'#4d4944',rough:.62},LID:Stuff={color:'#6d5a4f',rough:.42},
+ WHITE:Stuff={color:'#8f8a80',rough:.34},IRIS:Stuff={color:'#14110e',rough:.12};
+
+const wide=measure([-.175,.047],[-.128,.046],[-.118,.0475],[-.100,.0515],[-.085,.0555],[-.070,.0590],[-.050,.0628],[-.030,.0668],[-.010,.0705],[.010,.0728],[.030,.0722],[.050,.0728],[.070,.0704],[.088,.0628],[.102,.0510],[.112,.0375],[.118,.0220],[.121,.0040]),
+ front=measure([-.175,.034],[-.130,.040],[-.119,.0680],[-.112,.0775],[-.101,.0800],[-.088,.0752],[-.070,.0795],[-.050,.0795],[-.030,.0788],[-.010,.0790],[.010,.0815],[.022,.0862],[.036,.0866],[.052,.0838],[.070,.0752],[.088,.0608],[.102,.0450],[.112,.0310],[.118,.0170],[.121,.0030]),
+ back=measure([-.175,.060],[-.120,.060],[-.075,.070],[-.045,.084],[.000,.0970],[.030,.1005],[.060,.0945],[.085,.0770],[.102,.0560],[.112,.0380],[.118,.0220],[.121,.0040]);
+/** The bare skull at a bearing (0 in front, positive to his left) and a height. */
+const skull=(a:number,y:number,out:THREE.Vector3)=>{const c=Math.cos(a);return out.set(Math.sin(a)*wide(y),y,c>0?c*front(y):c*back(y));};
+
+// The eyes: lids half down, as somebody has them who looks at a smaller person.
+const EYE={x:.0315,z:.0545,ball:.0125,lid:.0141,half:.0145,up:.0021,low:-.0047,corner:-.0014};
+const margins=(q:number)=>{const k=Math.max(0,1-q*q);return [EYE.corner+.00012+(EYE.up-EYE.corner)*k**.75,EYE.corner-.00012+(EYE.low-EYE.corner)*k**.9] as const;};
+/** Rows of the face, denser where a lid, a nostril or a lip has to have an edge. Those marked with a second number stay on phones only if it is 1. */
+const ROWS:readonly (readonly [number,0|1])[]=[[-.1180,1],[-.1168,1],[-.1145,0],[-.1105,1],[-.1055,0],[-.1005,1],[-.0955,0],[-.0905,1],[-.0868,0],[-.0835,1],[-.0803,0],[-.0775,1],[-.0752,0],[-.0733,1],[-.0718,0],[-.0708,1],[-.0698,1],[-.0680,0],[-.0660,1],[-.0635,0],[-.0605,1],[-.0570,0],[-.0535,1],[-.0505,0],[-.0480,1],[-.0462,1],[-.0445,1],[-.0425,0],[-.0400,1],[-.0370,1],[-.0335,0],[-.0295,1],[-.0250,0],[-.0205,1],[-.0168,0],[-.0135,1],[-.0108,0],[-.0085,1],[-.0066,0],[-.0053,1],[EYE.low,1],[-.0038,1],[-.0013,1],[.0013,1],[EYE.up,1],[.0028,1],[.0042,0],[.0060,1],[.0082,0],[.0110,1],[.0145,0],[.0180,1],[.0212,1],[.0240,1],[.0275,0],[.0320,1],[.0380,0],[.0450,1],[.0530,0],[.0620,1],[.0720,0],[.0830,1],[.0930,1]];
+const noseHigh=measure([-.0500,0],[-.0478,.0016],[-.0458,.0066],[-.0432,.0138],[-.0400,.0176],[-.0365,.0190],[-.0320,.0176],[-.0230,.0146],[-.0130,.0118],[-.0030,.0086],[.0070,.0044],[.0170,0]),noseWide=measure([-.048,.0105],[-.040,.0128],[-.031,.0120],[-.020,.0104],[-.006,.0088],[.006,.0084],[.017,.0110]);
+/** What stands out of the skull towards the front. `inside` marks the points between the lids. */
+const relief=(x:number,y:number,inside:boolean,base:number)=>{
+ const m=Math.abs(x),side=x<0?-1:1,q=m/noseWide(y);
+ let z=noseHigh(y)*(1-smooth(.10,1.05,q));
+ z+=.0075*mound(m,y,.0126,-.0402,.0076,.0090)-.0045*pit(m,y,.0062,-.0462,.0040,.0022,-.3,.6);
+ z+=.0052*mound(x,y,side*.029,.0225,.032,.0125,side*-.10)+.0022*mound(x,y,0,.0225,.012,.010)-.0085*mound(m,y,.0300,.0025,.0250,.0185)-.0030*mound(m,y,.0165,.004,.010,.014);
+ // Philtrum, lips, chin; the mouth is level and shut, his right corner lies a little deeper.
+ z+=-.0012*line(x,y,[[0,-.050],[0,-.062]],.0045)+.0031*mound(m,y,.0075,-.0667,.0180,.0062)+.0024*mound(m,y,.0190,-.0688,.0120,.0042)+.0040*mound(x,y,0,-.0762,.0235,.0070)-.0036*line(x,y,[[-.0265,-.0709],[0,-.0707],[.0265,-.0708]],.0016)-.0021*mound(m,y,.0285,-.0712,.0055,.0065)+.0052*mound(x,y,0,-.1030,.0215,.0150)-.0026*mound(x,y,0,-.0885,.0200,.0070);
+ // Flat, long cheeks; one fold beside the mouth on his right, a shallow one from each wing of the nose, bags under the lids.
+ z+=-.0014*line(m,y,[[.0165,-.0370],[.0245,-.0500],[.0300,-.0640]],.0048,true)-.0026*line(x,y,[[-.0330,-.0560],[-.0352,-.0690],[-.0338,-.0830]],.0036,true)+.0013*line(m,y,[[.0190,-.0120],[.0310,-.0162],[.0440,-.0128]],.0050,true)-.0014*line(m,y,[[.0180,-.0170],[.0300,-.0225],[.0430,-.0195]],.0040,true)-.0006*(line(x,y,[[-.040,.0445],[0,.0470],[.034,.0448]],.0032,true)+line(x,y,[[-.030,.0560],[.004,.0575],[.041,.0555]],.0030,true))-.0011*(line(x,y,[[-.0062,.028],[-.0050,.0165]],.0024,true)+.7*line(x,y,[[.0056,.030],[.0052,.0175]],.0022,true));
+ // The lids lie over the ball of the eye; between them the skin falls back behind it.
+ const dx=m-EYE.x,far=EYE.lid**2-dx*dx-y*y;
+ if(far>0){const lid=EYE.z+Math.sqrt(far),deep=EYE.z+Math.sqrt(Math.max(0,.0100**2-dx*dx-y*y)),now=base+z,k=smooth(-.0028,.0028,lid-now),over=mix(now,lid,k)+.0009*k*(1-k)*4,crease=-.0012*line(m,y,[[.0190,.0050],[.0315,.0098],[.0450,.0055]],.0016,true);z=(inside?mix(over,Math.min(over,deep),1-smooth(.90,1,Math.abs(dx)/EYE.half)):over+crease)-base;}
+ return z;
+};
+/** What bulges sideways as well: cheekbones, the hollows under them, temples, the corner of the jaw. */
+const round=(a:number,y:number)=>{const m=Math.abs(a);return .0042*mound(m,y,.88,-.0145,.42,.0150)-.0058*mound(m,y,.86,-.0520,.50,.0300)-.0028*mound(m,y,1.10,.0330,.34,.0230)+.0030*mound(m,y,1.42,-.0660,.40,.0190);};
+const brow=(x:number,y:number)=>{const s=x<0?-1:1,m=Math.abs(x),line1=line(m,y,[[.0135,.0205],[.0260,.0246],[.0400,.0238],[.0485,.0196]],.0040,true);return line1*(.62+.38*noise(x*620,y*260,s));};
+/** Height of the hair's edge by bearing: a high forehead, a cut line before and behind the ear, a shaved nape. */
+const edge=measure([0,.0700],[.55,.0690],[.85,.0590],[1.05,.0440],[1.18,.0180],[1.28,-.0060],[1.40,-.0080],[1.52,.0170],[1.85,.0160],[2.05,-.0220],[2.35,-.0480],[Math.PI,-.0560]);
+
+export function headBones(s:Sculpt){for(const [k,d] of [['L',1],['R',-1]] as const)s.bone('eye'+k,'head',[HEAD[0]+d*EYE.x,HEAD[1],HEAD[2]+EYE.z]);}
+/** Point on the head for bearing and height, moved into the figure. */
+const place=(p:THREE.Vector3)=>{p.x+=HEAD[0];p.y+=HEAD[1];p.z+=HEAD[2];};
+
+export function head(s:Sculpt){
+ const rows=ROWS.filter(r=>s.detail>=1||r[1]),nu=part(s,54),NECK=part(s,7,5),nv=rows.length-1+NECK,flesh=new THREE.Vector3(),jaw=new THREE.Vector3(),throat=new THREE.Vector3(),spot:{x:number;y:number;a:number}={x:0,y:0,a:0};
+ const bearing=(u:number)=>{const t=u*2-1;return Math.PI*(.35*t+.65*t*t*t);};
+ /** The jaw line climbs from the chin to the ear; rows below the eyes follow it. */
+ const climb=(a:number)=>.052*smooth(.50,1.55,Math.abs(a));
+ const skin=(a:number,row:number,out:THREE.Vector3)=>{
+  const y0=rows[row][0],low=y0<-.012?(-.012-y0)/.106:0;let y=y0+climb(a)*low;const x=Math.sin(a)*wide(y),m=Math.abs(x),q=(m-EYE.x)/EYE.half,front=Math.abs(a)<1.2;let inside=false;
+  if(front&&Math.abs(q)<1.9){const [up,down]=margins(Math.min(1,Math.abs(q))),ease=1-smooth(1,1.9,Math.abs(q)),su=(up-EYE.up)*ease,sl=(down-EYE.low)*ease;inside=y0>EYE.low+1e-6&&y0<EYE.up-1e-6&&Math.abs(q)<1;
+   y+=y0>=EYE.up?su*(1-smooth(0,.013,y0-EYE.up)):y0<=EYE.low?sl*(1-smooth(0,.011,EYE.low-y0)):mix(sl,su,(y0-EYE.low)/(EYE.up-EYE.low));}
+  skull(a,y,out);const r=round(a,y);out.x+=Math.sin(a)*r;out.z+=Math.cos(a)*r;if(front)out.z+=relief(x,y,inside,out.z)*(1-smooth(.95,1.2,Math.abs(a)));spot.x=x;spot.y=y;spot.a=a;return out;
+ };
+ const at=(u:number,v:number,out:THREE.Vector3)=>{
+  const a=bearing(u),j=Math.round(v*nv);if(j>=NECK){skin(a,j-NECK,out);}
+  else{// Below the jaw: up the throat, then out under the chin.
+   const q=j/NECK;skin(a,0,jaw);const y=mix(-.172,jaw.y-.004,Math.min(1,q*1.35)),k=smooth(.52,1.02,q);throat.set(Math.sin(a)*.0475,y,Math.cos(a)*(Math.cos(a)>0?.050:.058)-.010);out.copy(throat).lerp(jaw,k);out.y=mix(y,jaw.y+.0015*Math.sin(k*Math.PI),k);spot.x=out.x;spot.y=out.y-.02;spot.a=a;}
+  return out;
+ };
+ const on=(shade:(x:number,y:number,a:number)=>number):Layer[1]=>(_p,u,v)=>{at(u,v,flesh);return shade(spot.x,spot.y,spot.a);};
+ s.net({nu,nv,exact:true,closed:true,flip:true,stuff:SKIN,bind:p=>{const t=smooth(1.630,1.665,p.y+(p.z<0?.02:0));return [['neck',1-t],['head',t]];},
+  at:(u,v,out)=>{at(u,v,out);place(out);},
+  shade:on((x,y)=>{const m=Math.abs(x);return (1-.96*pit(m,y,.0062,-.0462,.0036,.0020,-.3,.55))*(1-.45*line(x,y,[[-.0262,-.0709],[0,-.0707],[.0262,-.0708]],.0015));}),
+  blend:[[HOLLOW,on((x,y,a)=>{const m=Math.abs(x);return Math.max(.9*mound(Math.abs(a),y,.86,-.052,.55,.034),.8*mound(m,y,.030,.004,.026,.020),.7*smooth(-.112,-.120,y),.6*mound(m,y,.0135,-.030,.010,.022));})],
+   [SHAVEN,on((x,y,a)=>.62*smooth(-.056,-.074,y+.012*smooth(.4,1.2,Math.abs(a)))*(1-smooth(1.25,1.55,Math.abs(a)))*(.75+.25*noise(x*240,y*240))*(1-.8*mound(x,y,0,-.0712,.030,.0105)))],
+   [TIRED,on((x,y)=>.62*mound(Math.abs(x),y,.0290,-.0125,.0215,.0105)+.35*mound(Math.abs(x),y,.0200,.0030,.0100,.0100))],
+   [LIP,on((x,y)=>.78*Math.max(smooth(0,.35,mound(x,y,0,-.0745,.0268,.0078)),smooth(0,.4,mound(x,y,0,-.0690,.0268,.0062))))],
+   [LID,on((x,y)=>{const m=Math.abs(x),q=(m-EYE.x)/EYE.half;if(Math.abs(q)>1.02)return 0;const [up,low]=margins(q);return Math.max(1-smooth(.0002,.0013,Math.abs(y-up)),.55*(1-smooth(.0002,.0011,Math.abs(y-low))));})],
+   [HAIR,on((x,y)=>.88*brow(x,y))],
+   [ROOTS,on((_x,y,a)=>smooth(-.003,.003,y-edge(Math.abs(a))))]]});
+ for(const [k,d] of [['L',1],['R',-1]] as const){
+  // The ball of the eye, its pole forwards, so that the iris has rings of its own.
+  const c:Vec=[HEAD[0]+d*EYE.x,HEAD[1],HEAD[2]+EYE.z],turn=[0,.18,.30,.44,.50,.56,.80,1.10,1.45];
+  s.net({nu:part(s,16,12),nv:turn.length-1,exact:true,closed:true,flip:true,stuff:WHITE,bind:'eye'+k,occlusion:.35,at:(u,v,out)=>{const b=turn[Math.round(v*(turn.length-1))],r=EYE.ball*(b<.45?1+.035*Math.cos(b*3.4):1);out.set(c[0]-Math.sin(u*Math.PI*2)*Math.sin(b)*r,c[1]+Math.cos(u*Math.PI*2)*Math.sin(b)*r,c[2]+Math.cos(b)*r);},blend:[IRIS,(_p,_u,v)=>v<.53?1:0],shade:p=>1-.45*smooth(-.0015,.0035,p.y-c[1])});
+  ear(s,d);
+ }
+ hair(s);
+}
+/** An ear stands off the head at its back edge: rim, inner ridge, bowl and lobe. */
+function ear(s:Sculpt,d:number){
+ face(s,{at:[HEAD[0]+d*.0755,HEAD[1]-.012,HEAD[2]-.008],width:.0180,height:.0345,turn:[-.16,d*1.16,0],curve:-.004,rim:.012,nu:s.detail<1?12:16,nv:s.detail<1?15:19,stuff:SKIN,bind:'head',
+  edge:a=>{const b=a*d;return 1-.10*Math.max(0,-Math.cos(b))**2-.26*Math.max(0,Math.sin(b-2.0))**2+.05*Math.sin(b*2+.6);},
+  relief:(x,y)=>{const f=x*d,r=Math.hypot(f/.0165,y/.0325);return .0058*(smooth(.62,.86,r)*(1-smooth(.90,1.02,r)))*(1-.85*smooth(.2,1,-f/.012)*smooth(.02,-.01,y))+.0042*line(f,y,[[.0010,.0215],[.0062,.0080],[.0056,-.0080],[-.0010,-.0155]],.0052,true)-.0085*mound(f,y,-.0025,-.0030,.0085,.0130)+.0050*mound(f,y,-.0100,-.0040,.0050,.0075)+.0030*mound(f,y,-.0010,-.0260,.0110,.0110);},
+  shade:(x,y)=>1-.72*mound(x*d,y,-.0030,-.0045,.0080,.0125)-.25*mound(x*d,y,.004,.012,.007,.012),blend:[HOLLOW,(x,y)=>.8*(1-smooth(-.02,.02,y))*smooth(.004,.014,Math.abs(x))]});
+}
+/** Oiled hair, combed over from a parting as straight as a ruler: two sheets of combed ridges that leave the parting together
+ * and end in a cut line. Their edges run out into the skin, so nothing sits on the head like a cap. */
+function hair(s:Sculpt){
+ const N=new THREE.Vector3(),root=new THREE.Vector3(),end=new THREE.Vector3(),n=new THREE.Vector3(),A:Vec=[.0735,.121,.0880],crown=new THREE.Vector3(.22,.955,-.20).normalize(),part0=new THREE.Vector3(.40,.595,.70).normalize();
+ for(const d of [1,-1]){
+  const long=d<0,strands=long?30:17,from=(u:number)=>root.copy(part0).lerp(crown,smooth(0,1,Math.min(1,u/.46))).normalize();
+  const to=(u:number)=>{const a=mix(.90,Math.PI,u**.92),y=edge(a)-.002;return end.set(d*Math.sin(a)*Math.sqrt(1-(y/.121)**2),y/.121,Math.cos(a)*Math.sqrt(1-(y/.121)**2)).normalize();};
+  s.net({nu:part(s,long?76:42),nv:part(s,long?11:8),exact:true,flip:long,stuff:HAIR,bind:'head',
+   at:(u,v,out)=>{from(u);to(u);const w=Math.acos(Math.max(-1,Math.min(1,root.dot(end)))),k=Math.sin(w)||1;N.copy(root).multiplyScalar(Math.sin((1-v)*w)/k).addScaledVector(end,Math.sin(v*w)/k);
+    const y=.121*N.y;skull(Math.atan2(N.x,N.z),y,out);n.set(N.x/A[0],N.y/A[1],N.z/A[2]).normalize();
+    // Ridges the comb left, uneven in width; they fade where the hair is cut and where it leaves the parting.
+    const comb=Math.abs(Math.sin((u*strands+.9*noise(u*9,d*3.1)+.35*noise(u*5,v*3,4))*Math.PI)),body=smooth(0,.10,v)*(1-.80*smooth(.55,1,v))*(long?1:.75),front=smooth(0,.07,u);
+    out.addScaledVector(n,.0010+(.0082*body+(long?.0035*mound(u,v,.10,.30,.30,.42):0))*front-.0019*(1-comb**.7)*smooth(.02,.16,v)*(1-smooth(.92,1,v)));place(out);},
+   shade:(_p,u,v)=>.70+.42*Math.abs(Math.sin((u*strands+.9*noise(u*9,d*3.1)+.35*noise(u*5,v*3,4))*Math.PI))-.55*(1-smooth(0,.045,v)),blend:[ROOTS,(_p,_u,v)=>.7*smooth(.90,1,v)]});
+ }
+}
