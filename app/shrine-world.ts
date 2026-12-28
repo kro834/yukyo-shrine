@@ -51,12 +51,15 @@ export function* raisePlace({stage,scene,budget,offline,lit}:Stage,seed:number){
 function vacate({hotelBeds,scannedProps,shrubs}:House){for(const late of [hotelBeds,scannedProps,shrubs])late.dispose();}
 /** Takes down a world that was called off half-way. Nothing of it was drawn yet, so the graphics card only holds the picture
  * that surfaces reflect; the canvas gives its context back at once. */
-function abandon({environment,renderer,offline}:Stage){environment?.dispose();renderer.dispose();if(!offline)renderer.forceContextLoss();}
+function abandon({environment,renderer,offline}:Pick<Stage,'renderer'|'offline'>&Partial<Pick<Stage,'environment'>>){environment?.dispose();renderer.dispose();if(!offline)renderer.forceContextLoss();}
 /** Builds the place piece by piece, then the rules of a run and the picture of it. Every `yield` is a point where the
  * browser may draw a frame before going on, or where the whole thing may be called off. */
 export function* raiseWorld(canvas:HTMLCanvasElement,rendererOverride:THREE.WebGLRenderer|undefined,seed:number,stage:StageId){
   THREE.DefaultLoadingManager.setURLModifier(url=>assetPath(url));
-  const open=openStage(canvas,rendererOverride,stage),{scene,camera,renderer}=open,mountain=stage==='mountain';let house:House|undefined,finished=false;
+  let begun:THREE.WebGLRenderer|undefined,open:Stage;
+  // Even an empty stage may fail, and a page that leaves such contexts behind soon gets no new one.
+  try{open=openStage(canvas,rendererOverride,stage,r=>{begun=r;});}catch(error){if(begun)abandon({renderer:begun,offline:!!rendererOverride});throw error;}
+  const {scene,camera,renderer}=open,mountain=stage==='mountain';let house:House|undefined,finished=false;
   try{
     const place=yield* raisePlace(open,seed),{circusPlan,mirrorPickups}=place;house=place.house;open.lift=place.layout.land;open.ground=place.layout.ground;
     const circus=circusPlan?new CircusRuntime(circusPlan,mountain?{maxSpeed:MINE_SPEED,acceleration:8,braking:10}:undefined):undefined;
@@ -75,10 +78,13 @@ type BuildOptions={seed?:number;stage?:StageId;/** Asked between two slices. */c
 /** The same place, built between frames: the page keeps moving and may change its mind. Resolves to null when cancelled. */
 export async function buildWorld(canvas:HTMLCanvasElement,{seed=Math.floor(Math.random()*0xffffffff),stage='shrine',cancelled=()=>false,slice=14,report}:BuildOptions={}){
   const work=raiseWorld(canvas,undefined,seed,stage),progress=new BuildProgress();let from=performance.now();
-  for(;;){
-    const step=work.next();if(step.done){report?.(1,progress.part);return step.value;}
-    progress.step(step.value);if(performance.now()-from<slice)continue;
-    report?.(progress.share,progress.part);await new Promise<void>(resolve=>setTimeout(resolve,0));
-    if(cancelled()){work.return(undefined as never);return null;}from=performance.now();
-  }
+  // However this ends, a place that is not finished is taken down; for a finished one there is nothing left to do.
+  try{
+    for(;;){
+      const step=work.next();if(step.done){report?.(1,progress.part);return step.value;}
+      progress.step(step.value);if(performance.now()-from<slice)continue;
+      report?.(progress.share,progress.part);await new Promise<void>(resolve=>setTimeout(resolve,0));
+      if(cancelled())return null;from=performance.now();
+    }
+  }finally{work.return(undefined as never);}
 }

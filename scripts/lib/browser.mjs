@@ -17,7 +17,6 @@ const playwright=()=>{
  if(global&&existsSync(global))return require(global);
  throw new Error('No playwright found. Set PLAYWRIGHT to its folder.');
 };
-export const FRAME=1000/60;
 const ARGS=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio','--js-flags=--expose-gc','--enable-precise-memory-info'];
 const PHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 /** Notches and home bars of the phones the layout was drawn for. */
@@ -27,7 +26,7 @@ const insetsOf=(w,h)=>w===390&&h===844?{top:47,bottom:34}:w===844&&h===390?{left
  * that is drawn), clock (whether the probe takes the clock over),
  * blind (the world is never drawn, for tests of the rules alone). Returns the page with a log of everything that went wrong in it. */
 export async function openBrowser({width=1280,height=720,touch=false,base='http://localhost:5176',storage={},seed=17,scale=.12,clock=true,blind=false}={}){
- const browser=await playwright().chromium.launch({args:ARGS});
+ const browser=await playwright().chromium.launch({args:ARGS,handleSIGINT:false,handleSIGTERM:false,handleSIGHUP:false});
  try{
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,...(touch?{isMobile:true,hasTouch:true,userAgent:PHONE}:{})}),page=await context.newPage(),cdp=await context.newCDPSession(page),troubles=[];
   page.on('pageerror',e=>troubles.push({kind:'error',text:String(e?.stack??e).slice(0,400)}));
@@ -76,6 +75,8 @@ export function probe({seed,scale,clock,storage,blind}){
 
  // --- What the graphics card is asked to build, whoever asks -------------------------------------------------------
  const links=[];let where='start';
+ // Blind means blind: warming the shaders up behind the veil costs a software renderer minutes, and nobody would see the picture.
+ if(blind&&window.WebGL2RenderingContext)for(const name of ['drawArrays','drawElements','drawRangeElements','drawArraysInstanced','drawElementsInstanced'])WebGL2RenderingContext.prototype[name]=()=>{};
  if(window.WebGL2RenderingContext){const link=WebGL2RenderingContext.prototype.linkProgram;WebGL2RenderingContext.prototype.linkProgram=function(p){
   let name='';try{for(const s of this.getAttachedShaders(p)??[]){const source=this.getShaderSource(s)??'';name=/#define SHADER_NAME (.+)/.exec(source)?.[1]||(/#define SHADER_TYPE (.+)/.exec(source)?.[1]??name);}}catch{/* a lost context has no shaders */}
   links.push({name:name||'unnamed',where,at:Math.round(now())});return link.call(this,p);};}
@@ -115,8 +116,10 @@ export function probe({seed,scale,clock,storage,blind}){
  /** Plays n frames; the last one is drawn when asked for. */
  const advance=async(n,{render=false}={})=>{
   if(!driven){T=now();driven=true;}
-  for(let i=0;i<n;i++){T+=STEP;draw=render&&i===n-1;fire();turn(T,draw);await between();}
-  draw=true;animate(n*STEP);await between();return snapshot();
+  const first=lengths.length;for(let i=0;i<n;i++){T+=STEP;draw=render&&i===n-1;fire();turn(T,draw);await between();}
+  draw=true;animate(n*STEP);await between();
+  // What the frames that were not slow will have taken: on a busy machine their own length says too much, so none counts for more than the usual.
+  const usual=lengths.slice(-200).map(l=>l.ms).sort((a,b)=>a-b)[Math.min(100,lengths.length>>1)]??0;return {...snapshot(),others:lengths.slice(first).reduce((sum,l)=>sum+(l.ms>50?0:Math.min(l.ms,usual)),0)};
  };
  /** Real time again, going on where the game's clock stands. Used while modules load and a world is being built. */
  const release=()=>{if(!driven)return;offset=T-real.now();driven=false;for(const [id,t] of [...timers]){timers.delete(id);const wait=Math.max(0,t.at-T);if(t.every)real.setInterval(()=>t.fn(...t.args),t.every);else real.setTimeout(()=>t.fn(...t.args),wait);}for(const a of moving.keys())try{if(a.playState==='paused')a.play();}catch{/* gone */}moving.clear();};
@@ -148,7 +151,7 @@ export function probe({seed,scale,clock,storage,blind}){
   hook();const s=shell()?.store?.get?.()??null,out={t:Math.round(now()),frames:count,phase:phase(),device:document.documentElement.dataset.device??s?.device??null,locked:!!document.pointerLockElement,share,links:links.length,shakes};
   if(!world)return out;const p=world.camera.position,r=world.camera.rotation,run=call('runStatus',{}),bag=call('collection',{...NONE}),focus=call('focus'),tools=call('abilities');
   return {...out,x:p.x,y:p.y,z:p.z,yaw:r.y,pitch:r.x,stage:world.stage,seed:world.seed,mode:world.playMode,threat:run.state,pressure:run.pressure,deaths:run.deaths,elapsed:run.elapsed,escapes:run.escapes,held:{blue:bag.blue,red:bag.red,gold:bag.gold},offered:{blue:bag.blueOffered,red:bag.redOffered},dropped:bag.dropped??0,unlocked:!!bag.unlocked,
-   finale:world.finale??null,omen:call('omenRemaining',0),rite:call('riteStatus'),completed:!!world.completed,riding:!!world.riding,light:!!(world.lit??world.flashlight?.visible),crouching:!!world.crouching,burst:tools?.burst.left??world.burstCooldown,stop:tools?.stop.active??world.timeStopRemaining,stopWait:tools?.stop.left??world.timeStopCooldown,items:call('itemStatus',{}),mirror:tools?{count:tools.mirror.count,remaining:tools.mirror.active}:call('mirrorStatus',{}),notes:call('noteStatus',{found:[]}).found.length,
+   finale:world.finale??null,omen:call('omenRemaining',0),rite:call('riteStatus'),completed:!!world.completed,riding:!!world.riding,light:!!(world.lit??world.flashlight?.visible),crouching:!!world.crouching,burst:tools?.burst.left??world.burstCooldown,stop:tools?.stop.active??world.timeStopRemaining,stopWait:tools?.stop.left??world.timeStopCooldown,items:call('itemStatus',{}),mirror:tools?{count:tools.mirror.count,remaining:tools.mirror.active}:call('mirrorStatus',{}),told:!!call('marks')?.reading,notes:call('noteStatus',{found:[]}).found.length,
    focus:focus?.kind??(call('nearAltar',false)?'altar':call('nearDoor',false)?'door':null),mechanism:call('mechanismNear','')||'',steer:steer()};
  };
 
@@ -216,7 +219,8 @@ export function probe({seed,scale,clock,storage,blind}){
   const list=world.enemies?.actors;if(list)return list.map(e=>({kind:e.kind,x:e.position.x,z:e.position.z,floor:e.floor,mode:e.brain?.mode,dormant:!!e.dormant})).filter(e=>Math.abs(e.floor-0)<1);
   return world.scene.children.filter(o=>o.name.startsWith('horror-')&&o.visible&&o.position.y<4).map(o=>({kind:o.name.slice(7),x:o.position.x,z:o.position.z,floor:0}));
  };
- const lanterns=()=>(world.lanternStatus?.()??world.lanterns?.sites??[]).map(l=>({x:l.x??l.position?.x,z:l.z??l.position?.z,lit:!!(l.lit??l.burning)})).filter(l=>Number.isFinite(l.x));
+ /** Crossing lanterns. A world that does not name them still has them as walls of one size; whether they burn it then only tells by what they have said. */
+ const lanterns=()=>(world.lanternStatus?.()??world.obstacles.filter(o=>o.maxY===1.25&&Math.abs(o.maxX-o.minX-.44)<.01&&Math.abs(o.maxZ-o.minZ-.44)<.01).map(o=>({x:(o.minX+o.maxX)/2,z:(o.minZ+o.maxZ)/2}))).map(l=>({x:l.x??l.position?.x,z:l.z??l.position?.z,lit:!!(l.lit??l.burning)})).filter(l=>Number.isFinite(l.x));
 
  // --- What a visitor can read and press ----------------------------------------------------------------------------
  const labelOf=e=>(e.getAttribute?.('aria-label')||e.textContent||'').replace(/\s+/g,' ').trim();
@@ -265,7 +269,9 @@ export function probe({seed,scale,clock,storage,blind}){
     // Here the layers have to let the finger through as they really do.
     style.disabled=true;const wide=r.width>=43.5||hits(-21.5,0)&&hits(21.5,0),tall=r.height>=43.5||hits(0,-21.5)&&hits(0,21.5);style.disabled=false;if(!wide||!tall)say('small target',e,text,Math.round(r.width)+' x '+Math.round(r.height)+' px');
    }
-   const things=[...words.map(o=>({...o,word:true})),...presses.filter(o=>o.live).map(o=>({...o,word:false}))];
+   // The box of a line reaches beyond its ink above and below, in vertical writing to the sides: boxes may touch where the words do not.
+   const ink=o=>{const upright=/^vertical/.test(getComputedStyle(o.e).writingMode),{left,right,top,bottom,width,height}=o.r,x=upright?width*.13:0,y=upright?0:height*.13;return {left:left+x,right:right-x,top:top+y,bottom:bottom-y,width:width-2*x,height:height-2*y};};
+   const things=[...words.map(o=>({...o,r:ink(o),word:true})),...presses.filter(o=>o.live).map(o=>({...o,word:false}))];
    for(let i=0;i<things.length;i++)for(let j=i+1;j<things.length;j++){
     const a=things[i],b=things[j];if(a.e===b.e||a.e.contains(b.e)||b.e.contains(a.e)||!a.word&&!b.word&&a.e.parentElement===b.e.parentElement&&a.r.width*a.r.height===0)continue;
     const w=Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left),h=Math.min(a.r.bottom,b.r.bottom)-Math.max(a.r.top,b.r.top);if(w<3||h<3)continue;

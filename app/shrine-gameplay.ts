@@ -16,6 +16,8 @@ import {flashHits,lightBlocked} from './flash-visibility.ts';
 import type {Hill} from './relief.ts';
 import {STAIRS,UPPER_HEIGHT,floorHeightAt,upperPartitions,upperBarriers,stairRails,upperDoors} from './annex.ts';
 import {CROUCH_NEAR,CROUCH_SIGHT,CROUCH_TARGET,STAND_TARGET} from './posture.ts';
+import type {Den} from './structures/kinds/azekura.ts';
+import {BLIND} from './mover-motion.ts';
 import {NOTICE_OFF,SUSPECT_AT,FORGET_AT,litFillRate,darkFillRate,stepAlert,turnToward,type NoticeRules} from './notice.ts';
 export function segmentBlocked(a:Position,b:Position,obstacles:Obstacle[]){return segmentHits(obstacles,a.x,a.z,b.x,b.z);}
 const doorBox=(d:DoorSpec,half=d.opening?d.opening/2:1.48):Obstacle=>({minX:d.x-(d.alongX?half:.13),maxX:d.x+(d.alongX?half:.13),minZ:d.z-(d.alongX?.13:half),maxZ:d.z+(d.alongX?.13:half)});
@@ -126,12 +128,18 @@ const NO_WALLS:Obstacle[]=[];
 /** One storey of the navigation graph in whole numbers, beside the text-keyed maps that rides, omens and tests read. */
 class Storey{
  readonly field:NavField;readonly points:readonly Position[];
- private readonly links:readonly (readonly number[])[];private readonly self:Int32Array;private readonly from:Int32Array;private readonly queue:Int32Array;private readonly probe={x:0,z:0};
+ private readonly links:readonly (readonly number[])[];/** The gated passage of every node, −1 for none, and which passages are shut. */private readonly passage:Int16Array;private shut=new Uint8Array(0);private readonly self:Int32Array;private readonly from:Int32Array;private readonly queue:Int32Array;private readonly probe={x:0,z:0};
  constructor(readonly nodes:ReadonlyMap<string,Position>,graph:ReadonlyMap<string,readonly string[]>,private readonly walls:Obstacle[]){
   this.field=new NavField(nodes,graph);this.points=[...nodes.values()];const n=this.points.length;
   this.links=this.field.keys.map(k=>(graph.get(k)??[]).map(to=>this.field.indexOf(to)).filter(i=>i>=0));
-  this.self=Int32Array.from({length:n},(_,i)=>i);this.from=new Int32Array(n);this.queue=new Int32Array(n);
+  this.passage=new Int16Array(n).fill(-1);this.self=Int32Array.from({length:n},(_,i)=>i);this.from=new Int32Array(n);this.queue=new Int32Array(n);
  }
+ setPassages(list:readonly (readonly string[])[]){this.passage.fill(-1);list.forEach((cells,p)=>{for(const k of cells){const i=this.field.indexOf(k);if(i>=0)this.passage[i]=p;}});this.shut=new Uint8Array(list.length);}
+ shutPassage(p:number,shut:boolean){this.shut[p]=shut?1:0;}
+ /** The passage in which a point lies, −1 for none. */
+ passageAt(p:Position){const i=this.inCell(Math.round(p.x/4),Math.round(p.z/4));return i<0?-1:this.passage[i];}
+ /** Whether the step from one node to the next leads into a passage that is shut to whoever comes from outside. */
+ closed(from:number,to:number){const p=this.passage[to];return p>=0&&this.shut[p]>0&&p!==this.passage[from];}
  /** Reading a field that holds each node's own number answers which node stands in a cell. */
  private inCell(x:number,z:number){this.probe.x=x*4;this.probe.z=z*4;const i=this.field.at(this.self,this.probe);return i===Infinity?-1:i;}
  /** The nearest node in clear line of `p`, −1 for none. With a `within` radius of up to 8 m only the surrounding
@@ -147,11 +155,12 @@ class Storey{
  beside(p:Position,beyond:number,within=Infinity):Position|null{
   let best:Position|null=null,least=within;for(const q of this.points){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d>beyond&&d<least){best=q;least=d;}}return best;
  }
- /** `centred`: by way of the node beside it in any case, never straight past a corner. */
+ /** A shut passage holds back whoever only wants to pass: it is entered only by a way that ends in it.
+  * `centred`: by way of the node beside it in any case, never straight past a corner. */
  route(start:Position,target:Position,within=Infinity,machines=NO_WALLS,centred=false):Position[]{
-  const {points,links,from,queue}=this,a=this.nearest(start,within,machines),b=a<0?-1:this.nearest(target,within,machines);if(b<0)return [];
+  const {points,links,from,queue,passage}=this,a=this.nearest(start,within,machines),b=a<0?-1:this.nearest(target,within,machines);if(b<0)return [];
   from.fill(-1);from[a]=a;queue[0]=a;
-  for(let head=0,tail=1;head<tail&&from[b]<0;head++){const at=queue[head],p=points[at];for(const to of links[at])if(from[to]<0&&!segmentHits(machines,p.x,p.z,points[to].x,points[to].z)){from[to]=at;queue[tail++]=to;}}
+  for(let head=0,tail=1;head<tail&&from[b]<0;head++){const at=queue[head],p=points[at];for(const to of links[at])if(from[to]<0&&(passage[to]===passage[b]||!this.closed(at,to))&&!segmentHits(machines,p.x,p.z,points[to].x,points[to].z)){from[to]=at;queue[tail++]=to;}}
   if(from[b]<0)return [];
   const way:Position[]=[];for(let k=b;k!==a;k=from[k])way.push(points[k]);way.reverse();
   const first=way[0],on=points[a];if(Math.hypot(on.x-start.x,on.z-start.z)>.3&&(centred||!first||segmentHits(this.walls,start.x,start.z,first.x,first.z)||segmentHits(machines,start.x,start.z,first.x,first.z)))way.unshift(on);
@@ -189,6 +198,8 @@ function regard(e:Enemy,sensed:Position|null,dt:number){
  if(sensed)e.suspect=placed(e.suspect,sensed);if(!e.suspect)return false;
  e.facing=turnToward(e.facing,Math.atan2(e.suspect.x-e.position.x,e.suspect.z-e.position.z),dt);return true;
 }
+/** Whoever is after the visitor and close behind sees his feet below a blind and the slats swing. */
+export const looksPast=(e:Enemy,distance:number)=>e.brain.mode==='chase'&&distance<=BLIND.near;
 /** After the visitor on this storey, for whatever reason: pursuers and the bell's hunters are never held back by a budget,
  * but they fill its places. Else a chase would still draw a crowd with every step of the flight. */
 const engaged=(e:Enemy,floor:number)=>!e.dormant&&Math.abs(floorBand(e.floor)-floor)<=.3&&(e.brain.mode==='chase'||e.brain.mode==='patrol'&&!!e.investigate);
@@ -220,6 +231,16 @@ export class Enemies {
   playerExposure=1;
   /** What the ground hides on a slope, asked after the walls and only between two bodies on the ground storey. */
   hill:Hill|null=null;
+  /** The low place under the store: who is seen in there, who may go in, and where they look for him. */
+  den:Den|null=null;
+  /** Where to run while the place of the visitor is behind a gate (`StructureRuntime.standIn`). */
+  standIn:((p:Position)=>Position|null)|null=null;
+  /** The ground floor without the bars that only stop a body of full height: for every eye, and for the legs of those that crawl anyway. */
+  lowWalls:Obstacle[]|null=null;
+  /** The leaves of moon doors and bell gates, which are among the walls as well: a mask without an errand may still walk up to one and push. */
+  leaves:Obstacle[]=NO_WALLS;
+  /** Hanging blinds: for eyes only, and none for a mask that is already close behind him. */
+  veils:Obstacle[]=NO_WALLS;
   /** null = a chase without shape, as the class alone has always run it. */
   manner:MannerRules|null=null;
   /** Graded noticing; NOTICE_OFF keeps the historical sees-then-chases rule. */
@@ -238,11 +259,28 @@ export class Enemies {
   private readonly bodies=new WeakSet<Position>();
   private readonly aim={x:0,z:0};
   private mechanismSource:Obstacle[]|null=null;
-  private mechanismWalls:Obstacle[]=[];
-  setMechanismBlockers(items:Obstacle[]){
+  private mechanismWalls:Obstacle[]=[];private mechanismSmall:Obstacle[]=[];
+  /** `small`: the same list without the gates that only stop a body of full height. */
+  setMechanismBlockers(items:Obstacle[],small=items){
     if(items===this.mechanismSource)return;this.mechanismSource=items;
-    this.mechanismWalls=items.map(o=>({...o,minX:o.minX-RADIUS,maxX:o.maxX+RADIUS,minZ:o.minZ-RADIUS,maxZ:o.maxZ+RADIUS}));
+    const wide=(o:Obstacle)=>({...o,minX:o.minX-RADIUS,maxX:o.maxX+RADIUS,minZ:o.minZ-RADIUS,maxZ:o.maxZ+RADIUS});
+    this.mechanismWalls=items.map(wide);this.mechanismSmall=small===items?this.mechanismWalls:small.map(wide);
   }
+  /** Passages the bell opens and shuts, by their cells. A shut one is left out of every way that only leads through it; whoever
+   * stands inside walks out, and whoever is sent there may enter. */
+  setPassages(list:readonly (readonly string[])[]){this.storeys[0].setPassages(list);}
+  shutPassages(shut:(passage:number)=>boolean,count:number){
+    for(let p=0;p<count;p++)this.storeys[0].shutPassage(p,shut(p));
+    for(const e of this.actors)if(e.route.length&&floorBand(e.floor)===0){e.route=[];e.planIn=Math.min(e.planIn,.03*e.id);}
+  }
+  /** The passage in which a mask's way ends, −1 for none. Close to its goal it has no route any more, and the errand answers. */
+  boundFor(e:Enemy){
+    if(floorBand(e.floor)!==0||e.destinationFloor!==0)return -1;
+    const ground=this.storeys[0],end=e.route.length?ground.passageAt(e.route[e.route.length-1]):-1;if(end>=0)return end;
+    const errand=e.brain.mode==='chase'?e.brain.lastSeen:e.investigate??e.patrol?.point;return errand?ground.passageAt(errand):-1;
+  }
+  /** Whether a blind hangs between a mask and the visitor; eyes at these heights. */
+  private veiled(e:Enemy,eye:number,player:Position,body:number,distance:number){return this.veils.length>0&&!looksPast(e,distance)&&rayHits(this.veils,e.position.x,eye,e.position.z,player.x,body,player.z);}
   private areaAt:(p:Position,floor?:number)=>AreaColor;
   private readonly areas=new Map<number,AreaColor>();
   private deepened={at:0,value:AREA_MULTIPLIERS.blue};
@@ -425,7 +463,7 @@ export class Enemies {
     return true;
   }
   /** One stunned enemy: the burst body, shared with wards. */
-  stunActor(e:Enemy,seconds=STUN_SECONDS){if(e.dormant)this.wake(e);e.brain.stun(seconds);e.manner=null;e.order=null;e.heard=null;e.riftWindup=0;this.rifts.delete(e.id);e.route=[];e.investigate=null;e.searchBranches=0;e.searchTime=0;e.alert=0;e.suspect=null;e.hunting=0;e.wakeTurn=0;if(isFinale(e.kind)){e.planIn=0;e.waypoint=null;e.flankPoint=null;e.doorWait=0;this.finaleObservation=null;if(e.kind==='wrath')e.traitTime=0;}}
+  stunActor(e:Enemy,seconds=STUN_SECONDS){this.den?.leave(e.id);if(e.dormant)this.wake(e);e.brain.stun(seconds);e.manner=null;e.order=null;e.heard=null;e.riftWindup=0;this.rifts.delete(e.id);e.route=[];e.investigate=null;e.searchBranches=0;e.searchTime=0;e.alert=0;e.suspect=null;e.hunting=0;e.wakeTurn=0;if(isFinale(e.kind)){e.planIn=0;e.waypoint=null;e.flankPoint=null;e.doorWait=0;this.finaleObservation=null;if(e.kind==='wrath')e.traitTime=0;}}
   burst(player:Position&{y?:number},blockers:Obstacle[],floor=0,yaw=0,pitch=0,terrain?:(x:number,z:number)=>number,sleeps=false){let count=0;for(const e of this.actors)if(flashHits({x:player.x,z:player.z,y:player.y??floor+1.5},e.position,floor,e.floor,yaw,pitch,blockers,e.kind==='mire'?[.22,.42,.58]:undefined,terrain,floor<1&&e.floor<1?this.hill:null)){if(sleeps&&!isFinale(e.kind))this.sleepActor(e);else this.stunActor(e,isFinale(e.kind)?FINALE_STUN:STUN_SECONDS);count++;}return count;}
   /** An omen delays the pursuer's first move; `avoid` prefers a spawn on the far side from the altar. Two random draws, as before. */
   beginFinale(player:Position,floor:number,random:()=>number,omenSeconds=0,avoid?:Position){
@@ -440,7 +478,7 @@ export class Enemies {
     const boss:Enemy={...this.actors[0],id:12,kind:this.finalKind,home:{...home},position:{...home},homeFloor:level,floor:level,destinationFloor:level,lastSeenFloor:level,brain:new EnemyBrain(),route:[],waypoint:null,investigate:null,searchTime:0,searchBranches:0,planIn:0,traitTime:0,flankPoint:null,visits:new Map(),patrol:null,doorWait:0,lastNode:null,step:0,facing:Math.atan2(player.x-home.x,player.z-home.z),wakeIn:omenSeconds,wakeTurn:0,alertSource:undefined,alert:0,suspect:null,hunting:0,dormant:false,pin:null,detour:false,manner:null,order:null,heard:null,leash:null,unseenFor:0,heardAt:0};
     this.finaleObservation=null;this.actors=[boss];this.patrolOwners.clear();this.ownedFor.length=0;return this.finalKind;
   }
-  reset(){this.rifts.clear();this.flights.clear();if(this.regularActors){this.actors=this.regularActors;this.regularActors=null;}this.finalKind=null;this.finaleObservation=null;this.squadCooldown=0;this.patrolClock=0;for(const t of this.patrolTargets){t.visits=0;t.lastVisited=0;}for(const e of this.actors){e.position={...e.home};e.riftWindup=0;e.traitTime=0;e.flankPoint=null;e.brain=new EnemyBrain();e.brain.reacquireDelay=4;e.waypoint=null;e.route=[];e.planIn=0;e.investigate=null;e.searchTime=0;e.doorWait=0;e.floor=e.homeFloor;e.destinationFloor=e.homeFloor;e.searchBranches=0;e.patrol=null;e.alert=0;e.suspect=null;e.hunting=0;e.wakeIn=0;e.wakeTurn=0;e.manner=null;e.order=null;e.facing=0;e.step=0;e.lastNode=null;e.visits.clear();e.pin=null;e.detour=false;e.heard=null;e.heardAt=0;}this.applyDormant();}
+  reset(){this.rifts.clear();this.den?.reset();this.flights.clear();if(this.regularActors){this.actors=this.regularActors;this.regularActors=null;}this.finalKind=null;this.finaleObservation=null;this.squadCooldown=0;this.patrolClock=0;for(const t of this.patrolTargets){t.visits=0;t.lastVisited=0;}for(const e of this.actors){e.position={...e.home};e.riftWindup=0;e.traitTime=0;e.flankPoint=null;e.brain=new EnemyBrain();e.brain.reacquireDelay=4;e.waypoint=null;e.route=[];e.planIn=0;e.investigate=null;e.searchTime=0;e.doorWait=0;e.floor=e.homeFloor;e.destinationFloor=e.homeFloor;e.searchBranches=0;e.patrol=null;e.alert=0;e.suspect=null;e.hunting=0;e.wakeIn=0;e.wakeTurn=0;e.manner=null;e.order=null;e.facing=0;e.step=0;e.lastNode=null;e.visits.clear();e.pin=null;e.detour=false;e.heard=null;e.heardAt=0;}this.applyDormant();}
   // What needs a closure lives in methods of its own: inside the loop of `update` it would cost every mask a scope in every step.
   /** The next stretch of a search: the neighbour visited least. A mask that still owes one turns back at a dead end (`owed`). */
   private searchOn(e:Enemy,upstairs:number,owed:boolean){
@@ -452,7 +490,9 @@ export class Enemies {
   private wander(e:Enemy,upstairs:number,blockers:Obstacle[]){
     const current=this.closest(e.position,upstairs,ROUTE_SEARCH);if(!current)return;
     if(current.distance>.35){e.waypoint=current.point;return;}
-    const {nodes}=this.storey(upstairs),choices=(this.graphOf(upstairs).get(current.key)??[]).filter(k=>!segmentBlocked(e.position,nodes.get(k)!,blockers));
+    // A leaf gives way to whoever pushes it: between two shut pairs a mask would otherwise find no way at all and stand for good.
+    const storey=this.storey(upstairs),{nodes,field}=storey,here=field.indexOf(current.key),free=(k:string)=>!segmentBlocked(e.position,nodes.get(k)!,blockers)||!upstairs&&segmentBlocked(e.position,nodes.get(k)!,this.leaves);
+    const choices=(this.graphOf(upstairs).get(current.key)??[]).filter(k=>free(k)&&!storey.closed(here,field.indexOf(k)));
     e.step++;e.visits.set(current.key,(e.visits.get(current.key)??0)+1);
     choices.sort((a,b)=>((e.visits.get(a)??0)+(a===e.lastNode?4:0))-((e.visits.get(b)??0)+(b===e.lastNode?4:0))||((a.charCodeAt(0)+e.id+e.step)%7)-((b.charCodeAt(0)+e.id+e.step)%7));
     e.lastNode=current.key;e.waypoint=choices[0]?nodes.get(choices[0])!:null;
@@ -496,11 +536,12 @@ export class Enemies {
         this.finaleObservation={point:{x:player.x,z:player.z},floor:playerFloor,velocity};
       }
     }
+    this.den?.step(dt,player,playerFloor);
     let caught=false;this.patrolClock+=dt;this.squadCooldown=Math.max(0,this.squadCooldown-dt);
     let sighting:{source:Enemy;point:Position;floor:number}|null=null;
     for(const e of this.actors){
       const omniscient=isFinale(e.kind);if(!omniscient&&!this.bodies.has(e.position)){e.position={x:e.position.x,z:e.position.z};this.bodies.add(e.position);}
-      const at=e.position,upstairs=floorBand(e.floor),blockers=upstairs>9?thirdBlockers:upstairs?upperBlockers:groundBlockers,machines=this.machines(upstairs),level=Math.abs(playerFloor-e.floor)<1;
+      const at=e.position,upstairs=floorBand(e.floor),small=e.kind==='mire',open=upstairs?null:this.lowWalls,blockers=upstairs>9?thirdBlockers:upstairs?upperBlockers:small&&open?open:groundBlockers,machines=small&&!upstairs?this.mechanismSmall:this.machines(upstairs),den=upstairs?null:this.den,level=Math.abs(playerFloor-e.floor)<1;
       const dx=player.x-at.x,dz=player.z-at.z,distance=Math.hypot(dx,dz);
       if(e.dormant){if(level&&this.playerMoving&&(distance<WAKE_CONTACT||(!this.playerCrouching&&distance<this.notice.darkRadius)))this.wake(e);continue;}
       const flight=this.flights.size?this.flights.get(e.id):undefined;if(flight&&this.fly(e,flight,dt))continue;
@@ -518,8 +559,8 @@ export class Enemies {
       const seeThrough=targetStair&&currentStair===targetStair?targetStair.footprint:undefined;
       const low=this.playerCrouching&&!omniscient,shown=omniscient?1:Math.max(0,Math.min(1,this.playerExposure));
       const sight=base.sight*balance.sense*this.difficulty.sense*this.modifiers.sense*(low?CROUCH_SIGHT:1)*shown,near=base.nearSight*balance.sense*(low?CROUCH_NEAR:1)*shown;
-      const eye=e.floor+(this.humanMotion?1.62:e.kind==='mire'?.52:2.05),body=playerFloor+(low?CROUCH_TARGET:STAND_TARGET),hill=upstairs?null:this.hill;
-      const sees=(omniscient||detectable&&(!lampEyed(e.kind)||lightOn))&&level&&distance<sight&&(omniscient||facing>base.cone||distance<Math.min(BEHIND,near))&&!rayHits(blockers,at.x,eye,at.z,player.x,body,player.z,seeThrough)&&!(hill&&hill(at.x,at.z,eye,player.x,player.z,body));
+      const eye=e.floor+(e.kind==='mire'?.52:den?.bent(e.id,at)?.85:this.humanMotion?1.62:2.05),body=playerFloor+(low?CROUCH_TARGET:STAND_TARGET),hill=upstairs?null:this.hill;
+      const boards=!!den&&den.hides(e.id,at,player,small),sees=!boards&&(omniscient||detectable&&(!lampEyed(e.kind)||lightOn))&&level&&distance<sight&&(omniscient||facing>base.cone||distance<Math.min(BEHIND,near))&&!rayHits(open??blockers,at.x,eye,at.z,player.x,body,player.z,seeThrough)&&(!!upstairs||!this.veiled(e,eye,player,body,distance))&&!(hill&&hill(at.x,at.z,eye,player.x,player.z,body));
       // Graded noticing: a lit or running visitor fills the gauge with distance; a moving visitor in the dark fills it at arm's length.
       const noticing=this.notice.seconds>0&&!omniscient;let darkSensed=false,perceives=sees,sensing=false;
       if(noticing){
@@ -527,8 +568,10 @@ export class Enemies {
         if(sees)fill=litFillRate(this.notice,distance,sight,near,this.playerRunning,this.playerCrouching,hunting);
         else if(this.notice.darkRadius>0&&e.brain.mode!=='stunned'&&e.brain.reacquireDelay===0&&this.playerMoving&&level){
           const rate=darkFillRate(this.notice,e.kind,distance,facing,this.playerMoving,this.playerCrouching,hunting);
-          if(rate>0&&!rayHits(blockers,at.x,eye,at.z,player.x,body,player.z,seeThrough)&&!(hill&&hill(at.x,at.z,eye,player.x,player.z,body))){fill=rate;darkSensed=true;}
+          if(rate>0&&!boards&&!rayHits(open??blockers,at.x,eye,at.z,player.x,body,player.z,seeThrough)&&(!!upstairs||!this.veiled(e,eye,player,body,distance))&&!(hill&&hill(at.x,at.z,eye,player.x,player.z,body))){fill=rate;darkSensed=true;}
         }
+        // Under the floor hands find what eyes do not.
+        if(!sees&&level&&e.brain.mode!=='stunned'&&den?.finds(at,player)){fill=1/dt;darkSensed=true;}
         sensing=fill>0;if(sensing)e.alertSource=darkSensed?'dark':'lit';e.alert=stepAlert(e.alert??0,fill,dt);perceives=e.alert>=1&&(sees||darkSensed);
       }
       const senses=(sees||darkSensed)&&!strayed;
@@ -553,6 +596,15 @@ export class Enemies {
       const oldTraitTime=e.traitTime,oldPhase=finalePhase(e.kind,e.traitTime);
       if(e.kind==='hatred'){const close=level&&hatredNear(distance,sees);e.unseenFor=close?0:(e.unseenFor??0)+activeDt;e.traitTime=stepHatredClock(e.traitTime,close,e.unseenFor,activeDt);}
       else e.traitTime=e.brain.mode==='chase'?e.traitTime+activeDt:0;
+      // No room for a pose down there.
+      if(hold&&manner?.phase==='startle'&&den?.holds(at))hold=false;
+      // Who believes him under the floor goes from mouth to mouth, and looks for him nowhere else meanwhile.
+      const search=den&&!omniscient&&e.brain.mode==='patrol'&&!strayed&&manner?.phase!=='giveup'?den.search(e.id,at,e.investigate,activeDt,small):null;
+      if(den&&e.brain.mode==='chase'&&den.busy(e.id))den.leave(e.id);
+      if(search){
+        hold=false;pace=null;if(manner&&manner.phase!=='none')manner.phase='none';
+        if(search.done){e.investigate=null;e.searchBranches=0;e.searchTime=0;}else{e.searchTime=Math.max(e.searchTime,2);e.investigate=placed(e.investigate,search.goal??at);}
+      }
       // 見得, 捜し and 諦め: it stands. One that is looking about and senses something turns to it instead of past it.
       if(hold&&manner!.phase!=='none'){
         if(face)e.facing=turnToward(e.facing,Math.atan2(dx,dz),dt,STARTLE_TURN);
@@ -581,12 +633,14 @@ export class Enemies {
         if(e.patrol&&Math.abs(e.floor-e.patrol.floor)<.3&&Math.hypot(at.x-e.patrol.point.x,at.z-e.patrol.point.z)<.45){e.patrol.visits++;e.patrol.lastVisited=this.patrolClock;if(e.order?.stop===e.patrol.id)e.order.arrived=true;e.patrol=null;}
         if(!e.patrol)this.assignPatrol(e);else e.destinationFloor=e.patrol.floor;
       }
-      if(noticing&&e.brain.mode==='patrol'&&!tracing){
+      // Whoever is down there already does not stop to stare: it is looking for him.
+      if(noticing&&e.brain.mode==='patrol'&&!tracing&&!(search&&den!.holds(at))){
         const alert=e.alert??0;
         // Suspicion: halt and turn toward the visitor; forgetting costs the area an eight-second search.
         if(alert>=SUSPECT_AT&&!(e.hunting??0)&&regard(e,sensing?player:null,dt))continue;
         if(e.suspect&&alert<FORGET_AT){this.attend(e,e.suspect,e.floor,8*balance.search*this.difficulty.search,1);e.suspect=null;}
       }
+      if(search&&!search.done&&!search.goal){e.route=[];e.facing=turnToward(e.facing,search.face,activeDt);continue;}
       let goal=e.brain.mode==='chase'?e.brain.lastSeen:e.investigate??e.patrol?.point??null;
       if(e.kind==='hatred'){
         e.flankPoint=null;
@@ -600,6 +654,9 @@ export class Enemies {
         if(!e.flankPoint&&e.planIn<=0){const side=e.id%2?1:-1,target={x:goal.x-dz/Math.max(1,distance)*4*side,z:goal.z+dx/Math.max(1,distance)*4*side};const flank=this.closest(target,upstairs,3);if(flank)e.flankPoint={...flank.point};e.planIn=1.8;}
         if(e.flankPoint){if(Math.hypot(e.flankPoint.x-at.x,e.flankPoint.z-at.z)>.65)goal=e.flankPoint;else e.flankPoint=null;}
       }
+      // Between the posts it finds its own way; before a shut mouth it runs to the nearest one and waits there.
+      let crawl=false;if(goal&&den){const next=den.path(at,goal,small||omniscient);if(next){goal=next;crawl=den.holds(at,.7);}}
+      if(goal&&!crawl&&!small&&this.standIn&&!upstairs)goal=this.standIn(goal)??goal;
       let stairTravel=false;const aim=this.aim;
       if(goal&&targetStair&&(currentStair===targetStair||!onStair&&(upstairs===targetStair.low||upstairs===targetStair.high))){
         aim.x=(targetStair.minX+targetStair.maxX)/2;aim.z=upstairs===targetStair.low?targetStair.minZ-1:targetStair.maxZ+1;
@@ -614,12 +671,12 @@ export class Enemies {
       const errand=goal;
       if(goal){
         e.planIn-=activeDt;const detour=!!e.detour&&e.route.length>0;e.detour=detour;
-        if(!stairTravel&&(detour||segmentBlocked(at,goal,blockers)||segmentBlocked(at,goal,machines))){
+        if(!stairTravel&&!crawl&&(detour||segmentBlocked(at,goal,blockers)||segmentBlocked(at,goal,machines))){
           if(!detour&&e.planIn<=0&&(!e.route.length||e.brain.mode==='chase'||e.investigate||segmentBlocked(at,e.route[0],machines))){e.route=this.storey(upstairs).route(at,goal,ROUTE_SEARCH,machines);e.planIn=isFinale(e.kind)?FINALE_BALANCE[e.kind].replan:.9+e.id*.017;}
           while(e.route[0]&&Math.hypot(e.route[0].x-at.x,e.route[0].z-at.z)<.22)e.route.shift();
           goal=e.route[0]??(detour?goal:null);
         }else if(e.route.length)e.route=[];
-        if(e.investigate&&Math.abs(e.floor-e.destinationFloor)<.3&&Math.hypot(e.investigate.x-at.x,e.investigate.z-at.z)<.4){e.investigate=null;goal=null;
+        if(!search&&e.investigate&&Math.abs(e.floor-e.destinationFloor)<.3&&Math.hypot(e.investigate.x-at.x,e.investigate.z-at.z)<.4){e.investigate=null;goal=null;
           const nodes=this.storey(upstairs).nodes,graph=this.graphOf(upstairs);
           if(rules&&manner&&mannerArrived(manner,rules)==='hop'){
             const from=this.closest(at,upstairs,ROUTE_SEARCH),hop=from&&traceHop(from.key,heading(manner),nodes,graph);
@@ -654,7 +711,7 @@ export class Enemies {
         }else if(this.humanMotion){const staff=e.kind==='hotelStaff',run=staff?2.3:2.05;speed=e.brain.mode==='chase'?run:pace!==null?run*pace:e.investigate?1.45:Math.max(staff?1.05:.85,sweeping);}
         else speed=traitSpeed(e.kind,e.brain.mode==='chase',e.traitTime,e.brain.mode==='chase'?chase:pace!==null?chase*pace:e.investigate?(e.kind==='warden'?5.1:Math.max(3.6,3.3*movementScale)):Math.max(stroll,sweeping));
         // Up a stair or under a floor a mask is as slow as anybody.
-        if(!stairTravel&&e.floor<.5)speed*=this.paceAt?.(at,gx,gz,speed)??1;
+        if(!stairTravel&&e.floor<.5)speed*=(this.paceAt?.(at,gx,gz,speed)??1)*(den?.haste(at)??1);
         if(len>.03){
           const desiredFacing=Math.atan2(gx,gz);e.facing=this.humanMotion?turnToward(e.facing,desiredFacing,activeDt,2.4):desiredFacing;
           if(!omniscient){advance(at,gx/len,gz/len,Math.min(dt,len/speed)*speed/SPRINT_SPEED,blockers,stairTravel);e.floor=floorHeightAt(at,e.floor);}

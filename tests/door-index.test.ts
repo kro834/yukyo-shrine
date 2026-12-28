@@ -29,6 +29,7 @@ for(const stage of ['shrine','parallel','ultrareal'] as const)test(stage+': the 
 test('equally near doors: the first one wins, whatever bin it stands in',()=>{
  const specs:DoorSpec[]=[{x:9,z:0,alongX:false},{x:7,z:0,alongX:false}].map(d=>({...d,id:''})) as unknown as DoorSpec[],index=new DoorIndex(specs);
  assert.equal(index.nearest(8,0,0,[]),0);assert.equal(new DoorIndex([...specs].reverse()).nearest(8,0,0,[]),0);assert.equal(index.nearest(8,0,0,[],4.8),-1);assert.equal(new DoorIndex([]).nearest(0,0,0,[]),-1);
+ for(const bad of [[NaN,0,0],[8,NaN,0],[8,0,0,NaN],[8,0,0,0,NaN]] as const)assert.equal(index.nearest(bad[0],bad[1],bad[2],[],bad[3],bad[4]),-1,bad+'');
 });
 test('around names every door within a radius exactly once',()=>{
  const specs=[...createSectorLayout(17,'shrine').doors,...upperDoors],index=new DoorIndex(specs);

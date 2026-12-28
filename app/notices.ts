@@ -103,6 +103,8 @@ export function noticesFor(batch:readonly WorldCue[],c:NoticeContext):Notice[]{
 }
 /** Told as a line of its own after the overlay has gone, so that the one sentence worth remembering is alone. */
 export const lessonNotice=(cause:CaptureCause):Notice=>({key:'lesson',rank:2,text:LESSON_TEXT[cause]});
+/** In a nightmare only the dark shows the way home. */
+export const DARK_HOME:Notice={key:'torii',rank:1,text:'灯りを消せば、鳥居が見える'};
 /** What a capture took, for the overlay. */
 export function caughtLines(r:{dropped:boolean|number;scattered:boolean|number;items:boolean}):string[]{
  return [r.dropped?'勾玉は、捕まった場所に落ちている':r.items?'道具は失われた':'失ったものはない',...r.scattered?['前に落とした分は、元の部屋へ戻った']:[]];

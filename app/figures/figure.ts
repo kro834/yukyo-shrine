@@ -69,7 +69,7 @@ export type Design={
  /** Height factors by count, for kinds whose variants bring their own size. */
  heights?:readonly number[];
 };
-type Cast={geometry:THREE.BufferGeometry;sculpt:Sculpt};
+export type Cast={geometry:THREE.BufferGeometry;sculpt:Sculpt};
 const clamp=(x:number)=>x<0?0:x>1?1:x,smooth=(t:number)=>t*t*(3-2*t),wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
 /** Two of a kind never have the same height; nobody grows, because doorways do not. */
 const HEIGHTS=[1,.96,.98,.94,.97,.95];
@@ -134,8 +134,15 @@ export class Figure{
 }
 const casts=new Map<string,Cast>();
 /** Shapes are built once per kind and variant and shared by every being that has them. */
-export function cast(kind:string,design:Design,detail=1,count=0):Cast{
- const variant=detail<1?0:count%(design.variants??1),key=kind+':'+detail+':'+variant;let c=casts.get(key);if(!c){const sculpt=new Sculpt(detail);design.build(sculpt,variant);c={geometry:sculpt.geometry(),sculpt};casts.set(key,c);}return c;
+export function cast(kind:string,design:Design,detail=1,count=0):Cast{const work=castInSlices(kind,design,detail,count);let step;do step=work.next();while(!step.done);return step.value;}
+/** The same with a pause every few milliseconds, for a stage that goes on drawing while its beings are made:
+ * call `next()` until it is done; its value is what `cast` gives. */
+export function* castInSlices(kind:string,design:Design,detail=1,count=0):Generator<void,Cast>{
+ const variant=detail<1?0:count%(design.variants??1),key=kind+':'+detail+':'+variant,known=casts.get(key);if(known)return known;
+ const sculpt=new Sculpt(detail),geometry=yield* sculpt.slices(()=>design.build(sculpt,variant)),ready=casts.get(key);
+ // Somebody who could not wait has finished the same shape in the meantime.
+ if(ready){geometry.dispose();return ready;}
+ const made={geometry,sculpt};casts.set(key,made);return made;
 }
 /** Turns head bones towards a point, shared between neck and head and kept within what a spine allows. */
 export function lookAt(f:Frame,target:THREE.Vector3|null,weight:number,bones:readonly {name:string;share:number}[],limit={yaw:1.2,pitch:.7}){

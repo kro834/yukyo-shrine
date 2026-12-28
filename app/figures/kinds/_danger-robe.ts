@@ -1,6 +1,6 @@
 import {skirt} from '../cloth.ts';
-import {mix,noise,smooth,type Bind,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
-import {BENI,HOLE,KURO,SHIBU,SUSU,hem} from '../palette.ts';
+import {mix,noise,smooth,type Bind,type Layer,type Sculpt,type Stuff,type Vec,type Weights} from '../sculpt.ts';
+import {BENI,DORO_DRY,HOLE,KURO,SHIBU,SUSU,hem} from '../palette.ts';
 
 const TAU=Math.PI*2,bump=(x:number,at:number,wide:number)=>Math.exp(-(((x-at)/wide)**2)),clamp=(x:number)=>x<0?0:x>1?1:x;
 /** The column between hem and box: four joints, and between them three rolls of slack, of which the first and the last may swell, so that the
@@ -68,10 +68,12 @@ export function robe(s:Sculpt){
    else out.set(x,y+lift*smooth(.16,.01,y)-.022*bump(y,1.445,.035)*(1-sink)*(1+.6*Math.sin(a*2+.8)),z);},
   shade:(p,u)=>{const col=colAt(Math.round(u*n)),q=drape(col,p.y)[2];return (lip(col)?1:.62)*(1-.6*q)*mix(.55,1,smooth(.02,.75,p.y));},
   // The red has lived on only where the cloth stood out to the light: on the lips of the folds.
-  blend:[[TANNED,(p,u)=>{const col=colAt(Math.round(u*n)),q=drape(col,p.y)[2];return Math.max(lip(col)?0:mix(.60,1,smooth(.05,.5,q)),.75*smooth(.38,.66,noise(p.x*8+2,p.y*2.6,p.z*8)),.6*smooth(.75,.2,p.y));}],
+  blend:[[TANNED,(p,u)=>{const col=colAt(Math.round(u*n)),q=drape(col,p.y)[2];return Math.max(lip(col)?0:mix(.84,1,smooth(.05,.5,q)),.85*smooth(.36,.62,noise(p.x*8+2,p.y*2.6,p.z*8)),.6*smooth(.75,.2,p.y));}],
    [SUSU,(p,u)=>{const col=colAt(Math.round(u*n));return SLITS.includes(Math.floor(col/K)%VALLEYS.length)&&col%K===0?smooth(1.50,1.62,p.y)*smooth(2.0,1.9,p.y):0;}],
-   ...hem(TANNED,{top:.15,seed:3,wet:.40,rough:.40}),[BLACK,(_p,_u,v)=>row(v)<-1?1:0]]});
- s.net({nu:n,nv:1,exact:true,closed:true,stuff:{...KURO,color:'#0d0b0b'},bind:'sole',at:(u,v,out)=>{const [x,z]=drape(colAt(Math.round(u*n)),.112);out.set(x*.915*(1-v),.112+.03*v,z*.915*(1-v));}});
+   // What the floors have thrown up at it has dried in runs; the soaked edge is wet only in places, or it would shine like oilcloth.
+   [DORO_DRY,p=>.34*smooth(.50,.74,noise(p.x*17+3,p.y*2.3,p.z*17))*smooth(1.05,.12,p.y)],
+   [{...TANNED,rough:.70,wet:.35},p=>smooth(.17,.06,p.y+.05*(noise(p.x*9,3.1,p.z*9)-.5))],...hem(TANNED,{top:.15,seed:3,wet:.55,rough:.34}).map(([stuff,cover],i)=>[stuff,(p,u,v)=>cover(p,u,v)*(i?1:smooth(.46,.70,noise(p.x*21,p.y*16,p.z*21)))] as Layer),[BLACK,(_p,_u,v)=>row(v)<-1?1:0]]});
+ s.net({nu:n,nv:1,exact:true,closed:true,stuff:{...KURO,color:'#0d0b0b'},bind:(p,u,v)=>v<.5?(cling as (p:unknown,u:number,v:number)=>Weights)(p,u,v):'sole',at:(u,v,out)=>{const [x,z]=drape(colAt(Math.round(u*n)),.112);out.set(x*.915*(1-v),.112+.03*v,z*.915*(1-v));}});
  collar(s,small);sash(s,small);
 }
 /** The top of the cloth, seen only when the stand is lifted off: a rolled edge, a flat margin, and nothing in the middle. */

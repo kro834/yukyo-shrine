@@ -44,9 +44,18 @@ export function stripX(angle:number,width:number):{x:number;edge:-1|0|1}{
  const a=wrapAngle(angle);
  return a<-HALF-1e-9?{x:0,edge:-1}:a>HALF+1e-9?{x:width,edge:1}:{x:Math.max(0,Math.min(width,(.5+a/Math.PI)*width)),edge:0};
 }
+/** Behind the back the nearer end changes with every step, so within ten degrees of it a mark stays at the end where it waits. */
+const BACK=Math.PI*17/18;
+export function stripHeld(angle:number,width:number,before:-1|0|1):{x:number;edge:-1|0|1}{
+ const at=stripX(angle,width);
+ return before&&at.edge===-before&&Math.abs(wrapAngle(angle))>BACK?{x:before>0?width:0,edge:before}:at;
+}
+/** Whether a seal was used between two looks at it. What a capture takes away was not used. */
+export type SealLook={name:string;busy:boolean;count:number|null};
+export const sealUsed=(before:SealLook,now:SealLook,caught:boolean)=>before.name===now.name&&!caught&&(now.count===null?now.busy&&!before.busy:now.count<(before.count??0));
 /** Seconds since each watched value last changed; Infinity while nothing has. */
 export class Ages{
- private entries=new Map<string,{value:unknown;age:number}>();
+ private entries=new Map<string,{value:unknown;age:number;told?:unknown}>();
  /** `quiet`: the first value is where things stand, not news. */
  touch(key:string,value:unknown,quiet=false):void{
   const e=this.entries.get(key);
@@ -55,5 +64,11 @@ export class Ages{
  }
  step(dt:number):void{const time=dt>0&&Number.isFinite(dt)?dt:0;if(time)for(const e of this.entries.values())e.age+=time;}
  age(key:string):number{return this.entries.get(key)?.age??Infinity;}
+ /** What `key` was announced with, for the `seconds` in which it is being read; afterwards whatever holds now. */
+ told<T>(key:string,now:T,seconds:number):T{
+  const e=this.entries.get(key);if(!e||e.age>=seconds)return now;
+  if(e.age===0||e.told===undefined)e.told=now;
+  return e.told as T;
+ }
  reset():void{this.entries.clear();}
 }

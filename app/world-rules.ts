@@ -1,7 +1,12 @@
-import type {MoverRuntime} from './mover-motion.ts';
 import {createAreaLookup} from './area-rules.ts';
 import type {CircusOccupant} from './circus-runtime.ts';
+import {enemyDirection} from './enemy-direction.ts';
+import {mannerStands} from './enemy-manner.ts';
+import {FINALE_BALANCE,isFinale} from './enemy-traits.ts';
 import type {AltarState} from './goal-mesh.ts';
+import {MoverRuntime,type Body as Pusher,type HouseCue,type NightState} from './mover-motion.ts';
+import type {Obstacle,Position} from './movement.ts';
+import {passageShut,passages} from './movers.ts';
 import {modeAids,noticeRules,type PlayMode} from './play-mode.ts';
 import {createAltar} from './run-altar.ts';
 import {createBody} from './run-body.ts';
@@ -20,6 +25,7 @@ import {createRunStructures} from './run-structures.ts';
 import {createThreat} from './run-threat.ts';
 import {createTools} from './run-tools.ts';
 import {GOAL} from './shrine-goal.ts';
+import {rayHits} from './spatial.ts';
 import {stageRules} from './stage-profile.ts';
 import type {MoodInput} from './screen-mood.ts';
 import type {Run,RulesView,SearchStep} from './world-contract.ts';
@@ -27,13 +33,17 @@ import type {Run,RulesView,SearchStep} from './world-contract.ts';
 const PACTS_ON=true;
 /** Height of the eyes over a floor. */
 const EYES=1.68;
+/** Up to here, in metres, one hears a leaf, a gate, a blind; and never more than so many at once, for a bell moves thirty gates. */
+const HEARD:Readonly<Record<HouseCue['what'],number>>={leaf:14,gate:36,blind:36},AT_ONCE=3;
+/** The visitor has seen a gate change over: from how near, within which half angle, and for how many milliseconds it is news. */
+const SWAP={near:26,view:Math.cos(.75),news:25000} as const;
 /** What the edge of the picture shows for what the visitor knows. */
 const MOOD:Readonly<Record<ThreatState,MoodInput['state']>>={quiet:'none',hidden:'none',noticed:'gaze',search:'search',chase:'chase',frozen:'held',stunned:'stunned'};
 const joined=<A extends object,B extends object>(a:A,b:B)=>Object.defineProperties({},{...Object.getOwnPropertyDescriptors(a),...Object.getOwnPropertyDescriptors(b)}) as A&B;
 /** A run through the house: what the visitor does, and what the masks, the night and the altar answer. Each part of it has a
  * module of its own; here they are put together, and here stands the order of one step. Nothing here draws. */
 export function createRules(site:Site){
-  const now=createMoment(),works=createRunStructures(site,now),place:Site={...site,works};
+  const now=createMoment(),works=createRunStructures(site,now),movers=new MoverRuntime(site.layout.movers),place:Site={...site,works,movers};
   const {stage,seed,camera,layout,doors,enemies,goal,notes,mirrors,torch,elevator,circus,search,signals,cues}=place;
   const run=new RunProgress(),areaAt=createAreaLookup(layout.walked);
   const ground=createGround(place,now),hands=createRunDoors(place,now,ground),body=createBody(place,now,ground,hands),tools=createTools(place,now,ground,run,areaAt);
@@ -55,6 +65,40 @@ export function createRules(site:Site){
     if(now.mode!=='gallery'&&stage!=='mountain')for(const e of enemies.actors)stand(e.position.x,e.position.z,e.floor);
     crowd.length=n;return crowd;
   };
+  /** Everybody who can push a leaf of the house or stand in its way; one list, and one body each for as long as the house stands. */
+  const pushers:Pusher[]=[],pool:Pusher[]=[],hourNow:NightState={live:0,firstNight:false,tolls:0,phase:0,warning:false,origin:null,chased:false,finale:false};
+  const gather=(live:number)=>{
+    const {legs}=body;let n=0;const next=(x:number,z:number)=>{const b=pool[n]??={x:0,z:0,vx:0,vz:0,visitor:false};pushers[n++]=b;b.x=x;b.z=z;return b;};
+    // On the ground floor only: whoever walks upstairs at the same place opens nothing down here.
+    if(now.elevation<.5){const b=next(camera.position.x,camera.position.z);b.visitor=true;b.still=false;b.vx=legs.way.x*legs.pace;b.vz=legs.way.z*legs.pace;b.wait=undefined;b.into=-1;}
+    if(now.mode!=='gallery')for(const e of enemies.actors){
+      if(e.floor>=.5)continue;
+      const b=next(e.position.x,e.position.z),still=live<=0||!!e.dormant||e.brain.mode==='stunned'||(e.wakeIn??0)>0,walks=!still&&!mannerStands(e.manner)&&!((e.wakeTurn??0)>0);
+      b.visitor=false;b.still=still;b.vx=walks?Math.sin(e.facing):0;b.vz=walks?Math.cos(e.facing):0;b.wait=isFinale(e.kind)?FINALE_BALANCE[e.kind].doorDelay:undefined;b.into=enemies.boundFor(e);
+    }
+    pushers.length=n;return pushers;
+  };
+  let ways=movers.open,news=0;
+  /** Which bridges the masks may count on. */
+  const openWays=()=>{ways=movers.open;enemies.shutPassages(p=>passageShut(p,ways),layout.movers.pairs.length*2);};
+  const inSight=(p:Position)=>{
+    const {x,y,z}=camera.position,dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz),k=Math.max(0,1-.6/Math.max(d,.6));
+    return d<=SWAP.near&&(-Math.sin(camera.rotation.y)*dx-Math.cos(camera.rotation.y)*dz)>=SWAP.view*d&&!rayHits(now.walls,x,y,z,x+dx*k,1.5,z+dz*k);
+  };
+  /** What of it reaches ear and eye. Not one of these cues comes from a mask. */
+  const tellHouse=(told:readonly HouseCue[])=>{
+    if(!told.length||now.elevation>=.5)return;
+    if(!movers.ended&&told.some(c=>c.what==='gate'&&c.by==='bell'&&inSight(c)))news=clock+SWAP.news;
+    const near=told.map(c=>({what:c.what,...enemyDirection(camera.position,c,camera.rotation.y)})).filter(c=>c.distance<=HEARD[c.what]).sort((a,b)=>a.distance-b.distance);
+    for(const {what,distance,angle} of near.slice(0,AT_ONCE))cues.push({kind:'mechanism',house:{what,distance,angle}});
+  };
+  /** Moon doors, bell gates and blinds. Before the ground is taken in: walls, eyes and bells meet the leaves where they stand now. */
+  const stepHouse=(dt:number,live:number)=>{
+    const h=hourNow,{clock:bell}=night;h.live=clock/1000;h.firstNight=firstNight&&now.mode!=='gallery';h.tolls=bell.tolls;h.phase=bell.phase;h.warning=bell.state==='warning';h.origin=bell.origin;h.chased=now.hunted;h.finale=!!enemies.finalKind;
+    tellHouse(movers.step(dt,live,gather(live),h));enemies.veils=movers.veils() as Obstacle[];
+    if(movers.open!==ways){openWays();cues.push({kind:'mechanism',house:{what:'swap',distance:0,angle:0}});}
+  };
+  enemies.setPassages(passages(layout.movers,layout.plan));openWays();
   const stepRides=(live:number)=>{
     const lift=elevator?.step(live);if(lift)body.carry(lift.position,lift.floor);
     const leap=works.step(live,body.legs.way);if(leap)body.carry(leap,leap.floor);else if(!riding(place)){const out=works.evict(live);if(out)body.push(out);}
@@ -73,7 +117,7 @@ export function createRules(site:Site){
   const step=(dt:number)=>{
     if(goal.completed)return false;
     const live=tools.step(dt),gallery=now.mode==='gallery';clock+=live*1000;
-    stepRides(live);ground.refresh();lookRound(dt,live);
+    stepRides(live);stepHouse(dt,live);ground.refresh();lookRound(dt,live);
     const seen=enemies.playerExposure=search.expose(s);
     body.step(dt);hands.sound();
     const doorMoved=hands.step(dt,live);s.walls=now.walls;
@@ -97,12 +141,15 @@ export function createRules(site:Site){
       circus?.reset();elevator?.reset();works.reset(firstNight&&mode!=='gallery');if(mode==='gallery')goal.offer({blue:0,red:0,gold:1});
       enemies.difficulty=stageRules(stage,mode);enemies.notice=noticeRules(mode);
       run.settle();body.reset();syncStamina();hands.reset();tools.reset();finds.reset();finale.reset();capture.reset();night.reset(firstNight);enemies.reset();altar.reset();threat.reset(firstNight);
+      movers.reset(firstNight&&mode!=='gallery');enemies.veils=movers.veils() as Obstacle[];openWays();news=0;
       ground.refresh();search.reset(mode,omens);reach.renew();signals.mode?.(mode);
     },
     get riding(){return riding(place);},
     move:body.move,travel:body.travel,canRun:()=>body.stamina.canSprint,toggleCrouch:body.toggleCrouch,
     hold:hands.hold,resetHands:hands.release,press:reach.press,
     useItem:tools.use,stopTime:tools.stopTime,useMirror:tools.useMirror,
+    /** The same facts, and whether a gate has just changed over before his eyes. */
+    hintFacts(){const h:ReturnType<typeof status.hintFacts>&{swapped?:boolean}=status.hintFacts();h.swapped=clock<news;return h;},
     burst(){const hits=tools.burst();if(hits&&now.fx.burstSleeps)night.seal(hits);return hits;},
     drainCues:()=>cues.drain(),mapSource:()=>search.map(),pact:()=>altar.card,captureReport:()=>capture.report,
   };
@@ -136,6 +183,6 @@ export function createRules(site:Site){
       a.inRing=finale.inRing();a.unlocked=goal.unlocked;a.progress=goal.progress;return a;
     },
   };
-  return {surface,view,run,works,/** Moon doors, bell gates and blinds; the view makes a resting set of its own until the rules bring theirs. */houseMovers:undefined as MoverRuntime|undefined,timeStop:tools.stop,mirrors,bells:tools.bells,wards:tools.wards,setStamina(on:boolean){breathless=on;syncStamina();}};
+  return {surface,view,run,works,/** Moon doors, bell gates and blinds. */houseMovers:movers,timeStop:tools.stop,mirrors,bells:tools.bells,wards:tools.wards,setStamina(on:boolean){breathless=on;syncStamina();}};
 }
 export type Rules=ReturnType<typeof createRules>;

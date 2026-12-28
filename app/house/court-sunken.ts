@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {leafCard} from '../garden-materials.ts';
-import {limb,member,set,type V3} from './court-shapes.ts';
+import {limb,member,set,type Paint,type V3} from './court-shapes.ts';
 import {STANDS,floor,rolling,swell,type Court,type Spot,type Swell} from './court-ground.ts';
 /** 朱の庭: five great red gates that the moss has swallowed up to their beams, each deeper than the one before. The last
  * has fallen. In サーカス they are the hoops of a tiger act. */
@@ -24,14 +24,17 @@ export function fileOf({spots,clear,rails}:Court):File{
   const at=[...spots].sort((a,b)=>clear(b.x,b.z)-clear(a.x,a.z)).filter((s,i,all)=>all.slice(0,i).every(o=>Math.hypot(o.x-s.x,o.z-s.z)>1.7)||i<1).slice(0,5);while(at.length<5)at.push(at[at.length-1]);
   return {at,alongX:true,half:1.1,way:1};
 }
+/** Vermilion that nobody has renewed: the moss climbs into it from below, the sky has bleached what lies open. */
+const lacquered=(ground:number):Paint=>(y,up)=>{const damp=Math.max(0,1-Math.max(0,y-ground)/.45),v=1-.45*damp,pale=.05*Math.max(0,up);return [(.50+pale)*v*(1-.45*damp),(.062+pale)*v+.02*damp,(.036+pale)*v];};
+const black:Paint=(_,up)=>{const v=.030+.035*Math.max(0,up);return [v,v,v*1.06];};
 /** A red gate, `half` from the middle to a post, standing on y 0 before it is turned, tipped and let down. */
-function redGate(half:number,height:number,fine:boolean,whole:boolean):{red:THREE.BufferGeometry[];dark:THREE.BufferGeometry[]}{
-  const top=height,foot=whole?0:height-1.7,r=.125,red:THREE.BufferGeometry[]=[],dark:THREE.BufferGeometry[]=[],look={coat:'lacquer' as const},flat=(w:number,h:number)=>[[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]] as const;
-  for(const s of [-1,1]){red.push(limb([[s*half*.80,whole?.42:foot,0],[s*half*.77,top-.36,0]],()=>r,fine?8:5,look));if(whole)dark.push(limb([[s*half*.80,0,0],[s*half*.80,.42,0]],()=>r*1.12,fine?8:5,{plank:.6}));}
+function redGate(half:number,height:number,fine:boolean,whole:boolean,ground:number):THREE.BufferGeometry[]{
+  const top=height,foot=whole?0:height-1.7,r=.125,all:THREE.BufferGeometry[]=[],look={coat:'lacquer' as const,paint:lacquered(ground)},flat=(w:number,h:number)=>[[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]] as const;
+  for(const s of [-1,1]){all.push(limb([[s*half*.80,whole?.42:foot,0],[s*half*.77,top-.36,0]],()=>r,fine?8:5,look));if(whole)all.push(limb([[s*half*.80,0,0],[s*half*.80,.42,0]],()=>r*1.12,fine?8:5,{plank:.6,paint:black}));}
   const steps=fine?6:4,arc=(h:number,y:number,rise:number)=>Array.from({length:steps+1},(_,i)=>{const t=-1+2*i/steps;return [h*t,y+rise*Math.pow(Math.abs(t),2.4),0] as V3;});
-  red.push(member([[-half*.98,top-.88,0],[half*.98,top-.88,0]],flat(.10,.17),look),member([[-.06,top-.71,0],[.06,top-.71,0]],flat(.10,.36),look,false),member(arc(half*1.02,top-.37,.10),flat(.19,.15),look));
-  dark.push(member(arc(half*1.14,top-.22,.13),fine?[[-.13,0],[.13,0],[.16,.09],[0,.16],[-.16,.09]]:flat(.28,.14),{plank:.3}));
-  return {red,dark};
+  all.push(member([[-half*.98,top-.88,0],[half*.98,top-.88,0]],flat(.10,.17),look),member([[-.06,top-.71,0],[.06,top-.71,0]],flat(.10,.36),look,false),member(arc(half*1.02,top-.37,.10),flat(.19,.15),look));
+  all.push(member(arc(half*1.14,top-.22,.13),fine?[[-.13,0],[.13,0],[.16,.09],[0,.16],[-.16,.09]]:flat(.28,.14),{plank:.3,paint:black}));
+  return all;
 }
 /** How much of each gate still looks out of the ground, the first one first. */
 export const SUNK=[STANDS-.10,.90,.70,.46] as const;
@@ -42,13 +45,12 @@ export function* vermilion(court:Court):Generator<void>{
   yield* rolling(court,'moss',rise,fine?4:2);kit.air='garden';
   for(let i=0;i<4;i++){
     const p={x:file.at[i].x+(file.alongX?0:wave(.3)),z:file.at[i].z+(file.alongX?wave(.3):0)},ground=rise(p.x,p.z),roll=wave(.10)*(1+i*.5),show=SUNK[i]-ground*.5-Math.abs(roll)*file.half*1.1;
-    const g=redGate(file.half,height,fine,false);for(const [key,list] of [['red',g.red],['dark',g.dark]] as const)for(const q of place(list,wave(.14),roll,ground*.5+show-height,p,yaw+wave(.22)))kit.add(q,key);
+    const down=ground*.5+show-height;for(const q of place(redGate(file.half,height,fine,false,ground-down),wave(.14),roll,down,p,yaw+wave(.22)))kit.add(q,'outdoorTimber');
     yield;
   }
   // It fell away from the others, on its back, and is whole: only here one sees how large they all are.
-  const p=file.at[4],g=redGate(file.half,height,fine,true),along=(file.alongX?file.way>0?-Math.PI/2:Math.PI/2:file.way>0?Math.PI:0)+wave(.24),back=-height*.42;
-  const lie=(q:THREE.BufferGeometry)=>set(q.translate(0,back,0).rotateX(-Math.PI/2+.05).rotateZ(.035),p.x,rise(p.x,p.z)*.6+.13,p.z,along);
-  for(const q of g.red)kit.add(lie(q),'red');for(const q of g.dark)kit.add(lie(q),'dark');yield;
+  const p=file.at[4],g=redGate(file.half,height,fine,true,-1),along=(file.alongX?file.way>0?-Math.PI/2:Math.PI/2:file.way>0?Math.PI:0)+wave(.24),back=-height*.42;
+  for(const q of g)kit.add(set(q.translate(0,back,0).rotateX(-Math.PI/2+.05).rotateZ(.035),p.x,rise(p.x,p.z)*.6+.13,p.z,along),'outdoorTimber');yield;
   yield* ferns(court,rise,file.at,fine?14:6);kit.air=null;
 }
 /** Ferns at the feet of things: crossed cards, never higher than a knee. */

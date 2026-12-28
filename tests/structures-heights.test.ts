@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBuildKit} from '../app/build-kit.ts';
-import {movePlayer,RADIUS,type Obstacle} from '../app/movement.ts';
+import {movePlayer,RADIUS,SPRINT_SPEED,WALK_SPEED,type Obstacle} from '../app/movement.ts';
 import {CROUCH_PACE,Posture,STAND_EYE} from '../app/posture.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {STAGE_ORDER,type StageId} from '../app/stage-profile.ts';
-import {LOW_BEND,LOW_HOLD,LOW_MASK_PACE,LowPassage,lowAt,lowBend,maskPace} from '../app/structures/crouch.ts';
+import {crawls,LOW_BEND,LOW_HOLD,LOW_MASK_PACE,LowPassage,lowAt,lowBend,maskPace} from '../app/structures/crouch.ts';
 import {KINDS} from '../app/structures/index.ts';
 import {createGroundRender} from '../app/ground-render.ts';
 import {FLAT} from '../app/relief.ts';
@@ -70,16 +70,32 @@ test('uphill costs pace, downhill does not make anybody faster than the level',(
   assert.ok(paceAhead(lift,x,z,1,0)<1);assert.equal(paceAhead(lift,x,z,0,0),1);assert.equal(paceAhead(lift,x,z,9,0),paceAhead(lift,x,z,.1,0),'only the direction counts');assert.equal(paceAhead(lift,500,500,1,0),1);
 });
 
+test('at a sprint the eyes rise and sink by at most four metres a second, at 20 pictures as at 144, also at the edges of a stair',()=>{
+  each(KINDS,(k,n)=>{
+    const p=lay(k,n,0,0,0),lift=createStructureLift({placed:[p]}),walls=assemble([p],{stage:'shrine',seed:1}).boxes,r=seededRandom(n+3),floor=p.cells.filter(c=>c.floor);
+    const free=(x:number,z:number)=>lift(x,z)!==null&&!walls.some(o=>x>o.minX-RADIUS&&x<o.maxX+RADIUS&&z>o.minZ-RADIUS&&z<o.maxZ+RADIUS);
+    for(let i=0;i<4000;i++){
+      const c=floor[Math.floor(r()*floor.length)],x=c.x*4+(r()-.5)*4,z=c.z*4+(r()-.5)*4,a=r()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a),dt=[1/144,1/60,1/20][i%3],way=SPRINT_SPEED*paceAhead(lift,x,z,dx,dz)*dt;
+      if(!free(x,z)||!free(x+dx*way,z+dz*way))continue;
+      const speed=Math.abs(lift(x+dx*way,z+dz*way)!-lift(x,z)!)/dt;assert.ok(speed<=4.35,`${k.id} ${n}: ${speed.toFixed(2)} m/s at ${x.toFixed(2)},${z.toFixed(2)}, ${Math.round(1/dt)} a second`);
+    }
+  });
+});
+
 test('one picture lifts what stands on the bridge, and puts it back to the last bit',()=>{
   const p=lay(taiko,1),lift=createStructureLift({placed:[p]}),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),beam=new THREE.SpotLight(),{x,z}=p.centre;
   const make=(name:string,o:THREE.Object3D,px:number,y:number,pz:number)=>{o.name=name;o.position.set(px,y,pz);scene.add(o);return o;};
   camera.position.set(x,1.68,z);scene.add(beam,beam.target);beam.position.set(x+.2,1.4,z);
   const mask=make('mask',new THREE.Group(),x,.1,z),set=make('set',new THREE.Group(),0,0,0),deck=make('deck',new THREE.Group(),x,4.8,z),lamp=make('lamp',new THREE.PointLight(),x,2,z),off=make('off',new THREE.Group(),x+99,1,z),before=scene.children.map(o=>o.position.y),view=createGroundRender(scene,camera,beam,{relief:FLAT,land:()=>0,ground:(x,z,floor=0)=>floor<4.4?lift(x,z)??0:0,raised:lift},new Set());
   for(let i=0;i<3;i++){
-    view.raise();assert.ok(Math.abs(mask.position.y-1.5)<1e-9&&Math.abs(camera.position.y-3.08)<1e-9&&Math.abs(beam.position.y-2.8)<1e-9);assert.equal(mask.matrixWorld.elements[13],mask.position.y);
+    view.raise(false);assert.ok(Math.abs(mask.position.y-1.5)<1e-9&&Math.abs(camera.position.y-3.08)<1e-9&&Math.abs(beam.position.y-2.8)<1e-9);assert.equal(mask.matrixWorld.elements[13],mask.position.y);
     for(const o of [set,deck,lamp,off])assert.equal(o.position.y,before[scene.children.indexOf(o)],o.name);
     view.lower();assert.deepEqual(scene.children.map(o=>o.position.y),before);assert.equal(camera.position.y,1.68);
   }
+  // A lamp that hangs under a raised floor looks down at a bare point; lifted over the lamp it would turn the lamp round.
+  const aim=make('aim',new THREE.Object3D(),x,.05,z);view.raise(false);assert.equal(aim.position.y,.05);view.lower();scene.remove(aim);
+  camera.position.y=5.6;view.raise(false);assert.ok(Math.abs(camera.position.y-7)<1e-9,'thrown over the bridge he is still of the ground storey');view.lower();
+  view.raise(true);assert.equal(camera.position.y,5.6,'on the deck above it he is not');view.lower();
 });
 
 // ---- low places
@@ -95,7 +111,15 @@ test('a low floor bends the back, ignores a run and gives the old posture back h
   assert.equal(low.step(6+LOW_HOLD+RADIUS,0),false);assert.equal(posture.crouching,false,'he stood when he came');
   posture.toggle();low.step(5,0);low.step(8,0);assert.ok(posture.crouching,'who came crouching stays down');
   low.step(5,0);assert.equal(low.toggle(),true);assert.ok(posture.crouching);low.step(8,0);assert.equal(posture.crouching,false,'the key pressed inside counts outside');
+  // Away from the lintels only the half metre itself holds him, and only if he was under the floor before.
+  assert.equal(low.step(6.3,4),false);low.step(5.9,4);assert.equal(low.step(6.3,4),true,'held on the way out');assert.equal(low.step(6+LOW_HOLD+.01,4),false);
   low.step(0,0);posture.reset();low.reset();assert.equal(low.forced,false);assert.equal(posture.crouching,false);
+});
+
+test('under a low floor a held sprint is no faster than a crouched walk',()=>{
+  const posture=new Posture(),low=new LowPassage({placed:[hull()]},posture),run={x:3,z:-Math.sqrt(SPRINT_SPEED**2-9)},stroll={x:1,z:0};
+  assert.equal(low.keep(run),run,'in the open nothing is taken away');low.step(0,0);
+  const v=low.keep(run);assert.ok(Math.abs(Math.hypot(v.x,v.z)-WALK_SPEED)<1e-9&&Math.abs(v.x/v.z-run.x/run.z)<1e-9);assert.equal(low.keep(stroll),stroll);
 });
 
 test('nobody straightens up inside the lintel and gets stuck there',()=>{
@@ -113,6 +137,7 @@ test('masks bend before the lintel they walk at and not beside the hull',()=>{
   const p=hull(),bend=lowBend({placed:[p]}),clear=lowAt({placed:[p]}),east=Math.PI/2;
   assert.equal(clear(0,0),1.05);assert.equal(clear(6.5,0),0);
   assert.equal(bend(0,0,0),1);assert.equal(bend(6+LOW_BEND,0,-east),0);assert.equal(bend(20,0,east),0);
+  assert.ok(crawls('mire')&&crawls('stalker'),'lowered they would vanish under the ground');for(const kind of ['normal','fox','warden','pilgrim','crusher'])assert.ok(!crawls(kind),kind);
   let last=0;for(let x=6+LOW_BEND;x>5.9;x-=.05){const b=bend(x,0,-east);assert.ok(b>=last-1e-9);last=b;}assert.equal(last,1);
   const pace=maskPace({placed:[p]},()=>null);assert.ok(Math.abs(pace({x:0,z:0},1,0,8)*8-LOW_MASK_PACE)<1e-9);assert.equal(pace({x:0,z:0},1,0,1.2),1);assert.equal(pace({x:9,z:0},1,0,8),1);
   assert.equal(bend(6.5,0,0),0,'along the wall');assert.equal(bend(6.4,0,-east),bend(6.4,0,east),'and rises as it bent');
@@ -158,6 +183,25 @@ test('triangles, pieces and lamps stay inside the figures in every house',()=>{
     assert.equal(c.lamps,k===taiko?2:3,where);
   });
 });
+/** Highest upward face at a point, at most `reach` over `from`. */
+function drawn(k:Kind,p:Placed,mobile:boolean,stage:StageId='shrine'){
+  const kit=kitFor(stage,mobile);for(const _ of k.build(kit,p,{stage,fine:!mobile,random:seededRandom(5)}));
+  const faces=kit.batch.build().flatMap(m=>{const P=m.geometry.getAttribute('position'),I=m.geometry.index!;return Array.from({length:I.count/3},(_,i)=>[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(P,I.getX(i*3+j))));}).filter(([a,b,c])=>(c.x-a.x)*(b.z-a.z)-(b.x-a.x)*(c.z-a.z)>1e-9);
+  return (x:number,z:number,from:number,reach=.6)=>{let best=-Infinity;for(const [a,b,c] of faces){
+    if(x<Math.min(a.x,b.x,c.x)||x>Math.max(a.x,b.x,c.x)||z<Math.min(a.z,b.z,c.z)||z>Math.max(a.z,b.z,c.z))continue;
+    const D=(b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z),u=((x-a.x)*(c.z-a.z)-(c.x-a.x)*(z-a.z))/D,v=((b.x-a.x)*(z-a.z)-(x-a.x)*(b.z-a.z))/D,y=a.y+u*(b.y-a.y)+v*(c.y-a.y);if(u>-1e-6&&v>-1e-6&&u+v<1+1e-6&&y<from+reach)best=Math.max(best,y);}return best;};
+}
+test('feet neither hang nor sink: 3 cm on the bridge, half a tread on the stairs, at both qualities',()=>{
+  for(const mobile of [false,true]){
+    for(const stage of ['shrine','orchestra','ultrareal','parallel'] as const){
+      const p=lay(taiko,1,0,0,0,stage),lift=planLift(p.plan),top=drawn(taiko,p,mobile,stage);let hung=0,n=0;
+      for(let u=-7.93;u<7.95;u+=.061)for(const w of [-.8,.45]){const at=p.point(u,w),off=top(at.x,at.z,lift(u,w)!)-lift(u,w)!;n++;assert.ok(off<=.032,`${stage}: ${off} at ${u},${w}`);if(off<-.03)hung++;}
+      assert.ok(hung<n*.08,`${stage}: only the joints lie deeper, not ${hung} of ${n}`);
+    }
+    const p=lay(yane,1,0,0,0),lift=planLift(p.plan),top=drawn(yane,p,mobile);
+    for(const [i,j] of [[0,2],[1,2],[5,0],[6,0]])for(let a=-1.3;a<=1.31;a+=.13)for(const b of [-.9,0,.9]){const u=(i-3)*4+a,w=(j-1)*4+b,at=p.point(u,w),h=lift(u,w)!,off=top(at.x,at.z,h)-h;assert.ok(Math.abs(off)<=.135,`stair ${i},${j}: ${off} at ${u},${w}`);}
+  }
+});
 test('the image in the moat is built only for clear water, and is cheap',()=>{
   const p=lay(taiko,1),dull=measure(taiko,p,'shrine',false),clear=measure(taiko,p,'shrine',false,true);
   assert.equal(dull.below,0);assert.ok(clear.below>0&&clear.total-dull.total<400,`${clear.total-dull.total}`);
@@ -169,6 +213,10 @@ test('marks are twelve by twelve and names are on the list',()=>{
 });
 test('boards and tiles answer a walking foot, a crouched one not',()=>{
   const heard:string[]=[],p=lay(yane,0,0,0,0),rule=sounding(p,{cue:n=>heard.push(n)},'tile',1,[[3,5]]),go=(speed:number,v:number,floor=0)=>{heard.length=0;rule.reset!();for(let u=-5;u<5;u+=speed*.02)rule.step!(.02,p.point(u,v),floor);return heard.length;};
+  // The hotel strolls at the pace at which others crouch: whoever knows the posture is asked, and then also in stopped time.
+  let down=false;const told:string[]=[],known=sounding(p,{cue:n=>told.push(n),crouched:()=>down},'tile',1),stroll=(dt:number,speed=1.7)=>{told.length=0;known.reset!();for(let u=-5;u<5;u+=speed*.02)known.step!(dt,p.point(u,4),0);return told.length;};
+  assert.ok(stroll(.02)>=8);assert.ok(stroll(0)>=8);down=true;assert.equal(stroll(.02),0);assert.equal(stroll(0,3.4),0);
+  heard.length=0;rule.reset!();for(let u=-5;u<5;u+=.034)rule.step!(0,p.point(u,4),0);assert.equal(heard.length,0,'stopped time makes nobody louder');
   const walk=go(3.4,4);assert.ok(walk>=8&&walk<=10,String(walk));assert.equal(go(1.7,4),0);assert.ok(go(3.4,5)>=walk+1,'the loose tile');assert.equal(go(3.4,4,4.8),0,'on the storey above');assert.equal(rule.state(),0);
 });
 

@@ -6,9 +6,9 @@ import {HOLE,MOMEN,SUSU} from '../palette.ts';
 export const FOOT=2.07,BRIM=2.42,WINDOW=2.21,PAPER_BACK=.055;
 const HALF=.15,CUT=.032,THICK=.012,TOP=2.371,WIDE=.215;
 /** Cypress gone brown, its unplaned underside, and the cherry bark it is sewn with. */
-const HINOKI:Stuff={color:'#8c7656',rough:.86,grain:.60,mottle:.62},UNDER:Stuff={color:'#5a4b3a',rough:.92,grain:.60,mottle:.55},BARK:Stuff={color:'#32170f',rough:.42,grain:.3,mottle:.3};
+const HINOKI:Stuff={color:'#8c7656',rough:.86,grain:.47,mottle:.62},UNDER:Stuff={color:'#5a4b3a',rough:.92,grain:.47,mottle:.55},BARK:Stuff={color:'#32170f',rough:.42,grain:.3,mottle:.3};
 /** Grease of all the hands that carried it. */
-const HELD:Stuff={color:'#4b3a27',rough:.50,grain:.6,mottle:.3};
+const HELD:Stuff={color:'#4b3a27',rough:.50,grain:.47,mottle:.3};
 /** Perimeter of a square with cut corners, `k` points in all, first point in the middle of the front. Corners are always hit. */
 function octagon(k:number,sides:number){
  const cut=k/4-sides;return (i:number,half:number,c:number):[number,number]=>{
@@ -23,7 +23,7 @@ const turn=(yaw:number,x:number,y:number,z:number,out:THREE.Vector3)=>out.set(x*
 /** Soot of the lamps it stood between: under the tray, along every edge, in the corners. */
 const soot=(near:(p:THREE.Vector3)=>number):Layer=>[SUSU,p=>smooth(.25,.95,near(p)+.55*(noise(p.x*31+4,p.y*13,p.z*31)-.5))];
 /** Years of drips and smoke: brown runs down the grain, broader towards the foot, never the same on two boards. */
-const RUNS:Stuff={color:'#4a3825',rough:.93,grain:.66,mottle:.4},runs:Layer=[RUNS,p=>.80*smooth(.50,.72,.62*noise(p.x*27+1,p.y*3.1,p.z*27)+.38*noise(p.x*61,p.y*7,p.z*61+5)+.10*smooth(TOP,FOOT,p.y))];
+const RUNS:Stuff={color:'#4a3825',rough:.93,grain:.47,mottle:.4},runs:Layer=[RUNS,p=>.80*smooth(.50,.72,.62*noise(p.x*27+1,p.y*3.1,p.z*27)+.38*noise(p.x*61,p.y*7,p.z*61+5)+.10*smooth(TOP,FOOT,p.y))];
 const held:Layer=[HELD,p=>.85*smooth(FOOT+.075,FOOT+.02,p.y+.03*(noise(p.x*40,p.y*30,p.z*40)-.5))*smooth(.085,.125,Math.abs(p.x))*smooth(-.03,.06,p.z)];
 
 /** One board with its window: the net runs from the window's edge outward, so the cut is clean at any density, and through
@@ -62,7 +62,7 @@ export function stand(s:Sculpt){
  for(const y of [TOP-.004,FOOT+.006])lid((u,v,out)=>{out.set(mix(.013-HALF,HALF-.013,u),y,mix(.013-HALF,HALF-.013,v));});
  lid((u,v,out)=>{out.set(mix(-flat,flat,u),mix(FOOT,TOP,v),-HALF+.013);});for(let i=0;i<4;i++)lid((u,v,out)=>{turn(i*Math.PI/2,mix(flat-.004,HALF-.012,u),mix(FOOT,TOP,v),mix(HALF-.012,flat-.004,u),out);});
  // Black partitions from the corners inward and one down the middle: nobody looks in at one window and out at another.
- for(let i=0;i<4;i++)lid((u,v,out)=>{const r=mix(.035,HALF-.016,u);turn(i*Math.PI/2,r,mix(FOOT,TOP,v),r,out);});lid((u,v,out)=>{out.set(0,mix(FOOT,TOP,v),mix(-.080,.020,u));});
+ for(let i=0;i<4;i++)lid((u,v,out)=>{const r=mix(.052,HALF-.016,u);turn(i*Math.PI/2,r,mix(FOOT,TOP,v),r,out);});lid((u,v,out)=>{out.set(0,mix(FOOT,TOP,v),mix(-.080,-.004,u));});
  // Foot band, one strip of wood round the box, its joint in front a little open.
  const n=small?16:24,round=octagon(n,small?2:4),band:[number,number][]=[[HALF-.014,FOOT-.004],[HALF+.0065,FOOT-.004],[HALF+.0085,FOOT],[HALF+.0085,FOOT+.016],[HALF+.0068,FOOT+.0195],[HALF-.002,FOOT+.020]];
  s.net({nu:n,nv:band.length-1,exact:true,closed:true,flip:true,stuff:HINOKI,bind:'stand',occlusion:.8,at:(u,v,out)=>{const i=Math.round(u*n),[r,y]=band[Math.round(v*(band.length-1))],[x,z]=round(i,r+(r>HALF?.0014*Math.sin(i*2.3):0),CUT+.004);out.set(x,y+.0015*Math.sin(i*1.7),z);},shade:(_p,_u,v)=>v<.3?.6:1,blend:[soot(p=>.45+.3*smooth(.11,.15,Math.min(Math.abs(p.x),Math.abs(p.z)))),runs,held]});
@@ -95,7 +95,7 @@ export function paper(s:Sculpt,name:string,yaw:number,seed:number){
  const c=Math.cos(yaw),n=Math.sin(yaw),around=s.detail<.9?12:18,rings=[0,.62,.95,1,.95,0],last=rings.length-1;s.bone(name,'stand',[n*PAPER_BACK,WINDOW,c*PAPER_BACK]);
  s.net({nu:around,nv:last,exact:true,closed:true,flip:true,stuff:{...MOMEN,mottle:.10,cavity:.92},bind:name,occlusion:.12,at:(u,v,out)=>{
   const j=Math.round(v*last),a=u*Math.PI*2,r=rings[j]*(1+.035*(noise(Math.cos(a)*3+seed,Math.sin(a)*3,seed)-.5)*2),x=Math.sin(a)*r,y=Math.cos(a)*r;
-  turn(yaw,x*.050,WINDOW+y*.075,PAPER_BACK+.006*Math.abs(x)-.005*y*y+.0025*Math.sin(x*3+y*2+seed)-(j>3?.0016:0),out);},
+  turn(yaw,x*.050,WINDOW+y*.075,PAPER_BACK+.006*Math.abs(x)-.005*y*y+.0025*Math.sin(x*3+y*2+seed)-(j===4?.0018:j===5?.0060:0),out);},
   shade:(p,_u,v)=>v>.6?1:(1-.30*smooth(.0,.075,p.y-WINDOW))*(v>.5?.6:1),blend:[{...SUSU,cavity:.25},(_p,_u,v)=>v>.6?1:0]});
  // Close behind the one in front hangs a darkness of its own: whoever looks in from there sees this paper and no other.
  if(!yaw)s.net({nu:1,nv:1,exact:true,stuff:HOLE,bind:name,at:(u,v,out)=>{out.set(mix(-.085,.085,u),WINDOW+mix(-.086,.07,v),PAPER_BACK-.012);}});

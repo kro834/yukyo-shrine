@@ -9,7 +9,7 @@ import type {BoxUV} from './static-batch.ts';
  * that the clouds in the water are those overhead. Its smaller versions average out by themselves, nothing shimmers. */
 const NOISE_SIDE=128;let cloud:Uint8Array|undefined;
 const smooth=(t:THREE.DataTexture,name:string)=>{t.name=name;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t;};
-const noiseTexture=()=>{const t=new THREE.DataTexture((cloud??=skyNoise(NOISE_SIDE)) as Uint8Array<ArrayBuffer>,NOISE_SIDE,NOISE_SIDE);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.generateMipmaps=true;return smooth(t,'garden-noise');};
+const noiseTexture=()=>{const t=new THREE.DataTexture((cloud??=skyNoise(NOISE_SIDE)) as Uint8Array<ArrayBuffer>,NOISE_SIDE,NOISE_SIDE);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.generateMipmaps=true;t.anisotropy=4;return smooth(t,'garden-noise');};
 const leafTexture=()=>{
   const levels=leafPicture(),{data,width,height}=levels[0],t=new THREE.DataTexture(data as Uint8Array<ArrayBuffer>,width,height);
   // Made by hand: the card's own averaging would thin every crown out with distance until nothing passed the alpha test.
@@ -34,7 +34,7 @@ export function leafCard(kind:LeafKind,width:number,height:number):THREE.BufferG
 export type GardenMaterials=ReturnType<typeof createGardenMaterials>;
 /** Scale of the ground pictures, in the language of the building kit. */
 export const GARDEN_UV:Partial<Record<keyof GardenMaterials,BoxUV>>={moss:{scale:1/2.4},gravel:{scale:1/2.4}};
-/** Farthest that the top of a bamboo is carried, in metres. */
+/** The farthest that the top of a bamboo is carried, in metres. */
 export const SWAY=.12;
 /** Shaders of their own. `clock.value` counts seconds and stands still while time does. `plain` is for phones: the water
  * asks the lamp map once instead of twice and has two waves fewer. */
@@ -50,7 +50,7 @@ const AT='cameraPosition+(vec4(-vViewPosition,0.0)*viewMatrix).xyz';
 
 /** Moss and raked gravel are one program with two halves: a switch costs less than a shader more to build. */
 function soilFinish(material:THREE.MeshStandardMaterial,kind:0|1,noise:{value:THREE.Texture}){
-  composeFinish(material,'garden-soil-v1',shader=>{
+  composeFinish(material,'garden-soil-v6',shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenSoil:{value:kind}});
     put(shader,'fragmentShader',PARS_END,PARS_END+'\nuniform sampler2D gardenNoise;uniform float gardenSoil;');
     put(shader,'fragmentShader','#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+SOIL);
@@ -58,7 +58,7 @@ function soilFinish(material:THREE.MeshStandardMaterial,kind:0|1,noise:{value:TH
 }
 const SOIL=`{
  vec3 soilAt=${AT};vec2 p=soilAt.xz+soilAt.y*vec2(.37,.61);float soilFoot=max(length(dFdx(p)),length(dFdy(p)));
- vec4 wide=texture2D(gardenNoise,p*.09),mid=texture2D(gardenNoise,p*.61+.3),fine=texture2D(gardenNoise,mat2(.83,.56,-.56,.83)*p*1.9)*.6+texture2D(gardenNoise,mat2(.31,-.95,.95,.31)*p*5.3)*.4;
+ vec4 wide=texture2D(gardenNoise,p*.09),mid=texture2D(gardenNoise,p*.61+.3),fine=texture2D(gardenNoise,mat2(.83,.56,-.56,.83)*p*3.7)*.6+texture2D(gardenNoise,mat2(.31,-.95,.95,.31)*p*8.9)*.4;
  vec3 bend=vec3(0.0);float grazing=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),3.0);
  if(gardenSoil<.5){
   // Cushions, fresher where it stays damp, brown where feet of snow and sun have been.
@@ -82,7 +82,7 @@ const SOIL=`{
   // One ridge every 19 cm. Where a pixel holds more than half of one, only their mean is left.
   float line=run*(6.2832/.19),seen=1.0-smoothstep(.55,2.0,max(fwidth(soilAt.x),fwidth(soilAt.z))*33.07),slope=cos(line)*.75*seen,low=(.5-.5*sin(line))*seen;
   bend=-way*slope+vec3(fine.g-.5,0.0,fine.b-.5)*1.1;
-  vec3 c=vec3(.33,.325,.31)*(.80+.34*wide.r)*(.52+.95*fine.r);c=mix(c,vec3(.085,.085,.070),smoothstep(.60,.80,mid.b*.6+wide.g*.4)*.45);
+  vec3 c=vec3(.27,.265,.25)*(.72+.50*wide.r)*(.60+.80*fine.r);c=mix(c,vec3(.085,.085,.070),smoothstep(.60,.80,mid.b*.6+wide.g*.4)*.45);
   diffuseColor.rgb*=c*(1.0-.42*low)*(1.0-.5*border*(1.0-smoothstep(.02,.08,soilFoot)));roughnessFactor=.96;
  }
  normal=normalize(normal+(viewMatrix*vec4(bend,0.0)).xyz*(1.0-smoothstep(.02,.35,soilFoot)*.7));
@@ -94,7 +94,7 @@ const SOIL=`{
  * knows where the sky is open: both are asked at the spot over which the mirrored ray passes at the height of a lamp and
  * at the height of a ridge. */
 function pondFinish(material:THREE.MeshStandardMaterial,clock:{value:number},noise:{value:THREE.Texture},plain:boolean){
-  composeFinish(material,'garden-pond-v1'+(plain?'-plain':''),shader=>{
+  composeFinish(material,'garden-pond-v6'+(plain?'-plain':''),shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenTime:clock});
     put(shader,'fragmentShader',PARS_END,PARS_END+'\n'+(plain?'#define POND_PLAIN\n':'')+POND_PARS);
     // The common light model must not add its own gloss: it only knows one lamp per spot, and not the right one.
@@ -128,17 +128,18 @@ float pondGlint(vec3 to,vec3 eye,vec2 slope,float core,float veil,float share,fl
 vec3 pondShore(vec2 q,vec3 at,vec3 eye,vec2 slope,float far,float open,inout vec3 wall){
  vec3 uv=vec3((q-lampGrid.xy)*lampGrid.zw,0.0);vec4 s=textureLod(lampField,uv,0.0);float power=s.w*lampMix.x;if(power<.003)return vec3(0.0);
  vec4 hue=textureLod(lampTint,uv,0.0);
- // Rooms behind their walls have lamps too. Whatever opens onto a garden has a little of its sky.
- float seen=open>0.0?smoothstep(0.0,.03,hue.a):1.0;
- vec3 off=s.xyz/s.w,light=hue.rgb*hue.rgb*lampTone*(power*seen);
- wall=max(wall,light*(.10/(dot(off,off)+1.0)));return light*pondGlint(vec3(q.x+off.x,at.y+.6+off.z,q.y+off.y)-at,eye,slope,.012,.05,.5,far);
+ // Rooms behind their walls have lamps too, but whatever opens onto a garden has a little of its sky; under a roof
+ // nothing tells the two apart, and all of it is fainter. Only close to a lamp may the map tell: farther off, the
+ // shadows of posts and corners would lie on the water like oil.
+ vec3 off=s.xyz/s.w;float near=1.0/(1.0+dot(off.xy,off.xy)*.12),seen=near*near*(open>0.0?min(1.0,hue.a*4.0):.45);vec3 light=hue.rgb*hue.rgb*lampTone*(power*seen);
+ wall=max(wall,light*(.06/(dot(off,off)+1.0)));return light*pondGlint(vec3(q.x+off.x,at.y+.6+off.z,q.y+off.y)-at,eye,slope*.5,.040,.13,.6,far);
 }
 #endif
 vec3 pondMirror(float open){
  vec3 at=${AT},eye=cameraPosition-at;float far=length(eye);eye/=far;eye.y=max(eye.y,.012);
  // Breaths of air wander over it: here it is a mirror, there it is dull.
  float breath=smoothstep(.34,.72,texture2D(gardenNoise,at.xz*.021+gardenTime*vec2(.0016,-.0011)).b);
- vec2 slope=vec2(0.0),p=at.xz+.35*sin(at.zx*.61);float rough=.0005+.0009*breath;
+ vec2 slope=vec2(0.0),p=at.xz+.35*sin(at.zx*.61)+.10*sin(at.zx*2.3);float rough=.0005+.0009*breath;
  pondWave(p,vec2(1.9,.8),.42,.0050,slope,rough);pondWave(p,vec2(-2.1,4.6),.63,.0070+.006*breath,slope,rough);
  #ifndef POND_PLAIN
   pondWave(p,vec2(14.1,-9.3),1.25,.0080+.014*breath,slope,rough);pondWave(p,vec2(9.0,27.0),1.9,.0060+.018*breath,slope,rough);
@@ -156,12 +157,14 @@ vec3 pondMirror(float open){
   vec2 ridge=at.xz+ray.xz*min(4.4/ray.y,70.0);
   sky*=smoothstep(.22,.42,textureLod(lampTint,vec3((ridge-lampGrid.xy)*lampGrid.zw,0.0),0.0).a);
   vec2 away=-eye.xz/eye.y;float reach=min(1.0,34.0/(3.1*length(away)+.01));
-  lamps=pondShore(at.xz+away*(3.1*reach),at,eye,slope,far,open,house);
-  #ifndef POND_PLAIN
-   lamps=max(lamps,pondShore(at.xz+away*(1.5*reach),at,eye,slope,far,open,house));
+  away+=slope*6.0;
+  #ifdef POND_PLAIN
+   lamps=.62*pondShore(at.xz+away*(2.4*reach),at,eye,slope,far,open,house);
+  #else
+   lamps=.38*(pondShore(at.xz+away*(3.2*reach),at,eye,slope,far,open,house)+pondShore(at.xz+away*(1.7*reach),at,eye,slope,far,open,house));
   #endif
   // The lamps in sight that stand nearest have an image of their own, in the very place where it belongs.
-  for(int i=0;i<streakCount;i++)if(streakLamp[i].w>0.0)lamps+=streakColor[i]*lampTone*(lampMix.x*streakLamp[i].w*pondGlint(streakLamp[i].xyz-at,eye,slope,rough,.0085,.3,far));
+  for(int i=0;i<streakCount;i++)if(streakLamp[i].w>0.0)lamps+=streakColor[i]*lampTone*(lampMix.x*streakLamp[i].w*pondGlint(streakLamp[i].xyz-at,eye,slope,rough,.0085,.45,far));
  #endif
  #if NUM_DIR_LIGHTS>0
   vec3 to=inverseTransformDirection(directionalLights[0].direction,viewMatrix),shine=directionalLights[0].color;float m=dot(ray,to);
@@ -179,7 +182,7 @@ vec3 pondMirror(float open){
 
 /** Leaves are too thin to have a shaded side. The tops of bamboo swing slowly, each a little later than its neighbour. */
 function foliageFinish(material:THREE.MeshStandardMaterial,clock:{value:number}){
-  composeFinish(material,'garden-foliage-v1',shader=>{
+  composeFinish(material,'garden-foliage-v6',shader=>{
     shader.uniforms.gardenTime=clock;
     put(shader,'vertexShader','#include <common>','#include <common>\nuniform float gardenTime;varying vec2 leafAt;');
     put(shader,'vertexShader','#include <begin_vertex>',`#include <begin_vertex>

@@ -7,6 +7,7 @@ import {LORE,placeNotes} from './lore.ts';
 import {chooseReadableMagatama,placeMagatama,placeRedMagatama} from './magatama.ts';
 import type {MirrorPickup} from './mirror-inventory.ts';
 import type {Obstacle,Position} from './movement.ts';
+import {gatedCells} from './movers.ts';
 import type {NotePickup} from './note-mesh.ts';
 import type {createSectorLayout} from './sector-layout.ts';
 import {seededRandom} from './seeded-random.ts';
@@ -28,8 +29,10 @@ export function* placeEverything({stage,seed,layout,doors,obstacles,goal,random}
   // The first question makes the index of thousands of walls: asked apart, it does not lengthen the next step.
   pointHits(enemyWalls,SPAWN.x,SPAWN.z,0);
   yield 'walls';
+  /** Bridges that the bell can shut: whoever wants something there would stand before a gate. */
+  const shuts=gatedCells(layout.movers,layout.plan),gated=(p:Position)=>shuts.has(Math.round(p.x/4)+','+Math.round(p.z/4));
   /** Water, low passages, gates and landings: nobody lives there, nothing lies there. */
-  const barred=(p:Position)=>layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4)),house=(p:Position)=>layout.structures.at(Math.round(p.x/4),Math.round(p.z/4))<0;
+  const barred=(p:Position)=>gated(p)||layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4)),house=(p:Position)=>layout.structures.at(Math.round(p.x/4),Math.round(p.z/4))<0;
   const enemies=new Enemies(layout.walked,enemyWalls,COMPANY[stage],barred),halls=[...enemies.nodes.values()].filter(house);enemies.humanMotion=hotel;enemies.hill=layout.hill;
   const upperFixed=[...lift,...SECOND_DECK.walls,...deckFurnitureWalls(4.8),...highRails,...upperPartitions,...upperBarriers,...stairRails,...doors.framesFor(UPPER_HEIGHT)];
   const thirdFixed=[...lift,...THIRD_DECK.walls,...deckFurnitureWalls(9.6),...highRails,...highCaps];
@@ -38,14 +41,14 @@ export function* placeEverything({stage,seed,layout,doors,obstacles,goal,random}
   yield 'blue beads';
   beads.push(...placeRedMagatama(layout.cells,halls,obstacles,seededRandom(seed^0x5231)));
   yield 'red beads';
-  const goldPoints=halls.filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!pointHits(obstacles,p.x,p.z,1));
+  const goldPoints=halls.filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!gated(p)&&!pointHits(obstacles,p.x,p.z,1));
   if(!goldPoints.length)throw new Error('No accessible gold location');
   const goldPosition=chooseReadableMagatama(goldPoints,halls,obstacles,random);
   yield 'gold';
   // The strongest walker keeps the gold: near enough to be met there, never on top of it. Where no such post exists it
   // starts at the far end of the gold alleys.
   const pursuer=enemies.actors.find(e=>e.kind==='danger')??enemies.actors.find(e=>e.kind==='errorWeep'&&e.homeFloor===0)??enemies.actors[0],fromSpawn=(p:Position)=>Math.hypot(p.x-SPAWN.x,p.z-SPAWN.z);
-  const home=guardPost(goldPosition,enemies.nodes,enemies.pathsTo(goldPosition),SPAWN,goal.altar)??goldPoints.reduce((a,b)=>fromSpawn(a)>fromSpawn(b)?a:b);
+  const home=guardPost(goldPosition,new Map([...enemies.nodes].filter(([k])=>!shuts.has(k))),enemies.pathsTo(goldPosition),SPAWN,goal.altar)??goldPoints.reduce((a,b)=>fromSpawn(a)>fromSpawn(b)?a:b);
   pursuer.home={...home};pursuer.position={...home};pursuer.leash={home:pursuer.home,metres:LEASH};
   beads.push({id:'gold-yokocho',position:goldPosition,floor:0,color:'gold',collected:false,offered:false,home:{...goldPosition,floor:0}});
   enemies.addPatrolTargets([...beads.map(b=>({id:'room:'+b.id,position:b.position,floor:b.floor})),...layout.expansionAreas.map(r=>({id:r.id,position:{x:(r.x1+r.x2)*2,z:(r.z1+r.z2)*2},floor:0}))]);

@@ -135,7 +135,11 @@ export type MapMark={kind:'lantern';x:number;z:number;kana:string;colour:Hue;/**
  |{kind:'toll';x:number;z:number;radius:number}
  /** A building or machine that moves or can be climbed: one kanji. `way`: a leap with no way back, in eighths of the compass. */|{kind:'plate';x:number;z:number;sign:string;used:boolean;way?:number;/** 12 rows of 12 signs, # is ink */mark?:readonly string[];name?:string}
  |{kind:'clue';x:number;z:number;kana:string;colour:'red'|'gold'};
-/** `inks` by storey; `rooms` is the number of rooms of the ground floor; `legible` false: no light falls on the sheet. */
+/** The sheet asks four times a second and mostly hears the same: then nothing has to be drawn. */
+export function sameMarks(a:readonly MapMark[],b:readonly MapMark[]):boolean{
+ return a.length===b.length&&a.every((m,i)=>{const p=m as Record<string,unknown>,q=b[i] as Record<string,unknown>;for(const k in p)if(!Object.is(p[k],q[k]))return false;for(const k in q)if(!(k in p))return false;return true;});
+}
+/** `inks` by storey; `marks` gives a new list every time; `rooms` is the number of rooms of the ground floor; `legible` false: no light falls on the sheet. */
 export type MapSource={inks:readonly [Ink,Ink,Ink];marks(floor:Floor):readonly MapMark[];player():{x:number;z:number;yaw:number;floor:Floor};place:string;rooms:number;legible:boolean};
 
 export type MapThing={id:string;kind:'altar'|'bead'|'tool'|'mirror'|'note'|'station'|'plate';x:number;z:number;floor:number;colour?:Hue;/** plates only */sign?:string;used?:boolean;way?:number;mark?:readonly string[];name?:string};

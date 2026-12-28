@@ -21,6 +21,7 @@ export type Skin={stuff:Stuff;bind:Bind;
  blend?:Layer|readonly Layer[];
  /** Scales the baked occlusion, 1 by default. */
  occlusion?:number};
+export type Net={nu:number;nv:number;at:(u:number,v:number,out:THREE.Vector3)=>void;closed?:boolean;flip?:boolean;cut?:(u:number,v:number)=>boolean;ends?:readonly [boolean,boolean];exact?:boolean}&Skin;
 export type Folds={depth:number;count?:number;seed?:number;/** Folds fade out towards v=0 or v=1. */from?:number;to?:number;twist?:number;sharp?:number};
 export type Ring={at:Vec;rx:number;rz?:number;/** Turns the section about its axis. */turn?:number;/** 1 is an ellipse, towards 0 a box. */round?:number};
 
@@ -59,6 +60,8 @@ const coats=(blend:Skin['blend']):readonly Coat[]=>many(blend).map(([stuff,shade
 const CHANNELS=['r','g','b','cavity','rough','metal','weave','grain','mottle'] as const,now:Material={r:0,g:0,b:0,cavity:1,rough:1,metal:0,weave:0,grain:0,mottle:0};
 const A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),D=new THREE.Vector3(),E=new THREE.Vector3(),T=new THREE.Vector3(),TURN=new THREE.Quaternion();
 
+/** Points of a net between two pauses of a figure that is built in slices. */
+const SLICE=400;
 export class Sculpt{
  readonly names:string[]=[];readonly parents:number[]=[];readonly joints:THREE.Vector3[]=[];
  private index=new Map<string,number>();
@@ -66,12 +69,26 @@ export class Sculpt{
  private skinIndex:number[]=[];private skinWeight:number[]=[];private triangles:number[]=[];private occlusion:number[]=[];
  /** Share of the full triangle count; phones build lighter figures from the same description. */
  readonly detail:number;private side:number;
+ /** While a figure is built in slices its surfaces wait here, in the order in which they were asked for. */
+ private waiting:Generator<void>[]|null=null;private spent=0;
  constructor(detail=1){this.detail=detail;this.side=Math.sqrt(detail);}
  private n(count:number,least=3){return Math.max(least,Math.round(count*this.side));}
  /** How many of `count` separate strands or blades to place at this detail. */
  many(count:number){return Math.max(1,Math.round(count*mix(1,this.detail,.8)));}
- get vertices(){return this.position.length/3;}
- get faces(){return this.triangles.length/3;}
+ get vertices(){this.catchUp();return this.position.length/3;}
+ get faces(){this.catchUp();return this.triangles.length/3;}
+ /** Whoever counts what is there needs everything that was asked for so far. */
+ /** Everything asked for so far is made now: for a build that reads what an earlier surface has noted down. */
+ catchUp(){const work=this.waiting;if(!work)return;this.waiting=null;for(const w of work)for(const _ of w);this.waiting=[];}
+ private add(work:Generator<void>){if(this.waiting)this.waiting.push(work);else for(const _ of work);}
+ /** True once enough points have been worked out since the last pause: some thousandths of a second. */
+ private due(points:number){this.spent+=points;if(this.spent<SLICE)return false;this.spent=0;return true;}
+ /** The same figure as `build()` followed by `geometry()`, with a pause every few milliseconds. The surfaces are only noted
+  * while `build` runs; what makes them is worked off afterwards. */
+ *slices(build:()=>void):Generator<void,THREE.BufferGeometry>{
+  this.waiting=(globalThis as {figureSlices?:boolean}).figureSlices?[]:null;build();const work=this.waiting;this.waiting=null;yield;if(work)for(const w of work)yield* w;
+  const g=yield* this.finish();return g;
+ }
  /** Adds a joint at a point of the figure. Parents come first. */
  bone(name:string,parent:string|null,at:Vec){
   if(this.index.has(name))throw new Error('Bone '+name+' exists');const p=parent===null?-1:this.index.get(parent);if(p===undefined)throw new Error('No bone '+parent);
@@ -98,9 +115,10 @@ export class Sculpt{
  }
  /** A rectangular net of points, `at(u,v)` for u and v in 0…1. With `closed` the two u edges are the same line.
   * `cut` removes squares: slits, tears, a front opening. The outer face is on the side of (dv × du); `flip` turns it over. */
- net(o:{nu:number;nv:number;at:(u:number,v:number,out:THREE.Vector3)=>void;closed?:boolean;flip?:boolean;cut?:(u:number,v:number)=>boolean;ends?:readonly [boolean,boolean];exact?:boolean}&Skin){
+ net(o:Net){this.add(this.weave(o));}
+ private *weave(o:Net):Generator<void>{
   const nu=o.exact?o.nu:this.n(o.nu,o.closed?3:1),nv=o.exact?o.nv:this.n(o.nv,1),w=nu+1,points=new Float32Array(w*(nv+1)*3),normals=new Float32Array(points.length);
-  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){o.at(o.closed&&i===nu?0:i/nu,j/nv,A);points.set([A.x,A.y,A.z],(j*w+i)*3);}
+  for(let j=0;j<=nv;j++){for(let i=0;i<=nu;i++){o.at(o.closed&&i===nu?0:i/nu,j/nv,A);A.toArray(points,(j*w+i)*3);}if(this.due(w))yield;}
   let across=0,down=0;
   for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
    const a=(j*w+i)*3,b=a+3,c=a+w*3,d=c+3;A.fromArray(points,a);B.fromArray(points,b);C.fromArray(points,c);D.fromArray(points,d);
@@ -111,7 +129,7 @@ export class Sculpt{
   const base=material(o.stuff),over=coats(o.blend),first=this.position.length/3,slip=o.stuff.slip,su=across/nv/.3,sv=down/nu/.3;
   // A slip carries its number and its hand of writing in the whole part of its coordinates; the shader reads them there.
   const s=slip===undefined?(u:number)=>u*su:(u:number)=>100+Math.round(63*clamp(slip))+.01+.98*u,t=slip===undefined?(v:number)=>v*sv:(v:number)=>first*7%16+.01+.98*v;
-  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const k=(j*w+i)*3;A.fromArray(points,k);B.fromArray(normals,k);if(B.lengthSq()<1e-16)B.set(0,1,0);B.normalize();this.vertex(A,B,s(i/nu),t(j/nv),o,base,over,i/nu,j/nv);}
+  for(let j=0;j<=nv;j++){for(let i=0;i<=nu;i++){const k=(j*w+i)*3;A.fromArray(points,k);B.fromArray(normals,k);if(B.lengthSq()<1e-16)B.set(0,1,0);B.normalize();this.vertex(A,B,s(i/nu),t(j/nv),o,base,over,i/nu,j/nv);}if(this.due(w))yield;}
   for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
    if(o.cut?.((i+.5)/nu,(j+.5)/nv))continue;const a=first+j*w+i,b=a+1,c=a+w,d=c+1;
    if(o.flip)this.triangles.push(a,b,c,b,d,c);else this.triangles.push(a,c,b,b,c,d);
@@ -171,13 +189,15 @@ export class Sculpt{
    path.getPoint(v,out);out.addScaledVector(side,x*w(v)*rag).addScaledVector(n,-back*half-(o.curl??0)*(1-4*x*x)*w(v));}});
  }
  /** A bevelled block: pegs, plates, clogs, beams. `turn` is an XYZ rotation about its centre. */
- slab(at:Vec,size:Vec,o:{bevel?:number;turn?:Vec}&Skin){
+ slab(at:Vec,size:Vec,o:{bevel?:number;turn?:Vec}&Skin){this.add(this.block(at,size,o));}
+ private *block(at:Vec,size:Vec,o:{bevel?:number;turn?:Vec}&Skin):Generator<void>{
   const b=Math.min(o.bevel??.004,size[0]*.45,size[1]*.45,size[2]*.45),h=size.map(s=>s/2),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.turn??[0,0,0]))),base=material(o.stuff),over=coats(o.blend),origin=new THREE.Vector3(...at);
   const face=(corners:number[][],n:number[])=>{const normal=new THREE.Vector3(...n as [number,number,number]).normalize(),ids=corners.map((c,i)=>{const p=new THREE.Vector3(...c as [number,number,number]);const s=(Math.abs(normal.x)>.7?p.z:p.x)/.3,t=(Math.abs(normal.y)>.7?p.z:p.y)/.3;return this.vertex(p.applyQuaternion(q).add(origin),normal.clone().applyQuaternion(q),s,t,o,base,over,i&1,i>>1);});
    A.set(...corners[1] as [number,number,number]).sub(B.set(...corners[0] as [number,number,number]));C.set(...corners[2] as [number,number,number]).sub(B);const out=A.cross(C).dot(normal)>0;for(let i=1;i<ids.length-1;i++)if(out)this.triangles.push(ids[0],ids[i],ids[i+1]);else this.triangles.push(ids[0],ids[i+1],ids[i]);};
   for(let a=0;a<3;a++)for(const s of [-1,1]){const e=(a+1)%3,f=(a+2)%3,n=[0,0,0];n[a]=s;face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{const c=[0,0,0];c[a]=s*h[a];c[e]=i*(h[e]-b);c[f]=j*(h[f]-b);return c;}),n);
    for(const t of [-1,1]){const m=[0,0,0];m[a]=s;m[e]=t;const c=(k:number,outer:boolean)=>{const p=[0,0,0];p[a]=s*(outer?h[a]:h[a]-b);p[e]=t*(outer?h[e]-b:h[e]);p[f]=k*(h[f]-b);return p;};face([c(-1,true),c(1,true),c(1,false),c(-1,false)],m);}}
   for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1])face([[i*h[0],j*(h[1]-b),k*(h[2]-b)],[i*(h[0]-b),j*h[1],k*(h[2]-b)],[i*(h[0]-b),j*(h[1]-b),k*h[2]]],[i,j,k]);
+  if(this.due(96))yield;
  }
  /** An ellipsoid, optionally reshaped point by point. */
  ball(at:Vec,r:Vec,o:{around?:number;steps?:number;push?:(p:THREE.Vector3)=>void;turn?:Vec}&Skin){
@@ -185,7 +205,7 @@ export class Sculpt{
   this.net({nu:o.around??16,nv:o.steps??10,closed:true,flip:true,...skinOf(o),at:(u,v,out)=>{const a=u*Math.PI*2,b=(v-.5)*Math.PI,c=Math.cos(b);out.set(Math.sin(a)*c*r[0],Math.sin(b)*r[1],Math.cos(a)*c*r[2]).applyQuaternion(q);out.x+=at[0];out.y+=at[1];out.z+=at[2];o.push?.(out);}});
  }
  /** Bakes how much of the surroundings each point sees: folds, armpits, hood interiors and the undersides go dark on their own. */
- private shadeCreases(){
+ private *shadeCreases():Generator<void>{
   const p=this.position,n=this.normal,count=p.length/3,cell=.035,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<p.length;i++){const k=i%3;if(p[i]<min[k])min[k]=p[i];if(p[i]>max[k])max[k]=p[i];}
   const nx=Math.ceil((max[0]-min[0])/cell)+3,ny=Math.ceil((max[1]-min[1])/cell)+3,nz=Math.ceil((max[2]-min[2])/cell)+3,grid=new Uint8Array(nx*ny*nz);
@@ -196,13 +216,14 @@ export class Sculpt{
   const open=new Float32Array(count),reach=[.055,.09,.14,.21,.31];
   for(let i=0;i<count;i++){const x=p[i*3],y=p[i*3+1],z=p[i*3+2],a=n[i*3],b=n[i*3+1],c=n[i*3+2];let sum=0,got=0;
    for(const d of dirs){const w=d[0]*a+d[1]*b+d[2]*c;if(w<.18)continue;sum+=w;let light=1;for(const r of reach){const gx=Math.floor((x+a*.022+d[0]*r-min[0])/cell+1),gy=Math.floor((y+b*.022+d[1]*r-min[1])/cell+1),gz=Math.floor((z+c*.022+d[2]*r-min[2])/cell+1);if(gx<0||gy<0||gz<0||gx>=nx||gy>=ny||gz>=nz)break;if(grid[gx+nx*(gy+ny*gz)]){light=clamp((r-.05)/.40);break;}}got+=w*light;}
-   open[i]=sum?got/sum:1;}
+   open[i]=sum?got/sum:1;if(!(i%1500))yield;}
   // One relaxation over the mesh hides the voxel steps.
   const total=new Float32Array(count),links=new Float32Array(count);for(let i=0;i<t.length;i+=3)for(let k=0;k<3;k++){const a=t[i+k],b=t[i+(k+1)%3];total[a]+=open[b];total[b]+=open[a];links[a]++;links[b]++;}
   for(let i=0;i<count;i++){const v=links[i]?mix(open[i],total[i]/links[i],.6):open[i],o=this.occlusion[i];this.tone[i*4+3]=Math.round(this.tone[i*4+3]*mix(1,clamp(.10+1.02*v),clamp(o)));}
  }
- geometry(){
-  this.shadeCreases();const g=new THREE.BufferGeometry(),count=this.position.length/3,normals=new Int16Array(count*4);
+ geometry(){let step;const work=this.finish();do step=work.next();while(!step.done);return step.value;}
+ private *finish():Generator<void,THREE.BufferGeometry>{
+  yield* this.shadeCreases();yield;const g=new THREE.BufferGeometry(),count=this.position.length/3,normals=new Int16Array(count*4);
   for(let i=0;i<count;i++)for(let k=0;k<3;k++)normals[i*4+k]=Math.round(32767*clamp(this.normal[i*3+k],-1,1));
   g.setAttribute('position',new THREE.Float32BufferAttribute(this.position,3));g.setAttribute('normal',new THREE.BufferAttribute(normals,4,true));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));
   g.setAttribute('tone',new THREE.BufferAttribute(new Uint8Array(this.tone),4,true));g.setAttribute('trait',new THREE.BufferAttribute(new Uint8Array(this.trait),4,true));

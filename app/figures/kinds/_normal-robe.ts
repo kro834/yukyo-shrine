@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {KINU,KOBOKU,KURO,SHIRAKI,SUMI,dust,hem} from '../palette.ts';
+import {DORO_DRY,KINU,KOBOKU,KURO,SHIRAKI,SUMI,dust,hem} from '../palette.ts';
 import {dice,mix,noise,smooth,type Bind,type Sculpt,type Skin,type Stuff,type Vec,type Weights} from '../sculpt.ts';
 
 /** The mourning kimono of 空蝉 as it is really cut: one length of cloth over each shoulder with a seam down the back, a
@@ -10,8 +10,8 @@ export const CORNER={x:.06,z:.078,at:[1.12,.70,.54],tip:.03} as const;
 /** The trailing back: height and depth of its joints and of its free end, for one of its two chains. */
 export const TRAIN={x:.155,at:[[1.12,-.068],[.56,-.095],[.22,-.19],[.03,-.43]]} as const;
 const TURN=Math.PI*2,SIDES=[['L',1],['R',-1]] as const;
-/** The mourning hemp has been calendered smooth: its folds are modelled, the shader only roughens it. */
-const CLOTH:Stuff={...SUMI,weave:.9,mottle:.6},LINING:Stuff={color:'#1f1b1d',rough:.80,weave:.3,mottle:.3},SASH:Stuff={color:'#221c18',rough:.60,weave:.40,mottle:.5},COLLAR:Stuff={color:'#221c18',rough:.62,weave:.4,mottle:.3},BACK_CREST:Stuff={...SHIRAKI,rough:.8,weave:.5,grain:0,mottle:.55},
+/** Black silk and hemp give back more lamp than colour: the sash and the black collar are closed a little (`cavity`), or a torch would turn them to tin. */
+const CLOTH:Stuff={...SUMI,weave:.9,mottle:.6},LINING:Stuff={color:'#1f1b1d',rough:.80,weave:.3,mottle:.3},SASH:Stuff={color:'#28211c',rough:.56,weave:.40,mottle:.5,cavity:.70},COLLAR:Stuff={color:'#28211c',rough:.66,weave:.5,mottle:.4,cavity:.72},BACK_CREST:Stuff={...SHIRAKI,rough:.8,weave:.5,grain:0,mottle:.55},
  LACQUER:Stuff={color:'#3a1712',rough:.34,grain:.7,mottle:.3};
 /** Half width, half depth and middle of the panel by height. */
 const LEVELS=[[.03,.335,.110,-.02],[.50,.300,.095,-.006],[1.18,.268,.078,0],[1.46,.265,.075,0],[1.78,.270,.070,0],[2.00,.270,.050,0]] as const;
@@ -82,7 +82,9 @@ function skirt(s:Sculpt,k:(n:number)=>number){
   const bite=noise(q*31+2,8.3),torn=smooth(.70,.86,bite)*.045+.010*noise(q*90,1.7);out.y+=torn*smooth(.20,.03,y)+.010*back*smooth(.12,.03,y);
   if(edge)out.x+=(u<.5?-1:1)*.024*edge;},stuff:CLOTH,bind:(p,u)=>{const a=bearing(dense(u),p.y);return a>-Math.PI?skirtBind(-1,-a,p.y):skirtBind(1,TURN+a,p.y);},
   shade:(p,u,v)=>v<.08?.8:mix(1.14,.08,fold(dense(u),p.y)*smooth(1.10,.75,p.y))*mix(.80,1,smooth(.02,.5,p.y))*(p.y>1.05&&p.y<1.080?.5:1),
-  blend:[...hem({...CLOTH,weave:.3},{top:.30,wet:.4,tide:.55,seed:3}),[LINING,(_p,_u,v)=>v<.07?1:0]]});
+  blend:[...hem({...CLOTH,weave:.3},{top:.30,wet:.4,tide:.55,seed:3}),
+   // Dried mud, splashed up from the floor by feet that were in a hurry.
+   [DORO_DRY,p=>.55*smooth(.56,.80,.7*noise(p.x*13+2,p.y*2.6,p.z*13)+.3*noise(p.x*37,p.y*9,p.z*37))*smooth(1.0,.30,p.y)],[LINING,(_p,_u,v)=>v<.07?1:0]]});
  // Under the sash the skirt is closed by a dark floor, so that nobody looks up into an empty tube.
  s.net({nu:k(16),nv:1,closed:true,ends:[false,true],stuff:KURO,bind:'hips',at:(u,v,out)=>{const a=u*TURN,r=v?.6:.97;out.set(Math.sin(a)*.262*r,1.16,Math.cos(a)*.072*r);}});
 }

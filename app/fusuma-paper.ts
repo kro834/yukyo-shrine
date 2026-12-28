@@ -1,8 +1,8 @@
 import type {MeshStandardMaterial} from 'three';
 /** Filtered cellulose fibres add grazing relief without glitter or transparent holes. */
 export function fusumaPaperFinish(material:MeshStandardMaterial){
- const previous=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material);
- material.customProgramCacheKey=()=>key()+'-fusuma-cellulose-v1';
+ const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
+ material.customProgramCacheKey=()=>key+'-fusuma-cellulose-v1';
  material.onBeforeCompile=(shader,renderer)=>{
   previous.call(material,shader,renderer);
   shader.vertexShader='varying vec3 fusumaPosition;\n'+shader.vertexShader;

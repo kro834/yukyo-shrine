@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import {seededRandom} from '../app/seeded-random.ts';
 import type {Kit} from '../app/build-kit.ts';
 import {RADIUS} from '../app/movement.ts';
-import {pointHits,segmentHits} from '../app/spatial.ts';
+import {CROUCH_TARGET,STAND_TARGET} from '../app/posture.ts';
+import {pointHits,rayHits,segmentHits} from '../app/spatial.ts';
+import {lampFieldUniforms} from '../app/lamp-field-finish.ts';
 import {createStructureLift,planLift} from '../app/structures/lift.ts';
 import {stand} from '../app/structures/plan.ts';
-import {NEVER,SUNK,WATER,courtHour,type CourtView} from '../app/structures/water.ts';
+import {NEVER,SUNK,SWELL,WATER,courtHour,type CourtFrame,type CourtView} from '../app/structures/water.ts';
 import kind,{COURTS,courtPlans,courtView} from '../app/structures/kinds/court.ts';
 import {ELEVEN,cushions,sat,seatsOf} from '../app/structures/kinds/court-seats.ts';
 import {STOREYS,causeway,hangTower,pondOf,wayOf} from '../app/structures/kinds/court-tower.ts';
@@ -34,7 +36,7 @@ function counter(mobile:boolean){
 const finish=<T>(g:Generator<void,T>,after?:()=>void):T=>{let r=g.next();after?.();while(!r.done){r=g.next();after?.();}return r.value;};
 const skin=(stage:Ours,fine:boolean):Skin=>({stage,fine,random:seededRandom(11)});
 const own=(stage:Ours,placed:Placed,fine:boolean,scene=new THREE.Scene())=>{const view=finish(courtView({stage,seed:3,placed:[placed]},{scene,fine})) as CourtView;return {view,scene,meshes:scene.children as THREE.Mesh<THREE.BufferGeometry>[]};};
-const frame={eye:new THREE.Vector3(0,1.68,14),seconds:3,sees:()=>true};
+const frame:CourtFrame={eye:new THREE.Vector3(0,1.68,14),seconds:3,sees:()=>true};
 
 test('every court is built inside its budget, in small steps, of pieces a corridor tile can hold',()=>{
  for(const stage of OURS)for(const plan of courtPlans(stage))for(const fine of [true,false]){
@@ -109,7 +111,9 @@ test('a bank of seats hides whoever crouches behind it and nobody who stands',()
    // The eyes of a mask are at 2.05. It stands on the lane before or behind the hall; the hidden one has the seats at his back.
    const x=(bank.minX+bank.maxX)/2,from={z:side*(plan.rows.length*2+2)},to=side>0?bank.minZ-RADIUS:bank.maxZ+RADIUS,eye=2.05,ground=h(x,to)??0;
    const over=(tall:number)=>{const t=((side>0?bank.minZ:bank.maxZ)-from.z)/(to-from.z);return eye+(ground+tall-eye)*t>bank.maxY!;};
-   assert.ok(!over(1),'crouched');assert.ok(over(1.68),'standing');}}
+   assert.ok(!over(1),'crouched');assert.ok(over(1.68),'standing');
+   // The same by the eyes of the game, which think the floor flat.
+   const seen=(tall:number)=>!rayHits([...plan.boxes],x,eye,from.z,x,tall,to);assert.ok(!seen(CROUCH_TARGET));assert.ok(seen(STAND_TARGET));}}
 });
 test('the rule counts bells for every court, a new night begins at none, and the picture follows',()=>{
  for(const stage of OURS){
@@ -117,14 +121,36 @@ test('the rule counts bells for every court, a new night begins at none, and the
   const look=()=>{view.update(frame);const m=meshes[0].material as THREE.ShaderMaterial;return stage==='orchestra'?meshes[0].geometry.uuid:m.uniforms.hour.value;},looks=[look()];
   for(const n of [1,2,3] as const){rule.toll!(n);assert.equal(rule.state(),n);looks.push(look());}assert.equal(new Set(looks).size,4);
   rule.reset!();assert.equal(courtHour(placed),0);assert.equal(look(),looks[0]);
-  view.update({...frame,eye:new THREE.Vector3(90,1.68,90),sees:()=>false});assert.ok(meshes.every(m=>!m.visible),'out of sight, no draw');
-  let shown=false;view.rehearse(()=>{shown=meshes.every(m=>m.visible);});assert.ok(shown);assert.ok(meshes.every(m=>!m.visible));
+  const afar={...frame,eye:new THREE.Vector3(90,1.68,90),sees:()=>false};view.update(afar);assert.ok(meshes.every(m=>!m.visible),'out of sight, no draw');
+  // The rehearsal is a whole frame, `update` included, and it also happens after a change of quality far from here.
+  let shown=false;view.rehearse(()=>{view.update(afar);shown=meshes.every(m=>m.visible);});assert.ok(shown,'shaders of '+stage+' are built');assert.ok(meshes.every(m=>!m.visible));
+  view.update(afar);assert.ok(meshes.every(m=>!m.visible));
   view.dispose();
  }
 });
 test('the water never writes depth, leaves the lamp mark alone, and is drawn after what hangs in it',()=>{
  for(const stage of ['shrine','abyss'] as const){const {view,meshes}=own(stage,placedOn(stage,courtPlans(stage)[0]),true),[hang,water]=meshes.map(m=>m.material as THREE.ShaderMaterial);
   assert.ok(!hang.transparent&&hang.depthWrite);assert.ok(water.transparent&&!water.depthWrite&&water.depthTest);assert.equal(water.blendSrcAlpha,THREE.ZeroFactor);assert.equal(water.blendDstAlpha,THREE.OneFactor);assert.equal(view.hidden.length,2);view.dispose();}
+});
+/** Both ponds with the lamps of a house, and what their two materials say. */
+const ponds=()=>(['shrine','abyss'] as const).map(stage=>{const lamps=lampFieldUniforms(),scene=new THREE.Scene(),view=finish(courtView({stage,seed:3,placed:[placedOn(stage,courtPlans(stage)[0])]},{scene,fine:true,lamps}))!,[hang,water]=scene.children as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>[];return {stage,lamps,view,hang,water,both:[hang.material,water.material]};});
+test('the water comes before all else one can look through, whichever way the visitor turns',()=>{
+ // Dust and halos have order 0 and no depth of their own: sorted by distance, the pond would lie over them half of the time.
+ for(const {water,view} of ponds()){assert.ok(water.renderOrder<0);view.dispose();}
+});
+test('lamps in the pond follow those of the house: colour of the hour, and the breath the bell takes from them',()=>{
+ for(const {both,lamps,view} of ponds()){
+  for(const m of both){assert.equal(m.uniforms.lampTone,lamps.lampTone);assert.equal(m.uniforms.lampMix,lamps.lampMix);
+   // A uniform that a shader asks for and nobody gives is black without a word.
+   for(const [,names] of (m.vertexShader+m.fragmentShader).matchAll(/uniform \w+ ([^;]+);/g))for(const name of names.split(','))assert.ok(name.replace(/\[.*/,'') in m.uniforms,m.name+' '+name);}
+  assert.match(both[0].vertexShader,/burns\*=lampMix\.w;[^;]+\*burns\*lampTone/);assert.match(both[1].fragmentShader,/streakColor\[i\]\*lampTone\*lampMix\.x/);view.dispose();}
+});
+test('the swell runs for hours without a jump, and at new moon no moon lies in the water',()=>{
+ for(const {stage,both,water,view} of ponds()){
+  const speeds=both.flatMap(m=>[...(m.vertexShader+m.fragmentShader).matchAll(/clock\*([\d.]+)/g)].map(f=>+f[1]));assert.ok(speeds.length>=8);
+  for(const v of speeds){const turns=v*SWELL/(2*Math.PI);assert.ok(Math.abs(turns-Math.round(turns))<1e-6,'speed '+v);}
+  const u=water.material.uniforms,at=(seconds:number,moon?:number)=>{view.update({...frame,seconds,moon});return u.clock.value as number;};
+  assert.ok(Math.abs(at(7*SWELL+3)-3)<1e-6);assert.equal(at(NaN),0);assert.equal(u.moon.value,stage==='shrine'?1:0);at(1,0);assert.equal(u.moon.value,0);at(1);assert.equal(u.moon.value,stage==='shrine'?1:0);view.dispose();}
 });
 test('marks fill twelve by twelve and names are those of the list',()=>{
  for(const stage of OURS){const m=kind.mark(stage);assert.equal(m.length,12);for(const row of m)assert.match(row,/^[.#]{12}$/);assert.ok(m.join('').replaceAll('.','').length>20);}

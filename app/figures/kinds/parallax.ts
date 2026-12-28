@@ -4,7 +4,7 @@ import {gait} from '../gait.ts';
 import {HOLE,KURO,SHIRAKI} from '../palette.ts';
 import {Rig} from '../rig.ts';
 import type {Sculpt,Vec} from '../sculpt.ts';
-import {ARM,arm,band,cloth,coat,LAP,LEG,leg,rim,skirts,type Page} from './_parallax-body.ts';
+import {ARM,arm,band,cloth,coat,heights,LAP,LEG,leg,rim,skirts,TUCK,type Page} from './_parallax-body.ts';
 import {head,profile} from './_parallax-head.ts';
 
 /** 継ぎ目を渡る者: one ordinary man, printed twice and out of register, his left half in pale ink, his right half in black.
@@ -53,11 +53,11 @@ function sewn(s:Sculpt,pale:Side,bare:boolean){
  const page=(k:Side):Page=>({s,k,d:side(k),pale:false,few:false,bare:false}),spot=(k:Side,y:number,x:number,off:number):Vec=>{const p:Vec=[side(k)*x,y,cloth(y,Math.PI)[2]-off];return moved(p,skirts(page(k))({x:p[0],y,z:p[2]}));};
  for(let i=0;i<9;i++){const y=1.70-.15*i,slip=.012*(i%2?1:-1);s.limb([spot('L',y+slip,.026,-.006),spot('L',y+slip*.9,.020,.004),spot('L',y+slip*.3,-.055,.002),spot('R',y-slip*.9,.020,.004),spot('R',y-slip,.026,-.006)],[.003],{around:3,steps:5,stuff:{...SHIRAKI,grain:0,mottle:.15},bind:'thread',occlusion:.3});}
  // The reverse lies a finger's breadth in front of coat and face and is turned in over the cut, as the pale edge is.
- const d=side(pale),hang=skirts(page(pale)),few=s.detail<.8,heights=few?[.43,.60,.74,.88,1.0,1.2,1.45,1.62,1.70]:[.43,.52,.60,.68,.76,.84,.92,1.0,1.06,1.12,1.18,1.25,1.35,1.45,1.56,1.64,1.70],over=[...band(bare),...profile(few)],rows=heights.length+over.length;
+ const d=side(pale),hang=skirts(page(pale)),few=s.detail<.8,lines=heights(few).slice(2),over=[...band(bare),...profile(few)],rows=lines.length+over.length;
  s.net({nu:4,nv:rows-1,exact:true,flip:d<0,stuff:{...KURO,color:'#1f1e1f',mottle:.3},bind:'thread',occlusion:.6,at:(u,w,out)=>{
-  const i=Math.round(u*4),j=Math.round(w*(rows-1)),y=heights[j];let p:Vec;
-  if(y!==undefined){const a=[0,0,.5,1,1][i]*(rim(Math.max(.45,y))+(y>1.4?.30:.05)),c=cloth(Math.max(.45,y),a,[-.058,.026,.014,.013,-.012][i]);p=moved([d*(i<2?-.004:c[0]+(i>2?.010:0)),y,c[2]],hang({x:c[0]*d,y,z:c[2]}));}
-  else{const c=over[j-heights.length][i];p=moved([d*c[0],c[1],c[2]],[[(j<heights.length+2?'chest':'head')+pale,1]]);}
+  const i=Math.round(u*4),j=Math.round(w*(rows-1)),y=lines[j];let p:Vec;
+  if(y!==undefined){const a=[0,0,.5,1,1][i]*(rim(y)+(y>1.4?.30:.05)),c=cloth(y,a,[-.064,.007,.012,.012,-.012][i]);p=moved([d*(i?i<2?-.009:c[0]+(i>2?.010:0):TUCK),j?y:.432,c[2]],hang({x:c[0]*d,y,z:c[2]}));}
+  else{const c=over[j-lines.length][i];p=moved([d*c[0],c[1],c[2]],[[(['chest','chest','neck'][j-lines.length]??'head')+pale,1]]);}
   out.set(p[0],p[1],p[2]);}});
 }
 /** The skirt hangs straight whatever the hips do, and gives way to a knee in front and a calf behind. */

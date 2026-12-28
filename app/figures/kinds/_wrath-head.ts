@@ -9,7 +9,7 @@ const FACE:Vec=[0,2.200,.158];
 type Two=readonly [number,number];
 const both=(x:number,y:number,points:readonly Two[],w:number,taper=false)=>line(Math.abs(x),y,points,w,taper);
 /** Where the white half ends and the burnt half begins. */
-const border=(y:number)=>.010+.016*(noise(y*34+9,1.7)-.5)+.009*(noise(y*95,4.2)-.5);
+const MIDDLE=.010,border=(y:number)=>MIDDLE+.014*(noise(y*34+9,1.7)-.5)+.005*(noise(y*62,4.2)-.5);
 const socket=(x:number,y:number)=>Math.max(pit(x,y,-.054,.017,.0285,.0205,.16,.30),pit(x,y,.054,.017,.0290,.0212,-.18,.30));
 /** The face of the open mouth, as such guardians have been carved for thirteen hundred years, and nothing about it is mild:
  * brows like two beams, a nose as broad as the mouth is square, cheeks clenched into knobs. */
@@ -19,7 +19,7 @@ const relief=(x:number,y:number)=>{
  z-=.010*both(x,y,[[.0085,.082],[.0075,.036]],.0065)-.012*mound(x,y,0,.060,.012,.045);
  z-=.007*(line(x,y,[[-.070,.128],[-.030,.114],[0,.120],[.034,.112],[.074,.130]],.008,true)+line(x,y,[[-.052,.148],[0,.138],[.050,.150]],.007,true));
  z+=.013*Math.max(0,Math.max(pit(x,y,-.054,.017,.041,.031,.16,.5),pit(x,y,.054,.017,.0415,.0315,-.18,.5))-socket(x,y))-.045*socket(x,y);
- z+=.020*mound(x,y,0,.010,.019,.050)+.030*mound(x,y,0,-.030,.027,.026)+.020*(mound(x,y,-.0235,-.037,.017,.014)+mound(x,y,.0235,-.037,.017,.014))-.014*(mound(x,y,-.012,-.0475,.0085,.0060)+mound(x,y,.012,-.0475,.0085,.0060));
+ z+=.020*mound(x,y,0,.010,.019,.050)+.028*mound(x,y,0,-.030,.029,.027)+.018*(mound(x,y,-.0235,-.037,.019,.016)+mound(x,y,.0235,-.037,.019,.016))-.014*(mound(x,y,-.012,-.0475,.0085,.0060)+mound(x,y,.012,-.0475,.0085,.0060));
  z+=.026*mound(a,y,.076,-.030,.034,.030)-.010*mound(a,y,.114,.022,.026,.040);
  z+=.018*both(x,y,[[.028,-.036],[.052,-.050],[.074,-.078],[.066,-.128]],.012)-.007*both(x,y,[[.040,-.030],[.062,-.054],[.088,-.086]],.007);
  z+=.012*line(x,y,[[-.056,-.076],[-.034,-.063],[0,-.060],[.034,-.063],[.056,-.076]],.010)-.006*line(x,y,[[0,-.050],[0,-.060]],.006);
@@ -31,10 +31,11 @@ const cells=(x:number,y:number)=>cell(x+.012*noise(x*40,y*40,1),y*.8+.3*x+.012*n
 const curve=(x:number,y:number)=>-.078*(Math.abs(x)/.135)**2.7-.016*(Math.abs(y)/.165)**2.6;
 const up=(x:number,y:number)=>(relief(x,y-.004)-relief(x,y+.004))/.008;
 const crackle=(x:number,y:number)=>line(x,y,[[.034,.165],[.040,.128],[.030,.098],[.046,.066]],.0024)+line(x,y,[[.096,-.010],[.088,-.040],[.100,-.075]],.0022);
-/** One half of the face, or of the jaw: its own block, with a ragged edge towards the other one. */
+/** One half of the face, or of the jaw: its own block. The edge towards the other one is ragged, but only that edge: farther in it
+ * would tear the nose into strips; and the columns stand closest beside the nose, where the relief is steepest. */
 function half(s:Sculpt,d:number,o:{bind:string;nu:number;nv:number;top:(a:number)=>number;low:(a:number)=>number;wide:(y:number)=>number;reach:number;back?:number}){
- const n=o.nu,m=o.nv,W=n+2,H=m+1,white=d>0,back=o.back??.045,flat=(u:number,v:number)=>{const i=Math.round(u*W),j=Math.round(v*H),q=Math.max(0,Math.min(1,(i-1)/n)),w=Math.min(1,j/m),nominal=mix(.010,d*o.reach,q),a=Math.abs(nominal),y=mix(o.top(a),o.low(a),w),edge=border(y);return {x:mix(edge+d*.0011,d*o.reach*o.wide(y),q),y,in:i===0||i===W?1:0,under:j>m?1:0,edge};};
- const chips=(x:number,y:number,edge:number)=>smooth(.57,.62,noise(x*40+3,y*34,2.2)*.8+noise(x*92,y*80,7)*.2+.34*(1-smooth(0,.018,Math.abs(x-edge)))+.16*smooth(.110,.137,Math.abs(x))+.14*smooth(.135,.165,y)+.12*smooth(-.12,-.17,y)-.05);
+ const n=o.nu,m=o.nv,W=n+2,H=m+1,white=d>0,back=o.back??.045,flat=(u:number,v:number)=>{const i=Math.round(u*W),j=Math.round(v*H),t=Math.max(0,Math.min(1,(i-1)/n)),q=t*(.72+.28*t),w=Math.min(1,j/m),nominal=mix(MIDDLE,d*o.reach,q),a=Math.abs(nominal),y=mix(o.top(a),o.low(a),w),edge=border(y);return {x:mix(MIDDLE,d*o.reach*o.wide(y),q)+(edge-MIDDLE+d*.0011)*(1-q)**3,y,in:i===0||i===W?1:0,under:j>m?1:0,edge};};
+ const chips=(x:number,y:number,edge:number)=>smooth(.53,.66,noise(x*40+3,y*34,2.2)*.8+noise(x*92,y*80,7)*.2+.34*(1-smooth(0,.018,Math.abs(x-edge)))+.16*smooth(.110,.137,Math.abs(x))+.14*smooth(.135,.165,y)+.12*smooth(-.12,-.17,y)-.05);
  s.net({nu:W,nv:H,exact:true,flip:d<0,bind:o.bind,stuff:white?GESSO:CHAR,
   at:(u,v,p)=>{const f=flat(u,v);p.set(f.x,f.y+(f.under?.004:0),curve(f.x,f.y)+relief(f.x,f.y)+(white?-.0016*noise(f.x*210,f.y*190):charred(f.x,f.y))-(f.in?(Math.abs(f.x-f.edge)<.02?.030:back):0)-(f.under?.030:0));p.x+=FACE[0];p.y+=FACE[1];p.z+=FACE[2];},
   shade:(_p,u,v)=>{const f=flat(u,v);return white?(1-.45*smooth(.0,1,Math.max(0,-up(f.x,f.y)*.35)))*(1-.8*Math.min(1,crackle(f.x,f.y))):.75+.5*noise(f.x*60,f.y*60);},
@@ -76,7 +77,7 @@ export function hand(s:Sculpt,wrist:Vec,size:number){
  const FINGERS=[[-.0460,-.106,.128,-.20,.0170,'fingersA'],[-.0155,-.112,.144,-.05,.0178,'fingersA'],[.0150,-.110,.135,.10,.0170,'fingersB'],[.0445,-.100,.110,.30,.0150,'fingersB'],[-.030,-.034,.128,-.86,.0190,'thumb']] as const;
  const swell=(x:number,y:number)=>.021*mound(x,y,-.036,-.046,.032,.050,.35)+.014*mound(x,y,.038,-.064,.027,.058)+FINGERS.slice(0,4).reduce((z,f)=>z+.011*mound(x,y,f[0],-.112,.0165,.019),0)-.007*mound(x,y,.002,-.076,.030,.028)-.0046*lines(x,y);
  const nu=along(s,26),nv=along(s,30),nb=along(s,6),spot=(u:number,v:number)=>{const i=Math.round(u*(nu+2)),j=Math.round(v*(nv+2)),q=Math.max(0,Math.min(1,(i-1)/nu)),w=Math.max(0,Math.min(1,(j-1)/nv)),y=.010-.144*w;return {x:(q*2-1)*wide(y),y,w,in:i===0||i===nu+2||j===0||j===nv+2};};
- s.net({nu:nu+2,nv:nv+2,exact:true,stuff:BURNT,bind:'handR',at:(u,v,p)=>{const f=spot(u,v),e=Math.abs(f.x)/wide(f.y);place(p.set(f.x,f.y,.017-.017*e**3+swell(f.x,f.y)-.030*smooth(.88,1,f.w)-(f.in?.020:0)));},
+ s.net({nu:nu+2,nv:nv+2,exact:true,stuff:BURNT,bind:'handR',at:(u,v,p)=>{const f=spot(u,v),e=Math.abs(f.x)/wide(f.y);place(p.set(f.x,f.y,.017-.017*e**3+swell(f.x,f.y)-(.030*smooth(.88,1,f.w)+(f.in?.020:0))*(1-.88*e**3)));},
   shade:(_p,u,v)=>spot(u,v).in?.3:1,blend:[CHAR,(_p,u,v)=>{const f=spot(u,v),edge=Math.min(1-Math.abs(f.x)/wide(f.y),(.010-f.y)/.05);return f.in?1:Math.max(.9*lines(f.x,f.y),smooth(.60,.68,noise(f.x*52+3,f.y*44,1.5)*.85+noise(f.x*120,f.y*100,3)*.15+.34*(1-smooth(0,.16,edge))));}]});
  facets(s,{nu:nb,nv:nb,bind:'handR',seed:141,ash:.45,at:(i,j,p)=>{const y=.012-.146*j/nb,q=1-i/nb*2;place(p.set(q*wide(y)*1.02,y,.004-(.030+.010*Math.abs(Math.cos(q*5.5))*smooth(.2,1,j/nb))*(1-Math.abs(q)**3.2)-.004*r()));}});
  // Fingers of three lengths each, bent back at the root and hooked at the tip: a hand held open by force, not one that greets.

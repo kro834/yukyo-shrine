@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createBuildKit} from '../app/build-kit.ts';
+import {UNDER_DECK,belowUpperDeck} from '../app/ground-clearance.ts';
+import {mannerRules} from '../app/enemy-manner.ts';
 import {movePlayer,RADIUS,type Obstacle,type Position} from '../app/movement.ts';
+import {noticeRules} from '../app/play-mode.ts';
 import {seededRandom} from '../app/seeded-random.ts';
+import {Enemies} from '../app/shrine-gameplay.ts';
 import {pointHits,segmentHits} from '../app/spatial.ts';
 import type {StageId} from '../app/stage-profile.ts';
-import {lowAt} from '../app/structures/crouch.ts';
+import {lowAt,maskPace} from '../app/structures/crouch.ts';
 import azekura,{CLEAR,CREAK,DEN,Den,RIM_LOW} from '../app/structures/kinds/azekura.ts';
 import narabi,{BOOK,LATER,NEST,signOf} from '../app/structures/kinds/narabi.ts';
 import {stand} from '../app/structures/plan.ts';
@@ -90,7 +94,7 @@ test('no body is ever inside a gate that has just closed',()=>{
     const mask={x:0,z:0},masks=[mask],{ctx}=night(masks),p=lay(azekura,0),run=new StructureRuntime(assemble([p],{stage:'shrine',seed:1}),ctx,[azekura]),visitor={...p.centre};let shut=run.gates('masks').length>0;
     let u=0,v=0;for(let t=0;t<60;t+=.1){
       if(t>11)Object.assign(visitor,p.point(0,20));
-      u+=(r()-.5)*1.2;v+=(r()-.5)*.6;Object.assign(mask,p.point(t<12?0:u,t<12?12:v));run.step(.1,visitor,0);
+      u+=(r()-.5)*1.2;v+=(r()-.5)*.6;Object.assign(mask,t<12?p.point(0,12):round&1?p.point(u,v):p.point(5.85+u*.1,v*.1));run.step(.1,visitor,0);
       const now=run.gates('masks').length>0;if(now&&!shut)assert.ok(!pointHits(run.gates('masks'),mask.x,mask.z,RADIUS));shut=now;
     }
   }
@@ -128,13 +132,45 @@ test('once they may come in, a mask reaches every point under the floor, whateve
   const p=lay(azekura,0),walls=[...assemble([p],{stage:'shrine',seed:1}).boxes],den=new Den(p,()=>true),r=seededRandom(11);
   for(let n=0;n<160;n++){
     let goal:Position;do goal=p.point((r()-.5)*10.9,(r()-.5)*10.9);while(pointHits(walls,goal.x,goal.z,RADIUS));
-    const [u,v]=[[9,0],[-9,0],[0,9],[0,-9]][n%4];let at=p.point(u,v),t=0;
-    for(;t<20&&Math.hypot(at.x-goal.x,at.z-goal.z)>.75;t+=1/30){const next=den.path(at,goal);assert.ok(next);const dx=next.x-at.x,dz=next.z-at.z,l=Math.hypot(dx,dz)||1;at=movePlayer(at,dx/l,dz/l,0,false,Math.min(1/30,l/1.9)*1.9/3.4,walls);}
+    const [u,v]=[[9,0],[-9,0],[0,9],[0,-9]][n%4],at=p.point(u,v);let t=0;
+    for(;t<20&&Math.hypot(at.x-goal.x,at.z-goal.z)>.75;t+=1/30){const next=den.path(at,goal);assert.ok(next);const dx=next.x-at.x,dz=next.z-at.z,l=Math.hypot(dx,dz)||1;Object.assign(at,movePlayer(at,dx/l,dz/l,0,false,Math.min(1/30,l/1.9)*1.9/3.4,walls));}
     const a=p.local(at.x,at.z),g=p.local(goal.x,goal.z);assert.ok(t<20,`from ${u},${v} to ${g.x.toFixed(2)},${g.z.toFixed(2)} stuck at ${a.x.toFixed(2)},${a.z.toFixed(2)}`);
     // And out again, by itself.
-    for(t=0;t<20&&!near(at,p.point(12,0),.2);t+=1/30){const next=den.path(at,p.point(12,0))??p.point(12,0),dx=next.x-at.x,dz=next.z-at.z,l=Math.hypot(dx,dz)||1;at=movePlayer(at,dx/l,dz/l,0,false,Math.min(1/30,l/1.9)*1.9/3.4,walls);}
+    for(t=0;t<20&&!near(at,p.point(12,0),.2);t+=1/30){const next=den.path(at,p.point(12,0))??p.point(12,0),dx=next.x-at.x,dz=next.z-at.z,l=Math.hypot(dx,dz)||1;Object.assign(at,movePlayer(at,dx/l,dz/l,0,false,Math.min(1/30,l/1.9)*1.9/3.4,walls));}
     assert.ok(t<20);
   }
+});
+
+test('whoever presses himself into a corner, between post and lattice, is reached there too',()=>{
+  const p=lay(azekura,0),walls=[...assemble([p],{stage:'shrine',seed:1}).boxes],den=new Den(p,()=>true);
+  for(const a of [-1,1])for(const b of [-1,1])for(const along of [true,false])for(const fps of [20,60,144]){
+    // At the end of the last row, against the lattice and against the post with all his weight.
+    const spot=(u:number,v:number)=>along?p.point(a*u,b*v):p.point(a*v,b*u),him=spot(5.39,4.428),at=p.point(9,0);
+    assert.ok(!pointHits(walls,him.x,him.z,RADIUS)&&pointHits(walls,spot(5.39,4.44).x,spot(5.39,4.44).z,RADIUS),'as far as it goes');
+    let t=0;for(;t<20&&Math.hypot(at.x-him.x,at.z-him.z)>=.8;t+=1/fps){den.step(1/fps,him,0);const next=den.path(at,him)!,dx=next.x-at.x,dz=next.z-at.z,l=Math.hypot(dx,dz)||1;Object.assign(at,movePlayer(at,dx/l,dz/l,0,false,Math.min(1/fps,l/1.9)*1.9/3.4,walls));}
+    const h=p.local(him.x,him.z),m=p.local(at.x,at.z);assert.ok(t<20,`${fps} fps: he at ${h.x.toFixed(2)},${h.z.toFixed(2)}, it for ever at ${m.x.toFixed(2)},${m.z.toFixed(2)}`);
+  }
+});
+
+test('no mask treads on the spot before a mouth: outside, and passing through, the graph of the house alone leads it',()=>{
+  const p=lay(azekura,0);let open=false;const den=new Den(p,()=>open),across=p.point(-20,0);
+  // Shut: it neither leans against the bar for somebody inside, nor because its round goes on behind the store.
+  for(const [u,v] of [[6.65,0],[6.69,.5],[0,-6.6],[6.65,3]] as const)for(const goal of [across,p.point(0,0),p.point(8,8)])assert.equal(den.path(p.point(u,v),goal),null,`${u},${v}`);
+  // Open: whoever has no business here is not sent back out by the mouth it has just come in by.
+  open=true;const walker=p.point(6.65,0);for(let u=6.65;u>-6.7;u-=.05){Object.assign(walker,p.point(u,0));assert.equal(den.path(walker,across),null,`passing at ${u}`);}
+  // Whoever went in for him is led out, and is then as free as the others.
+  Object.assign(walker,p.point(2,2));assert.ok(den.path(walker,p.point(0,0)));assert.ok(den.path(walker,p.point(12,0)));Object.assign(walker,p.point(6.1,0));assert.equal(den.path(walker,p.point(12,0)),null);
+  Object.assign(walker,p.point(5.9,0));assert.equal(den.path(walker,across),null);
+});
+
+test('a mask that is called home no longer holds its mouth, and stands up',()=>{
+  const p=lay(azekura,0),den=new Den(p,()=>false),him=p.point(0,0),sill=p.point(6+DEN.sill,0);
+  den.step(.1,p.point(-6.5,0),0);den.step(.1,him,0);den.search(1,sill,him,.1);den.search(1,sill,him,.1);assert.ok(den.bent(1,sill));
+  assert.ok(!near(den.search(2,sill,him,.1)!.goal??sill,sill),'the second takes another');den.leave(2);
+  // A pause is no time at all.
+  for(let n=0;n<5;n++)den.step(0,him,0);assert.ok(den.busy(1));
+  den.step(.1,him,0);assert.ok(den.busy(1));den.step(.1,him,0);assert.ok(!den.busy(1)&&!den.bent(1,sill));
+  assert.ok(near(den.search(2,p.point(9,0),him,.1)!.goal!,sill));
 });
 
 test('nobody crawls round and round for ever',()=>{
@@ -147,11 +183,38 @@ test('nobody crawls round and round for ever',()=>{
       const to=p.point(...route[k%route.length]);if(near(him,to,.12))k++;const dx=to.x-him.x,dz=to.z-him.z,l=Math.hypot(dx,dz)||1;him=movePlayer(him,dx/l,dz/l,0,false,1.7/3.4/30,walls);
       run.step(1/30,him,0);den.step(1/30,him,0);
       const felt=den.finds(it,him),job=felt?null:den.search(7,it,p.centre,1/30),aim=felt?him:job?.goal??null;if(!aim)continue;
-      const next=den.path(it,aim)??aim,gx=next.x-it.x,gz=next.z-it.z,m=Math.hypot(gx,gz)||1,own=p.local(it.x,it.z),speed=Math.abs(own.x)<6&&Math.abs(own.z)<6?1.9:3.6;
+      const next=den.path(it,aim)??aim,gx=next.x-it.x,gz=next.z-it.z,m=Math.hypot(gx,gz)||1,own=p.local(it.x,it.z),speed=Math.abs(own.x)<6&&Math.abs(own.z)<6?1.9*den.haste(it):3.6;
       it=movePlayer(it,gx/m,gz/m,0,false,Math.min(1/30,m/speed)*speed/3.4,Math.abs(own.x)<7&&Math.abs(own.z)<7?walls:[]);caught=near(it,him,.8);
     }
     assert.ok(caught,`round ${n}: ${JSON.stringify(route)}`);
   }
+});
+
+/** The store in a ring of lanes, a pursuer six metres behind him, wired as the run does it. Returns the seconds from his way in to his capture. */
+type Hooks={den:Den|null;standIn:((p:Position)=>Position|null)|null;lowWalls:Obstacle[]|null;paceAt?:(at:Position,dx:number,dz:number,speed:number)=>number;setMechanismBlockers(all:Obstacle[],small?:Obstacle[]):void};
+const hooked=(e:Enemies):e is Enemies&Hooks=>'den' in e&&'standIn' in e&&'lowWalls' in e;
+function hunt(kind:'warden'|'watcher'|'fox'|'mire',lit:boolean,route:readonly (readonly [number,number])[],limit:number):number{
+  const at={x:-120,z:0},p=stand(azekura,azekura.plans[0],{stage:'shrine',x:-31,z:-1,turn:0}),plan=assemble([p],{stage:'shrine',seed:1}),cells:{x:number;z:number;h:number;kind:'hall'}[]=[],on=new Set<string>(),walls:Obstacle[]=[...plan.boxes];
+  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)if(Math.max(Math.abs(i),Math.abs(j))===2||Math.abs(i)<2&&Math.abs(j)<2||Math.abs(i)===3&&!j){cells.push({x:-30+i,z:j,h:3.4,kind:'hall'});on.add(i+','+j);}
+  for(const c of cells){const i=c.x+30,j=c.z;if(Math.abs(i)>1||Math.abs(j)>1)for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]])if(!on.has((i+dx)+','+(j+dz)))walls.push({minX:c.x*4+dx*2-(dx?.1:2),maxX:c.x*4+dx*2+(dx?.1:2),minZ:j*4+dz*2-(dz?.1:2),maxZ:j*4+dz*2+(dz?.1:2),maxY:3.4});}
+  const enemies=new Enemies(cells,walls,[kind]);enemies.actors.splice(1);if(!hooked(enemies))return 0;
+  const masks:Position[]=[],{ctx}=night(masks),run=new StructureRuntime(plan,ctx,[azekura]),low=lowAt(plan),it=enemies.actors[0],him={x:at.x-8,z:0};let revision=-1,barred=walls,k=0,entered=-1;
+  enemies.notice=noticeRules('normal');enemies.manner=mannerRules('normal');enemies.den=new Den(p,()=>run.state(0)===1);enemies.standIn=q=>run.standIn(q);enemies.paceAt=maskPace(plan,()=>null);
+  it.position={x:at.x-8,z:-6};it.floor=0;it.facing=0;it.brain.mode='chase';it.brain.lastSeen={...him};
+  for(let t=0;t<limit;t+=1/30){
+    const [u,v]=route[k],dx=at.x+u-him.x,dz=at.z+v-him.z,l=Math.hypot(dx,dz),under=low(him.x,him.z)>0,speed=under?1.7:6.5;if(l<.12)k=k+1<route.length?k+1:2;else Object.assign(him,movePlayer(him,dx/l,dz/l,0,false,Math.min(1/30,l/speed)*speed/3.4,walls));
+    if(under&&entered<0)entered=t;masks[0]=it.position;run.step(1/30,him,0);
+    if(run.revision!==revision){revision=run.revision;enemies.setMechanismBlockers(run.gates('masks'),run.gates('visitor-low'));barred=[...walls,...run.gates('masks')];enemies.lowWalls=[...walls,...run.gates('visitor-low')];}
+    enemies.playerCrouching=under;enemies.playerMoving=l>=.12;enemies.playerRunning=!under;if(enemies.update(1/30,him,barred,0,undefined,lit,undefined,lit))return t-entered;
+    assert.ok(kind==='mire'||run.state(0)===1||!low(it.position.x,it.position.z),'nobody stands under a floor whose gates are shut');
+  }
+  return Infinity;
+}
+test('the pursuers themselves: an endless croucher is reached within thirty seconds, and never before the boards give',{skip:!hooked(new Enemies([{x:0,z:0,h:3,kind:'hall'}],[],['warden']))&&'the class has no den yet'},()=>{
+  const round=[[-6.6,0],[-4,0],[-4,4],[4,4],[4,-4],[-4,-4]] as const,still=[[-6.6,0],[-4,0],[0,0],[0,0]] as const;
+  for(const kind of ['warden','watcher','fox'] as const)for(const lit of [true,false])for(const route of [round,still]){const s=hunt(kind,lit,route,40);assert.ok(s>CREAK-1&&s<=30,`${kind} ${lit} ${s}`);}
+  // 泥這い fits under everything.
+  assert.ok(hunt('mire',true,still,40)<CREAK);
 });
 
 test('the bodies keep their budget, their pauses and the longest beam',()=>{
@@ -163,6 +226,16 @@ test('the bodies keep their budget, their pauses and the longest beam',()=>{
       for(let i=0;i<3;i++){const a=at[i],b=at[(i+1)%3],c=at[(i+2)%3];void c;assert.ok(Math.abs(a[0]-b[0])<=7.91&&Math.abs(a[2]-b[2])<=7.91,label);}
       for(const v of at){const l=p.local(v[0],v[2]),w=p.plan.rows[0].length*2,d=p.plan.rows.length*2;assert.ok(Math.abs(l.x)<w+1.7&&Math.abs(l.z)<d+(kind===azekura?1.7:.1),label+' leaves its ground');}}
     if(!mobile)assert.ok(crown<=kind.tris.crown,label+' crown '+crown);assert.ok(top<=kind.top+.05,label+' '+top);assert.ok(lamps.length<=5&&lamps.length>=1);assert.ok(kit.batch.regions.every(r=>!r.wide));
+  }
+});
+
+test('under an upper deck nothing of the store comes through its floor',()=>{
+  const at={x:-28,z:14},span=(c:number)=>[c-7,c+7] as const;
+  for(const stage of STAGES)for(const mobile of [false,true]){
+    const p=stand(azekura,azekura.plans[0],{stage,...at,turn:0});assert.ok(belowUpperDeck(...span(p.centre.x),...span(p.centre.z)));
+    // The lowest thing of all is the edge of its ground, half a metre down.
+    const ys=triangles(raise(azekura,p,stage,mobile).parts).flatMap(t=>t.at.map(v=>v[1])),low=ys.reduce((a,b)=>Math.min(a,b)),top=ys.reduce((a,b)=>Math.max(a,b));
+    assert.ok(top-low-.5<UNDER_DECK,`${stage} ${mobile?'phone':'High'} ${(top-low-.5).toFixed(2)}`);
   }
 });
 

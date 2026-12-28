@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NOTICE_CAPACITY,NOTICE_TTL,NoticeQueue,REPLY,caughtLines,floorSeconds,lanternLine,lessonNotice,noticesFor,readSeconds,replyFor,type Notice,type NoticeContext,type NoticeRank} from '../app/notices.ts';
+import {DARK_HOME,NOTICE_CAPACITY,NOTICE_TTL,NoticeQueue,REPLY,caughtLines,floorSeconds,lanternLine,lessonNotice,noticesFor,readSeconds,replyFor,type Notice,type NoticeContext,type NoticeRank} from '../app/notices.ts';
 import {LESSON_TEXT,type CaptureCause} from '../app/capture-cause.ts';
 import {BANNED} from '../app/kokoroe.ts';
 import type {WorldCue} from '../app/world-cues.ts';
@@ -49,7 +49,7 @@ test('no line is longer than it can be read, none uses a foreign word',()=>{
  const cues:WorldCue[]=[finale,{kind:'finale',foe:'wrath'},{kind:'homeward',count:2},{kind:'escape'},toll,...[1,2].flatMap(count=>[true,false].map(knelt=>({kind:'breath',count,knelt}) as WorldCue)),...(['possible','bound','declined','spent'] as const).map(act=>({kind:'pact',act}) as WorldCue),{kind:'offer',unlocked:false},{kind:'offer',unlocked:true},{kind:'rite',beat:'start'},{kind:'bell',beat:'warning',count:1},{kind:'bell',beat:'end',count:1,survived:true}];
  for(const colour of ['blue','red','gold'] as const)for(let count=0;count<=7;count++)for(const lean of [null,0,1,2,3,4,5,6,7])for(const upstairs of [true,false])cues.push({kind:'lantern',act:'lit',colour,count,lean,kana:'わ',upstairs,spent:false});
  for(const c of cues)for(const tolls of [1,2,3])for(const finales of [1,2])for(const bellMoved of [0,9])for(const reward of ['bell','ward'] as const)for(const n of noticesFor([c],context({tolls,finales,bellMoved,reward,left:{blue:5,red:1},pactName:'封じ火',first:{fire:true,gold:true}})))all.add(n.text);
- for(const cause of Object.keys(LESSON_TEXT) as CaptureCause[])all.add(lessonNotice(cause).text);
+ for(const cause of Object.keys(LESSON_TEXT) as CaptureCause[])all.add(lessonNotice(cause).text);all.add(DARK_HOME.text);
  assert.ok(all.size>60);for(const s of all){assert.ok(length(s)<=20,s);assert.doesNotMatch(s,BANNED,s);}
  for(const s of Object.values(REPLY)){assert.ok(length(s)<=12,s);assert.doesNotMatch(s,BANNED,s);}
 });
@@ -88,3 +88,4 @@ test('no order of events breaks the rules of the queue (400 runs of 900 frames)'
  }
  assert.ok(turns>1000&&cuts>20,turns+' '+cuts);
 });
+test('what a nightmare hides from the light is told in the words of the book',()=>{assert.deepEqual([DARK_HOME.text,DARK_HOME.rank],['灯りを消せば、鳥居が見える',1]);});

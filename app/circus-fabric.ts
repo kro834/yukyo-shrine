@@ -2,8 +2,8 @@ import type {MeshStandardMaterial} from 'three';
 /** Retain photographed linen microstructure while dyeing its measured albedo.
  * Mean linear luminance of the unmodified 1K source: .39933174. */
 export function circusFabric(material:MeshStandardMaterial){
- const previous=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material);
- material.customProgramCacheKey=()=>key()+'-circus-linen-v3';
+ const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
+ material.customProgramCacheKey=()=>key+'-circus-linen-v3';
  material.onBeforeCompile=(shader,renderer)=>{
   previous.call(material,shader,renderer);
   shader.vertexShader='varying vec3 circusSurface;\n'+shader.vertexShader;

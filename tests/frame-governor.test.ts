@@ -29,6 +29,13 @@ test('a hunt holds quality where it is or lower; calm play brings it back',()=>{
  const tired=new FrameGovernor();while(!tired.tier)tired.observe(tired.scale>.7?33:25);const tier=tired.tier;run(tired,60,()=>8,false);assert.equal(tired.tier,tier);run(tired,60,()=>8);assert.equal(tired.tier,0);
 });
 
+test('no hunt ever sharpens the picture, not even on a machine that shrinking does not help',()=>{
+ for(const cost of [()=>25,()=>33.3,()=>50,(g:FrameGovernor)=>3+60*g.scale**2,(_g:FrameGovernor,i=0)=>8+i*7919%43]){
+  const g=new FrameGovernor();let lowered=false;for(let i=0;i<20000;i++){const {scale,tier}=g;g.observe(cost(g,i),true,false);assert.ok(g.scale<=scale&&g.tier>=tier,'step up at frame '+i);lowered||=g.scale<scale;}assert.ok(lowered);
+ }
+ const g=new FrameGovernor();for(let i=0;i<2000;i++)g.observe(25,true,false);assert.ok(g.scale<.9);for(let i=0;i<200;i++)g.observe(25);assert.ok(g.scale>=.9,'what it gave up for nothing comes back after the hunt');
+});
+
 test('a machine held up elsewhere keeps its picture',()=>{
  for(const ms of [25,33.3,50]){const g=new FrameGovernor();let soft=0,n=0;for(let t=0;t<600000;t+=ms){g.observe(ms);n++;if(g.scale<.9||g.tier)soft++;}
   // It has to try before it can know; after that a short look every few minutes.
@@ -53,6 +60,7 @@ test('the pacer keeps its rate on every display and starts at once',()=>{
  for(const hz of [60,75,90,120,144])for(const rate of [12,30,60]){const p=new FramePacer();let n=0;for(let i=0;i<hz*20;i++)if(p.due(1000+i*1000/hz+(i%3-1)*.2,rate))n++;assert.ok(Math.abs(n/20-Math.min(rate,hz))<=.6,hz+' Hz at '+rate+': '+n/20);}
  const p=new FramePacer();assert.equal(p.due(5,0),false);assert.equal(p.due(6,12),true);assert.equal(p.due(20,12),false);assert.equal(p.due(21,Infinity),true);assert.equal(p.due(22,Infinity),true);
  assert.equal(p.due(23,12),true);assert.equal(p.due(24,12),false);assert.equal(p.due(90000,12),true);assert.equal(p.due(90010,12),false,'a long absence is not made up for');assert.equal(p.due(10,12),true,'a clock that starts over does not freeze the picture');
+ p.due(NaN,12);assert.equal(p.due(20,12),true);assert.equal(p.due(30,12),false,'one broken time does not open the gate for good');
 });
 
 test('the guard names each late shader once',()=>{
@@ -60,6 +68,8 @@ test('the guard names each late shader once',()=>{
  assert.deepEqual(guard.check(),[]);guard.arm();assert.deepEqual(guard.check(),[]);
  programs.push({name:'c',cacheKey:'3'});assert.deepEqual(guard.check(),['c']);assert.deepEqual(guard.check(),[]);
  programs.pop();programs.push({name:'d',cacheKey:'4'});assert.deepEqual(guard.check(),['d'],'one freed and one built in the same frame');
- programs.shift();assert.deepEqual(guard.check(),[]);programs.push({name:'a',cacheKey:'1'});assert.deepEqual(guard.check(),[],'known from the warm-up');
+ programs.shift();assert.deepEqual(guard.check(),[]);programs.push({name:'a',cacheKey:'1'});assert.deepEqual(guard.check(),['a'],'thrown away and built a second time');
+ // The renderer fills the place of a freed program with the last one, so the end of the list can look untouched.
+ programs.push({name:'e',cacheKey:'5'});programs[0]=programs.pop()!;assert.deepEqual(guard.check(),['e']);guard.arm();assert.deepEqual(guard.check(),[]);
  assert.deepEqual(programGuard({info:{programs:null}} as never).check(),[]);
 });

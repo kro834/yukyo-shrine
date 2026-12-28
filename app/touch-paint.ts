@@ -1,6 +1,7 @@
 import {STICK} from './touch-stick.ts';
 import {PETALS,PLAY_SLOTS,type PetalId,type SlotId,type TouchLayout} from './touch-layout.ts';
 import type {TouchRouter} from './touch-router.ts';
+import type {HudState} from './hud-store.ts';
 /** What the key under 屈む reads, and therefore does. */
 export type KeyFace='crouch'|'stand'|'turn';
 export const FACE_HOLD=.3;
@@ -19,6 +20,11 @@ export class FaceHold{
  }
  reset(){this.face='crouch';this.since=NaN;}
 }
+/** The only kind in the bag: 道具 then shows it and uses it at once. In a chase, and where 道具 means the ward, it stays the ward. */
+export const soleThing=(s:Pick<HudState,'threat'|'seals'>,have:(id:PetalId)=>number):PetalId|null=>{
+ if(s.threat==='chase'||s.seals.item.kind==='ward')return null;
+ const kinds=PETALS.filter(id=>have(id)>0);return kinds.length===1?kinds[0]:null;
+};
 export type PaintPart='base'|'knob'|'live'|'near'|'run'|'wheel'|'face'|SlotId|PetalId;
 /** How far the knob leaves the ring: past its edge, so that a run is seen to be pushed for. The ring returns home this long after the lift. */
 export const KNOB_REACH=64,HOME_AFTER=.25;
@@ -36,7 +42,7 @@ export class TouchPainter{
   const bx=half(here?s.ox:l.stick.x),by=half(here?s.oy:l.stick.y),kx=half(dx*k),ky=half(dy*k);
   if(bx!==this.bx||by!==this.by){this.bx=bx;this.by=by;this.put('base',`translate3d(${bx}px,${by}px,0)`);}
   if(kx!==this.kx||ky!==this.ky){this.kx=kx;this.ky=ky;this.put('knob',`translate3d(${kx}px,${ky}px,0)`);}
-  const flags=(down?1:0)|(down&&!s.run&&dy<0&&d>STICK.full+8?2:0)|(s.run||s.latch?4:0)|(r.wheel?8:0),turned=this.flags<0?15:flags^this.flags;
+  const flags=(down?1:0)|(down&&s.mode==='ring'&&!s.run&&dy<0&&d>STICK.full+8?2:0)|(s.run||s.latch?4:0)|(r.wheel?8:0),turned=this.flags<0?15:flags^this.flags;
   if(turned){
    this.flags=flags;
    if(turned&1)this.put('live',flags&1?'on':'');if(turned&2)this.put('near',flags&2?'on':'');if(turned&4)this.put('run',flags&4?'on':'');if(turned&8)this.put('wheel',flags&8?'on':'');

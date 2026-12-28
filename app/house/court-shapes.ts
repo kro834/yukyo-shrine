@@ -6,13 +6,15 @@ export type V3=readonly [x:number,y:number,z:number];
 export type Rgb=readonly [r:number,g:number,b:number];
 /** How the photograph lies on a piece: one plank along its length, a lacquered length, or plain metres. */
 export type Coat='plank'|'lacquer'|'metre';
-/** Colour of a vertex by its height, by how far it looks up (−1…1) and by its place along the piece (0…1). Only for `outdoorTimber`. */
+/** What `outdoorTimber` is multiplied with to come out as a surface of 100 % grey: the photographed planks are dark. */
+export const PALE=19;
+/** Share of light that a painted vertex gives back, by its height, by how far it looks up (−1…1) and by its place along the piece (0…1). Only for `outdoorTimber`. */
 export type Paint=(y:number,up:number,along:number)=>Rgb;
 export type Look={coat?:Coat;paint?:Paint;/** Which plank of the photograph, 0…1. */plank?:number};
 
 class Mesh{
   readonly p:number[]=[];readonly n:number[]=[];readonly t:number[]=[];readonly c:number[]=[];readonly i:number[]=[];
-  at(p:V3,n:V3,u:number,v:number,color?:Rgb){this.p.push(p[0],p[1],p[2]);this.n.push(n[0],n[1],n[2]);this.t.push(u,v);if(color)this.c.push(color[0],color[1],color[2]);return this.p.length/3-1;}
+  at(p:V3,n:V3,u:number,v:number,color?:Rgb){this.p.push(p[0],p[1],p[2]);this.n.push(n[0],n[1],n[2]);this.t.push(u,v);if(color)this.c.push(color[0]*PALE,color[1]*PALE,color[2]*PALE);return this.p.length/3-1;}
   done(authored=true){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.t,2));
     if(this.c.length)g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.setIndex(this.i);if(authored)g.userData.surfaceUV='authored';return g;

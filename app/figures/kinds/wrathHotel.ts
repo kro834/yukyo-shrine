@@ -151,7 +151,7 @@ const ankleOf=(r:Rig,s:typeof soles[number],out:THREE.Vector3)=>{const ankle=r.j
 const frameOf=(r:Rig,name:string)=>r.frames[r.names.indexOf(name)];
 function pose(f:Frame){
  const {rig:r,stride:w}=f,b=(n:string)=>r.bone(n).rotation;let m=memory.get(r);
- if(!m||f.dt===0||f.t<m.t||f.t-m.t>.3){m={wipe:m?.wipe??f.own,t:f.t,still:m?.still||!w.moving,going:0,pace:w.moving,angle:[0,0,0,0,0,0],speed:[0,0,0,0,0,0]};memory.set(r,m);}m.t=f.t;const fresh=f.dt===0;m.pace+=(w.moving-m.pace)*(1-Math.exp(-f.dt*(w.moving<m.pace?14:5)));
+ if(!m||f.dt===0||f.t<m.t||f.t-m.t>.3){m={wipe:m?.wipe??f.own,t:f.t,still:m?.still||!w.moving,going:0,pace:w.moving,angle:[0,0,0,0,0,0],speed:[0,0,0,0,0,0]};memory.set(r,m);}m.t=f.t;const fresh=f.dt===0;m.pace+=(w.moving-m.pace)*(1-Math.exp(-f.dt*(w.moving<m.pace?24:5)));
  // Down on his heels, the face in the apron: struck, or asleep. Everything else is the walk.
  const down=Math.max(/* His weight has to get going first. */f.stun**1.5,f.arrive>0?0:smooth(0,1,f.sleep)),up=1-down,low=f.read==='giveup'?1:0,near=smooth(0,1,f.near)*up;m.wipe=(m.wipe+f.dt*.55*f.idle*up)%1;
  // He has his back to you until 1.5 s before he comes, then turns on the spot: head, shoulders, feet one after the other.
@@ -220,13 +220,15 @@ const corner=new THREE.Vector3();
 function hang(f:Frame,m:Memory,down:number,fresh:boolean,away:number){
  const r=f.rig,falls=f.read==='stunned',/* He is down within a fifth of a second and frozen from then on: the cloth goes up at an even pace in that time, and comes down behind his hands. */fold=falls?Math.min(1,-Math.log(Math.max(1e-6,1-f.stun))/5.2):smooth(.35,.95,down),held=falls?fold:smooth(.55,.97,down),clip=(x:number)=>Math.max(-1,Math.min(1,x));inverse.copy(frameOf(r,'hips')).invert();const joint=r.joint('hips');
  LAPS.forEach(([name,x],i)=>{
+  // The thighs come up under it faster than it can fold: it is pushed off them at the waist for that moment.
+  if(falls){r.bone(name).position.z+=.050*smooth(0,.2,down)*smooth(1,.6,down);}
   const top=r.joint(name),long=LAP_TOP-LAP_KNEE;let one=0,two=-.5;
   const legs=x===0?['L','R']:[x>0?'L':'R'],spots:number[][]=[];
   for(const k of legs){const slack=x===0?.085:.108;for(const [bone,y,z] of [['thigh'+k,.70,.02],['thigh'+k,.58,.02],['shin'+k,.485,.02],['shin'+k,.36,0],['shin'+k,.22,-.01],['shin'+k,.12,0]] as const){r.at(bone,corner,[r.joint(bone).x,y,z]).applyMatrix4(inverse).add(joint);spots.push([corner.y,corner.z,slack]);}}
   const need=(ya:number,za:number,length:number)=>{let a=0;for(const [y,z,s] of spots){const d=ya-y,g=z-za,far=Math.max(.06,Math.hypot(d,g));a=Math.max(a,(Math.atan2(g,Math.max(.03,d))+Math.asin(Math.min(.9,s/far)))*(1-smooth(length-.02,length+.07,far))*smooth(.02,.10,d));}return Math.min(1.25,a);};
   /* A knee below the bend still pushes the whole sheet. */one=Math.max(need(top.y,top.z,long),.9*need(top.y,top.z,top.y-HEM));const ky=top.y-Math.cos(one)*long,kz=top.z+Math.sin(one)*long+.02;two=need(ky,kz,LAP_KNEE-HEM+.03);two=Math.min(Math.max(two,one*.25),one+.55);
   one=mix(one,x===0?2.42:2.30,fold);two=mix(two,x===0?3.30:3.05,fold);
-  [one,two].forEach((goal,j)=>{const n=i*2+j,rate=mix(19,j?11:14,f.idle*(1-down)),soft=mix(1,j?.62:.72,f.idle*(1-down));
+  [one,two].forEach((goal,j)=>{const n=i*2+j,rate=mix(28,j?11:14,f.idle*(1-down)),soft=mix(1,j?.62:.72,f.idle*(1-down));
    if(fresh){m.angle[n]=goal;m.speed[n]=0;}else{const steps=Math.max(1,Math.ceil(f.dt*240)),h=f.dt/steps;for(let s=0;s<steps;s++){m.speed[n]+=((goal-m.angle[n])*rate*rate-2*soft*rate*m.speed[n])*h;m.angle[n]+=m.speed[n]*h;}if(m.angle[n]<goal-.03){m.angle[n]=Math.min(goal-.03,m.angle[n]+18*f.dt);m.speed[n]=Math.max(0,m.speed[n]);}}
    m.angle[n]=mix(m.angle[n],goal,held);m.speed[n]*=1-held;});
   // However it swings, the canvas stays above the floor and within a corridor's breadth.

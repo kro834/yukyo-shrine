@@ -93,7 +93,7 @@ vec2 ripple(vec2 p){float a=dot(p,vec2(2.1,.8))-clock*.55+sin(p.y*.43)*1.7,b=dot
 `;
 const OUT=`#include <tonemapping_fragment>
  #include <colorspace_fragment>`;
-const BELOW_VERTEX=`attribute vec4 cold,warm,hours;uniform float hour,level,thick;varying vec4 light;varying float murk;
+const BELOW_VERTEX=`attribute vec4 cold,warm,hours;uniform float hour,level,thick;uniform vec4 lampMix;uniform vec3 lampTone;varying vec4 light;varying float murk;
 ${RIPPLE}#include <fog_pars_vertex>
 void main(){
  vec4 world=modelMatrix*vec4(position,1.0);float down=level-world.y,above=max(cameraPosition.y-level,.05),share=above/(above+max(down,0.0));
@@ -103,7 +103,9 @@ void main(){
  // Not there at this hour: all corners fall into one point behind the eye.
  if(hour<hours.x-.5||hour>hours.y+.5)gl_Position=vec4(0.0,0.0,-2.0,1.0);
  float burns=step(hours.z-.5,hour)*step(hour,hours.w+.5);
- light=vec4(cold.rgb*cold.rgb*${TOP}.0+warm.rgb*warm.rgb*${TOP}.0*burns,warm.a*burns);
+ // These lamps hang in no list of the house, but they burn low with all others when the bell strikes, and turn cold with them.
+ burns*=lampMix.w;
+ light=vec4(cold.rgb*cold.rgb*${TOP}.0+warm.rgb*warm.rgb*${TOP}.0*burns*lampTone,warm.a*burns);
  murk=thick>0.0?exp(-thick*distance(cameraPosition,world.xyz)*(1.0-share)):1.0;
  #include <fog_vertex>
 }`;
@@ -119,7 +121,7 @@ void main(){
 }`;
 /** Way: up to three rectangles x1,z1,x2,z2 of the sunk path. Beam: the visitor's flashlight. */
 const POND_FRAGMENT=(clear:boolean,mirror:boolean)=>`varying vec3 at;uniform vec4 way[3],beamAt,beamWay;uniform vec3 tint,moonWay,moonColor;uniform float moon,lit;uniform vec4 shine;
-${RIPPLE}uniform vec4 streakLamp[8];uniform vec3 streakColor[8];uniform int streakCount;
+${RIPPLE}uniform vec4 streakLamp[8],lampMix;uniform vec3 streakColor[8],lampTone;uniform int streakCount;
 ${mirror?'uniform sampler2D floorMirror;uniform mat4 floorMatrix;uniform vec3 floorPlane;':''}
 #include <common>
 #include <fog_pars_fragment>
@@ -148,15 +150,16 @@ void main(){
  light+=vec3(.95,.97,1.0)*torch/(1.0+7.0*torch);
  float veil=stone*${clear?'.44':'.38'};c=mix(c,${clear?'vec3(.10,.12,.115)':'vec3(.135,.145,.140)'}*tone*light,veil);cover=1.0-(1.0-cover)*(1.0-veil);
  ${clear?`// The lamp down there lights the water itself. Seen flat, from the galleries, whoever crosses is black before it; seen from above it gives way to the garden.
- vec2 off=(at.xz-shineAt.xy)/shineAt.zw;c+=vec3(.007,.062,.057)*lit*exp(-dot(off,off))*(.05+.95*pow(1.0-steep,2.6));`:''}
+ vec2 off=(at.xz-shineAt.xy)/shineAt.zw;c+=vec3(.007,.062,.057)*lit*lampMix.w*exp(-dot(off,off))*(.05+.95*pow(1.0-steep,2.6));`:''}
  // ---- what stands above it ----
  vec3 half_=normalize(eye+moonWay);float glint=max(dot(up,half_),0.0);
  // As small as the moon is; anything wider reads as smoke over the water.
  c+=moonColor*moon*(pow(glint,24000.0)*.9+pow(glint,400.0)*.0025);
  for(int i=0;i<streakCount;i++){vec3 to=streakLamp[i].xyz-at;float r2=dot(to,to);to*=inversesqrt(r2);if(to.y<=0.0)continue;vec3 h=normalize(eye+to);
   // Drawn out toward the eye, as every lamp over water is.
-  float d=max(dot(up,h),0.0);c+=streakColor[i]*streakLamp[i].w*(.03+.97*pow(1.0-max(dot(eye,h),0.0),5.0))*(pow(d,1400.0)*9.0+pow(d,180.0)*.5)*to.y/(r2+2.0);}
- ${mirror?`if(floorPlane.y>0.0){
+  float d=max(dot(up,h),0.0);c+=streakColor[i]*lampTone*lampMix.x*streakLamp[i].w*(.03+.97*pow(1.0-max(dot(eye,h),0.0),5.0))*(pow(d,1400.0)*9.0+pow(d,180.0)*.5)*to.y/(r2+2.0);}
+ ${mirror?`// A picture taken from an upper storey shows other things, ten metres off.
+ if(floorPlane.y>0.0&&abs(floorPlane.x-at.y)<1.0){
   // The picture was taken from the storey's floor, a little above this water: shift the ray by the difference of the two mirrored eyes.
   vec4 seen=floorMatrix*vec4(at.x,2.0*floorPlane.x-at.y,at.z,1.0);vec2 bend=(viewMatrix*vec4(up.x,0.0,up.z,0.0)).xy*.35;
   c+=textureLod(floorMirror,seen.xy/seen.w+bend,1.2).rgb*floorPlane.y*.5*(.10+.90*grazing);}`:''}
@@ -174,7 +177,10 @@ void main(){vec4 world=modelMatrix*vec4(position,1.0);at=world.xyz;vec4 mvPositi
 
 // ---- The pond in the scene ----------------------------------------------------------------------------------------------
 /** What the picture needs of the frame. `sees`: whether a cell, in metres, is in sight. */
-export type CourtFrame={eye:THREE.Vector3;seconds:number;sees:(x:number,z:number,floor:number)=>boolean;/** Less motion wanted. */still?:boolean};
+export type CourtFrame={eye:THREE.Vector3;seconds:number;sees:(x:number,z:number,floor:number)=>boolean;/** Less motion wanted. */still?:boolean;/** Share of the moon that hangs in the sky, 0 at new moon; all of it when left out. */moon?:number};
+/** Seconds after which every wave above stands as at the beginning: their speeds are whole hundredths. A large number loses
+ * its last digits in the shader, and one cut off anywhere else would make the whole pond jump. */
+export const SWELL=200*Math.PI;
 export type CourtView={/** Left out of mirrors: they would show the pond in itself. */hidden:readonly THREE.Object3D[];update(frame:CourtFrame):void;/** Shows everything during `draw`, so that its shaders exist before play. */rehearse(draw:()=>void):void;dispose():void};
 export type PondSite={scene:THREE.Scene;placed:Placed;look:PondLook;/** What hangs in it, in metres round the court. */below:THREE.BufferGeometry;
   /** Half width of the water, its north and south edge, in local metres, and the sunk way. */half:number;north:number;south:number;way:readonly (readonly [x1:number,z1:number,x2:number,z2:number])[];
@@ -184,29 +190,33 @@ export type PondSite={scene:THREE.Scene;placed:Placed;look:PondLook;/** What han
 export function createPond(o:PondSite):CourtView{
   const {scene,placed,look}=o,clear=look==='clear',c=placed.centre,clock={value:0},calm={value:1},foot=placed.level??0,level={value:foot+WATER};
   const v3=(a:Rgb|P3)=>({value:new THREE.Vector3(a[0],a[1],a[2])}),fog=()=>THREE.UniformsUtils.clone(THREE.UniformsLib.fog) as Record<string,THREE.IUniform>;
-  const below=new THREE.ShaderMaterial({name:'court-below',fog:true,uniforms:{...fog(),clock,calm,level,hour:{value:0},thick:{value:o.thick},deep:v3(o.deep)},vertexShader:BELOW_VERTEX,fragmentShader:BELOW_FRAGMENT});
+  const none={streakLamp:{value:Array.from({length:8},()=>new THREE.Vector4())},streakColor:{value:Array.from({length:8},()=>new THREE.Color(0,0,0))},streakCount:{value:0},lampTone:{value:new THREE.Vector3(1,1,1)},lampMix:{value:new THREE.Vector4(0,0,0,1)}},from=o.lamps??none,burning={lampTone:from.lampTone,lampMix:from.lampMix};
+  const below=new THREE.ShaderMaterial({name:'court-below',fog:true,uniforms:{...fog(),clock,calm,level,hour:{value:0},thick:{value:o.thick},deep:v3(o.deep),...burning},vertexShader:BELOW_VERTEX,fragmentShader:BELOW_FRAGMENT});
   const way=Array.from({length:3},(_,i)=>{const r=o.way[i];return r?new THREE.Vector4(c.x+r[0],c.z+r[1],c.x+r[2],c.z+r[3]):new THREE.Vector4(9e3,9e3,9e3,9e3);});
   const m=o.murk??[0,0,1,1],beamAt=new THREE.Vector4(),beamWay=new THREE.Vector4(0,-1,0,1),glow={value:1};
-  const none={streakLamp:{value:Array.from({length:8},()=>new THREE.Vector4())},streakColor:{value:Array.from({length:8},()=>new THREE.Color(0,0,0))},streakCount:{value:0}},from=o.lamps??none;
   const water=new THREE.ShaderMaterial({name:'court-water',fog:true,transparent:true,depthWrite:false,
     // Colour is already weighed; the picture's alpha belongs to the lens glow and must survive.
     blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
     uniforms:{...fog(),clock,calm,tint:v3(o.tint),way:{value:way},beamAt:{value:beamAt},beamWay:{value:beamWay},moonWay:v3(MOONLIT.from),moonColor:v3([.80,.90,1]),moon:{value:o.moon},shine:{value:new THREE.Vector4(...o.shine,0)},shineAt:{value:new THREE.Vector4(c.x+m[0],c.z+m[1],m[2],m[3])},lit:glow,
-      streakLamp:from.streakLamp,streakColor:from.streakColor,streakCount:from.streakCount,...o.mirror},
+      streakLamp:from.streakLamp,streakColor:from.streakColor,streakCount:from.streakCount,...burning,...o.mirror},
     vertexShader:POND_VERTEX,fragmentShader:(clear?'uniform vec4 shineAt;\n':'')+POND_FRAGMENT(clear,!!o.mirror)});
   const hang=new THREE.Mesh(o.below,below),plane=new THREE.Mesh(new THREE.PlaneGeometry(o.half*2,o.south-o.north).rotateX(-Math.PI/2),water);
-  hang.name='court-below';plane.name='court-water';hang.position.set(c.x,foot,c.z);plane.position.set(c.x,foot+WATER,c.z+(o.north+o.south)/2);
+  hang.name='court-below';plane.name='court-water';
+  // Before everything else one can look through: dust, halos and flames hang in front of the water, never behind it, and
+  // sorted by distance they would lose light to it as soon as the visitor turns.
+  plane.renderOrder=-1;
+  hang.position.set(c.x,foot,c.z);plane.position.set(c.x,foot+WATER,c.z+(o.north+o.south)/2);
   for(const mesh of [hang,plane]){mesh.castShadow=mesh.receiveShadow=false;mesh.updateMatrixWorld(true);mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh);}
-  const show=(on:boolean)=>{hang.visible=plane.visible=on;},target=new THREE.Vector3();
+  const show=(on:boolean)=>{hang.visible=plane.visible=on;},target=new THREE.Vector3();let rehearsing=false;
   return {hidden:[hang,plane],
-    update({eye,seconds,sees,still}){
-      const near=Math.abs(eye.x-c.x)<16&&Math.abs(eye.z-c.z)<16;let seen=near;
+    update({eye,seconds,sees,still,moon=1}){
+      const near=Math.abs(eye.x-c.x)<16&&Math.abs(eye.z-c.z)<16;let seen=near||rehearsing;
       for(let i=0;!seen&&i<placed.cells.length;i++){const k=placed.cells[i];seen=sees(k.x*4,k.z*4,0);}
       show(seen);if(!seen)return;
-      // A large number loses its last digits in the shader, and the swell would begin to stutter.
-      clock.value=seconds%3600;calm.value=still?.3:1;below.uniforms.hour.value=courtHour(placed);glow.value=courtHour(placed)>2?.12:1;
+      clock.value=Number.isFinite(seconds)?seconds%SWELL:0;water.uniforms.moon.value=o.moon*moon;calm.value=still?.3:1;below.uniforms.hour.value=courtHour(placed);glow.value=courtHour(placed)>2?.12:1;
       const beam=o.beam;beamAt.w=0;if(beam?.visible&&beam.intensity>0){beam.getWorldPosition(target);beamAt.set(target.x,target.y,target.z,beam.intensity);beam.target.getWorldPosition(target);target.x-=beamAt.x;target.y-=beamAt.y;target.z-=beamAt.z;target.normalize();beamWay.set(target.x,target.y,target.z,Math.cos(beam.angle));}
     },
-    rehearse(draw){const was=hang.visible;show(true);try{draw();}finally{show(was);}},
+    // The rehearsal draws a whole frame, which asks `update` again: from afar that would put the pond away before it is drawn.
+    rehearse(draw){const was=hang.visible;rehearsing=true;show(true);try{draw();}finally{rehearsing=false;show(was);}},
     dispose(){for(const mesh of [hang,plane]){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();}}};
 }

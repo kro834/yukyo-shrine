@@ -10,7 +10,7 @@ import type {StageId} from '../stage-profile.ts';
 // ---- Colours -----------------------------------------------------------------------------------------------------------
 type Skin={/** Frame of the moon doors and how it shines: roughness, metalness. */lacquer:string;shine:readonly [number,number];/** Paper of the night sky, the moon in front and behind. */night:string;moon:string;tarnish:string;
   /** Board of the white gate, what shows where the white is gone, the black gate, and the iron on both. */lime:string;timber:string;char:string;iron:string;/** Blinds: splints, silk bands, cord. */slat:string;silk:string;cord:string};
-const OLD:Skin={lacquer:'#1d120e',shine:[.34,0],night:'#0d1524',moon:'#d9a94e',tarnish:'#7f8583',lime:'#c9c4b4',timber:'#5d4c3a',char:'#15161a',iron:'#33312e',slat:'#9a7c4a',silk:'#26382f',cord:'#8e1f16'};
+const OLD:Skin={lacquer:'#1d120e',shine:[.34,0],night:'#0d1524',moon:'#d9a94e',tarnish:'#7f8583',lime:'#c9c4b4',timber:'#5d4c3a',char:'#191613',iron:'#3a342e',slat:'#7c6843',silk:'#1c2a25',cord:'#8e1f16'};
 /** One table, as for every other thing that changes its coat from place to place. */
 const SKINS:Partial<Record<StageId,Partial<Skin>>>={
   abyss:{lacquer:'#171a19',lime:'#aeb6ad',timber:'#3f4740',moon:'#b99a5c',slat:'#7d7a58',silk:'#1d3a3c'},
@@ -137,7 +137,7 @@ const MOON=BEGIN+` float mvArris=0.0;
    vec2 cell=at*46.0,id=floor(cell),f=fract(cell)-.5;float foil=step(1.0-.17*mist,mvHash(id+7.0))*step(max(abs(f.x),abs(f.y)),.16+.24*mvHash(id+3.0));
    vec3 dust=front>0.0?mvMoon:mvTarnish;float strewn=max(foil*mvFine,mist*.12);diffuseColor.rgb=mix(diffuseColor.rgb,dust*(.40+.3*mvHash(id)),strewn);mvMetal=.6*strewn;mvRough-=.4*strewn;
    float grass=0.0;for(int i=0;i<7;i++){float n=float(i),r=mvHash(vec2(n*3.7,phase*41.0+turned)),up=(at.y-.66)/(.55+.75*r);if(up<0.0||up>1.0)continue;
-     float stem=turned*(.10+n*.175+.07*r)+(r-.45)*.85*up*up,ear=smoothstep(.66,.80,up)*(1.0-smoothstep(.93,1.0,up)),d=abs(at.x-stem-.012*ear*sin(at.y*120.0+r*9.0));grass=max(grass,1.0-smoothstep(.0014+.011*ear,.0014+.011*ear+max(mvFoot,.0016),d));}
+     float stem=turned*(.10+n*.175+.07*r)+(r-.45)*.85*up*up,ear=smoothstep(.62,.74,up)*(1.0-smoothstep(.86,1.0,up)),d=at.x-stem,hair=.5+.5*sin((at.y-abs(d)*2.6)*420.0+r*40.0),wide=.0013+.0150*ear*(.45+.55*mix(.6,hair,mvFine));d=abs(d-.004*ear*(r-.5));grass=max(grass,(1.0-smoothstep(wide*.55,wide+max(mvFoot,.0016),d))*(1.0-.35*ear*(1.0-hair)));}
    diffuseColor.rgb=mix(diffuseColor.rgb,mvTarnish*.42,grass*.62*(1.0-smoothstep(.004,.02,mvFoot)));
   }else if(vMvPart.x>1.5){float grain=mvNoise(vec2(mvP.x*60.0,mvP.y*2.0)+mvSeed*40.0)*.6+mvNoise(vec2(mvP.x*170.0,mvP.y*6.0))*.4,gap=vMvEdge.z-abs(vMvEdge.x);diffuseColor.rgb=mvLacquer*(.75+.9*grain*mvFine+.35*mvSeed);mvRough=mvShine.x+.16;mvMetal=mvShine.y;diffuseColor.rgb*=1.0-.8*(1.0-smoothstep(.002,.002+max(mvFoot,.002),gap));}
   else{float slow=mvNoise(mvP*vec2(3.0,1.3)+mvSeed*23.0),hands=exp(-8.0*abs(vMvAt.y-1.06))*(1.0-smoothstep(.0,.2,vMvAt.x));diffuseColor.rgb=mvLacquer*(.85+.4*slow);mvRough=mvShine.x+.18*slow-.10*hands;mvMetal=mvShine.y;
@@ -153,29 +153,29 @@ const MOON=BEGIN+` float mvArris=0.0;
     vec3 metal=front>0.0?mvMoon*(.74+.30*tilt+.14*seam):mix(mvTarnish*(.62+.34*tilt),vec3(.030,.034,.044),smoothstep(.38,.74,mvNoise(at*5.0-phase*13.0)*.7+rub*.3));
     float keep=lit*(1.0-.8*bare);diffuseColor.rgb=mix(diffuseColor.rgb,metal,keep);mvMetal=mix(mvMetal,front>0.0?.42:.36,keep);mvRough=mix(mvRough,(front>0.0?.36:.50)+.14*tilt,keep);mvBend=mix(mvBend,(vec2(tilt,mvHash(id.yx+5.0))-.5)*.16,keep);
     // The dark of the moon: a breath of silver and a hair of metal round it.
-    float rest=disc*(1.0-lit);diffuseColor.rgb+=mvTarnish*.020*rest;float line=(1.0-smoothstep(.006,.006+2.0*soft,abs(r-.985)))*(1.0-lit);diffuseColor.rgb=mix(diffuseColor.rgb,metal*.55,line*.7);
+    float rest=disc*(1.0-lit);diffuseColor.rgb+=mvTarnish*.020*rest;float line=(1.0-smoothstep(.006,.006+2.0*soft,abs(r-.985)))*(1.0-lit);diffuseColor.rgb=mix(diffuseColor.rgb,metal*.40,line*.45);mvGlow=mvMoon*vec3(1.25,.80,.50)*.045*keep*step(0.0,front);
     mvArris*=1.0-disc;
    }
   }
  }
 `;
 const GATE=BEGIN+` float mvArris=0.0;
-`+ARRIS+` {float black=vMvLeaf.x,low=1.0-smoothstep(.0,.75,vMvAt.y),far=smoothstep(.004,.02,mvFoot);
+`+ARRIS+` {float black=vMvLeaf.x,low=1.0-smoothstep(.0,.75,vMvAt.y);
   if(vMvPart.x>2.5){float rust=mvNoise(vMvAt.xy*90.0+mvSeed*9.0);diffuseColor.rgb=mix(mvIron*(.8+.5*rust),vec3(.085,.034,.016),.45*smoothstep(.45,.8,rust));mvMetal=.7-.5*rust;mvRough=.46+.3*rust;}
   else{
    bool ledge=vMvEdge.w<.1;vec2 p=ledge?mvP.yx:mvP;
    float fibre=mvNoise(vec2(p.x*46.0,p.y*1.6)+mvSeed*50.0)*.55+mvNoise(vec2(p.x*150.0,p.y*5.0)-mvSeed*20.0)*.45,slow=mvNoise(p*vec2(3.0,1.1)+mvSeed*19.0),gap=min(vMvEdge.z-abs(vMvEdge.x),9.0);
    if(black<.5){
     // Lime brushed on by hand, thin over the grain, gone where feet, rain and shoulders have been.
-    float brush=mvNoise(vec2(p.x*24.0,p.y*.9)+7.0),worn=smoothstep(.50,.74,fibre*.42+slow*.34+low*.30+mvArris*.5+(ledge?-.05:0.0));
-    diffuseColor.rgb=mix(mvLime*(.80+.18*brush+.10*mvSeed),mvTimber*(.55+.75*fibre),worn*.88);mvRough=.94-.16*worn;mvBend+=vec2((fibre-.5)*.35*mvNear,0.0);
+    float brush=mvNoise(vec2(p.x*24.0,p.y*.9)+7.0),worn=smoothstep(.44,.72,fibre*.46+slow*.32+low*.30+mvArris*.5+(ledge?.24:0.0));
+    diffuseColor.rgb=mix(mvLime*(.52+.20*brush+.10*mvSeed+.12*slow),mvTimber*(.45+.70*fibre),worn*.90);mvRough=.94-.16*worn;mvBend+=vec2((fibre-.5)*.35*mvNear,0.0);
     for(int i=0;i<4;i++){vec2 nail=vec2(.17+.33*float(i),vMvAt.y>1.43?2.40:vMvAt.y>.40?1.43:.40),d=vMvAt.xy-nail;if(d.y>.0)continue;float run=(1.0-smoothstep(.004,.020,abs(d.x+.006*sin(d.y*31.0))))*exp(d.y*(2.2+3.0*mvHash(nail)));diffuseColor.rgb*=mix(vec3(1.0),vec3(.62,.42,.27),run*.75);}
     diffuseColor.rgb*=1.0-.35*low*mvNoise(vMvAt.xy*3.0);
    }else{
     // Charred cedar: the fire has split the face into scales that shine like a crow, and the splits are blacker than anything.
-    vec2 q=vec2(p.x*34.0,p.y*13.0)+mvSeed*60.0;q.x+=.8*mvNoise(q*.45);vec2 id=floor(q),f=fract(q);float one=9.0,two=9.0;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=vec2(mvHash(id+g),mvHash(id+g+17.0))*.72+.14;float d=length((g+o-f)*vec2(1.0,.85));if(d<one){two=one;one=d;}else if(d<two)two=d;}
-    float crack=1.0-smoothstep(.03,.13,two-one),scale=smoothstep(.08,.5,two-one),shine=smoothstep(.45,.85,slow*.6+fibre*.4);
-    diffuseColor.rgb=mvChar*(.55+1.1*scale*mix(1.0,.6,far)+1.3*shine*scale);diffuseColor.rgb*=1.0-.85*crack*mvFine;mvRough=mix(.62,.36,scale*shine)+.4*crack;mvMetal=.12;mvBend+=(f-.5)*vec2(.55,.35)*scale*mvNear;
+    vec2 q=vec2(p.x*62.0,p.y*(9.0+6.0*mvSeed))+mvSeed*60.0;q+=1.5*vec2(mvNoise(q*.37),mvNoise(q*.31+9.0));vec2 id=floor(q),f=fract(q);float one=9.0,two=9.0;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=vec2(mvHash(id+g),mvHash(id+g+17.0))*.72+.14;float d=length((g+o-f)*vec2(1.0,.85));if(d<one){two=one;one=d;}else if(d<two)two=d;}
+    float show=1.0-smoothstep(.0012,.0075,mvFoot),deep=smoothstep(.25,.55,mvNoise(p*vec2(9.0,2.3)+mvSeed*11.0)),crack=(1.0-smoothstep(.02,.11,two-one))*show*(.35+.65*deep),scale=mix(.62,smoothstep(.04,.5,two-one),show),shine=smoothstep(.42,.80,slow*.55+fibre*.45);
+    diffuseColor.rgb=mvChar*(.22+.40*scale+.75*shine*fibre+.25*mvSeed);diffuseColor.rgb*=1.0-.8*crack;mvRough=mix(.96,.66,scale*shine)+.2*crack;if(ledge){diffuseColor.rgb=mix(diffuseColor.rgb,mvTimber*(.10+.22*fibre),.75);mvRough=.85;}mvBend+=(f-.5)*vec2(.55,.35)*scale*mvNear;
     // Rubbed corners show the brown under the char.
     diffuseColor.rgb=mix(diffuseColor.rgb,mvTimber*.45,mvArris*.55);
    }
@@ -237,7 +237,8 @@ export function leafSurface(look:Look,stage:StageId,finish?:(m:THREE.MeshStandar
     shader.vertexShader=put(v,'#include <begin_vertex>',(blind?'vec3 transformed=mvBent;':'#include <begin_vertex>')+'\n'+PLACE);
     let f=put(shader.fragmentShader,'#include <common>',FRAGMENT+used.map(([k])=>`uniform vec3 ${k};`).join('')+'uniform vec2 mvShine;');
     f=put(f,'#include <color_fragment>',SURFACE[look]);f=put(f,'#include <roughnessmap_fragment>',FINISH.rough);f=put(f,'#include <metalnessmap_fragment>',FINISH.metal);f=put(f,'#include <normal_fragment_maps>',FINISH.bend);
-    if(look==='plate')f=put(f,'#include <emissivemap_fragment>','totalEmissiveRadiance=mvGlow;');
+    // The pane of a plate is a lamp; the gold of a moon keeps a breath of light of its own, or it would be brown in the dark.
+    if(look==='plate'||look==='moon')f=put(f,'#include <emissivemap_fragment>','totalEmissiveRadiance=mvGlow;');
     shader.fragmentShader=f;
   });
   finish?.(m);if(look==='plate')surfaceTag(m,.7);return m;

@@ -84,6 +84,7 @@ export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false,
     }};
   };
   const actors=new Map<string,ReturnType<typeof createActor>>();let stage:THREE.Camera|undefined;
+  const knees=new Map<number,number>();let asked=0;
   for(const e of enemies.actors)actors.set(e.id+':'+e.kind,createActor(e));
   // Build both final pursuers up front: constructing a rig on the frame the
   // finale begins stalls the main thread. They stay hidden until needed.
@@ -94,6 +95,8 @@ export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false,
     /** Run `draw` with every actor hidden, for passes that must not capture a moving figure. */
     withoutActors(draw:()=>void){const shown=[...actors.values()].map(a=>[a,a.root.visible] as const);for(const [a] of shown)a.root.visible=false;try{draw();}finally{for(const [a,v] of shown)a.root.visible=v;}},
     setEnabled(value:boolean){enabled=value;for(const a of actors.values())a.root.visible=value;},update(time:number,viewer?:{x:number;z:number},range=125,reveal=false,sees:Sees=()=>true){
+    // Before a mouth a mask goes down on its hands; the class only knows yes or no, the back takes a third of a second.
+    const ease=1-Math.exp(-Math.max(0,Math.min(100,time-asked))*.008);asked=time;
     if(stage){let i=0;for(const a of actors.values()){a.root.visible=a.echoGroup.visible=true;a.root.position.set(0,-1.4,-3-i++%4).applyMatrix4(stage.matrixWorld);a.root.scale.setScalar(1);a.sync();}return;}
     for(const a of actors.values())a.root.visible=false;
     for(const e of enemies.actors){const key=e.id+':'+e.kind;let a=actors.get(key);if(!a){a=createActor(e);actors.set(key,a);}
@@ -101,7 +104,7 @@ export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false,
       a.animate(e,time);const away=viewer?Math.hypot(e.position.x-viewer.x,e.position.z-viewer.z):0;
       // Near ones stay even behind a corner: a lamp may throw their shadow into view.
       a.root.visible=enabled&&away<range&&(reveal||away<16||sees(e.position.x,e.position.z,e.floor));a.echoGroup.visible=reveal;if(!a.root.visible)continue;
-      const bent=e.floor<.5?stoop(e.position.x,e.position.z,e.facing):0;a.root.position.set(e.position.x,e.floor-LOW_DROP*bent+(enemies.aloft?.(e)??0),e.position.z);a.root.rotation.set(.5*bent,e.facing,0,'YXZ');
+      const upright=e.floor>=.5||e.kind==='mire',kneels=!upright&&enemies.den?.bent(e.id,e.position)?1:0,knee=(knees.get(e.id)??0)+(kneels-(knees.get(e.id)??0))*ease,bent=upright?0:Math.max(knee,stoop(e.position.x,e.position.z,e.facing));knees.set(e.id,knee);a.root.position.set(e.position.x,e.floor-LOW_DROP*bent+(enemies.aloft?.(e)??0),e.position.z);a.root.rotation.set(.5*bent,e.facing,0,'YXZ');
       // A sleeper only breathes; an omen-bound pursuer resolves out of nothing over its last 1.5 s.
       a.root.rotation.z=e.dormant?Math.sin(time*.0006+e.id)*.004:0;const wake=e.wakeIn??0;a.root.scale.setScalar(wake>1.5?.02:1-(wake/1.5)*.98);a.sync();
     }

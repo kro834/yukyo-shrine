@@ -1,34 +1,39 @@
 import * as THREE from 'three';
-import {boulder,limb,set,turned,type V3} from './court-shapes.ts';
+import {PALE,boulder,limb,set,turned,type V3} from './court-shapes.ts';
 import {floor,type Court,type Spot} from './court-ground.ts';
 /** 枯山水: three stones in raked gravel. One stands, two attend; the rake went round them and somebody does it every day. */
 export type Stone=Spot&{w:number;h:number;d:number};
-/** Metres of gravel raked round a stone, and how far apart the furrows of `gravel` lie in its picture. */
-const RINGS=1.5;
+/** From the back of one raked ridge to the hollow beside it. */
+const HALF=.12;
 /** Three places that make one group: never in a line, never as far from each other as from the rim. */
 export function stonesOf({clear,random,heart,reach}:Court):Stone[]{
   const m=heart(),a=random()*Math.PI*2,room=Math.min(4.6,clear(m.x,m.z)),list:Stone[]=[];
-  for(const [w,h,d,far,turn] of [[1.7,.9,1.25,.18,0],[2.3,.5,1.35,.62,2.3],[1.15,.68,.95,.66,3.75]] as const){
+  for(const [w,h,d,far,turn] of [[2.0,.9,1.45,.18,0],[2.7,.52,1.6,.62,2.3],[1.4,.72,1.15,.66,3.75]] as const){
     const b=a+turn,k=Math.min(1,.55+room*.11),r=Math.min(far*Math.max(room,3),reach(m.x,m.z,b,w*k*.5+.35,far*Math.max(room,3)));list.push({x:m.x+Math.cos(b)*r,z:m.z+Math.sin(b)*r,w:w*k,h,d:d*k});
   }
   return list;
 }
-/** Furrows that run round a stone: a flat ring whose picture is bent into a circle. */
-function furrows(p:Spot,inner:number,outer:number,parts:number,free:(x:number,z:number)=>boolean){
-  const position:number[]=[],normal:number[]=[],uv:number[]=[],index:number[]=[],whole=Math.max(1,Math.round((inner+outer)*Math.PI/2.4));
-  for(let k=0;k<=parts;k++){const a=k/parts*Math.PI*2;for(const r of [inner,outer]){const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;position.push(x,r===outer?.004:.012,z);normal.push(0,1,0);uv.push(k/parts*whole,r/2.4);}}
-  for(let k=0;k<parts;k++){const o=k*2;if(free(position[o*3+3],position[o*3+5])&&free(position[o*3+9],position[o*3+11]))index.push(o,o+2,o+1,o+1,o+2,o+3);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(index);g.userData.surfaceUV='authored';return g;
+/** Furrows that run round a stone. The picture of `gravel` lies fast in the world and knows only straight ones, so these
+ * are modelled: every ring leans out or in, and one plank of the timber's picture, bent into a circle, is the rake's trace. */
+function furrows(p:Spot,inner:number,rings:number,parts:number,y:number,free:(x:number,z:number)=>boolean){
+  const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[],row=parts+1;
+  for(let i=0;i<=rings;i++){
+    // The last one is the furrow in which the straight lines end.
+    const r=inner+i*HALF,last=i===rings,lean=last?0:i&1?.55:-.55,v=(last?.10:i&1?.17:.27)*PALE;
+    for(let k=0;k<=parts;k++){const a=k/parts*Math.PI*2,c=Math.cos(a),s=Math.sin(a),l=Math.hypot(1,lean);position.push(p.x+c*r,last?.003:y,p.z+s*r);normal.push(c*lean/l,1/l,s*lean/l);uv.push(.1+.8*Math.abs(1-2*k/parts),.42+.012*i);color.push(v,v*.985,v*.94);}
+  }
+  for(let i=0;i<rings;i++)for(let k=0;k<parts;k++){const o=i*row+k,q=(o+row)*3;if(free(position[q],position[q+2])&&free(position[q+3],position[q+5]))index.push(o,o+1,o+row,o+1,o+row+1,o+row);}
+  const g=new THREE.BufferGeometry();for(const [name,list,size] of [['position',position,3],['normal',normal,3],['uv',uv,2],['color',color,3]] as const)g.setAttribute(name,new THREE.Float32BufferAttribute(list,size));g.setIndex(index);g.userData.surfaceUV='authored';return g;
 }
-/** Lays gravel round a thing in the middle of raked ground. */
-export function raked({kit,fine,clear}:Pick<Court,'kit'|'fine'|'clear'>,p:Spot,inner:number,width=RINGS){kit.add(furrows(p,inner,inner+width,fine?28:16,(x,z)=>clear(x,z)>.02),'gravel');}
+/** Rakes the ground round a thing in the middle of gravel. `turn` keeps two of these a finger apart where they meet. */
+export function raked({kit,fine,clear}:Pick<Court,'kit'|'fine'|'clear'>,p:Spot,inner:number,rings:number,turn=0){kit.add(furrows(p,inner,rings,fine?26:14,.018+turn*.012,(x,z)=>clear(x,z)>.05),'outdoorTimber');}
 export function* gravel(court:Court):Generator<void>{
   const {kit,random,fine}=court,stones=stonesOf(court);floor(court,'gravel');yield;kit.air='garden';
-  for(const s of stones){
-    raked(court,s,Math.max(s.w,s.d)*.34,RINGS*Math.min(1,s.w/1.5));
-    kit.add(set(boulder(s.w,s.h,s.d,random,fine?11:7,fine?5:3),s.x,0,s.z,random()*6.3),'rock');
+  for(const [i,s] of stones.entries()){
+    raked(court,s,Math.max(s.w,s.d)*.40,[11,9,9][i],i);
+    kit.add(set(boulder(s.w,s.h,s.d,random,fine?11:7,fine?5:3),s.x,0,s.z,random()*6.3),'stone');
     // A skirt of moss where the stone meets the gravel.
-    kit.add(set(new THREE.CylinderGeometry(s.w*.50,s.w*.60,.05,fine?14:8,1).scale(1,1,s.d/s.w*1.08),s.x,.02,s.z,random()),'moss');yield;
+    kit.add(set(new THREE.CylinderGeometry(s.w*.50,s.w*.60,.05,fine?14:8,1).scale(1,1,s.d/s.w*1.08),s.x,.035,s.z,random()),'moss');yield;
   }
   kit.air=null;
 }
@@ -56,7 +61,7 @@ export function* threshing(court:Court):Generator<void>{
 export function* tubs(court:Court):Generator<void>{
   const {kit,random,fine}=court;floor(court,'gravel');yield;kit.air='garden';
   for(const [i,s] of stonesOf(court).entries()){
-    const h=[.9,.5,.68][i],r=[.62,.85,.5][i],n=fine?12:8;raked(court,s,r*1.05,.9);
+    const h=[.9,.5,.68][i],r=[.62,.85,.5][i],n=fine?12:8;raked(court,s,r*1.05,7,i);
     for(let k=0;k<n;k++){const a=k/n*Math.PI*2,b=(k+1)/n*Math.PI*2,q=(t:number,y:number,c:number):V3=>[s.x+Math.cos(t)*c,y,s.z+Math.sin(t)*c],g=new THREE.BufferGeometry().setFromPoints([q(a,0,r),q(b,0,r),q(b,h-.08,r*.78),q(a,h-.08,r*.78)].map(v=>new THREE.Vector3(...v)));
       g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,.3,0,.3,h,0,h],2));g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();kit.add(g,k&1?'circusIvoryPaint':'circusPaint');}
     kit.add(new THREE.CylinderGeometry(r*.84,r*.84,.08,n,1).translate(s.x,h-.04,s.z),'circusBrass');random();yield;

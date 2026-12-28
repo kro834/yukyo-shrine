@@ -12,7 +12,7 @@ import type {MaterialKey} from '../world-materials.ts';
 export type Layout=Kit['layout'];
 export type Point=readonly [x:number,y:number,z:number];
 /** Metres that one repeat of a picture covers, for pieces that bring their own UVs. */
-const METRE:Partial<Record<MaterialKey,number>>={tile:.3,stone:.3,rock:1/2.7,plaster:.5,concrete:1/3,roofMetal:1/2.2,circusRed:1,circusIvoryPaint:.5,parallelPaint:.5,parallelTiles:1/1.9,steel:.3};
+const METRE:Partial<Record<MaterialKey,number>>={tile:.3,stone:.3,rock:1/2.7,plaster:.5,concrete:1/3,roofMetal:1/2.2,circusRed:1,circusIvoryPaint:.5,parallelPaint:.5,parallelTiles:1/1.9,parallelVelvet:1/.6,steel:.3};
 /** Flat pieces at any slope, gathered into one geometry a material: a bay is written in a handful of calls. */
 export class Faces{
   private p:number[]=[];private n:number[]=[];private uv:number[]=[];private index:number[]=[];
@@ -81,8 +81,12 @@ export function openSides(layout:Layout){
   }
   const made={edges,covers};known.set(layout.plan,made);return made;
 }
-/** Every cell, as 'x,z', that a roof of the galleries and bridges covers. */
-export const roofedCells=(layout:Layout):ReadonlySet<string>=>new Set(openSides(layout).covers.keys());
+/** Every cell, as 'x,z', whose top this file decides: those that a roof of the galleries and bridges covers, and the planks that
+ * have nothing above them but the night. A roofscape for the lookouts leaves them out. */
+export const roofedCells=(layout:Layout):ReadonlySet<string>=>new Set([...openSides(layout).covers.keys(),...layout.cells.filter(c=>c.sky).map(c=>c.x+','+c.z)]);
+/** Whether eaves may stand out over the far side of this edge. A structure fills its garden cells itself; only the first court stays water up to the rail. */
+export const free=(layout:Layout,e:Pick<OpenEdge,'x'|'z'|'dir'>)=>vacant(layout,e.x+DIR[e.dir][0],e.z+DIR[e.dir][1]);
+export function vacant(layout:Layout,x:number,z:number){const s=layout.structures?.at(x,z)??-1;return s<0||layout.structures!.placed[s].kind==='court';}
 
 /** How the roof meets what is next to it: the ridge runs on, ends in a gable, steps down, runs against something higher, or the slope comes down to an eave or to the back. */
 type Side='ridge'|'gable'|'step'|'into'|'eave'|'back';
@@ -94,7 +98,7 @@ export function buildRoof(kit:Kit,cover:Cover,skin:RoofSkin){
   const next=(d:Dir)=>covers.get((cx+DIR[d][0])+','+(cz+DIR[d][1])),height=(c:Cover)=>c.level+c.h,like=(a:Cover|undefined)=>!!a&&Math.abs(height(a)-height(cover))<.02&&Math.abs(a.rise-H)<.02;
   const faces=(c:Cover|undefined,d:Dir)=>!!c?.edges.some(e=>e.dir===d);
   const sides=([0,1,2,3] as const).map((d):Side=>{
-    if(faces(cover,d))return 'eave';const n=next(d);
+    if(faces(cover,d))return free(kit.layout,{x:cx,z:cz,dir:d})?'eave':'back';const n=next(d);
     if(like(n))return n!.tight===cover.tight?'ridge':'gable';if(n)return height(n)<height(cover)?'step':'into';
     return !kit.layout.grid.has((cx+DIR[d][0])+','+(cz+DIR[d][1]))||faces(cover,(d^1) as Dir)?'back':'gable';
   });

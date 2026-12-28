@@ -5,7 +5,7 @@ import type {Cell} from '../shrine-layout.ts';
 import type {StageId} from '../stage-profile.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
-import {EAVE,buildDeck,buildHood,buildRoof,cellUnderDeck,crest,openLane,openSides,roofedCells,roofedStage,sheets,type HoodEnd,type HoodSkin,type Layout,type OpenEdge,type Point,type RoofSkin} from './bridges.ts';
+import {EAVE,buildDeck,buildHood,buildRoof,cellUnderDeck,crest,free,openLane,openSides,roofedCells,roofedStage,sheets,vacant,type HoodEnd,type HoodSkin,type Layout,type OpenEdge,type Point,type RoofSkin} from './bridges.ts';
 import {edgeFrame,type EdgeFrame} from './frame.ts';
 export {roofedCells};
 
@@ -14,9 +14,9 @@ type Skin=RoofSkin&HoodSkin&{/** Boards of the rail, in turns. */boards:readonly
 const TIMBER:Skin={boards:['wood'],pitch:.364,post:'wood',girth:.08,sides:6,cap:'wood',knob:'gold',outside:'dark',lintel:'dark',fill:'plaster',foot:'stone',stilt:'dark',upper:'plaster',hood:true,roof:'stone',rows:true,gable:'plaster',soffit:'dark',top:'wood',under:'wood',rafter:'dark'};
 const SKINS:Partial<Record<StageId,Skin>>={
   abyss:{...TIMBER,boards:['rust'],pitch:1,post:'steel',girth:.06,cap:'steel',knob:'steel',outside:'steel',fill:'stone',foot:'rock',stilt:'steel',upper:'rock',roof:'rock',rows:false,gable:'dark'},
-  orchestra:{...TIMBER,boards:['dark'],pitch:.5,post:'stone',girth:.11,cap:'stone',lintel:'stone',fill:'concrete',foot:'concrete',stilt:'stone',upper:'concrete',hood:false,roof:'roofMetal',rows:false,gable:'concrete'},
+  orchestra:{...TIMBER,boards:['dark'],pitch:.5,post:'stone',girth:.11,cap:'stone',lintel:'stone',fill:'concrete',foot:'concrete',stilt:'stone',upper:'parallelVelvet',hood:false,roof:'roofMetal',rows:false,gable:'concrete'},
   circus:{...TIMBER,boards:['circusPaint','circusIvoryPaint'],post:'circusPaint',cap:'circusBrass',knob:'circusBrass',outside:'circusDark',lintel:'circusDark',fill:'circusIvoryPaint',foot:'circusDark',stilt:'circusDark',upper:'circusIvoryPaint',roof:'circusRed',rows:false,gable:'circusIvoryPaint',soffit:'circusDark',top:'circusRed',under:'circusIvoryPaint',rafter:'circusDark'},
-  ultrareal:{...TIMBER,pitch:.8,cap:'hotelBrass',knob:'hotelBrass',fill:'parallelPaint',foot:'parallelTiles',upper:'parallelPaint',hood:false,roof:'concrete',rows:false,gable:'parallelPaint'}};
+  ultrareal:{...TIMBER,pitch:.8,cap:'hotelBrass',knob:'hotelBrass',fill:'parallelPaint',foot:'parallelTiles',upper:'parallelTiles',hood:false,roof:'concrete',rows:false,gable:'parallelPaint'}};
 const SKIN=(stage:StageId)=>SKINS[stage]??TIMBER;
 /** Bridges without a roof stand under the moon like the ones in a shrine's picture book: lacquered, with bronze knobs. */
 const LACQUERED:ReadonlySet<StageId>=new Set(['shrine','outer','error']);
@@ -40,7 +40,7 @@ export function* raiseRails(kit:Kit):Generator<void>{
     for(const edge of own??[]){
       const bay:Bay={edge,frame:edgeFrame(kit,cell.x,cell.z,edge.dir),cell,ends:[turnAt(layout,edge,-1),turnAt(layout,edge,1)],skin};
       if(cover||!cell.sky&&!openLane(stage,cell))buildBay(kit,bay);else if(edge.bay!=='mouth')buildParapet(kit,bay);
-      if(edge.bay!=='mouth')buildFoot(kit,bay);
+      if(edge.bay!=='mouth'||cell.section!=='bridge')buildFoot(kit,bay);
     }
     if(cell.sky&&cell.lamp&&own)buildAndon(kit,edgeFrame(kit,cell.x,cell.z,own[0].dir),own[0].bay==='rail');
     if(cover)buildRoof(kit,cover,skin);
@@ -70,31 +70,31 @@ function post(kit:Kit,frame:EdgeFrame,t:number,u:number,bottom:number,top:number
 }
 /** The closed part up to the hand: boards towards the walk, one dark face towards the garden, the cap over both. */
 function buildRail(kit:Kit,bay:Bay,lacquer:boolean){
-  const {frame:f,skin}=bay,{IN,OUT}=f,cap=beamOf(bay,.08),face=faceOf(bay,.03),plank=faceOf(bay,-.03),pitch=kit.mobile?skin.pitch*2:skin.pitch,key=lacquer?'red':skin.cap;
+  const {frame:f,skin}=bay,{IN,OUT}=f,cap=beamOf(bay,.08),face=faceOf(bay,.03),plank=faceOf(bay,-.03),pitch=kit.mobile?skin.pitch*2:skin.pitch,key=lacquer?'candyRed':skin.cap;
   if(skin.boards.length>1){const n=Math.round(4/pitch),w=plank.w/n;for(let i=0;i<n;i++)f.boards(plank.t-plank.w/2+(i+.5)*w,1.97,w,0,1.02,w,i+f.cx*3+f.cz,skin.boards[i%skin.boards.length]);}
   else f.boards(plank.t,1.97,plank.w,0,1.02,pitch,f.cx*3+f.cz*5+f.dir,skin.boards[0]);
   f.box(face.t,(1.02-SILL)/2,2.01,face.w,1.02+SILL,.04,skin.outside,OUT);
   f.box(cap.t,RAIL-.045,2,cap.w,.09,.16,key,IN|OUT|PY|tipsOf(bay));
 }
-/** A side under the open sky: the rail with short posts, each with its knob. */
+/** A side under the open sky: the rail alone, and every four metres and at each turn a short post with its knob. */
 function buildParapet(kit:Kit,bay:Bay){
-  const {frame:f,skin,edge}=bay,lacquer=LACQUERED.has(kit.stage),key:MaterialKey=lacquer?'red':skin.post;
+  const {frame:f,skin,edge}=bay,lacquer=LACQUERED.has(kit.stage),key:MaterialKey=lacquer?'candyRed':skin.post;
   kit.stand(f.cx,f.cz);if(edge.bay==='lattice'){buildLattice(kit,bay,2.75);return;}
   buildRail(kit,bay,lacquer);
-  for(const t of postsOf(bay)){const [x,z]=f.point(t,2);post(kit,f,t,2,RAIL-.02,KNOBBED,skin,key,.085);kit.add(knob(kit.mobile).translate(x,KNOBBED,z),skin.knob);}
+  for(const t of postsOf(bay)){if(t===-1||t===0)continue;const [x,z]=f.point(t,2);post(kit,f,t,2,RAIL-.02,KNOBBED,skin,key,.085);kit.add(knob(kit.mobile).translate(x,KNOBBED,z),skin.knob);}
 }
 /** 擬宝珠, the onion of bronze on the posts of a bridge. */
 function knob(plain:boolean){
-  return new THREE.LatheGeometry((plain?[[.09,.02],[.08,.09],[.006,.2]]:[[.1,0],[.055,.035],[.088,.1],[.006,.21]]).map(([r,y])=>new THREE.Vector2(r,y)),plain?4:6);
+  return new THREE.LatheGeometry((plain?[[.085,.02],[.075,.09],[.006,.19]]:[[.095,0],[.05,.03],[.08,.075],[.062,.135],[.006,.2]]).map(([r,y])=>new THREE.Vector2(r,y)),plain?4:6);
 }
 /** Underside of the lintel. Halls look out higher than galleries, so that the moon stands free under their eaves. */
 const lintelOf=(kit:Kit,cell:Cell,edge:OpenEdge)=>Math.min(cell.section==='hall'&&edge.bay!=='lattice'?4.2:SKIN(kit.stage).hood?3.27:9,(openSides(kit.layout).covers.get(cell.x+','+cell.z)?.h??cell.h)-LINTEL);
 /** The hood over one open side, its root in metres of the world. None hangs into a structure that fills the garden, except round the first court, which is water up to the rail, and it stays above the heads of those who walk out there. */
 function hoodOf(kit:Kit,edge:OpenEdge){
   const {layout,stage}=kit,cell=layout.grid.get(edge.x+','+edge.z)!;if(cell.sky||openLane(stage,cell)&&!openSides(layout).covers.has(edge.x+','+edge.z))return null;
-  const [dx,dz]=DIR[edge.dir],built=layout.structures?.at(edge.x+dx,edge.z+dz)??-1;if(built>=0&&layout.structures.placed[built].kind!=='court')return null;
+  if(!free(layout,edge))return null;
   const root=crest(layout,edge.x,edge.z)+lintelOf(kit,cell,edge)+LINTEL-.02;
-  return cell.section==='hall'&&edge.bay!=='lattice'?{root,reach:.35,drop:.25}:edge.bay==='mouth'?{root,reach:.5,drop:.39}:{root,reach:.9,drop:.68};
+  return cell.section==='hall'&&edge.bay!=='lattice'?{root,reach:.35,drop:.06}:edge.bay==='mouth'?{root,reach:.5,drop:.39}:{root,reach:.9,drop:.68};
 }
 /** One bay between the floor and the roof: posts, rail or lattice, lintel, plaster, hood. */
 function buildBay(kit:Kit,bay:Bay){
@@ -121,7 +121,7 @@ function buildBay(kit:Kit,bay:Bay){
       const like=(e:OpenEdge|undefined)=>{const o=e&&hoodOf(kit,e);return !!o&&(['root','reach','drop'] as const).every(k=>Math.abs(o[k]-own[k])<.02);};
       const end=(i:0|1):HoodEnd=>{
         const s=i?1:-1,rx=(-f.dz||0)*s,rz=f.dx*s,turn=ends[i];
-        if(turn==='out')return {lip:like(facing(layout,cell.x,cell.z,rx,rz))?own.reach:0,closed:false};
+        if(turn==='out')return vacant(layout,cell.x+f.dx+rx,cell.z+f.dz+rz)&&{lip:like(facing(layout,cell.x,cell.z,rx,rz))?own.reach:0,closed:false}||{lip:0,closed:true};
         if(turn==='in')return {lip:like(facing(layout,cell.x+f.dx+rx,cell.z+f.dz+rz,-rx||0,-rz||0))?-own.reach:0,closed:false};
         return {lip:0,closed:!like(facing(layout,cell.x+rx,cell.z+rz,f.dx,f.dz))};
       };
@@ -136,12 +136,13 @@ function ledge(bay:Bay,y:number){const {frame:f,skin}=bay,a=faceOf(bay,.16),open
 function buildUpper(kit:Kit,bay:Bay,level:number,crown:number){
   const {layout,stage}=kit,{frame:f,edge,cell,skin}=bay,deck=cellUnderDeck(cell.x,cell.z);if(cell.section==='bridge'||!deck&&!roofedStage(stage))return;
   const top=deck?4.55-level:layout.relief.gardens[edge.garden].ground+(CEILING[stage]??4.5)+.05-level;if(top-crown<.03)return;
-  const a=faceOf(bay,.009);f.box(a.t,(top+crown)/2,1.978,a.w,top-crown,.062,skin.upper,f.OUT);
+  const {t,w}=faceOf(bay,.009),out=sheets(kit),P=(s:number,y:number):Point=>{const [x,z]=f.point(s,2.009);return [x,y,z];};
+  out.face(skin.upper,[P(t-w/2,crown),P(t+w/2,crown),P(t+w/2,top),P(t-w/2,top)],[f.dx,0,f.dz]);out.done();
 }
 /** 格子: closed to the eye, but one hears the garden through it. */
 function buildLattice(kit:Kit,bay:Bay,top:number){
   const {frame:f,skin,ends}=bay,{IN,OUT,LEFT,RIGHT}=f,n=kit.mobile?5:9,a=faceOf(bay,.06),low=-SILL,air=kit.air;
-  f.box(a.t,top/2,2.075,a.w,top,.03,'black',IN);f.box(a.t,(top+low)/2,2.045,a.w,top-low,.03,skin.outside,OUT);
+  f.box(a.t,(top+low)/2,2.075,a.w,top-low,.03,'black',IN);f.box(a.t,(top+low)/2,2.045,a.w,top-low,.03,skin.outside,OUT);
   kit.air='garden';
   for(let i=0;i<n;i++)f.box(-2+(i+.5)*4/n,top/2,1.985,.045,top,.045,skin.cap,IN|LEFT|RIGHT);
   for(const y of kit.mobile?[.9]:[.5,1.4,2.3])f.box(0,y,1.955,4,.05,.03,skin.cap,IN|PY|NY);
@@ -165,7 +166,7 @@ function buildFoot(kit:Kit,bay:Bay){
 }
 /** A paper lamp on the post of the rail, at both ends of a bridge under the open sky. */
 function buildAndon(kit:Kit,f:EdgeFrame,rail:boolean){
-  if(!rail)return;const {IN,OUT,LEFT,RIGHT}=f,y=KNOBBED+.02,u=1.9;kit.stand(f.cx,f.cz);
+  if(!rail)return;const {IN,OUT,LEFT,RIGHT}=f,y=KNOBBED+.02,u=1.98;kit.stand(f.cx,f.cz);
   f.box(0,RAIL+.02,u,.3,.04,.3,'dark',ALL);f.box(0,y+.09,u,.2,.34,.2,'light',IN|OUT|LEFT|RIGHT);
   for(const s of [-1,1])for(const v of [-1,1])f.box(s*.105,y+.09,u+v*.105,.025,.36,.025,'dark',s>0?RIGHT|(v>0?OUT:IN):LEFT|(v>0?OUT:IN));
   f.box(0,y+.29,u,.3,.05,.3,'dark',ALL);f.fixture(0,y+.09,u,undefined,.36,5);

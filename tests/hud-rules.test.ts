@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Ages,hudBit,hudView,stripX,type HudInput,type HudPart} from '../app/hud-rules.ts';
+import {Ages,hudBit,hudView,sealUsed,stripHeld,stripX,type HudInput,type HudPart} from '../app/hud-rules.ts';
 import {createMotionBus,BLOT,BLOTS} from '../app/hud-motion.ts';
 import {fillMotion,sampleHud,type HudWorld} from '../app/hud-sample.ts';
 import {createStore,INITIAL_HUD} from '../app/hud-store.ts';
@@ -36,6 +36,16 @@ test('a bearing stands where it is, and waits at the nearer end beyond a quarter
  assert.deepEqual(stripX(0,360),{x:180,edge:0});assert.deepEqual(stripX(90*deg,360),{x:360,edge:0});assert.deepEqual(stripX(-90*deg,360),{x:0,edge:0});
  assert.deepEqual(stripX(170*deg,360),{x:360,edge:1});assert.deepEqual(stripX(-170*deg,360),{x:0,edge:-1});assert.deepEqual(stripX(190*deg,360),{x:0,edge:-1});
  let last=-1;for(let a=-90;a<=90;a++){const {x}=stripX(a*deg,360);assert.ok(x>last);last=x;}
+});
+test('a mark straight behind stays at its end instead of leaping from one to the other',()=>{
+ const deg=Math.PI/180,run=(angles:number[],start:-1|0|1=0)=>{let edge=start,leaps=0;for(const a of angles){const at=stripHeld(a*deg,100,edge);assert.equal(at.x,at.edge>0?100:at.edge<0?0:at.x);if(edge&&at.edge===-edge)leaps++;edge=at.edge;}return {edge,leaps};};
+ assert.deepEqual(run(Array.from({length:60},(_,i)=>i%2?179:-179),1),{edge:1,leaps:0});assert.deepEqual(run(Array.from({length:60},(_,i)=>i%2?183:177),-1),{edge:-1,leaps:0});
+ assert.deepEqual(run([100,150,179,-179,-171,-169]),{edge:-1,leaps:1},'one who really turns past it sees it change sides');assert.deepEqual(run([-95,-80]),{edge:0,leaps:0});assert.deepEqual(stripHeld(-3,100,0),stripX(-3,100));
+});
+test('a seal is learned by using it, not by losing what it held',()=>{
+ const bell=(count:number)=>({name:'bell',busy:false,count}),burst=(busy:boolean)=>({name:'burst',busy,count:null});
+ assert.ok(sealUsed(bell(2),bell(1),false));assert.ok(!sealUsed(bell(2),bell(0),true),'a capture takes the things');assert.ok(!sealUsed(bell(1),bell(2),false));assert.ok(!sealUsed(bell(2),{...bell(1),name:'ward'},false),'the other thing is shown now');
+ assert.ok(sealUsed(burst(false),burst(true),false));assert.ok(!sealUsed(burst(true),burst(true),false));assert.ok(!sealUsed(burst(true),burst(false),false));
 });
 test('ages count from the last change; quiet beginnings and unknown keys are infinitely old',()=>{
  const a=new Ages();assert.equal(a.age('x'),Infinity);a.touch('x',1);a.touch('q',1,true);assert.equal(a.age('x'),0);assert.equal(a.age('q'),Infinity);
@@ -89,6 +99,19 @@ test('the frame carries levels between 0 and 1, and masks only while the mirror 
  assert.equal(f.blotCount,BLOTS);assert.deepEqual([...f.blots.slice(0,BLOT)].map(v=>+v.toFixed(3)),[.1,.75,1,1]);assert.equal(f.blots[BLOT+3],0,'a sleeping one is drawn asleep');
  assert.deepEqual([f.burst,f.stop,f.stopLeft,f.mirrorLeft,f.incense,f.search],[.5,0,.5,.5,.5,1]);
  fillMotion(f,world({nightStatus:{phase:2,state:'calm',left:0,warningIn:Infinity}}),at);assert.equal(f.incense,1);
+ fillMotion(f,world({abilities:{...seen(),burst:{left:7,total:14,struck:true}}}),at);assert.equal(f.burst,0,'what was given away does not come back');
+});
+test('a name does not turn into the next one while it is read',()=>{
+ const at=(kana:string,areaName:string)=>world({place:{kana,colour:'blue',floor:0},collection:{...world().collection(),areaName}}),ages=new Ages(),named=(kana:string,area:string,full=false)=>{const s=sampleHud(at(kana,area),{device:'kbm',ages,mapOpen:false,prefs:full?{...DEFAULTS,hud:'full'}:DEFAULTS});ages.step(.5);return [s.place!.kana,s.place!.area,parts(s.view!).includes('place')];};
+ assert.deepEqual(named('わ','蔵の間'),['わ','蔵の間',true]);for(let i=0;i<7;i++)assert.deepEqual(named('る','橋の間'),['わ','蔵の間',true]);
+ assert.equal(named('る','橋の間')[2],false);for(let i=0;i<7;i++)named('る','橋の間');assert.deepEqual(named('る','橋の間'),['る','橋の間',true],'it has its turn once the gap is over');
+ assert.deepEqual(named('わ','蔵の間',true),['わ','蔵の間',true],'what always stands there is always true');
+});
+test('a level that leaves for the bars is always between nothing and all',()=>{
+ for(const v of [NaN,-Infinity,-1,2,Infinity]){
+  const w=world({known:{state:'search',remembered:v,distance:null},noticeLevel:v,staminaStatus:{enabled:true,value:v,exhausted:false}}),{frame}=createMotionBus();fillMotion(frame,w,{yaw:0,x:0,z:0});
+  for(const k of ['notice','search','stamina'] as const)assert.equal(frame[k],v>1?1:0,k+' '+v);
+ }
 });
 test('a border crossed twice within seconds names one place',()=>{
  const ages=new Ages(),shown=(kana:string)=>{const v=parts(sample(world({place:{kana,colour:'blue',floor:0}}),ages).view!).includes('place');ages.step(.5);return v;};

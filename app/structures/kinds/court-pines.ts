@@ -9,7 +9,7 @@ import {box,openMouths,plan} from '../plan.ts';
 import type {MoverPart} from '../movers.ts';
 import type {Placed,Plan,Rule,RuleContext,Skin} from '../types.ts';
 import type {Court} from './court.ts';
-import {facing,off} from './court-hanging.ts';
+import {facing,gone,off} from './court-hanging.ts';
 
 // 遠見の橋: the bridge of a stage, sixteen metres long, built so that it looks two and a half times as long. Everything on it
 // shrinks at the same rate toward the curtain: boards, rails, frames, lanterns, their light, and the pines beside it. Whoever
@@ -136,7 +136,7 @@ const movers=():MoverPart[]=>PINES.slice(3).flatMap(([h,z,off],k)=>{
 function rule(p:Placed,_ctx:RuleContext):Rule{
   let tolls=0;
   return {state:()=>0,toll(count){tolls=Math.max(tolls,count);},
-    pose(group,out){out[14]=off(p);if(+group.slice(4)-3>tolls)out[0]=out[5]=out[10]=.001;},
+    pose(group,out){out[14]=off(p);if(+group.slice(4)-3>tolls)gone(out);},
     reset(){tolls=0;}};
 }
 /** A bridge that grows narrow. */

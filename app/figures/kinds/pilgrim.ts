@@ -19,7 +19,7 @@ type Attitude={
 };
 type Channel=keyof Attitude;
 /** Tired: he hangs from the staff, the boughs droop. Everything else is told as a difference from this. */
-const WALK:Attitude={pelvis:[-.012,.915,-.095],trunk:[15,-2,0],head:[7,3],hat:[0,1.5,0,0,0,0,0],doors:[0,0,0],kneel:[0],left:[.248,.835,.060],fist:[.22],holds:[0,1.32],tip:[-.31,0,.05],grip:[-.325,1.10,.20],steps:[1],main:[9,-6, 4,9, -46,60],fork:[33,4, 48,18],second:[-20,4, -50,32, -66,60],shiver:[1.5]};
+const WALK:Attitude={pelvis:[-.012,.915,-.095],trunk:[15,-2,0],head:[7,3],hat:[0,1.5,0,0,0,0,0],doors:[0,0,0],kneel:[0],left:[.248,.835,.060],fist:[.22],holds:[0,1.32],tip:[-.31,0,.05],grip:[-.325,1.10,.20],steps:[1],main:[9,-6, 4,9, -46,60],fork:[35,8, 44,50],second:[-20,4, -50,32, -66,60],shiver:[1.5]};
 /** Noticed: straight up, as if sap had risen; hat back, the split wood against the black of its underside, the coat open. */
 const OPEN:Partial<Attitude>={pelvis:[-.022,.913,-.055],trunk:[1,-3,0],head:[-9,-3],hat:[-15,-2,0,.012,-.03,0,0],doors:[21,-21,0],left:[.300,.900,.075],fist:[-.10],tip:[-.33,0,.13],grip:[-.325,1.12,.13],main:[2,-4, -7,3, 16,-9],second:[-13,-3, -27,2, -20,8],fork:[25,-4, 40,2],shiver:[0]};
 const DRAWN:Partial<Attitude>={pelvis:[0,.695,-.055],trunk:[21,0,0],head:[34,0],hat:[40,0,0,0,-.04,0,0],doors:[6,-6,0],left:[0,0,0],fist:[1],holds:[1,.965],tip:[-.05,0,.38],grip:[-.05,1.10,.36],steps:[0],main:[6,0, 14,-136, 8,-176],second:[-12,-9, -28,-126, -10,-172],fork:[75,-47, 20,-168],shiver:[0]};
@@ -32,9 +32,9 @@ const FOLLOW:Partial<Attitude>={pelvis:[.01,.865,-.105],trunk:[20,2,0],head:[6,0
 /** He has lost them: both hands on the staff before him, the boughs spread like something that listens; only the hat turns. */
 const LISTEN:Partial<Attitude>={pelvis:[0,.915,-.095],trunk:[11,0,0],head:[2,0],hat:[0,0,0,0,0,0,0],doors:[6,-6,0],left:[0,0,0],fist:[1],holds:[1,1.31],tip:[-.05,0,.33],grip:[-.05,1.11,.30],steps:[0],main:[3,-4, 10,-6, 26,-12],second:[-25,0, -38,6, -26,16],fork:[42,4, 48,12],shiver:[0]};
 /** Strings cut: on his knees, the hat on its edge before the face, dead wood fallen down his back. */
-const STRUCK:Partial<Attitude>={pelvis:[.02,.330,-.250],trunk:[64,-5,4],head:[118,0],hat:[80,5,.02,-.04,-.03,0,170],doors:[10,-10,0],kneel:[1],left:[.27,.052,.20],fist:[0],tip:[-.31,0,.30],grip:[-.37,.96,-.04],steps:[0],main:[24,-92, 30,-156, 30,-165],second:[-14,-100, -34,-126, -50,-130],fork:[18,-56, 12,-168],shiver:[0]};
+const STRUCK:Partial<Attitude>={pelvis:[.02,.330,-.250],trunk:[64,-5,4],head:[118,0],hat:[80,5,.02,-.04,-.03,0,170],doors:[0,0,1],kneel:[1],left:[.27,.052,.20],fist:[0],tip:[-.31,0,.30],grip:[-.37,.96,-.04],steps:[0],main:[24,-92, 30,-156, 30,-165],second:[-14,-100, -34,-126, -50,-130],fork:[18,-56, 12,-168],shiver:[0]};
 /** A wayside grave: the staff upright, the hat on top of it, below a heap of cloth and dead wood. */
-const GRAVE:Partial<Attitude>={pelvis:[-.02,.225,-.280],trunk:[86,-22,-6],head:[116,-24],hat:[7,-9,0,0,0,1,0],doors:[0,0,1],kneel:[1],left:[.23,.052,.27],fist:[0],tip:[-.05,0,.17],grip:[-.135,1.11,.10],steps:[0],main:[60,-92, -30,-157, -40,86],second:[-67,-97, -128,-64, -150,-30],fork:[50,-124, -60,-104],shiver:[0]};
+const GRAVE:Partial<Attitude>={pelvis:[-.02,.225,-.280],trunk:[86,-22,-6],head:[116,-24],hat:[7,-9,0,0,0,1,0],doors:[0,0,1],kneel:[1],left:[.19,.075,.02],fist:[-.1],tip:[-.05,0,.17],grip:[-.135,1.11,.10],steps:[0],main:[60,-92, -30,-157, -40,86],second:[-67,-97, -128,-64, -150,-30],fork:[50,-124, -60,-104],shiver:[0]};
 const GIVEN_UP:Partial<Attitude>={pelvis:[-.012,.895,-.150],trunk:[27,-3,0],head:[34,4],hat:[24,2,0,0,-.05,0,0],doors:[-15,15,0],shiver:[0]};
 
 /** A loaded foot is let go before it is farther off than the corridor allows, in a corner too. */
@@ -105,9 +105,10 @@ function intent(f:Frame):Attitude{
  }
  a.shiver[0]*=f.beat==='recover'?1:f.idle;return a;
 }
-/** Every change of mind starts from where he is and is over after a fixed time: no part ever jumps, and still is still. */
+/** Every change of mind starts from where he is and is over after a fixed time: no part ever jumps, and still is still.
+ * A struck body is not posed until it stirs again, so that gap is no absence: he gets up from his knees. */
 function settle(f:Frame,m:Memory,a:Attitude){
- const key=f.beat&&f.read==='chase'?f.beat:f.read,gone=Math.abs(f.t-m.t)>.25;m.t=f.t;m.since+=f.dt;
+ const key=f.beat&&f.read==='chase'?f.beat:f.read,gone=Math.abs(f.t-m.t)>.25&&m.key!=='stunned';m.t=f.t;m.since+=f.dt;
  if(gone||!m.last){m.from=null;m.since=9;m.foot=null;}
  else if(key!==m.key){const from=copy(m.last);for(const k of Object.keys(a) as Channel[]){if(WOOD.has(k))nearer(from[k],a[k],key==='stunned'?100:1);a[k].forEach((x,i)=>{from[k][i]-=x;});}m.from=from;m.since=f.dt;}
  m.key=key;
@@ -142,7 +143,7 @@ function legs(f:Frame,m:Memory,a:Attitude,kneel:number){
   [stood.x,stood.z]=inWorld(f,x,z);
   p+=Math.min(1,7*Math.max(0,-.515-z))*(1-kneel);const heel=p>0?.12:-.045;v1.set(x,y+ankle*Math.cos(p)+heel*Math.sin(p)+.04*smooth(.4,1.1,p),z+heel-heel*Math.cos(p)+ankle*Math.sin(p));
   // Nothing of him is ever farther out than the corridor allows.
-  const out=Math.hypot(v1.x,v1.z),most=(foot.load?.528:.50)-.12*smooth(0,.2,v1.z);if(out>most){const k2=(most+(out-most)*.05)/out;v1.x*=k2;v1.z*=k2;v1.y+=(out-most)*.7;}
+  const out=Math.hypot(v1.x,v1.z),most=(foot.load?.528:.50)-.12*Math.max(smooth(0,.2,v1.z),kneel);if(out>most){const k2=(most+(out-most)*.05)/out;v1.x*=k2;v1.z*=k2;v1.y+=(out-most)*.7;}
   v1.y=mix(v1.y,.062,kneel)+(m.rest?.50:.30)*kneel*(1-kneel);
   r.reach('leg'+k,v1,pole.set(d*(.10+.16*kneel),0,1),q2.setFromEuler(e1.set(p*(1-kneel)+2.95*kneel,d*.12,0,'XYZ')));});
 }
@@ -181,7 +182,7 @@ export const pilgrim:Design={
    // Palm to the wood, thumb up, fingers across it.
    r.at('armL',v1);v2.copy(tip).addScaledVector(along,a.holds[1]);v3.copy(v2).sub(v1);v3.addScaledVector(along,-v3.dot(along)).normalize();const out=axis.crossVectors(along,v3);q3.setFromRotationMatrix(m1.makeBasis(out,v3.negate(),along));v2.sub(v1.set(-.030,-.078,.004).applyQuaternion(q3));wrist.lerp(v2,holds);
   }
-  r.reach('armL',wrist,pole.set(.45,-.5,-.75).lerp(v2.set(.95,-.45,-.10),holds).lerp(v2.set(.90,.45,.10),kneel));if(holds>0||kneel>0){if(kneel>0)q3.copy(FLAT);frameTurn(r,'foreL',q1);b('handL').quaternion.slerp(q1.invert().multiply(q3),Math.max(holds,kneel));}
+  r.reach('armL',wrist,pole.set(.45,-.5,-.75).lerp(v2.set(.95,-.45,-.10),holds).lerp(v2.set(.70,1,.10),kneel));if(holds>0||kneel>0){if(kneel>0)q3.copy(FLAT);frameTurn(r,'foreL',q1);b('handL').quaternion.slerp(q1.invert().multiply(q3),Math.max(holds,kneel));}
   const close=a.fist[0];if(close<0)b('handL').rotation.x-=close*-.5;b('handL-fingers').rotation.z=-close*1.25;b('handL-tips').rotation.z=-.08-Math.max(0,close)*1.35;b('handL-thumb').rotation.set(-close*.20,0,-Math.max(0,close)*.6);
   // When he goes still his clothes do too.
   const calm=Math.max(1-f.idle,kneel,f.beat==='windup'?smooth(.12,.28,f.into):0);for(const tune of hems.get(r)!){tune.stiff=9+26*calm;tune.floor=mix(.08,.02,kneel);}

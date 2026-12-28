@@ -43,7 +43,7 @@ export function storey(s:Sculpt,o:Storey):Front{
   const ragged=torn.has(face)&&!p.corner,t=h/T,y=o.y+h,edge=h<=1e-6||h>=T-1e-6,lean=(t-.5)*.7,c=calm(p.x,p.z);
   let push=stand*c+(p.z<-D*.6?.020:.007)*(n(p.x*(p.z<0?13:29),y*(p.z<0?13:29),p.z*29)-.5)*c,up=(n(p.x*3.5,1.7,p.z*3.5)-.5)*.010*(edge?1:.4)-(h>=T-.02?(o.sag?.(p.x,p.z)??0):0),along=0;
   // Broken stone: large tilted planes, small ones on them, undercut or overhanging.
-  if(ragged){push+=.036*(n(p.x*9,y*8,p.z*9)-.62)+.013*(n(p.x*34,y*30,p.z*34)-.5);along=(n(p.x*41,y*33,p.z*41)-.5)*.036;if(!edge)up+=(n(p.x*37,y*41,p.z*37+5)-.5)*.034;}
+  if(ragged){push+=.036*(n(p.x*9,y*8,p.z*9)-.62)+.013*(n(p.x*34,y*30,p.z*34)-.5);along=(n(p.x*41,y*33,p.z*41)-.5)*.058;up+=(n(p.x*37,y*41,p.z*37+5)-.5)*(edge?.012:.056);}
   out.set(p.x+p.nx*push-p.nz*along+(n(p.x*2.1,3.3+lean,p.z*2.1)-.5)*.026,y+up,p.z+p.nz*push+p.nx*along+(n(p.x*2.6,8.8+lean,p.z*2.6)-.5)*.024);return out;
  };
  const chip=(p:Spot,above:number)=>Math.max(p.bite[above?0:1],(.0035+.016*smooth(.60,.90,n(p.x*19,above*9.1,p.z*19)))*mix(.35,1,calm(p.x,p.z)));
@@ -100,7 +100,7 @@ export function remnant(s:Sculpt,bone:string,home:string,front:Front,y:number,th
   if(s.detail===1&&thick>.10)crack(way(2),[way(2)[0]+(i?1:-1)*(.020+.022*r()),mix(way(2)[1],h1,.75)],.0011,i*7+3,3);}
  // The newspaper stays with the wall. Lines of print, which nobody can read any more, stand out where the plaster has gone.
  const rows=q(Math.max(3,thick/.03),2);s.net({nu:7,nv:rows,exact:true,flip:true,stuff:NEWS,bind:home,occlusion:.5,shade:p=>.72+.55*n(p.x*13,p.y*21),blend:[[SCRATCH,p=>.9*smooth(.52,.66,n(p.x*19+7,p.y*17))]],at:(u,v,out)=>{spot(u,mix(.04,.96,v),.0026,0,out);const side=u*2-1;out.x+=side*(Math.abs(side)>.99?.006+.036*n(v*6.1+(side>0?3:0),7.7)**1.5:0);}});
- for(let i=0,all=Math.round(thick/.0125*s.detail);i<all;i++){const h=thick*(i+.5)/all,k=i%3-1,x0=k*.062-.027+.004*r(),x1=x0+.030+.022*r();if(r()<.12)continue;s.net({nu:1,nv:1,exact:true,flip:true,stuff:PRINT,bind:home,occlusion:.5,at:(u,v,out)=>{const x=mix(x0,x1,u),at=y+h+(v-.5)*.0042+x*.05;out.set(x,at,front(x,at)+.0045);}});}
+ for(let i=0,all=Math.round(thick/.0140*s.detail);i<all;i++){const h=thick*(i+.5)/all,k=i%3-1,x0=k*.062-.027+.004*r(),x1=x0+.030+.022*r();if(r()<.12)continue;s.net({nu:1,nv:1,exact:true,flip:true,stuff:PRINT,bind:home,occlusion:.5,at:(u,v,out)=>{const x=mix(x0,x1,u),at=y+h+(v-.5)*.0042+x*.05;out.set(x,at,front(x,at)+.0045);}});}
 }
 /** A small flat hole that looks to the front. */
 const hole=(s:Sculpt,at:Vec,r:number,bind:string)=>s.net({nu:5,nv:1,exact:true,closed:true,flip:true,stuff:HOLE,bind,occlusion:0,at:(u,v,p)=>{const a=u*Math.PI*2+at[0]*50,k=v>.5?0:r*(.75+.5*noise(u*5,at[0]*90));p.set(at[0]+Math.cos(a)*k,at[1]+Math.sin(a)*k*.8,at[2]);}});
@@ -121,7 +121,7 @@ export function house(s:Sculpt,levels:readonly {bone:string;y:number;thick:numbe
   if(what===0){
    // Foundation: poured against rough boards into the ground, soil still on it, two bars that somebody bent back.
    front=storey(s,{...base,cuts:mirror([[.075,.05],[.05,.08],[.10,.065],[.055,.045]]),torn:faces([1,2,6,5]),stuff:CONCRETE,bites:bites([[0,.12,.045,.026,1],[0,.84,.055,.034,0],[4,.3,.07,.045,1],[4,.72,.04,.03,0]]),blend:[damp,[RUNOFF,p=>turned?0:.75*smooth(.30,.36,-p.x)*smooth(y+.145,y+.10,p.y)*smooth(.35,.6,noise(p.z*26,p.x*20,4))],[SOIL,p=>.9*smooth(y+T*.62,y+.01,p.y+.09*(noise(p.x*9,p.z*9,3)-.5))]],foot:.010,bands:[{to:.060,out:-.002},{to:.128,out:.006},{to:T,out:-.004}],below:SOIL,dust:.9});
-   gravel(s,bone,22,5,(r,at,out)=>{const end=r()<.5?-1:1,z=(r()-.5)*.22;if(r()<.5){at.set(end*(W-.012),y+.03+r()*.15,z);out.set(end,.1,z*2);}else{const x=end*(.14+r()*.16);at.set(x,y+.015+r()**1.5*.12,front(x,y+.06)-.001);out.set(x*.4,-.1,1);}});pits(9,4);
+   gravel(s,bone,19,5,(r,at,out)=>{const end=r()<.5?-1:1,z=(r()-.5)*.22;if(r()<.5){at.set(end*(W-.012),y+.03+r()*.15,z);out.set(end,.1,z*2);}else{const x=end*(.14+r()*.16);at.set(x,y+.015+r()**1.5*.12,front(x,y+.06)-.001);out.set(x*.4,-.1,1);}});pits(9,4);
    for(const h of [.060,.128]){seam(s,bone,front,0,y+h,-.29,-.115,k+h*90);seam(s,bone,front,0,y+h,.115,.29,k+h*70);seam(s,bone,front,4,y+h,.27,-.26,k+h*50);}
    for(const x of [-.225,.205])tie(s,bone,front,0,x,y+.096+x*.02);for(const x of [-.21,.015,.23])tie(s,bone,front,4,x,y+.094);
    if(!turned){const bar=(points:readonly Vec[])=>s.limb(points,[.0072,.0068,.0070,.0066],{around:small?4:6,steps:small?6:10,stuff:RUST,bind:bone,shade:p=>.75+.5*noise(p.x*60,p.y*60,p.z*60)});

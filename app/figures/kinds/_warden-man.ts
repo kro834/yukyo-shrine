@@ -10,7 +10,7 @@ const KNEE=ANKLE+THIGH,HIP=KNEE+THIGH,SHOULDER:Vec=[.17,1.48,-.015],UPPER=.27,FO
 /** Under the bell there is no light to speak of. Hands and face still return a little, the body between them next to none: what opens is a mouth, not a man. */
 const INSIDE=.45,DEEP=.05,DIM:Stuff={...HADA,cavity:INSIDE},ARM:Stuff={...HADA_K,cavity:.16},SKIN:Stuff={...HADA,color:'#645b50',mottle:.5,grain:.26},CLOTH:Stuff={...SHIBU,mottle:.6};
 /** The one pale thing about him: fingers that have held bronze for so long that its colour has gone into the nails. */
-const PALE:Stuff={...KINU,rough:.60,weave:0,grain:.2,mottle:.18},NAIL:Stuff={...TSUME,color:'#36463a',rough:.38};
+const PALE:Stuff={...KINU,rough:.60,weave:0,grain:.2,mottle:.18},NAIL:Stuff={...TSUME,color:'#2b382e',rough:.38};
 /** Where each hand holds: across from the middle, wrist and knuckles above the beam. */
 const GRIP={wrist:[.084,.135,-.036] as Vec,x:{L:[.034,.0625,.0885,.1215],R:[.0290,.0585,.0905,.1165]}};
 type Side=keyof typeof GRIP.x;const sideOf=(d:number):Side=>d>0?'L':'R';
@@ -43,8 +43,8 @@ function hands(s:Sculpt){
   for(let i=0;i<4;i++){
    const [a,b,c,e]=joints(d,i),w=[.0109,.0113,.0110,.0095][i],finger=`finger${k}${i}`,tip=`tip${k}${i}`,at=(p:Vec,q:Vec,t:number):Vec=>[mix(p[0],q[0],t),mix(p[1],q[1],t),mix(p[2],q[2],t)];
    const root:Vec=[mix(a[0],d*GRIP.wrist[0],.16),a[1]+.013,a[2]-.011];
-   // Thin shafts between thick joints: an old man's hands.
-   s.loft([[root,.80,.55],[a,.93,.86],[at(a,b,.45),.90,.88],[b,1.07,1.10],[at(b,c,.5),.88,.86],[c,.98,1.0],[at(c,e,.55),.88,.80],[e,.58,.46]].map(([p,rx,rz])=>({at:p as Vec,rx:w*(rx as number),rz:w*(rz as number)})),{around:8,steps:11,ends:[false,true],stuff:PALE,occlusion:.10,
+   // Thin shafts between thick joints: an old man's hands. The tips stay blunt, because eight pale points under a broken edge would be teeth.
+   s.loft([[root,.80,.55],[a,.93,.86],[at(a,b,.45),.90,.88],[b,1.07,1.10],[at(b,c,.5),.88,.86],[c,.98,1.0],[at(c,e,.55),.98,.90],[e,.80,.62]].map(([p,rx,rz])=>({at:p as Vec,rx:w*(rx as number),rz:w*(rz as number)})),{around:8,steps:11,ends:[false,true],stuff:PALE,occlusion:.10,
     bind:p=>{if(p.y<b[1]+.004){const t=smooth(.006,-.006,p.y-b[1]);return [[tip,t],[finger,1-t]];}const t=Math.max(.25,smooth(.010,-.010,p.y-a[1]));return [[finger,t],['hand'+k,1-t]];},
     shade:(p,u,v)=>{const fold=Math.max(0,1-Math.abs(v-.45)/.055,.7-Math.abs(v-.71)/.045),front=.5+.5*Math.cos(u*Math.PI*2);return (1-.17*fold*front)*(.86+.14*[1,.55,.8,.2][(i+(d>0?0:2))%4])*(.94+.12*noise(p.x*90,p.y*70,i));},
     // Over the knuckles the paleness gives way to the dim hand it grows out of.
@@ -52,7 +52,7 @@ function hands(s:Sculpt){
    // The nail lies on the back of the last joint, below the beam and a little in front of it. It follows the finger's own cross-section a hair above
    // the skin, or the sides would sink in and leave a ragged edge.
    const out=new THREE.Vector3(0,-(e[2]-c[2]),e[1]-c[1]).normalize().multiplyScalar(-1);if(out.y>0)out.negate();
-   s.net({nu:2,nv:s.detail<1?2:3,exact:true,stuff:NAIL,bind:tip,occlusion:.1,at:(u,v,o)=>{const x=(u-.5)*2,t=mix(.50,1.06,v)+.09*x*x*(1-v),wide=mix(1,.56,Math.min(1,t)),high=t<.55?mix(1.02,.84,t/.55):mix(.84,.50,Math.min(1,(t-.55)/.45)),p=at(c,e,t),side=x*Math.min(.58,wide*.74);o.set(p[0]+side*w,p[1],p[2]).addScaledVector(out,w*(high*Math.sqrt(1-(side/wide)**2)+mix(.20,.10,v)));},shade:(_p,_u,v)=>.75+.7*v});
+   s.net({nu:2,nv:s.detail<1?2:3,exact:true,stuff:NAIL,bind:tip,occlusion:.1,at:(u,v,o)=>{const x=(u-.5)*2,t=mix(.40,1.12,v)+.09*x*x*(1-v),wide=mix(1,.78,Math.min(1,t)),high=t<.55?mix(1.02,.92,t/.55):mix(.92,.64,Math.min(1,(t-.55)/.45)),p=at(c,e,t),side=x*Math.min(.66,wide*.80);o.set(p[0]+side*w,p[1],p[2]).addScaledVector(out,w*(high*Math.sqrt(1-(side/wide)**2)+mix(.20,.10,v)));},shade:(_p,_u,v)=>.75+.7*v});
   }
   // Back of the hand: tendons stand up between hollows, and the paleness ends at the knuckles.
   const [wx,wy,wz]=wristOf(d),xs=GRIP.x[k],mid=d*(xs[1]+xs[2])/2,ky=RIM+BEAM.y+.057,kz=BEAM.z+.006;

@@ -15,16 +15,16 @@ export function* bamboo(court:Court):Generator<void>{
   const near=(p:Spot)=>rails.reduce((n,r)=>Math.min(n,Math.hypot(r.x-p.x,r.z-p.z)),9);
   for(const p of scatter(court,Math.round(cells.length*DENSE),.62)){
     // Old culms are grey, young ones green; all of them pale where the light comes from above.
-    const age=random(),paint:Paint=(y,_,t)=>{const v=(.30+.34*t)*(y<.3?.6:1);return [v*(.70+.35*age),v,v*(.50+.32*age)];};
+    const age=random(),paint:Paint=(y,_,t)=>{const v=(.10+.10*t)*(y<.3?.6:1);return [v*(.72+.42*age),v,v*(.42+.36*age)];};
     const tall=roofed?4.5:5.8+random()*1.9,a=random()*Math.PI*2,bow=(roofed?.35:.6)+random()*.9;let far=bow;while(far>.1&&clear(p.x+Math.cos(a)*far,p.z+Math.sin(a)*far)<EAVES)far-=.2;
     const at=(t:number):V3=>[p.x+Math.cos(a)*far*t*t,rise(p.x,p.z)-.05+(tall-(roofed?0:far*.25))*t,p.z+Math.sin(a)*far*t*t],r=.030+random()*.016;
-    kit.add(limb((fine?[0,.35,.62,.84,1]:[0,.5,1]).map(at),i=>r*(1-.7*(i/(fine?4:2))),fine?5:3,{paint,plank:random()}),'outdoorTimber');
+    kit.add(limb((fine?[0,.42,.75,1]:[0,.5,1]).map(at),i=>r*(1-.7*(i/(fine?3:2))),fine?5:3,{paint,plank:random()}),'outdoorTimber');
     // Twigs hang where one looks up at them; nothing is spent on those that no rail comes near.
     const twigs=fine?near(p)<8?4:3:2;for(let i=0;i<twigs;i++){const t=.50+.46*(i+random()*.5)/twigs,q=at(t),w=1.15+random()*.6,g=leafCard('bamboo',w,w*.72).translate(w*.28,-w*.40,0);if(q[1]+w*.4>tall+.2)g.translate(0,-.25,0);kit.add(set(g,q[0],q[1],q[2],random()*Math.PI*2),'foliage');}
     yield;
   }
   // Culms that somebody took, cut a hand above the ground.
-  if(fine)for(const p of scatter(court,Math.ceil(cells.length*.35),.5,.6))kit.add(limb([[p.x,-.05,p.z],[p.x,.10+random()*.18,p.z]],()=>.042,5,{paint:()=>[.30,.27,.16]},true),'outdoorTimber');
+  if(fine)for(const p of scatter(court,Math.ceil(cells.length*.35),.5,.6))kit.add(limb([[p.x,-.05,p.z],[p.x,.10+random()*.18,p.z]],()=>.042,5,{paint:()=>[.14,.12,.07]},true),'outdoorTimber');
   kit.air=null;yield;
 }
 /** Painted poles, slack ropes between their heads, and pegs. */

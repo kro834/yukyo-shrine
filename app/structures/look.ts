@@ -104,7 +104,7 @@ const OVER_CEILING=.27,/** How far down the eave board reaches. */FASCIA=.24;
  * the height of every point is its distance from the edge of the roofed ground. `within` leaves out what no lookout shows. */
 export function* buildRoofscape(kit:Kit,layout:LayoutView,within?:(x:number,z:number)=>boolean):Generator<void>{
   const {stage}=kit;if(stage==='mountain')return;
-  const cover=COVER[stage]??TILES,ceiling=(x:number,z:number)=>{const c=layout.grid.get(x+','+z) as ({h:number;kind:string;structure?:number})|undefined;return !c||c.structure!==undefined||openAbove(stage,c.kind)||underDeck(x,z)?0:c.h;};
+  const cover=COVER[stage]??TILES,ceiling=(x:number,z:number)=>{const c=layout.grid.get(x+','+z) as ({h:number;kind:string;section?:string})|undefined;return !c||c.section==='structure'||openAbove(stage,c.kind)||underDeck(x,z)?0:c.h;};
   const height=new Float32Array(SPAN*SPAN);for(const c of layout.cells)if(inSpan(c.x,c.z))height[cellCode(c.x,c.z)]=ceiling(c.x,c.z);
   const {batch}=kit,{placing}=batch,{ground}=kit;let made=0;
   for(const c of layout.cells){

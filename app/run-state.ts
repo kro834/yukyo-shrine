@@ -5,6 +5,7 @@ import type {HotelElevator} from './hotel-elevator.ts';
 import type {ItemPickup} from './item-bag.ts';
 import type {Bead} from './magatama.ts';
 import type {MirrorInventory} from './mirror-inventory.ts';
+import type {MoverRuntime} from './mover-motion.ts';
 import type {Obstacle,Position} from './movement.ts';
 import type {NotePickup} from './note-mesh.ts';
 import {NO_PACT,type PactEffects} from './pacts.ts';
@@ -37,6 +38,8 @@ export type Place={
   house?:{readonly lamps:readonly {readonly power?:number}[];readonly namedLamps:ReadonlyMap<string,readonly number[]>};
   /** What moves in the structures and answers a hand; the rules add it themselves. */
   works?:RunStructures;
+  /** Moon doors, bell gates and blinds in motion; the rules add them as well. */
+  movers?:MoverRuntime;
 };
 /** This moment, as all parts of a run see it. One object, changed in place; the part named with a field is the only one
  * that writes it. */

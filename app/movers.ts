@@ -46,6 +46,8 @@ export const openColour=(tolls:number,last:boolean):'white'|'black'|'both'=>last
 export function shutSteps(movers:Movers,open:'white'|'black'|'both'){const out=new Set<string>();if(open!=='both')for(const g of movers.gates)if(g.colour!==open){const [dx,dz]=g.out,ax=Math.round((g.x+dx*2)/4),az=Math.round((g.z+dz*2)/4);out.add(key(ax,az)+'>'+key(ax-dx,az-dz));}return out;}
 /** The cells of every gated passage, white and black in turn: 2·pair and 2·pair+1. What the routes of the masks have to know. */
 export const passages=(movers:Movers,plan:CorridorPlan):string[][]=>movers.pairs.flatMap(p=>[p.white,p.black].map(b=>plan.bridges[b].cells.map(([x,z])=>key(x,z))));
+/** The same cells as one set: nothing lies there and nobody lives there. */
+export const gatedCells=(movers:Movers,plan:CorridorPlan):ReadonlySet<string>=>new Set(passages(movers,plan).flat());
 /** Whether a passage is shut while this colour stands open. */
 export const passageShut=(passage:number,open:'white'|'black'|'both')=>open!=='both'&&(passage%2?'black':'white')!==open;
 export type MoverDir=Dir;export const MOVER_DIRS=DIR;

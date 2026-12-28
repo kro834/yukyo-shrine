@@ -38,7 +38,7 @@ function boards(o:Bow,key:MaterialKey,tread:MaterialKey){
     if(fine)for(const s of [1,-1])b.quad(k,...(s>0?[[u+lean,y0-.09,w],[v+lean,y1-.09,w],[v+lean,y1,w],[u+lean,y0,w]]:[[v-lean,y1-.09,-w],[u-lean,y0-.09,-w],[u-lean,y0,-w],[v-lean,y1,-w]]) as [P3,P3,P3,P3]);
   });
   const step=fine?1.02:2,m=Math.floor((L/2-.4)/step);
-  for(let i=-m;i<=m;i++){const u=i*step,y=H(u);if(Math.abs(u)<L*.12)continue;b.quad(tread,[u-.03,y+.034,1.18],[u+.03,y+.034,1.18],[u+.03,y+.034,-1.18],[u-.03,y+.034,-1.18],[[u,y,1],[u,y,-1]]);for(const s of [-1,1]){const p=u+s*.04,q=u+s*.03;b.quad(tread,...(s>0?[[p,y-.01,1.18],[p,y-.01,-1.18],[q,y+.034,-1.18],[q,y+.034,1.18]]:[[p,y-.01,-1.18],[p,y-.01,1.18],[q,y+.034,1.18],[q,y+.034,-1.18]]) as [P3,P3,P3,P3]);}}
+  for(let i=-m;i<=m;i++){const u=i*step,y=H(u);if(Math.abs(u)<L*.12)continue;b.quad(tread,[u-.03,y+.024,1.18],[u+.03,y+.024,1.18],[u+.03,y+.024,-1.18],[u-.03,y+.024,-1.18],[[u,y,1],[u,y,-1]]);for(const s of [-1,1]){const p=u+s*.04,q=u+s*.03;b.quad(tread,...(s>0?[[p,y-.01,1.18],[p,y-.01,-1.18],[q,y+.024,-1.18],[q,y+.024,1.18]]:[[p,y-.01,-1.18],[p,y-.01,1.18],[q,y+.024,1.18],[q,y+.024,-1.18]]) as [P3,P3,P3,P3]);}}
 }
 /** 高欄: three rails on short posts, and 擬宝珠 where the bow begins, at its ends and on the shoulders. */
 function* railing(o:Bow,key:MaterialKey,cap:MaterialKey):Generator<void>{
@@ -148,8 +148,10 @@ function* keyboard(o:Bow){
   const {b,L,H,fine}=o,keys=Math.round(L/(fine?.36:.9));skinOf(o,HALF,-.1,'dark',false);
   spans(keys,(a,c,i)=>{
     const u=a*L/2+.008,v=c*L/2-.008,y0=H(u),y1=H(v),g=[[u,y0,HALF],[u,y0,-HALF]] as const;b.quad('paper',[u,y0,HALF],[v,y1,HALF],[v,y1,-HALF],[u,y0,-HALF],g);
-    // Black keys in their twos and threes, on one side of the way, a finger high: a foot feels them, nobody trips.
-    if([0,1,3,4,5].includes(i%7)&&i+1<keys){const m=v+.004,w=(v-u)*.28,y=H(m)+.035;b.quad('black',[m-w,y,-.1],[m+w,y,-.1],[m+w,y,-HALF],[m-w,y,-HALF]);if(fine){b.quad('black',[m-w,y-.05,-.07],[m+w,y-.05,-.07],[m+w,y,-.1],[m-w,y,-.1]);for(const s of [-1,1]){const x=m+s*w;b.quad('black',...(s>0?[[x,y-.05,-.1],[x,y-.05,-HALF],[x,y,-HALF],[x,y,-.1]]:[[x,y-.05,-HALF],[x,y-.05,-.1],[x,y,-.1],[x,y,-HALF]]) as [P3,P3,P3,P3]);}}}
+    // Black keys in their twos and threes, on one side of the way, half a finger high and lying with the slope: a foot feels them, nobody trips.
+    if([0,1,3,4,5].includes(i%7)&&i+1<keys){
+      const m=v+.004,w=(v-u)*.28,l=m-w,r=m+w,yl=H(l)+.024,yr=H(r)+.024;b.quad('black',[l,yl,-.1],[r,yr,-.1],[r,yr,-HALF],[l,yl,-HALF]);
+      if(fine){b.quad('black',[l,yl-.05,-.07],[r,yr-.05,-.07],[r,yr,-.1],[l,yl,-.1]);b.quad('black',[r,yr-.05,-.1],[r,yr-.05,-HALF],[r,yr,-HALF],[r,yr,-.1]);b.quad('black',[l,yl-.05,-HALF],[l,yl-.05,-.1],[l,yl,-.1],[l,yl,-HALF]);}}
   });
   b.done();yield;for(const z of [-1.36,1.36])bent(o,z,-.24,.17,.34,'black');
   for(const s of [-1,1]){spans(o.n,(a,c)=>{const u=a*L/2,v=c*L/2;b.panel([u,H(u)-.05,s*RAIL],[v,H(v)-.05,s*RAIL],.82,.82,.07,'black',false);});bent(o,s*RAIL,.82,.17,.10,'dark');bent(o,s*RAIL,.68,.09,.035,'gold',Math.ceil(o.n*.7),false);}
@@ -180,7 +182,7 @@ function* footbridge(o:Bow){
 /** 紅玉旅館: a glazed passage between two wings, brass ribs, a runner with its rods. */
 function* glazed(o:Bow){
   const {b,L,H,fine}=o;skinOf(o,HALF,0,'hotelOak');skinOf(o,.95,.014,'parallelVelvet');skinOf(o,HALF,-.12,'dark',false);for(const z of [-1.4,1.4])bent(o,z,-.22,.16,.44,'hotelOak');
-  const rods=Math.round(L/(fine?.8:2));for(let i=1;i<rods;i++){const u=-L/2+L*i/rods;b.box(u,H(u)+.03,0,.02,.02,2.05,'hotelBrass',ALL&~NY);}
+  const rods=Math.round(L/(fine?.8:2));for(let i=1;i<rods;i++){const u=-L/2+L*i/rods;b.box(u,H(u)+.018,0,.02,.02,2.05,'hotelBrass',ALL&~NY);}
   b.done();yield;
   for(const z of [-RAIL,RAIL]){bent(o,z,.92,.10,.07,'hotelBrass');bent(o,z,.08,.12,.14,'hotelOak');}
   const ribs=Math.round(L/(fine?2:4)),sides=fine?6:4,point=(a:number):[number,number]=>[Math.cos(a)*1.66,1.55+Math.sin(a)*.95];

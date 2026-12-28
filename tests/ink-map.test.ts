@@ -5,8 +5,8 @@ import {STAGES,type StageId} from '../app/stage-profile.ts';
 import {RED_AREAS} from '../app/area-rules.ts';
 import {stairRails,upperDoors,upperPartitions} from '../app/annex.ts';
 import {SECOND_DECK,THIRD_DECK} from '../app/vertical-layout.ts';
-import {HALF,Ink,MapMemory,NOTICED,SPAN,STEPS,buildPlan,cellAt,cellIndex,districtCells,openings,signposts,walkGraph,type MapMark,type MapPlan,type MapSource} from '../app/ink-map.ts';
-import {MAP_SKIN,carriedView,inkTransform,northOf,readSkin,bands,wholeView,type MapView} from '../app/ink-raster.ts';
+import {HALF,Ink,MapMemory,NOTICED,SPAN,STEPS,buildPlan,cellAt,cellIndex,districtCells,openings,sameMarks,signposts,walkGraph,type MapMark,type MapPlan,type MapSource} from '../app/ink-map.ts';
+import {CELL_PX,MAP_SKIN,allCells,carriedView,inkTransform,northOf,paintCells,paintMarks,readSkin,bands,wholeView,type MapView} from '../app/ink-raster.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 
 const stages=Object.keys(STAGES) as StageId[],red=(k:string)=>k==='yokocho'||(RED_AREAS as readonly string[]).includes(k),shut=()=>false,ajar=()=>true;
@@ -56,12 +56,12 @@ void test('outside the sheet there is nothing',()=>{
 void test('sight inks exactly the straight open cells, six with a light and three without',()=>{
  const plan=house('shrine').plan;
  for(const sight of [6,3])for(let i=0;i<plan.cell.length;i+=7){
-  if(!plan.cell[i])continue;const [x,z]=xz(i),ink=new Ink(plan),want=new Map<number,number>();
-  for(const [dx,dz] of STEPS){const d=STEPS.findIndex(s=>s[0]===dx&&s[1]===dz);let cx=x,cz=z;for(let s=0;s<sight&&!(plan.edge[cellIndex(cx,cz)]&(17<<d));s++){cx+=dx;cz+=dz;want.set(cellIndex(cx,cz),1);}}
-  if(plan.room[i])plan.room.forEach((r,j)=>{if(r===plan.room[i])want.set(j,2);});want.set(i,2);
+  if(!plan.cell[i])continue;const [x,z]=xz(i),ink=new Ink(plan),want=new Uint8Array(plan.cell.length);
+  for(const [dx,dz] of STEPS){const d=STEPS.findIndex(s=>s[0]===dx&&s[1]===dz);let cx=x,cz=z;for(let s=0;s<sight&&!(plan.edge[cellIndex(cx,cz)]&(17<<d));s++){cx+=dx;cz+=dz;want[cellIndex(cx,cz)]=1;}}
+  if(plan.room[i])plan.room.forEach((r,j)=>{if(r===plan.room[i])want[j]=2;});want[i]=2;
   const r=ink.visit(x,z,sight,shut);assert.equal(r.changed,true);assert.equal(r.entered,plan.room[i]?plan.room[i]-1:null);
-  assert.deepEqual(new Map([...ink.level].flatMap((l,j)=>l?[[j,l] as const]:[])),new Map([...want].sort((a,b)=>a[0]-b[0])));
-  assert.equal(new Set(ink.takeDirty()).size,want.size);assert.deepEqual(ink.takeDirty(),[]);assert.deepEqual(ink.visit(x,z,sight,shut),{changed:false,entered:null});
+  assert.ok(Buffer.from(ink.level).equals(want),x+','+z);
+  assert.equal(new Set(ink.takeDirty()).size,want.reduce((n,l)=>n+(l?1:0),0));assert.deepEqual(ink.takeDirty(),[]);assert.deepEqual(ink.visit(x,z,sight,shut),{changed:false,entered:null});
  }
 });
 void test('a door ends the view until it stands open, and is asked for by its place in metres',()=>{
@@ -188,4 +188,54 @@ void test('a structure is a plate with one sign, seen from afar and pale until i
  const ink=new Ink(sketch(['....'])),memory=new MapMemory(),bell={id:'bell',kind:'plate' as const,x:0,z:-38,floor:0,sign:'鐘',used:false},view={x:0,z:0,yaw:0,floor:0};
  memory.look(view,[bell],none,none);assert.deepEqual(memory.marks(0,ink,[bell]),[]);memory.look(view,[bell],none,clear);
  assert.deepEqual(memory.marks(0,ink,[{...bell,used:true}]),[{kind:'plate',x:0,z:-38,sign:'鐘',used:true}]);assert.deepEqual(memory.marks(1,ink,[bell]),[]);
+});
+void test('a thing beside a plate or a name steps aside and stays readable',()=>{
+ const at:[number,number][]=[];(globalThis as {Path2D?:unknown}).Path2D??=class{};
+ const ctx=new Proxy({} as Record<string,unknown>,{get:(o,k)=>k in o?o[k as string]:k==='translate'?(x:number,y:number)=>{at.push([x,y]);}:()=>undefined}) as unknown as CanvasRenderingContext2D;
+ const ink=new Ink(sketch(['....'])),view:MapView={width:300,height:300,cx:150,cy:150,x:0,z:0,cell:8,turn:0,pin:20};
+ const beside=(m:MapMark)=>{at.length=0;paintMarks(ctx,[{kind:'note',x:1,z:0},m],ink,view);return Math.hypot(at[0][0]-150,at[0][1]-150);};
+ assert.ok(beside({kind:'plate',x:0,z:0,sign:'鐘',used:true})>=11+10,'the note lies under the plate');assert.ok(beside({kind:'lantern',x:0,z:0,kana:'い',colour:'blue',count:null,lean:null})>=20,'the note lies under the name');
+});
+
+/** A canvas that only remembers what it was told. */
+const recorder=()=>{const calls:[string,unknown[]][]=[];return {calls,ctx:new Proxy({canvas:{width:0,height:0}} as Record<string,unknown>,{get:(o,k)=>k in o?o[k as string]:(...a:unknown[])=>{calls.push([k as string,a]);return k==='getImageData'?{data:new Uint8ClampedArray(192*192*4)}:{};}}) as unknown as CanvasRenderingContext2D};};
+void test('painting touches the given cells and their neighbours, nothing else, in few strokes',()=>{
+ (globalThis as {document?:unknown}).document??={createElement:()=>({width:0,height:0,getContext:()=>recorder().ctx})};
+ const plan=house('shrine').plan,ink=new Ink(plan);ink.all();ink.takeDirty();
+ const clipped=(cells:Iterable<number>)=>{const {calls,ctx}=recorder();paintCells(ctx,ink,cells);const list=calls.slice(0,calls.findIndex(c=>c[0]==='clip')).filter(c=>c[0]==='rect').map(c=>c[1] as number[]),got=new Uint8Array(SPAN*SPAN);
+  for(const [x,y,w,h] of list){assert.equal(h,CELL_PX);assert.ok(x>=0&&x+w<=SPAN*CELL_PX);for(let i=0;i<w/CELL_PX;i++)got[y/CELL_PX*SPAN+x/CELL_PX+i]++;}return {got,n:list.length,calls};};
+ // Corners, an edge from which a careless run would go on in the next row, and one in the middle.
+ for(const cells of [[0],[SPAN-1],[SPAN*5+SPAN-1,SPAN*6],[cellIndex(0,0),cellIndex(1,0),cellIndex(0,3)],[SPAN*SPAN-1]]){
+  const want=new Uint8Array(SPAN*SPAN);for(const i of cells){const x=i%SPAN,z=i/SPAN|0;for(let a=x-1;a<=x+1;a++)for(let b=z-1;b<=z+1;b++)if(a>=0&&b>=0&&a<SPAN&&b<SPAN)want[b*SPAN+a]=1;}
+  assert.deepEqual(clipped([...cells].reverse()).got,want);
+ }
+ const whole=clipped(allCells());assert.ok(whole.got.every(n=>n===1));assert.equal(whole.n,SPAN);
+ const washed=whole.calls.filter(c=>c[0]==='rect').length-SPAN,cells=plan.cell.filter(Boolean).length;assert.ok(washed<cells*.75,washed+' rectangles for '+cells+' cells');
+ assert.deepEqual(clipped([-1,NaN,1e9]).n,0);
+});
+/** Where the icons of these marks end up on the sheet, in the order they are drawn. */
+const placed=(marks:readonly MapMark[],ink:Ink,view:MapView)=>{(globalThis as {Path2D?:unknown}).Path2D??=class{};const {calls,ctx}=recorder();paintMarks(ctx,marks,ink,view);return calls.flatMap((c,i)=>c[0]==='translate'&&calls[i+1]?.[0]==='scale'?[c[1] as [number,number]]:[]);};
+const flat:MapView={width:300,height:300,cx:150,cy:150,x:0,z:0,cell:8,turn:0,pin:20};
+void test('things in one place are told apart, and turning the sheet does not make them jump',()=>{
+ const ink=new Ink(sketch(['....'])),pair:MapMark[]=[{kind:'bead',x:0,z:0,colour:'blue'},{kind:'bead',x:3,z:0,colour:'red'},{kind:'note',x:0,z:0}];
+ let old:[number,number][]|null=null;
+ for(let turn=0;turn<6.4;turn+=.02){
+  const now=placed(pair,ink,{...flat,turn});assert.equal(now.length,3);for(let i=0;i<3;i++)for(let j=0;j<i;j++)assert.ok(Math.hypot(now[i][0]-now[j][0],now[i][1]-now[j][1])>=13,'overlap at '+turn);
+  for(const [x,y] of now)assert.ok(Math.hypot(x-150,y-150)<30,'too far from its place');
+  if(old)now.forEach(([x,y],i)=>assert.ok(Math.hypot(x-old![i][0],y-old![i][1])<4,'jump at '+turn));old=now;
+ }
+ // Between two names there may be no room at all: it has to come to an end somewhere.
+ const names:MapMark[]=[0,1,2,3].map(i=>({kind:'lantern',x:i*12,z:0,kana:'い',colour:'blue',count:null,lean:null}));for(const [x,y] of placed([...names,{kind:'note',x:18,z:0}],ink,flat))assert.ok(Number.isFinite(x+y));
+});
+void test('a bead that shone through the paper and was then seen is one mark',()=>{
+ const ink=new Ink(sketch(['.....','.   .','.....'],[{x1:4,x2:4,z1:1,z2:1}]));ink.visit(4,0,1,shut);ink.readRoom(0,'red');
+ const seen=(colour:'red'|'blue',x:number):MapMark[]=>[{kind:'bead',x,z:4,colour}];
+ assert.equal(placed([],ink,flat).length,1);assert.equal(placed(seen('red',17),ink,flat).length,1);assert.equal(placed(seen('blue',16),ink,flat).length,2);assert.equal(placed(seen('red',4),ink,flat).length,2);
+ // The glow, too, stays clear of a name.
+ const [[x,y]]=placed([{kind:'lantern',x:16,z:4,kana:'い',colour:'blue',count:null,lean:null}],ink,flat);assert.ok(Math.hypot(x-182,y-158)>=24.9);
+});
+void test('the same news is not news',()=>{
+ const m=new MapMemory(lanterns),ink=new Ink(sketch(['.'])),read=()=>m.marks(0,ink,[]);m.lit(0,{count:2,lean:3});
+ const first=read();assert.ok(first!==read()&&sameMarks(first,read()));m.lit(0,{count:1,lean:3});assert.ok(!sameMarks(first,read()));m.lit(0,{count:2,lean:3});assert.ok(sameMarks(first,read()));m.toll({x:1,z:1});assert.ok(!sameMarks(first,read()));
+ assert.ok(!sameMarks([{kind:'bead',x:0,z:0}],[{kind:'bead',x:0,z:0,colour:'red'}]));assert.ok(!sameMarks([{kind:'bead',x:0,z:0,colour:'red'}],[{kind:'bead',x:0,z:0}]));assert.ok(sameMarks([],[]));
 });

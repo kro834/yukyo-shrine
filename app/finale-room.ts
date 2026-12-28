@@ -1,6 +1,8 @@
 import {DIR,key,type CorridorPlan,type PlanRoom} from './corridor-plans.ts';
+import {octant} from './districts.ts';
+import type {Placed} from './structures/types.ts';
 /** The room of the last run: far enough to be a run, near enough to be won, and with the fewest corners on the way. */
-export const FINALE={near:25,far:45,choices:3,turn:4,door:3,/** What a cell of a room costs on the way home. With the price of a corridor half to four fifths of the ways led through other rooms, with this one none, and they are at most 2 % longer. */room:12} as const;
+export const FINALE={near:25,far:45,choices:3,turn:4,door:3,/** What a cell of a room costs on the way home. With the price of a corridor half to four fifths of the ways led through other rooms, with this one none, and they are at most 2 % longer. */room:12,/** A cell where one crawls, wades or treads a drum. */slow:5} as const;
 /** The cell in front of which a night begins. */
 export const START='0,3';
 /** What the choice needs to know of a room. */
@@ -26,7 +28,7 @@ export function chooseAltar<R extends Place>(plan:CorridorPlan,rooms:readonly R[
  for(let slack=0;;slack+=5){const near=all.filter(v=>v.way.cells>=FINALE.near-slack&&v.way.cells<=FINALE.far+slack);if(near.length<Math.min(FINALE.choices,all.length))continue;
   near.sort((a,b)=>a.way.turns/a.way.cells-b.way.turns/b.way.cells||a.way.cells-b.way.cells);const {room,way}=near[Math.floor(roll*Math.min(FINALE.choices,near.length))];return {room,cells:way.cells,turns:way.turns,path:way.path,choices:near.length,slack};}
 }
-/** For every cell the next one on the way to the altar: short, and with few corners. Costs fall at every step, so the way always ends. Replaces the plain breadth-first tree of app/way-home.ts. `price` is what it costs to enter a cell, a whole number from 1: `FINALE.room` in a room, 5 where one crawls, wades or treads a drum. */
+/** For every cell the next one on the way to the altar: short, and with few corners. Costs fall at every step, so the way always ends. `price` is what it costs to enter a cell, a whole number from 1; `homePrice` knows it for a house. */
 export function homeTree(graph:ReadonlyMap<string,readonly string[]>,altarCell:string,turn:number=FINALE.turn,price?:(cell:string)=>number):Map<string,string|null>{
  const out=new Map<string,string|null>();if(!graph.size)return out;
  // The altar may fill its own cell: the walk then ends at the nearest cell one can stand in.
@@ -39,4 +41,20 @@ export function homeTree(graph:ReadonlyMap<string,readonly string[]>,altarCell:s
   for(const f of links[i]){if(f===home)continue;const d=xs[i]>xs[f]?0:xs[i]<xs[f]?1:zs[i]>zs[f]?2:3,n=c+(toll?toll[i]:1)+(leave>=0&&leave!==d?turn:0),m=f*5+d+1;if(cost[m]<=n)continue;cost[m]=n;(buckets[n]??=[]).push(m);}
   if(leave>=0&&!known[i]){known[i]=1;out.set(names[i],key(xs[i]+DIR[leave][0],zs[i]+DIR[leave][1]));}}
  return out;
+}
+/** What a cell costs on the way home: nobody is led through a stranger's room, or on hands and knees if there is another way. */
+export function homePrice(rooms:readonly Place[],placed:readonly Pick<Placed,'plan'|'box'>[]=[]):(cell:string)=>number{
+ const prices=new Map<string,number>();
+ for(const p of placed)for(const zone of p.plan.zones)if(zone.kind==='low'||zone.kind==='wade')for(const [minX,minZ,maxX,maxZ] of zone.rects){
+  const b=p.box({minX,minZ,maxX,maxZ});for(let x=Math.round(b.minX/4);x<=Math.round(b.maxX/4);x++)for(let z=Math.round(b.minZ/4);z<=Math.round(b.maxZ/4);z++)if(b.minX<x*4+2&&b.maxX>x*4-2&&b.minZ<z*4+2&&b.maxZ>z*4-2)prices.set(key(x,z),FINALE.slow);
+ }
+ for(const r of rooms)for(let x=r.x1;x<=r.x2;x++)for(let z=r.z1;z<=r.z2;z++)prices.set(key(x,z),FINALE.room);
+ return cell=>prices.get(cell)??1;
+}
+const place=(cell:string)=>{const [x,z]=cell.split(',').map(Number);return {x:x*4,z:z*4};};
+/** Which way to walk from a cell, as an octant. A few cells ahead: the very next one would hide a turn just behind the
+ * crossing, the altar itself would point through walls. */
+export function homeLean(tree:ReadonlyMap<string,string|null>,cell:string,steps=5):number|null{
+ let at=cell;for(let i=0;i<steps;i++){const next=tree.get(at);if(!next)break;at=next;}
+ return at===cell?null:octant(place(cell),place(at));
 }

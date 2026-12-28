@@ -88,7 +88,7 @@ function stairs(work:Work){
   for(const [i,j] of [[0,2],[1,2],[5,0],[6,0]] as const){
     const s=shapeAt(p.plan,i,j)!,cx=(i-3)*4,cz=(j-1)*4;
     if(s.k==='ramp'){
-      const n=Math.max(4,Math.round(Math.abs(s.h1-s.h0)/(fine?.2:.36))),up=s.h1>s.h0?1:-1;
+      const n=Math.max(4,Math.round(Math.abs(s.h1-s.h0)/(fine?.2:.25))),up=s.h1>s.h0?1:-1;
       for(let k=0;k<n;k++){
         // Each tread half above and half below the slope the eyes glide on.
         const u0=cx-2+4*k/n,u1=u0+4/n,y=s.h0+(s.h1-s.h0)*(k+.5)/n,below=y-Math.abs(s.h1-s.h0)/n;
@@ -96,7 +96,7 @@ function stairs(work:Work){
         const x=up>0?u0:u1,z=1.84*up;b.quad(look.edge,[x,below,cz-z],[x,below,cz+z],[x,y,cz+z],[x,y,cz-z]);
       }
     }else if(s.k==='winder'){
-      const [ax,az]=DIR[s.from],[bx,bz]=DIR[s.to],hx=cx+2*(ax+bx),hz=cz+2*(az+bz),n=fine?8:4,turn=ax*bz-az*bx,rise=(s.h1-s.h0)/n;
+      const [ax,az]=DIR[s.from],[bx,bz]=DIR[s.to],hx=cx+2*(ax+bx),hz=cz+2*(az+bz),n=fine?8:6,turn=ax*bz-az*bx,rise=(s.h1-s.h0)/n;
       // Radial edge number k, from the entry (against `to`) round to the exit (against `from`), out to the square.
       const rim=(k:number,y:number,r=1):P3=>{const t=Math.PI/2*k/n,c=Math.cos(t),v=Math.sin(t),l=r*3.84/Math.max(c,v);return [hx-(bx*c+ax*v)*l,y,hz-(bz*c+az*v)*l];};
       for(let k=0;k<n;k++){
@@ -105,8 +105,8 @@ function stairs(work:Work){
         const r=[rim(e,lo,.14),rim(e,lo),rim(e,y),rim(e,y,.14)];if(turn<0===rise>0)b.quad(look.edge,r[1],r[0],r[3],r[2]);else b.quad(look.edge,r[0],r[1],r[2],r[3]);
       }
       // The newel is what keeps a foot off the steep inner end.
-      const nx=hx-(ax+bx)*.3,nz=hz-(az+bz)*.3,top=Math.max(s.h0,s.h1)+1.35;b.box(nx,top/2-.15,nz,.56,top+.3,.56,look.post,ALL&~NY);b.box(nx,top+.06,nz,.72,.12,.72,look.edge);
-      b.lathe([[.20,.12],[.13,.22],[.24,.42],[.20,.56],[0,.80]],top,look.rail==='red'?'gold':look.rail,fine?8:5,nx,nz);
+      const nx=hx-(ax+bx)*.3,nz=hz-(az+bz)*.3,top=Math.max(s.h0,s.h1)+1.35;b.box(nx,top/2-.15,nz,.56,top+.3,.56,look.post,ALL&~PY&~NY);b.box(nx,top+.06,nz,.72,.12,.72,look.edge);
+      b.lathe([[.20,.12],[.13,.22],[.24,.42],[.20,.56],[0,.80]],top,look.rail==='red'?'gold':look.rail,fine?8:4,nx,nz);
     }
     b.done();
     for(const to of [0,1,2,3] as const){

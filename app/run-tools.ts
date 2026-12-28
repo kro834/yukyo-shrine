@@ -2,18 +2,31 @@ import {floorHeightAt} from './annex.ts';
 import type {AreaColor} from './area-rules.ts';
 import {BurstRecharge} from './burst-recharge.ts';
 import {enemyDirection} from './enemy-direction.ts';
-import {ItemBag,ThrownBells,Wards,bellHear,throwArc,type ItemKind} from './item-bag.ts';
-import type {Position} from './movement.ts';
+import {ItemBag,THROW,ThrownBells,Wards,bellHear,throwArc,type ItemKind} from './item-bag.ts';
+import type {Obstacle,Position} from './movement.ts';
+import {railNear} from './open-air.ts';
 import type {Ground} from './run-ground.ts';
 import type {RunProgress} from './run-progress.ts';
 import {riding,type Moment,type Place} from './run-state.ts';
-import {combineObstacles} from './spatial.ts';
+import {combineObstacles,nearbyObstacles} from './spatial.ts';
 import {STAIR_LIGHT_VOLUMES} from './stair-light.ts';
 import {TimeStop} from './time-stop.ts';
+import {UPSTAIRS} from './relief.ts';
 import type {ItemResult} from './world-contract.ts';
 import {wardBurnAudible} from './world-cues.ts';
 /** Half the view, within which something counts as seen. */
 const IN_VIEW=.75;
+/** A bell flies no farther than this, and a rail stands on the higher of the two grounds beside it. */
+const FLIGHT=THROW.speed*THROW.maxSeconds,BESIDE=.3;
+/** What stands around a throw, as high as the picture shows it. Collision is flat: a rail there ends 1.1 m above zero, even
+ * where its gallery lies three metres below or above. Whatever reaches from floor to ceiling stays as it is. */
+export function liftedWalls(walls:readonly Obstacle[],at:Position,lift:(x:number,z:number)=>number):Obstacle[]{
+  return nearbyObstacles(walls as Obstacle[],at.x-FLIGHT,at.z-FLIGHT,at.x+FLIGHT,at.z+FLIGHT).map(o=>{
+    if(o.minY===undefined&&o.maxY===undefined)return o;
+    const x=(o.minX+o.maxX)/2,z=(o.minZ+o.maxZ)/2,up=Math.max(lift(x-BESIDE,z),lift(x+BESIDE,z),lift(x,z-BESIDE),lift(x,z+BESIDE));
+    return {...o,...o.minY===undefined?{}:{minY:o.minY+up},...o.maxY===undefined?{}:{maxY:o.maxY+up}};
+  });
+}
 /** What the visitor carries and can do: flash, stopped time, mirror, 鈴 and 御札. */
 export function createTools(place:Place,now:Moment,ground:Ground,run:RunProgress,areaAt:(p:Position,floor?:number)=>AreaColor){
   const {camera,enemies,goal,mirrors,cues,signals,layout}=place;
@@ -23,7 +36,9 @@ export function createTools(place:Place,now:Moment,ground:Ground,run:RunProgress
   /** Hands are free: nothing works in the gallery, where nobody needs it, nor behind the gate. */
   const idle=()=>now.mode==='gallery'||goal.completed;
   const ring=(at:Position,floor:number)=>{
-    if(now.awake)enemies.hear(at,floor,{...bellHear(enemies.difficulty.search,areaAt(at,floor)==='red'),budget:now.hearers,cause:'bell'});
+    // Nobody walks in a garden: whoever hears a bell there comes to the rail from which one sees it lie.
+    const rail=floor<UPSTAIRS?railNear(layout.plan,at.x,at.z):null,heard=rail?{x:rail[0]*4,z:rail[1]*4}:at;
+    if(now.awake)enemies.hear(heard,floor,{...bellHear(enemies.difficulty.search,areaAt(heard,floor)==='red'),budget:now.hearers,cause:'bell'});
     const d=enemyDirection(camera.position,at,camera.rotation.y);cues.push({kind:'item',action:'ring',distance:d.distance,angle:d.angle,item:'bell'});
   };
   const throwBell=():ItemResult=>{
@@ -31,7 +46,7 @@ export function createTools(place:Place,now:Moment,ground:Ground,run:RunProgress
     if(!bag.take('bell'))return 'noBell';
     // Game space is flat; the picture lifts everything onto its ground, so the arc flies in lifted space.
     const {x,y,z}=camera.position;
-    bells.throw(throwArc({x,y:y+lift(x,z),z},camera.rotation.y,camera.rotation.x,now.walls,p=>floorHeightAt(p,now.elevation)+lift(p.x,p.z)),ground.storey);
+    bells.throw(throwArc({x,y:y+lift(x,z),z},camera.rotation.y,camera.rotation.x,liftedWalls(now.walls,camera.position,lift),p=>floorHeightAt(p,now.elevation)+lift(p.x,p.z)),ground.storey);
     cues.push({kind:'item',action:'throw',item:'bell'});return 'thrown';
   };
   const placeWard=():ItemResult=>{

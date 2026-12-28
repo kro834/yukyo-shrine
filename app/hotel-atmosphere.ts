@@ -13,8 +13,8 @@ export class HotelAtmosphere {
  gain(p:{x:number;y:number;z:number}){return hotelVoltage(p,this.time.value,!!this.active.value);}
  /** Use the same voltage curve for the visible diffuser and its pooled light. */
  finish(material:THREE.MeshStandardMaterial){
-  const compile=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material),time=this.time,active=this.active;
-  material.customProgramCacheKey=()=>key()+'-hotel-voltage-v65';
+  const compile=material.onBeforeCompile,key=material.customProgramCacheKey(),time=this.time,active=this.active;
+  material.customProgramCacheKey=()=>key+'-hotel-voltage-v65';
   material.onBeforeCompile=(shader,renderer)=>{
    compile.call(material,shader,renderer);shader.uniforms.hotelTime=time;shader.uniforms.hotelActive=active;
    shader.vertexShader='varying vec3 vHotelPosition;\n'+shader.vertexShader;

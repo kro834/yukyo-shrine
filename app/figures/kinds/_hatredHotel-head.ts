@@ -20,7 +20,7 @@ const SKIN:Stuff={color:'#b9ae9c',rough:.55,mottle:.22},HOLLOW:Stuff={color:'#a3
 
 const wide=measure([-.175,.047],[-.128,.046],[-.118,.0475],[-.100,.0515],[-.085,.0555],[-.070,.0590],[-.050,.0628],[-.030,.0668],[-.010,.0705],[.010,.0728],[.030,.0722],[.050,.0728],[.070,.0704],[.088,.0628],[.102,.0510],[.112,.0375],[.118,.0220],[.121,.0040]),
  front=measure([-.175,.034],[-.130,.040],[-.119,.0680],[-.112,.0775],[-.101,.0800],[-.088,.0752],[-.070,.0795],[-.050,.0795],[-.030,.0788],[-.010,.0790],[.010,.0815],[.022,.0862],[.036,.0866],[.052,.0838],[.070,.0752],[.088,.0608],[.102,.0450],[.112,.0310],[.118,.0170],[.121,.0030]),
- back=measure([-.175,.060],[-.120,.060],[-.075,.070],[-.045,.084],[.000,.0970],[.030,.1005],[.060,.0945],[.085,.0770],[.102,.0560],[.112,.0380],[.118,.0220],[.121,.0040]);
+ back=measure([-.175,.073],[-.120,.069],[-.075,.074],[-.045,.084],[.000,.0970],[.030,.1005],[.060,.0945],[.085,.0770],[.102,.0560],[.112,.0380],[.118,.0220],[.121,.0040]);
 /** The bare skull at a bearing (0 in front, positive to his left) and a height. */
 const skull=(a:number,y:number,out:THREE.Vector3)=>{const c=Math.cos(a);return out.set(Math.sin(a)*wide(y),y,c>0?c*front(y):c*back(y));};
 
@@ -56,7 +56,7 @@ export function headBones(s:Sculpt){for(const [k,d] of [['L',1],['R',-1]] as con
 const place=(p:THREE.Vector3)=>{p.x+=HEAD[0];p.y+=HEAD[1];p.z+=HEAD[2];};
 
 export function head(s:Sculpt){
- const rows=ROWS.filter(r=>s.detail>=1||r[1]),nu=part(s,44),NECK=part(s,6,5),nv=rows.length-1+NECK,flesh=new THREE.Vector3(),jaw=new THREE.Vector3(),throat=new THREE.Vector3(),spot:{x:number;y:number;a:number}={x:0,y:0,a:0};
+ const rows=ROWS.filter(r=>s.detail>=1||r[1]),nu=part(s,44),NECK=4,nv=rows.length-1+NECK,flesh=new THREE.Vector3(),jaw=new THREE.Vector3(),throat=new THREE.Vector3(),spot:{x:number;y:number;a:number}={x:0,y:0,a:0};
  const bearing=(u:number)=>{const t=u*2-1;return Math.PI*(.35*t+.65*t*t*t);};
  /** The jaw line climbs from the chin to the ear; rows below the eyes follow it. */
  const climb=(a:number)=>.052*smooth(.50,1.55,Math.abs(a));
@@ -72,7 +72,7 @@ export function head(s:Sculpt){
    // The jaw's edge is lost before it reaches the ear: from there on
    // the skull itself runs down into the neck. A line drawn on round it would be the rim of a mask.
    const q=j/NECK,nape=smooth(.78,1.36,Math.abs(a));skin(a,0,jaw);const y=mix(-.172,jaw.y-.004*(1-nape),Math.min(1,q*mix(1.35,1,nape))),k=smooth(.52,1.02,q);
-   throat.set(Math.sin(a)*.0475,y,Math.cos(a)*(Math.cos(a)>0?.050:.058)-.010).lerp(jaw,k);throat.y=mix(y,jaw.y+.0015*Math.sin(k*Math.PI),k);
+   throat.set(Math.sin(a)*.0490,y,Math.cos(a)*(Math.cos(a)>0?.049:.064)-.010).lerp(jaw,k);throat.y=mix(y,jaw.y+.0015*Math.sin(k*Math.PI),k);
    skull(a,y,out);const r=round(a,y);out.x+=Math.sin(a)*r;out.z+=Math.cos(a)*r;out.lerp(throat,1-nape);spot.x=out.x;spot.y=out.y-.02;spot.a=a;}
   return out;
  };
@@ -100,9 +100,9 @@ export function head(s:Sculpt){
 function ear(s:Sculpt,d:number){
  const RINGS=[[.02,-.0075],[.30,-.0070],[.46,-.0010],[.58,.0032],[.72,.0012],[.86,.0050],[.97,.0048],[1.02,.0010],[.90,-.0060],[.62,-.0150]] as const,lie=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.15,d*1.17,0)),nv=RINGS.length-1;
  const ring=(u:number,v:number)=>{const a=u*Math.PI*2,j=Math.round(v*nv),c=Math.cos(a),f=Math.sin(a),lobe=smooth(-.35,-1,c),ahead=smooth(-.35,-.95,f)*(1-lobe*.6);return {j,c,f,lobe,ahead,r:RINGS[j][0],h:RINGS[j][1]};};
- s.net({nu:part(s,16,11),nv,exact:true,closed:true,flip:d>0,ends:[true,false],stuff:SKIN,bind:'head',at:(u,v,out)=>{
+ s.net({nu:s.detail<1?9:16,nv,exact:true,closed:true,flip:d>0,ends:[true,false],stuff:SKIN,bind:'head',at:(u,v,out)=>{
   const {j,c,f,lobe,ahead,r,h}=ring(u,v),wide=.0178*(1-.20*lobe)*(1+.08*Math.max(0,c)),flat=j>2&&j<8?mix(h,.0022,lobe*.8):h,y=c*r*(c<0?.0270:.0330)-(j<3?.0015:0);
-  out.set(d*(f*r*wide-(j<3?.0020:0)+.0022*c),y,mix(flat,j<3?h*.5:-.0060,ahead*(j<3?.4:1))).applyQuaternion(lie);out.x+=HEAD[0]+d*(.0765-.0055*lobe);out.y+=HEAD[1]-.013;out.z+=HEAD[2]-.010;},
+  out.set(d*(Math.sign(f)*Math.abs(f)**mix(1,.72,lobe)*r*wide-(j<3?.0020:0)+.0022*c),y,mix(flat,j<3?h*.5:-.0060,ahead*(j<3?.4:1))).applyQuaternion(lie);out.x+=HEAD[0]+d*(.0765-.0055*lobe);out.y+=HEAD[1]-.013;out.z+=HEAD[2]-.010;},
   shade:(_p,u,v)=>{const {j,ahead}=ring(u,v);return j<2?.34:j===2?.7:j===4?mix(.72,1,ahead):1;},blend:[HOLLOW,(_p,u,v)=>{const {lobe,j}=ring(u,v);return Math.max(.7*lobe,j===5||j===6?.35:0);}]});
 }
 /** Oiled hair, combed over from a parting as straight as a ruler: two sheets of combed ridges that leave the parting together
@@ -110,14 +110,20 @@ function ear(s:Sculpt,d:number){
 function hair(s:Sculpt){
  const N=new THREE.Vector3(),root=new THREE.Vector3(),end=new THREE.Vector3(),n=new THREE.Vector3(),A:Vec=[.0735,.121,.0880],crown=new THREE.Vector3(.22,.955,-.20).normalize(),part0=new THREE.Vector3(.40,.595,.70).normalize();
  for(const d of [1,-1]){
-  const long=d<0,strands=long?20:12,nv=part(s,8),/** The first row is as narrow as the parting: there the scalp shows. */row=(t:number)=>t<=1/nv?t*nv*.016:mix(.016,1,(t*nv-1)/(nv-1)),from=(u:number)=>root.copy(part0).lerp(crown,smooth(0,1,Math.min(1,u/.46))).normalize();
-  const to=(u:number)=>{const a=mix(.90,Math.PI,u**.92),y=edge(a)-.002;return end.set(d*Math.sin(a)*Math.sqrt(1-(y/.121)**2),y/.121,Math.cos(a)*Math.sqrt(1-(y/.121)**2)).normalize();};
-  s.net({nu:part(s,27)*(long?2:1),nv,exact:true,flip:long,stuff:HAIR,bind:'head',
-   at:(u,t,out)=>{const v=row(t);from(u);to(u);const w=Math.acos(Math.max(-1,Math.min(1,root.dot(end)))),k=Math.sin(w)||1;N.copy(root).multiplyScalar(Math.sin((1-v)*w)/k).addScaledVector(end,Math.sin(v*w)/k);
-    const y=.121*N.y;skull(Math.atan2(N.x,N.z),y,out);n.set(N.x/A[0],N.y/A[1],N.z/A[2]).normalize();
-    // Ridges the comb left, uneven in width; they fade where the hair is cut and where it leaves the parting.
-    const comb=Math.abs(Math.sin((u*strands+.9*noise(u*9,d*3.1)+.35*noise(u*5,v*3,4))*Math.PI)),body=smooth(0,.10,v)*(1-.86*smooth(.45,1,v))*(long?1:mix(.72,1,smooth(.25,.55,u))),front=smooth(-.01,.15,u);
-    out.addScaledVector(n,.0010+(.0082*body+(long?.0035*mound(u,v,.10,.30,.30,.42):0))*front-.0021*(1-comb**.7)*smooth(.02,.16,v)*(1-smooth(.92,1,v))*(1-smooth(.92,1,u)));place(out);},
-   shade:(_p,u,t)=>{const v=row(t);return t<.5/nv?.8:.66+.46*Math.abs(Math.sin((u*strands+.9*noise(u*9,d*3.1)+.35*noise(u*5,v*3,4))*Math.PI))-.45*(1-smooth(.02,.10,v));},blend:[[HOLLOW,(_p,u,v)=>v<.5/nv&&u<.46?1:0],[ROOTS,(_p,_u,v)=>.7*smooth(.90,1,v)]]});
+  const long=d<0,strands=long?20:12,nv=part(s,long?10:8,6),/** The first row is as narrow as the parting: there the scalp shows. */row=(t:number)=>t<=1/nv?t*nv*.016:mix(.016,1,(t*nv-1)/(nv-1)),from=(u:number)=>root.copy(part0).lerp(crown,smooth(0,1,Math.min(1,u/.46))).normalize();
+  const to=(u:number)=>{const a=mix(.90,Math.PI,Math.max(0,u)**.92),y=edge(a)-.002;return end.set(d*Math.sin(a)*Math.sqrt(1-(y/.121)**2),y/.121,Math.cos(a)*Math.sqrt(1-(y/.121)**2)).normalize();};
+  /** Ridges the comb left, uneven in width. */
+  const comb=(u:number,v:number)=>Math.abs(Math.sin((u*strands+.9*noise(u*9,d*3.1)+.35*noise(u*5,v*3,4))*Math.PI));
+  /** Point of the combed sheet, from the parting (v 0) to the cut end (1); below zero `u` runs on in front of the hairline. */
+  const lie=(u:number,v:number,off:number,out:THREE.Vector3)=>{
+   from(u);to(u);const w=Math.acos(Math.max(-1,Math.min(1,root.dot(end)))),k=Math.sin(w)||1;N.copy(root).multiplyScalar(Math.sin((1-v)*w)/k).addScaledVector(end,Math.sin(v*w)/k);if(u<0){N.z-=u;N.normalize();}
+   const y=.121*N.y;skull(Math.atan2(N.x,N.z),y,out);n.set(N.x/A[0],N.y/A[1],N.z/A[2]).normalize();
+   // They fade where the hair is cut and where it leaves the parting.
+   const body=smooth(0,.10,v)*(1-.86*smooth(.45,1,v))*(long?1:mix(.72,1,smooth(.25,.55,u))),front=smooth(-.01,.15,u);
+   out.addScaledVector(n,off+.0010+(.0082*body+(long?.0035*mound(u,v,.10,.30,.30,.42):0))*front-.0021*(1-comb(u,v)**.7)*smooth(.02,.16,v)*(1-smooth(.92,1,v))*(1-smooth(.92,1,u)));place(out);return out;};
+  s.net({nu:part(s,27)*(long?2:1),nv,exact:true,flip:long,stuff:HAIR,bind:'head',at:(u,t,out)=>{lie(u,row(t),0,out);},
+   shade:(_p,u,t)=>{const v=row(t);return t<.5/nv?.8:.66+.46*comb(u,v)-.45*(1-smooth(.02,.10,v));},blend:[[HOLLOW,(_p,u,v)=>v<.5/nv&&u<.46?1:0],[ROOTS,(_p,_u,v)=>.7*smooth(.90,1,v)]]});
+  // A few single hairs along the forehead, which the oil did not hold: the one line on him that is not drawn with a ruler.
+  if(long)for(const [u,off,to] of [[-.030,.0012,.80],[-.058,.0008,.62],[.012,.0040,.97]] as const)s.strand(([[u*.4,.05,off*.5],[u,.30,off],[u*1.15,.56,off*1.2],[u*.7,to,off*.6]] as const).map(([a,v,lift])=>lie(a,v,lift,new THREE.Vector3()).toArray() as unknown as Vec),.0011,.0002,{steps:7,flat:.5,stuff:HAIR,bind:'head',occlusion:.5,shade:()=>.8});
  }
 }

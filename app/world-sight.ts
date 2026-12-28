@@ -1,5 +1,6 @@
 import type {createSectorLayout} from './sector-layout.ts';
 import type {StageId} from './stage-profile.ts';
+import {createNight,type Night} from './open-air.ts';
 import {Sightlines,type SightDoor} from './sightlines.ts';
 import {HIGH_STAIRS,SECOND_DECK,THIRD_DECK} from './vertical-layout.ts';
 import {STAIRS} from './annex.ts';
@@ -16,6 +17,17 @@ export function createLampSight(stage:StageId,layout:Layout,doors:readonly Store
  return stage==='parallel'||stage==='mountain'?new Sightlines([
   {cells:layout.walked,walls:[...layout.walls.filter(high),...layout.structures.walls],enclosed:false},
   {cells:SECOND_DECK.cells,walls:[],enclosed:false},{cells:THIRD_DECK.cells,walls:[],enclosed:false}],[],()=>true):grid(stage,layout,doors,high);
+}
+/** The upper building over the great stair, in cells. */
+const ANNEX={x1:12,x2:23,z1:0,z2:8};
+/** Where moon and sky reach the ground: gardens, bridges and lanes without a roof, and the cells behind an open rail.
+ * Null where the house has no gardens; there the sky of `sight` alone decides. */
+export function nightOver(layout:Layout,sight:Sightlines):Night|null{
+ const index=(x:number,z:number)=>(z-sight.minZ)*sight.columns+x-sight.minX,{plan}=layout;
+ return plan.edges.length?createNight(plan,layout.relief,{structures:layout.structures.placed,open:(x,z)=>{const c=layout.grid.get(x+','+z);return !!c&&skyAbove(layout.stage,c);},
+  // A door is no wider than a man and stands under a lintel: for the moon it is wall like the rest.
+  wall:(x,z,d)=>d===3?sight.walledSouth(index(x,z-1)):sight.walledEast(index(x-1,z)),
+  deck:(x,z)=>x>=ANNEX.x1&&x<=ANNEX.x2&&z>=ANNEX.z1&&z<=ANNEX.z2||underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2)}):null;
 }
 /** The stage's walls, doors and stair wells as an occlusion grid. Null where the view is open in every direction. */
 export function createSight(stage:StageId,layout:Layout,doors:readonly StoreyDoor[]):Sightlines|null{
@@ -38,7 +50,7 @@ export function createSight(stage:StageId,layout:Layout,doors:readonly StoreyDoo
 const high=(w:Wall)=>w.h>=2.6;
 const skyAbove=(stage:StageId,c:{x:number;z:number;kind:string})=>stage!=='abyss'&&stage!=='orchestra'&&stage!=='ultrareal'&&(c.kind==='yokocho'||c.kind==='field')&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2);
 function grid(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean){
- const parallel=stage==='parallel',covered=stage==='abyss'||stage==='orchestra'||stage==='ultrareal',annex=[];for(let x=12;x<=23;x++)for(let z=0;z<=8;z++)annex.push({x,z});
+ const parallel=stage==='parallel',covered=stage==='abyss'||stage==='orchestra'||stage==='ultrareal',annex=[];for(let x=ANNEX.x1;x<=ANNEX.x2;x++)for(let z=ANNEX.z1;z<=ANNEX.z2;z++)annex.push({x,z});
  const well=(list:readonly {minX:number;maxX:number;minZ:number;maxZ:number}[])=>{const cells=[];for(let x=-50;x<=50;x++)for(let z=-50;z<=50;z++)if(list.some(s=>between(x*4,s.minX,s.maxX)&&between(z*4,s.minZ-2,s.maxZ+2)))cells.push({x,z});return cells;};
  const lower=well(STAIRS),upper=well(HIGH_STAIRS),tall=layout.cells.filter(c=>c.h>5.8&&c.kind!=='field'&&c.kind!=='yokocho');
  // Eyes and lamps reach into the gardens over the rails, and end at their far sides.

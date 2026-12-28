@@ -36,17 +36,19 @@ export function logSway(t:number){
 export const HIT=SWING*.64;
 function rule(p:Placed,ctx:RuleContext):Rule{
   const foot=p.point(0,4),loft=p.point(0,0);
-  let struck=false,tied=false,tolls=0,phase:number|null=null,since=Infinity,shut=-1;
+  let struck=false,tied=false,tolls=0,phase:number|null=null,since=Infinity,shut=-1,left=0;
+  /** `left`: where a log still swinging was when the next bell called it back; let go of within a quarter of a second. */
+  const sway=()=>left?Math.max(-GAP,logSway(since)+left*Math.max(0,1-(since-SWING/2)/.25)):logSway(since);
   const near=(at:Position,floor:number)=>{if(floor>.5)return false;const l=p.local(at.x,at.z);return l.z<ROPE_SIDE&&l.x>2&&Math.hypot(l.x-STRIKER.x,l.z-STRIKER.z)<REACH;};
   const poses:Record<string,(out:Float32Array,pivot:number)=>void>={
     // Bronze hardly moves: a hand's breadth at the rim, a moment after the blow.
     bell:(out,pivot)=>{if(tolls>=2){hide(out);return;}const t=since-HIT;if(t>0&&t<REST)tip(out,.035*Math.sin(t*3.1)*Math.exp(-t/2.2),pivot);},
-    log:out=>{out[12]=logSway(since);},
+    log:out=>{out[12]=sway();},
     // Two ropes that lean but never turn: sheared about the beam they are tied to, so that the log stays level.
-    sling:out=>{const lean=-logSway(since)/(PIVOT-LOG_Y);out[4]=lean;out[12]=-lean*PIVOT;},
-    pull:out=>{if(struck)hide(out);else out[12]=logSway(since);},
+    sling:out=>{const lean=-sway()/(PIVOT-LOG_Y);out[4]=lean;out[12]=-lean*PIVOT;},
+    pull:out=>{if(struck)hide(out);else out[12]=sway();},
     coil:out=>{if(!struck)hide(out);},
-    cord:out=>{if(!tied)hide(out);else out[12]=logSway(since);},
+    cord:out=>{if(!tied)hide(out);else out[12]=sway();},
     // The weight on the scale of the fair: up with the blow, down by itself.
     puck:out=>{const t=since-HIT;if(t>0&&t<1.6)out[13]=5*Math.sin(Math.min(1,t/.8)*Math.PI/2)*(t<.8?1:1-((t-.8)/.8)**2);},
     dust:out=>{if(tolls>=1)hide(out);},
@@ -62,18 +64,20 @@ function rule(p:Placed,ctx:RuleContext):Rule{
       if(struck||!near(at,floor))return false;
       // Refused or not, the hand was on the log: nobody slides down a rope because the bell kept silent.
       if(!ctx.strike(foot)){ctx.say('鐘は、まだ鳴り終わらない',true);ctx.cue('creak',loft);return true;}
-      struck=true;since=shut=0;ctx.cue('rope',loft);ctx.power(CROWN_LAMP,0,1.5);return true;
+      struck=true;since=shut=left=0;ctx.cue('rope',loft);ctx.power(CROWN_LAMP,0,1.5);return true;
     },
     step(dt){
+      if(!(dt>0))dt=0;
       const before=since;since+=dt;if(struck)shut+=dt;if(before<HIT&&since>=HIT)ctx.cue('log',loft);
       // Every bell of the night is this one; the phase is what the night shows of its bells. The note is already in the
-      // air, so the log comes in on its way to the bronze, through the place where it was at rest.
-      const now=ctx.phase();if(phase!==null&&now>phase)since=SWING/2;phase=now;return null;
+      // air, so the log comes in on its way to the bronze, through the place where it was at rest. One that a hand has
+      // just let go is on that way already.
+      const now=ctx.phase();if(phase!==null&&now>phase&&!(since<HIT)){left=logSway(since);since=SWING/2;}phase=now;return null;
     },
     toll(count){tolls=Math.max(tolls,count);},
     pose(group,out){let n=named.get(group);if(!n){const [name,pivot]=group.split(':');named.set(group,n=[name,+pivot]);}poses[n[0]]?.(out,n[1]);},
     finale(){tied=true;},
-    reset(){if(struck)ctx.power(CROWN_LAMP,CROWN_POWER,0);struck=tied=false;tolls=0;phase=null;since=Infinity;shut=-1;},
+    reset(){if(struck)ctx.power(CROWN_LAMP,CROWN_POWER,0);struck=tied=false;tolls=0;phase=null;since=Infinity;shut=-1;left=0;},
   };
 }
 /** No size at all is the one way for a mover not to be there. */
@@ -124,7 +128,7 @@ function saddle(b:Bench,key:MaterialKey,p:readonly [number,number],q:readonly [n
 function enclosure(b:Bench,s:Style,fine:boolean,[i,j,to]:Mouth,open:boolean){
   const cx=(i-1)*4+(to===0?1.94:to===2?-1.94:0),cz=(j-1)*4+(to===1?1.94:0),alongX=to===1,on=(t:number):readonly [number,number]=>alongX?[cx+t,cz]:[cx,cz+t];
   if(open){
-    for(const t of [-1.74,1.74]){const [x,z]=on(t);b.box(x,1.5,z,.26,3,.26,s.post,ALL&~NY);b.box(x,.12,z,.42,.24,.42,'stone',ALL&~NY);}
+    for(const t of [-1.82,1.82]){const [x,z]=on(t);b.box(x,1.5,z,.26,3,.26,s.post,ALL&~NY);b.box(x,.12,z,.42,.24,.42,'stone',ALL&~NY);}
     const lo=on(-2.05),hi=on(2.05);b.beam([lo[0],2.62,lo[1]],[hi[0],2.62,hi[1]],.13,.2,s.post);b.beam([lo[0],3.02,lo[1]],[hi[0],3.02,hi[1]],.3,.2,s.post);saddle(b,s.cap,lo,hi,3.14,.62,.42);return;
   }
   const lo=on(-2),hi=on(2);b.beam([lo[0],.2,lo[1]],[hi[0],.2,hi[1]],.34,.4,'stone',false);
@@ -172,9 +176,10 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   for(const x of [3.35,4.65])b.box(x,DECK+.6,1.9,.14,1.2,.14,s.rail,CAP);
   // The way down: a rope with knots, tied to the beam above and swinging free over the forecourt.
   b.beam([4,HANGING[skin.stage].rope,2.34],[4,.55,2.34],.045,.045,'rope',false);for(let y=1.2;y<6.6;y+=fine?.9:1.8)b.box(4,y,2.34,.1,.11,.1,'rope',ALL&~PY&~NY);
-  // Where the climb begins: two posts, a beam, the lamp of the foot.
-  for(const x of [-5.72,-2.62])b.box(x,1.55,2.12,.16,3.1,.16,s.post,ALL&~NY);b.box(-4.17,3.14,2.12,3.9,.16,.2,s.post);b.box(-4.17,2.86,2.12,3.2,.09,.1,s.post,ALL&~PX&~NX);
-  b.box(-4.17,2.45,2.12,.32,.44,.32,skin.stage==='parallel'?'coolLight':'light',ALL&~PY&~NY);for(const y of [2.21,2.69])b.box(-4.17,y,2.12,.4,.05,.4,'dark');b.fixture(-4,2.6,3.2,stageLook(skin.stage).lamp,4);
+  // Where the climb begins: two posts, a beam, the lamp of the foot. The posts stand where no shoulder comes: a body keeps
+  // .60 m from the middle of the walls.
+  for(const x of [-5.72,-2.32])b.box(x,1.55,2.12,.16,3.1,.16,s.post,ALL&~NY);b.box(-4.02,3.14,2.12,3.9,.16,.2,s.post);b.box(-4.02,2.86,2.12,3.32,.09,.1,s.post,ALL&~PX&~NX);
+  b.box(-4.02,2.45,2.12,.32,.44,.32,skin.stage==='parallel'?'coolLight':'light',ALL&~PY&~NY);for(const y of [2.21,2.69])b.box(-4.02,y,2.12,.4,.05,.4,'dark');b.fixture(-4,2.6,3.2,stageLook(skin.stage).lamp,4);
   b.done();yield;
   yield* raiseCrown(b,skin.stage,fine,skin.random);b.done();
 }

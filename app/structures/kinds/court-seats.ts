@@ -20,7 +20,7 @@ function hall(rows:number):Plan{
     lifts:Object.fromEntries(wide.flatMap(i=>wide.slice(0,rows).map(j=>[i+','+j,cell(j)]))),
     boxes:[0,1,2].flatMap(k=>[-1,1].map(s=>box(s*4.1,bankAt(rows,k),6.2,2.5,1.05)))});
 }
-type Seat={x:number;y:number;z:number;/** toward the stage, a little inward */yaw:number;/** 0 is the row nearest the stage */row:number;/** as painted on the plate, 1–20 from the left of whoever sits there */no:number};
+type Seat={x:number;y:number;z:number;/** toward the stage, a little inward */yaw:number;/** 0 is the row nearest the stage */row:number;/** as painted on the plate, 1–20 from the left as seen from the stage */no:number};
 export function seatsOf(p:{plan:Plan}):Seat[]{
   const rows=depth(p),lift=planLift(p.plan),out:Seat[]=[];
   for(let r=0;r<ROWS;r++)for(let i=0;i<SIDE*2;i++){
@@ -72,11 +72,10 @@ function loges(b:ReturnType<typeof bench>,north:number,fine:boolean){
 }
 function* build(kit:Kit,p:Placed,skin:Skin){
   const b=bench(kit,p.centre.x,p.centre.z,p.turn),rows=depth(p),lift=planLift(p.plan),south=rows*2,{fine}=skin;
-  // ---- floor: boards that go down and up again, a runner in the middle and one behind the last row ----
+  // ---- floor: boards that go down and up again; the runner in the aisle is cloth and comes with the seats ----
   for(let j=0;j<rows;j++){
     const z0=-south+j*4,z1=z0+4,h0=lift(0,z0+.001)??0,h1=lift(0,z1-.001)??0;
     for(let i=0;i<5;i++){const x=-10+4*i;b.quad('planks',[x,h1,z1],[x+4,h1,z1],[x+4,h0,z0],[x,h0,z0]);}
-    b.quad('red',[-.82,h1+.012,z1],[.82,h1+.012,z1],[.82,h0+.012,z0],[-.82,h0+.012,z0]);
     if(h0<0||h1<0)for(const x of [-10,10])b.quad('dark',...(x<0?[[x,h1,z1],[x,h0,z0],[x,0,z0],[x,0,z1]]:[[x,h0,z0],[x,h1,z1],[x,0,z1],[x,0,z0]]) as [P3,P3,P3,P3]);
   }
   // ---- footlights: shells of tin along the edge of the stage. They shine at the visitor, not at the seats ----
@@ -102,8 +101,10 @@ export function cushions(p:{plan:Plan},fine:boolean):THREE.BufferGeometry[]{
   const face=(q:readonly [P3,P3,P3,P3],when:(hour:number)=>boolean)=>{
     const o=at.length/3,u=[0,1,2].map(i=>q[1][i]-q[0][i]),v=[0,1,2].map(i=>q[3][i]-q[0][i]),k=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],m=Math.hypot(...k);
     for(const e of q){at.push(...e);normal.push(k[0]/m,k[1]/m,k[2]/m);}uv.push(0,0,1,0,1,1,0,1);hours.forEach((index,h)=>{if(when(h))index.push(o,o+1,o+2,o,o+2,o+3);});};
+  const rows=depth(p),lift=planLift(p.plan),always=()=>true;
+  for(let z=-rows*2;z<rows*2;z+=4){const h0=(lift(0,z+.001)??0)+.012,h1=(lift(0,z+3.999)??0)+.012;face([[-.82,h1,z+4],[.82,h1,z+4],[.82,h0,z],[-.82,h0,z]],always);}
   for(const s of seatsOf(p)){
-    const f=inSeat(s),always=()=>true,line=crown(w),foot=HINGE-.04,m=.70;
+    const f=inSeat(s),line=crown(w),foot=HINGE-.04,m=.70;
     if(fine)for(let k=0;k<3;k++){const [x0,h0,d0]=line[k],[x1,h1,d1]=line[k+1];face([f(x0,foot,.02+d0),f(x1,foot,.02+d1),f(x1,m,-.015+d1),f(x0,m,-.015+d0)],always);face([f(x0,m,-.015+d0),f(x1,m,-.015+d1),f(x1,h1,-.09+d1*.4),f(x0,h0,-.09+d0*.4)],always);}
     else face([f(-w,.4,.02),f(w,.4,.02),f(w,.93,-.09),f(-w,.93,-.09)],always);
     for(const down of [true,false]){
@@ -122,11 +123,11 @@ export function cushions(p:{plan:Plan},fine:boolean):THREE.BufferGeometry[]{
  * one draw of their own, and between two bells nothing about them is touched. */
 function* folding({scene,placed,fine,finish}:CourtSite):Generator<void,CourtView>{
   const hours=cushions(placed,fine);yield;
-  const cloth=new THREE.MeshStandardMaterial({name:'court-cushions',color:'#7d1c26',roughness:.88});finish?.(cloth);
-  const mesh=new THREE.Mesh(hours[0],cloth);mesh.name='court-cushions';mesh.receiveShadow=true;mesh.position.set(placed.centre.x,0,placed.centre.z);mesh.updateMatrixWorld(true);mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false;scene.add(mesh);
+  const cloth=new THREE.MeshStandardMaterial({name:'court-cushions',color:'#651420',roughness:.88});finish?.(cloth);
+  const mesh=new THREE.Mesh(hours[0],cloth);mesh.name='court-cushions';mesh.receiveShadow=true;mesh.position.set(placed.centre.x,0,placed.centre.z);mesh.updateMatrixWorld(true);mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false;scene.add(mesh);let rehearsing=false;
   return {hidden:[],
-    update({sees}){let seen=false;for(let i=0;!seen&&i<placed.cells.length;i++)seen=sees(placed.cells[i].x*4,placed.cells[i].z*4,0);mesh.visible=seen;if(seen)mesh.geometry=hours[courtHour(placed)];},
-    rehearse(draw){const was=mesh.visible;mesh.visible=true;try{draw();}finally{mesh.visible=was;}},
+    update({sees}){let seen=rehearsing;for(let i=0;!seen&&i<placed.cells.length;i++)seen=sees(placed.cells[i].x*4,placed.cells[i].z*4,0);mesh.visible=seen;if(seen)mesh.geometry=hours[courtHour(placed)];},
+    rehearse(draw){const was=mesh.visible;rehearsing=mesh.visible=true;try{draw();}finally{rehearsing=false;mesh.visible=was;}},
     dispose(){mesh.removeFromParent();for(const g of hours)g.dispose();cloth.dispose();}};
 }
 const seats:Court={

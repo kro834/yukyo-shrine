@@ -46,19 +46,28 @@ export const BOAT={flat:.68,reach:1.36,corner:1.82,drop:.5,rib:.07,plate:.24} as
 export const boatCeiling=(kit:Kit,c:Cell)=>c.section==='low'&&!kit.hotel&&!kit.parallel&&!kit.mountain&&covered(kit,c)&&(kit.gothic?c.kind!=='cave':c.kind==='passage'||c.kind==='hall'||c.kind==='stone'||kit.stage==='abyss'&&c.kind==='yokocho');
 /** The rim that a crossing's ceiling keeps round its coffer. */
 export const coffered=(kit:Kit,c:Cell)=>c.section==='crossing'&&!kit.hotel&&!kit.parallel&&!kit.mountain&&c.kind!=='cave'&&covered(kit,c)&&!(kit.circus&&circusCentral(c.x*4,c.z*4));
+/** Stages whose caves are rock and not a set. */
+const rocky=(kit:Kit)=>!kit.hotel&&!kit.parallel&&!kit.circus&&!kit.gothic&&!kit.mountain;
+/** A cave that looks into a garden: the timber roof of the galleries runs on over it, and its gables would stand in the vault
+ * of the rock. Boards close it below them, low enough to belong to the lamps of this storey. */
+export const veranda=(kit:Kit,c:Cell)=>c.kind==='cave'&&rocky(kit)&&planned(c)&&c.section!=='low'&&!c.sky&&(c.section==='bridge'||DIR.some((_,d)=>siteOf(kit).bays.has(c.x+','+c.z+','+d)));
+const vaulted=(kit:Kit,c:Cell)=>c.kind==='cave'&&rocky(kit)&&!veranda(kit,c);
 /** Height at which the ceiling of a cell meets its edges. */
 export function seam(kit:Kit,c:Cell):number{
   if(c.h<8){if(kit.hotel)return hotelRoomHeight(c.kind);if(kit.parallel)return parallelHeight(c.kind);if(kit.mountain)return 3.79;}
+  if(veranda(kit,c))return Math.min(4.55,c.h);
   const h=kit.circus&&planned(c)?circusCeiling(c):c.h;return coffered(kit,c)?Math.max(3.45,h-.8):h;
 }
+/** What the vault of a cave has to come down to at a neighbour: a plate behind which everything else ends. */
+const portalTo=(kit:Kit,n:Cell):Cell=>planned(n)&&covered(kit,n)?{...n,kind:'hall',h:seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0)}:n;
 /** The wall between two ceilings of different height. It belongs to the higher cell and stands wholly inside it, so that no
  * face shares a plane with the lower ceiling. */
 function buildSteps(kit:Kit,c:Cell,w:Way){
-  const {layout,box}=kit,over=covered(kit,c);if(c.kind==='cave'&&!kit.hotel&&!kit.parallel&&!kit.circus&&!kit.gothic||kit.mountain||c.section==='room'||kit.circus&&circusCentral(c.x*4,c.z*4))return;
+  const {layout,box}=kit,over=covered(kit,c);if(vaulted(kit,c)||kit.mountain||c.section==='room'||kit.circus&&circusCentral(c.x*4,c.z*4))return;
   const own=over?seam(kit,c):c.kind==='yokocho'?5.7:c.kind==='field'?8.2:0,x=c.x*4,z=c.z*4;
   const key:MaterialKey=kit.hotel||kit.parallel?'parallelPaint':kit.circus?'circusRed':kit.gothic||c.kind==='factory'||c.kind==='cistern'?'concrete':c.kind==='bath'?'tile':c.kind==='field'||kit.stage==='abyss'&&c.kind==='yokocho'?'rock':c.kind==='yokocho'?'wood':'dark';
   DIR.forEach(([dx,dz],d)=>{
-    const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||!w.open[d]||n.section==='stair'||n.section==='land'||!over&&(n.section==='room'||!covered(kit,n))||n.kind==='cave'&&!kit.hotel&&!kit.parallel&&!kit.circus&&!kit.gothic)return;
+    const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||!w.open[d]||n.section==='stair'||n.section==='land'||!over&&(n.section==='room'||!covered(kit,n))||vaulted(kit,n))return;
     const from=covered(kit,n)?seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0):n.h,rise=own-from;if(rise<.03)return;
     box(x+dx*1.87,from+rise/2,z+dz*1.87,dx?.26:4,rise,dx?4:.26,key,ALL&~PY&~(dx?PZ|NZ:PX|NX)&~(covered(kit,n)?OUT[d]:0));
     // A beam carries it: a high room begins with a threshold over one's head.
@@ -102,8 +111,8 @@ export function lid(kit:Kit,c:Cell,key:MaterialKey,h:number,thick=.24){
 }
 const DOWN=NY|PX|NX;
 /** Timber under the boards: beams across the walk and laths along it, a frame where ways meet, rafters towards an open side. */
-function buildBeams(kit:Kit,b:Bench,c:Cell,w:Way,key:MaterialKey,lath:MaterialKey){
-  const h=c.h,fine=!kit.mobile;
+function buildBeams(kit:Kit,b:Bench,c:Cell,w:Way,key:MaterialKey,lath:MaterialKey,h=c.h){
+  const fine=!kit.mobile;
   if(c.section==='climb'||w.run>=0&&w.out<0&&steep(kit,c)){for(const v of fine?[-4/3,0,4/3]:[-1,1])b.box(0,h-.08,v,3.7,.16,.12,key,NY|PZ|NZ);return;}
   if(w.out>=0||c.section==='bridge'&&w.run>=0){
     // Rafters stop at the lintel of the open side; nothing hangs over the rail.
@@ -158,9 +167,15 @@ function buildPlanned(kit:Kit,c:Cell){
       else if(w.run>=0&&((c.x+c.z)%3+3)%3===1&&!underUpperDeck(x-2,x+2,z-2,z+2)&&s!=='torii'){const [ax,,az]=b.at([0,0,2-4*(w.turn&1)]);gothicArch(ax,az,!(w.turn&1),4,h,add);}}
     if(lamp&&!w.lined)hangLantern(kit,b,c,w,h,{middle:h>=3.8});
   }else if(kind==='cave'){
-    add(site.cave.roof(c),'rock');
-    DIR.forEach(([dx,dz],d)=>{const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&w.open[d]&&(n.kind!=='cave'||n.section==='structure')){const portal=site.cave.portal(c,covered(kit,n)?{...n,h:seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0)}:n,dx,dz);if(portal)add(portal,'rock');}});
-    if(lamp){const [lx,,lz]=b.at([w.out>=0?-ASIDE:hand(c)*ASIDE,0,0]);hangLantern(kit,b,c,w,Math.min(site.cave.heightAt(lx,lz)+.02,h+.9),{y:2.6,power:5,middle:false});}
+    const boards=veranda(kit,c),[lx,,lz]=b.at([w.out>=0?-ASIDE:hand(c)*ASIDE,0,0]),top=boards?seam(kit,c):Math.min(site.cave.heightAt(lx,lz)+.02,h+.9);
+    if(boards){
+      // The rock of the walls draws back under its crown: the boards reach into it.
+      const [e,o,n,f]=w.open.map((go,d)=>go||bayOf(kit,c,d)?2:2.3);kit.box(x+(e-o)/2,top+.03,z+(n-f)/2,e+o,.06,n+f,'dark',NY);if(s!=='hall')buildBeams(kit,b,c,w,'wood','wood',top);
+    }else{
+      add(site.cave.roof(c),'rock');
+      DIR.forEach(([dx,dz],d)=>{const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&w.open[d]&&!vaulted(kit,n)){const portal=site.cave.portal(c,portalTo(kit,n),dx,dz);if(portal)add(portal,'rock');}});
+    }
+    if(lamp)hangLantern(kit,b,c,w,top,{y:2.6,power:5,middle:false});
   }else if(!w.lined){
     const works=kind==='factory'||kind==='bath'||kind==='cistern',rock=kind==='yokocho'||kind==='field';
     if(!own)lid(kit,c,works?'concrete':rock?'rock':'dark',h);
@@ -222,7 +237,7 @@ export function buildCell(kit:Kit,c:Cell){
   }
   if(kind==='cave'){
     box(x,-.17,z,4,.34,4,'rock');add(cave.roof(c),'rock');
-    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&(n.kind!=='cave'||n.section==='structure')){const portal=cave.portal(c,planned(n)?{...n,h:seam(kit,n)}:n,dx,dz);if(portal)add(portal,'rock');}}
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&(!vaulted(kit,n)||n.section==='structure')){const portal=cave.portal(c,portalTo(kit,n),dx,dz);if(portal)add(portal,'rock');}}
     if((c.x-c.z)%8===0){
       lantern(x,2.6,z);
       const bottom=2.94,top=cave.heightAt(x,z)+.02;

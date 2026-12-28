@@ -21,6 +21,8 @@ export class Sightlines{
  // Interval arriving through a west/east edge (0–3) and through a north/south edge (4–7): left x, left z, right x, right z.
  private readonly beam:Float32Array;private readonly has:Uint8Array;private readonly queued:Uint8Array;private readonly queue:Int32Array;private touched:Int32Array;private touchedCount=0;
  private more:{each(visit:(x:number,z:number)=>void):void}|null=null;
+ /** The look before the last, for `changed`; made when it is first kept. */
+ private kept:{seen:Uint8Array;has:Uint8Array;beam:Float32Array;touched:Int32Array;count:number}|null=null;
  private x=NaN;private z=NaN;private layer=-1;private range=0;
  /** Which doors were ajar at the last look. */
  private readonly ajar:Uint8Array;private readonly terraces:readonly number[];
@@ -118,18 +120,43 @@ export class Sightlines{
  each(visit:(at:number,layer:number,cx:number,cz:number)=>void){for(let t=0;t<this.touchedCount;t++){const at=this.touched[t],layer=Math.floor(at/this.area),cell=at-layer*this.area,i=cell%this.columns;visit(at,layer,i+this.minX,(cell-i)/this.columns+this.minZ);}}
  /** How much of a point inside a visible cell the viewer reaches, 0–1, with `soft` metres of penumbra. `dx`,`dz` lead from
   * the viewer to the point in metres. */
- exposure(at:number,dx:number,dz:number,soft:number){
-  if(!this.has[at])return 1;let sum=0;
-  for(const side of [0,4]){
-   if(!(this.has[at]&(side?2:1)))continue;const o=at*8+side,lx=this.beam[o],lz=this.beam[o+1],rx=this.beam[o+2],rz=this.beam[o+3];
+ exposure(at:number,dx:number,dz:number,soft:number){return this.through(this.has,this.beam,at,dx,dz,soft);}
+ private through(has:Uint8Array,beam:Float32Array,at:number,dx:number,dz:number,soft:number){
+  if(!has[at])return 1;let sum=0;
+  for(let side=0;side<8;side+=4){
+   if(!(has[at]&(side?2:1)))continue;const o=at*8+side,lx=beam[o],lz=beam[o+1],rx=beam[o+2],rz=beam[o+3];
    // Distance from the point to each edge of the beam, positive inside.
    const a=(lx*dz-lz*dx)/Math.hypot(lx,lz),b=(dx*rz-dz*rx)/Math.hypot(rx,rz);
    sum+=Math.max(0,Math.min(1,.5+a/(2*soft)))*Math.max(0,Math.min(1,.5+b/(2*soft)));
   }
   return Math.min(1,sum);
  }
+ /** Remembers this look, to compare the next one with it: what a door does to the light of a lamp. */
+ keep(){
+  const {beam,touched,has}=this,k=this.kept??={seen:new Uint8Array(has.length),has:new Uint8Array(has.length),beam:new Float32Array(beam.length),touched:new Int32Array(has.length),count:0};
+  for(let t=0;t<k.count;t++)k.seen[k.touched[t]]=0;k.count=this.touchedCount;
+  for(let t=0;t<k.count;t++){const at=k.touched[t]=touched[t],o=at*8;k.seen[at]=1;k.has[at]=has[at];for(let n=0;n<8;n++)k.beam[o+n]=beam[o+n];}
+ }
+ /** Calls back for every cell that is seen now and was not when the look was kept, or the other way round, or by another beam. */
+ changed(visit:(at:number,layer:number,cx:number,cz:number)=>void){
+  const k=this.kept;if(!k)return;const {seen,has,beam,touched,columns,area}=this;
+  const tell=(at:number)=>{const layer=Math.floor(at/area),cell=at-layer*area,i=cell%columns;visit(at,layer,i+this.minX,(cell-i)/columns+this.minZ);};
+  for(let t=0;t<this.touchedCount;t++){
+   const at=touched[t];let same=k.seen[at]===1&&k.has[at]===has[at];for(let n=0;same&&n<8;n++)if(has[at]&(n<4?1:2)&&Math.abs(k.beam[at*8+n]-beam[at*8+n])>1e-5)same=false;if(!same)tell(at);
+  }
+  for(let t=0;t<k.count;t++)if(!seen[k.touched[t]])tell(k.touched[t]);
+ }
+ /** `exposure` as it was when the look was kept. */
+ exposedBefore(at:number,dx:number,dz:number,soft:number){const k=this.kept;return k?.seen[at]?this.through(k.has,k.beam,at,dx,dz,soft):0;}
+ /** Whether the view arrives at a wall or a door of the ground storey, from either side. */
+ reaches(w:SightWall){
+  const i=w.alongX?this.index(Math.round(w.x/SIZE),Math.floor(w.z/SIZE)):this.index(Math.floor(w.x/SIZE),Math.round(w.z/SIZE)),next=i+(w.alongX?this.columns:1);return i>=0&&(this.seen[i]===1||next<this.area&&this.seen[next]===1);
+ }
  /** Whether a cell lies under open sky. */
  isOpenAir(at:number){return this.sky[at]===1;}
  blockedEast(at:number){return this.blocked(this.east[at]);}
  blockedSouth(at:number){return this.blocked(this.south[at]);}
+ /** A wall stands there, or a door, open or shut. */
+ walledEast(at:number){return this.east[at]>0;}
+ walledSouth(at:number){return this.south[at]>0;}
 }

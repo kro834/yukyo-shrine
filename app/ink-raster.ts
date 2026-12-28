@@ -32,14 +32,16 @@ function inksOf(ctx:CanvasRenderingContext2D,skin:MapSkin):Inks{
 /** Where a corner of the grid really lies: a hand drew these lines. Under half a pixel of twelve, the same every time. */
 const shake=(x:number,z:number,axis:number)=>{let h=Math.imul(x*3+axis,0x9e3779b1)^Math.imul(z+7,0x85ebca77);h=Math.imul(h^h>>>15,0x2c1b3c6d);return (((h^h>>>13)>>>0)/4294967296-.5)*.9;};
 const near=(i:number,seen:Uint8Array,list:number[])=>{const x=i%SPAN,z=i/SPAN|0;for(let a=Math.max(0,x-1);a<=Math.min(SPAN-1,x+1);a++)for(let b=Math.max(0,z-1);b<=Math.min(SPAN-1,z+1);b++){const j=b*SPAN+a;if(!seen[j]){seen[j]=1;list.push(j);}}};
+/** Cells side by side go into the path as one rectangle: thousands of little ones cost more than what is painted in them. `list` runs row by row. */
+const rects=(ctx:CanvasRenderingContext2D,list:readonly number[],is:(i:number)=>boolean)=>{let any=false;for(let n=0;n<list.length;){const i=list[n++];if(!is(i))continue;let k=1;while(list[n]===i+k&&list[n]%SPAN&&is(list[n])){k++;n++;}ctx.rect((i%SPAN)*CELL_PX,(i/SPAN|0)*CELL_PX,k*CELL_PX,CELL_PX);any=true;}return any;};
 /** Paints the given cells anew, with a ring of neighbours because lines are shared. The result does not depend on the order in which cells were inked. Every cell: the whole sheet. */
 export function paintCells(ctx:CanvasRenderingContext2D,ink:Ink,cells:Iterable<number>,skin:Readonly<MapSkin>=MAP_SKIN):void{
  const {level,plan:{cell,edge,room}}=ink,S=CELL_PX,mine=new Uint8Array(cell.length),area:number[]=[];
- for(const i of cells)if(i>=0&&i<cell.length)near(i,mine,area);if(!area.length)return;
+ for(const i of cells)if(i>=0&&i<cell.length)near(i,mine,area);if(!area.length)return;area.sort((a,b)=>a-b);
  const around=mine.slice(),lines=[...area];for(const i of area)near(i,around,lines);
- const inks=inksOf(ctx,skin),px=(i:number)=>(i%SPAN)*S,pz=(i:number)=>(i/SPAN|0)*S;
- ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();for(const i of area)ctx.rect(px(i),pz(i),S,S);ctx.clip();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
- const wash=(is:(i:number)=>boolean,style:string|CanvasPattern,alpha:number)=>{ctx.beginPath();let any=false;for(const i of area)if(level[i]&&is(i)){ctx.rect(px(i),pz(i),S,S);any=true;}if(!any)return;ctx.globalAlpha=alpha;ctx.fillStyle=style;ctx.fill();};
+ const inks=inksOf(ctx,skin);
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();rects(ctx,area,()=>true);ctx.clip();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+ const wash=(is:(i:number)=>boolean,style:string|CanvasPattern,alpha:number)=>{ctx.beginPath();if(!rects(ctx,area,i=>level[i]>0&&is(i)))return;ctx.globalAlpha=alpha;ctx.fillStyle=style;ctx.fill();};
  for(const red of [false,true]){
   const w=red?WASH.red:WASH.gold,style=red?skin.red:inks.gold,own=(i:number)=>(cell[i]===2)===red;
   wash(i=>own(i)&&level[i]===2&&room[i]>0,style,w.room);wash(i=>own(i)&&level[i]===2&&!room[i],style,w.walk);wash(i=>own(i)&&level[i]===1,style,w.thin);
@@ -135,7 +137,8 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
  }
  // Names keep their place and lie on top. A thing under a name moves aside, an opening under either is left out; nothing is cut in half by the frame.
  const draw:(()=>void)[]=[],names:(()=>void)[]=[],whole=-pin*.75,fixed:Placed[]=marks.flatMap(m=>{if(m.kind!=='lantern'&&m.kind!=='clue')return [];const [x,y]=at(m.x/4,m.z/4);return [{x,y,r:pin*1.25}];});
- const aside=(x:number,y:number):[number,number]=>{for(const {x:a,y:b,r:far} of fixed){const dx=x-a,dy=y-b,d=Math.hypot(dx,dy);if(d<far)return d<1?[a+far*.7,b-far*.7]:[a+dx/d*far,b+dy/d*far];}return [x,y];};
+ // Away from one mark may be onto the next, so it looks again; between two that stand close it stays where it is after three tries.
+ const aside=(x:number,y:number):[number,number]=>{for(let tries=0,moved=true;moved&&tries<3;tries++){moved=false;for(const {x:a,y:b,r:far} of fixed){const dx=x-a,dy=y-b,d=Math.hypot(dx,dy);if(d>=far-.01)continue;moved=true;[x,y]=d<1?[a+far*.7072,b-far*.7072]:[a+dx/d*far,b+dy/d*far];}}return [x,y];};
  // Plates are the largest marks: they find their place before the things, which then step aside from them too.
  for(const m of marks)if(m.kind==='plate'){
   const box=Math.max(view.cell*1.2,pin*1.1,18),[px,py]=at(m.x/4,m.z/4);if(!inside(px,py,whole))continue;
@@ -145,9 +148,14 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
   if(m.kind==='toll'||m.kind==='plate')continue;let [x,y]=at(m.x/4,m.z/4);if(!inside(x,y,whole))continue;
   if(m.kind==='lantern'){named.set(m.kana,[x,y]);taken.push({x,y,r:pin*.72});names.push(()=>lantern(ctx,x,y,m,pin,view.turn,skin,bead[m.colour]));}
   else if(m.kind==='clue'){const known=named.get(m.kana);if(!known){taken.push({x,y,r:pin*.72});names.push(()=>name(ctx,x,y,m.kana,pin,skin.quiet,skin));}names.push(()=>paintIcon(ctx,m.colour,x+pin*.62,y-pin*.52,pin*.62,bead[m.colour],skin.ground,{hollow:true}));}
-  else {const icon:MapIcon=m.kind==='stairs'?m.up?'up':'down':m.kind==='bead'?m.colour??'blue':m.kind,colour=m.kind==='bead'?bead[m.colour??'blue']:m.kind==='altar'?skin.way:skin.mark,size=m.kind==='altar'?pin*1.15:m.kind==='bead'?pin*.86:pin;[x,y]=aside(x,y);taken.push({x,y,r:size*.5});draw.push(()=>paintIcon(ctx,icon,x,y,size,colour,skin.ground));}
+  else {const icon:MapIcon=m.kind==='stairs'?m.up?'up':'down':m.kind==='bead'?m.colour??'blue':m.kind,colour=m.kind==='bead'?bead[m.colour??'blue']:m.kind==='altar'?skin.way:skin.mark,size=m.kind==='altar'?pin*1.15:m.kind==='bead'?pin*.86:pin;[x,y]=aside(x,y);fixed.push({x,y,r:pin*.7});taken.push({x,y,r:size*.5});draw.push(()=>paintIcon(ctx,icon,x,y,size,colour,skin.ground));}
  }
- for(const [room,colour] of ink.glows){const r=ink.plan.rooms[room],[x,y]=at((r.x1+r.x2)/2,(r.z1+r.z2)/2);if(!inside(x,y,whole))continue;taken.push({x,y,r:pin*.4});draw.push(()=>paintIcon(ctx,colour,x,y,pin*.86,bead[colour],skin.ground,{hollow:true}));}
+ for(const [room,colour] of ink.glows){
+  const r=ink.plan.rooms[room],[px,py]=at((r.x1+r.x2)/2,(r.z1+r.z2)/2);if(!inside(px,py,whole))continue;
+  // The bead that shone through the paper has been seen itself since: one bead, one mark.
+  if(marks.some(m=>m.kind==='bead'&&(m.colour??'blue')===colour&&m.x/4>=r.x1-.5&&m.x/4<=r.x2+.5&&m.z/4>=r.z1-.5&&m.z/4<=r.z2+.5))continue;
+  const [x,y]=aside(px,py);fixed.push({x,y,r:pin*.7});taken.push({x,y,r:pin*.4});draw.push(()=>paintIcon(ctx,colour,x,y,pin*.86,bead[colour],skin.ground,{hollow:true}));
+ }
  // On a small sheet neighbouring openings run together: then one of them speaks for both.
  const r=Math.max(3.2,Math.min(pin*.26,view.cell*.44)),shown:[number,number][]=[];ctx.beginPath();
  for(const o of postsOf(ink)){

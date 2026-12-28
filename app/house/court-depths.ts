@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {PY,PX,NX,PZ,NZ} from '../static-batch.ts';
-import {boulder,limb,set,strip,type Rgb,type V3} from './court-shapes.ts';
+import {PALE,boulder,limb,set,strip,type Rgb,type V3} from './court-shapes.ts';
 import {floor,kerb,sidesOf,type Court} from './court-ground.ts';
 import {strew} from './court-stones.ts';
 import type {MaterialKey} from '../world-materials.ts';
@@ -9,14 +9,14 @@ export const DEPTH=12,RING=1.5,/** Where the ember lies: the deepest ledge that 
 /** Below this the endless earth of 外縁 begins; a pit there is full to the brim. */
 const EARTH=-2.5;
 /** Daylight dies on the way down. It is painted, because sky and lamps know nothing of depth. */
-const fade=(y:number):Rgb=>{const v=.40*Math.exp(Math.min(0,y)/2.6);return [v,v*.94,v*.86];};
+const fade=(y:number):Rgb=>{const v=.13*Math.exp(Math.min(0,y)/2.6);return [v,v*.94,v*.86];};
 /** One side of the pit: horizontal timbers, and a beam in front of them at every ring. */
 function lining(along:boolean,out:readonly [number,number],x:number,z:number,from:number,to:number,depth:number,step:number,plank:number){
   const p:number[]=[],n:number[]=[],t:number[]=[],c:number[]=[],index:number[]=[],[dx,dz]=out;
   // Seen from inside: to the right along the wall is (−dz, dx).
   const flip=along?dz>0:dx<0;
   const quad=(y0:number,y1:number,d0:number,d1:number,normal:V3,v0:number,v1:number)=>{
-    const o=p.length/3;for(const [e,y,d,v] of [[from,y0,d0,v0],[to,y0,d0,v0],[to,y1,d1,v1],[from,y1,d1,v1]] as const){p.push(x+(along?e:0)-dx*d,y,z+(along?0:e)-dz*d);n.push(...normal);t.push(.06+(e-from)/3.5*.88+plank*.03,v);c.push(...fade(y));}
+    const o=p.length/3;for(const [e,y,d,v] of [[from,y0,d0,v0],[to,y0,d0,v0],[to,y1,d1,v1],[from,y1,d1,v1]] as const){p.push(x+(along?e:0)-dx*d,y,z+(along?0:e)-dz*d);n.push(...normal);t.push(.06+(e-from)/3.5*.88+plank*.03,v);c.push(...fade(y).map(v=>v*PALE));}
     index.push(...(flip?[o,o+2,o+1,o,o+3,o+2]:[o,o+1,o+2,o,o+2,o+3]));
   };
   for(let y=0,i=0;y>-depth+.01;y-=step,i++){

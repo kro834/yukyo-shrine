@@ -11,19 +11,33 @@ export type WarmUp={
  report?:(share:number)=>void;cancelled:()=>boolean;patience?:number;
 };
 const wait=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
+/** Waits for `ms` in which the page was alive. A driver may hold it up for ten seconds, and nothing can arrive meanwhile. */
+const patiently=async(ms:number,over:()=>boolean)=>{for(let left=ms;left>0&&!over();left-=50)await wait(Math.min(50,left));};
+/** Waits until the driver has built the programs. three's own `compileAsync` asks for them from a timer that nobody can stop:
+ * when the materials are given back meanwhile it throws where nobody can catch it, and never settles. */
+async function built(renderer:THREE.WebGLRenderer,materials:Set<THREE.Material>,over:()=>boolean){
+ while(!over()){
+  for(const m of materials){const program=(renderer.properties.get(m) as {currentProgram?:{isReady():boolean}}).currentProgram;if(!program||program.isReady())materials.delete(m);}
+  if(!materials.size)return;await wait(10);
+ }
+}
 export async function warmUp({renderer,scene,camera,target,own,arrived,pictures,frame,report,cancelled,patience=9000}:WarmUp){
  report?.(0);
  // Shaders do not depend on the pictures (stand-ins hold their places), so the driver can work while they download.
- const previous=renderer.getRenderTarget();renderer.setRenderTarget(target);let built:Promise<unknown>;
- try{own?.();built=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(previous);}
- let done=0;const step=(work:Promise<unknown>,share:number)=>Promise.race([work.catch(()=>{}),wait(patience)]).then(()=>{done+=share;if(!cancelled())report?.(done);});
- await Promise.all([step(built,.5),step(arrived,.3)]);
+ const start=(also?:()=>void)=>{const previous=renderer.getRenderTarget();renderer.setRenderTarget(target);try{also?.();return renderer.compile(scene,camera);}finally{renderer.setRenderTarget(previous);}};
+ /** True when the work ended by itself, well or badly; nothing here may hold the visitor up for longer than `patience`. */
+ const within=async(work:(over:()=>boolean)=>Promise<unknown>)=>{let late=false;const stop=()=>late||cancelled(),ended=await Promise.race([work(stop).then(()=>true,()=>true),patiently(patience,stop).then(()=>false)]);late=true;return ended;};
+ const first=start(own);
+ let done=0;const step=(work:(over:()=>boolean)=>Promise<unknown>,share:number)=>within(work).then(ended=>{done+=share;if(!cancelled())report?.(done);return ended;});
+ const [answers]=await Promise.all([step(stop=>built(renderer,first,stop),.5),step(()=>arrived,.3)]);
  let slice=performance.now();const seen=new Set<THREE.Texture>();
  for(const picture of pictures()){
   if(cancelled())return;if(seen.has(picture))continue;seen.add(picture);renderer.initTexture(picture);
   if(performance.now()-slice>12){await wait(0);slice=performance.now();}
  }
  if(cancelled())return;report?.(.9);await wait(0);if(cancelled())return;
+ // Scanned things that came in after the first pass, and may stand nowhere near the start: what is known costs nothing here.
+ const late=start();if(answers)await within(stop=>built(renderer,late,stop));if(cancelled())return;
  frame();report?.(1);
 }
 /** Finds shaders that slipped past the warm-up. `arm` once everything is warm; `check` then names each new one once.

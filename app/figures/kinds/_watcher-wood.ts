@@ -37,44 +37,61 @@ function board(s:Sculpt,at:Vec,size:Vec,o:Board){
   }});
 }
 
-/** Leans towards the ends of the eye: an almond has no round rim. */
-const almond=(a:number,b:number)=>(Math.abs(a)**1.65+Math.abs(b)**1.65)**(1/1.65);
-type Hole={x:number;y:number;rx:number;ry:number;deep:number;norm:(a:number,b:number)=>number};
-/** The face. Centimetres from its middle: x to its own left, y up. Rows and columns are dense where the eye goes and are
- * pulled onto the rims of the holes, so that these stay clean cuts. */
+/** The face. Centimetres from its middle: x to its own left, y up. Its net is not even: lines run along the rims of eyes, mouth and
+ * knot, down the flanks of the nose and under the brow, so that every one of them is a clean cut of a chisel however far apart the
+ * lines are, and the rain has a line of its own to run down on. */
+type Eye={x:number;y:number;rx:number;ry:number};
+const EYES:Record<'left'|'right',Eye>={left:{x:3.1,y:3.4,rx:1.7,ry:2.55},right:{x:3.2,y:3.25,rx:1.55,ry:2.7}},LIPS={x:.3,y:-8,rx:1.5,ry:.6},SCAR={x:5.3,y:9.1,rx:.62,ry:1.0};
+/** Lines from the middle to an edge: up to the inner rim of the eye, across it, from its outer rim to the edge of the plank. */
+const ACROSS={full:[[0,.2,.4,.58,.78,1],[.09,.36,.64,.91],[0,.11,.30,.52,.76,1]],plain:[[0,.45,1],[.12,.88],[0,.45,1]]};
+/** Lines from top to chin; 'lip' numbers count through the mouth from its upper to its lower rim. */
+const DOWN={full:[13.5,12.7,11.6,10.7,10.1,9.5,8.7,8.1,7.6,7.3,6.7,6.1,5.93,5.5,4.8,4.0,3.2,2.4,1.7,1.2,.85,.55,-.1,-.9,-1.7,-2.5,-3.0,-3.25,-4.1,-5.1,-6.1,-6.9,'lip0','lip1','lip2','lip3','lip4',-9.2,-10.1,-11.2,-12.3,-13.5],plain:[13.5,12.0,10.1,8.7,7.4,6.1,5.9,5.0,3.6,2.2,1.2,.6,-1,-2.6,-3.2,-5.2,-6.9,'lip0','lip1','lip3','lip4',-9.4,-11.4,-13.5]} as const;
+const inEye=(e:Eye,x:number,y:number)=>(Math.abs((x-e.x)/e.rx)**1.45+Math.abs((y-e.y)/e.ry)**1.45)**(1/1.45);
 function plank(s:Sculpt,knot:boolean){
- const W=8,H=13.5,CORNER=2.5,holes:Hole[]=[...[-3.1,3.1].map(x=>({x,y:3.4,rx:1.7,ry:2.55,deep:3.2,norm:almond})),{x:.3,y:-8,rx:1.5,ry:.6,deep:1.6,norm:Math.hypot},...(knot?[{x:-5.2,y:9,rx:.8,ry:.86,deep:1.5,norm:Math.hypot}]:[])];
- const rim=(p:Hole,x:number,y:number)=>p.norm((x-p.x)/p.rx,(y-p.y)/p.ry),k=fine(s),nu=2*Math.round(18*k),nv=Math.round(48*k);
- const run=(t:number,stops:readonly (readonly [number,number])[])=>{let i=1;while(i<stops.length-1&&t>stops[i][0])i++;const [a,x]=stops[i-1],[b,y]=stops[i];return mix(x,y,(t-a)/(b-a));};
- const across=(t:number)=>Math.sign(t)*run(Math.abs(t),[[0,0],[.16,1.15],[.74,5.1],[1,W]]),down=(t:number)=>run(t,[[0,-H],[.11,-9.5],[.27,-6.5],[.47,.5],[.74,6.2],[.81,8],[.94,11],[1,H]]);
+ const W=8,H=13.5,plain=s.detail<.8,zones=plain?ACROSS.plain:ACROSS.full,rows=plain?DOWN.plain:DOWN.full,half=zones.flatMap((list,zone)=>list.map(t=>({zone,t}))),nu=2*half.length,nv=rows.length+1,mid=half.length;
+ // No corner is as round as the next one.
+ const ROUND={tl:2.1,tr:3.1,bl:2.9,br:2.3};
  const place=(i:number,j:number)=>{
-  const back=i===0||i===nu||j===0||j===nv;let x=across(Math.max(-1,Math.min(1,(i-nu/2)/(nu/2-1)))),y=down(Math.max(0,Math.min(1,(j-1)/(nv-2))));
-  const over=Math.max(0,Math.abs(y)-(H-CORNER));x*=(W-CORNER+Math.sqrt(Math.max(0,CORNER*CORNER-over*over)))/W;
-  for(const p of holes){const g=rim(p,x,y),near=p.rx>1?.13:.24;if(Math.abs(g-1)<near){x=p.x+(x-p.x)/g;y=p.y+(y-p.y)/g;}}
-  return {x,y,back};
+  const back=i===0||i===nu||j===0||j===nv,side=i<mid?-1:1,{zone,t}=half[Math.min(half.length-1,Math.abs(i-mid))],row=rows[Math.max(0,Math.min(rows.length-1,nv-1-j))],eye=side>0?EYES.left:EYES.right;
+  let y=typeof row==='number'?row:LIPS.y,round=y>0?side>0?ROUND.tl:ROUND.tr:side>0?ROUND.bl:ROUND.br;const over=Math.max(0,Math.abs(y)-(H-round)),edge=W-round+Math.sqrt(Math.max(0,round*round-over*over))+.10*(noise(y*.7,side*3)-.5);
+  const b=Math.abs((y-eye.y)/eye.ry),open=b<1?Math.max(.42,eye.rx*(1-b**1.45)**(1/1.45)):mix(.42,1.15,smooth(1,3.1,b)),wander=y<0?.7*(noise(y*.31,side*5+7)-.5)*smooth(1,-3,y):0,inner=eye.x-open+wander,outer=eye.x+open+wander;
+  // Below the eye the lines across it draw together into the one the rain takes, a broad one and a thin one.
+  const gather=y<0?mix(1,side>0?.62:.46,smooth(eye.y-eye.ry+.2,-1.6,y)):1;let x=zone===0?inner*t:zone===1?mix(inner,outer,.5+(t-.5)*gather):mix(outer,edge,t),pit=0;
+  // Where the knot was, four lines bow around it.
+  if(knot&&side<0&&zone===2&&!plain){const k=Math.abs((y-SCAR.y)/SCAR.ry),near=1-smooth(1,2.4,k),r=SCAR.rx*Math.sqrt(Math.max(.12,1-k*k)),n=[.11,.30,.52,.76].indexOf(t);if(n>=0&&near>0){x=mix(x,SCAR.x+r*[-1,-.62,.62,1][n],near);if(k<.95&&(n===1||n===2))pit=1;}}
+  x*=side;
+  let lip=0;if(typeof row==='string'){const n=Number(row[3]),a=(x-LIPS.x)/LIPS.rx,h=Math.max(LIPS.ry*Math.sqrt(Math.max(.03,1-a*a)),.62*smooth(1.05,1.9,Math.abs(a)));y+=h*[1,.66,0,-.66,-1][n]-.14*Math.min(1.5,a*a)*(1-smooth(1.3,3,Math.abs(a)));lip=n>0&&n<4&&Math.abs(a)<.97?1:0;}
+  const socket=zone===1&&inEye(eye,x*side,y)<.99?1:0;
+  // The hand that cut it held the chisel a little askew: brow, eyes and cheeks tilt together.
+  return {x,y,out:y+.026*x*smooth(-4,3,y),back,hole:Math.max(socket,lip,pit),run:zone===1&&y<eye.y-eye.ry+.2?side:side<0&&zone===2&&(t===.30||plain&&t===.45)&&y<2?2:0};
  };
  // Shape, shade and every coat of paint ask for the same places.
  const found:ReturnType<typeof place>[]=[],spot=(u:number,v:number)=>{const i=Math.round(u*nu),j=Math.round(v*nv);return found[j*(nu+1)+i]??=place(i,j);};
  // Adze work: long shallow troughs side by side, each struck in several blows.
- const edges=[-8,-6.3,-4.3,-2.4,-.6,1.2,3.1,4.7,6.6,8],adze=(x:number,y:number)=>{let i=0;while(i<edges.length-2&&x>edges[i+1])i++;const t=(x-edges[i])/(edges[i+1]-edges[i])*2-1,beat=3.4+1.5*noise(i*7.3,2),c=(y+20+i*2.7)/beat,f=(c-Math.floor(c))*2-1;return .13*(t*t-.45)+.085*(f*f-.45)+.05*(noise(i*3.7,Math.floor(c))-.5);};
+ const edges=[-8,-6.3,-4.3,-2.4,-.6,1.2,3.1,4.7,6.6,8],adze=(x:number,y:number)=>{let i=0;while(i<edges.length-2&&x>edges[i+1])i++;const t=(x-edges[i])/(edges[i+1]-edges[i])*2-1,beat=3.4+1.5*noise(i*7.3,2),c=(y+20+i*2.7)/beat,f=(c-Math.floor(c))*2-1;return .15*(t*t-.45)+.10*(f*f-.45)+.07*(noise(i*3.7,Math.floor(c))-.5);};
+ const ridge=(y:number)=>Math.max(0,Math.min(1,(6.2-y)/9.2)),beside=(x:number,y:number)=>1-smooth(.30,1,Math.abs(x-.05)/mix(.75,1.45,ridge(y)));
+ /** 1 straight under the brow, where the wood was cut back the deepest, 0 on the cheek. */
+ const under=(y:number)=>y<6.02?smooth(-2.6,4.6,y):0;
  const depth=(x:number,y:number)=>{
-  let z=-.45*(x/W)**2+adze(x,y);const lean=6.4+.026*x;
-  z-=.75*(mound(x,y,-3.1,3.1,3,3.9)+mound(x,y,3.1,3.1,3,3.9));z+=.4*(mound(x,y,-4.5,-2.2,3,4.6)+mound(x,y,4.5,-2.4,3,4.8))+.35*mound(x,y,.2,-8.2,3.8,3.4);
-  z+=.95*(1-smooth(.45,.95,Math.abs(y-lean)))*(1-smooth(5.6,6.9,Math.abs(x)));
-  const down=(6.2-y)/9;if(down>-.05&&down<1.06){const wide=mix(.95,1.45,down);z+=mix(.75,1.75,smooth(0,.9,down))*Math.max(0,1-Math.abs(x-.05)/wide)**.8*(1-smooth(.965,1.05,down))*smooth(-.05,.05,down);}
-  for(const p of holes)z-=p.deep*(1-smooth(.62,1,rim(p,x,y)));
-  return z/100;
+  const a=Math.abs(x);let z=.50*(1-(x/W)**2)-.45+adze(x,y)-.30*smooth(8.5,13.5,y);
+  z+=1.05*smooth(8.3,7.35,y)*smooth(5.94,6.09,y)*(1-smooth(x>0?5.2:6.1,x>0?6.9:7.3,a));
+  z-=1.25*under(y)*(1-.75*smooth(5.4,7.8,a));
+  z+=.60*(mound(x,y,-4.6,-2.9,2.9,3.5)+mound(x,y,4.5,-2.7,2.9,3.7))-.45*(mound(x,y,-4.9,-8.2,2.7,3.6)+mound(x,y,4.9,-8,2.7,3.8))+.55*mound(x,y,.2,-8.6,3.9,4.6);
+  if(y<6.1)z+=(mix(1.25,2.15,ridge(y))+.35*under(y))*beside(x,y)*smooth(-3.24,-3.0,y);
+  return z;
  };
- const washed=(x:number,y:number)=>{const run=(path:readonly (readonly [number,number])[],w:number)=>Math.min(1,1.5*line(x+.5*(noise(y*.45,w*9)-.5),y,path,w))*(.72+.28*noise(x*2.1,y*.5));return Math.max(run([[3.3,1.6],[3.6,-5],[3.4,-13.6]],.85),run([[-2.9,1.6],[-2.6,-5],[-2.8,-13.6]],1.15),.8*run([[-4.3,2.6],[-4.9,-3],[-4.8,-10.5]],.6));};
- const bare=(x:number,y:number)=>{const gone=(cx:number,cy:number,rx:number,ry:number)=>smooth(.05,.30,mound(x,y,cx,cy,rx*1.25,ry*1.25)-.42*(noise(x*1.3+cx,y*.55)-.25));
+ const bare=(x:number,y:number)=>{const gone=(cx:number,cy:number,rx:number,ry:number)=>smooth(.05,.30,mound(x,y,cx,cy,rx*1.25,ry*1.25)-.5*(noise(x*2.1+cx,y*.4)-.25));
   // The ground has let go from the upper corner and along the edges first; two round spots would make a toy of it.
   const edge=smooth(.98,1.22,.8*noise(x*.5+9,y*.32,4)+.62*smooth(6.2,8,Math.abs(x)+.35*Math.max(0,Math.abs(y)-9)));
-  return Math.max(gone(5.8,9.9,2.5,3.0),gone(-5.9,-7,1.4,2.6),edge,knot?smooth(.45,.8,mound(x,y,-5.2,9,1.6,1.8)):0,.85*smooth(.35,.75,1-Math.abs(x-.05)/.7)*smooth(-3.4,-2.2,y)*(1-smooth(-1.6,1.5,y)));};
- s.net({nu,nv,exact:true,flip:true,stuff:{...GOFUN,rough:.52,grain:.6,mottle:.1},bind:'cabinet',occlusion:0,
+  return Math.max(gone(6.2,10.2,2.4,4.2),gone(-6.3,-7.4,1.3,3.6),edge,knot?smooth(.35,.75,mound(x,y,-SCAR.x,SCAR.y+.5,1.5,3.6)-.3*noise(x*3,y*.5)):0,.85*beside(x*1.5,y)*smooth(-3.4,-2.2,y)*(1-smooth(-1.6,1.5,y)));};
+ s.net({nu,nv,exact:true,flip:true,stuff:{...GOFUN,rough:.52,grain:.44,mottle:.1},bind:'cabinet',occlusion:0,
   // It leans a little out of the frame: from below, which is where everybody stands, it fills the slot.
-  at:(u,v,out)=>{const {x,y,back}=spot(u,v);out.set(x/100*(back?.97:1),EYE+.010+y/100*(back?.985:1),(back?PLANK-.030:PLANK+depth(x,y))+.009*y/H);},
-  shade:(_p,u,v)=>{const {x,y,back}=spot(u,v);if(back)return .25;let k=1;for(const p of holes){const g=rim(p,x,y);if(g<.985)return 0;k=Math.min(k,mix(.42,1,smooth(1,1.45,g)));}return k*(1-.20*mound(x,y,0,6,7,1.2))*mix(.9,1,noise(x*.9,y*.35));},
-  blend:[[HOLE,(_p,u,v)=>{const {x,y}=spot(u,v);return Math.max(...holes.map(p=>rim(p,x,y)<.985?1:0));}],[BARE,(_p,u,v)=>{const {x,y}=spot(u,v);return bare(x,y);}],[{color:'#1b1510',rough:.8,grain:.6},(_p,u,v)=>{const {x,y}=spot(u,v);return .95*washed(x,y);}]]});
+  at:(u,v,out)=>{const {x,y,out:up,back,hole}=spot(u,v);out.set(x/100*(back?.97:1),EYE+.010+up/100*(back?.985:1),(back?PLANK-.030:PLANK+(depth(x,y)-hole*2.6)/100)+.009*up/H);},
+  // Hollows gather what the lamp does not reach: under the brow, beside and below the nose.
+  shade:(_p,u,v)=>{const {x,y,back,hole}=spot(u,v);if(hole)return 0;if(back)return .25;const flank=beside(x*.62,y)-beside(x,y),nose=y<6?.30*Math.max(0,flank)*smooth(-3.6,-2.6,y)+.42*(1-smooth(0,1.5,Math.abs(x)))*smooth(-3.15,-3.25,y)*(1-smooth(3.25,5.2,-y)):0;return (1-.42*under(y)**3*(1-smooth(5.2,7.4,Math.abs(x))))*(1-nose)*mix(.9,1,noise(x*.9,y*.35));},
+  blend:[[BARE,(_p,u,v)=>{const {x,y}=spot(u,v);return bare(x,y);}],
+   // Twenty years of rain, out of the sockets and down to the chin; it breaks off and begins again where a blow of the adze ends.
+   [{color:'#1b1510',rough:.8,grain:.4},(_p,u,v)=>{const {y,run}=spot(u,v);return !run?0:run===2?.75*smooth(2,.5,y)*smooth(-11,-6,y)*smooth(.2,.5,noise(y*.6,3)):mix(1,.62,smooth(1,-13,y))*(.6+.4*Math.max(smooth(-3,0,y),smooth(.15,.45,noise(y*.55,run*4))))*(run>0?smooth(-13.4,-9.5,y):1);}],[HOLE,(_p,u,v)=>spot(u,v).hole]]});
 }
 
 /** The low hipped lid, out of one block: a corner is gone, where it once hit a lintel. */

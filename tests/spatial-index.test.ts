@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {combineObstacles,nearbyObstacles,pointHits,rayDistance,rayHits,segmentHits} from '../app/spatial.ts';
+import {beadWithin,collectMagatama,type Bead} from '../app/magatama.ts';
 import {createSectorLayout} from '../app/sector-layout.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {STAGES,type StageId} from '../app/stage-profile.ts';
@@ -59,5 +60,16 @@ test('a ray reports metres, from any direction length, and from inside nothing',
 test('boxes and lines beyond the grid are neither lost nor endless',()=>{
  const edge={minX:-900,maxX:-880,minZ:700,maxZ:720},list=[edge,...Array.from({length:70},(_,i)=>({minX:i*4,maxX:i*4+1,minZ:0,maxZ:1}))];
  assert.ok(segmentHits(list,-1000,710,-600,710));assert.ok(segmentHits(list,-890,2000,-890,-2000));assert.ok(pointHits(list,-890,710,0));assert.equal(nearbyObstacles(list,-890,705,-885,706).includes(edge),true);
- for(const bad of [NaN,Infinity,-Infinity]){segmentHits(list,0,0,bad,bad);segmentHits(list,bad,0,0,5);rayHits(list,0,bad,0,9,1,bad);pointHits(list,bad,0,1);}
+ // A broken number touches nothing, in short lists and in long ones, even on a line that would cross a box.
+ for(const boxes of [list,list.slice(0,20)])for(const bad of [NaN,Infinity,-Infinity]){assert.ok(segmentHits(boxes,-3,.5,9,.5));
+  assert.deepEqual([segmentHits(boxes,.5,.5,bad,.5),segmentHits(boxes,bad,.5,.5,.5),segmentHits(boxes,.5,.5,.5,bad),rayHits(boxes,.5,bad,.5,.5,1,.5),rayHits(boxes,.5,1,.5,9,bad,.5),pointHits(boxes,bad,.5,1)],Array(6).fill(false),bad+'');
+  assert.deepEqual([rayDistance(boxes,bad,1,.5,1,0,0,9),rayDistance(boxes,-3,bad,.5,1,0,0,9),rayDistance(boxes,-3,1,.5,1,bad,0,9)],[9,9,9]);}
+});
+test('a hand reaches the nearest bead of its colour that lies ahead or at its feet, never through a wall',()=>{
+ const bead=(id:string,x:number,z:number,color:Bead['color']='gold',floor=0):Bead=>({id,position:{x,z},floor,collected:false,color,offered:false,home:{x,z,floor}}),here={x:0,z:0},reach=(beads:Bead[],yaw=0,floor=0,walls:Obstacle[]=[],far=1.7)=>beadWithin(beads,'gold',here,yaw,floor,walls,far)?.id??null;
+ assert.equal(reach([bead('far',0,-1.6),bead('near',0,-1),bead('blue',0,-.5,'blue')]),'near');assert.equal(reach([bead('a',0,-1.71)]),null);assert.equal(reach([bead('a',0,-1.7)]),'a');
+ assert.equal(reach([bead('behind',0,1)]),null);assert.equal(reach([bead('behind',0,1)],Math.PI),'behind');assert.equal(reach([bead('feet',0,.59)]),'feet');assert.equal(reach([bead('aside',.96,-.29)]),null);assert.equal(reach([bead('aside',.94,-.34)]),'aside');
+ assert.equal(reach([bead('up',0,-1,'gold',4.8)]),null);assert.equal(reach([{...bead('had',0,-1),collected:true}]),null);assert.equal(reach([bead('a',0,-1)],0,0,[{minX:-1,maxX:1,minZ:-.6,maxZ:-.5}]),null);
+ for(const [yaw,floor,far] of [[NaN,0,1.7],[0,NaN,1.7],[0,0,NaN]])assert.equal(reach([bead('a',0,-1)],yaw,floor,[],far),null);
+ const beads=[bead('gold',.5,0),bead('blue',.5,0,'blue')];assert.equal(collectMagatama(beads,here,0,[],b=>b.color!=='gold'),1);assert.deepEqual(beads.map(b=>b.collected),[false,true]);assert.equal(collectMagatama(beads,here,0,[]),1);
 });

@@ -64,7 +64,7 @@ export const warden:Design={
   let m=weights.get(r);if(!m||f.t-m.t>.3||f.t<m.t){m={t:f.t,fore:0,side:0,held:null,carry:f.search,lead:0,grip:1,feel:0,hand:'L',over:[false,false]};weights.set(r,m);}
   const dt=Math.max(0,f.t-m.t),toward=(from:number,to:number,rate:number)=>from+(to-from)*(1-Math.exp(-dt*rate));m.t=f.t;
   // Waking, being struck and getting up again are read off the toolkit's own clocks.
-  const awake=1.5*unsmooth(1-f.sleep),struck=read==='stunned'?clamp(-Math.log(Math.max(1e-6,1-f.stun))/26/.15)**2:0,rising=read==='stunned'?1:smooth(0,1,clamp(-Math.log(Math.max(1e-9,f.stun))/5/.6)),
+  const awake=1.5*unsmooth(1-f.sleep),up=read==='stunned'?0:-Math.log(Math.max(1e-9,f.stun))/5,struck=read==='stunned'?clamp(-Math.log(Math.max(1e-6,1-f.stun))/26/.15)**2:0,rising=read==='stunned'?1:smooth(0,1,clamp(up/.6)),
    down=Math.max(read==='stunned'?struck:1-rising,1-smooth(.38,1.2,awake)),tuck=Math.max(read==='stunned'?smooth(0,1,Math.sqrt(struck)):1-smooth(.12,.60,rising),1-smooth(.50,.95,awake)),
    fingers=Math.min(read==='stunned'?1-smooth(0,.35,struck):smooth(.62,1,rising),smooth(1.12,1.5,awake));
   const look=read==='look'?smooth(0,.38,f.since)*smooth(0,.3,f.left):0,duck=read==='look'?smooth(0,.2,f.since)*smooth(0,.3,f.left):0,open=f.open*(1-down),moving=w.moving*(1-down),heard=f.stand?.why==='heard'||read==='search'||read==='patrol'&&f.e.searchTime>0;
@@ -86,17 +86,17 @@ export const warden:Design={
   bell.position.set(sway*.5,Math.max(rim+MIDDLE,MIDDLE*Math.cos(tilt)*Math.cos(roll)+LIP*Math.sin(Math.abs(tilt))+LIP*.98*Math.sin(Math.abs(roll))),-.04*near-.02*carry-.06*look);
   bell.rotation.set(-tilt,f.lead*m.lead*(1-down)*mix(.45,1,look),roll);
   // He stands as high as the bell lets him: bent under it while he walks, squatting when it is set down.
-  const squat=read==='stunned'?tuck:1-smooth(.28,.62,rim),stand=mix(mix(.80,.88,Math.max(raised,near)*(1-duck))-.05*duck,mix(.225,.150,tuck),squat)-.04*m.feel-.05*tread(0)*(1-lift)-.04*gone,run=w.run*open;
+  const squat=read==='stunned'?tuck:1-smooth(.28,.62,rim),stand=mix(mix(.80,.88,Math.max(raised,near)*(1-duck))-.05*duck,mix(.225,f.sleep>.001?.150:.215,tuck),squat)-.04*m.feel-.05*tread(0)*(1-lift)-.04*gone,run=w.run*open;
   // Whoever gets up while the bell already moves on gets up over his feet, and with one left behind him he has to come up faster:
   // the knee would have to go through the floor.
   let seat=mix(mix(-.125,-.19,look),-.130,tuck),rise=stand;
   if(read!=='stunned'){for(const foot of w.feet)seat+=Math.min(0,Math.max(-.21,foot.z+.03)-seat)*foot.bear;for(const foot of w.feet)rise=Math.max(rise,foot.bear*(.15+.17*smooth(-.10,0,seat-foot.z)+.88*Math.max(0,seat-foot.z)));}
   pelvis(f,mix(stand,rise,squat),sway,mix(mix(-.02,.02,open)+.05*near-.06*m.feel-.07*duck,seat,squat),.10*Math.sin(phase+1.5)*moving,mix(mix(.14,.21,open)+.10*near,mix(.20,.10,tuck),squat),tuck);
   // Going down, he sits on the torn ends of the robe.
-  for(const end of ['tail','sash'])r.bone(end).scale.setScalar(mix(1,.35,smooth(.78,.56,stand)));
+  for(const end of ['tail','sash'])r.bone(end).scale.setScalar(mix(1,.22,smooth(.78,.56,stand)));
   const b=(n:string)=>r.bone(n).rotation;b('spine').set(.06*(1-tuck)+.06*run,-.07*Math.sin(phase+1.5)*moving,0);b('chest').set(.05+.05*open,-.05*Math.sin(phase+1.5)*moving,0);b('neck').x=.05-.10*open-.42*near;b('head').set(-.62*near,.10*f.lead*look,.05);
-  // A bell that sleeps has nobody in it. His toes are the first of him to come down into the gap.
-  r.solve();legs(f,m,read==='stunned'?tuck:0,.09*look*squat,squat,f.sleep>.001?1-smooth(.22,.48,awake):0);
+  // A bell on the floor has nobody in it, asleep or struck: pale toes under the bite would pass for fingers. They are the first of him to come down into the gap.
+  r.solve();legs(f,m,read==='stunned'?tuck:0,.09*look*squat,squat,f.sleep>.001?1-smooth(.22,.48,awake):read==='stunned'?smooth(.5,1,tuck):1-smooth(0,.26,up));
   // He gets up from where he sat down, not from the last footfall of his run: the stride starts again from a stand.
   if(read==='stunned'&&tuck===1)w.sample({brain:f.e.brain},f.t*1000);
   for(const [k,d] of SIDES){

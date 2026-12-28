@@ -50,6 +50,8 @@ export class TouchRouter{
  /** Call it when either has changed. New places drop every finger; a key that is gone turns its undecided finger into a look. */
  use(layout:TouchLayout,state:TouchState){
   this.state=state;if(layout!==this.layout){this.layout=layout;this.clear();}
+  // A chase began over the pinned petals: 道具 must lay a ward again, not close a menu.
+  if(state.instantKit&&this.open&&this.by===null)this.close();
  }
  /** False when the touch is none of the game's business: a palm, or the rim where the system's own gestures begin. */
  down(id:number,x:number,y:number,t:number,contact=0){
@@ -57,7 +59,7 @@ export class TouchRouter{
   // The same finger twice: its lift was lost on the way.
   if(this.fingers.has(id)||this.thumb.id===id)this.cancel(id,t);
   const l=this.layout;
-  if(contact>=PRESS.palm||x<PRESS.edge||x>l.w-PRESS.edge)return false;
+  if(contact>=PRESS.palm||x<PRESS.edge||x>l.w-PRESS.edge||y<PRESS.edge||y>l.h-PRESS.edge)return false;
   if(this.open){const petal=hitCircle(l.petals,PETALS,x,y);if(petal){this.add(id,'armed',null,petal,x,y,t);return true;}}
   // Only keys that are there: an empty 使う casts no shadow over 道具. A second finger on a key already down looks, else the first lift would end the other's hold.
   const slot=hitCircle(l.slots,PLAY_SLOTS.filter(k=>this.state.enabled[k]),x,y);
@@ -86,7 +88,7 @@ export class TouchRouter{
  }
  up(id:number,t:number){
   if(id===this.thumb.id){
-   if(this.thumbStill&&!this.thumb.run&&t-this.thumbAt<=PRESS.tap*this.slow)this.queue.push({type:'tap',x:this.thumbX,y:this.thumbY});
+   if(this.thumbStill&&!this.thumb.run&&t-this.thumbAt<=PRESS.tap*this.slow)this.tap(this.thumbX,this.thumbY);
    this.thumb.up(id,t);return;
   }
   const f=this.fingers.get(id);if(!f)return;
@@ -96,8 +98,10 @@ export class TouchRouter{
   if(f.role==='wheel'){
    if(!this.open||this.by!==id)return;
    this.by=null;
-   if(this.aimed)this.choose(this.aimed);else if(!f.far&&t-f.t0<=PRESS.pin*this.slow)this.until=t+PRESS.pinned*this.slow;else this.close();
-  }else if(f.role==='look'&&!f.far&&t-f.t0<=PRESS.tap*this.slow)this.queue.push(inStrip(this.layout,f.x,f.y)?{type:'strip'}:{type:'tap',x:f.x,y:f.y});
+   if(this.aimed)this.choose(this.aimed);else if(f.far||t-f.t0>PRESS.pin*this.slow)this.close();else if(!this.state.instantKit)this.until=t+PRESS.pinned*this.slow;
+   // The chase began under this very tap.
+   else{this.close();if(this.state.only)this.queue.push({type:'petal',id:this.state.only});else this.queue.push({type:'press',slot:'kit'},{type:'release',slot:'kit'});}
+  }else if(f.role==='look'&&!f.far&&t-f.t0<=PRESS.tap*this.slow){if(inStrip(this.layout,f.x,f.y))this.queue.push({type:'strip'});else this.tap(f.x,f.y);}
  }
  /** The system took the finger. Nothing undecided happens, and a run stops at once instead of waiting to be gripped again. */
  cancel(id:number,_t:number){
@@ -130,8 +134,8 @@ export class TouchRouter{
   for(const k of this.told)this.queue.push(this.event('release',k.replace('*','') as SlotId,k.endsWith('*')));
   if(this.toldOpen)this.queue.push({type:'wheel',open:false});
  }
- /** The game begins under a finger: stick and view go on with it, keys do not. */
- disarm(){for(const f of this.fingers.values()){f.far=true;if(f.role==='armed')f.role='look';}this.thumbStill=false;}
+ /** The game begins under a finger: stick and view go on with it, keys do not. ≡ was a key before as well. */
+ disarm(){for(const f of this.fingers.values()){if(f.slot==='menu'&&f.role!=='look')continue;f.far=true;if(f.role==='armed')f.role='look';}this.thumbStill=false;}
  /** Every finger believed to be on the glass, for strays(). */
  contacts():Contact[]{const out:Contact[]=[];if(this.thumb.id!==null)out.push({id:this.thumb.id,x:this.thumb.fx,y:this.thumb.fy});for(const [id,f] of this.fingers)out.push({id,x:f.x,y:f.y});return out;}
  get stick():FloatingStick{return this.thumb;}
@@ -144,6 +148,8 @@ export class TouchRouter{
  get aim(){return this.aimed;}
  /** Is this key lit? True from the first touch on, long before it is decided. */
  lit(key:SlotId|PetalId){for(const f of this.fingers.values())if((f.slot===key||f.petal===key)&&f.role!=='look')return true;return false;}
+ /** A tap in the picture is 使う as well. While a finger holds that key it must not be let go by another. */
+ private tap(x:number,y:number){if(!this.busy('use'))this.queue.push({type:'tap',x,y});}
  private add(id:number,role:Role,slot:SlotId|null,petal:PetalId|null,x:number,y:number,t:number){this.fingers.set(id,{role,slot,petal,turn:slot==='crouch'&&!!this.state.turning,x0:x,y0:y,x,y,ax:x,ay:y,t0:t,far:false});}
  private lead(id:number,t:number){this.driver=id;this.drove=t;this.eyes.begin(t);}
  private busy(slot:SlotId){for(const f of this.fingers.values())if(f.slot===slot&&f.role!=='look')return true;return false;}
@@ -159,7 +165,7 @@ export class TouchRouter{
    if(!this.state.instantKit){this.open=true;this.by=id;this.aimed=null;this.until=t+PRESS.pinned*this.slow;this.queue.push({type:'wheel',open:true});f.role='wheel';return;}
    if(this.state.only){this.queue.push({type:'petal',id:this.state.only});f.slot=null;return;}
   }else if(this.open)this.close();
-  if(slot==='run')this.thumb.latch=!this.thumb.latch;
+  if(slot==='run')this.thumb.latch=!this.thumb.latch;else if(slot==='crouch'&&!f.turn)this.thumb.latch=false;
   this.queue.push(this.event('press',slot,f.turn));
  }
  private drop(id:number,f:Finger){this.fingers.delete(id);if(this.driver===id)this.driver=null;this.finish(f);}

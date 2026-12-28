@@ -28,7 +28,7 @@ test('walk, look and press at the same time; no finger makes the view jump, and 
  two.look(1);sum=0;for(let i=1;i<=90;i++){two.move(1,200+(i%2),300,.6+i/60);if(i>30)two.move(2,200-(i-30),320,.6+i/60);sum+=two.look(1).x;}assert.ok(sum<-20,`nor a slow one that paused before ${sum}`);
 });
 test('the rims, palms, gone keys and a second finger on the same key',()=>{
- const r=make(P,state({enabled:{burst:false,light:true}}));assert.equal(r.down(1,4,600,0),false);assert.equal(r.down(1,387,600,0),false);assert.equal(r.down(1,300,680,0,110),false);assert.equal(r.down(1,NaN,5,0),false);assert.ok(!r.touching);
+ const r=make(P,state({enabled:{burst:false,light:true}}));assert.equal(r.down(1,4,600,0),false);assert.equal(r.down(1,387,600,0),false);assert.equal(r.down(1,200,5,0),false);assert.equal(r.down(1,200,839,0),false);assert.equal(r.down(1,300,680,0,110),false);assert.equal(r.down(1,NaN,5,0),false);assert.ok(!r.touching);
  const b=P.slots.burst;r.down(1,b.x+20,b.y,0);r.up(1,.05);assert.deepEqual(r.take(),[{type:'tap',x:b.x+20,y:b.y}],'an empty place is plain view');
  const c=P.slots.light,q=make();q.down(1,c.x,c.y,0);assert.deepEqual(drain(q,.02,.1),[press('light')]);q.down(2,c.x+5,c.y,.2);q.up(2,.25);assert.ok(!q.take().some(e=>e.type==='press'||e.type==='release'));q.up(1,.4);assert.deepEqual(q.take(),[release('light')]);
  const s=state(),u=make(P,s);u.down(1,P.slots.use.x,P.slots.use.y,0);u.use(P,state({enabled:{...s.enabled,use:false}}));assert.deepEqual(drain(u,.02,.2),[],'the door went out of reach under the finger');u.up(1,.3);assert.deepEqual(u.take(),[]);
@@ -48,6 +48,8 @@ test('道具: hold, slide and lift uses; a tap pins it open; the middle, too far
 test('in a chase, or with a single thing in the bag, a tap acts and no petals open',()=>{
  const k=P.slots.kit,a=make(P,state({instantKit:true}));a.down(1,k.x,k.y,0);a.up(1,.04);assert.deepEqual(a.take(),[press('kit'),release('kit')]);a.down(1,k.x,k.y,1);assert.deepEqual(drain(a,1,1.08),[press('kit')]);assert.ok(!a.wheel);
  const b=make(P,state({instantKit:true,only:'mirror'}));b.down(1,k.x,k.y,0);b.up(1,.04);assert.deepEqual(b.take(),[{type:'petal',id:'mirror'}]);
+ const c=make();c.down(1,k.x,k.y,0);c.up(1,.04);assert.deepEqual(c.take(),[{type:'wheel',open:true}]);c.use(P,state({instantKit:true}));assert.deepEqual(c.take(),[{type:'wheel',open:false}],'the chase folds pinned petals');c.down(1,k.x,k.y,.5);c.up(1,.54);assert.deepEqual(c.take(),[press('kit'),release('kit')]);
+ const d=make();d.down(1,k.x,k.y,0);drain(d,.02,.07);d.use(P,state({instantKit:true}));d.up(1,.1);assert.deepEqual(d.take(),[{type:'wheel',open:false},press('kit'),release('kit')],'the chase began under the tap');
 });
 test('the kit: a hunted visitor lays a ward at once, and no bag hides its mirror',()=>{
  assert.deepEqual(kitRule(['bell','ward','mirror'],true,false),{instantKit:true,only:null});
@@ -59,13 +61,27 @@ test('the kit: a hunted visitor lays a ward at once, and no bag hides its mirror
 test('taps: the strip opens the map, the left half may point at a door too, a swipe from the strip looks',()=>{
  const r=make();r.down(1,P.strip.x+20,P.strip.y+20,0);r.up(1,.1);assert.deepEqual(r.take(),[{type:'strip'}]);r.down(1,150,430,1);r.up(1,1.1);assert.deepEqual(r.take(),[{type:'tap',x:150,y:430}]);r.down(1,150,430,2);r.move(1,150,500,2.05);r.up(1,2.1);assert.deepEqual(r.take(),[]);
  r.down(1,P.strip.x+20,P.strip.y+20,3);r.move(1,P.strip.x+90,P.strip.y+20,3.05);r.up(1,3.1);assert.deepEqual(r.take(),[]);assert.ok(r.look(1).x>10);
+ const h=make(),u=P.slots.use;h.down(1,u.x,u.y,0);assert.deepEqual(drain(h,.02,.1),[press('use')]);h.down(2,195,360,.2);h.up(2,.25);h.down(2,150,430,.3);h.up(2,.35);assert.deepEqual(h.take(),[],'a tap in the picture does not let go of the door that is held');h.up(1,1);assert.deepEqual(h.take(),[release('use')]);
 });
 test('the key under 屈む keeps the meaning it had when it was touched',()=>{
  const s=state({turning:true}),r=make(P,s),c=P.slots.crouch,seen:string[]=[];r.down(1,c.x,c.y,0);s.turning=false;const sink={action:(a:string,d:boolean)=>seen.push(a+(d?'+':'-')),yank(){},run(){},feel(){}};
  spendTouches(drain(r,.02,.1),P,sink);r.up(1,.5);spendTouches(r.take(),P,sink);r.down(1,c.x,c.y,1);r.up(1,1.02);spendTouches(r.take(),P,sink);assert.deepEqual(seen,['turn+','turn-','crouch+','crouch-']);
 });
+test('every event of the glass becomes the action every device shares',()=>{
+ const seen:string[]=[],sink={action:(a:string,d:boolean)=>seen.push(a+(d?'+':'-')),yank:(s:number)=>seen.push('yank'+s),run:()=>seen.push('run'),feel:(id:string)=>seen.push('~'+id)},spend=(...e:TouchEvent[])=>{spendTouches(e,P,sink);return seen.splice(0).join(' ');};
+ for(const [slot,a] of [['use','use'],['kit','item'],['burst','burst'],['light','light'],['crouch','crouch'],['stop','timeStop'],['menu','menu']] as const)assert.equal(spend(press(slot),release(slot)),`${a}+ ~press ${a}-`);
+ assert.equal(spend(press('run'),release('run')),'~press','走る is the business of the stick');for(const id of PETALS)assert.equal(spend({type:'petal',id}),`${id}+ ${id}- ~petal`);
+ assert.equal(spend({type:'wheel',open:true},{type:'wheel',open:false}),'~petal');assert.equal(spend({type:'strip'}),'map+ map-');assert.equal(spend({type:'yank',turn:-1},{type:'yank',turn:1}),'yank-1 yank1');assert.equal(spend({type:'run'}),'run ~run');
+ assert.equal(spend({type:'tap',x:195+80,y:422-88}),'use+ use-','119 points from the middle');assert.equal(spend({type:'tap',x:195+90,y:422+82}),'','122 points');
+});
+test('slower hands: larger letters stretch the settle, the tap and the pinned petals alike',()=>{
+ const r=new TouchRouter(P,state(),{settle:.09}),b=P.slots.burst,k=P.slots.kit;r.down(1,b.x,b.y,0);r.step(.08,1/60,false);assert.deepEqual(r.take(),[]);r.step(.091,1/60,false);assert.deepEqual(r.take(),[press('burst')]);r.up(1,.2);r.take();
+ r.down(1,195,360,1);r.up(1,1.29);assert.deepEqual(r.take(),[{type:'tap',x:195,y:360}]);r.down(1,195,360,2);r.up(1,2.32);assert.deepEqual(r.take(),[]);
+ r.down(1,k.x,k.y,3);r.up(1,3.05);r.take();r.step(6.7,1/60,false);assert.ok(r.wheel);r.step(6.85,1/60,false);assert.ok(!r.wheel);
+});
 test('走る as a button switches, and lifting the thumb for long ends it',()=>{
- const r=new TouchRouter(P,state({enabled:{run:true}}),{runMode:'button'}),k=P.slots.run;r.down(1,90,690,0);r.move(1,90,640,.05);r.down(2,k.x,k.y,.1);r.up(2,.13);drain(r,.14,.2);assert.ok(r.stick.run);r.down(2,k.x,k.y,.3);r.up(2,.33);drain(r,.34,.4);assert.ok(!r.stick.run);
+ const r=new TouchRouter(P,state({enabled:{run:true,crouch:true}}),{runMode:'button'}),k=P.slots.run;r.down(1,90,690,0);r.move(1,90,640,.05);r.down(2,k.x,k.y,.1);r.up(2,.13);drain(r,.14,.2);assert.ok(r.stick.run);r.down(2,k.x,k.y,.3);r.up(2,.33);drain(r,.34,.4);assert.ok(!r.stick.run);
+ r.down(2,k.x,k.y,.5);r.up(2,.53);drain(r,.54,.6);r.stick.latch=true;r.down(2,P.slots.crouch.x,P.slots.crouch.y,.7);r.up(2,.72);assert.ok(!r.stick.latch,'who crouches has stopped running');
  r.configure({runMode:'ring'});assert.ok(!r.touching,'another way of running begins with free hands');
 });
 test('a screen reader presses without a finger, and its petals wait',()=>{
@@ -79,6 +95,7 @@ test('pause, rotation and system gestures leave nothing held, and every press th
  const n=make();n.down(1,P.slots.light.x,P.slots.light.y,0);n.up(1,.03);n.clear();assert.deepEqual(n.take(),[],'a press nobody has heard of needs no release');
  const lost=make();lost.down(1,P.slots.use.x,P.slots.use.y,0);drain(lost,.02,.1);lost.down(1,300,300,2);assert.deepEqual(lost.take(),[release('use')],'the same finger again: its lift was lost');
  const start=make();start.down(1,P.slots.burst.x,P.slots.burst.y,0);start.down(2,90,680,0);start.move(2,90,620,.02);start.disarm();assert.deepEqual(drain(start,.1,.4),[]);assert.ok(start.stick.z<0,'the thumb that began the game walks on');
+ const menu=make(P,state({enabled:{menu:true}}));menu.down(1,P.slots.menu.x,P.slots.menu.y,0);menu.disarm();assert.deepEqual(drain(menu,.02,.1),[press('menu')],'≡ was a key before the night began');
 });
 test('fingers the browser forgot are found by comparing with those on the glass',()=>{
  const f=[{id:1,x:90,y:680},{id:2,x:300,y:300},{id:3,x:210,y:640}];assert.deepEqual(strays(f,[]),[1,2,3]);assert.deepEqual(strays(f,[{x:301,y:310},{x:95,y:660}]),[3]);assert.deepEqual(strays(f,[{x:0,y:0},{x:1,y:1},{x:2,y:2}]),[]);
@@ -97,7 +114,7 @@ test('600 random nights of rolling thumbs, palms, third fingers, stolen and lost
     const e=r();if(e<.05){glass.delete(k);q.up(k,t);}else if(e<.056){glass.delete(k);q.cancel(k,t);}else if(e<.058)glass.delete(k);}
    if(r()<.004){l=pick(layouts);q.use(l,s);glass.clear();}
    if(r()<.004)q.clear();
-   if(r()<.02)s.enabled.use=!s.enabled.use;if(r()<.02)s.turning=!s.turning;if(r()<.01)s.instantKit=!s.instantKit;
+   if(r()<.02)s.enabled.use=!s.enabled.use;if(r()<.02)s.turning=!s.turning;if(r()<.01){s.instantKit=!s.instantKit;q.use(l,s);}
    if(r()<.03)for(const k of strays(q.contacts(),[...glass.values()]))q.cancel(k,t);
    q.step(t,1/hz,r()<.5);spend();actions.endFrame();const v=q.look(1/hz);assert.ok(Number.isFinite(v.x+v.y+q.stick.x+q.stick.z)&&Math.hypot(q.stick.x,q.stick.z)<=1+1e-9);
   }

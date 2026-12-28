@@ -22,9 +22,9 @@ export function rowsOf(court:Court):Placed[]{
 }
 /** Robe and head, turned and flattened, with folded hands: the face looks along +z. */
 function child(fine:boolean){
-  const body=turned([[.185,.10],[.175,.16],[.150,.36],[.158,.50],[.110,.60],[.045,.645]],fine?9:6,.82),head=turned([[.045,.62],[.092,.68],[.106,.755],[.085,.84],[.0,.885]],fine?9:6,.96).translate(0,0,.012),hands=new THREE.BoxGeometry(.13,.085,.07).translate(0,.44,.125);
+  const body=turned([[.185,.10],[.150,.36],[.158,.50],[.110,.60],[.045,.645]],fine?8:5,.82),head=turned(fine?[[.045,.62],[.098,.69],[.103,.79],[0,.885]]:[[.09,.63],[.108,.76],[0,.885]],fine?8:5,.96).translate(0,0,.012),hands=new THREE.BoxGeometry(.13,.085,.07).translate(0,.44,.125);
   // Taken off a plinth of its own, so that nobody has to look for its feet in the moss.
-  return {stone:[body,head,hands],base:new THREE.BoxGeometry(.44,.14,.38).translate(0,.04,0)};
+  return {stone:fine?[body,head,hands]:[body,head],base:new THREE.BoxGeometry(.44,.14,.38).translate(0,.04,0)};
 }
 /** A bib: a flap that lies on the chest and stands off a little at its lower edge. */
 function bib(fine:boolean){
@@ -34,7 +34,7 @@ function bib(fine:boolean){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();return g;
 }
 export function* jizo(court:Court):Generator<void>{
-  const {kit,random,fine,watcher}=court,rise=swell(court,.10),figures=rowsOf(court),HIGH=.885;yield* rolling(court,'moss',rise,fine?3:1);kit.air='garden';
+  const {kit,random,fine,watcher}=court,rise=swell(court,.10),figures=rowsOf(court),HIGH=.885;yield* rolling(court,'moss',rise,fine?2:1);kit.air='garden';
   const model=child(fine),cloth=bib(fine);
   // The new bib hangs on one of those that somebody can stand close to.
   const fresh=figures.map((f,i)=>({i,d:Math.hypot(watcher(f.x,f.z).x-f.x,watcher(f.x,f.z).z-f.z)})).sort((a,b)=>a.d-b.d||a.i-b.i)[Math.floor(random()*4)].i;

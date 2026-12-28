@@ -30,6 +30,8 @@ export const courtPlan=lobbyPlan(['##o##','##o##','ooooo','##o##','##o##'],2);
 const shallow=lobbyPlan(['##o##','ooooo','##o##','##o##'],1);
 
 // ---- Rule --------------------------------------------------------------------------------------------------------------
+/** Metres from the pin beyond which nobody stands in the drum any more. */
+const OUT=2.5;
 /** Seconds: led to the middle, a quarter turn, and the least the pawl holds. */
 export const LEAD=.15,QUARTER=1.2,PAWL=8;
 const MASK_PACE=8.1,BACK=.6;
@@ -37,6 +39,11 @@ const MASK_PACE=8.1,BACK=.6;
 const ARMS=20;
 /** A mask that stood before the shut gate has gone round and is at the slot before the drum can be turned again. */
 export const pawlSeconds=(way:number)=>Math.max(PAWL,(way+ARMS)/MASK_PACE+.3);
+/** The people of the hotel walk. At the pace of a mask their pawl would fall long before they are round one side of the
+ * court, and whoever stands in the glass could keep them walking to and fro all night. Metres out of one arm and into the
+ * next, metres a second of somebody who seeks and of the one who comes at the end, and the longest anybody has to wait. */
+const DOOR_ARMS=22,SEEKER=2,LAST=2.75,PATIENCE=28;
+export const doorSeconds=(way:number,known=false)=>Math.min(PATIENCE,Math.max(PAWL,(way/2+DOOR_ARMS)/(known?LAST:SEEKER)+.3));
 /** Share of the quarter `t` seconds after the push: it leans back, tears loose, and is still at speed when the pawl falls. */
 export function drumTurn(t:number):number{
   if(t<=0)return 0;const lean=-.012;if(t<LEAD){const s=t/LEAD;return lean*s*s*(3-2*s);}
@@ -50,6 +57,7 @@ export type DrumRide=Ride&{yaw:number};
 export function drumRule(p:Placed,ctx:RuleContext):Rule{
   const pin=axisOf(p.plan.rows.length),middle=p.point(0,pin),u=p.point(1,pin),v=p.point(0,pin+1),hand=(u.x-middle.x)*(v.z-middle.z)-(u.z-middle.z)*(v.x-middle.x)<0?-1:1,ride:DrumRide={x:0,y:0,z:0,floor:0,done:false,yaw:0};
   let turns=0,run=-1,hold=0,since=BACK,known=false,from:Position=middle;
+  const pawl=()=>p.plan===hall?pawlSeconds(known?0:p.way):doorSeconds(p.way,known);
   /** Inside means in the slot of the drum: the two ends of it are not enough. */
   const inside=(at:Position,floor:number)=>{if(floor>.5)return false;const q=p.local(at.x,at.z),z=q.z-pin,alongX=turns%2===1;return Math.abs(alongX?z:q.x)<.75&&Math.abs(alongX?q.x:z)<1.25;};
   const ready=(at:Position,floor:number)=>run<0&&hold<=0&&inside(at,floor)&&!ctx.masksNear(middle,2);
@@ -58,26 +66,28 @@ export function drumRule(p:Placed,ctx:RuleContext):Rule{
     prompt:(at,floor)=>ready(at,floor)?PROMPT:'',
     use(at,floor){
       if(!ready(at,floor))return false;
-      run=0;from={x:at.x,z:at.z};ctx.cue('drum-turn',middle);ctx.hear(middle,{radius:40,limit:1,cause:'drum'});return true;
+      run=0;from={x:at.x,z:at.z};ride.x=at.x;ride.z=at.z;ride.done=false;ctx.cue('drum-turn',middle);ctx.hear(middle,{radius:40,limit:1,cause:'drum'});return true;
     },
-    step(dt){
-      if(!(dt>0)){if(run<0)return null;ride.yaw=0;return ride;}
+    step(dt,at,floor){
+      // Whoever was caught in the turn wakes elsewhere: the drum comes round without him and does not fetch him back.
+      const gone=run>=0&&(floor>.5||Math.hypot(at.x-middle.x,at.z-middle.z)>OUT);
+      if(!(dt>0)){if(run<0||gone)return null;ride.yaw=0;return ride;}
       if(run<0){hold=Math.max(0,hold-dt);since=Math.min(BACK,since+dt);return null;}
       const before=drumTurn(run);run+=dt;const s=Math.min(1,run/LEAD),e=s*s*(3-2*s),end=run>=LEAD+QUARTER;
       ride.x=from.x+(middle.x-from.x)*e;ride.z=from.z+(middle.z-from.z)*e;ride.done=end;
       // The eyes follow the turn, not the shudder before it.
       ride.yaw=hand*(Math.max(0,drumTurn(run))-Math.max(0,before))*Math.PI/2;
       if(end){
-        since=run-LEAD-QUARTER;run=-1;turns++;hold=pawlSeconds(known?0:p.way);ctx.cue('drum-pawl',middle);
+        since=run-LEAD-QUARTER;run=-1;turns++;hold=pawl();ctx.cue('drum-pawl',middle);
         if(turns===4){ctx.say(ONCE_ROUND,true);ctx.rest(60);}
       }
-      return ride;
+      return gone?null:ride;
     },
     pose(group,out){
       if(group!=='drum')return;
       const a=((turns%4)+(run>=0?drumTurn(run):0))*Math.PI/2+(run<0?drumRebound(since):0),c=Math.cos(a),s=Math.sin(a);out[0]=c;out[2]=-s;out[8]=s;out[10]=c;out[14]=pin;
     },
-    finale(){known=true;hold=Math.min(hold,PAWL);},
+    finale(){known=true;hold=Math.min(hold,pawl());},
     reset(){turns=0;run=-1;hold=0;since=BACK;known=false;},
   };
 }
@@ -277,24 +287,26 @@ function* lobby(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   // Stone floor under everything; a runner in each arm leads to the glass.
   for(let i=-2;i<=2;i++)for(let j=north;j<=2;j++){b.box(i*4,-.05,j*4,4,.1,4,'parallelTiles',PY);b.box(i*4,H+.05,j*4,4,.1,4,'parallelCeiling',NY);}
   for(let k=-2;k<=1;k++)for(let j=-2;j<=2;j++){if(j>=north)b.box(k*4+2,H-.09,j*4,.22,.18,4,'hotelOak',NX|PX|NY);if(k>=north)b.box(j*4,H-.09,k*4+2,4,.18,.22,'hotelOak',NZ|PZ|NY);}
-  const cells=(q:number)=>q===3&&pin?[4]:[4,8];
+  // An arm that found no lane is not laid out: a brass bar across the slot says so where the body stops.
+  const arm=(q:number)=>floorAt(p,2+DIR[q][0],(pin?1:2)+DIR[q][1]),cells=(q:number)=>!arm(q)?[]:q===3&&pin?[4]:[4,8];
+  for(const q of SIDES)if(!arm(q)){for(const [y,h] of [[.93,.07],[.52,.05]] as const)o.put(q,0,y,2.16,1.62,h,.06,'hotelBrass',ALL&~o.across(q));o.put(q,0,.30,2.16,1.5,.40,.03,'parallelVelvet',FACES[q]|o.front(q));}
   for(const q of SIDES)for(const d of cells(q)){o.put(q,0,.008,d,2.4,.016,4,'parallelVelvet',PY);for(const g of S)o.put(q,g*1.23,.01,d,.05,.02,4,'hotelBrass',PY);}
   b.done();yield;
   for(const q of SIDES)for(const g of S){for(const d of cells(q)){
       o.put(q,g*2,.93,d,.07,.06,4,'hotelBrass',ALL&~FACES[q]&~o.front(q));o.put(q,g*2,.12,d,.05,.05,4,'hotelBrass',PY|o.across(q));if(fine)o.put(q,g*2,.52,d,.035,.035,4,'hotelBrass',PY|o.across(q));
       for(const e of fine?[-2,0]:[-2])o.put(q,g*2,.48,d+e+.06,.07,.96,.07,'hotelBrass',UPRIGHT);}
-    const c=o.at(q,g*2,cells(q).length*4+1.94,0);b.box(c[0],.55,c[2],.16,1.1,.16,'hotelBrass',ALL&~NY);}
+    if(!arm(q))continue;const c=o.at(q,g*2,cells(q).length*4+1.94,0);b.box(c[0],.55,c[2],.16,1.1,.16,'hotelBrass',ALL&~NY);}
   b.done();yield;
   // Ceiling rose and bearing of the great door, and its curved cheeks between the four arms.
-  b.lathe([[2.55,H],[2.55,4.10],[2.40,3.98],[2.36,4.10],[2.36,H]],0,'hotelBrass',fine?28:14);b.lathe([[1.99,0],[1.99,.025],[1.84,.025],[1.84,0]],0,'hotelBrass',fine?24:12);
+  b.lathe([[2.55,H],[2.55,4.10],[2.40,3.98],[2.36,4.10],[2.36,H]],0,'hotelBrass',fine?28:10);b.lathe([[1.99,0],[1.99,.025],[1.84,.025],[1.84,0]],0,'hotelBrass',fine?24:8);
   for(const q of SIDES){
     const n=fine?4:2,r=2.12;for(let i=0;i<n;i++){const a0=(q+.27+.46*i/n)*Math.PI/2,a1=(q+.27+.46*(i+1)/n)*Math.PI/2,u:P3=[Math.cos(a0)*r,0,Math.sin(a0)*r],v:P3=[Math.cos(a1)*r,0,Math.sin(a1)*r];b.panel(u,v,1.05,1.05,.07,'hotelOak');b.panel([u[0],1.05,u[2]],[v[0],1.05,v[2]],2.95,2.95,.02,'hotelGlass',false);}
     for(const f of [.27,.73]){const a=(q+f)*Math.PI/2;b.post(Math.cos(a)*r,Math.sin(a)*r,0,4.1,.07,'hotelBrass',false,fine?10:6);}
-    const l=o.at(q,0,6,3.62);b.lathe([[0,0],[.17,.06],[.25,.2],[.22,.34],[.08,.42]],3.42,'hotelBulb',fine?10:6,l[0],l[2]);b.box(l[0],4.12,l[2],.03,.6,.03,'hotelBrass',UPRIGHT);b.box(l[0],3.86,l[2],.24,.04,.24,'hotelBrass');b.fixture(l[0],3.55,l[2],'#e5bd8c',4);
+    const l=o.at(q,0,6,3.62);b.lathe([[0,0],[.17,.06],[.25,.2],[.22,.34],[.08,.42]],3.42,'hotelBulb',fine?10:5,l[0],l[2]);b.box(l[0],4.12,l[2],.03,.6,.03,'hotelBrass',UPRIGHT);b.box(l[0],3.86,l[2],.24,.04,.24,'hotelBrass');b.fixture(l[0],3.55,l[2],'#e5bd8c',4);
   }
   b.done();yield;
   // Four pillars stand about it and carry nothing that one could name.
-  for(const i of S)for(const j of S){b.lathe([[.40,0],[.40,.16],[.30,.22],[.27,.34],[.25,H-.62],[.31,H-.50],[.44,H-.30],[.44,H-.18]],0,'hotelPorcelain',fine?14:8,i*3.55,j*3.55);b.lathe([[.275,0],[.285,.05],[.27,.10]],1.18,'hotelBrass',fine?14:8,i*3.55,j*3.55);}
+  for(const i of S)for(const j of S){b.lathe(fine?[[.40,0],[.40,.16],[.30,.22],[.27,.34],[.25,H-.62],[.31,H-.50],[.44,H-.30],[.44,H-.18]]:[[.40,0],[.40,.16],[.28,.28],[.25,H-.58],[.44,H-.30],[.44,H-.18]],0,'hotelPorcelain',fine?14:7,i*3.55,j*3.55);if(fine)b.lathe([[.275,0],[.285,.05],[.27,.10]],1.18,'hotelBrass',14,i*3.55,j*3.55);}
   b.done();yield;
   for(const [n,i,j] of [[0,-1,-1],[1,1,-1],[2,-1,1],[3,1,1]] as const){
     const x=i*6,z=j<0&&pin?-4:j*6;
@@ -318,6 +330,6 @@ function* lobby(kit:Kit,p:Placed,skin:Skin):Generator<void>{
 
 const MARK=['....####....','..##.##.##..','.#...##...#.','.#...##...#.','#....##....#','#....##....#','#....##....#','#....##....#','.#...##...#.','.#...##...#.','..##.##.##..','....####....'];
 /** For the list of courts: the hotel's first picture, a revolving door five times too big. */
-export const revolvingDoor:Court&{plans:readonly Plan[]}={name:'回転扉',plan:courtPlan,plans:[courtPlan,shallow],top:4.5,tris:{high:5500,phone:2800,crown:0},mark:MARK,build:lobby,movers:(_,skin)=>drumParts(skin),rule:drumRule};
+export const revolvingDoor:Court&{plans:readonly Plan[]}={name:'回転扉',plan:courtPlan,plans:[courtPlan,shallow],top:4.5,tris:{high:5500,phone:2300,crown:0},mark:MARK,build:lobby,movers:(_,skin)=>drumParts(skin),rule:drumRule};
 const kind:Kind={id:'rinzo',name:()=>'輪蔵',plans:[hall],max:1,top:9,underDeck:true,tris:{high:5500,phone:2300,crown:1500},mark:()=>MARK,build:(kit,p,skin)=>(p.plan===hall?build:lobby)(kit,p,skin),movers:(_,skin)=>drumParts(skin),rule:drumRule};
 export default kind;

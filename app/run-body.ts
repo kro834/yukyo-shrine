@@ -22,12 +22,12 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
   const low=new LowPassage(place.structures??{placed:[]},posture),{raised}=place;
   const stamina=new Stamina(),loud=new RunningSteps(),quiet=new QuietSteps(),glide={x:0,z:0};
   /** What the legs have done since the last step: `wish` is how far they were asked to go, 0–1. And what they did in it. */
-  const legs={moving:false,running:false,wish:0,/** where to, in the world */way:{x:0,z:0}},gait={moving:false,running:false};
+  const legs={moving:false,running:false,wish:0,/** where to, in the world */way:{x:0,z:0},/** and how many metres a second one unit of that means */pace:1},gait={moving:false,running:false};
   const kindHere=()=>layout.grid.get(Math.round(camera.position.x/4)+','+Math.round(camera.position.z/4))?.kind;
   /** At a standstill, also inside: the hotel's glide would carry on after a ride. */
   const halt=()=>{legs.moving=legs.running=false;legs.wish=legs.way.x=legs.way.z=0;glide.x=glide.z=0;};
   const spent=()=>{legs.moving=legs.running=false;legs.wish=legs.way.x=legs.way.z=0;};
-  const headed=(to:Position)=>{legs.way.x=to.x;legs.way.z=to.z;};
+  const headed=(to:Position,pace:number)=>{legs.way.x=to.x;legs.way.z=to.z;legs.pace=pace;};
   /** Water round the knees, a stagger after a leap. */
   const slowed=()=>works?.pace(camera.position,now.elevation)??1;
   const footing=()=>layout.structures.at(Math.round(camera.position.x/4),Math.round(camera.position.z/4))<0?kindHere():'passage';
@@ -52,7 +52,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
       ground.refresh();if(hands.waiting)hands.walk({x:0,z:0},dt);
       if(low.forced)sprint=false;const wish=Math.hypot(x,z),allowed=posture.resolve(sprint,wish>.05)&&stamina.canSprint,way=worldVelocity({x,z},yaw);let pace=(posture.crouching?CROUCH_PACE:1)*uphill(way)*slowed();
       if(hotel){const blend=1-Math.exp(-dt*STROLL.glide);glide.x+=(x-glide.x)*blend;glide.z+=(z-glide.z)*blend;x=glide.x;z=glide.z;pace*=allowed?STROLL.run:STROLL.walk;}
-      headed(way);
+      headed(way,(allowed?SPRINT_SPEED:WALK_SPEED)*pace);
       return arrive(movePlayer(camera.position,x,z,yaw,allowed,dt*pace,now.walls),sprint,allowed,wish,dt);
     },
     /** By velocity: `v` in m/s, seen from the view. Doors answer this body. */
@@ -60,7 +60,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
       const ride=carried(dt);if(ride)return ride;
       ground.refresh();
       if(low.forced)running=false;const speed=Math.hypot(v.x,v.z),allowed=posture.resolve(running,speed>MOVING)&&stamina.canSprint,slow=(posture.crouching?CROUCH_PACE:1)*uphill(worldVelocity(v,heading))*slowed(),wish=worldVelocity({x:v.x*slow,z:v.z*slow},heading);
-      hands.walk(wish,dt);headed(wish);
+      hands.walk(wish,dt);headed(wish,1);
       const k=(allowed?hands.pace:1)/SPRINT_SPEED;
       return arrive(movePlayer(camera.position,wish.x*k,wish.z*k,0,true,dt,now.walls),running,allowed,speed/WALK_SPEED,dt);
     },

@@ -27,7 +27,7 @@ const HEARD=18;
 const cheeks=[-1,1].flatMap(a=>[-1,1].flatMap(b=>[box(a*SIDE,b*1.4,.36,1.2,.95),box(b*1.4,a*SIDE,1.2,.36,.95)]));
 const footprint=plan({rows:['ooo','ooo','ooo'],mouths:[[0,1,2],[2,1,0],[1,0,3],[1,2,1]],need:2,stub:0,turns:[0],gain:14,
   // Open to eyes on all sides: feet and lamplight going round are what one lies there for. What a mask may see of a body
-  // in here is the business of `createDen`, because no box can say "only below the rim".
+  // in here is the business of `Den` below, because no box can say "only below the rim".
   outer:()=>'lattice',
   boxes:[...ROWS.flatMap(x=>ROWS.map(z=>box(x,z,.3,.3,1.2))),...cheeks],
   // Thin and a hand inside the rim: whoever stands before one stands outside of it.
@@ -204,7 +204,7 @@ function* granary({b,fine,front,flat,random}:Site):Generator<void>{
     if(fine)for(const s of [-4.4,-2.2,0,2.2,4.4])b.beam(on(d,s,HULL-.1,5.0),on(d,s,6.8,5.16),.11,.12,'wood',true,false);
   }
   // 棟: bark over the ridge, held down by pairs of crossed poles.
-  b.box(0,9.42,0,3.3,.3,1.5,'dark',HANGS);b.beam([-1.75,9.68,0],[1.75,9.68,0],.3,.2,'dark');
+  lid(b,'rope',1.5,9.35);b.box(0,9.42,0,3.3,.3,1.5,'dark');b.beam([-1.75,9.68,0],[1.75,9.68,0],.3,.2,'dark');
   for(const x of [-1.4,-.5,.4,1.3])for(const s of [-1,1])b.beam([x,8.95,s*1.15],[x+.02,9.86,-s*.3],.1,.12,'wood',true,fine);
   b.done();
 }
@@ -229,7 +229,7 @@ function* stalls({b,fine,front,flat}:Site):Generator<void>{
     const o=k*deep-HULL,y=top(k);b.quad('red',on(back,-HULL,o+deep,y),on(back,HULL,o+deep,y),on(back,HULL,o,y),on(back,-HULL,o,y));if(k<n-1)face(b,'dark',back,-HULL,HULL,y-rise,y,o+deep);
     for(const d of sides){const sign=d===(front+1&3)?1:-1,p=-sign*(o+deep),q=-sign*o;face(b,'concrete',d,Math.min(p,q),Math.max(p,q),DECK,y,HULL);}
     if(k===n-1)strip(b,'gold',back,-HULL,HULL,y+.5,y+.55,o+deep-.1,.05);
-    if(!k&&flat)continue;const chairs=fine?9:4;
+    if(k<2&&flat)continue;const chairs=fine?9:4;
     // Two aisles, and one seat in the fourth row that somebody has not folded up.
     for(let c=0;c<chairs;c++){const s=-4.6+c*9.2/(chairs-1),w=9.2/chairs*.42;if(fine&&(c===2||c===6))continue;strip(b,'red',back,s-w,s+w,y+.3,y+.86,o+.22,.09);if(k===4&&c===4)strip(b,'red',back,s-w,s+w,y+.38,y+.46,o+.3,.44);}
   }
@@ -262,7 +262,7 @@ function* tank({b,fine,front,flat}:Site):Generator<void>{
   }
   for(const d of SIDES){for(const y of fine?[1.95,2.4]:[2.4])b.beam(on(d,-HULL,HULL,y),on(d,HULL,HULL,y),.05,.05,'steel',false);for(const s of [-HULL,-2.75,0])if(d!==front||s)b.beam(on(d,s,HULL,1.92),on(d,s,HULL,1.92),.07,.07,'steel');for(const s of fine?[-4,4]:[]){b.beam(on(d,s-.94,5.02,.14),on(d,s+.94,5.02,1.0),.05,.06,'rust',false);b.beam(on(d,s+.94,5.02,.14),on(d,s-.94,5.02,1.0),.05,.06,'rust',false);}}
   wheel(b,'steel',front,0,2.75,r+.22,.62,.12,fine?14:8,0);wheel(b,'steel',front,0,2.75,r+.3,.3,.06,fine?10:6,4);strip(b,'steel',front,-.24,.24,2.0,2.36,r+.08,.18);
-  for(const s of [-1.5,-1.1])strip(b,'steel',front,s-.02,s+.02,DECK+.06,flat?WALL:5.1,r+.12,.04);for(let k=0;k<(fine?9:4);k++)strip(b,'steel',front,-1.5,-1.1,1.75+k*(fine?.36:.8),1.78+k*(fine?.36:.8),r+.12,.03);
+  for(const s of [-1.5,-1.1])strip(b,'steel',front,s-.02,s+.02,DECK+.06,flat?WALL:5.1,r+.12,.04);for(let k=0;k<(fine?flat?8:9:4);k++)strip(b,'steel',front,-1.5,-1.1,1.75+k*(fine?.36:.8),1.78+k*(fine?.36:.8),r+.12,.03);
   lockLamp(b,front,fine);if(!flat)b.lathe([[1.1,5.95],[1.1,6.2],[.2,6.45]],0,'rust',fine?12:6);b.done();yield;
 }
 /** Two freight containers, the upper one set down in a hurry. */
@@ -281,11 +281,11 @@ function* freight({b,fine,front,flat}:Site):Generator<void>{
   b.done();
 }
 /** The cold store of the kitchens, on brass castors: enamel panels, a lever as long as a forearm, covers of silver on top. */
-function* pantry({b,fine,front}:Site):Generator<void>{
+function* pantry({b,fine,front,flat}:Site):Generator<void>{
   courses(b,'parallelTiles',2,DECK+.06,3.95,HULL,HULL,0);lid(b,'steel',HULL,3.97);
   for(const d of SIDES){for(let s=-HULL;s<=HULL+.01;s+=2*HULL/4)if(d!==front||Math.abs(s)>1.6)strip(b,'hotelBrass',d,s-.05,s+.05,DECK+.06,3.95,HULL,.05);b.beam(on(d,-HULL-.12,HULL+.02,3.98),on(d,HULL+.12,HULL+.02,3.98),.3,.16,'hotelOak');b.beam(on(d,-HULL,HULL-.1,4.36),on(d,HULL,HULL-.1,4.36),.05,.05,'hotelBrass',false);for(const s of [-HULL,-1.8,1.8])b.beam(on(d,s,HULL-.1,4.2),on(d,s,HULL-.1,4.2),.05,.05,'hotelBrass',false);}
   b.done();yield;
-  for(let k=0;k<(fine?6:2);k++){const [x,,z]=on(front,-4.4+k*(fine?1.75:6),HULL-.9,0);b.lathe([[.5,0],[.5,.05],[.44,.1],[.36,.3],[.16,.42],[.05,.44],[.06,.5],[0,.52]],4.05,'steel',fine?12:6,x,z);}
+  for(let k=0;k<(fine?6:2);k++){const [x,,z]=on(front,-4.4+k*(fine?1.75:6),HULL-.9,0);b.lathe([[.5,0],[.5,.05],[.44,.1],[.36,.3],[.16,.42],[.05,.44],[.06,.5],[0,.52]],flat?3.98:4.05,'steel',fine?12:6,x,z);}
   door(b,front,fine,'parallelTiles','hotelBrass',false);strip(b,'hotelBrass',front,.55,.62,2.0,2.95,HULL+.3,.06);lockLamp(b,front,fine);b.done();yield;
 }
 const BODIES:Partial<Record<StageId,(site:Site)=>Generator<void>>>={outer:granary,abyss:pumps,orchestra:stalls,circus:wagon,mountain:tank,parallel:freight,ultrareal:pantry};
@@ -298,10 +298,13 @@ function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   yield* (BODIES[skin.stage]??store)({b,kit,fine,front,flat,random:skin.random});
 }
 
+/** Over the footprint, or nearer to it than `margin`. A square turned by quarters is the same square, so nothing has to be turned back. */
+const below=(centre:Position,q:{x:number;z:number},margin=0)=>Math.abs(q.x-centre.x)<SIDE+margin&&Math.abs(q.z-centre.z)<SIDE+margin;
+
 /** Seconds inside add up, seconds outside count down: whoever pops out for a breath has not started afresh. */
 function rule(p:Placed,ctx:RuleContext):Rule{
   let strain=0,open=false,known=false;
-  const under=(q:{x:number;z:number})=>{const l=p.local(q.x,q.z);return Math.abs(l.x)<SIDE&&Math.abs(l.z)<SIDE;};
+  const under=(q:{x:number;z:number})=>below(p.centre,q);
   return {
     state:()=>open||known?1:0,
     step(dt,q,floor){
@@ -317,20 +320,25 @@ function rule(p:Placed,ctx:RuleContext):Rule{
 
 // ---- What the pursuers do about it --------------------------------------------------------------------------------
 /** Seconds bent at a mouth, and waiting there afterwards; metres one sees along a row, and at which hands find a body in
- * the dark, at first and at most; seconds between two boards that creak; how far before a mouth one stands. */
-export const DEN={bend:3,wait:6,row:8,reach:1.5,most:3.2,renew:1.5,sill:.75} as const;
+ * the dark, at first and at most; seconds between two boards that creak; by how much they get faster in there; how far before a mouth one stands. */
+export const DEN={bend:3,wait:6,row:8,reach:1.5,most:4,renew:1.5,haste:.32,sill:.75} as const;
 /** What a mask does next: walk to `goal`, or stand there and look towards `face`. `done`: it has looked everywhere. */
 export type Errand={goal:Position|null;face:number;done:boolean};
-type Search={mouth:number;been:number;clock:number;bent:boolean};
+type Search={mouth:number;been:number;clock:number;bent:boolean;/** the board whose promise turned out empty */empty:number;/** whether it has come to ask since the last step */asked:boolean};
+/** Metres from the walls at which he begins to matter: from there on it is remembered how he moves. */
+const NEAR=6;
 const LANE=2,snap=(v:number)=>Math.max(-4,Math.min(4,Math.round(v/LANE)*LANE));
-/** Both on one line between two rows of posts: the way from one to the other is straight. */
-const row=(a:number,b:number)=>Math.abs(a-snap(b))<.42&&Math.abs(b-snap(b))<.42;
+/** Both on one line between two rows of posts: the way from one to the other is straight. A body that leans against a post
+ * is .43 off the line, and has to count: else whoever presses himself into a corner could not be reached there. */
+const row=(a:number,b:number)=>Math.abs(a-snap(b))<.44&&Math.abs(b-snap(b))<.44;
 /** One dark place under a floor, as the pursuers know it. The class of the enemies asks; nothing in here touches it.
  * `open`: they come in. `small`: those that need no gate to be opened. Points and errands are written over by the next question. */
 export class Den{
   private readonly sills:readonly {x:number;z:number;to:Dir}[];private readonly searches=new Map<number,Search>();
+  /** Bodies that went in to look for somebody, and leave by the nearest mouth. Whoever is only passing through goes where the graph of the house sends it. */
+  private guests=new WeakSet<Position>();
   private readonly errand:Errand={goal:null,face:0,done:false};private readonly way:Position={x:0,z:0};
-  private inside=false;private aim=-1;/** Seconds he has stayed since they may come in. */private stayed=0;private readonly last={x:0,z:0};private since=0;private readonly before={x:NaN,z:NaN};
+  private inside=false;private aim=-1;/** Seconds he has stayed since they may come in. */private stayed=0;private readonly last={x:0,z:0};private since=0;private boards=0;private readonly before={x:NaN,z:NaN};
   /** His pace as he crawls, and the same at the last board: nobody is caught on a round by whoever only follows. */
   private readonly pace={x:0,z:0};private readonly lead={x:0,z:0};
   constructor(private readonly p:Placed,private readonly open:()=>boolean){
@@ -341,6 +349,9 @@ export class Den{
   private static under(l:Position,margin=0){return Math.abs(l.x)<SIDE+margin&&Math.abs(l.z)<SIDE+margin;}
   /** Once per step, before the masks. Keeps two things only: where he was heading as he went in, and the last board that gave way. */
   step(dt:number,visitor:Position,floor:number){
+    // Whoever has stopped asking (sent home, given up) looks for nobody any more: its mouth is free, its back straight.
+    if(dt>0&&this.searches.size)for(const [id,s] of this.searches)if(s.asked)s.asked=false;else this.searches.delete(id);
+    if(!below(this.p.centre,visitor,NEAR)){this.inside=false;this.stayed=0;this.since+=dt;this.before.x=this.before.z=NaN;this.pace.x=this.pace.z=0;return;}
     const l=this.local(visitor),inside=floor<1&&Den.under(l);
     if(inside&&!this.inside){
       const dx=l.x-(Number.isNaN(this.before.x)?0:this.before.x),dz=l.z-(Number.isNaN(this.before.z)?0:this.before.z);let best=-Infinity;this.aim=-1;
@@ -349,29 +360,35 @@ export class Den{
     }
     const blend=1-Math.exp(-dt*3),speed=(now:number,then:number)=>dt>0&&Math.abs(now-then)<1?(now-then)/dt:0;this.pace.x+=(speed(l.x,this.before.x)-this.pace.x)*blend;this.pace.z+=(speed(l.z,this.before.z)-this.pace.z)*blend;
     this.stayed=inside&&this.open()?this.stayed+dt:0;this.since+=dt;const moved=Math.hypot(l.x-this.last.x,l.z-this.last.z);
-    if(inside&&(!this.inside||this.since>=DEN.renew&&moved>.5)){this.last.x=l.x;this.last.z=l.z;this.lead.x=this.pace.x;this.lead.z=this.pace.z;this.since=0;}
+    if(inside&&(!this.inside||this.since>=DEN.renew&&moved>.5)){this.last.x=l.x;this.last.z=l.z;this.lead.x=this.pace.x;this.lead.z=this.pace.z;this.since=0;this.boards++;}
     this.inside=inside;this.before.x=l.x;this.before.z=l.z;
   }
-  holds(q:Position|null|undefined,margin=0):boolean{return !!q&&Den.under(this.local(q),margin);}
+  holds(q:Position|null|undefined,margin=0):boolean{return !!q&&below(this.p.centre,q,margin);}
   /** Is a body under the floor out of this mask's sight? Whoever stands outside sees boards. Bent down at a mouth it sees the row before it. */
   hides(id:number,from:Position,body:Position,small=false):boolean{
-    const b=this.local(body);if(!Den.under(b))return false;
-    const a=this.local(from);if(Den.under(a))return false;
+    if(!this.holds(body)||this.holds(from))return false;
     if(!small&&!this.searches.get(id)?.bent)return true;
+    const b=this.local(body),a=this.local(from);
     for(const s of this.sills)if(Math.hypot(a.x-s.x,a.z-s.z)<1.2){const along=s.x?Math.abs(a.x-b.x):Math.abs(a.z-b.z),aside=Math.abs(s.x?b.z:b.x);return along>DEN.row||aside>1.1;}
     return true;
   }
   /** Both under the floor and near enough to be felt. The longer he stays, the farther his breath is heard: no round is endless. */
-  finds(from:Position,body:Position):boolean{return this.holds(from)&&this.holds(body)&&Math.hypot(from.x-body.x,from.z-body.z)<Math.min(DEN.most,DEN.reach+this.stayed*.12);}
+  finds(from:Position,body:Position):boolean{return this.holds(from)&&this.holds(body)&&Math.hypot(from.x-body.x,from.z-body.z)<Math.min(DEN.most,DEN.reach+this.stayed*.18);}
+  /** Factor on the pace of a mask in there: the longer he stays, the surer they get on their knees. */
+  haste(at:Position){return this.stayed&&this.holds(at)?1+Math.min(DEN.haste,this.stayed*.016):1;}
   /** Is this mask down on its hands: under the floor, or before a mouth? */
   bent(id:number,at:Position):boolean{return this.searches.get(id)?.bent===true||this.holds(at);}
   /** Whether masks of this size may go in now. */
   admits(small=false){return small||this.open();}
   /** The next metres on the way from `at` to `goal`, wherever one of the two lies under the floor; null: walk as anywhere.
-   * The graph of the house has nodes four metres apart, the rows between the posts lie two apart. */
+   * The graph of the house has nodes four metres apart, the rows between the posts lie two apart. `at` is the body's own
+   * point, the same object from step to step. */
   path(at:Position,goal:Position,small=false):Position|null{
-    const a=this.local(at),g=this.local(goal),to=Den.under(g),within=Den.under(a,.7);
-    if(!within&&!to||!within&&!this.admits(small))return null;
+    const to=this.holds(goal),inside=this.holds(at);
+    // In the open, with nothing to look for in here or nobody let in: two guides who disagree would keep it on the sill.
+    if(!inside&&(!to||!this.admits(small))||!to&&!this.guests.has(at)){if(!inside)this.guests.delete(at);return null;}
+    if(to&&inside)this.guests.add(at);
+    const a=this.local(at),g=this.local(goal),within=Den.under(a,.7);
     let sill=this.sills[0],least=Infinity;for(const s of this.sills){const d=Math.hypot(s.x-a.x,s.z-a.z)+Math.hypot(s.x-g.x,s.z-g.z);if(d<least){least=d;sill=s;}}
     if(!sill)return null;
     if(!within)return Math.hypot(sill.x-a.x,sill.z-a.z)<.5?this.world(Math.sign(sill.x)*4,Math.sign(sill.z)*4):this.world(sill.x,sill.z);
@@ -383,6 +400,9 @@ export class Den{
     if(!Den.under(a)&&Math.min(Math.abs(a.x),Math.abs(a.z))>.6)return this.world(sill.x,sill.z);
     if(to&&!ahead&&(row(a.z,g.z)||row(a.x,g.x)))return this.world(g.x,g.z);
     if(Math.abs(a.x-u)<.3&&Math.abs(a.z-v)<.3||!to&&this.leaving(a,sill))return to?ahead?this.world(u,v):this.world(g.x,g.z):this.world(sill.x,sill.z);
+    // First onto the line he crawls along, then along it: beside him one would only keep him company.
+    const along=Math.abs(this.pace.x)>Math.abs(this.pace.z);
+    if(to&&along&&Math.abs(a.x-x)<.25&&Math.abs(a.z-v)>=.25)return this.world(x,v);
     if(Math.abs(a.z-z)<.25&&Math.abs(a.x-u)>=.25)return this.world(u,z);
     if(Math.abs(a.x-x)<.25&&Math.abs(a.z-v)>=.25)return this.world(x,v);
     return this.world(x,z);
@@ -394,13 +414,14 @@ export class Den{
   /** A mask that believes him under the floor. `about`: the point it is looking into. Null: it has no business here. */
   search(id:number,at:Position,about:Position|null,dt:number,small=false):Errand|null{
     let s=this.searches.get(id);
-    if(!s){if(!this.holds(about,1.6))return null;this.searches.set(id,s={mouth:-1,been:0,clock:0,bent:false});}
-    const e=this.errand,a=this.local(at);e.goal=null;e.done=false;s.clock+=dt;
+    if(!s){if(!this.holds(about,1.6))return null;this.searches.set(id,s={mouth:-1,been:0,clock:0,bent:false,empty:-1,asked:true});}
+    s.asked=true;const e=this.errand,a=this.local(at);e.goal=null;e.done=false;s.clock+=dt;
     if(this.admits(small)){
-      s.bent=false;s.mouth=-1;const crawls=Math.hypot(this.lead.x,this.lead.z)>.6,t=crawls?this.early(a,this.last)+Math.min(this.since,2*DEN.renew):0;
-      // Every board tells it where he was; it goes to where he must be by now.
+      s.bent=false;s.mouth=-1;const crawls=s.empty!==this.boards&&Math.hypot(this.lead.x,this.lead.z)>.6,t=crawls?this.early(a,this.last)+Math.min(this.since,2*DEN.renew):0;
+      // Every board tells it where he was; it goes to where he must be by now, and if he is not, to the board itself.
       const x=crawls?snap(this.last.x+this.lead.x*t):this.last.x,z=crawls?snap(this.last.z+this.lead.z*t):this.last.z,near=Math.hypot(a.x-x,a.z-z)<.7;
       if(!near){s.clock=0;const q=this.p.point(x,z);this.way.x=q.x;this.way.z=q.z;e.goal=this.way;return e;}
+      if(crawls){s.empty=this.boards;s.clock=0;}
       // On its knees at the board that creaked, it turns once round.
       e.face=s.clock*1.6;if(s.clock>DEN.wait)this.end(id,e);return e;
     }
@@ -423,7 +444,7 @@ export class Den{
   /** It has seen him, or been called away, or been blinded: whatever it does next, it starts anew. */
   leave(id:number){this.searches.delete(id);}
   busy(id:number){return this.searches.has(id);}
-  reset(){this.searches.clear();this.inside=false;this.aim=-1;this.since=this.stayed=0;this.before.x=this.before.z=NaN;this.pace.x=this.pace.z=this.lead.x=this.lead.z=0;}
+  reset(){this.searches.clear();this.guests=new WeakSet();this.inside=false;this.aim=-1;this.since=this.stayed=0;this.before.x=this.before.z=NaN;this.pace.x=this.pace.z=this.lead.x=this.lead.z=0;}
 }
 
 const MARK=['............','.....##.....','...######...','.##########.','############','..########..','..########..','..########..','..########..','..#.#..#.#..','..#.#..#.#..','............'];
@@ -434,5 +455,5 @@ const MARKS:Partial<Record<StageId,readonly string[]>>={
   mountain:['............','.....##.....','...######...','.##########.','.##########.','.##########.','.##########.','############','..#..##..#..','..#.#..#.#..','..##....##..','............'],
   parallel:['............','....########','....#.#.#.##','....########','.##########.','.#.#.#.#.##.','.#.#.#.#.##.','.##########.','..#..##..#..','..#..##..#..','............','............'],
   ultrareal:['............','............','..#...#...#.','.##########.','.#...##...#.','.#...##...#.','.#...##...#.','.##########.','..#..##..#..','..#..##..#..','............','............']};
-const kind:Kind={id:'azekura',name:()=>'校倉',plans:[footprint],max:1,top:9.9,underDeck:true,tris:{high:4500,phone:1900,crown:1800},mark:stage=>MARKS[stage]??MARK,build,rule};
+const kind:Kind={id:'azekura',name:()=>'校倉',plans:[footprint],max:1,top:9.95,underDeck:true,tris:{high:4500,phone:1900,crown:1800},mark:stage=>MARKS[stage]??MARK,build,rule};
 export default kind;

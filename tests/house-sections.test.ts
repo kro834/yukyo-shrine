@@ -1,0 +1,103 @@
+import {strict as assert} from 'node:assert';
+import {test} from 'node:test';
+import {DIR} from '../app/corridor-plans.ts';
+import {buildCell,boatCeiling,BOAT,coffered,covered,planned,seam,steep,veranda,wayOf} from '../app/house/cells.ts';
+import {raiseSections} from '../app/house/sections.ts';
+import type {Kit} from '../app/build-kit.ts';
+import type {StageId} from '../app/stage-profile.ts';
+import {underUpperDeck} from '../app/ground-clearance.ts';
+import {layoutOf,perCell,raised,STAGES,type Piece} from './house-bench.ts';
+function* cells(kit:Kit){for(const c of kit.layout.cells)if(planned(c)){kit.stand(c.x,c.z);buildCell(kit,c);yield;}kit.level(0);}
+function* both(kit:Kit){yield* cells(kit);yield* raiseSections(kit);}
+const kept=new Map<string,ReturnType<typeof raised>>();
+const world=(stage:StageId,seed:number,mobile=false,raise:(k:Kit)=>Iterable<unknown>=both)=>{const k=[stage,seed,mobile,raise.name].join();let w=kept.get(k);if(!w){if(kept.size>3)kept.clear();kept.set(k,w=raised(stage,seed,raise,{mobile}));}return w;};
+const name=(p:Piece)=>`${p.material} ${p.min.map(v=>v.toFixed(2))} … ${p.max.map(v=>v.toFixed(2))} over ${p.lift.toFixed(2)}`;
+/** Pieces by every cell that they touch. */
+function byCell(pieces:readonly Piece[]){const map=new Map<string,Piece[]>();for(const p of pieces)for(let x=Math.round((p.min[0]+.01)/4);x<=Math.round((p.max[0]-.01)/4);x++)for(let z=Math.round((p.min[2]+.01)/4);z<=Math.round((p.max[2]-.01)/4);z++){const k=x+','+z;(map.get(k)??map.set(k,[]).get(k)!).push(p);}return map;}
+const SEEDS=[1,2] as const;
+
+test('nothing hangs into the way of the tallest mask and nothing stands in it, in any stage, on a desktop and on a phone',()=>{
+  for(const stage of STAGES)for(const seed of SEEDS)for(const mobile of [false,true]){
+    const {pieces,layout,kit}=world(stage,seed,mobile),at=byCell(pieces);
+    for(const c of layout.cells){
+      if(!planned(c))continue;const w=wayOf(kit,c),x=c.x*4,z=c.z*4,ways=[[x-.67,z-.67,x+.67,z+.67],...DIR.flatMap(([dx,dz],d)=>w.open[d]?[[x+Math.min(dx*2,-.67*Math.abs(dz)),z+Math.min(dz*2,-.67*Math.abs(dx)),x+Math.max(dx*2,.67*Math.abs(dz)),z+Math.max(dz*2,.67*Math.abs(dx))]]:[])];
+      for(const p of at.get(c.x+','+c.z)??[]){
+        if(!ways.some(([x1,z1,x2,z2])=>p.min[0]<x2-.01&&p.max[0]>x1+.01&&p.min[2]<z2-.01&&p.max[2]>z1+.01))continue;
+        const bottom=p.min[1],top=p.max[1],tread=steep(kit,c);
+        // Treads are measured from their own height, which is the slope's in their middle.
+        assert.ok(bottom>=2.795||top<=.06||tread&&top<=.16,`${stage} ${seed} ${mobile} ${c.kind} ${c.section} ${c.x},${c.z}: ${name(p)}`);
+      }
+    }
+  }
+});
+test('two ceilings of different height are closed by a wall that belongs to the higher one',()=>{
+  for(const stage of ['shrine','abyss','orchestra','ultrareal','parallel','error'] as const){
+    const {pieces,layout,kit}=world(stage,2),at=byCell(pieces);let steps=0;
+    for(const c of layout.cells){
+      if(!planned(c)||!covered(kit,c)||c.kind==='cave'&&!veranda(kit,c)&&stage!=='orchestra'&&stage!=='ultrareal'&&stage!=='parallel')continue;const w=wayOf(kit,c);
+      DIR.forEach(([dx,dz],d)=>{
+        const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||!w.open[d]||!planned(n)||!covered(kit,n)||n.kind==='cave')return;
+        const from=seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate:0),to=seam(kit,c);if(to-from<.05)return;steps++;
+        for(const t of [-1.7,0,1.7])for(const y of [from+.02,(from+to)/2,to-.02]){const x=c.x*4+dx*1.9+dz*t,z=c.z*4+dz*1.9+dx*t;assert.ok(at.get(c.x+','+c.z)?.some(p=>p.min[0]<=x&&p.max[0]>=x&&p.min[2]<=z&&p.max[2]>=z&&p.min[1]<=y&&p.max[1]>=y),`${stage} ${c.section}→${n.section} ${c.x},${c.z} at ${y.toFixed(2)}`);}
+      });
+    }
+    if(stage!=='parallel'&&stage!=='ultrareal')assert.ok(steps>20,stage+' '+steps);
+  }
+});
+test('every cell but a bridge has one floor, and steep climbs have six treads that stay within eight centimetres of the slope',()=>{
+  for(const stage of STAGES){
+    const {layout,kit}=world(stage,2),{pieces}=world(stage,2,false,cells),at=byCell(pieces);let climbs=0;
+    for(const c of layout.cells){
+      if(!planned(c))continue;const x=c.x*4,z=c.z*4,mine=(at.get(c.x+','+c.z)??[]).filter(p=>p.max[1]<=.06&&p.max[1]>-.3&&Math.min(p.max[0]-p.min[0],p.max[2]-p.min[2])>.2);
+      const over=mine.filter(p=>p.min[0]<=x+.1&&p.max[0]>=x+.1&&p.min[2]<=z+.1&&p.max[2]>=z+.1);
+      if(c.section==='bridge'){assert.equal(over.length,0,`${stage} bridge ${c.x},${c.z}`);continue;}
+      assert.ok(over.length,`${stage} no floor ${c.section} ${c.x},${c.z}`);
+      if(!steep(kit,c))continue;climbs++;const plane=layout.relief.plane(c.x,c.z),slope=[plane(x+2,z)-plane(x-2,z),plane(x,z+2)-plane(x,z-2)],a=Math.abs(slope[0])>.5?0:2,treads=new Set(mine.map(p=>p.lift.toFixed(3)));
+      assert.equal(treads.size,6,`${stage} treads ${c.x},${c.z}`);
+      for(const p of mine)for(const v of [p.min[a],p.max[a]]){const s=Math.max(-2,Math.min(2,v-(a?z:x))),there=a?plane(x,z+s):plane(x+s,z);assert.ok(Math.abs(p.lift+p.max[1]-there)<.1,name(p));}
+    }
+    if(stage==='shrine')assert.ok(climbs>10);if(stage==='mountain')assert.equal(climbs,0);
+  }
+});
+test('a hall has a column on every corner that four of its cells share, and each of them stops whoever walks into it',()=>{
+  for(const stage of STAGES)for(const seed of SEEDS){
+    const {layout,obstacles,kit}=world(stage,seed),is=(x:number,z:number)=>layout.grid.get(x+','+z)?.section==='hall';let columns=0;
+    for(const c of layout.cells)if(is(c.x,c.z)&&is(c.x+1,c.z)&&is(c.x,c.z+1)&&is(c.x+1,c.z+1)){
+      const x=c.x*4+2,z=c.z*4+2,there=obstacles.filter(o=>Math.abs((o.minX+o.maxX)/2-x)<.01&&Math.abs((o.minZ+o.maxZ)/2-z)<.01);if(stage==='circus'&&!there.length)continue;
+      assert.equal(there.length,1);assert.ok(Math.abs(there[0].maxX-there[0].minX-.5)<1e-6);columns++;
+    }
+    assert.ok(columns>=(stage==='circus'?1:4),`${stage} ${seed} ${columns}`);assert.ok(kit);
+    // Whatever else stands in a way leaves 2.9 m between the strips.
+    for(const o of obstacles){const c=layout.grid.get(Math.round((o.minX+o.maxX)/8)+','+Math.round((o.minZ+o.maxZ)/8));if(c?.section==='torii')assert.ok([o.minX-c.x*4,-(o.maxX-c.x*4),o.minZ-c.z*4,-(o.maxZ-c.z*4)].some(v=>v>=1.179),`${stage} strip`);}
+  }
+});
+test('every lamp of the plan hangs where the table says',()=>{
+  for(const stage of ['shrine','abyss','orchestra','circus','error'] as const){
+    const {layout,lamps,kit}=world(stage,2);
+    for(const c of layout.cells){
+      if(!planned(c)||!c.lamp||c.section==='bridge'||c.section==='lane')continue;const w=wayOf(kit,c);if(w.lined)continue;
+      const near=lamps.filter(l=>Math.abs(l.position.x-c.x*4)<=2&&Math.abs(l.position.z-c.z*4)<=2);if(stage==='circus'&&Math.max(Math.abs(c.x*4),Math.abs(c.z*4))<=36)continue;
+      assert.ok(near.length,`${stage} ${c.kind} ${c.section} ${c.x},${c.z} has no lamp`);const l=near[0],off=Math.hypot(l.position.x-c.x*4,l.position.z-c.z*4),y=l.position.y;
+      if(c.section==='hall')assert.ok(off<.05,'hall');else if(c.section==='torii')assert.ok(off>1.3&&y<1.1||stage==='circus','torii '+off);
+      else if(c.section==='crossing'&&coffered(kit,c))assert.ok(off<.05&&y<=3.41&&y>=2.8,`crossing ${stage} ${off} ${y}`);
+      else if((c.section==='corridor'||c.section==='gallery'||c.section==='climb')&&c.h<3.8&&c.kind!=='cave'&&c.kind!=='factory'&&c.kind!=='bath'&&c.kind!=='cistern'){assert.ok(off>.9&&off<1.7,`${stage} ${c.section} ${off}`);if(w.out>=0){const [dx,dz]=DIR[w.out];assert.ok((l.position.x-c.x*4)*dx+(l.position.z-c.z*4)*dz<0,'a gallery is lit from its inner side');}}
+    }
+  }
+});
+test('the numbers of the pieces and their price',()=>{
+  // A straight gate cell, the last piece of its file: posts 1.64 beside the middle, tie at 2.80, lintel up to 3.55 and its tips 3.65.
+  const {layout,kit}=world('shrine',2),{pieces}=world('shrine',2,false,raiseSections),at=byCell(pieces),c=layout.cells.find(o=>o.section==='torii'&&wayOf(kit,o).run===0)!,mine=(at.get(c.x+','+c.z)??[]).filter(p=>Math.abs((p.min[2]+p.max[2])/2-c.z*4)<1.9),reds=mine.filter(p=>p.material==='candyRed');
+  assert.ok(Math.abs(Math.min(...reds.map(p=>p.min[0]))-(c.x*4-1.95))<.06);assert.ok(Math.abs(Math.max(...reds.map(p=>p.max[1]))-3.65)<.02);assert.ok(Math.abs(Math.min(...reds.filter(p=>p.min[1]>1).map(p=>p.min[1]))-2.8)<.01);
+  const budget:Record<string,readonly [number,number]>={torii:[3*110+70,2*62+30],hall:[54+110+110,38+70+60],crossing:[120,60],low:[96,56]};
+  for(const stage of STAGES)for(const mobile of [false,true]){
+    const {pieces,layout:l,total}=world(stage,1,mobile,raiseSections),cost=perCell(pieces),sums:Record<string,number[]>={};
+    for(const c of l.cells)if(c.section&&budget[c.section])(sums[c.section]??=[]).push(cost.get(c.x+','+c.z)??0);
+    for(const [s,list] of Object.entries(sums)){const mean=list.reduce((a,b)=>a+b,0)/list.length;assert.ok(mean<=budget[s][mobile?1:0],`${stage} ${mobile?'phone':'desktop'} ${s}: ${mean.toFixed(0)}`);}
+    assert.ok(total<(mobile?60000:95000),stage+' '+total);
+  }
+});
+test('nothing rises above a deck, and the same seed raises the same pieces',()=>{
+  for(const stage of STAGES){const {pieces}=world(stage,2,false,raiseSections);for(const p of pieces)if(underUpperDeck(p.min[0],p.max[0],p.min[2],p.max[2]))assert.ok(p.max[1]<=4.57,stage+' '+name(p));}
+  for(const stage of ['shrine','circus'] as const){const a=raised(stage,3,both),b=raised(stage,3,both);assert.deepEqual(a.pieces,b.pieces);assert.deepEqual(a.obstacles,b.obstacles);assert.deepEqual(a.lamps,b.lamps);}
+  assert.ok(layoutOf('shrine',3));
+});

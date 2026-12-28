@@ -2,6 +2,8 @@ import type {FinaleKind} from './enemy-traits.ts';
 import type {PactId} from './pacts.ts';
 import type {StageId} from './stage-profile.ts';
 import type {StructureCue} from './structures/types.ts';
+/** What the house moves: a pair of moon doors, a bell gate, a blind, and the whole of it when the bell changes the gates over. */
+export type HouseSound='leaf'|'gate'|'blind'|'swap';
 export type Surface='wood'|'stone'|'grass'|'carpet';
 export type Pace='run'|'walk'|'crouch';
 /** Discrete world events for sound and presentation. Enemies stay silent:
@@ -14,7 +16,8 @@ export type WorldCue=
  /** `force` absent: a hand slid it, as before. */
  |{kind:'door';open:boolean;force?:'slide'|'shoulder'|'slam'}
  |{kind:'offer';unlocked:boolean;surplus?:boolean;rite?:boolean}
- |{kind:'mechanism'}
+ /** `house`: no machine under a hand, but the house itself; `angle` from the view, right positive. */
+ |{kind:'mechanism';house?:{what:HouseSound;distance:number;angle:number}}
  |{kind:'burst';hits:number}
  |{kind:'time-stop'}
  |{kind:'time-resume'}

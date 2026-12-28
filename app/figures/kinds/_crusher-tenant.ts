@@ -29,7 +29,7 @@ export function sleepingJoint(s:Sculpt,bone:string,at:Vec){
  const inside=(x:number,y:number)=>1-smooth(.82,1.16,oval(x,y)+swallowed(x,y)+.22*(noise(x*27,y*27,6)-.5));
  const relief=(x:number,y:number)=>{const r=oval(x,y),lip=.010+.018*smooth(.96,1.08,r)*(1-smooth(1.10,1.34,r))*(lump(x,y)-.15)+.010*(lump(x*1.7,y*1.7)-.5)-.022*smooth(1.12,1.5,r);return mix(lip,sleeper(x,y)+.0012*(noise(x*150,y*150,2)-.5),inside(x,y));};
  s.net({nu,nv,exact:true,flip:true,bind:bone,stuff:CAST,occlusion:.6,
-  at:(u,v,out)=>{const [x,y,over]=point(u,v),far=smooth(.6,1,Math.abs(x)/JX),wide=1+far*.24*(noise(y*26+(x>0?5:1),1.5)-.55);out.set(at[0]+x*wide*(1-.22*over),at[1]+y,at[2]+(1-over)*relief(x,y)-.016*(x/JX)**2-over*.080-far*.02*noise(y*31,4.4));},
+  at:(u,v,out)=>{const [x,y,over]=point(u,v),far=smooth(.6,1,Math.abs(x)/JX),wide=1+far*.24*(noise(y*26+(x>0?5:1),1.5)-.55);out.set(at[0]+x*wide*(1-.34*over),at[1]+y,at[2]+(1-over)*relief(x,y)-.016*(x/JX)**2-over*.125-far*.02*noise(y*31,4.4));},
   shade:(_p,u,v)=>{const [x,y]=point(u,v);return (1-.55*Math.max(line(x,y,LIDS[0],.0052),line(x,y,LIDS[1],.0052),.95*line(x,y,MOUTH,.0040))-.35*Math.max(mound(x,y,-.013,-.0268,.011,.005),mound(x,y,.015,-.0268,.011,.005)))*mix(.62+.5*lump(x*1.7,y*1.7),1,inside(x,y))*(1-.35*smooth(.052,.080,y+.012*noise(x*40,1)));},
   blend:[[MORTAR,(_p,u,v)=>{const [x,y]=point(u,v);return 1-inside(x,y);}]]});
  // Behind it the joint is as empty as the others.
@@ -47,23 +47,23 @@ export function legs(s:Sculpt,{hip,knee,kneeZ,ankle,stance}:LegShape,house:strin
  for(const [k,d] of [['L',1],['R',-1]] as const){
   const x=stance*d,dusty=(p:THREE.Vector3)=>.75*smooth(.46,.30,p.y+.05*noise(p.x*31,p.y*19,p.z*31))*mix(.45,1,noise(p.x*60,p.y*40,p.z*60)),leg=(t:number,back:number):Vec=>[x+d*.002*Math.sin(t*3),ankle+long*t,kneeZ*t-back];
   // Thigh, kneecap, the edge of the shin bone, the calf behind it. The hip is lost inside the lowest storey.
-  s.loft([{at:[x,hip-.015,.012],rx:.056,rz:.058},{at:[x,knee+.060,axis(knee+.060)],rx:.049,rz:.052},{at:[x,knee,kneeZ-.006],rx:.049,rz:.053},{at:leg(.88,.006),rx:.042,rz:.047},{at:leg(.70,.010),rx:.043,rz:.052},{at:leg(.48,.007),rx:.035,rz:.043},{at:leg(.21,0),rx:.025,rz:.030},{at:leg(.06,0),rx:.030,rz:.033},{at:[x,ankle-.012,.002],rx:.030,rz:.036}],
-   {around:q(14,9),steps:q(19,13),stuff:HADA_K,bind:handOver(['shin'+k,'thigh'+k],[knee+.004],.028),blend:[DUSTY,dusty],shade:p=>1-.55*smooth(floor-.10,floor-.02,p.y)-.18*smooth(.55,.8,noise(p.x*40,p.y*14,p.z*40)),
+  s.loft([{at:[x,hip-.015,.012],rx:.056,rz:.058},{at:[x,knee+.060,axis(knee+.060)],rx:.049,rz:.052},{at:[x,knee,kneeZ-.006],rx:.049,rz:.053},{at:leg(.88,.006),rx:.042,rz:.047},{at:leg(.70,.010),rx:.043,rz:.052},{at:leg(.48,.007),rx:.035,rz:.043},{at:leg(.21,0),rx:.025,rz:.030},{at:leg(.06,0),rx:.0285,rz:.0325},{at:[x,ankle-.014,-.002],rx:.0245,rz:.030}],
+   {around:q(13,9),steps:q(18,13),occlusion:.45,stuff:HADA_K,bind:handOver(['shin'+k,'thigh'+k],[knee+.004],.028),blend:[DUSTY,dusty],shade:p=>1-.55*smooth(floor-.10,floor-.02,p.y)-.18*smooth(.55,.8,noise(p.x*40,p.y*14,p.z*40)),
     push:p=>{const mid=axis(p.y),a=Math.atan2(p.x-x,p.z-mid),front=Math.max(0,Math.cos(a)),cap=mound(p.y-knee-.002,a,0,0,.036,.85),shin=smooth(knee-.04,knee-.08,p.y)*smooth(ankle+.02,ankle+.10,p.y);
      // Kneecap with the tendon under it, a hard edge down the shin, the two dimples beside the knee, ankle bones.
      p.z+=.0125*cap+.0055*shin*front**6-.0045*shin*Math.exp(-(((Math.abs(a)-.75)/.35)**2));const pit=.0065*Math.exp(-(((Math.abs(a)-1.05)/.30)**2)-(((p.y-knee+.006)/.022)**2));p.x-=Math.sign(p.x-x)*pit;p.z-=pit*.5;
      p.x+=Math.sign(p.x-x)*.0075*Math.exp(-(((p.y-ankle-(Math.sign(p.x-x)===d?-.002:.008))/.013)**2)-(((Math.abs(a)-1.57)/.5)**2));}});
-  // The foot is a piece of its own, so that it can go away with the leg.
+  // The foot is a piece of its own, so that it can go away with the leg; the shin ends inside it, below the ankle bones.
   const toes:readonly (readonly [number,number,number,number])[]=[[-.0255,.158,.0125,.030],[-.0060,.166,.0092,.026],[.0095,.160,.0085,.024],[.0235,.148,.0080,.021],[.0355,.132,.0078,.018]];
-  s.loft([{at:[x,.036,-.058],rx:.020,rz:.024},{at:[x,.036,-.046],rx:.030,rz:.033},{at:[x,.044,-.012],rx:.031,rz:.044},{at:[x+d*.002,.043,.030],rx:.034,rz:.041},{at:[x+d*.004,.030,.080],rx:.041,rz:.029},{at:[x+d*.005,.021,.118],rx:.046,rz:.020},{at:[x+d*.006,.015,.140],rx:.040,rz:.013}],
+  s.loft([{at:[x,.036,-.058],rx:.020,rz:.024},{at:[x,.036,-.046],rx:.030,rz:.033},{at:[x,.044,-.012],rx:.031,rz:.044},{at:[x+d*.002,.043,.030],rx:.034,rz:.041},{at:[x+d*.004,.030,.080],rx:.041,rz:.029},{at:[x+d*.005,.0195,.118],rx:.045,rz:.0175},{at:[x+d*.004,.0145,.143],rx:.036,rz:.0085}],
    {around:q(14,9),steps:q(11,7),ends:[true,true],stuff:HADA_K,bind:'foot'+k,blend:[DUSTY,dusty],shade:p=>1-.4*smooth(.022,.004,p.y),
     push:p=>{const inner=smooth(.0,.03,(x-p.x)*d)*smooth(-.02,.02,p.z)*smooth(.10,.06,p.z);if(p.y<.020)p.y=mix(Math.max(p.y,.003),.013,.75*inner);
      // Tendons fan out from the ankle to the toes.
      if(p.y>.02&&p.z>.02&&p.z<.135){const w=smooth(.02,.05,p.z)*smooth(.135,.10,p.z),t=(p.z-.02)/.12;for(const toe of toes)p.y+=.0036*w*Math.exp(-(((p.x-x-d*mix(0,toe[0],.25+.75*t))/.0045)**2));}}});
-  s.loft([{at:[x,ankle+.034,.010],rx:.0300,rz:.0345},{at:[x,ankle+.010,.003],rx:.0335,rz:.038},{at:[x,ankle-.022,.004],rx:.033,rz:.050}],{around:q(12,8),steps:q(3,2),level:true,stuff:HADA_K,bind:'foot'+k,blend:[DUSTY,dusty]});
-  toes.forEach(([a,z,r,l],i)=>{const tx=x+d*a,bent=i?.0050:.0015,tip=tx+(i?0:d*.0030);
-   s.limb([[tx-d*a*.10,.0165,z-l],[tx,r*1.05+bent*1.4,z-l*.45],[tip,r*.92,z]],[r*.92,r,r*.88],{around:q(6,5),steps:q(3,3),stuff:HADA_K,bind:'foot'+k,blend:[DUSTY,dusty]});
-   s.net({nu:2,nv:1,exact:true,flip:true,stuff:TSUME,bind:'foot'+k,at:(u,v,p)=>{p.set(tip+(u-.5)*r*1.25,r*1.86-.36*r*Math.abs(u-.5)*2-(v>.5?0:.0030),z+r*.35-v*r*1.05);}});
+  // Toes that grip: a knuckle, a sag behind it, and a round pad pressed flat on the floor. The nail lies on the last joint.
+  toes.forEach(([a,z,r,l],i)=>{const tx=x+d*a,bent=i?.0062:.0020,tip=tx+(i?-d*.0018*i:d*.0032),end=r*.60;
+   s.limb([[tx-d*a*.16,.0175,z-l-.010],[tx,r*1.05+bent,z-l*.52],[tip,r*1.02,z-r*.35],[tip,r*.86,z+r*.55],[tip,r*.72,z+r*.95]],[r*.95,r*.98,r*1.02,r*.84,r*.36],{around:q(7,5),steps:q(5,4),stuff:HADA_K,bind:'foot'+k,blend:[DUSTY,dusty],shade:p=>1-.35*smooth(.006,.001,p.y)});
+   s.net({nu:2,nv:1,exact:true,flip:true,stuff:TSUME,bind:'foot'+k,at:(u,v,p)=>{const side=Math.abs(u-.5)*2;p.set(tip+(u-.5)*r*1.25,r*(v>.5?2.18:1.92)-.18*r*side,z+(v>.5?-r*.30:r*.62-end*.5*side));}});
   });
   // Where the thigh goes in, the underside of the house is broken open and black.
   const from=axis(floor);s.net({nu:q(9,6),nv:1,exact:true,closed:true,stuff:HOLE,bind:house,at:(u,v,p)=>{const a=u*Math.PI*2,r=v>.5?.040:.064+.022*noise(Math.cos(a)*2+x*9,Math.sin(a)*2);p.set(x+Math.sin(a)*r,floor-.006,from+Math.cos(a)*r*.95);}});

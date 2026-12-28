@@ -1,6 +1,7 @@
+import * as THREE from 'three';
 import type {Wall} from '../shrine-layout.ts';
-import {ALL,NX,NY,NZ,PX,PY,PZ} from '../static-batch.ts';
-import {STAIRS} from '../annex.ts';
+import {ALL,NY,PY} from '../static-batch.ts';
+import {DIR} from '../corridor-plans.ts';
 import {underUpperDeck,UNDER_DECK} from '../ground-clearance.ts';
 import {buildYokochoFront} from '../yokocho-front.ts';
 import {outdoorTimberBay} from '../outdoor-timber.ts';
@@ -11,38 +12,49 @@ import {buildParallelWall} from '../parallel-world.ts';
 import {buildCircusWall} from '../circus-scenery.ts';
 import type {createWallPostCollector} from '../wall-posts.ts';
 import type {Kit} from '../build-kit.ts';
+import {openLane,openSides} from './bridges.ts';
+import {PRECINCT,fieldWall,laneCoping} from './facades.ts';
+import {edgeFrame} from './frame.ts';
+import {BAY,POST,WALL_HALF,dressWall,letterOf,lined,variationOf} from './interior.ts';
+import {LIT,dirOf,firstFront,insideOf,litPanels,litWall,plate} from './panels.ts';
+export {insideOf};
 
-/** The cell a bay of wall belongs to: the one it is looked at from. */
-export const insideOf=(w:Pick<Wall,'x'|'z'|'insideX'|'insideZ'>):[cx:number,cz:number]=>[Math.round((w.x+w.insideX*2)/4),Math.round((w.z+w.insideZ*2)/4)];
+type Cell=Kit['layout']['cells'][number];
+/** The two cells a bay of wall stands between; the outer one may be mass or a garden. */
+const cellsAt=({layout}:Kit,w:Pick<Wall,'x'|'z'|'insideX'|'insideZ'>):[Cell|undefined,Cell|undefined]=>{const [x,z]=insideOf(w);return [layout.grid.get(x+','+z),layout.grid.get((x-w.insideX)+','+(z-w.insideZ))];};
+/** Height that the inside of a wall is dressed to: a covered bridge across open country brings a ceiling of its own. */
+const ceilingOf=({layout}:Kit,c:Cell)=>openSides(layout).covers.get(c.x+','+c.z)?.h??c.h;
+/** Lit paper on a wall that its stage builds in a manner of its own. */
+function litOver(kit:Kit,w:Wall,rise:number){
+  if(!litWall(kit.layout,w)||!w.twoSided)return;const [x,z]=insideOf(w),f=edgeFrame(kit,x-w.insideX,z-w.insideZ,dirOf(w.insideX,w.insideZ));
+  litPanels(plate(f,2-rise),{...LIT,frame:kit.gothic?'stone':kit.circus?'circusDark':'hotelOak'});
+}
 /** One bay of wall with everything fixed to it. */
 export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostCollector>){
   const {seed,layout,mobile,hotel,mountain,parallel,circus,gothic,add,box,boards,rock,fixture,site}=kit;
   const {cave,landforms}=site;
-  if(hotel){const kind=w.kind??'hall';buildHotelWall(w,kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));if(w.twoSided)buildHotelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));return;}
+  if(hotel){const kind=w.kind??'hall';buildHotelWall(w,kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));if(w.twoSided)buildHotelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));litOver(kit,w,.15);return;}
   if(parallel){const cell=layout.grid.get(Math.round((w.x+w.insideX*2)/4)+','+Math.round((w.z+w.insideZ*2)/4));const kind=cell?.kind??'hall';buildParallelWall(w,kind,add);if(w.twoSided)buildParallelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add);return;}
   if(mountain){buildMountainWall(w,w.kind??'hall',add);return;}
-  if(circus){buildCircusWall(w,add,mobile);return;}
-  const kind=w.kind??'hall';
+  if(circus){buildCircusWall(w,add,mobile);litOver(kit,w,.10);return;}
+  const [inner,outer]=cellsAt(kit,w),bridge=inner?.section==='bridge'&&openSides(layout).covers.has(inner.x+','+inner.z);
+  const kind=bridge&&(w.kind==='field'||w.kind==='yokocho')?'passage':w.kind??'hall';
   if(gothic){
     box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,'concrete');
     const top=underUpperDeck(w.x-2,w.x+2,w.z-2,w.z+2)?Math.min(w.h,UNDER_DECK):w.h;
     buildGothicWall({...w,h:top},add,box);
     if(w.twoSided)buildGothicWall({...w,h:top,insideX:-w.insideX,insideZ:-w.insideZ},add,box);
-    return;
+    litOver(kit,w,.17);return;
   }
   if(kind==='yokocho'){
-    const adjacent=layout.narrows.some(n=>Math.abs(n.x-(w.x+w.insideX*2))<.1&&Math.abs(n.z-(w.z+w.insideZ*2))<.1);
+    const adjacent=!!inner&&lined(kit,inner.x,inner.z);
     const v=(Math.imul(Math.round(w.x),73856093)^Math.imul(Math.round(w.z),19349663)^seed)>>>0;
-    box(w.x,adjacent?2.85:4.6,w.z,w.alongX?4:.3,adjacent?5.7:2.2,w.alongX?.3:4,v%3===0?'plaster':'wood');
-    // The upper floor ends in a dark ledge against the sky; bare plaster up there gets the posts of its frame.
-    box(w.x,5.76,w.z,w.alongX?4:.62,.12,w.alongX?.62:4,'dark');
-    if(v%3===0&&!adjacent)for(const t of [-1.25,1.25])box(w.x+w.insideX*.17+(w.alongX?t:0),4.75,w.z+w.insideZ*.17+(w.alongX?0:t),w.alongX?.13:.06,1.9,w.alongX?.06:.13,'dark');
+    box(w.x,adjacent?2.85:4.6,w.z,w.alongX?4:.3,adjacent?5.7:2.2,w.alongX?.3:4,v%3===0?'plaster':'wood',f0(kit,w)|PY);
     if(!adjacent)buildYokochoFront(box,w.x+w.insideX*.18,w.z+w.insideZ*.18,w.alongX,w.insideX,w.insideZ,v);
-    const x=w.x+w.insideX*.18,z=w.z+w.insideZ*.18;
-    box(x,4.15,z,w.alongX?1.65:.06,1.15,w.alongX?.06:1.65,'paper');
-    for(const t of [-.82,0,.82])box(x+(w.alongX?t:0),4.15,z+(w.alongX?0:t),.07,1.25,.07,'dark');
-    box(x,4.76,z,w.alongX?1.86:.16,.1,w.alongX?.16:1.86,'dark');
-    if(v%7===0){box(x,3.72,z,w.alongX?.66:.18,.32,w.alongX?.18:.66,'steel');}
+    // The upper storey of the alley: a papered window in its frame, and a tin sign on every seventh house.
+    const face=plate(edgeFrame(kit,...insideOf(w),dirOf(-w.insideX,-w.insideZ)),1.85);
+    face.bar(0,4.15,.06,1.65,1.15,'paper');for(const t of [-.82,0,.82])face.bar(t,4.15,.09,.07,1.25,'dark',face.SIDES);
+    face.bar(0,4.76,.13,1.86,.1,'dark',NY|face.SIDES);if(v%7===0)face.bar(0,3.72,.14,.66,.32,'steel',NY|face.SIDES);
     return;
   }
   if(kind==='cave'){
@@ -63,64 +75,59 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
         }
       }
     }
-    else {rock(w.x-w.insideX*2.2,w.h/2,w.z-w.insideZ*2.2,w.alongX?4.6:4.5,w.h+1.5,w.alongX?4.5:4.6);}
+    else fieldWall(kit,w);
     return;
   }
+  // Behind an inner lining only the bare wall is left: nobody will ever see its face.
+  if(!w.twoSided&&inner&&lined(kit,inner.x,inner.z)){box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,'dark',f0(kit,w));return;}
   if(kind==='shop'){
-    box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,'wood');
-    const x=w.x+w.insideX*.19,z=w.z+w.insideZ*.19;
-    box(x,1.8,z,w.alongX?3.6:.07,2.4,w.alongX?.07:3.6,'paper');
-    for(const y of [.6,1.8,3])box(x,y,z,w.alongX?4:.15,.1,w.alongX?.15:4,'dark');
-    for(const side of [-1,1])box(x+(w.alongX?side*1.8:0),2,z+(w.alongX?0:side*1.8),.12,4,.12,'dark');return;
+    const h=w.h,top=Math.min(3,h-.14),face=plate(edgeFrame(kit,...insideOf(w),dirOf(-w.insideX,-w.insideZ)),1.85);
+    box(w.x,h/2,w.z,w.alongX?4:.3,h,w.alongX?.3:4,'wood',f0(kit,w));
+    // Shelves behind paper: three wide panes in a frame, and over them the board that once carried the name.
+    face.bar(0,(.6+top)/2,.06,3.6,top-.6,'paper');for(const y of [.6,(.6+top)/2+.25,top])face.bar(0,y,.10,4,.1,'dark',y>1.7?NY:PY);
+    for(const t of [-1.8,1.8])face.bar(t,h/2,.12,.12,h,'dark',face.SIDES);for(const t of [-.6,.6])face.bar(t,(.6+top)/2,.09,.07,top-.6,'dark',face.SIDES);
+    if(!mobile)for(let i=0;i<6;i++)face.bar(-1.5+i*.6,(.6+top)/2,.072,.02,top-.6,'dark');
+    if(h>3.3){face.bar(0,h-.12,.11,4,.18,'dark',NY);if(h>4)for(const y of [3.25,4.4])if(y<h-.4)face.bar(0,y,.09,4,.14,'dark',NY);}
+    return;
   }
   if(kind==='factory'||kind==='bath'||kind==='cistern'){
-    const bath=kind==='bath',factory=kind==='factory',x=w.x+w.insideX*.19,z=w.z+w.insideZ*.19;
-    box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,bath?'tile':'concrete');
-    box(x,.55,z,w.alongX?4:.05,1.1,w.alongX?.05:4,bath?'tile':factory?'rust':'steel');
-    for(const side of [-1,1])box(x+(w.alongX?side*1.9:0),w.h/2,z+(w.alongX?0:side*1.9),.16,w.h,.16,factory?'steel':'concrete');
+    const bath=kind==='bath',factory=kind==='factory',h=w.h,post=factory?'steel':'concrete',face=plate(edgeFrame(kit,...insideOf(w),dirOf(-w.insideX,-w.insideZ)),1.85);
+    box(w.x,h/2,w.z,w.alongX?4:.3,h,w.alongX?.3:4,bath?'tile':'concrete',f0(kit,w));
+    face.bar(0,.55,.065,4,1.1,bath?'tile':factory?'rust':'steel',PY);for(const t of [-1.9,1.9])face.bar(t,h/2,.12,.16,h,post,face.SIDES);
+    // A high hall gets a second belt where its lower neighbours end.
+    if(h>4)face.bar(0,3.3,.09,4,.18,post,PY|NY);
     if(factory){
-      box(x,2.4,z,w.alongX?2.7:.08,1.2,w.alongX?.08:2.7,'steel');
-      for(let j=-3;j<=3;j++)box(x+(w.alongX?j*.35:0),2.4,z+(w.alongX?0:j*.35),w.alongX?.12:.1,1.1,w.alongX?.1:.12,'black');
+      const top=Math.min(3,h-.12),y=(top+1.8)/2;face.bar(0,y,.05,2.7,top-1.8,'black');
+      for(let j=-3;j<=3;j++)face.bar(j*.35,y,.085,.10,top-1.8,'steel',mobile?0:face.SIDES);for(const v of [1.8,top])face.bar(0,v,.10,2.9,.08,'steel',v<2?PY:NY);
     }
     return;
   }
-  box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,'dark',ALL&~NY);
-  // Joinery is fixed to that wall: its rear faces and the butted ends of full-width members are never visible.
-  const back=w.insideX>0?NX:w.insideX<0?PX:w.insideZ>0?NZ:PZ,ends=w.alongX?PX|NX:PZ|NZ,level=PY|NY,mounted=ALL&~back,rail=mounted&~ends,stile=mounted&~level;
-  const x=w.x+w.insideX*.18,z=w.z+w.insideZ*.18;
-  const variation=Math.abs(Math.round(w.x)*13+Math.round(w.z)*7+seed)%7,screen=variation===2||variation===3||variation===4;
-  const luminous=screen&&!w.twoSided&&Math.abs(Math.round(w.x+w.z)+seed)%9===0;
-  if(!screen&&variation>=2)boards(x+w.insideX*.0275,z+w.insideZ*.0275,w.insideX,w.insideZ,3.7,.775,2.925,.23,variation);
-  else box(x,1.85,z,w.alongX?3.7:.055,2.15,w.alongX?.055:3.7,luminous?'washiLit':screen?'paper':'plaster',mounted&~ends&~level);
-  boards(x+w.insideX*.08,z+w.insideZ*.08,w.insideX,w.insideZ,4,0,.78,.32,variation);
-  if(screen){
-    for(let j=-4;j<=4;j++)box(x+(w.alongX?j*.41:0),1.85,z+(w.alongX?0:j*.41),w.alongX?.036:.12,2.2,w.alongX?.12:.036,'dark',stile);
-    for(let j=0;j<6;j++)box(x,.8+j*.42,z,w.alongX?4:.12,.035,w.alongX?.12:4,'dark',rail);
-  }else for(const offset of [-1.8,1.8])box(x+(w.alongX?offset:0),1.9,z+(w.alongX?0:offset),.075,2.3,.075,'dark',stile);
-  posts.add(w,layout.relief.flat?undefined:layout.relief.plane(...insideOf(w)));
-  box(x,w.h-.22,z,w.alongX?4:.32,.3,w.alongX?.32:4,'dark',rail);
-  box(x,.8,z,w.alongX?4:.18,.07,w.alongX?.18:4,'dark',rail);
-  if(w.twoSided){const bx=w.x-w.insideX*.19,bz=w.z-w.insideZ*.19;box(bx,1.7,bz,w.alongX?3.7:.06,2.8,w.alongX?.06:3.7,screen?'paper':'plaster');boards(bx-w.insideX*.075,bz-w.insideZ*.075,-w.insideX,-w.insideZ,4,0,.8,.32,variation+7);}
-  // Small andon fixtures tuck into the existing wall face, away from doorways.
-  if(!w.twoSided&&variation===1&&Math.abs(Math.round((w.x+w.z)/2))%5===0){
-    // The former frame sat behind the .26 m facing, leaving a floating bright
-    // rectangle. Mount the housing outside it, still inside player clearance.
-    const px=w.x+w.insideX*.36,pz=w.z+w.insideZ*.36;
-    const fx=px+w.insideX*.073,fz=pz+w.insideZ*.073;
-    box(px,.16,pz,w.alongX?.46:.13,.15,w.alongX?.13:.46,'dark');
-    box(px,.65,pz,w.alongX?.36:.12,.72,w.alongX?.12:.36,'light');
-    for(const side of [-1,1])box(fx+(w.alongX?side*.19:0),.65,fz+(w.alongX?0:side*.19),.026,.82,.026,'dark');
-    for(const y of [.45,.82])box(fx,y,fz,w.alongX?.36:.018,.018,w.alongX?.018:.36,'wood');
-    for(const y of [.25,1.05])box(px,y,pz,w.alongX?.44:.16,.055,w.alongX?.16:.44,'dark');
-    fixture(px+w.insideX*.18,.8,pz+w.insideZ*.18,'#ffd2a0',kit.floor,0,2.2);
-  }
+  // Between two rooms under the open sky there is no ceiling either: a wall of its own height, with a roof of its own.
+  if(inner&&outer&&w.twoSided&&openLane(kit.stage,inner)&&openLane(kit.stage,outer)&&inner.kind==='field'){fieldWall(kit,w);return;}
+  timberWall(kit,w,inner,outer,kind,posts);
+}
+/** The faces of a bare wall that anybody sees: its two sides, and not the ends that the posts cover. */
+const f0=(kit:Kit,w:Wall)=>{const f=edgeFrame(kit,0,0,dirOf(-w.insideX,-w.insideZ));return f.IN|f.OUT;};
+/** Post and beam: the wall of the wooden house, dressed on every side that somebody sees, each to its own ceiling. */
+function timberWall(kit:Kit,w:Wall,inner:Cell|undefined,outer:Cell|undefined,kind:string,posts:ReturnType<typeof createWallPostCollector>){
+  const {layout,seed}=kit,[cx,cz]=insideOf(w),dir=dirOf(-w.insideX,-w.insideZ),own=inner?ceilingOf(kit,inner):w.h,other=w.twoSided&&outer?ceilingOf(kit,outer):0,open=!!inner&&openLane(kit.stage,inner),variation=variationOf(seed,w);
+  // Whichever ceiling is higher, no gap may stay open over the lower one.
+  const h=Math.max(own,other,w.twoSided?w.h:0),lit=litWall(layout,w),shine=lit?firstFront(layout,w)?'first':'lit':null;
+  kit.box(w.x,h/2,w.z,w.alongX?4:WALL_HALF*2,h,w.alongX?WALL_HALF*2:4,'dark',f0(kit,w));
+  posts.add({...w,h},layout.relief.flat?undefined:layout.relief.plane(cx,cz));
+  // Whoever is in a lit room sees its paper from behind.
+  dressWall(plate(edgeFrame(kit,cx,cz,dir),2-WALL_HALF),{h:own,letter:lit?'S':letterOf(kit,cx,cz,w.alongX,kind,inner?.section==='room'),stone:kind==='stone',lit:null,variation});
+  if(!w.twoSided)return;
+  const ox=cx-w.insideX,oz=cz-w.insideZ;
+  if(other&&!lined(kit,ox,oz))dressWall(plate(edgeFrame(kit,ox,oz,dirOf(w.insideX,w.insideZ)),2-WALL_HALF),{h:other,letter:letterOf(kit,ox,oz,w.alongX,outer!.kind,false),stone:outer!.kind==='stone',lit:shine,variation:variation+3});
+  if(open&&outer&&openLane(kit.stage,outer))laneCoping(kit,w,h);
 }
 
 /** The timber posts shared by neighbouring bays. */
 export function buildPosts(kit:Kit,posts:ReturnType<typeof createWallPostCollector>){
   const {box}=kit;
   // A post is as tall over its own foot as it is, whichever terraces it joins: it is judged by that, not by where it stands.
-  for(const p of posts.values()){kit.level(p.from);box(p.x,(p.to-p.from)/2,p.z,.30,p.to-p.from,.30,'wood',ALL&~PY&~NY);}
+  for(const p of posts.values()){kit.level(p.from);box(p.x,(p.to-p.from)/2,p.z,POST,p.to-p.from,POST,'wood',ALL&~PY&~NY);}
   kit.level(0);
 }
 
@@ -129,22 +136,29 @@ export function buildPosts(kit:Kit,posts:ReturnType<typeof createWallPostCollect
 export function buildTransoms(kit:Kit){
   const {layout,hotel,mountain,parallel,circus,gothic,box}=kit;
   if(!circus)for(const d of layout.doors){
-    // Some stages raise the cells of a room but not its own height: the beam must meet the lower of the two real ceilings.
-    const side=(s:number)=>{const c=layout.grid.get(Math.round((d.x+(d.alongX?0:s*2))/4)+','+Math.round((d.z+(d.alongX?s*2:0))/4));return !c||c.kind==='field'&&!gothic&&kit.stage!=='abyss'?0:c.h;},drawn=hotel||parallel||mountain?0:Math.min(side(1),side(-1));
-    const top=Math.max(drawn,...layout.rooms.filter(r=>(d.rooms??[d.room]).includes(r.id)).map(r=>r.h));
-    const frameTop=hotel?3.1:parallel||mountain?2.93:3.40;if(top>frameTop+.01){kit.level(layout.land(d.x,d.z));box(d.x,(top+frameTop)/2,d.z,d.alongX?4:.30,top-frameTop,d.alongX?.30:4,parallel?'parallelPaint':gothic?'concrete':'dark');}
+    // Every side is closed up to its own ceiling, the higher of the two counts; open country has none and its walls end at theirs.
+    const side=(s:number)=>{const c=layout.grid.get(Math.round((d.x+(d.alongX?0:s*2))/4)+','+Math.round((d.z+(d.alongX?s*2:0))/4));return !c?0:c.kind==='field'&&openLane(kit.stage,c)?PRECINCT:ceilingOf(kit,c);};
+    const sides=[side(1),side(-1)],drawn=hotel||parallel||mountain?0:Math.max(...sides),field=sides.some(h=>h===PRECINCT);
+    const top=field&&!hotel&&!parallel&&!mountain&&!gothic?drawn:Math.max(drawn,...layout.rooms.filter(r=>(d.rooms??[d.room]).includes(r.id)).map(r=>r.h));
+    const frameTop=hotel?3.1:parallel||mountain?2.93:3.40;if(top<=frameTop+.01)continue;
+    kit.level(layout.land(d.x,d.z));box(d.x,(top+frameTop)/2,d.z,d.alongX?4:.30,top-frameTop,d.alongX?.30:4,parallel?'parallelPaint':gothic?'concrete':'dark');
+    // Over the door of a high hall the plaster of its walls goes on.
+    if(!hotel&&!parallel&&!mountain&&!gothic)for(const [i,s] of [1,-1].entries()){const h=sides[i];if(h<4)continue;const f=edgeFrame(kit,Math.round((d.x+(d.alongX?0:s*2))/4),Math.round((d.z+(d.alongX?s*2:0))/4),dirOf(d.alongX?0:-s,d.alongX?-s:0)),p=plate(f,1.85);p.bar(0,(3.52+h-.34)/2,.02,BAY,h-.34-3.52,'plaster');p.bar(0,h-.2,.06,BAY,.28,'dark',NY);if(h>5)p.bar(0,4.2,.06,BAY,.16,'dark',NY);}
+    if(field&&!gothic&&kit.stage!=='abyss')laneCoping(kit,{x:d.x,z:d.z,alongX:d.alongX,insideX:d.alongX?0:1,insideZ:d.alongX?1:0,h:top},top);
   }
   kit.level(0);
 }
 
 /** Counters, drums and basins that stand against the walls of their wing. */
 export function buildWallFittings(kit:Kit){
-  const {layout,hotel,mountain,parallel,circus,box,cylinder,block}=kit;
-  for(const w of circus||parallel||mountain||hotel?[]:layout.walls){if(w.twoSided||Math.abs(Math.round((w.x+w.z)/2))%7!==0)continue;const x=w.x+w.insideX*.35,z=w.z+w.insideZ*.35,kind=w.kind;
+  const {layout,hotel,mountain,parallel,circus,mobile,add,box,cylinder,block}=kit;
+  // What closes a long view belongs to somebody else, and in a lining there is no room.
+  const ends=new Set(layout.plan.ends.map(e=>(e.x*4+DIR[e.dir][0]*2)+','+(e.z*4+DIR[e.dir][1]*2)));
+  for(const w of circus||parallel||mountain||hotel?[]:layout.walls){if(w.open||w.twoSided||Math.abs(Math.round((w.x+w.z)/2))%7!==0||ends.has(w.x+','+w.z)||lined(kit,...insideOf(w)))continue;const x=w.x+w.insideX*.35,z=w.z+w.insideZ*.35,kind=w.kind;
     kit.stand(...insideOf(w));
     if(kind==='shop'){
       box(x,.52,z,w.alongX?2.8:.55,1.04,w.alongX?.55:2.8,'wood');block(x,z,w.alongX?2.8:.55,w.alongX?.55:2.8,1.04);
-      for(let j=-2;j<=2;j++){const px=x+(w.alongX?j*.47:0),pz=z+(w.alongX?0:j*.47);cylinder(px,1.28,pz,.14,.42,'glass');cylinder(px,1.5,pz,.15,.035,'gold');box(px,1.1,pz,.2,.07,.2,(['candyRed','candyYellow','candyBlue','candyPink'] as const)[(j+2)%4]);}
+      for(let j=-2;j<=2;j++){const px=x+(w.alongX?j*.47:0),pz=z+(w.alongX?0:j*.47);add(new THREE.CylinderGeometry(.14,.14,.42,mobile?6:9,1,true).translate(px,1.28,pz),'glass');add(new THREE.CylinderGeometry(.15,.15,.035,mobile?6:9).translate(px,1.5,pz),'gold');box(px,1.1,pz,.2,.07,.2,(['candyRed','candyYellow','candyBlue','candyPink'] as const)[(j+2)%4]);}
     }else if(kind==='factory'||kind==='cistern'){
       cylinder(x,1.1,z,.28,2.2,'rust');cylinder(x,2.25,z,.31,.1,'steel');box(x,1.1,z,w.alongX?.8:.45,.12,w.alongX?.45:.8,'steel');block(x,z,.65,.65,2.3);
     }else if(kind==='bath'){

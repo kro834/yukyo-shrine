@@ -91,7 +91,7 @@ export function bench(kit:Kit,x:number,z:number,turn=0){
   };
   /** Any other geometry, given in local metres. It is used up. */
   const geometry=(g:THREE.BufferGeometry,key:MaterialKey)=>{
-    if(flip){g.scale(-1,1,1);const i=g.index;if(i)for(let k=0;k<i.count;k+=3){const a=i.getX(k);i.setX(k,i.getX(k+1));i.setX(k+1,a);}}
+    if(flip){g.scale(-1,1,1);if(!g.index)g.setIndex(Array.from({length:g.getAttribute('position').count},(_,k)=>k));const i=g.index!;for(let k=0;k<i.count;k+=3){const a=i.getX(k);i.setX(k,i.getX(k+1));i.setX(k+1,a);}}
     g.rotateY(-t*Math.PI/2);g.translate(x,0,z);kit.add(g,key);
   };
   const turned=(points:readonly (readonly [r:number,y:number])[],sides:number)=>new THREE.LatheGeometry(points.map(([r,h])=>new THREE.Vector2(r,h)),sides);
@@ -147,7 +147,7 @@ export function bench(kit:Kit,x:number,z:number,turn=0){
           if(near)quad(o.edge,f(u1*out,out,y(u1,0)+bot),f(u0*out,out,y(u0,0)+bot),f(u0*(out-.12),out-.12,y(u0,0)+bot),f(u1*(out-.12),out-.12,y(u1,0)+bot));}
         // 化粧裏板, the boarded underside between eave and wall.
         const n=o.e-(near?.12:0);quad(o.timber,f(u1*n,n,y(u1,0)-.10),f(u0*n,n,y(u0,0)-.10),f(u0*o.wall,o.wall,below(u0*.4,vw)-.12),f(u1*o.wall,o.wall,below(u1*.4,vw)-.12));}
-      if(o.ceiling!==false){const n=o.wall-.62,h=below(0,vw)-.13;quad(o.timber,f(o.wall,o.wall,h),f(-o.wall,o.wall,h),f(-n,n,h),f(n,n,h));}
+      if(o.ceiling!==false){const n=Math.max(0,o.wall-.62),h=below(0,vw)-.13;quad(o.timber,f(o.wall,o.wall,h),f(-o.wall,o.wall,h),f(-n,n,h),f(n,n,h));}
       // 垂木 parallel to the slope; those of the corner bay die against the hip rafter.
       const n=Math.max(2,Math.round(2*o.e/o.pitch)),[rw,rh]=o.rafter??[.07,.09];
       if(near)for(let k=0;k<=n;k++){const u=(-1+2*k/n)*(o.e-.16),inner=Math.max(o.wall,Math.abs(u));if(o.e-inner<.3)continue;const vi=(o.e-inner)/(o.e-o.i),un=u/o.e;

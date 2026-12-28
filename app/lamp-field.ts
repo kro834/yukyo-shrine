@@ -1,4 +1,5 @@
 import {DataUtils} from 'three';
+import {NIGHT_BOUNDS,nightShare,type Night} from './open-air.ts';
 import type {SightDoor,Sightlines} from './sightlines.ts';
 
 /** Every lamp in the stage, resolved into a small map that any surface can read.
@@ -13,10 +14,14 @@ export const LAMP_REACH=13,LAMP_SOFTNESS=.24;
 /** Metres from the trodden line that a texel of `notes` can tell apart. */
 export const WEAR_SPAN=2;
 const SIZE=4,EYE=1.1,FLOORS=[0,4.8,9.6],CHANNELS=7,FADE=.55,FAR=60,GUTTER=1.2;
+/** From this many metres on a change waits its turn: one of them in so many calls. */
+const BEYOND=40,EVERY=4;
+/** Milliseconds of work between two chances for the page to draw. */
+const SLICE=4;
 type Hue=readonly [number,number,number];
 type Blocks=Map<number,Float32Array>;
 /** A difference on its way in. `lamp` is −1 for a door; otherwise the lamp goes `from` one power `to` another. */
-type Fade={change:Blocks;at:number;seconds:number;share:number;lamp:number;from:number;to:number;x:number;z:number};
+type Fade={change:Blocks;/** What it covers on each storey. */boxes:readonly Region[];at:number;seconds:number;share:number;lamp:number;from:number;to:number;x:number;z:number};
 /** Which storey a height above the local ground belongs to; the same thresholds as `lampLevelGLSL`. */
 export const storeyAt=(y:number)=>y>=9.42?2:y>=4.62?1:0;
 const shed=(power:number,hue:Hue):Hue=>[power*hue[0],power*hue[1],power*hue[2]];
@@ -36,7 +41,9 @@ export function noteRegion(list:Region[],next:Region){
 export class LampField{
  /** `layers` counts storeys; the ground's own height lies in one more layer of `light` when there is a `liftLayer`. */
  readonly width:number;readonly height:number;readonly layers:number;readonly minX:number;readonly minZ:number;readonly metres:readonly [number,number];
- /** Half floats: strength-weighted offset x, offset z, height above the ground of its storey, and the strength itself. */
+ /** Half floats: strength-weighted offset x, offset z, height above the ground of its storey, and the strength itself.
+  * In the ground's own layer: its height, from where to where above it the moon is to be seen, and the share of the open sky.
+  * A share below nothing says that this field knows no night of its own and `tint` decides. */
  readonly light:Uint16Array;
  /** Square root of the lamp colour, and how open the texel is to the sky. */
  readonly tint:Uint8Array;
@@ -53,41 +60,54 @@ export class LampField{
  /** Metres the ground lies above the datum, per texel and under each lamp. */
  private readonly ground:Float32Array|null=null;private readonly under:Float32Array;
  private readonly scratch:Float64Array;private readonly touched=new Set<number>();
+ /** Blocks of finished fades, for the next ones, and the calls that a distant change still has to wait. */
+ private readonly spare:Float32Array[]=[];private readonly close:number[]=[];private wait=0;
  /** `doors` are the very objects the sight grid was built with; the field opens and closes them by itself. `pale` pulls
-  * every lamp's colour toward white. Where the ground rises, `lift` says by how much; lamps are given in heights above it. */
- constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:(x:number,z:number,floor?:number)=>number){
+  * every lamp's colour toward white. Where the ground rises, `lift` says by how much; lamps are given in heights above it.
+  * `night` is asked where the sky is open; it needs the ground's layer. With `sliced` the map stays empty until `raise` has run. */
+ constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:(x:number,z:number,floor?:number)=>number,night?:Night,sliced=false){
   this.pale=pale;this.sight=sight;this.lamps=lamps;this.doors=doors;this.texels=texels;this.floors=floors;this.area=sight.columns*sight.rows;this.scratch=new Float64Array(texels*texels*CHANNELS);
   const width=this.width=sight.columns*texels,height=this.height=sight.rows*texels;this.layers=sight.layers;this.minX=sight.minX*SIZE-SIZE/2;this.minZ=sight.minZ*SIZE-SIZE/2;this.metres=[sight.columns*SIZE,sight.rows*SIZE];this.liftLayer=lift?this.layers:null;
   const plane=width*height;this.light=new Uint16Array(plane*(this.layers+(lift?1:0))*4);const tint=this.tint=new Uint8Array(plane*this.layers*4);this.notes=new Uint8Array(plane*this.layers*2).fill(255);
   for(let k=0;k<tint.length;k+=4){tint[k]=255;tint[k+1]=186;tint[k+2]=122;}
   this.under=Float32Array.from(lamps,l=>l.lift??lift?.(l.x,l.z,l.floor)??0);
-  if(lift){
-   const ground=this.ground=new Float32Array(plane),step=SIZE/texels,base=this.layers*plane*4;
-   for(let j=0;j<height;j++)for(let i=0;i<width;i++){const h=lift(this.minX+(i+.5)*step,this.minZ+(j+.5)*step);ground[j*width+i]=h;this.light[base+(j*width+i)*4]=DataUtils.toHalfFloat(h);}
-  }
+  if(lift)this.ground=new Float32Array(plane);
   this.power=Float64Array.from(lamps,l=>l.power>0?l.power:0);this.full=this.power.slice();this.hues=lamps.map(({color:c})=>[c[0],c[1],c[2]]);
-  lamps.forEach((_,i)=>this.cast(i,this.power[i],shed(this.power[i],this.hues[i]),this.blocks));
-  for(const [at,block] of this.blocks)this.resolve(at,block);
-  this.sky();this.wear();for(let i=0;i<lamps.length;i++)if(!this.power[i])this.shade(i);
+  this.work=this.fill(lift,lift&&night);if(!sliced)for(const _ of this.raise());
+ }
+ private work:Generator<void>|null;
+ /** Does what the constructor left to do, a few milliseconds at a time. */
+ *raise():Generator<void>{const {work}=this;this.work=null;if(!work)return;let from=performance.now();for(const _ of work)if(performance.now()-from>SLICE){yield;from=performance.now();}}
+ private *fill(lift?:(x:number,z:number,floor?:number)=>number,night?:Night):Generator<void>{
+  const {lamps,width,height,light,ground,texels}=this,step=SIZE/texels,base=this.layers*height*width*4;
+  if(ground&&lift)for(let j=0;j<height;j++){
+   for(let i=0;i<width;i++){const h=lift(this.minX+(i+.5)*step,this.minZ+(j+.5)*step),p=base+(j*width+i)*4;ground[j*width+i]=h;light[p]=DataUtils.toHalfFloat(h);if(!night)light[p+3]=0xbc00;}
+   yield;
+  }
+  for(let i=0;i<lamps.length;i++){this.cast(i,this.power[i],shed(this.power[i],this.hues[i]),this.blocks);yield;}
+  for(const [at,block] of this.blocks){this.resolve(at,block);yield;}
+  yield* this.sky(night?1:0);if(night)yield* this.night(night);yield* this.wear();for(let i=0;i<lamps.length;i++)if(!this.power[i])this.shade(i);
  }
  private layerOf(floor:number){return Math.min(floor>9?2:floor>4?1:0,this.layers-1);}
  /** Adds what one lamp sheds through the walls and doors as they stand now: `power` for the direction, `colour` in light. */
  private cast(index:number,power:number,colour:Hue,into:Blocks){
   if(!power&&!colour[0]&&!colour[1]&&!colour[2])return;
+  if(this.stand(index))this.sight.each((at,l,cx,cz)=>this.pour(index,power,colour,at,l,cx,cz,into,false));
+ }
+ /** Looks from a lamp. From exactly on the border of two cells the flood would only leave through one of them. */
+ private stand(index:number){const {sight}=this,lamp=this.lamps[index];sight.look(lamp.x+.01,lamp.z+.01,this.layerOf(lamp.floor),LAMP_REACH);return !sight.lost;}
+ /** What a lamp sheds into one cell; with `change` only what it sheds there since the sight was told to keep its last look. */
+ private pour(index:number,power:number,colour:Hue,at:number,l:number,cx:number,cz:number,into:Blocks,change:boolean){
   const lamp=this.lamps[index],{sight,texels,floors,ground,width}=this,step=SIZE/texels,R2=LAMP_REACH*LAMP_REACH,under=this.under[index];
-  // From exactly on the border of two cells the flood would only leave through one of them.
-  sight.look(lamp.x+.01,lamp.z+.01,this.layerOf(lamp.floor),LAMP_REACH);if(sight.lost)return;
-  sight.each((at,l,cx,cz)=>{
-   const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);
-   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
-    const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;if(flat>R2)continue;
-    const window=1-(flat/R2)**2,seen=sight.exposure(at,dx,dz,.3);if(seen<=0)continue;
-    if(!block){block=new Float32Array(texels*texels*CHANNELS);into.set(at,block);}
-    // Uphill of the texel a lamp hangs higher over it than over its own feet.
-    const h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
-    block[o]+=w;block[o+1]-=w*dx;block[o+2]-=w*dz;block[o+3]+=w*h;block[o+4]+=k*colour[0];block[o+5]+=k*colour[1];block[o+6]+=k*colour[2];
-   }
-  });
+  const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);
+  for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
+   const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;if(flat>R2)continue;
+   const window=1-(flat/R2)**2,seen=sight.exposure(at,dx,dz,.3)-(change?sight.exposedBefore(at,dx,dz,.3):0);if(change?Math.abs(seen)<1e-6:seen<=0)continue;
+   if(!block)into.set(at,block=this.spare.pop()?.fill(0)??new Float32Array(texels*texels*CHANNELS));
+   // Uphill of the texel a lamp hangs higher over it than over its own feet.
+   const h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
+   block[o]+=w;block[o+1]-=w*dx;block[o+2]-=w*dz;block[o+3]+=w*h;block[o+4]+=k*colour[0];block[o+5]+=k*colour[1];block[o+6]+=k*colour[2];
+  }
  }
  /** Turns the sums of one cell into the virtual lamp the shader reads. */
  private resolve(at:number,block:ArrayLike<number>){
@@ -100,9 +120,9 @@ export class LampField{
   }
  }
  /** Sky openness reaches one cell indoors through an opening. */
- private sky(){
+ private *sky(from:number):Generator<void>{
   const {sight,area,texels,width,height,tint}=this,{columns,rows}=sight;
-  for(let layer=0;layer<this.layers;layer++)for(let cj=0;cj<rows;cj++)for(let ci=0;ci<columns;ci++){
+  for(let layer=from;layer<this.layers;layer++)for(let cj=0;cj<rows;cj++){yield;for(let ci=0;ci<columns;ci++){
    const at=layer*area+cj*columns+ci,own=sight.isOpenAir(at);
    const east=ci+1<columns&&!own&&!sight.blockedEast(at)&&sight.isOpenAir(at+1),west=ci>0&&!own&&!sight.blockedEast(at-1)&&sight.isOpenAir(at-1),south=cj+1<rows&&!own&&!sight.blockedSouth(at)&&sight.isOpenAir(at+columns),north=cj>0&&!own&&!sight.blockedSouth(at-columns)&&sight.isOpenAir(at-columns);
    if(!own&&!east&&!west&&!south&&!north)continue;
@@ -110,17 +130,43 @@ export class LampField{
     const u=(i+.5)/texels,v=(j+.5)/texels,open=own?1:Math.max(east?u:0,west?1-u:0,south?v:0,north?1-v:0)**2*.8;
     tint[(layer*height*width+(cj*texels+j)*width+ci*texels+i)*4+3]=Math.round(open*255);
    }
-  }
+  }}
+ }
+ /** Moon and sky over the ground storey, for every height at once. A texel beside a wall is mixed with the one behind it, so
+  * the first row behind the wall carries on what lies before it: all of it into the mass of a house; into a room only the
+  * height of the shadow, and to the south, where the light under the eaves ends at the wall, its upper bound as well. */
+ private *night(night:Night):Generator<void>{
+  const {sight,texels,width,height,light,tint,ground}=this,{columns,rows}=sight,step=SIZE/texels,base=this.layers*height*width*4,here={low:0,high:0,sky:0},most=NIGHT_BOUNDS.most;
+  const half=(v:number)=>DataUtils.toHalfFloat(Math.max(NIGHT_BOUNDS.least,Math.min(most,v))),asked=new Uint8Array(columns*rows);
+  for(let cj=0;cj<rows;cj++){for(let ci=0;ci<columns;ci++){
+   const cx=ci+sight.minX,cz=cj+sight.minZ;asked[cj*columns+ci]=night.asked(cx,cz)?1:0;
+   // Away from the gardens one answer holds for the whole cell.
+   const whole=!asked[cj*columns+ci];if(whole)night.read(cx*SIZE,cz*SIZE,here);
+   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
+    const q=(cj*texels+j)*width+ci*texels+i,p=base+q*4,h=ground![q];if(!whole)night.read(this.minX+(ci*texels+i+.5)*step,this.minZ+(cj*texels+j+.5)*step,here);
+    light[p+1]=half(here.low-h);light[p+2]=half(here.high-h);light[p+3]=DataUtils.toHalfFloat(here.sky);
+    if(here.sky)tint[q*4+3]=Math.round(nightShare(here,h+.02)*255);
+   }
+  }yield;}
+  const copy=(ci:number,cj:number,di:number,dj:number)=>{
+   const a=ci+di,b=cj+dj;if(a<0||b<0||a>=columns||b>=rows||asked[b*columns+a])return;const solid=night.solid(a+sight.minX,b+sight.minZ),run=(d:number)=>d?1:texels;
+   for(let n=0;n<run(dj);n++)for(let m=0;m<run(di);m++){
+    const i=di<0?0:di>0?texels-1:m,j=dj<0?0:dj>0?texels-1:n,from=(cj*texels+j)*width+ci*texels+i,to=from+dj*width+di,f=base+from*4,t=base+to*4;
+    light[t+1]=light[f+1];if(solid||dj>0&&!di)light[t+2]=light[f+2];if(solid){light[t+3]=light[f+3];tint[to*4+3]=tint[from*4+3];}
+   }
+  };
+  // Straight neighbours last: what stands right before a wall counts for more than what stands round its corner.
+  for(const straight of [false,true])for(let cj=0;cj<rows;cj++){for(let ci=0;ci<columns;ci++)if(asked[cj*columns+ci])for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)if((di||dj)&&(!di||!dj)===straight)copy(ci,cj,di,dj);yield;}
  }
  /** Where feet have polished the boards: along the middle of every corridor one cell wide, round its bends and up to its
   * doors. Rooms and squares are crossed anywhere and keep no line. */
- private wear(){
+ private *wear():Generator<void>{
   const {sight,area,texels,width,height,notes}=this,{columns,rows}=sight,leaf=new Set<string>();
   for(const {spec:d} of this.doors){const cx=d.alongX?Math.round(d.x/SIZE):Math.floor(d.x/SIZE),cz=d.alongX?Math.floor(d.z/SIZE):Math.round(d.z/SIZE);leaf.add((d.alongX?'s':'e')+((cz-sight.minZ)*columns+cx-sight.minX));}
   for(let layer=0;layer<this.layers;layer++){
    const base=layer*area,east=(c:number)=>!sight.blockedEast(base+c),south=(c:number)=>!sight.blockedSouth(base+c),square=new Uint8Array(area);
    for(let c=0;c<area-columns;c++)if((c+1)%columns&&east(c)&&east(c+columns)&&south(c)&&south(c+1))square[c]=square[c+1]=square[c+columns]=square[c+columns+1]=1;
-   for(let cj=1;cj<rows-1;cj++)for(let ci=1;ci<columns-1;ci++){
+   for(let cj=1;cj<rows-1;cj++){yield;for(let ci=1;ci<columns-1;ci++){
     const c=cj*columns+ci;if(square[c])continue;const door=(side:string,cell:number)=>!layer&&leaf.has(side+cell);
     const ways=[east(c)||door('e',c),east(c-1)||door('e',c-1),south(c)||door('s',c),south(c-columns)||door('s',c-columns)];if(!ways.includes(true))continue;
     for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
@@ -128,20 +174,20 @@ export class LampField{
      if(ways[0])off=Math.min(off,Math.hypot(z,Math.min(0,x)));if(ways[1])off=Math.min(off,Math.hypot(z,Math.max(0,x)));if(ways[2])off=Math.min(off,Math.hypot(x,Math.min(0,z)));if(ways[3])off=Math.min(off,Math.hypot(x,Math.max(0,z)));
      notes[(layer*height*width+(cj*texels+j)*width+ci*texels+i)*2]=Math.round(Math.min(1,off/WEAR_SPAN)*255);
     }
-   }
+   }}
   }
  }
  /** Paper glows as much as its lamp burns: writes the level around a lamp, on every storey its shade reaches into. */
  private shade(index:number){
   const lamp=this.lamps[index],{texels,width,height,notes}=this,step=SIZE/texels,R=1.05,glow=(i:number)=>Math.round(255*(this.full[i]>0?Math.min(1,this.powerOf(i)/this.full[i]):0));
   // Lanterns hang in pairs, some of them in the very same spot: a dead one must not darken the paper of its neighbour.
-  const near:{l:FieldLamp;level:number}[]=[];this.lamps.forEach((l,i)=>{if(Math.hypot(l.x-lamp.x,l.z-lamp.z)<2*R)near.push({l,level:glow(i)});});
+  const near=this.close;near.length=0;for(let i=0;i<this.lamps.length;i++){const l=this.lamps[i];if(Math.hypot(l.x-lamp.x,l.z-lamp.z)<2*R)near.push(i);}
   const x1=Math.max(0,Math.floor((lamp.x-R-this.minX)/step)),x2=Math.min(width,Math.ceil((lamp.x+R-this.minX)/step)),z1=Math.max(0,Math.floor((lamp.z-R-this.minZ)/step)),z2=Math.min(height,Math.ceil((lamp.z+R-this.minZ)/step));if(x2<=x1||z2<=z1)return;
   const top=(y:number)=>Math.min(storeyAt(y),this.layers-1);
   for(let layer=top(lamp.y-.5);layer<=top(lamp.y+.5);layer++){
    for(let j=z1;j<z2;j++)for(let i=x1;i<x2;i++){
     const x=this.minX+(i+.5)*step,z=this.minZ+(j+.5)*step;if(Math.hypot(x-lamp.x,z-lamp.z)>R)continue;let best=Infinity,level=0;
-    for(const n of near){if(top(n.l.y-.5)>layer||top(n.l.y+.5)<layer)continue;const far=Math.hypot(x-n.l.x,z-n.l.z);if(far<best-.05){best=far;level=n.level;}else if(far<best+.05)level=Math.max(level,n.level);}
+    for(const n of near){const l=this.lamps[n];if(top(l.y-.5)>layer||top(l.y+.5)<layer)continue;const far=Math.hypot(x-l.x,z-l.z);if(far<best-.05){best=far;level=glow(n);}else if(far<best+.05)level=Math.max(level,glow(n));}
     notes[(layer*height*width+j*width+i)*2+1]=level;
    }
    noteRegion(this.dirtyNotes,{layer,x1,z1,x2,z2});
@@ -165,46 +211,58 @@ export class LampField{
   const read=(b:Float32Array|undefined)=>b?b[o]*.2126+b[o+1]*.7152+b[o+2]*.0722:0;let sum=read(this.blocks.get(at));for(const f of this.fades)sum+=read(f.change.get(at))*f.share;return Math.max(0,sum);
  }
  private begin(change:Blocks,x:number,z:number,seconds:number,lamp=-1,from=0,to=0){
-  // Most cells around a door see the same lamps as before.
-  for(const [at,block] of change){let peak=0;for(let o=0;o<block.length;o+=CHANNELS)peak=Math.max(peak,Math.abs(block[o]),Math.abs(block[o+4]),Math.abs(block[o+5]),Math.abs(block[o+6]));if(peak<1e-4&&lamp<0)change.delete(at);}
-  if(change.size||lamp>=0)this.fades.push({change,at:0,seconds,share:0,lamp,from,to,x,z});
+  const boxes:Region[]=[],{columns}=this.sight,t=this.texels;
+  for(const [at,block] of change){
+   // Most cells around a door see the same lamps as before.
+   let peak=0;for(let o=0;o<block.length;o+=CHANNELS)peak=Math.max(peak,Math.abs(block[o]),Math.abs(block[o+4]),Math.abs(block[o+5]),Math.abs(block[o+6]));if(peak<1e-4&&lamp<0){change.delete(at);this.spare.push(block);continue;}
+   const layer=Math.floor(at/this.area),cell=at-layer*this.area,ci=cell%columns,cj=(cell-ci)/columns,b=boxes.find(o=>o.layer===layer);
+   if(!b)boxes.push({layer,x1:ci*t,z1:cj*t,x2:(ci+1)*t,z2:(cj+1)*t});else{b.x1=Math.min(b.x1,ci*t);b.z1=Math.min(b.z1,cj*t);b.x2=Math.max(b.x2,(ci+1)*t);b.z2=Math.max(b.z2,(cj+1)*t);}
+  }
+  if(change.size||lamp>=0)this.fades.push({change,boxes,at:0,seconds,share:0,lamp,from,to,x,z});
  }
- /** A door has opened or closed: casts the lamps around it before and after, and starts fading the difference in. */
+ /** A door has opened or closed. Only the lamps whose light arrives at it matter, and of what they light only the cells
+  * that see them otherwise than before; the difference then fades in. */
  private toggle(index:number,open:boolean){
-  const door=this.doors[index],change:Blocks=new Map(),near:number[]=[];this.lamps.forEach((l,i)=>{if(this.power[i]>0&&this.layerOf(l.floor)===0&&Math.hypot(l.x-door.spec.x,l.z-door.spec.z)<LAMP_REACH)near.push(i);});
-  const all=(sign:1|-1)=>{for(const i of near)this.cast(i,sign*this.power[i],shed(sign*this.power[i],this.hues[i]),change);};
-  all(-1);door.progress=open?1:0;all(1);this.begin(change,door.spec.x,door.spec.z,FADE);
+  const door=this.doors[index],{sight,lamps,power}=this,change:Blocks=new Map(),was=door.progress;
+  for(let i=0;i<lamps.length;i++){
+   const l=lamps[i];if(!(power[i]>0)||this.layerOf(l.floor)!==0||Math.hypot(l.x-door.spec.x,l.z-door.spec.z)>=LAMP_REACH||!this.stand(i)||!sight.reaches(door.spec))continue;
+   sight.keep();door.progress=open?1:0;this.stand(i);const colour=shed(power[i],this.hues[i]);sight.changed((at,layer,cx,cz)=>this.pour(i,power[i],colour,at,layer,cx,cz,change,true));door.progress=was;
+  }
+  door.progress=open?1:0;this.begin(change,door.spec.x,door.spec.z,FADE);
  }
  private change(lamp:number,ask:{power:number;seconds:number;color:Hue}){
   const from=this.powerOf(lamp),was=this.power[lamp],old=shed(was,this.hues[lamp]),next=shed(ask.power,ask.color),change:Blocks=new Map(),size=this.texels**2*CHANNELS;
   this.cast(lamp,ask.power-was,[next[0]-old[0],next[1]-old[1],next[2]-old[2]],change);
   // A lamp caught in the middle of an earlier fade goes on from where it stands. Side by side the two would add up: a
   // dying lamp relit at once would burn twice as bright, one put out while it rises would take light from its neighbours.
-  const at=(blocks:Blocks,cell:number)=>{let b=blocks.get(cell);if(!b)blocks.set(cell,b=new Float32Array(size));return b;};
+  const at=(blocks:Blocks,cell:number)=>{let b=blocks.get(cell);if(!b)blocks.set(cell,b=this.spare.pop()?.fill(0)??new Float32Array(size));return b;};
   for(let i=this.fades.length-1;i>=0;i--){
    const f=this.fades[i];if(f.lamp!==lamp)continue;this.fades.splice(i,1);
-   for(const [cell,rest] of f.change){const here=at(this.blocks,cell),ahead=at(change,cell);for(let o=0;o<size;o++){here[o]+=rest[o]*f.share;ahead[o]+=rest[o]*(1-f.share);}}
+   for(const [cell,rest] of f.change){const here=at(this.blocks,cell),ahead=at(change,cell);for(let o=0;o<size;o++){here[o]+=rest[o]*f.share;ahead[o]+=rest[o]*(1-f.share);}this.spare.push(rest);}
   }
   this.power[lamp]=ask.power;this.hues[lamp]=ask.color;if(!this.full[lamp])this.full[lamp]=ask.power;this.begin(change,this.lamps[lamp].x,this.lamps[lamp].z,ask.seconds,lamp,from,ask.power);
  }
  /** Follows the doors of the world and the lamps that were asked to change, the nearest first and at most one per call.
-  * Returns whether any light moved. */
+  * What is far away takes only one call in four, so that a stroke that moves thirty gates at once never weighs on every
+  * frame of that second. Returns whether any light moved. */
  follow(states:readonly {progress:number}[],viewer:{x:number;z:number},dt:number){
   let door=-1,lamp=-1,best=Infinity;for(let i=0;i<this.doors.length;i++){const d=this.doors[i],s=states[i];if(!s||s.progress>.2===d.progress>0)continue;const far=Math.hypot(d.spec.x-viewer.x,d.spec.z-viewer.z);if(far<best){best=far;door=i;}}
   if(this.asked.size)for(const i of this.asked.keys()){const far=Math.hypot(this.lamps[i].x-viewer.x,this.lamps[i].z-viewer.z);if(far<best||far===best&&lamp<0&&door<0){best=far;lamp=i;}}
-  if(lamp>=0){const ask=this.asked.get(lamp)!;this.asked.delete(lamp);this.change(lamp,ask);}else if(door>=0)this.toggle(door,this.doors[door].progress<=0);
+  const distant=best>BEYOND;if(this.wait>0)this.wait--;
+  if(!distant||!this.wait){
+   if(lamp>=0){const ask=this.asked.get(lamp)!;this.asked.delete(lamp);this.change(lamp,ask);}else if(door>=0)this.toggle(door,this.doors[door].progress<=0);
+   if(distant&&best<Infinity)this.wait=EVERY;
+  }
   if(!this.fades.length||!(dt>0))return false;
   const {touched,blocks,scratch}=this;touched.clear();
   for(let i=this.fades.length-1;i>=0;i--){
    // Out of sight nothing needs to fade, and a dozen distant lamps must not cost a dozen uploads a frame.
    const f=this.fades[i];f.at=f.seconds>0&&Math.hypot(f.x-viewer.x,f.z-viewer.z)<FAR?Math.min(1,f.at+dt/f.seconds):1;f.share=fadeShare(f.at,f.seconds,f.lamp>=0&&f.to<f.from);
-   const boxes=new Map<number,Region>();
    for(const [at,change] of f.change){
-    touched.add(at);if(f.at>=1){const block=blocks.get(at);if(block)for(let o=0;o<block.length;o++)block[o]+=change[o];else blocks.set(at,change);}
-    const layer=Math.floor(at/this.area),cell=at-layer*this.area,ci=cell%this.sight.columns,cj=(cell-ci)/this.sight.columns,t=this.texels,b=boxes.get(layer);
-    if(!b)boxes.set(layer,{layer,x1:ci*t,z1:cj*t,x2:(ci+1)*t,z2:(cj+1)*t});else{b.x1=Math.min(b.x1,ci*t);b.z1=Math.min(b.z1,cj*t);b.x2=Math.max(b.x2,(ci+1)*t);b.z2=Math.max(b.z2,(cj+1)*t);}
+    touched.add(at);if(f.at<1)continue;const block=blocks.get(at);
+    if(block){for(let o=0;o<block.length;o++)block[o]+=change[o];this.spare.push(change);}else blocks.set(at,change);
    }
-   for(const b of boxes.values())noteRegion(this.dirty,b);
+   for(const b of f.boxes)noteRegion(this.dirty,b);
    if(f.lamp>=0)this.shade(f.lamp);
    if(f.at>=1)this.fades.splice(i,1);
   }

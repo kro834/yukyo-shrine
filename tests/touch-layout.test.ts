@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';import test from 'node:test';import assert from 'node:assert/strict';
 import {touchLayout,hitCircle,inStrip,RING,HUD_BAND,PETALS,type Insets,type SlotId} from '../app/touch-layout.ts';
 const Z={top:0,right:0,bottom:0,left:0};
 const DEVICES:[string,number,number,Insets][]=[
@@ -32,6 +32,10 @@ test('the thumb lands on nothing, the strip and the rows under it stay clear, an
  assert.equal(l.slots.use.x>l.w/2,!mirror,tag+'hand');assert.equal(m.x>l.w/2,true,'the menu stays where it is');
 }));
 test('tablets are held at the sides: the ring moves up',()=>{const l=touchLayout(1180,820,Z),p=touchLayout(1180,690,Z);assert.ok(Math.abs(l.h-l.rest.y-(p.h-p.rest.y)-.16*820)<.01);});
+test('on a large screen the name of the place stands clear of ≡',()=>{
+ const css=readFileSync(new URL('../app/touch.css',import.meta.url),'utf8'),room=/height>=480px[^{]*\{[^{]*\.place\{right:calc\(max\(var\(--safe-r\),(\d+)px\) \+ (\d+)px\)/.exec(css);assert.ok(room);
+ for(const [w,h,right] of [[1180,820,0],[1280,720,0],[1024,768,0],[1000,1100,0],[1180,820,40]]){const m=touchLayout(w,h,{...Z,right}).slots.menu;assert.ok(Math.max(right,Number(room[1]))+Number(room[2])>=w-(m.x-m.r),`${w}x${h}`);}
+});
 test('the nearest rim wins, and nonsense gives a usable layout',()=>{
  const l=touchLayout(390,844,Z),c=l.slots.kit;assert.equal(hitCircle(l.slots,['kit','use'],c.x,c.y-c.r-7),'kit');assert.equal(hitCircle(l.slots,['kit'],c.x,c.y-c.r-9),null);
  assert.ok(inStrip(l,195,40)&&!inStrip(l,195,90));

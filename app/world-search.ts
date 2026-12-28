@@ -7,6 +7,7 @@ import {DARK,DoorReader,NightEyes,UPPER_ROOMS,doorGlow,glowDoors,roomBeads} from
 import {districtAt,districts,searchLine,type District,type DistrictOf} from './districts.ts';
 import {isFinale} from './enemy-traits.ts';
 import {LAMP_LIT,exposure} from './exposure.ts';
+import {FINALE,homeLean,homePrice,homeTree} from './finale-room.ts';
 import {lightBlocked} from './flash-visibility.ts';
 import {UPSTAIRS} from './relief.ts';
 import type {House} from './house/raise.ts';
@@ -26,7 +27,6 @@ import {segmentHits} from './spatial.ts';
 import {stageLook} from './stage-look.ts';
 import type {StageId} from './stage-profile.ts';
 import {HIGH_STAIRS,floorBand} from './vertical-layout.ts';
-import {homeLean,homeTree} from './way-home.ts';
 import type {CueQueue} from './world-cues.ts';
 import type {Search,SearchStep,Signals} from './world-contract.ts';
 import {fogReach} from './world-sight.ts';
@@ -77,7 +77,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   const map=yield* raiseMap({...site,districts:plots,sites});
   const mortal=mortals(lamps,goal,sites),order=fateOrder(mortal,enemies.nodes,enemies.graph,seededRandom(seed^0x1a4b7));
   yield 'fate';
-  const wayHome=homeTree(enemies.graph,Math.round(goal.altar.x/4)+','+Math.round(goal.altar.z/4));
+  const wayHome=homeTree(enemies.graph,Math.round(goal.altar.x/4)+','+Math.round(goal.altar.z/4),FINALE.turn,homePrice(layout.rooms,layout.structures.placed));
   const rooms=[...layout.rooms,...UPPER_ROOMS],openings=glowDoors(doors.states.map(d=>d.spec),rooms),ajar=(door:number)=>doors.states[door].progress;
   const eyes=new NightEyes(),reader=new DoorReader(),glow={doors:openings,data:new Float32Array(DARK.capacity*3),count:0};
   let gallery=false,fate=nightOf([]),breath=1,beadKey=NaN,lit=roomBeads(beads,rooms);

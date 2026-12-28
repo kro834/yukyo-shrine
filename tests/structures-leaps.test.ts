@@ -7,9 +7,10 @@ import {segmentHits} from '../app/spatial.ts';
 import {STAGE_ORDER,type StageId} from '../app/stage-profile.ts';
 import butai,{courtPlan} from '../app/structures/kinds/butai.ts';
 import hoist,{DECK_SIDE} from '../app/structures/kinds/hoist.ts';
+import shoro from '../app/structures/kinds/shoro.ts';
 import {planLift} from '../app/structures/lift.ts';
 import {DIR,stand} from '../app/structures/plan.ts';
-import {Carry,Drop,fallHeight,HESITATE,HOIST,Hoist,hoistRise,STAGGER_PACE} from '../app/structures/ride.ts';
+import {Carry,Drop,fallHeight,HESITATE,HOIST,Hoist,hoistRise,leapHeight,STAGGER_PACE} from '../app/structures/ride.ts';
 import {BOUND_LINE,StructureRuntime} from '../app/structures/runtime.ts';
 import {assemble} from '../app/structures/shell.ts';
 import type {Kind,Placed,Plan,RuleContext} from '../app/structures/types.ts';
@@ -47,7 +48,7 @@ test('a real body walks up from the foot, leans out, lands, wades and leaves by 
     const wish=outward(p);let last=3.9;
     for(let n=0;n<200&&!lost;n++){
       const ride=run.step(1/60,at,0,wish);
-      if(ride){rode+=1/60;at={x:ride.x,z:ride.z};assert.ok(Math.abs(ride.y-last)<.17,`${name}: jumped ${ride.y-last}`);last=ride.y;top=Math.max(top,ride.y);if(ride.done)lost=1;}else at=step(at,wish,1/60,walls);
+      if(ride){rode+=1/60;at={x:ride.x,z:ride.z};assert.ok(Math.abs(ride.y-last)<.19/* no faster than a fall of six metres */,`${name}: jumped ${ride.y-last}`);last=ride.y;top=Math.max(top,ride.y);if(ride.done)lost=1;}else at=step(at,wish,1/60,walls);
     }
     const low=lift(...p.plan.drop!.to)!;
     assert.ok(lost&&Math.abs(rode-.95)<.05,`${name}: ${rode}`);assert.ok(Math.abs(last-low)<1e-6);assert.ok(top<4.3);
@@ -78,11 +79,41 @@ test('the fall is one curve at any picture rate, and nothing tilts or shakes for
   const p=lay(butai,butai.plans[0]),low=planLift(p.plan)(-4,-6)!;
   assert.equal(fallHeight(3.9,low,0,.95),3.9);assert.ok(Math.abs(fallHeight(3.9,low,.95,.95)-low)<1e-9);
   for(const calm of [false,true])for(const dt of [1/144,1/60,1/30,.05]){
-    const drop=new Drop(p,context().ctx,()=>calm);drop.use(before(p,.7),0);let t=0,high=3.9,dip=0;
-    for(;;){const r=drop.step(dt,{x:0,z:0},0,{x:0,z:0})!;t+=dt;assert.ok(r.y>=low-1e-9&&r.y<=(calm?3.9:4.1));high=Math.max(high,r.y);if(r.done)break;assert.ok(Math.abs(r.y-fallHeight(3.9,low,t,.95,calm?0:1))<1e-9);}
-    assert.ok(t<.95+dt+1e-9);assert.equal(high>3.9,!calm);
+    const drop=new Drop(p,context().ctx,()=>calm),fine=new Drop(p,context().ctx,()=>calm);drop.use(before(p,.7),0);fine.use(before(p,.7),0);let t=0,high=3.9,dip=0;
+    for(;;){const r=drop.step(dt,{x:0,z:0},0,{x:0,z:0})!;t+=dt;assert.ok(r.y>=low-1e-9&&r.y<=(calm?3.9:4.1)+1e-9);high=Math.max(high,r.y);if(r.done)break;let q=r;for(let n=0;n<16;n++)q=fine.step(dt/16,{x:0,z:0},0,{x:0,z:0})!;assert.ok(Math.abs(r.y-q.y)+Math.abs(r.x-q.x)+Math.abs(r.z-q.z)<1e-9);}
+    assert.ok(t<.95+dt+1e-9);assert.equal(high>3.9+1e-6,!calm);
     let slow=0;for(let s=0;s<1;s+=dt){drop.step(dt,{x:0,z:0},0,{x:0,z:0});if(drop.pace===STAGGER_PACE)slow+=dt;dip=Math.max(dip,drop.dip);assert.ok(drop.dip>=0&&drop.dip<.25);}
     assert.ok(Math.abs(slow-.5)<=.06,`${slow}`);assert.equal(dip>.1,!calm);
+  }
+});
+
+test('from every place where it can begin the soles stay over the boards until these end, on the stage and at the rope',()=>{
+  for(const [k,plan] of [[butai,butai.plans[0]],[butai,courtPlan],[shoro,shoro.plans[0]]] as const)for(const calm of [false,true]){
+    const p=lay(k,plan),spec=plan.drop!,[,,,width]=spec.edge;let begun=0;
+    for(let back=.05;back<1.9;back+=.15)for(let aside=-width/2-.3;aside<=width/2+.31;aside+=.2){
+      const drop=new Drop(p,context().ctx,()=>calm),at=before(p,back,aside);if(!drop.use(at,0))continue;begun++;
+      let last=drop.top,pace=0,was=at,r=drop.step(1e-6,at,0,{x:0,z:0})!;
+      while(!r.done){r=drop.step(1/200,at,0,{x:0,z:0})!;if(drop.before(r)>0)assert.ok(r.y>drop.top-1e-6,`${k.id} calm ${calm}, ${back.toFixed(2)} m back: ${(r.y-drop.top).toFixed(2)} at the rail`);
+        assert.ok(r.y<drop.top+.7&&(!calm||r.y<=last+1e-9));pace=Math.max(pace,Math.hypot(r.x-was.x,r.z-was.z)*200);was={x:r.x,z:r.z};last=r.y;}
+      assert.ok(pace<11,`${k.id}: thrown at ${pace.toFixed(1)} m/s`);assert.ok(Math.hypot(r.x-p.point(...spec.to).x,r.z-p.point(...spec.to).z)<1e-9);
+    }
+    assert.ok(begun>40);
+  }
+  // A mask at the rail, on its way to each of the places it may land on: the picture asks for its height with the floor alone.
+  const p=lay(butai,butai.plans[0],6),lift=planLift(p.plan),floor=(x:number,z:number)=>{const q=p.local(x,z);return lift(q.x,q.z)??0;},drop=new Drop(p,context().ctx);
+  for(const to of drop.spots([]))for(const aside of [-.6,0,.6]){const from=before(p,.65,aside);for(let t=0;t<=.95;t+=.01){const s=t/.95,at={x:from.x+(to.x-from.x)*s,z:from.z+(to.z-from.z)*s},y=leapHeight(floor,from,to,t,.95);if(drop.before(at)>0)assert.ok(y>3.9-1e-6);assert.ok(y<5.3);}
+    assert.ok(Math.abs(leapHeight(floor,from,to,.95,.95)-floor(to.x,to.z))<1e-9);}
+});
+test('the place where the mask lands is chosen in time, at any and at an uneven picture rate',()=>{
+  // `Enemies.carry` takes a second aim only before the mask has let go, and moves its masks right after this step.
+  const p=lay(butai,butai.plans[0]),random=seededRandom(0x77a1),pace=[()=>1/144,()=>1/60,()=>1/20,()=>.004+random()*.046];
+  for(const next of pace)for(let n=0;n<12;n++){
+    const drop=new Drop(p,context().ctx),carry=new Carry(drop),m={id:1,...before(p,1),floor:0,chasing:true};let f:{clock:number;wait:number}|null=null,taken=0,refused=0,goal:Position={x:0,z:0},left=0;
+    // The visitor stands wherever it would have been sent to at first.
+    const visitor=p.point(-4+(n&1?1.2:-1.2),-6+(n&2?1.2:-1.2));drop.use(before(p,.65),0);
+    for(let t=0;t<3;){const dt=next();t+=dt;drop.step(dt,visitor,0,{x:0,z:0});carry.step(dt,[m],visitor,(_,to,wait)=>{if(!f){f={clock:0,wait};return true;}if(f.clock<=f.wait){taken++;f.wait=f.clock+wait;goal={...to};}else refused++;return true;});
+      const g=f as {clock:number;wait:number}|null;if(g){g.clock+=dt;if(!left&&g.clock>g.wait)left=g.clock;}}
+    assert.deepEqual([taken,refused],[1,0]);assert.ok(Math.hypot(goal.x-visitor.x,goal.z-visitor.z)>3);assert.ok(left>=HESITATE-1e-9&&left<HESITATE+.051);
   }
 });
 
@@ -90,12 +121,13 @@ type Mask={id:number;x:number;z:number;floor:number;chasing:boolean;fly:null|{fr
 /** The part of the masks the gameplay gives: a flight of its own clock, and a run at the visitor on the ground. */
 function chaseDown(p:Placed,dt:number,start:number,flee:(t:number)=>Position,random=()=>.5){
   const drop=new Drop(p,context().ctx),carry=new Carry(drop),walls=assemble([p],{stage:'shrine',seed:1}).boxes as Obstacle[],m:Mask={id:4,...before(p,start,(random()-.5)*1.2),floor:0,chasing:true,fly:null};
-  const send=(id:number,to:Position,wait:number,seconds:number)=>{if(id!==m.id)return false;if(m.fly){m.fly.to={...to};m.fly.wait=m.fly.clock+wait;}else m.fly={from:{x:m.x,z:m.z},to:{...to},wait,seconds,clock:0};return true;};
+  const floor=(x:number,z:number)=>{const q=p.local(x,z);return planLift(p.plan)(q.x,q.z)??0;};
+  const send=(id:number,to:Position,wait:number,seconds:number)=>{if(id!==m.id)return false;if(m.fly){if(m.fly.clock<=m.fly.wait){m.fly.to={...to};m.fly.wait=m.fly.clock+wait;}}else m.fly={from:{x:m.x,z:m.z},to:{...to},wait,seconds,clock:0};return true;};
   let at=before(p,.65),y=3.9,landed=Infinity,closest=Infinity,jumped=false,down=Infinity;drop.use(at,0);
   for(let t=0;t<6;t+=dt){
     const ride=drop.step(dt,at,0,{x:0,z:0});if(ride){at={x:ride.x,z:ride.z};if(ride.done)landed=t;}else at=step(at,flee(t-landed),dt,walls,.45*drop.pace);
     if(carry.step(dt,[m],at,send)>=0)jumped=true;
-    if(m.fly){const f=m.fly;f.clock+=dt;const s=Math.max(0,Math.min(1,(f.clock-f.wait)/f.seconds));if(f.clock>f.wait){m.x=f.from.x+(f.to.x-f.from.x)*s;m.z=f.from.z+(f.to.z-f.from.z)*s;y=fallHeight(3.9,-.25,f.clock-f.wait,f.seconds);}if(s>=1){m.fly=null;down=t;}}
+    if(m.fly){const f=m.fly;if(f.clock<=f.wait){const l=Math.hypot(f.to.x-m.x,f.to.z-m.z);const n=step(m,{x:(f.to.x-m.x)/l,z:(f.to.z-m.z)/l},dt,walls);m.x=f.from.x=n.x;m.z=f.from.z=n.z;}f.clock+=dt;const s=Math.max(0,Math.min(1,(f.clock-f.wait)/f.seconds));if(f.clock>f.wait){m.x=f.from.x+(f.to.x-f.from.x)*s;m.z=f.from.z+(f.to.z-f.from.z)*s;y=leapHeight(floor,f.from,f.to,f.clock-f.wait,f.seconds);}if(s>=1){m.fly=null;down=t;}}
     else if(down<t){const l=Math.hypot(at.x-m.x,at.z-m.z)||1;const n=step(m,{x:(at.x-m.x)/l,z:(at.z-m.z)/l},dt,walls,.45*8.1/3.4);m.x=n.x;m.z=n.z;}
     if(t>=landed&&t<landed+1)closest=Math.min(closest,Math.hypot(at.x-m.x,y+.25,at.z-m.z));
   }
@@ -113,7 +145,7 @@ test('the mask on the heels comes after you, never within reach during the first
 test('only the nearest chasing mask before the gap jumps, and only in the first seconds',()=>{
   const p=lay(butai,butai.plans[0],5),make=(list:Omit<Mask,'fly'>[],late=0)=>{
     const drop=new Drop(p,context().ctx),carry=new Carry(drop),sent:number[]=[],at=before(p,.65);drop.use(at,0);
-    for(let t=0;t<7;t+=.05){drop.step(.05,at,0,{x:0,z:0});carry.step(.05,t<late?[]:list,p.point(-4,-6),(id,_,wait)=>{if(wait)sent.push(id);return true;});}
+    for(let t=0;t<7;t+=.05){drop.step(.05,at,0,{x:0,z:0});carry.step(.05,t<late?[]:list,p.point(-4,-6),(id,_,wait)=>{if(wait===HESITATE)sent.push(id);return true;});}
     return sent;
   };
   const m=(id:number,back:number,o={},side=0)=>({id,...before(p,back,side),floor:0,chasing:true,...o});
@@ -122,7 +154,7 @@ test('only the nearest chasing mask before the gap jumps, and only in the first 
   // Whoever stands exactly where it would land moves its landing, not the visitor.
   const drop=new Drop(p,context().ctx),carry=new Carry(drop),goals:Position[]=[],visitor=p.point(-4,-6);drop.use(before(p,.65),0);
   for(let t=0;t<3;t+=.05){drop.step(.05,visitor,0,{x:0,z:0});carry.step(.05,[m(1,1)],visitor,(_,to)=>{goals.push({...to});return true;});}
-  assert.equal(goals.length,2);for(const g of goals)assert.ok(Math.hypot(g.x-visitor.x,g.z-visitor.z)>=1.6);assert.ok(HESITATE>1);
+  assert.equal(goals.length,2,'which way, and where to');assert.ok(Math.hypot(goals[1].x-visitor.x,goals[1].z-visitor.z)>=1.6);assert.ok(HESITATE>1);
 });
 test('in the first minutes of a first night the stage refuses, afterwards a leap can be repeated',()=>{
   const p=lay(butai,butai.plans[1],2),c=context(),run=new StructureRuntime(assemble([p],{stage:'shrine',seed:1}),c.ctx,[butai]),at=before(p,.65);run.bind(3);
@@ -166,6 +198,26 @@ test('there is never a second rider, and an empty plate waits above a head',()=>
   assert.equal(h.use(up.at,DECK),false,'gone from the deck');below=0;h.step(1/60,c,0);for(let t=0;t<2;t+=1/60)h.step(1/60,c,0);assert.ok(h.plate>=HOIST.halt-.05,'the visitor has a head as well');
   for(let t=0;t<4;t+=1/60)h.step(1/60,p.point(0,5),0);assert.equal(h.phase,'low');assert.equal(h.plate,0);
   h.reset();assert.deepEqual([h.water,h.plate,h.phase,h.riding],[1,0,'low',false]);
+});
+test('stopped time holds plate and rider, a capture leaves the plate alone, and a broken clock breaks nothing',()=>{
+  for(const turn of [0,6]){
+    const p=lay(hoist,hoist.plans[0],turn),c=p.point(0,0),run=new StructureRuntime(assemble([p],{stage:'shrine',seed:1}),context().ctx,[hoist]);run.interact(c,0);let r=run.step(.05,c,0)!;
+    for(let n=0;n<80&&r&&!r.done;n++){
+      const y=r.y,x=r.x,z=r.z;for(const dt of [0,0,NaN,-1]){const held=run.step(dt||0,{x,z},r.floor);assert.ok(held&&run.riding,'nobody gets off between two storeys');assert.ok(!held.done&&Math.abs(held.y-y)+Math.abs(held.x-x)+Math.abs(held.z-z)<1e-9);}
+      r=run.step(.05,{x,z},r.floor)!;
+    }
+    assert.ok(r.done&&!run.riding);
+    // Seized at the first metre: he wakes far away and is not fetched back; the plate arrives alone and can be called.
+    run.reset();run.interact(c,0);for(let t=0;t<.9;t+=.05)run.step(.05,c,0);run.release();const bed={x:c.x+60,z:c.z-20};
+    for(let t=0;t<5;t+=.05){assert.equal(run.step(.05,bed,0),null);assert.equal(run.riding,false);}
+    assert.equal(run.prompt(p.point(0,1.5),0),'水昇りを呼ぶ');
+  }
+  const {p,h}=lifted(),c=p.point(0,0);h.water=.5;for(const dt of [NaN,-1,Infinity])h.step(dt,c,0);assert.ok(h.water>=.5&&h.water<=1&&h.tipped>=0);
+});
+test('nobody works it through its boards from the lane behind',()=>{
+  const {p,h}=lifted(3);h.phase='high';
+  for(const [x,z] of [[0,-2.6],[2.6,0],[-2.6,0],[2.3,-2.3],[2.6,1.2]])assert.equal(h.prompt(p.point(x,z),0),'',`${x},${z}`);
+  for(const [x,z] of [[0,0],[-1.2,-1.2],[0,2.6],[1,2.4]])assert.equal(h.prompt(p.point(x,z),0),'水昇りを呼ぶ',`${x},${z}`);
 });
 test('its mouth is walked, its plate and rope and barrel hang together',()=>{
   for(const turn of hoist.plans[0].turns){

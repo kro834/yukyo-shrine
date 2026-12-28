@@ -1,3 +1,4 @@
+import {SPRINT_SPEED} from '../movement.ts';
 import type {Dir,Placed,Plan,Rule,RuleContext,Shape,StructureCue,StructurePlan} from './types.ts';
 
 /** Cells are 4 m; every shape speaks of metres from the middle of its cell. */
@@ -62,23 +63,32 @@ const lot=(p:Placed):Lot=>({x:p.centre.x,z:p.centre.z,cos:EAST[p.turn&3],sin:SOU
 export function slopePace(rise:number,run:number):number{
   const slope=Math.abs(run)>1e-6?Math.abs(rise/run):0;return slope>.3?1/(1+1.1*(slope-.3)):1;
 }
-/** The same for somebody who is about to go towards (`dx`,`dz`), a vector of any length. A stride ahead, not the step
- * just taken, so that pace and stamina of one step agree. */
-const STRIDE=.3;
+/** Metres a second at which the eyes of a runner may rise or sink; close to the newel of a stair nothing else would hold them. */
+const LIFT_PACE=4;
+/** Steps of a runner at 144, 45 and 20 pictures a second. The steepest of them counts: a mean over the longest one would
+ * let him off the last hand's breadth of a stair at full speed. */
+const AHEAD=[.06,.2,.46];
+/** The same for somebody who is about to go towards (`dx`,`dz`), a vector of any length. Ahead, not the step just taken,
+ * so that pace and stamina of one step agree. */
 export function paceAhead(lift:(x:number,z:number)=>number|null,x:number,z:number,dx:number,dz:number):number{
   const l=Math.hypot(dx,dz);if(l<1e-6)return 1;
-  const here=lift(x,z),there=lift(x+dx/l*STRIDE,z+dz/l*STRIDE);return here===null||there===null?1:slopePace(there-here,STRIDE);
+  const here=lift(x,z);if(here===null)return 1;let slope=0;
+  for(let i=0;i<AHEAD.length;i++){const s=AHEAD[i],there=lift(x+dx/l*s,z+dz/l*s);if(there!==null)slope=Math.max(slope,Math.abs(there-here)/s);}
+  return Math.min(slopePace(slope,1),LIFT_PACE/(SPRINT_SPEED*Math.max(slope,1e-6)));
 }
 
-/** Slower than this one is crouching, and a crouched foot is set down without a sound. */
-const SOFT=2.2;
+/** Slower than this one is crouching, and a crouched foot is set down without a sound. A guess for a caller who does not
+ * say `crouched`: the guests of the hotel stroll at the pace at which others crouch. */
+const SOFT=2.2,/** Metres in one step that are no way at all. */STILL=.002;
 /** A floor that answers to steps: `cue` once per stride of a visitor on foot, and twice at once on a `loose` spot. */
-export function sounding(p:Placed,ctx:Pick<RuleContext,'cue'>,cue:StructureCue,stride:number,loose:readonly (readonly [u:number,v:number])[]=[]):Rule{
+export function sounding(p:Placed,ctx:Pick<RuleContext,'cue'>&{crouched?:()=>boolean},cue:StructureCue,stride:number,loose:readonly (readonly [u:number,v:number])[]=[]):Rule{
   const lift=planLift(p.plan);let x=NaN,z=NaN,walked=0,on=-1;
   return {state:()=>0,reset(){x=z=NaN;walked=0;on=-1;},step(dt,at,floor){
     const way=Math.hypot(at.x-x,at.z-z);x=at.x;z=at.z;
+    // Without a clock there is no pace to guess from: in stopped time only a caller who knows the posture hears steps.
+    const afoot=ctx.crouched?!ctx.crouched()&&way>STILL:dt>0&&way>SOFT*dt;
     // Not there yet, set down by a ride, or on the storey above.
-    if(!(way>SOFT*dt)||way>1.5||floor>.5)return null;
+    if(!afoot||way>1.5||floor>.5)return null;
     const l=p.local(x,z);if(lift(l.x,l.z)===null){on=-1;return null;}
     let spot=-1;for(let i=0;i<loose.length;i++)if((l.x-loose[i][0])**2+(l.z-loose[i][1])**2<.36)spot=i;
     if(spot>=0&&spot!==on){ctx.cue(cue,at);ctx.cue(cue,at);walked=0;}

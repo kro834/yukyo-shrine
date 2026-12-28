@@ -107,7 +107,7 @@ const BODY=`#include <color_fragment>
   float fibre=mvNoise(vec2(along.x*1.6+seed,along.y*44.0))*.6+mvNoise(vec2(along.x*7.0-seed,along.y*150.0))*.4;
   diffuseColor.rgb*=.80+.28*slow+.10*mvSeed;
   if(mvMetal<.5){diffuseColor.rgb*=1.0+(fibre-.5)*.55*mvFine;mvRough+=(fibre-.5)*.16*mvFine;}
-  else{float spots=mvNoise(along*9.0+seed);mvRough+=.22*(spots-.4);diffuseColor.rgb*=.78+.36*spots;}}
+  else{float spots=mvNoise(along*vec2(2.2,7.0)+seed)*.6+mvNoise(along*37.0)*.4;mvRough+=.14*(spots-.4);diffuseColor.rgb*=.86+.22*spots;}}
 `;
 const ARRIS=` if(vMvFace<2.5){vec2 gap=max(mvHalf-abs(mvAt),vec2(0.0));float radius=min(.009,.22*min(mvHalf.x,mvHalf.y));
   vec2 near=clamp(1.0-gap/radius,0.0,1.0)*(1.0-smoothstep(.5,1.6,mvFoot/radius));mvBend+=near*near*sign(mvAt);
@@ -115,7 +115,8 @@ const ARRIS=` if(vMvFace<2.5){vec2 gap=max(mvHalf-abs(mvAt),vec2(0.0));float rad
   // Lacquer shows the timber beneath it, bare timber and metal only shine where they were touched.
   diffuseColor.rgb=mix(diffuseColor.rgb,vMvTrim.w>=1.0?vec3(.115,.058,.032):diffuseColor.rgb*1.45,worn*.65);mvRough+=vMvTrim.w>=1.0?.14*worn:-.10*worn;}
 `;
-const FRONTS=` if(vMvFace>1.5&&vMvFace<2.5&&vMvTrim.z>.5){
+const FRONTS=` if(vMvTrim.z>5.5&&vMvFace<1.5)discard;// water has no edges
+ if(vMvFace>1.5&&vMvFace<2.5&&vMvTrim.z>.5){
   if(vMvTrim.z<1.5){
    // Sutra drawers: a paper slip, a ring, every fourth front gilded, and a few that somebody has taken away.
    vec2 cell=2.0*mvHalf/max(vec2(1.0),floor(2.0*mvHalf/vec2(.168,.128)+.5)),q=(mvAt+mvHalf)/cell,id=floor(q),f=(fract(q)-.5)*cell,gap=cell*.5-abs(f);
@@ -139,9 +140,10 @@ const FRONTS=` if(vMvFace>1.5&&vMvFace<2.5&&vMvTrim.z>.5){
     float lip=smoothstep(.0,.012,low-mouth)*(1.0-smoothstep(.040,.052,low-mouth))*(1.0-smoothstep(.62,.72,abs(t)));diffuseColor.rgb*=1.0-.97*lip;mvMetal*=1.0-lip;mvBend.y+=.5*(1.0-smoothstep(.0,.05,abs(low-mouth-.08)));}
   }else if(vMvTrim.z<3.5){
    // Old looking-glass in a gilt frame: the silver has gone from the rim inward.
-   vec2 gap=mvHalf-abs(mvAt);float rim=min(gap.x,gap.y),blot=mvNoise(mvAt*5.0+mvSeed*31.0)*.6+mvNoise(mvAt*19.0)*.4;
+   vec2 gap=mvHalf-abs(mvAt);float rim=min(gap.x,gap.y),haze=mvNoise(mvAt*vec2(2.6,1.1)+mvSeed*31.0),blot=mvNoise(mvAt*9.0+mvSeed*31.0)*.5+mvNoise(mvAt*31.0)*.3+mvNoise(mvAt*83.0)*.2;
    if(rim<.055){diffuseColor.rgb=vec3(.40,.25,.085);mvMetal=.7;mvRough=.4;mvBend+=(gap.x<gap.y?vec2(sign(mvAt.x),0.0):vec2(0.0,sign(mvAt.y)))*(rim/.055*2.0-1.0)*-.7;}
-   else{float gone=smoothstep(.50,.72,blot+.32*(1.0-smoothstep(.055,.30,rim)));diffuseColor.rgb=mix(vec3(.60,.64,.63),vec3(.045,.038,.030),gone);mvMetal=mix(1.0,.1,gone);mvRough=mix(.09,.8,gone);mvBend*=0.0;}
+   else{float gone=smoothstep(.60,.90,blot*.75+.58*exp(-(rim-.055)*8.0)),pox=smoothstep(.62,.95,mvNoise(mvAt*29.0+9.0)*.6+mvNoise(mvAt*71.0)*.4)*smoothstep(.55,.85,haze);gone=max(gone,.45*pox);
+    diffuseColor.rgb=mix(vec3(.52,.56,.55)*(.70+.45*haze),vec3(.050,.040,.030),gone);mvMetal=mix(1.0,.1,gone);mvRough=mix(.12+.16*haze,.8,gone);mvBend=vec2(haze-.5,blot-.5)*.10;}
   }else if(vMvTrim.z<4.5){
    // Riveted plates: seams, two rows of heads, rust that runs down from them.
    vec2 cell=2.0*mvHalf/max(vec2(1.0),floor(2.0*mvHalf/vec2(.72,.92)+.5)),f=(fract((mvAt+mvHalf)/cell)-.5)*cell,gap=cell*.5-abs(f);
@@ -176,7 +178,7 @@ const TURNED_FRONT=` if(vMvTrim.z>.5&&vMvTrim.z<1.5){
 type Part='beam'|'lathe';
 function surface(part:Part,table:{value:THREE.Vector4[]},clock:{value:number},finish?:(m:THREE.MeshStandardMaterial)=>void){
   const m=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1,metalness:1}),lathe=part==='lathe';m.name='structure-'+part;
-  composeFinish(m,'mover-v1-'+part,shader=>{
+  composeFinish(m,'mover-v6-'+part,shader=>{
     const put=(text:string,from:string,to:string)=>{if(!text.includes(from))throw new Error('three shader changed: '+from);return text.replace(from,to);};
     let v=put(shader.vertexShader,'#include <common>',VERTEX+(lathe?'\n'+TABLE:''));
     if(lathe){shader.uniforms.mvShape=table;v=put(v,'#include <beginnormal_vertex>',TURNED_NORMAL);}

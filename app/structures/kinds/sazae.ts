@@ -1,5 +1,6 @@
 import {ALL,NX,NY,PX,PY} from '../../static-batch.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
+import {sounding} from '../lift.ts';
 import {box,flat,plan,winder} from '../plan.ts';
 import type {Kind} from '../types.ts';
 import {raiseShell,SHAFT,styleOf,type Dress} from './sazae-crowns.ts';
@@ -100,5 +101,7 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
 }
 
 const MARK=['....####....','..########..','.###....###.','.##..##..##.','##..####..##','##.##..##.##','##.##.###.##','##..##....##','.##..######.','.###...###..','..####......','....#####...'];
-const kind:Kind={id:'sazae',name:()=>'栄螺堂',plans:[sazae],max:1,top:16.8,underDeck:false,tris:{high:8000,phone:3400,crown:3500},mark:()=>MARK,build};
+const kind:Kind={id:'sazae',name:()=>'栄螺堂',plans:[sazae],max:1,top:16.8,underDeck:false,tris:{high:8000,phone:3400,crown:3500},mark:()=>MARK,build,
+  // No machine: only the boards, once a stride. How high they creak follows from the place of the cue.
+  rule:(p,ctx)=>sounding(p,ctx,'creak',1.2)};
 export default kind;

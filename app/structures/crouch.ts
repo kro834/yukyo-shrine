@@ -1,4 +1,4 @@
-import {RADIUS,type Obstacle,type Position} from '../movement.ts';
+import {RADIUS,WALK_SPEED,type Obstacle,type Position} from '../movement.ts';
 import type {Posture} from '../posture.ts';
 import {paceAhead} from './lift.ts';
 import type {Placed,StructurePlan} from './types.ts';
@@ -46,6 +46,8 @@ export class LowPassage{
     if(on){if(!this.forced)this.wanted=posture.crouching;posture.crouching=true;}else if(this.forced)posture.crouching=this.wanted;
     return this.forced=on;
   }
+  /** The velocity he is left with: a run begun outside, or a key held down, carries nobody faster than a walk down there. */
+  keep(v:Position):Position{const over=this.forced?Math.hypot(v.x,v.z)/WALK_SPEED:0;return over>1?{x:v.x/over,z:v.z/over}:v;}
   /** The crouch key: under a low floor it only says what to do once there is room. Returns whether he crouches now. */
   toggle(){if(!this.forced)return this.posture.toggle();this.wanted=!this.wanted;return true;}
   /** A capture or a new night: whoever wakes stands up. Call after `Posture.reset`. */
@@ -63,6 +65,10 @@ function ahead(o:Low,x:number,z:number,dx:number,dz:number){
   if(Math.abs(dz)<1e-6){if(z<=o.z1||z>=o.z2)return Infinity;}else{const a=(o.z1-z)/dz,b=(o.z2-z)/dz;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));}
   return lo>=hi?Infinity:lo>0?lo:hi<0?-hi:0;
 }
+/** Two thirds of a metre high as they are: bent and lowered as well, they would crawl under the ground. */
+const CRAWLERS:ReadonlySet<string>=new Set(['mire','stalker']);
+/** Whoever goes under a lintel as he is: neither lowered nor bent. */
+export const crawls=(kind:string):boolean=>CRAWLERS.has(kind);
 /** How low a mask is drawn, 0 upright to 1 bent double. It bends before the lintel it is walking at and rises behind the
  * one it has left; walking along the side of such a place it stays upright. `facing` as in the figures: 0 looks to +z. */
 export function lowBend(plan:Pick<StructurePlan,'placed'>):(x:number,z:number,facing:number)=>number{

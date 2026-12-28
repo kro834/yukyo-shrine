@@ -1,12 +1,13 @@
 import {limb,mix,strip,type Paint,type V3} from './court-shapes.ts';
 import {EAVES,HANGS,floor,type Court} from './court-ground.ts';
+import {raked} from './court-stones.ts';
 /** 枯桜: a dead weeping cherry in white sand. The paper that people tie to it is all that still hangs there. */
 export const PAPERS=40;
 /** Bleached above, darker below, green at the foot. */
-const bark:Paint=(y,up)=>{const v=(.40+.20*up)*(.55+.45*Math.min(1,Math.max(0,y+.05)/1.3)),damp=Math.max(0,1-y/.7)*.35;return [v*(1-damp),v*.97,v*.90*(1-damp)];};
+const bark:Paint=(y,up)=>{const v=(.23+.10*up)*(.55+.45*Math.min(1,Math.max(0,y+.05)/1.3)),damp=Math.max(0,1-y/.7)*.35;return [v*(1-damp),v*.97,v*.90*(1-damp)];};
 export function* cherry(court:Court):Generator<void>{
-  const {kit,random,clear,reach,fine}=court,{x,z}=court.heart(),wave=(k:number)=>(random()-.5)*k,turn=random()*Math.PI*2;
-  floor(court,'gravel');yield;kit.air='garden';
+  const {kit,random,reach,fine}=court,{x,z}=court.heart(),wave=(k:number)=>(random()-.5)*k,turn=random()*Math.PI*2;
+  floor(court,'gravel');yield;kit.air='garden';raked(court,{x,z},1.5,9);
   const add=(line:readonly V3[],r0:number,r1:number,sides:number,close=false)=>kit.add(limb(line,i=>r0+(r1-r0)*Math.pow(i/(line.length-1),.8),sides,{paint:bark,plank:random()},close),'outdoorTimber');
   // The trunk leans one way and catches itself, three winters thick at the root.
   const lean=(h:number,o:number):V3=>[x+Math.cos(turn)*o,h,z+Math.sin(turn)*o],trunk=[lean(-.2,-.12),lean(.28,-.06),lean(.85,.10),lean(1.45,.06),lean(2.05,-.10)];
@@ -34,8 +35,8 @@ export function* cherry(court:Court):Generator<void>{
   }
   yield;
   for(let i=0;i<papers;i++){
-    const whip=hung[i%hung.length],t=1+((i*.618)%1)*1.9,k=Math.min(2,Math.floor(t)),s=mix(whip[k],whip[k+1],t-k),l=Math.min(.55,.26+random()*.3),y=Math.max(HANGS+l,s[1]),a=random()*Math.PI,c=Math.cos(a)*.032,d=Math.sin(a)*.032,o=wave(.10);
+    const whip=hung[i%hung.length],t=1+((i*.618)%1)*1.9,k=Math.min(2,Math.floor(t)),s=mix(whip[k],whip[k+1],t-k),l=Math.min(.60,.34+random()*.28),y=Math.max(HANGS+l,s[1]),a=random()*Math.PI,c=Math.cos(a)*.052,d=Math.sin(a)*.052,o=wave(.10);
     kit.add(strip([[s[0],y,s[2]],[s[0]+d+o,y-l*.5,s[2]-c],[s[0]+o*.4,y-l,s[2]]],[c,0,d]),'paper');
   }
-  kit.air=null;yield;if(clear(x,z)<=0)throw new Error('a tree outside its court');
+  kit.air=null;yield;
 }

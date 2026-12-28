@@ -18,8 +18,8 @@ import {PLATE,blindShadow,blindSheet,gateLeaf,leafSurface,moonLeaf,platePane} fr
 const LINTEL={under:LEAF.height,high:.20,half:.10} as const,POST=.18,POCKET={from:2,to:FRAME.to+.02,half:.10,high:2.92} as const;
 /** Ridge and lip of the little roof over a mouth that stands under the open sky. */
 const HOOD={ridge:3.66,lip:3.32,out:.70,half:2.12} as const;
-/** The plate and what may still hang over the way: never lower than the lintel. */
-const SMALLEST_PLATE=.15;
+/** The plate of a gate: below this room it is left out; its rim, the shelf that keeps the rain off, and all of it together. */
+const SMALLEST_PLATE=.17,RIM=.035,SHELF=.05,CASE=PLATE.h+RIM*2+SHELF;
 /** Whether a cell shows the night above it instead of a ceiling. */
 function roofless(kit:Kit,c:PlanCell){
   if(c.sky)return true;
@@ -31,7 +31,7 @@ const ceiling=(kit:Kit,c:PlanCell)=>kit.circus?Math.min(c.h,4.25):c.h;
 /** Whether the wall beside a mouth is thick enough to swallow a leaf. Rock and canvas are not: there the pocket is seen. */
 const swallows=(kit:Kit,kind:string|undefined)=>!kit.circus&&!kit.mountain&&(kit.gothic||kit.hotel||kit.parallel||kind!=='cave'&&kind!=='field');
 type Mouth={near:PlanCell;far:PlanCell;/** Where the leaves stand in a lining, on either side of the plane. */lined:readonly [boolean,boolean];posts:MaterialKey;boards:MaterialKey};
-/** A small roof of boards: `sides` 1 covers the far side alone, 2 both. */
+/** A small roof of boards over the far side, the near side or both. */
 function hood(f:EdgeFrame,far:boolean,near:boolean,skin:MaterialKey){
   const rise=HOOD.ridge-HOOD.lip,long=Math.hypot(rise,HOOD.out),angle=Math.atan2(rise,HOOD.out);
   for(const s of [...far?[-1]:[],...near?[1]:[]]){
@@ -42,9 +42,9 @@ function hood(f:EdgeFrame,far:boolean,near:boolean,skin:MaterialKey){
   }
   f.box(0,HOOD.ridge+.035,2,HOOD.half*2+.12,.11,.20,'dark');
 }
-/** Everything round a pair of leaves that stays where it is. Returns up to which height it is closed. */
+/** Everything round a pair of leaves that stays where it is. */
 function mouth(f:EdgeFrame,{near,far,lined,posts,boards}:Mouth){
-  const {kit}=f,open=[roofless(kit,near),roofless(kit,far)],shut=[near,far].filter((_,i)=>!open[i]).map(c=>ceiling(kit,c)),bare=!shut.length,top=bare?HOOD.ridge-.02:Math.max(...shut)+.04,ends=f.LEFT|f.RIGHT;
+  const {kit}=f,open=[roofless(kit,near),roofless(kit,far)],shut=[near,far].filter((_,i)=>!open[i]).map(c=>ceiling(kit,c)),top=Math.max(...shut.map(h=>h+.04),open[0]||open[1]?HOOD.ridge-.02:0),ends=f.LEFT|f.RIGHT;
   const wide=lined[0]&&lined[1]?LEAF.half+.10:2;
   // The posts stand a hair in front of the lining, so that the two never share a plane.
   for(const s of [-1,1]){
@@ -61,8 +61,7 @@ function mouth(f:EdgeFrame,{near,far,lined,posts,boards}:Mouth){
     f.boards(0,1.948,wide*2,from,top,.31,1,boards);f.boards(0,2.052,wide*2,from,top,.31,4,boards,true);
     if(top>from+.7)f.box(0,(from+top)/2+.1,2,wide*2,.10,.15,posts,ALL&~ends);
   }
-  if(bare)hood(f,true,true,'dark');else if(open[0]!==open[1]&&top>HOOD.lip+.1)hood(f,open[1],open[0],'dark');
-  return {top,open};
+  if(open[0]||open[1])hood(f,open[1],open[0],'dark');
 }
 /** The box into which a leaf slides where no wall can hide it. */
 function pocket(f:EdgeFrame,s:1|-1,posts:MaterialKey,boards:MaterialKey){
@@ -71,8 +70,8 @@ function pocket(f:EdgeFrame,s:1|-1,posts:MaterialKey,boards:MaterialKey){
   f.box(s*(to-.045),high/2,2,.09,high,half*2,posts,ALL&~PY&~NY);
   f.box(s*mid,high,2,wide+.06,.07,half*2+.08,posts);f.box(s*mid,.04,2,wide,.12,half*2+.02,posts,f.IN|f.OUT|outer|PY|NY);
 }
-/** Wide enough for the plate, and how large it is drawn; 0 where the ceiling leaves no room for it. */
-const plateScale=(room:number)=>room<SMALLEST_PLATE?0:Math.min(1,room/PLATE.h);
+/** How large a plate is drawn between lintel and ceiling; 0 where there is no room for it. */
+const plateScale=(room:number)=>room<SMALLEST_PLATE?0:Math.min(1,room/CASE);
 type Side={/** Middle of the pane. */x:number;y:number;z:number;yaw:number;scale:number};
 /** Whoever raised the frames knows the ceilings; the leaves only ask where the plates came to hang. */
 const plates=new WeakMap<Movers,readonly (readonly Side[])[]>();
@@ -80,8 +79,8 @@ const plates=new WeakMap<Movers,readonly (readonly Side[])[]>();
 export function gatePlates(kit:Pick<Kit,'layout'|'stage'|'circus'|'mountain'|'parallel'>,gate:Movers['gates'][number]):Side[]{
   const {near,far}=banks(kit.layout.plan!.grid,gate),[dx,dz]=gate.out,k=kit as Kit;
   return [near,far].flatMap((c,i)=>{
-    const free=roofless(k,c),top=free?HOOD.lip-.10:ceiling(k,c)-.03,scale=plateScale(top-LINTEL.under-.01);if(!scale)return [];
-    const s=i?-1:1,off=LINTEL.half+DEPTH+.002;return [{x:gate.x+dx*s*off,y:Math.min(LINTEL.under+.24+PLATE.h/2,top-PLATE.h*scale/2),z:gate.z+dz*s*off,yaw:Math.atan2(dx*s,dz*s),scale}];
+    const free=roofless(k,c),top=free?HOOD.lip-.10:ceiling(k,c)-.03,scale=plateScale(top-LINTEL.under-.005);if(!scale)return [];
+    const s=i?-1:1,off=LINTEL.half+DEPTH+.002;return [{x:gate.x+dx*s*off,y:Math.min(LINTEL.under+.24+PLATE.h/2,top-(PLATE.h/2+RIM+SHELF)*scale),z:gate.z+dz*s*off,yaw:Math.atan2(dx*s,dz*s),scale}];
   });
 }
 /** Thickness of the case behind a plate. */
@@ -105,11 +104,12 @@ export function* raiseGateFrames(kit:Kit):Generator<void>{
       if(!(walls.has(at)&&swallows(kit,walls.get(at)))&&!mass)pocket(f,s,posts,posts);
     }
     for(const p of sides){
-      const u=2+(p.x-g.x)*f.dx+(p.z-g.z)*f.dz,out=u>2,mid=u-(out?1:-1)*(DEPTH/2+.002),w=PLATE.w*p.scale,h=PLATE.h*p.scale,rim=.035*p.scale;
+      const u=2+(p.x-g.x)*f.dx+(p.z-g.z)*f.dz,out=u>2,mid=u-(out?1:-1)*(DEPTH/2+.002),w=PLATE.w*p.scale,h=PLATE.h*p.scale,rim=RIM*p.scale;
       f.box(0,p.y,mid,w+rim*2,h+rim*2,DEPTH-.004,'dark',ALL&~(out?f.IN:f.OUT));
-      f.box(0,p.y+h/2+rim*1.6,mid+(out?.02:-.02),w+rim*6,rim*1.4,DEPTH+.05,'wood');
-      // The colour that is called always burns, one of the two or the other: so the light in front of it never changes.
-      if(p.scale>.8)f.fixture(0,p.y-.12,u+(out?.34:-.34),'#ffcf98',0,out?2:2.6);
+      f.box(0,p.y+h/2+rim+SHELF*p.scale/2,mid+(out?.02:-.02),w+rim*6,SHELF*p.scale,DEPTH+.05,'wood');
+      // The colour that is called always burns, one of the two or the other: so the light in front of it never changes, and one
+      // light for both sides is enough.
+      if(p===sides[0])f.fixture(0,p.y-.12,u+(out?.34:-.34),'#ffcf98',0,2.4);
     }
     yield;
   }
@@ -157,13 +157,13 @@ export const knock=(since:number,by:number)=>since<0||since>KNOCK.over?0:by*Math
 export const lifted=(along:number)=>along<0?1-smooth(LIFT.full,LIFT.from,-along):1-smooth(LIFT.past,LIFT.down,along);
 type Hung={mesh:THREE.InstancedMesh;leaf:THREE.InstancedBufferAttribute;/** What each slot shows, and how. */shown:Int32Array;as:Float64Array;count:number};
 /** One pair as the picture has it. */
-type Pair={pair:LeafPair;moon:boolean;colour:string;x:number;z:number;y:number;turn:number;a:number;b:number;/** Opening of the last picture, and when and how hard it struck its end. */p:number;struck:number;by:number;off:number};
+type Pair={pair:LeafPair;moon:boolean;colour:string;x:number;z:number;y:number;turn:number;/** Phase of its moon, or 1 for a black gate. */is:number;/** Opening of the last picture, and when and how hard it struck its end. */p:number;struck:number;by:number};
 type Curtain={blind:MoverRuntime['blinds'][number];x:number;z:number;y:number;turn:number;/** From which side the visitor came. */side:number;lift:number;roll:number;from:number;by:number;sway:number};
 /** The leaves of the moon doors and the bell gates, and the blinds. Everything about them is decided in mover-motion.ts. */
 export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
   const {plan,runtime,stage,mobile,ground}=site,at=new THREE.Matrix4(),size=new THREE.Vector3(),all:Hung[]=[];
-  const pairOf=(plane:Plane,pair:LeafPair,moon:boolean,colour:string,a:number,b:number):Pair=>({pair,moon,colour,x:plane.x,z:plane.z,y:ground(plane.x,plane.z,0),turn:plane.alongX?0:Math.PI/2,a,b,p:pair.p,struck:-9,by:0,off:NaN});
-  const last=Math.max(1,plan.moons.length-1),moons=runtime.moons.map(({door,pair})=>pairOf(door,pair,true,'',door.index/last,0)),gates=runtime.gates.map(({gate,pair})=>pairOf(gate,pair,false,gate.colour,gate.colour==='black'?1:0,0));
+  const pairOf=(plane:Plane,pair:LeafPair,moon:boolean,colour:string,is:number):Pair=>({pair,moon,colour,x:plane.x,z:plane.z,y:ground(plane.x,plane.z,0),turn:plane.alongX?0:Math.PI/2,is,p:pair.p,struck:-9,by:0});
+  const last=Math.max(1,plan.moons.length-1),moons=runtime.moons.map(({door,pair})=>pairOf(door,pair,true,'',door.index/last)),gates=runtime.gates.map(({gate,pair})=>pairOf(gate,pair,false,gate.colour,gate.colour==='black'?1:0));
   const curtains=runtime.blinds.map((blind):Curtain=>({blind,x:blind.blind.x,z:blind.blind.z,y:ground(blind.blind.x,blind.blind.z,0)+BLIND.maxY,turn:blind.blind.alongX?0:Math.PI/2,side:0,lift:0,roll:blind.roll,from:-9,by:0,sway:0})),numbers=curtains.map((_,i)=>(i*.618034)%1);
   const panes=(plates.get(plan)??[]).flat().map(p=>({...p,y:p.y+ground(p.x,p.z,0)}));
   const hang=(name:string,geometry:()=>THREE.BufferGeometry,look:Parameters<typeof leafSurface>[0],room:number):Hung|null=>{
@@ -200,11 +200,11 @@ export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
   const doors=(list:readonly Pair[],h:Hung|null,dt:number,o:LeafMoment)=>{
     if(!h)return;let n=0,changed=false;const bell=list===gates&&!o.still&&gathering();
     for(let i=0;i<list.length;i++){
-      const g=list[i];let off=step(g,dt,o);if(!near(o,g.x,g.z)){g.off=off;continue;}if(bell)off+=shiver(g,i,o);g.off=off;
+      const g=list[i];let off=step(g,dt,o);if(!near(o,g.x,g.z))continue;if(bell)off+=shiver(g,i,o);
       for(let s=0;s<2;s++){
         const slot=n++;if(!fresh(h,slot,i*2+s,off,0))continue;changed=true;const sign=s?-1:1,along=off+.001;
         at.makeRotationY(g.turn+(s?Math.PI:0));at.setPosition(g.x+Math.cos(g.turn)*along*sign,g.y,g.z-Math.sin(g.turn)*along*sign);
-        h.mesh.setMatrixAt(slot,at);h.leaf.setXYZW(slot,g.a,sign,i,0);
+        h.mesh.setMatrixAt(slot,at);h.leaf.setXYZW(slot,g.is,sign,i,0);
       }
     }
     close(h,n,changed);

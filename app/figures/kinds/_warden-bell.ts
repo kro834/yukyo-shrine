@@ -59,13 +59,15 @@ function shell(s:Sculpt,variant:number){
  const near:number[]=[];for(const a of columns.map(wrap))if(Math.abs(a-CRACK.at)>.045&&near.every(b=>Math.abs(a-b)>.022))near.push(a);
  const at=[...near.map(a=>({a,lip:0})),...[-2,-1,1,2].map(lip=>({a:CRACK.at+lip*1e-4,lip}))].sort((p,q)=>p.a-q.a),left=at.findIndex(c=>c.lip===-1);
  const rows=[0,.012,.046,.060,.10,.185,.255,.276,.2845,.2925,.300,.3075,.3155,.324,.345,.379,.512,.575,.594,.6025,.6175,.626,.645,.72,.80,.856,.876,.8845,.9,.9155,.924,.985,1.045,1.095,1.13,1.15].filter(y=>!light||![.012,.10,.255,.2845,.300,.3155,.345,.594,.72,.856,.9,.924,1.045].includes(y));
- const LOW=.276,bearing=(i:number,y:number)=>{const c=at[i],pull=Math.max(0,1-Math.abs(c.a-CRACK.at)/.30),shift=(crackAt(Math.min(CRACK.to,Math.max(CRACK.from,y)))-CRACK.at)*pull*pull*(3-2*pull);
-  return c.a+shift+(c.lip?Math.sign(c.lip)*(crackWide(y)/2+(Math.abs(c.lip)>1?.011:0))/.33:0);};
+ const LOW=.276,bearing=(i:number,y:number)=>{const c=at[i],pull=Math.max(0,1-Math.abs(c.a-CRACK.at)/.30),middle=crackAt(Math.min(CRACK.to,Math.max(CRACK.from,y))),lips=(crackWide(y)/2+.011)/.33;
+  if(c.lip)return middle+Math.sign(c.lip)*(Math.abs(c.lip)>1?lips:crackWide(y)/2/.33);
+  // The columns beside the crack make room for its lips; if they stayed where they are the net would fold over them and show its back.
+  const b=c.a+(middle-CRACK.at)*pull*pull*(3-2*pull),d=wrap(b-middle),off=Math.abs(d);return off<.30?middle+Math.sign(d)*(lips+off*(1-lips/.30)):b;};
  const height=(i:number,y:number)=>{if(y>=LOW)return y;const e=edge(bearing(i,Math.max(.12,y)));return e+y*(LOW-e)/LOW;};
  const nu=at.length,nv=rows.length-1,col=(u:number)=>Math.round(u*nu)%nu,up=(p:THREE.Vector3)=>p.y-RIM,turn=(p:THREE.Vector3)=>Math.atan2(p.x,p.z);
  const cracked=(i:number,y:number)=>i===left&&y<CRACK.to,
   // The bronze is left out behind the boss, whose heart lies deeper than the wall around it.
-  behindBoss=(i:number,y:number)=>y===.379&&Math.abs(at[i].a)<.137&&Math.abs(at[(i+1)%nu].a)<.137;
+  behindBoss=(i:number,y:number)=>y===.379&&Math.abs(bearing(i,.445))<.205&&Math.abs(bearing((i+1)%nu,.445))<.205;
  s.net({nu,nv,exact:true,closed:true,flip:true,stuff:BRONZE,bind:'bell',occlusion:.12,cut:(u,v)=>{const i=Math.floor(u*nu),y=rows[Math.floor(v*nv)];return cracked(i,y)||behindBoss(i,y);},
   at:(u,v,out)=>{const i=col(u),y=height(i,rows[Math.round(v*nv)]),a=bearing(i,y);out.set(...spot(a,y));},
   shade:p=>{const a=turn(p),y=up(p);return (.80+.18*around(a,3,y*2.5,4))*(1-.70*foot(a,y))*(1-.35*smooth(.02,0,Math.abs(wrap(a-crackAt(y)))*.33-crackWide(y)/2)*(y<CRACK.to?1:0));},
@@ -135,5 +137,5 @@ export function buildBell(s:Sculpt,variant:number){
  shell(s,variant);knobs(s,variant);boss(s);ring(s,variant);rope(s);tally(s);
  const r=dice(variant+3),bearings=[.62,.98,1.33,1.95,2.5,2.9,-.66,-.95,-1.36,-1.78,-2.3,-2.8,-.20,.20];
  for(const [i,a] of bearings.entries()){const low=i%3===1,at=a+.10*(r()-.5),from=low?.281:i%3?.600:.868;run(s,at,from,low?Math.max(edge(at)+.012,.28*r()*.5):from-mix(.10,.27,r()),mix(.010,.034,r()**1.6),i+variant*20);}
- s.limb([[-.285,RIM+BEAM.y+.004,BEAM.z-.03],[-.10,RIM+BEAM.y-.001,BEAM.z],[.09,RIM+BEAM.y+.001,BEAM.z+.001],[.285,RIM+BEAM.y+.006,BEAM.z-.028]],[BEAM.r],{around:6,steps:5,stuff:{...KOBOKU,cavity:.45},bind:'bell',occlusion:.3,shade:p=>.55+.3*noise(p.x*14,p.y*90,p.z*60)});
+ s.limb([[-.285,RIM+BEAM.y+.004,BEAM.z-.03],[-.10,RIM+BEAM.y-.001,BEAM.z],[.09,RIM+BEAM.y+.001,BEAM.z+.001],[.285,RIM+BEAM.y+.006,BEAM.z-.028]],[BEAM.r],{around:6,steps:5,stuff:{...KOBOKU,cavity:.7},bind:'bell',occlusion:.3,shade:p=>.75+.4*noise(p.x*14,p.y*90,p.z*60)});
 }

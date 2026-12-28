@@ -3,8 +3,8 @@ import type {MeshStandardMaterial} from 'three';
 /** Painted machinery has broad satin highlights and small oxidized pits, unlike
  * the matte canvas. Object coordinates keep the wear attached while it moves. */
 export function circusPaint(material:MeshStandardMaterial){
- const previous=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material);
- material.customProgramCacheKey=()=>key()+'-circus-enamel-v1';
+ const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
+ material.customProgramCacheKey=()=>key+'-circus-enamel-v1';
  material.onBeforeCompile=(shader,renderer)=>{
   previous.call(material,shader,renderer);
   shader.vertexShader='varying vec3 machineryPosition;\n'+shader.vertexShader;

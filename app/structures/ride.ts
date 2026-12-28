@@ -17,6 +17,18 @@ export function fallHeight(high:number,low:number,t:number,seconds:number,hop=HO
   const at=s*seconds,g=2*(drop+hop*seconds)/(seconds*seconds);return high+hop*at-g*at*at/2;
 }
 
+/** Metres past the line of the rail for which the last boards still carry. */
+const BRINK=.1;
+/** How hard a body pushes itself off so that its soles stay over the boards until it has passed the end of them, `share` of
+ * the way out: from two paces back it is a running jump, not a fall through the floor. */
+const hopOver=(share:number,drop:number,seconds:number)=>Math.max(HOP,drop*share/(1-share)/seconds);
+/** The same for a mask, of which nobody knows where its boards end: `lift` is asked along the way. */
+export function leapHeight(lift:(x:number,z:number)=>number,from:Position,to:Position,t:number,seconds:number){
+  const high=lift(from.x,from.z),low=lift(to.x,to.z);let last=0;
+  for(let k=1;k<16;k++)if(lift(from.x+(to.x-from.x)*k/16,from.z+(to.z-from.z)*k/16)>high-.6)last=k;
+  return fallHeight(high,low,t,seconds,hopOver(Math.min(.6,(last+1)/16),high-low,seconds));
+}
+
 /** How near the rail counts as leaning on it, and from where the prompt is offered. A body stops .60 m before the line. */
 const LEAN=.78,REACH=1.9;
 /** The part of the whole that a body going "forward" must have. */
@@ -31,7 +43,9 @@ export class Drop{
   since=Infinity;
   riding=false;
   private leaning=0;private readonly from={x:0,z:0};private readonly out:Position;private readonly along:Position;private readonly edge:Position;
-  private readonly to:Position;private readonly high:number;private readonly low:number;private start=0;
+  private readonly to:Position;private readonly high:number;private readonly low:number;private start=0;private hop=HOP;
+  /** Share of the way, and seconds, to the end of the boards. Whoever slides or asked for less motion walks that far level. */
+  private share=0;private brink=0;private level=false;
   private readonly ride:Ride={x:0,y:0,z:0,floor:0,done:false};
   constructor(readonly placed:Placed,private readonly ctx:Pick<RuleContext,'hear'|'cue'>,private readonly lessMotion:()=>boolean=()=>false){
     const spec=this.spec=placed.plan.drop!,[x,z,to]=spec.edge,[dx,dz]=DIR[to],lift=planLift(placed.plan);
@@ -48,7 +62,9 @@ export class Drop{
   private leave(p:Position){
     this.riding=true;this.since=0;this.leaning=0;this.from.x=p.x;this.from.z=p.z;
     // Coming from a step farther back, the height is that of the edge all the same: the stage before a gap is level.
-    this.start=this.high;this.ctx.cue(this.roped?'rope':'leap',this.edge);
+    this.start=this.high;const {fall}=this.spec,ahead=Math.max(0,this.before(p)),beyond=-this.before(this.to);
+    this.share=(ahead+BRINK)/(ahead+beyond);this.hop=hopOver(this.share,this.high-this.low,fall);
+    this.level=this.roped||this.lessMotion();this.brink=Math.min(.4,this.share)*fall;this.ctx.cue(this.roped?'rope':'leap',this.edge);
   }
   get roped(){return roped(this.high-this.low,this.spec.fall);}
   /** `wish`: where the visitor wants to go, in world directions, any length. The returned object is one and the same. */
@@ -70,9 +86,9 @@ export class Drop{
     return at;
   }
   private pose(){
-    const {ride,spec}=this,s=share(this.since/spec.fall);
+    const {ride,spec,since,level,brink}=this,rest=spec.fall-brink,s=!level?share(since/spec.fall):since<brink?since/brink*this.share:this.share+(1-this.share)*share((since-brink)/rest);
     ride.x=this.from.x+(this.to.x-this.from.x)*s;ride.z=this.from.z+(this.to.z-this.from.z)*s;ride.floor=0;ride.done=false;
-    ride.y=fallHeight(this.start,this.low,this.since,spec.fall,this.lessMotion()?0:HOP);return ride;
+    ride.y=level?fallHeight(this.start,this.low,since-brink,rest,0):fallHeight(this.start,this.low,since,spec.fall,this.hop);return ride;
   }
   /** Seconds since the feet touched ground, negative in the air. */
   private get landed(){return this.since-this.spec.fall;}
@@ -103,15 +119,17 @@ export class Carry{
     if(!drop.spec.carries||since===Infinity){this.sent=false;this.waiting=0;this.leap=Infinity;return -1;}
     if(since<this.leap)this.sent=false;this.leap=since;                    // a new leap has begun
     if(this.waiting>0){
-      this.waiting-=dt;if(this.waiting>0)return this.follower;
-      // Only now it is known where nobody stands: the place is chosen again in the moment it lets go.
-      this.waiting=0;send(this.follower,this.landing(visitor),0,drop.spec.fall);return this.follower;
+      const left=this.waiting;this.waiting-=dt;if(this.waiting>0)return this.follower;
+      // Only now it is known where nobody stands. It lets go within this very step, and once it is in the air nobody can
+      // aim it any more: so the place is chosen before the masks move, not after.
+      this.waiting=0;send(this.follower,this.landing(visitor),left,drop.spec.fall);return this.follower;
     }
     if(this.sent||since>FOLLOW_FOR)return -1;
     let best=-1,least=HEELS;
     for(const m of masks){if(!m.chasing||!this.behind(m))continue;const d=Math.hypot(Math.max(0,drop.before(m)),Math.max(0,drop.aside(m)-drop.spec.edge[3]/2));if(d<=least){least=d;best=m.id;}}
-    if(best<0||!send(best,this.landing(visitor),HESITATE,drop.spec.fall))return -1;
-    this.sent=true;this.waiting=HESITATE;this.follower=best;return best;
+    // First only which way: it steps up to the gap, straight towards the middle of the landing.
+    if(best<0||!send(best,this.spots[0],HESITATE,drop.spec.fall))return -1;
+    this.sent=true;this.waiting=HESITATE-dt;this.follower=best;return best;
   }
   /** On the boards before the gap, not in the lane that runs past below. */
   private behind(m:Follower){
@@ -129,7 +147,7 @@ export class Carry{
 
 /** Metres and seconds of the water hoist. `gain`: metres per second and second with which the barrel outweighs a body,
  * `brake`: seconds in which the rope catches the plate under the deck. */
-export const HOIST={rise:4.8,release:.4,lift:2.5,gain:1.66,swing:.7,board:.7,sink:5,call:4,halt:2.3,fill:[40,60,90],drain:1.5,crash:45,deck:2.8} as const;
+export const HOIST={rise:4.8,release:.4,lift:2.5,gain:1.66,swing:.7,board:.7,sink:5,call:4,/** farther than this from the plate nobody rides it */lost:4.5,halt:2.3,fill:[40,60,90],drain:1.5,crash:45,deck:2.8} as const;
 export type HoistPhase='low'|'release'|'rise'|'swing'|'high'|'board'|'sink'|'call';
 /** Height of the plate, `t` seconds after the pawl is off: pulled ever faster, then caught. */
 export function hoistRise(t:number){
@@ -156,7 +174,9 @@ export class Hoist{
   private side(p:Position,floor:number):'plate'|'cell'|'gate'|''{
     const x=p.x-this.centre.x,z=p.z-this.centre.z,ahead=x*this.out.x+z*this.out.z,aside=Math.abs(x*this.out.z-z*this.out.x);
     if(Math.abs(floor-HOIST.rise)<.3)return ahead>2.3&&ahead<4&&aside<1.2?'gate':'';
-    return floor>.5?'':this.near(p)<1.05?'plate':this.near(p)<2.9?'cell':'';
+    if(floor>.5)return '';if(this.near(p)<1.05)return 'plate';
+    // Its own cell and the step before its mouth: behind the boards may run another lane.
+    return ahead>-1.9&&(ahead<1.9?aside<1.9:ahead<2.9&&aside<1.6)?'cell':'';
   }
   prompt(p:Position,floor:number){
     if(this.phase==='low')return this.side(p,floor)==='plate'?'歯止めを外す':'';
@@ -174,7 +194,11 @@ export class Hoist{
   private board(p:Position,phase:HoistPhase){this.from.x=p.x;this.from.z=p.z;this.riding=true;this.go(phase);}
   private get seconds(){const p=this.phase;return p==='release'?HOIST.release:p==='rise'?HOIST.lift:p==='swing'?HOIST.swing:p==='board'?HOIST.board:p==='sink'?HOIST.sink:HOIST.call;}
   step(dt:number,p:Position,floor:number):Ride|null{
-    let left=Math.max(0,Math.min(.1,dt)),ride:Ride|null=null;const filled=left;this.tipped+=left;
+    let left=dt>0?Math.min(.1,dt):0,ride:Ride|null=null;const filled=left;this.tipped+=left;
+    // Caught on the plate, he wakes somewhere else; the plate goes on without him instead of fetching him back.
+    if(this.riding&&this.near(p)>HOIST.lost)this.riding=false;
+    // Stopped time stops the plate, but nobody gets off between two storeys.
+    if(!left)return this.riding?this.move():null;
     // Phases end where they end, whatever the picture rate.
     while(left>1e-9&&this.phase!=='low'&&this.phase!=='high'){
       // Whoever stands below when an empty plate comes down is not crushed: it waits above their head.

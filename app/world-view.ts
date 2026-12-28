@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type {CircusRuntime} from './circus-runtime.ts';
 import {finiteSceneFixtures,pendingFixtureFinish} from './finite-fixture.ts';
 import {floorSheen} from './floor-mirror.ts';
+import {raiseEnemies} from './enemy-figures.ts';
+import {bodyOf} from './figures/company.ts';
 import type {HotelElevator} from './hotel-elevator.ts';
 import type {House} from './house/raise.ts';
 import {createHouseMovers} from './house/movers.ts';
@@ -9,7 +11,6 @@ import {MoverRuntime} from './mover-motion.ts';
 import {createItemMeshes} from './item-mesh.ts';
 import {createMagatamaMeshes} from './magatama-mesh.ts';
 import {createMirrorMeshes} from './mirror-mesh.ts';
-import {lowBend} from './structures/crouch.ts';
 import type {StructurePlan} from './structures/types.ts';
 import {createGroundRender} from './ground-render.ts';
 import {mountainGrade} from './mountain-terrain.ts';
@@ -19,7 +20,6 @@ import type {GraphicsQuality,Preferences} from './preferences.ts';
 import {ScreenMood} from './screen-mood.ts';
 import type {createSectorLayout} from './sector-layout.ts';
 import {ShadowCasters} from './shadow-casters.ts';
-import {createEnemyMeshes} from './shrine-actors.ts';
 import {createEffects,highRange,renderEnemyEcho} from './shrine-effects.ts';
 import type {Doors} from './shrine-gameplay.ts';
 import {GOAL,type ShrineGoal} from './shrine-goal.ts';
@@ -50,6 +50,8 @@ const FIGURES_TO=[80,125] as const;
 const LAMP_SHADOW=11;
 /** How far ahead the flashlight feels for a wall. */
 const TORCH_FEELS=36;
+/** Share of the finest shape that a figure has on a phone. */
+const PHONE_FIGURES=.58;
 const developing=!!(import.meta as unknown as {env?:{DEV?:boolean}}).env?.DEV;
 const texturesOf=function*(root:THREE.Object3D){
   const seen=new Set<THREE.Material>();
@@ -67,7 +69,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
 
   // ---- Raising, piece by piece: a page that shows its progress draws a frame at every `yield` ----------------------------
   const doorLeaves=createDoors(open,doors,house);
-  yield 'doors';const figures=createEnemyMeshes(scene,enemies,stage==='ultrareal',lit,structures?lowBend(structures):undefined),heights=createGroundRender(scene,camera,torch.beam,layout,layout.grid);
+  yield 'doors';const figures=yield* raiseEnemies(scene,enemies,{design:bodyOf(stage==='ultrareal'),finish:lit,detail:budget.mobile?PHONE_FIGURES:1,ground,later:['hatred','wrath']}),heights=createGroundRender(scene,camera,torch.beam,layout,layout.grid);
   // Whatever opens and shuts, besides the doors of the rooms: gates of the structures, moon doors, bell gates.
   const houseMovers=rules.houseMovers??new MoverRuntime(layout.movers),gates=[...rules.works.sightDoors,...houseMovers.sightDoors()];
   yield 'figures';const outlook=createOutlook({open,layout,house,doors,structures,gates}),{sees}=outlook,air=createAir(open),hour=createHour(look,lampUniforms.lampTone.value);
@@ -128,6 +130,8 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
     get visibility(){return {field,sight:outlook.sight};},
     /** Moon doors, bell gates and blinds as they stand now. */
     houseMovers,
+    /** Who hunts, as bodies: for whoever has to look at one of them. */
+    figures,
     get lampFixtures(){return lamps.placed;},
     lampField:lampUniforms,get frame(){return effects?.pipeline;},floorUniforms,flashlight:torch,
     scannedReady:Promise.all([scanLighting.ready,shrubs.ready,hotelBeds.ready]),
@@ -146,7 +150,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
      * quality; until it settles the first sight of anything new may stall a frame. */
     async prepare(report?:(share:number)=>void){
       if(offline||disposed)return;const wanted=quality,cancelled=()=>disposed||quality!==wanted;
-      await warmUp({renderer,scene,camera,target:effects?.pipeline.main??null,own:()=>effects?.pipeline.warm(),arrived:Promise.all([pictured,doorLeaves.arrived]),pictures:()=>texturesOf(scene),report,cancelled,frame:rehearse});
+      await warmUp({renderer,scene,camera,target:effects?.pipeline.main??null,own:()=>effects?.pipeline.warm(),arrived:Promise.all([pictured,doorLeaves.arrived,figures.arrived]),pictures:()=>texturesOf(scene),report,cancelled,frame:rehearse});
       if(!cancelled())guard?.arm();
     },
     /** `view` is what only the page knows: menus, tastes, the heart and the steps of the visitor. */
@@ -163,7 +167,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
       mirrorMeshes.update(clock);itemMeshes.update(clock,bells,wards);beadMeshes.update(clock);noteMeshes.update(clock);
       rite.step(sees,!!view.reducedMotion);signs.step(time,sees);
       passes.allot(time,elevation);lamps.own();
-      heights.raise();
+      heights.raise(elevation>=.5);
       try{
         air.float(clock,torch.visible,canvas.height||innerHeight);const shadowsReady=passes.draw(),felt=feel(dt,view);
         if(effects)effects.render(echoing(),{seconds:clock/1000,shadowsReady,mood:felt});

@@ -4,7 +4,7 @@ import type {Kit} from '../build-kit.ts';
 /** The first court: still black water and the great gate in it, the first thing that a visitor sees. */
 export const GATE={z:-4,span:2.6,foot:.31,head:.27,tie:4.9,top:7,length:8.2} as const;
 /** Almost black, a little paler where the moon falls on it, and wet to a hand above the water. */
-const tarred:Paint=(y,up)=>{const wet=Math.min(1,Math.max(0,(y-.25)/.9)),v=(.13+.10*Math.max(0,up))*(.45+.55*wet);return [v*.98,v,v*1.08];};
+const tarred:Paint=(y,up)=>{const wet=Math.min(1,Math.max(0,(y-.25)/.9)),v=(.022+.040*Math.max(0,up))*(.45+.55*wet);return [v*.98,v,v*1.08];};
 /** A 明神鳥居 `k` times life size over the point (x, z), its measures counted from `zero`, its posts down to `bed`. */
 export function greatGate(kit:Kit,x:number,z:number,zero:number,bed:number,k=1){
   const at=(a:number,b:number,c:number):V3=>[x+a*k,zero+b*k,z+c*k],look=(plank:number)=>({coat:'plank' as const,paint:tarred,plank}),fine=!kit.mobile,put=(g:Parameters<Kit['add']>[0])=>kit.add(g,'outdoorTimber'),{span,tie,top,length}=GATE;
@@ -29,7 +29,7 @@ export function greatGate(kit:Kit,x:number,z:number,zero:number,bed:number,k=1){
 export function sacredRope(kit:Kit,x:number,z:number,y:number,k:number){
   const fine=!kit.mobile,span=(GATE.span-.34)*k,line=slack([x-span,y,z],[x+span,y,z],.62*k,fine?10:6);
   kit.add(limb(line,i=>(.045+.085*Math.sin(i/(line.length-1)*Math.PI))*k,fine?6:4,{coat:'metre'}),'rope');
-  for(const t of [.2,.4,.8]){const p=mix(line[Math.floor(t*(line.length-1))],line[Math.ceil(t*(line.length-1))],.5),w=.07*k,h=.23*k;
+  for(const t of [.2,.4,.8]){const p=mix(line[Math.floor(t*(line.length-1))],line[Math.ceil(t*(line.length-1))],.5),w=.10*k,h=.22*k;
     kit.add(strip([[p[0],p[1]-.08*k,p[2]+.05],[p[0]+w*.8,p[1]-.08*k-h,p[2]+.08],[p[0]+w*.2,p[1]-.08*k-h*1.7,p[2]+.05],[p[0]+w*1.3,p[1]-.08*k-h*2.7,p[2]+.09]],[w,0,0]),'paper');}
 }
 export function* firstCourt(court:Court):Generator<void>{

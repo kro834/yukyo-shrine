@@ -19,7 +19,7 @@ import {linear} from '../stage-look.ts';
 import {floorBand} from '../vertical-layout.ts';
 import type {RulesView,Search,Signals} from '../world-contract.ts';
 import type {SightDoor} from '../sightlines.ts';
-import {createLampSight} from '../world-sight.ts';
+import {createLampSight,nightOver} from '../world-sight.ts';
 import type {Sees} from './outlook.ts';
 import type {Stage} from './stage.ts';
 
@@ -29,6 +29,8 @@ const STOREY=4.4;
 const LOOK_EVERY=220;
 /** How many lamps near the visitor stand ready to become the one real light. */
 const READY=4;
+/** Light of the open sky in the shadow of a garden, and how much of it there is. */
+const NIGHT_SKY='#1b2a3a',NIGHT_FILL=1;
 /** Seconds a lamp over the altar takes to answer an offering. */
 const ALTAR_SECONDS=.9;
 /** Every lamp of the place. All of them are baked into one map; the nearest one hands its light over to a real, shadow-
@@ -47,12 +49,14 @@ export function* createLamps({open,layout,house,doors,goal,now,search,signals,ga
     ...fixtures.map(({id,position:{x,y,z},floor,color,lift})=>({x,y,z,floor,lift,color:linear(color),power:id===ALTAR?altarGlow:search.dead.has(id)?0:full(id)})),
     ...search.sites.map(s=>({...lanternLamp(s),color:[1,1,1] as const,power:0})),
   ];
-  // The field owns its own copies of the doors: it opens them when their light starts to spill.
-  const hinged:readonly SightDoor[]=[...doors.states,...gates],leaves=hinged.map(d=>({spec:d.spec,progress:0}));
+  // The field owns its own copies of the doors: it opens them when their light starts to spill. A gate that stands open
+  // when the night begins lets the light through from the first frame.
+  const hinged:readonly SightDoor[]=[...doors.states,...gates],leaves=hinged.map(d=>({spec:d.spec,progress:d.progress>.2?1:0}));
   const sight=createLampSight(stage,layout,leaves);yield;
-  const field=new LampField(sight,lamps,leaves,budget.mobile?4:8,0,undefined,lift);
+  const night=nightOver(layout,sight),field=new LampField(sight,lamps,leaves,budget.mobile?4:8,0,undefined,lift,night??undefined,true);yield* field.raise();
   if(field.liftLayer!==groundLayer)throw new Error('the shaders look for the ground in layer '+groundLayer+', it lies in '+field.liftLayer);
   const map=lampFieldTextures(u,field,look.lamps),nearest=new FixtureLighting(),shadow=new FixtureShadow(scene),streaks=new LampStreaks(u,{lift});u.lampMix.value.z=look.eye;
+  if(night)u.lampSky.value.set(NIGHT_SKY).multiplyScalar(NIGHT_FILL);else u.lampSky.value.setScalar(0);
   const hotel=stage==='ultrareal'?new HotelAtmosphere():undefined,steady=hotelVoltage({x:0,y:0,z:0},0,false);if(hotel)for(const m of [house.mats.hotelBulb,house.mats.hotelLampShade])hotel.finish(m);
   signals.lit=(at,floor)=>Math.min(1,field.levelAt(at.x,at.z,floor));
   signals.lamp=(id,share,seconds)=>field.setPower(id,full(id)*share,seconds);

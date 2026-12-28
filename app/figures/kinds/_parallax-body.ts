@@ -24,10 +24,10 @@ export const web=(g:Page,nu:number,nv:number,at:Knot,o:{ink:Ink|Stuff;bind:strin
   blend:over,
   at:(u,v,out)=>{const [x,y,z]=at(i(u),j(v));out.set(x*g.d,y,z);}});
 };
-/** The saw cut: plane, black, and on the page that took the ink its front edge is turned in for 35 mm. */
-export const cut=(g:Page,rows:number,edge:(j:number)=>{y:number;front:number;back:number;yBack?:number},bind:(j:number)=>string|readonly (readonly [string,number])[])=>{
+/** The saw cut: plane, black, moving with the cloth on either side of it, and on the page that took the ink its front edge is turned in for 35 mm. */
+export const cut=(g:Page,rows:number,edge:(j:number)=>{y:number;front:number;back:number;yBack?:number},bind:(j:number,z:number)=>string|readonly (readonly [string,number])[])=>{
  const at=g.pale?[()=>0,(e:number)=>Math.min(.45,.034/e),(e:number)=>Math.min(.5,.036/e),()=>1]:[()=>0,()=>1],n=at.length-1;
- web(g,n,rows-1,(i,j)=>{const e=edge(j),q=at[i](e.front-e.back);return [0,mix(e.y,e.yBack??e.y,q),mix(e.front,e.back,q)];},{ink:COAT,bind:(_i,j)=>bind(j),print:i=>i<2?1:0,hole:i=>g.pale&&i<2?0:1,turn:true,occlusion:0});
+ web(g,n,rows-1,(i,j)=>{const e=edge(j),q=at[i](e.front-e.back);return [0,mix(e.y,e.yBack??e.y,q),mix(e.front,e.back,q)];},{ink:COAT,bind:(_i,j,p)=>bind(j,p.z),print:i=>i<2?1:0,hole:i=>g.pale&&i<2?0:1,turn:true,occlusion:0});
 };
 
 /** The coat: half width without the sleeve, depth in front and behind. */
@@ -48,14 +48,18 @@ export const cloth=(y:number,a:number,off=0):Vec=>{
 export const LAP=.665;
 export const skirts=(g:Page)=>{const trunk=handOver(['hip'+g.k,'spine'+g.k,'chest'+g.k],[1.13,1.36],.09) as (p:{y:number})=>readonly (readonly [string,number])[];
  return (p:{x:number;y:number;z:number}):readonly (readonly [string,number])[]=>{const hang=1-smooth(.73,1.04,p.y),fore=smooth(-.075,.075,p.z),low=1-smooth(.57,.77,p.y);return hang>0?[['hip'+g.k,1-hang],['front'+g.k,hang*fore*(1-low)],['lap'+g.k,hang*fore*low],['back'+g.k,hang*(1-fore)]]:trunk(p);};};
+/** How far behind the cut the reverse of the sheet ends, so that nobody can look in between the two. */
+export const TUCK=.0015;
 /** The outside of the collar where it took the ink, for the sheet that hides it: turned in at the cut, front, side, back. */
-export const band=(bare:boolean):readonly (readonly Vec[])[]=>[[1.712,1.12],[bare?1.825:1.764,bare?1.42:1.16]].map(([y,q])=>[0,0,.6,1.25,1.4].map((a,i):Vec=>[i<2?-.004:.0755*q*Math.sin(a),y,i?.070*q*Math.cos(a):.030]));
+export const band=(bare:boolean):readonly (readonly Vec[])[]=>[[1.712,1.12],[bare?1.825:1.764,bare?1.42:1.16]].map(([y,q])=>[0,0,.6,1.25,1.4].map((a,i):Vec=>[i?i<2?-.009:.0755*q*Math.sin(a):TUCK,y,i?.070*q*Math.cos(a):-.025]));
 const pick=<T extends readonly unknown[]>(few:boolean,list:readonly T[])=>few?list.filter(x=>x.length<2||x[1]!=='*'):list;
 /** Heights that phones leave out carry a star. */
 type Line=readonly [number]|readonly [number,'*'];
+/** The lines of the coat from the hem to the neck. */
+export const heights=(few:boolean)=>pick<Line>(few,[[.449],[.4495],[.462],[.52,'*'],[.59],[.68],[.77,'*'],[.86],[.93],[1.0,'*'],[1.07],[1.12,'*'],[1.17],[1.23,'*'],[1.29],[1.36,'*'],[1.43],[1.50,'*'],[1.555],[1.60,'*'],[1.632],[1.66,'*'],[1.682],[1.702,'*'],[1.722]]).map(r=>r[0]);
 
 export function coat(g:Page){
- const {k}=g,bind=skirts(g),rows=pick<Line>(g.few,[[.449],[.4495],[.462],[.52,'*'],[.59],[.68],[.77,'*'],[.86],[.93],[1.0,'*'],[1.07],[1.12,'*'],[1.17],[1.23,'*'],[1.29],[1.36,'*'],[1.43],[1.50,'*'],[1.555],[1.60,'*'],[1.632],[1.66,'*'],[1.682],[1.702,'*'],[1.722]]).map(r=>r[0]),n=rows.length;
+ const {k}=g,bind=skirts(g),rows=heights(g.few),n=rows.length;
  // Across: the buttoning strip stands 3 mm proud, then the front to where the ink ends, then side and back.
  const across=pick<readonly [string,'*'|'',number]>(g.few,[['x','',0],['x','*',.021],['x','',.0415],['x','',.0445],['x','*',.080],['x','',.118],['e','',0],['e','',.012],['a','*',.13],['a','',.27],['a','*',.40],['a','',.53],['a','*',.65],['a','',.77],['a','*',.89],['a','',1]]),m=across.length-1;
  const bearing=(i:number,y:number)=>{const [how,,q]=across[i],e=rim(y);if(how==='e')return e+q+.030*(noise(y*17,5.5)-.5)+.012*(noise(y*71,2.1)-.5);if(how==='a')return e+(Math.PI-e)*q;const x=Math.min(q,girth(y)*.95*q/.158);return Math.asin((x/girth(y))**(1/.86));};
@@ -69,7 +73,7 @@ export function coat(g:Page){
  web(g,m,n-1,skin,{ink:COAT,bind:(_i,_j,p)=>bind(p),print:(i,j)=>j>1?worn(i,j):0,hole:(_i,j)=>j?0:1,shade:tone});
  // Nobody looks up into him: a hand's breadth inside the hem there is nothing.
  web(g,m,1,(i,j)=>{const p=skin(i,0);return j?[p[0]*.02,.56,p[2]*.1]:p;},{ink:HOLE,bind:(_i,_j,p)=>bind(p),turn:true,occlusion:0});
- cut(g,n-1,j=>{const y=rows[j+1];return {y,front:skin(0,j+1)[2],back:skin(m,j+1)[2]};},j=>bind({x:0,y:rows[j+1],z:0}));
+ cut(g,n-1,j=>{const y=rows[j+1];return {y,front:skin(0,j+1)[2],back:skin(m,j+1)[2]};},(j,z)=>bind({x:0,y:rows[j+1],z}));
  // Standing collar, two thicknesses of cloth. Turned up it stands away from the jaw.
  const up=g.bare?1:0,ring=g.few?[0,.7,1.57,2.4,Math.PI]:[0,.25,.5,.75,1.0,1.28,1.57,1.9,2.2,2.5,2.8,Math.PI],high=(a:number)=>mix(.044+.006*smooth(1.2,2.8,a),.098+.022*smooth(.4,2.2,a),up),post=(a:number,q:number,thin:number):Vec=>{const wide=1+up*.24*q-.03*q*(1-up),sn=Math.sin(a),cs=Math.cos(a),open=up*q*.030*(1-smooth(0,.9,a));return [(.0755*wide-thin)*sn+open,1.712+high(a)*q,((cs>0?.066:.080)*wide-thin)*cs-(cs>0?.004:0)+.006*q*(1-up)*cs];};
  const posts=[[0,0],[.5,0],[.96,0],[1,.0025],[.96,.0055],[.3,.0055]];
@@ -93,7 +97,7 @@ export const ARM:readonly Vec[]=[[.176,1.628,-.004],[.200,1.228,-.014],[.2175,.9
 export function arm(g:Page){
  const {s,d,k}=g,at=(x:number,y:number,z:number):Vec=>[d*x,y,z],joint=handOver(['chest'+k,'arm'+k,'fore'+k],[1.61,1.228],.045);
  // The sleeve head is set in high and square; the cloth breaks twice in the bend of an arm that never bends.
- s.loft([{at:at(.146,1.677,-.007),rx:.006,rz:.012},{at:at(.149,1.673,-.007),rx:.023,rz:.034},{at:at(.155,1.655,-.006),rx:.043,rz:.055},{at:at(.161,1.620,-.005),rx:.0555,rz:.067},{at:at(.167,1.575,-.005),rx:.0550,rz:.069},{at:at(.177,1.50,-.006),rx:.0500,rz:.064},{at:at(.186,1.38,-.010),rx:.0455,rz:.056},{at:at(.197,1.24,-.015),rx:.0440,rz:.052},{at:at(.207,1.12,-.006),rx:.0415,rz:.050},{at:at(.216,.968,.009),rx:.0395,rz:.0475},{at:at(.2165,.9635,.009),rx:.0375,rz:.0455},{at:at(.2160,.975,.009),rx:.0350,rz:.0430},{at:at(.215,1.03,.005),rx:.034,rz:.041}],{around:g.few?9:13,steps:g.few?15:21,level:true,ends:[true,true],stuff:COAT.dark,bind:joint,
+ s.loft([{at:at(.146,1.677,-.007),rx:.006,rz:.012},{at:at(.149,1.673,-.007),rx:.023,rz:.034},{at:at(.155,1.655,-.006),rx:.043,rz:.055},{at:at(.161,1.620,-.005),rx:.0555,rz:.067},{at:at(.167,1.575,-.005),rx:.0550,rz:.069},{at:at(.177,1.50,-.006),rx:.0500,rz:.064},{at:at(.186,1.38,-.010),rx:.0455,rz:.056},{at:at(.197,1.24,-.015),rx:.0440,rz:.052},{at:at(.207,1.12,-.006),rx:.0415,rz:.050},{at:at(.216,.968,.009),rx:.0395,rz:.0475},{at:at(.2165,.9635,.009),rx:.0375,rz:.0455},{at:at(.2160,.975,.009),rx:.0350,rz:.0430},{at:at(.215,1.03,.005),rx:.034,rz:.041}],{around:g.few?9:13,steps:g.few?15:20,level:true,ends:[true,true],stuff:COAT.dark,bind:joint,
   push:(p,u)=>{const a=u*Math.PI*2,inner=.5-.5*Math.sin(a)*d,front=Math.max(0,Math.cos(a)),dent=.007*front*(lump(p.y,1.262+.02*inner,.020)+lump(p.y,1.206-.02*inner,.018))+.0045*lump(p.y,1.545+.03*Math.cos(a),.02)*inner+.004*(noise(a*1.7+k.charCodeAt(0),p.y*13,2.2)-.4);p.x-=Math.sin(a)*dent;p.z-=Math.cos(a)*dent;},
   shade:(_p,_u,v)=>v>.955?.25:1});
  // Two small buttons at the cuff.

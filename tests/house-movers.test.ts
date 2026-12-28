@@ -1,6 +1,99 @@
+import assert from 'node:assert/strict';
 import test from 'node:test';
-import {moonLeaf,gateLeaf,blindSheet,platePane} from '../app/house/mover-leaves.ts';
-import {raiseGateFrames} from '../app/house/movers.ts';
-import {raised} from './house-bench.ts';
-test('x',()=>{for(const m of [false,true])console.log([moonLeaf(m),gateLeaf(m),blindSheet(m),platePane()].map(g=>g.index!.count/3));
-for(const s of ['shrine','circus','parallel'] as const){const r=raised(s,17,raiseGateFrames);console.log(s,r.total,r.triangles,r.lamps.length,r.slices);}});
+import * as THREE from 'three';
+import {blindSheet,gateLeaf,moonLeaf,platePane} from '../app/house/mover-leaves.ts';
+import {createHouseMovers,gatePlates,knock,lifted,raiseGateFrames,slide,type LeafMoment} from '../app/house/movers.ts';
+import {BLIND,LEAF,MoverRuntime} from '../app/mover-motion.ts';
+import type {StageId} from '../app/stage-profile.ts';
+import type {WorldMaterials} from '../app/world-materials.ts';
+import {STAGES,layoutOf,raised} from './house-bench.ts';
+/** The moving leaves in a scene without a picture. */
+function house(stage:StageId='shrine',seed=17,{mobile=false,frames=true}={}){
+  const layout=layoutOf(stage,seed);if(frames)raised(stage,seed,raiseGateFrames,{mobile});
+  const runtime=new MoverRuntime(layout.movers),scene=new THREE.Scene(),finished:THREE.Material[]=[],leaves=createHouseMovers(scene,{plan:layout.movers,runtime,stage,mats:{} as WorldMaterials,finish:m=>finished.push(m),mobile,ground:layout.ground});
+  const at=(over:Partial<LeafMoment>={}):LeafMoment=>({eye:{x:0,y:1.68,z:-52},seconds:1,reach:500,sees:()=>true,still:false,...over}),mesh=(name:string)=>scene.getObjectByName(name) as THREE.InstancedMesh;
+  return {layout,runtime,scene,finished,leaves,at,mesh};
+}
+/** Reach of a leaf across its mouth, from the two instances of a pair. */
+function reachOf(mesh:THREE.InstancedMesh,pair:number,plane:{x:number;z:number;alongX:boolean}){
+  const box=mesh.geometry.boundingBox??(mesh.geometry.computeBoundingBox(),mesh.geometry.boundingBox!),m=new THREE.Matrix4();
+  return [0,1].map(s=>{mesh.getMatrixAt(pair*2+s,m);const b=box.clone().applyMatrix4(m);return plane.alongX?[b.min.x-plane.x,b.max.x-plane.x]:[b.min.z-plane.z,b.max.z-plane.z];}).sort((a,b)=>a[0]-b[0]);
+}
+const about=(a:number,b:number,by=.012)=>assert.ok(Math.abs(a-b)<=by,`${a} is not ${b}`);
+
+test('leaves stay inside their budget, and a phone gets plainer ones',()=>{
+  for(const make of [moonLeaf,gateLeaf,blindSheet]){const [fine,plain]=[false,true].map(m=>make(m).index!.count/3);assert.ok(fine<=260,`${make.name} ${fine}`);assert.ok(plain<=fine/2,`${make.name} ${plain}`);}
+  assert.equal(platePane().index!.count,6);
+});
+test('every face of a leaf looks the way its normal says',()=>{
+  for(const mobile of [false,true])for(const g of [moonLeaf(mobile),gateLeaf(mobile),platePane()]){
+    const p=g.getAttribute('position'),n=g.getAttribute('normal'),i=g.index!,[a,b,c,m]=[0,1,2,3].map(()=>new THREE.Vector3());
+    for(let k=0;k<i.count;k+=3){a.fromBufferAttribute(p,i.getX(k));b.fromBufferAttribute(p,i.getX(k+1));c.fromBufferAttribute(p,i.getX(k+2));m.fromBufferAttribute(n,i.getX(k));assert.ok(b.sub(a).cross(c.sub(a)).dot(m)>0,'face '+k/3);}
+  }
+});
+for(const stage of STAGES)test(`${stage}: what stands still leaves the way free`,()=>{
+  for(const [seed,mobile] of [[17,false],[2,true]] as const){
+    const {layout,pieces,lamps}=raised(stage,seed,raiseGateFrames,{mobile}),planes=[...layout.movers.moons,...layout.movers.gates,...layout.movers.blinds];
+    assert.ok(pieces.length||!planes.length);
+    for(const p of pieces){
+      const long=Math.max(p.max[0]-p.min[0],p.max[2]-p.min[2]);assert.ok(long<=4.4,`${p.material} ${long}`);
+      const x=(p.min[0]+p.max[0])/2,z=(p.min[2]+p.max[2])/2,m=planes.reduce((a,b)=>Math.hypot(b.x-x,b.z-z)<Math.hypot(a.x-x,a.z-z)?b:a);
+      const [from,to]=m.alongX?[p.min[0]-m.x,p.max[0]-m.x]:[p.min[2]-m.z,p.max[2]-m.z],over=from<LEAF.half-.02&&to>-LEAF.half+.02,at=p.min[1]+p.lift-layout.ground(m.x,m.z,0);
+      // On the ridge a sill leans with the path by a finger.
+      if(over&&at>.03)assert.ok(at>=LEAF.height-.03*+(stage==='mountain')-1e-6,`${stage} ${seed} ${p.material} hangs at ${at}`);
+    }
+    assert.ok(lamps.length<=layout.movers.gates.length,`${lamps.length} lights`);
+    for(const g of layout.movers.gates)for(const s of gatePlates({layout,stage,circus:stage==='circus',mountain:stage==='mountain',parallel:stage==='parallel'},g))assert.ok(s.y-s.scale*.17>=LEAF.height);
+  }
+});
+test('the same night raises the same joinery',()=>{const [a,b]=[0,1].map(()=>raised('outer',5,raiseGateFrames).pieces);assert.deepEqual(a,b);});
+test('shut leaves meet in the middle, open ones leave the mouth',()=>{
+  const {layout,runtime,leaves,at,mesh}=house();for(const m of runtime.moons)m.pair.set(0);leaves.update(at());
+  const door=layout.movers.moons[3],[l,r]=reachOf(mesh('moon-doors'),3,door);about(l[0],-LEAF.half);about(l[1],0);about(r[0],0);about(r[1],LEAF.half);
+  for(const m of runtime.moons)m.pair.set(1);leaves.update(at({seconds:9}));const [ol,or]=reachOf(mesh('moon-doors'),3,door);about(or[0],LEAF.travel);about(ol[1],-LEAF.travel);
+  layout.movers.gates.forEach((g,i)=>{const [a,b]=reachOf(mesh('bell-gates'),i,g),c=g.colour==='white'?LEAF.travel:0;about(a[1],-c);about(b[0],c);});
+});
+test('the picture is never less open than what stops a body',()=>{for(let p=0;p<=1;p+=.05)for(const moon of [true,false])assert.ok(slide(p,moon)>=LEAF.travel*p-1e-9);assert.ok(knock(.05,.006)>0&&knock(.05,.006)<=.006);assert.equal(knock(1,.006),0);});
+test('nothing is written while nothing moves',()=>{
+  const {runtime,leaves,at,mesh}=house(),version=()=>['moon-doors','bell-gates','blinds','gate-plates'].map(n=>mesh(n).instanceMatrix.version);
+  leaves.update(at());const first=version();for(let i=1;i<9;i++)leaves.update(at({seconds:1+i/60}));assert.deepEqual(version(),first);
+  runtime.moons[0].pair.set(.4);leaves.update(at({seconds:1.2}));const then=version();assert.equal(then[0],first[0]+1);assert.deepEqual(then.slice(1),first.slice(1));
+});
+test('out of sight or out of reach nothing is drawn',()=>{
+  const {leaves,at,mesh,layout}=house();leaves.update(at({sees:()=>false}));assert.ok(leaves.drawn.every(d=>!d.count)&&!mesh('moon-doors').visible);
+  leaves.update(at({reach:10,seconds:2}));const near=layout.movers.moons.filter(m=>Math.hypot(m.x,m.z+52)<10).length;assert.equal(mesh('moon-doors').count,near*2);
+});
+test('shadows follow a leaf that moves, and only there',()=>{
+  const {runtime,leaves,at}=house(),all=()=>true;leaves.update(at());assert.equal(leaves.moving(all),false);
+  runtime.moons[0].pair.set(.5);assert.equal(leaves.moving(all),true);assert.equal(leaves.moving(()=>false),false);leaves.update(at({seconds:1.1}));assert.equal(leaves.moving(all),false);
+});
+test('gates that are called tremble before the bell, never beside the hunted and never against the wish for stillness',()=>{
+  const {layout,runtime,leaves,at,mesh}=house(),i=layout.movers.gates.findIndex(g=>g.colour==='black'),g=layout.movers.gates[i];
+  for(const q of runtime.gates)if(q.gate.colour==='white')q.pair.set(.95);
+  const widest=(o:Partial<LeafMoment>)=>{let w=0;for(let k=0;k<120;k++){leaves.update(at({eye:{x:g.x,y:1.68,z:g.z},...o,seconds:20+k/60}));w=Math.max(w,reachOf(mesh('bell-gates'),i,g)[1][0]);}return w;};
+  const free=widest({});assert.ok(free>.003&&free<=.0075,`${free}`);assert.ok(widest({still:true})<=.0011);assert.ok(widest({chased:true})<=.0011);
+});
+test('a blind gives way before a face, falls behind it and comes to rest',()=>{
+  assert.equal(lifted(-LIFTS.far),0);assert.equal(lifted(-.35),1);assert.equal(lifted(.5),1);assert.equal(lifted(2.5),0);
+  const {layout,leaves,at,mesh}=house(),b=layout.movers.blinds[0],pose=(along:number,seconds:number,over:Partial<LeafMoment>={})=>{leaves.update(at({eye:{x:b.x+(b.alongX?0:along),y:1.68,z:b.z+(b.alongX?along:0)},seconds,...over}));const a=mesh('blinds').geometry.getAttribute('aLeaf');return [a.getX(0),a.getY(0),a.getW(0)];};
+  assert.deepEqual(pose(3,1),[0,0,0]);const before=pose(.6,1.1)[1];assert.ok(Math.abs(before)>.8);
+  // Pushed ahead of whoever comes, and still on that side when he has passed below it.
+  assert.equal(Math.sign(pose(-.6,1.2)[1]),Math.sign(before));pose(-2.6,1.6);const swing=[1,2,3,4,5].map(k=>pose(-2.7,1.6+k*.1)[2]);assert.ok(Math.max(...swing.map(Math.abs))>.02);
+  assert.deepEqual(pose(-2.7,4),[0,0,0]);pose(-.6,5);pose(-2.6,5.2,{still:true});assert.equal(pose(-2.7,5.4,{still:true})[2],0);
+});
+const LIFTS={far:1.6} as const;
+test('a lifted blind clears the head below it and a rolled one the whole way',()=>{
+  // The same sums as the shader: length along the sheet, bent by the angle at the head.
+  const whole=BLIND.maxY-BLIND.minY,turn=62*Math.PI/180;assert.ok(BLIND.maxY-whole*Math.cos(turn)>=2.05);
+  const r=Math.sqrt(.00032+.0074);assert.ok(BLIND.maxY-(r*.9+r)>=LEAF.height,`${BLIND.maxY-r*1.9}`);
+});
+test('one mesh of each kind, finished once, gone without a trace',()=>{
+  for(const stage of STAGES){
+    const {scene,finished,leaves,at}=house(stage,2);leaves.update(at());assert.ok(scene.children.length<=4);assert.equal(finished.length,scene.children.length);assert.equal(new Set(finished).size,finished.length);
+    for(const o of scene.children)assert.equal(o.userData.mountainLifted,true);
+    let shown=0;leaves.rehearse(()=>{for(const o of scene.children)if(o.visible&&(o as THREE.InstancedMesh).count)shown++;});assert.equal(shown,scene.children.length);
+    let freed=0;for(const o of scene.children){(o as THREE.Mesh).geometry.addEventListener('dispose',()=>freed++);((o as THREE.Mesh).material as THREE.Material).addEventListener('dispose',()=>freed++);}
+    const parts=scene.children.length*2;leaves.dispose();assert.equal(freed,parts);assert.equal(scene.children.length,0);
+  }
+});
+test('a rehearsal leaves the picture as it was',()=>{const {leaves,at,mesh}=house();leaves.update(at());const n=mesh('moon-doors').count,m=new THREE.Matrix4(),was=(mesh('moon-doors').getMatrixAt(0,m),m.toArray());leaves.rehearse(()=>{});leaves.update(at({seconds:1.1}));mesh('moon-doors').getMatrixAt(0,m);assert.deepEqual(m.toArray(),was);assert.equal(mesh('moon-doors').count,n);});

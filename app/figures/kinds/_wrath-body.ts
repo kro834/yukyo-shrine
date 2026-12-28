@@ -51,8 +51,8 @@ export function skirt(s:Sculpt){
  // It is one cloth, tied below the belly: the knot, and the end of it that was blown aside with the folds and lies over them.
  const END=[[0,0],[.16,.75],[.42,1],[.50,.25],[.66,.85],[.88,.95],[1,0]] as const,nc=END.length-1,ne=along(s,6);
  s.net({nu:nc,nv:ne+1,exact:true,stuff:CHAR,bind:'skirt-frontR',shade:(p,u,v)=>scorched(p)*mix(.5,1.15,END[Math.round(u*nc)][1])*(v>=1?.4:1),blend:[[ASH,(p,u)=>.6*END[Math.round(u*nc)][1]*smooth(.35,.62,noise(p.x*13,p.y*8,p.z*13+2))]],
-  at:(u,J,p)=>{const [q,f]=END[Math.round(u*nc)],j=Math.round(J*(ne+1)),v=Math.min(1,j/ne),w=mix(-.05,-.48,v**1.4)+mix(.12,.25,v)*(2*q-1),push=.052+.030*f*smooth(0,.25,v)-(j>ne?.022:0);
-   p.set(Math.sin(w)*(mix(.300,.366,v**.8)+push)-.03*v*v,mix(1.075,.505+.085*q+.035*noise(q*9,3.1),v)-.026*f*v**3+(j>ne?.010:0),Math.cos(w)*(mix(.216,.288,v**.8)+push));askew(p);}});
+  at:(u,J,p)=>{const [q,f]=END[Math.round(u*nc)],j=Math.round(J*(ne+1)),v=Math.min(1,j/ne),w=mix(-.05,-.48,v**1.4)+mix(.12,.25,v)*(2*q-1),push=mix(.052,.036,v)+.026*f*smooth(0,.25,v)-(j>ne?.022:0);
+   p.set(Math.sin(w)*(mix(.300,.366,v**.8)+push)-.03*v*v,mix(1.075,.530+.085*q+.035*noise(q*9,3.1),v)-.026*f*v**3+(j>ne?.010:0),Math.cos(w)*(mix(.216,.288,v**.8)+push));askew(p);}});
  for(const [x,y,z,rx,ry,tilt] of [[.082,1.082,.246,.074,.034,-.20],[-.088,1.060,.246,.066,.038,.34],[-.004,1.066,.262,.036,.042,.1]] as const)s.ball([x,y,z],[rx,ry,.030],{around:9,steps:6,turn:[0,x*2.4,tilt],stuff:CHAR,bind:'hips',shade:p=>scorched(p)*.95,blend:[ASH,p=>.55*smooth(y-.005,y+.030,p.y)],
   push:p=>{p.z+=.008*Math.sin((p.y-y)*150+(p.x-x)*26);p.y+=.006*noise(p.x*40,p.z*40);askew(p);}});
 }

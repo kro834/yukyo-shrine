@@ -82,7 +82,7 @@ function pose(f:Frame){
  step(f,away,turned);const twist=pelvis(f,away,bow);
  b('spine').set(-.015+.020*ring+.20*bow+(.03+.05*low)*near,-twist,0);b('chest').set(-.015+.18*bow+(.03+.06*low)*near,0,0);
  // The face: up means he has you, down means he is out. With his back to you, and when he gives you up, he reads the register.
- const reading=here?smooth(.9,1.6,f.arrive):.6*over,see=f.quarry?Math.max(f.chase,f.alert)*(1-down)*(here?smooth(.2,.6,turned):1):0,face=lookFor(f,away),yaw=clamp(face.yaw,-1.05,1.05)*see+(f.read==='look'?f.lead:0),pitch=clamp(face.pitch,-.35,.45)*see;
+ const reading=here?smooth(.9,1.6,f.arrive):.6*over,apart=here?smooth(.25,.95,f.arrive):0,see=f.quarry?Math.max(f.chase,f.alert)*(1-down)*(here?smooth(.2,.6,turned):1):0,face=lookFor(f,away),yaw=clamp(face.yaw,-1.05,1.05)*see+(f.read==='look'?f.lead:0),pitch=clamp(face.pitch,-.35,.45)*see;
  b('neck').set(.35*pitch+.12*down+.16*reading,.40*yaw,0);b('head').set(.65*pitch+.20*down+.20*reading,.60*yaw,.02);
  for(const [k,d] of SIDES)b('eye'+k).set(clamp(face.pitch-pitch,-.22,.30)*see+.10*down,clamp(face.yaw-yaw,-.45,.45)*see-d*.02,0);
  // The register: tilted to himself while he walks; in the last metre he rolls it over and holds it out to you.
@@ -97,7 +97,8 @@ function pose(f:Frame){
   const board=q.setFromRotationMatrix(m.extractRotation(r.frames[r.names.indexOf('book'+k)])),hold=board.clone().multiply(p.setFromAxisAngle(Y,-d*1.20*near)),goal=v.set(d*(WRIST[0]-.140),WRIST[1]-BOOK[1],WRIST[2]-BOOK[2]-.030).applyQuaternion(hold);
   goal.add(r.at('book'+k,w,[d*.140,BOOK[1],BOOK[2]+.030])).add(w.set(d*.040*near,0,.034*near).applyQuaternion(board));
   if(shut>0){r.at('chest',w,OVER_AT[k].toArray() as unknown as Vec);goal.lerp(w,shut);hold.slerp(p.setFromRotationMatrix(m.extractRotation(r.frames[r.names.indexOf('chest')])).multiply(OVER[k]),shut);}
-  pole.set(d*POLE[0],POLE[1],POLE[2]).applyAxisAngle(Y,away);r.reach('arm'+k,goal,pole,hold);
+  // While he waits his elbows are at his sides: from behind he is a coat and nothing else. They come out as he turns.
+  pole.set(d*mix(POLE[0],-.012,apart),POLE[1],POLE[2]).applyAxisAngle(Y,away);r.reach('arm'+k,goal,pole,hold);
   const s=soles[k];r.reach('leg'+k,s.at,s.knee,s.hold);b('toe'+k).x=-Math.max(0,s.pitch)*.9;
   // Cloth lies on the leg that goes back; the free half of the tail swings from there by its own weight.
   const hip=r.at('thigh'+k,v),knee=r.at('shin'+k,w),behind=Math.cos(away)*(hip.z-knee.z)+Math.sin(away)*(hip.x-knee.x);b('tail'+k).x=Math.max(0,Math.atan2(behind,hip.y-knee.y))*.96+.10*ring+.02-.34*bow;

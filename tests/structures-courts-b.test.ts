@@ -50,7 +50,7 @@ function reached(p:Placed,extra:readonly Obstacle[]=[]){
   return {met:met.size,floor:floor.length};
 }
 type Log={power:Map<string,number>;cues:string[]};
-const context=():RuleContext&Log=>{const power=new Map<string,number>(),cues:string[]=[];return {power:((lamp:string,cd:number)=>{power.set(lamp,cd);}) as never,cues,random:()=>.5,hear(){},strike:()=>false,rest(){},cue:name=>{cues.push(name);},say(){},masksNear:()=>0,phase:()=>0,
+const context=():RuleContext&Log=>{const power=new Map<string,number>(),cues:string[]=[];return {power:((lamp:string,cd:number)=>{power.set(lamp,cd);}) as never,cues,random:()=>.5,hear(){},strike:()=>false,rest(){},cue:(name:string)=>{cues.push(name);},say(){},masksNear:()=>0,phase:()=>0,
   ...{lamps:power}} as never;};
 const lampsOf=(ctx:RuleContext)=>(ctx as unknown as {lamps:Map<string,number>}).lamps;
 const IDENTITY=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],pose=(rule:{pose?:(g:string,o:Float32Array)=>void},group:string)=>{const m=new Float32Array(IDENTITY);rule.pose!(group,m);return m;},drawn=(m:Float32Array)=>Math.abs(m[5])>.01;
@@ -66,7 +66,7 @@ test('both courts lead from the hall to the lane behind them, in the deep court 
 });
 
 test('the bridge of 遠見の橋 narrows without ever holding a body, and only its far end is tight',()=>{
-  const p=court(pines,'error',pines.plans![0]),boxes=[...assemble([p],{stage:'error',seed:1}).boxes],width=(z:number)=>{let at=({x:0,z} as Position),l=at.x,r=at.x;for(let n=0;n<60;n++){l=slide({x:l,z},-.05,0,boxes).x;r=slide({x:r,z},.05,0,boxes).x;}return r-l+2*RADIUS;};
+  const p=court(pines,'error',pines.plans![0]),boxes=[...assemble([p],{stage:'error',seed:1}).boxes],width=(z:number)=>{let at=({x:0,z} as Position),l=at.x,r=at.x;for(let n=0;n<160;n++){l=slide({x:l,z},-.01,0,boxes).x;r=slide({x:r,z},.01,0,boxes).x;}return r-l+2*RADIUS;};
   const widths=[5,1,-3,-7,-9.5].map(width);for(let n=1;n<widths.length;n++)assert.ok(widths[n]<widths[n-1],widths.join());
   assert.ok(widths[0]>2.6&&widths[0]<=3,String(widths[0]));assert.ok(widths[4]>=1.45,String(widths[4]));
   // Rails never stop an eye; they sink with everything else.
@@ -149,14 +149,14 @@ test('the house leaves its inner walls to the dressed room and keeps those of th
 test('all three stay inside their budgets at both qualities, in pieces that can be hidden singly',t=>{
   const check=(name:string,k:Pick<Kind,'build'|'tris'>,p:Placed,stage:StageId)=>{for(const mobile of [false,true]){
     const r=raise(k.build,p,stage,mobile);t.diagnostic(`${name} ${stage} ${mobile?'phone':'high'}: ${r.total}, over 4.5 m ${r.crown}, most between two yields ${r.most}`);
-    assert.ok(r.total<=(mobile?k.tris.phone:k.tris.high),`${name} ${r.total}`);assert.ok(r.wide<=8,String(r.wide));assert.ok(r.most<=1500,String(r.most));if(!mobile)assert.ok(r.crown<=Math.max(k.tris.crown,1),`crown ${r.crown}`);
+    assert.ok(r.total<=(mobile?k.tris.phone:k.tris.high),`${name} ${r.total}`);assert.ok(r.wide<=7.95,`${name} ${r.wide}`);assert.ok(r.most<=1500,String(r.most));if(!mobile)assert.ok(r.crown<=Math.max(k.tris.crown,1),`crown ${r.crown}`);
     assert.equal(raise(k.build,p,stage,mobile).print,r.print,'the same house every time');}};
   for(const [c,stage] of courts)for(const plan of c.plans!)check(c.name,c,court(c,stage,plan),stage);
   for(const stage of GRAND_STAGES)check(grand.name(stage),grand,room(stage,stage==='outer'?5:0),stage);
 });
 
 test('movers are few, named, and all of them get a place',()=>{
-  const list:readonly [Placed,Pick<Kind,'movers'|'rule'>][]=[...courts.map(([c,s])=>[court(c,s),c] as const),[room(),grand]];
+  const list:(readonly [Placed,Pick<Kind,'movers'|'rule'>])[]=[...courts.map(([c,s])=>[court(c,s),c] as const),[room(),grand]];
   for(const [p,k] of list){const parts=k.movers!(p,{stage:p.kind==='grand'?'shrine':'error',fine:true,random:()=>0}),rule=k.rule!(p,context());
     assert.ok(parts.length<=24,String(parts.length));for(const g of new Set(parts.map(m=>m.group)))assert.ok(pose(rule,g).every(Number.isFinite));for(const m of parts)assert.ok(m.size.every(s=>s>0&&s<=7.9));}
 });

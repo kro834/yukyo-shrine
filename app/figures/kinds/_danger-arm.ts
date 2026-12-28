@@ -21,8 +21,8 @@ function digit(s:Sculpt,d:number,path:readonly THREE.Vector3[],radii:readonly nu
  s.net({nu:around,nv:n,exact:true,closed:true,ends:[false,true],flip:true,stuff:SKIN,occlusion:.75,bind:(_p,_u,v)=>bind(Math.round(v*n)),at:(u,v,out)=>{spot(Math.round(v*n),u*TAU,1,out);},
   shade:(_p,u,v)=>{const i=Math.round(v*n);return joints.includes(i)?.86+.26*Math.max(0,Math.cos(u*TAU)):1;},blend:[[DEEP,(_p,u,v)=>.55*Math.max(0,-Math.cos(u*TAU))+.75*smooth(.80,1,v)]]});
  // The nail has gone on growing: it lies on the last joint and reaches past the flesh.
- const nail=new THREE.Vector3(),end=new THREE.Vector3().copy(path[n]).sub(path[n-2]).normalize();
- s.net({nu:2,nv:2,exact:true,stuff:TSUME,occlusion:.3,flip:true,bind:bind(n),at:(u,v,out)=>{const i=v<.25?n-2:v<.75?n-1:n,wide=(u-.5)*1.7;spot(i,wide,v<.75?1.05:1,nail);out.copy(nail);if(v>.75)out.copy(path[n]).addScaledVector(end,.0035).addScaledVector(side,Math.sin(wide)*radii[n-1]*.8).addScaledVector(up,Math.cos(wide)*radii[n-1]*.75);}});
+ const root=new THREE.Vector3(),end=new THREE.Vector3().copy(path[n]).sub(path[n-2]).normalize();
+ s.net({nu:2,nv:2,exact:true,stuff:TSUME,occlusion:.3,flip:true,bind:bind(n),at:(u,v,out)=>{const wide=(u-.5)*1.7;if(v<.25)spot(n-2,wide,1.04,root);spot(n-1,wide,1.06,out);if(v<.25)out.lerp(root,.45);if(v>.75)out.copy(path[n]).addScaledVector(end,.0035).addScaledVector(side,Math.sin(wide)*radii[n-1]*.8).addScaledVector(up,Math.cos(wide)*radii[n-1]*.75);}});
 }
 /** A long dead hand that hangs down, thumb forward, palm towards the body. Its bones are those of the toolkit's hand. */
 function hand(s:Sculpt,k:'L'|'R',d:number){
@@ -30,7 +30,7 @@ function hand(s:Sculpt,k:'L'|'R',d:number){
  s.bone(parent+'-fingers',parent,point(at(0,KNUCKLE,.004)));s.bone(parent+'-tips',parent+'-fingers',point(at(-.012,MIDDLE,.004)));s.bone(parent+'-thumb',parent,point(at(-.004,-.030,.030)));
  // The back carries most of the columns, because the tendons are there; the palm is hollow between its two balls.
  const front=small?6:11,under=small?4:7,columns=[...Array.from({length:front},(_,i)=>i/front*Math.PI),...Array.from({length:under},(_,i)=>Math.PI+i/under*Math.PI)],
-  rows=([[.036,.0165,.0215,0],[.014,.0150,.0225,0],[-.006,.0150,.0250,0],[-.028,.0165,.0315,.001],[-.052,.0150,.0360,.002],[-.074,.0125,.0370,.003],[-.090,.0120,.0360,.003],[-.101,.0070,.0325,.003]] as const).filter((_,i)=>!small||i%2===1||i===0),m=rows.length-1;
+  rows=([[.036,.0165,.0215,0],[.014,.0150,.0225,0],[-.006,.0150,.0250,0],[-.028,.0165,.0315,.001],[-.052,.0150,.0360,.002],[-.074,.0125,.0370,.003],[-.090,.0120,.0360,.003],[-.099,.0052,.0290,.003]] as const).filter((_,i)=>!small||i%2===1||i===0),m=rows.length-1;
  s.net({nu:columns.length,nv:m,exact:true,closed:true,ends:[false,true],flip:d<0,stuff:SKIN,occlusion:.75,
   at:(u,v,out)=>{const a=columns[Math.round(u*columns.length)%columns.length],[y,thick,wide,z]=rows[Math.round(v*m)],si=Math.sin(a),co=Math.cos(a),c=wide*Math.sign(co)*Math.abs(co)**.85,down=smooth(.0,KNUCKLE,y);let x=thick*Math.sign(si)*Math.abs(si)**.8;
    if(si>0){let ridge=0;for(let i=0;i<4;i++)ridge=Math.max(ridge,bump(c,line(i)*(.40+.60*down),.0055));x+=(ridge-.45)*(.0045*smooth(.01,-.03,y)+.0030*bump(y,KNUCKLE,.012))+.0060*bump(y,.014,.013)*bump(c,-.014,.009);}
@@ -40,10 +40,10 @@ function hand(s:Sculpt,k:'L'|'R',d:number){
   shade:(p,u)=>{const a=columns[Math.round(u*columns.length)%columns.length],c=p.z-WRIST[2],down=smooth(0,KNUCKLE,p.y-WRIST[1]);let ridge=0;for(let i=0;i<4;i++)ridge=Math.max(ridge,bump(c-.003*down,line(i)*(.40+.60*down),.006));return a<Math.PI?.74+.34*ridge:1;},
   blend:[[DEEP,(p,u)=>columns[Math.round(u*columns.length)%columns.length]>Math.PI+.1?.65:.45*smooth(WRIST[1]-.02,WRIST[1]+.02,p.y)]]});
  const back=new THREE.Vector3(d,0,0);
- FINGERS.forEach(([long,thick],i)=>{const [a0,a1,a2,apart]=HABITS[k][i],stops=small?[-.012,.024,.046,.078,.098,.1055]:[-.012,.012,.027,.046,.061,.078,.091,.101,.1055],sizes=small?[1.2,.84,1.08,.94,.78,.25]:[1.22,1.02,.83,1.08,.80,.96,.88,.62,.24],
+ FINGERS.forEach(([long,thick],i)=>{const [a0,a1,a2,apart]=HABITS[k][i],stops=small?[-.012,.024,.046,.078,.098,.1055]:[-.012,.012,.027,.046,.061,.078,.091,.101,.1055],sizes=small?[.80,.88,1.08,.94,.78,.25]:[.80,1.05,.85,1.08,.80,.96,.88,.62,.24],
    path=stops.map(l=>{let x=0,y=KNUCKLE+.006,at0=0,turn=a0,z=line(i)+.003;for(const [end,more] of [[.046,a1],[.078,a2],[.2,0]] as const){const run=(Math.min(l,end)-at0)*long;if(run<0&&at0>0)break;x-=Math.sin(turn)*run;y-=Math.cos(turn)*run;z+=apart*run/.04;if(l<=end)break;at0=end;turn+=more;}return at(x,y,z);}),joint=small?2:3,mid=(j:number)=>j<joint?0:j===joint?.5:1;
   digit(s,d,path,sizes.map(x=>x*thick),small?[2,3]:[3,5],back,j=>[[parent+'-fingers',1-mid(j)],[parent+'-tips',mid(j)]]);});
- const thumb=([[-.002,-.016,.014,.0120],[-.006,-.034,.034,.0118],[-.010,-.050,.049,.0112],[-.013,-.066,.058,.0084],[-.016,-.082,.0645,.0098],[-.019,-.097,.068,.0092],[-.022,-.110,.070,.0066],[-.0235,-.116,.0705,.0024]] as const).filter((_,i)=>!small||i%2===0||i===7);
+ const thumb=([[.000,-.010,.006,.0125],[-.005,-.032,.031,.0132],[-.010,-.050,.049,.0112],[-.013,-.066,.058,.0084],[-.016,-.082,.0645,.0098],[-.019,-.097,.068,.0092],[-.022,-.110,.070,.0066],[-.0235,-.116,.0705,.0024]] as const).filter((_,i)=>!small||i%2===0||i===7);
  digit(s,d,thumb.map(([x,y,z])=>at(x,y,z)),thumb.map(x=>x[3]*.93),small?[1,2]:[2,4],new THREE.Vector3(d*.45,0,.9),j=>[[parent,j?0:1],[parent+'-thumb',j?1:0]]);
 }
 /** Down the sleeve: centre line and radius. The cloth is drawn out of the robe's side fold, clings to the bone below the elbow and is pushed into rings above the wrist. */

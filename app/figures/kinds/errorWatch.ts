@@ -17,7 +17,7 @@ const minds=new WeakMap<Rig,Mind>();
 
 /** Where an arm is: wrist and elbow direction as at rest in the figure, and how the hand is turned (nod, about the upright, tilt). */
 type Hold={wrist:Vec;elbow:Vec;turn:Vec};
-const SHUT:Hold={wrist:[.0445,1.277,.311],elbow:[.62,-.78,-.12],turn:[-.03,.21,.037]},PARTED:Hold={wrist:[.202,1.285,.215],elbow:[.96,-.10,-.17],turn:[.05,.95,-.12]},RUN:Hold={wrist:[.238,1.310,.150],elbow:[.96,-.05,-.12],turn:[-.05,.75,-.22]},LAP:Hold={wrist:[.108,.930,-.250],elbow:[.75,-.25,.62],turn:[-1.74,.12,.10]};
+const SHUT:Hold={wrist:[.0445,1.277,.311],elbow:[.62,-.78,-.12],turn:[-.03,.21,.037]},PARTED:Hold={wrist:[.206,1.285,.215],elbow:[.96,-.10,-.17],turn:[.05,.62,-.10]},RUN:Hold={wrist:[.238,1.310,.150],elbow:[.96,-.05,-.12],turn:[-.05,.50,-.20]},LAP:Hold={wrist:[.108,.930,-.250],elbow:[.75,-.25,.62],turn:[-1.74,.12,.10]};
 const at=new THREE.Vector3(),pole=new THREE.Vector3(),other=new THREE.Vector3(),flat=new THREE.Vector3(),elbow=new THREE.Vector3(),wrist=new THREE.Vector3();
 const hold=new THREE.Quaternion(),turn=new THREE.Quaternion(),parent=new THREE.Quaternion(),own=new THREE.Quaternion(),yaw=new THREE.Quaternion(),euler=new THREE.Euler(),UP=new THREE.Vector3(0,1,0),ASIDE=new THREE.Vector3(1,0,0);
 const facing=(r:Rig,name:string,out:THREE.Quaternion)=>out.setFromRotationMatrix(r.frames[r.names.indexOf(name)]);
@@ -30,7 +30,7 @@ function part(f:Frame,m:Mind){
  // Searching, it peeps for .4 s on every sixth footfall.
  m.crack=f.read!=='search'?0:Math.floor(m.steps/6)>before?.4:Math.max(0,m.crack-dt);
  const goal=f.read==='startle'?1:f.read==='chase'?(f.lost?0:1):f.read==='suspect'?(f.lost?0:f.open):f.read==='look'&&f.left>.2||m.crack>0?.14:0;
- const most=dt*(f.read==='stunned'?16:goal<m.gap?12:8);m.gap+=Math.max(-most,Math.min(most,goal-m.gap));
+ const most=dt*(f.read==='stunned'?16:goal<m.gap?17:8);m.gap+=Math.max(-most,Math.min(most,goal-m.gap));
  const near=f.near>(m.roll>0?.08:.30);m.roll=clamp(m.roll+(near?dt/.35:-dt/.25));m.sag+=((f.read==='giveup'?1:0)-m.sag)*(1-Math.exp(-dt*7));
 }
 /** Mask upside down, body back to front: it walks backwards, heel first, and what comes towards you is its back. */
@@ -42,7 +42,7 @@ export const errorWatch:Design={
    s.bone('arm'+k,'chest',mirrored(SHOULDER,d));s.bone('fore'+k,'arm'+k,mirrored(ELBOW,d));s.bone('hand'+k,'fore'+k,mirrored(WRIST,d));s.bone('sleeve'+k,'fore'+k,mirrored(ELBOW,d));s.bone('sleeve'+k+'b','sleeve'+k,mirrored([ELBOW[0],ELBOW[1]-.21,ELBOW[2]],d));
    s.bone('thigh'+k,'hips',mirrored(HIP,d));s.bone('shin'+k,'thigh'+k,mirrored(KNEE,d));s.bone('foot'+k,'shin'+k,mirrored(ANKLE,d));
   }
-  for(const h of HEM)s.bone(h.bone,'hips',h.at);
+  for(const h of HEM){s.bone(h.bone,'hips',h.at);if(h.lower)s.bone(h.lower.bone,h.bone,h.lower.at);}
   robe(s);cord(s);collar(s);neck(s);mask(s,variant);hair(s,variant===2);
   for(const [,d] of SIDES){const torn=variant===1&&d<0;sleeve(s,d,{long:torn?.13:d>0?.37:.34,torn});hand(s,d,mirrored(ELBOW,d),mirrored(WRIST,d));leg(s,d);}
  },
@@ -50,7 +50,7 @@ export const errorWatch:Design={
   const line=other.set(...WRIST).sub(at.set(...SHOULDER)).normalize(),bend=pole.set(...ELBOW).sub(at);bend.addScaledVector(line,-bend.dot(line));
   for(const [k,d] of SIDES){r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,-1]);r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,[bend.x*d,bend.y,bend.z]);}
   const m:Mind={gap:0,phase:0,steps:0,crack:0,roll:0,sag:0,hair:{stiff:5,keep:.93,gravity:7,limit:.26,floor:.02,clear:.17},hem:{stiff:12,keep:.87,gravity:7,limit:.70,floor:.02,legs:.045}};minds.set(r,m);
-  for(const h of hairEnds)r.spring(h.bones,h.tip,m.hair);for(const h of HEM)r.spring([h.bone],h.tip,m.hem);
+  for(const h of hairEnds)r.spring(h.bones,h.tip,m.hair);for(const h of HEM)r.spring(h.lower?[h.bone,h.lower.bone]:[h.bone],h.tip,m.hem);
  },
  feet:[{x:-HIP[0],z:.05,phase:0},{x:HIP[0],z:.05,phase:.5}],walk:gait(1.06,.167,.54,.012,{plant:.33,roll:.34}),
  pose(f){
@@ -91,7 +91,11 @@ export const errorWatch:Design={
    if(lap>0){spot(LAP,'chest',other);at.lerp(other,lap);at.x+=Math.cos(round)*d*.30*Math.sin(Math.PI*lap);at.z-=Math.sin(round)*d*.30*Math.sin(Math.PI*lap);hold.slerp(aim(LAP,'chest',turn),lap);pole.lerp(other.set(...LAP.elbow),lap);}
    pole.x*=d;facing(r,'chest',turn);pole.applyQuaternion(turn);r.reach('arm'+k,at,pole,hold);
    // Fingers go first, like someone who looks before he opens a door.
-   r.bone('hand'+k+'-fingers').rotation.set(.20*first+.10*wide-.12*lap-.25*(1-wide)*(1-lap),0,-d*(.34*first+.06*wide));r.bone('hand'+k+'-tips').rotation.set(.10*first-.22*wide-.20*lap-.12*fall-.20*(1-wide)*(1-lap),0,-d*.10*first);r.bone('hand'+k+'-thumb').rotation.set(.06*(1-wide)*(d>0?-1:1)-.10*wide,0,-d*mix(.30,.10,wide));
+   // Apart they stay half curled, each finger a little more than the one beside it.
+   const pressed=(1-wide)*(1-lap),curl=wide*(1-lap);
+   r.bone('hand'+k+'-fingers').rotation.set(.20*first-.10*curl-.12*lap-.25*pressed,0,-d*(.34*first-.05*curl));r.bone('hand'+k+'-tips').rotation.set(.10*first-.34*curl-.20*lap-.12*fall-.20*pressed,0,-d*.10*first);
+   r.bone('hand'+k+'-outer').rotation.set(.26*first-.24*curl-.16*lap-.25*pressed,0,-d*(.42*first+.13*curl));r.bone('hand'+k+'-ends').rotation.set(.10*first-.52*curl-.24*lap-.12*fall-.20*pressed,0,-d*.10*first);
+   r.bone('hand'+k+'-thumb').rotation.set(.06*(1-wide)*(d>0?-1:1)-.10*wide,0,-d*mix(.30,-.12,wide));
    // The bag of the sleeve hangs plumb below the elbow whatever the arm does, and swings a tenth of a second before the body.
    r.at('fore'+k,elbow);r.at('hand'+k,wrist);r.at('arm'+k,at);flat.copy(elbow).multiplyScalar(2).sub(at).sub(wrist);const swing=Math.sin((beat+(d>0?0:.5))*Math.PI*2)*w.moving*f.idle,ahead=.06*w.moving+.05*run;
    yaw.setFromAxisAngle(UP,Math.atan2(-flat.z*d,flat.x*d));plumb(r,'sleeve'+k,'fore'+k,hold.setFromAxisAngle(ASIDE,-ahead-swing*(.10+.03*run)).multiply(yaw));r.bone('sleeve'+k+'b').rotation.x=-ahead*.5-.07*f.idle*w.moving*Math.sin((beat-.06+(d>0?0:.5))*Math.PI*2);

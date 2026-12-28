@@ -20,7 +20,7 @@ export class DoorIndex{
  nearest(x:number,z:number,yaw:number,walls:Obstacle[],floor=0,reach=5.5):number{
   const wide=reach+this.widest,x1=bin(x-wide),x2=bin(x+wide),z1=bin(z-wide),z2=bin(z+wide),aheadX=-Math.sin(yaw),aheadZ=-Math.cos(yaw);let found=-1,best=reach;
   for(let a=x1;a<=x2;a++)for(let i=this.first[a*SIZE+z1],end=this.first[a*SIZE+z2+1];i<end;i++){
-   const id=this.order[i],d=this.specs[id];if(Math.abs((d.floor??0)-floor)>=.5)continue;
+   const id=this.order[i],d=this.specs[id];if(!(Math.abs((d.floor??0)-floor)<.5))continue;
    const e=this.edge[id],px=d.alongX?Math.max(d.x-e,Math.min(d.x+e,x)):d.x,pz=d.alongX?d.z:Math.max(d.z-e,Math.min(d.z+e,z)),dx=px-x,dz=pz-z,dist=Math.hypot(dx,dz);
    if(!(dist<best||dist===best&&found>id)||dist>=1.5&&!((aheadX*dx+aheadZ*dz)/dist>.15)||segmentHits(walls,x,z,px,pz))continue;
    found=id;best=dist;

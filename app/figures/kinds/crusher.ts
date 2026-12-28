@@ -67,7 +67,7 @@ function pose(f:Frame){
  const lifted=(i:number)=>smooth(.12*(4-i),.12*(4-i)+.16,awake),strayed=(i:number)=>smooth(.62+.07*(5-i),.80+.07*(5-i),awake),stood=smooth(1.0,1.48,awake);
  // Struck, all of it falls within a sixth of a second; afterwards it climbs back from the lowest storey up, and the plaster last.
  // The frame's weight is an exponential; taken back to seconds it falls like stone and not like a curtain.
- const falling=clamp(-Math.log(Math.max(1e-9,1-f.stun))/26/.16)**1.5,rising=f.stun>0?-Math.log(f.stun)/5:9,fell=(from:number,to:number)=>struck?falling:1-smooth(from,to,rising),down=fell(.04,.46),height=(i:number)=>fell(.04+.06*i,.21+.06*i),pieces=fell(.42,.68);
+ const falling=clamp(-Math.log(Math.max(1e-9,1-f.stun))/26/.16)**1.35,rising=f.stun>0?-Math.log(f.stun)/5:9,fell=(from:number,to:number)=>struck?falling:1-smooth(from,to,rising),down=fell(.04,.46),height=(i:number)=>fell(.04+.06*i,.21+.06*i),pieces=fell(.42,.68);
  // The pile walks the way one walks a wardrobe: a corner forward, a stop, the other corner. The weight drops onto each foot.
  const waddle=stirred*(1-2*smooth(.30,.92,beat))*lands,thud=blow(0),b=r.bone('base'),ground=-FLOOR*Math.max(1-stood,down);
  b.position.set((.018*waddle)*(1-down),ground-(sink+.022*thud)*(1-down)*stood,-back*(1-down));b.rotation.set(lean*(1-down),.055*waddle*(1-down),(-.016*waddle+4*DEG*sprung*Math.sin(into*11))*(1-down));

@@ -78,7 +78,7 @@ function lookout(b:Bench,fine:boolean){
 /** Abyss: four rock ribs bend over the bell; the chain comes out of the dark above, with a lamp in its links. */
 function ribs(b:Bench,fine:boolean,random:()=>number){
   const bend:readonly P3[]=[[2.25,DECK-.1,.62],[2.35,6.6,.5],[1.95,8.7,.38],[1.12,10.5,.24],[.42,11.2,.1]];
-  SIDES.forEach((_,q)=>{const a=(q+.5)*Math.PI/2,c=Math.cos(a),s=Math.sin(a),stop=q===2?3:5,k=.92+random()*.16;for(let i=0;i<stop-1;i++){const [r,y,w]=bend[i],[r2,y2]=bend[i+1];b.leg([c*r,y,s*r],[c*r2*k,y2*(i?k*.5+.5:1),s*r2*k],w,'rock');}});
+  SIDES.forEach((_,q)=>{const a=(q+.5)*Math.PI/2,c=Math.cos(a),s=Math.sin(a),stop=q===2?3:5,k=.92+random()*.16,joint=(i:number):P3=>{const [r,y]=bend[i],f=i?k:1;return [c*r*f,i>1?y*(f*.5+.5):y,s*r*f];};for(let i=0;i<stop-1;i++)b.leg(joint(i),joint(i+1),bend[i][2],'rock');});
   const links=fine?12:8;for(let i=0;i<links;i++){const y=PIVOT+.25+(14.8-PIVOT-.25)*(i+.5)/links,h=(14.8-PIVOT)/links*.62,flat=i&1;if(Math.abs(y-LAMP_Y)<.6)continue;
     for(const o of [-.13,.13])b.box(flat?o:0,y,flat?0:o,.075,h,.075,'steel',ROUND);for(const e of [-1,1])b.box(0,y+e*h/2,0,flat?.33:.075,.075,flat?.075:.33,'steel');}
   b.box(0,PIVOT+.17,0,.4,.3,.4,'steel');b.box(1.22,PIVOT+.12,0,2.9,.13,.13,'steel');for(const e of [.55,-.55])b.box(0,LAMP_Y+e,0,1.06,.08,1.06,'steel');davit(b,'steel');
@@ -165,7 +165,7 @@ export const HANGING:Record<StageId,Hanging>={
 };
 /** The heights a rule needs travel in the name of the group: a rule does not know the place it runs in. */
 export function strikerParts(stage:StageId):MoverPart[]{
-  const h=HANGING[stage],lamp=LAMPS[stage],into=(group:string,parts:readonly Part[]):MoverPart[]=>parts.map(p=>({...p,group})),rope='#5f5238',dust='#77705f';
+  const h=HANGING[stage],lamp=LAMPS[stage],into=(group:string,parts:readonly Part[]):MoverPart[]=>parts.map(p=>({...p,group})),rope='#5f5238',dust='#605a4b';
   const cord=(x:number):Part=>({part:'beam',key:'wood',size:[.035,PIVOT-LOG_Y,.035],at:[x,(PIVOT+LOG_Y)/2,0],tint:rope});
   return [
     ...into('bell:'+h.pivot,h.bell),...into('log',h.log),...into('sling',[cord(1.3),cord(2.35)]),

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {dice,mix,noise,smooth,type Bind,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
-import {mound} from '../relief.ts';
+import {line,mound} from '../relief.ts';
 import {part} from './_hatredHotel-head.ts';
 
 /** The guest book, modelled lying open and flat: its gutter at BOOK, lines written so that whoever stands before him can read them. */
@@ -43,23 +43,35 @@ export function book(s:Sculpt){
  for(const under of [false,true])s.net({nu:5,nv:2,exact:true,flip:under,stuff:PAGE,bind:'leaf',occlusion:.4,at:(u,v,out)=>{const x=u*(HALF-.004);out.set(bx+x,by+leaf(x)-(under?.0028:.0022)-.0016*u,bz+(v-.5)*(TALL-.006));}});
 }
 
-const SKIN:Stuff={color:'#b9ae9c',rough:.56,mottle:.25},BONE:Stuff={color:'#a3978a',rough:.58,mottle:.3},NAIL:Stuff={color:'#c2b4a2',rough:.30};
+const SKIN:Stuff={color:'#b9ae9c',rough:.56,mottle:.25},BONE:Stuff={color:'#a3978a',rough:.58,mottle:.3},NAIL:Stuff={color:'#c2b4a2',rough:.30},FLUSH:Stuff={color:'#a58d7c',rough:.56};
 /** Where the wrist is while he carries the book, and the way his fingers point under its cover: for his left hand. */
 export const WRIST:Vec=[.204,1.166,.262];
 const AHEAD=new THREE.Vector3(-.88,.05,.47).normalize(),THUMB=new THREE.Vector3(.47,0,.88).normalize(),PALM=new THREE.Vector3().crossVectors(AHEAD,THUMB).normalize();
+/** The way the forearm comes in. */
+const FORE=new THREE.Vector3(-.100,-.024,.230).normalize();
+/** Hollows between the tendons on the back of the hand. */
+const between=(x:number,a:number)=>smooth(.03,.06,a)*(1-smooth(.085,.10,a))*Math.abs(Math.sin(x*162+1.57))**4;
 export const GRIP={ahead:AHEAD,thumb:THUMB,palm:PALM} as const;
 /** Long, dry, careful hands. The palm lies under the cover, the fingers along it, the thumb over the edge on the page. */
 export function hand(s:Sculpt,k:'L'|'R',d:number){
  const at=(a:number,b:number,c:number,out=new THREE.Vector3())=>{out.set(WRIST[0],WRIST[1],WRIST[2]).addScaledVector(AHEAD,a).addScaledVector(THUMB,b).addScaledVector(PALM,c);out.x*=d;return out;},V=(a:number,b:number,c:number):Vec=>at(a,b,c).toArray() as unknown as Vec,wrist='hand'+k;
  s.bone(wrist+'-fingers',wrist,V(.094,.002,.001));s.bone(wrist+'-tips',wrist+'-fingers',V(.141,.002,-.001));s.bone(wrist+'-thumb',wrist,V(.024,.026,.004));
- // Measures of the back of the hand along its length: half width, half thickness, shift towards the thumb.
- const rows:readonly (readonly [number,number,number,number])[]=[[-.034,.0245,.0190,0],[-.017,.0238,.0180,0],[-.001,.0258,.0176,0],[.014,.0312,.0176,.001],[.032,.0365,.0170,.003],[.054,.0405,.0155,.002],[.074,.0415,.0138,0],[.090,.0408,.0112,-.001],[.107,.0372,.0036,-.002]];
- const knuckles=[[.0300,.094],[.0100,.099],[-.0098,.095],[-.0282,.086]] as const,nu=part(s,16,11);
- s.net({nu,nv:rows.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff:SKIN,bind:p=>{const a=(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z,t=smooth(.078,.104,a),w=smooth(-.033,.012,a);return [['fore'+k,1-w],[wrist,w*(1-t)],[wrist+'-fingers',w*t]];},
-  at:(u,v,out)=>{const [a,w,h,m]=rows[Math.round(v*(rows.length-1))],b=u*Math.PI*2,si=Math.sin(b),co=Math.cos(b),x=Math.sign(si)*Math.abs(si)**.85*w+m;let y=Math.sign(co)*Math.abs(co)**.8*h;
-   // Back of the hand (towards the floor here): tendons and knuckles. Inside: the ball of the thumb and a hollow.
-   if(co<0)for(const [kx,ka] of knuckles)y-=.0024*mound(x,a,kx*mix(.55,1,smooth(.02,.09,a)),.056,.0042,.050)+.0040*mound(x,a,kx,ka-.004,.0088,.014);else y+=.0080*mound(x,a,.021,.030,.018,.034)-.0050*mound(x,a,-.004,.055,.020,.030);
-   at(a,x,y,out);},shade:(_p,u)=>1-.10*Math.max(0,Math.cos(u*Math.PI*2)),blend:[BONE,(_p,u,v)=>.7*smooth(.7,1,v)*smooth(.1,-.5,Math.cos(u*Math.PI*2))]});
+ // Measures along its length: half width, half thickness, shift towards the thumb. The first rows lie in the cuff and
+ // follow the forearm, which comes in at an angle; the hand grows out of them.
+ const rows:readonly (readonly [number,number,number,number])[]=[[-.050,.0245,.0195,0],[-.028,.0240,.0185,0],[-.010,.0246,.0180,0],[.007,.0285,.0178,.001],[.024,.0345,.0174,.003],[.044,.0398,.0162,.003],[.064,.0415,.0148,.001],[.080,.0415,.0132,0],[.094,.0408,.0112,0],[.105,.0398,.0092,-.0005],[.1145,.0384,.0072,-.001]];
+ const knuckles=[[.0300,.094],[.0100,.099],[-.0098,.095],[-.0282,.086]] as const,sideK=new THREE.Vector3(),palmK=new THREE.Vector3(),mid=new THREE.Vector3();
+ // Columns run along the fingers and the webs between them, so that every finger leaves the palm out of a ridge of its own.
+ const lanes=s.detail<1?[1,.5,0,-.47,-1]:[1,.735,.49,.245,.005,-.24,-.465,-.69,-1],half=lanes.length-1,nu=half*2,lane=(u:number)=>{const i=Math.round(u*nu)%nu;return {f:i<=half?lanes[i]:lanes[nu-i],palm:i<=half?1:-1};};
+ const along=(p:THREE.Vector3)=>(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z;
+ s.net({nu,nv:rows.length-1,exact:true,closed:true,flip:d>0,ends:[false,true],stuff:SKIN,bind:(p,_u,v)=>{const a=rows[Math.round(v*(rows.length-1))][0],t=smooth(.078,.104,a),w=smooth(-.034,.010,a);return [['fore'+k,1-w],[wrist,w*(1-t)],[wrist+'-fingers',w*t]];},
+  at:(u,v,out)=>{const [a,w,h,m]=rows[Math.round(v*(rows.length-1))],{f,palm}=lane(u),x=f*w+m,round=Math.sqrt(Math.max(0,1-Math.abs(f)**2.5)),web=smooth(.088,.112,a);
+   let y=palm*h*mix(round,.42*round+.58*Math.max(0,...knuckles.map(([kx])=>Math.sqrt(Math.max(0,1-((x-kx)/.0098)**2)))),web);const little=1-.016*smooth(.0,-.034,x)*smooth(.06,.10,a)/.1145;
+   // Back of the hand (towards the floor here): tendons and knuckles. Inside: the balls of thumb and little finger, a hollow between.
+   if(palm<0&&round>0)for(const [kx,ka] of knuckles)y-=.0030*mound(x,a,kx*mix(.60,1,smooth(.02,.09,a)),.058,.0060,.050)+.0036*mound(x,a,kx,ka-.006,.0085,.015);else if(round>0)y+=.0085*mound(x,a,.021,.032,.018,.036)+.0040*mound(x,a,-.024,.034,.016,.036)-.0052*mound(x,a,-.004,.058,.018,.030)+.0028*mound(x,a,0,.090,.040,.013);
+   const lead=smooth(.012,-.012,a);mid.copy(AHEAD).lerp(FORE,lead).normalize();sideK.copy(THUMB).addScaledVector(mid,-THUMB.dot(mid)).normalize();palmK.crossVectors(mid,sideK).normalize();
+   out.set(WRIST[0],WRIST[1],WRIST[2]).addScaledVector(mid,a*little).addScaledVector(sideK,x).addScaledVector(palmK,y);out.x*=d;},
+  shade:(p,u)=>{const {f,palm}=lane(u),a=along(p),x=f*.041;return palm>0?1-.16*line(x,a,[[.034,.082],[.010,.074],[-.012,.080],[-.034,.074]],.0075)-.18*line(x,a,[[.034,.078],[.012,.062],[.004,.030],[.006,.010]],.0075):1-.10*between(x,a);},
+  blend:[[BONE,(p,u)=>{const a=along(p),{f,palm}=lane(u);return palm<0?.6*smooth(.082,.092,a)*(1-smooth(.100,.110,a))*(1-Math.abs(f)**4):.35*smooth(.02,0,a);}],[FLUSH,(p,u)=>{const {f,palm}=lane(u),x=f*.041,a=along(p);return palm>0?.35*Math.max(mound(x,a,.022,.032,.020,.036),mound(x,a,-.024,.036,.018,.040),mound(x,a,0,.094,.042,.016)):0;}]]});
  // A finger is a row of rings: bony at the joints, soft between them, round at its end. `up` is the side of the nail.
  const RINGS=[[0,0,1.10],[0,.40,.97],[0,.78,.96],[1,0,1.10],[1,.38,.94],[1,.78,.90],[2,0,.99],[2,.40,.94],[2,.74,.86],[2,.93,.60],[2,1,.22]] as const,ROWS=RINGS.filter((_,j)=>s.detail>=1||![1,4,7].includes(j)),p0=new THREE.Vector3(),p1=new THREE.Vector3(),way=new THREE.Vector3(),side=new THREE.Vector3(),top=new THREE.Vector3();
  const digit=(points:readonly THREE.Vector3[],r:number,up:THREE.Vector3,bind:Bind,on:string)=>{

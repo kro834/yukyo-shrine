@@ -1,6 +1,6 @@
 import {mix,noise,smooth,type Vec} from '../sculpt.ts';
 import {line,mound} from '../relief.ts';
-import {cut,HAIR,SKIN,through,web,type Page} from './_parallax-body.ts';
+import {cut,HAIR,SKIN,through,TUCK,web,type Page} from './_parallax-body.ts';
 
 /** The head of an unremarkable man of forty, in centimetres from the middle of his face. Everything on it is given along
  * its own lines (jaw, lips, lids), so that an edge is an edge of the net and not a step in it. */
@@ -62,8 +62,8 @@ export function head(g:Page){
 }
 /** Lines across a face without features, a finger's breadth before the real one: turned in at the cut, the profile, the
  * cheek, and back behind the end of the ink. In metres, from the throat to the crown. */
-export const profile=(few:boolean):readonly (readonly Vec[])[]=>(few?[-13,-9,-3.6,1,6,10.5,13.6]:[-13.2,-12,-9.6,-7,-5,-3.6,-1.5,1,4,7,10,12.4,13.8]).map(h=>[0,0,.45,.98,1.02].map((a,i):Vec=>{
- const [x,y,z]=skull(h,a,h>6?2:1.6),nose=i<3?ridge(h)*(i<2?1:.25)+(i<2?1.6:.6):.3;return [i<2?-.004:x/100,FACE+y/100,(z+nose-(i===0?7.6:i===4?2.2:0))/100];}));
+export const profile=(few:boolean):readonly (readonly Vec[])[]=>(few?[-14.8,-13,-9,-3.6,1,6,10.5,13.6]:[-14.8,-13.2,-12,-9.6,-7,-5,-3.6,-1.5,1,4,7,10,12.4,13.8]).map(h=>[0,0,.45,.98,1.02].map((a,i):Vec=>{
+ const [x,y,z]=skull(h,a,h>6?2:1.6),nose=i<3?ridge(h)*(i<2?1:.25)+(i<2?1.6:.6):.3;return [i?i<2?-.009:x/100:TUCK,FACE+(y+1.9*smooth(5,10,h))/100,(z+nose-(i===0?9.4:i===4?2.2:0))/100];}));
 /** An eye as on a bust: a ring cut round the iris and the pupil drilled. It never gleams and it never closes. */
 function eye(g:Page,few:boolean){
  const n=few?8:14,r=few?[0,.30,.42,.66,1.9]:[0,.20,.31,.33,.58,.67,.76,1.15,1.9],look=.02;

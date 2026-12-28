@@ -2,7 +2,7 @@ import {memo,useRef} from 'react';
 import {OCTANTS} from './districts.ts';
 import {Icon,type InkName} from './glyph.tsx';
 import {BLOT,BLOTS,slot,stepAngle,stepLevel,wrapAngle,type MotionFrame} from './hud-motion.ts';
-import {hudBit,stripX} from './hud-rules.ts';
+import {hudBit,stripHeld} from './hud-rules.ts';
 import {useHud,useMotion} from './use-hud.ts';
 /** The band shows a turn and a half with north in its middle, so that 90° to either side of any heading are always on it. */
 const NAMES=Array.from({length:13},(_,i)=>({octant:(i+2)%8,x:i/12*100,cardinal:i%2===0})),BAND=Math.PI*3;
@@ -12,10 +12,10 @@ type MarkKey='torii'|'bundle'|'stairs'|'station'|'toll';
 /** Later ones lie on top: where the bell will ring matters more than where the gate is. */
 const MARKS:readonly {key:MarkKey;icon:InkName}[]=[{key:'station',icon:'cart'},{key:'stairs',icon:'stairUp'},{key:'bundle',icon:'bundle'},{key:'torii',icon:'torii'},{key:'toll',icon:'toll'}];
 const place=(key:MarkKey)=>(el:HTMLElement)=>{
- const move=slot(el,'transform'),show=slot(el,'opacity');let edge=0;
+ const move=slot(el,'transform'),show=slot(el,'opacity');let edge:-1|0|1=0;
  return(f:MotionFrame)=>{
   const angle=f[key];if(Number.isNaN(angle)){show('0');return;}
-  const at=stripX(stepAngle(angle),100);show('1');move(across(at.x));
+  const at=stripHeld(stepAngle(angle),100,edge);show('1');move(across(at.x));
   if(at.edge!==edge){edge=at.edge;el.dataset.edge=String(edge);}
  };
 };
@@ -29,11 +29,11 @@ function Mark({mark:{key,icon}}:{mark:(typeof MARKS)[number]}){
 }
 /** 影 through the glass: only while the mirror shows them, and only here. */
 const drift=(el:HTMLElement)=>{
- const blots=[...el.children].map(c=>({el:c as HTMLElement,move:slot(c as HTMLElement,'transform'),show:slot(c as HTMLElement,'opacity'),level:''}));
+ const blots=[...el.children].map(c=>({el:c as HTMLElement,move:slot(c as HTMLElement,'transform'),show:slot(c as HTMLElement,'opacity'),level:'',edge:0 as -1|0|1}));
  return(f:MotionFrame)=>blots.forEach((b,i)=>{
   if(i>=f.blotCount){b.show('0');return;}
-  const o=i*BLOT,at=stripX(stepAngle(f.blots[o]),100),near=stepLevel(f.blots[o+1]),level=f.blots[o+2]+(f.blots[o+3]?'':'z');
-  b.move(`${across(at.x)} scale(${(.45+.55*near).toFixed(2)})`);b.show(at.edge?'.35':(.55+.45*near).toFixed(2));
+  const o=i*BLOT,at=stripHeld(stepAngle(f.blots[o]),100,b.edge),near=stepLevel(f.blots[o+1]),level=f.blots[o+2]+(f.blots[o+3]?'':'z');
+  b.edge=at.edge;b.move(`${across(at.x)} scale(${(.45+.55*near).toFixed(2)})`);b.show(at.edge?'.35':(.55+.45*near).toFixed(2));
   if(level!==b.level){b.level=level;b.el.dataset.level=String(f.blots[o+2]);b.el.toggleAttribute('data-asleep',!f.blots[o+3]);}
  });
 };

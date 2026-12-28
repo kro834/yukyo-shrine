@@ -37,11 +37,11 @@ const trunk=(p:THREE.Vector3,u=0,v=0):Weights=>{const s=smooth(.42,.62,p.y);retu
 /** The hair itself: one body of tresses, then loose locks over it, the head on top and the ends on the floor. */
 function hairdress(s:Sculpt){
  const n=s.detail<.8?17:26,rows=s.detail<.8?ROWS.filter((_,i)=>i%3!==1||i>22):ROWS,groove=(i:number,y:number)=>i%2?.0035+.0075*noise(i*.7,y*1.3,2.2):0;
- s.net({nu:n*2,nv:rows.length-1,exact:true,closed:true,flip:true,stuff:HAIR,bind:trunk,occlusion:.35,
+ s.net({nu:n*2,nv:rows.length-1,exact:true,closed:true,flip:true,stuff:{...HAIR,rough:.55,wet:.25},bind:trunk,occlusion:.35,
   at:(u,w,out)=>{const y=rows[Math.round(w*(rows.length-1))],i=Math.round(u*n*2),a=u*TAU+.30*Math.sin(y*2.1)+.10*Math.sin(u*TAU*3+y*3.4),r=column(a,y)-groove(i,y)*smooth(2.70,2.655,y)+(y<.05?.02*(noise(a*4,1.1)-.5):0);out.set(Math.sin(a)*r,y,Math.cos(a)*r+ahead(y));},
   shade:(p,u)=>{const a=Math.atan2(p.x,p.z),i=Math.round(u*n*2);return (.50+.75*tress(a,p.y)**2)*(i%2?.62:1.12);},
   // The crown has dried and is dull, and so is every other tress: one gloss over the whole width would be lacquer, not hair.
-  blend:[{...HAIR,color:'#120e0c',rough:.80,wet:0,cavity:.42},(p,u)=>{const i=Math.round(u*n*2)%(n*2);return Math.max(smooth(2.44,2.60,p.y),i%2?.92:smooth(.30,.62,noise(i*1.37,p.y*1.1,4.6)));}]});
+  blend:[{...HAIR,color:'#120e0c',rough:.80,wet:0,cavity:.42},(p,u)=>{const i=Math.round(u*n*2)%(n*2);return Math.max(smooth(2.44,2.60,p.y),i%2?.92:.35+.6*smooth(.30,.62,noise(i*1.37,p.y*1.1,4.6)));}]});
  s.net({nu:22,nv:1,closed:true,stuff:HOLE,bind:trunk,occlusion:0,at:(u,w,out)=>{const a=u*TAU,r=w*column(a,.04)*.985;out.set(Math.sin(a)*r,.04,Math.cos(a)*r);}});
  // Tresses that cross over the body, loose locks, and at the floor the ends, which spread. The way round is measured as a bearing.
  const on=(lift:number)=>(x:number,y:number,l:number,out:THREE.Vector3)=>{const a=x*4.6,q=column(a,y)+Math.max(-.004,l)+lift;out.set(Math.sin(a)*q,Math.max(.012,y),Math.cos(a)*q+ahead(y));},r=dice(41);
@@ -50,7 +50,7 @@ function hairdress(s:Sculpt){
  const ends=s.many(22);for(let i=0;i<ends;i++){const a=i*1.366/ends+.02*(r()-.5),far=mix(.062,.085,(i*.618)%1)*(1-.6*Math.max(0,-Math.cos(a*4.6))**.5),turn=mix(-.05,.05,r()),y=mix(.30,.55,r());wisp(s,[[a,y,.002],[a+turn*.2,y*.55,.006],[a+turn*.5,.075,.012+far*.12],[a+turn*.8,.018,far*.55],[a+turn,.012,far]],mix(.013,.026,r()),{at:on(0),bind:held,steps:7,seed:i*3.1,tone:.95});}
 }
 /** The top one: brow and cheek of a head that is bowed, and nobody on it. That place is still free. */
-const HALF=(b:number)=>b>-.1?mix(1,.62,smooth(.25,1,b)):mix(1,.36,smooth(-.1,-1,b)**.9);
+const HALF=(b:number)=>{if(b>-.1)return mix(1,.62,smooth(.25,1,b));const q=(-b-.1)/.9;return Math.max(.10,Math.sqrt(1-q**2.6)*(1-.20*q));};
 function onBlank(x:number,y:number,lift:number,out:THREE.Vector3){
  const b=y/10.6,a=x/(8*HALF(b)),edge=Math.min(1,Math.max(Math.abs(a),Math.abs(b))),front=(1-Math.min(1,Math.abs(a))**2.6)*(1-Math.min(1,Math.abs(b))**3.4),h=(-4.2+9.6*front+.35*mound(x,y,0,4.5,5,4)+.45*(mound(x,y,4.1,-1.2,3,3)+mound(x,y,-4.1,-1.0,3,3))+.5*mound(x,y,.1,-7.6,2.6,2.2)-.35*(mound(x,y,3.0,2.0,2.6,1.9)+mound(x,y,-3.0,2.1,2.6,1.9))+.22*(noise(x*.4+3,y*.22,9)-.5)*(1-edge)+lift)/100+.094,sin=Math.sin(BLANK.pitch),cos=Math.cos(BLANK.pitch);
  return out.set(x/100,BLANK.y+(y*cos)/100-h*sin,(y*sin)/100+h*cos+BLANK.z);
@@ -70,19 +70,20 @@ function blank(s:Sculpt){
 }
 /** Old slips hang beside new ones, but not evenly: people come to paste where others have pasted before. */
 const TINTS=['#cfc6b0','#b0a78f','#55513f'] as const,tint=(a:number,y:number,r:number)=>{const q=noise(Math.sin(a)*2.2+4,y*3.1,Math.cos(a)*2.2+7)*1.1-.05+(r-.5)*.9;return TINTS[q<.56?0:q<.87?1:2];};
-/** `m` is the moment at which a slip goes, 0…7 within its band. */
-type Slip={color:string;band:number;m:number;bind:Bind;shade:number;wide:number;long:number};
-const written=(o:Slip):Stuff=>({color:o.color,rough:.95,slip:(o.band*9+o.m)/63,mottle:.3});
+/** The share of its shedding at which a slip goes: `m` is 0…7 within its band. A share of one never comes: that name is stuck for good. */
+const goes=(band:number,m:number)=>(band*9+m)/63,STUCK=1;
+type Slip={color:string;go:number;bind:Bind;shade:number;wide:number;long:number;torn?:number};
+const written=(o:Slip):Stuff=>({color:o.color,rough:o.go<STUCK?.95:.78,slip:o.go,mottle:.3});
 /** A name on a slip, pasted by its upper edge to the hair or to another name, damp enough to hang, dry enough to stand off. */
-function hanging(s:Sculpt,at:THREE.Vector3,out:THREE.Vector3,o:Slip&{roll:number;stand:number;fold:number;twist:number;torn:number}){
+function hanging(s:Sculpt,at:THREE.Vector3,out:THREE.Vector3,o:Slip&{torn:number;roll:number;stand:number;fold:number;twist:number}){
  const down=new THREE.Vector3(0,-1,0).addScaledVector(out,out.y).normalize(),side=new THREE.Vector3().crossVectors(out,down).normalize(),c=Math.cos(o.roll),n=Math.sin(o.roll),d=down.clone().multiplyScalar(c).addScaledVector(side,n),w=side.multiplyScalar(c).addScaledVector(down,-n),nv=o.fold?2:1;
- s.net({nu:1,nv,exact:true,stuff:written(o),bind:o.bind,occlusion:.5,shade:(_p,_u,v)=>o.shade*(.84+.18*v),
+ s.net({nu:1,nv,exact:true,stuff:written(o),bind:o.bind,occlusion:.5,shade:(_p,_u,v)=>o.shade*(.64+.40*v),
   at:(u,v,p)=>{const x=u-.5,long=o.long*(1-o.torn*(x+.5)*(v===1?1:0)),k=Math.min(v,1/nv)*long,q=Math.max(0,v-1/nv)*long,a=o.stand,b=o.stand+o.fold;p.copy(at).addScaledVector(d,k*Math.cos(a)+q*Math.cos(b)).addScaledVector(out,k*Math.sin(a)+q*Math.sin(b)+x*o.twist*o.wide*v).addScaledVector(w,x*o.wide*(1-.12*Math.abs(o.twist)*v));}});
 }
 /** A name pasted flat over a face: brow, nose and chin press through it. Centimetres of that face; `on` is its softened surface. */
 function pressed(s:Sculpt,on:(x:number,y:number,lift:number,out:THREE.Vector3)=>void,x0:number,y0:number,roll:number,lift:number,o:Slip&{hold:(x:number,y:number)=>Bind;edge:(x:number,y:number)=>number}){
- const c=Math.cos(roll),n=Math.sin(roll),spot=(u:number,v:number)=>{const a=(u-.5)*o.wide*100,b=-v*o.long*100;return [x0+a*c-b*n,y0+a*n+b*c] as const;},soft=new THREE.Vector3(),sum=new THREE.Vector3();
- s.net({nu:2,nv:3,exact:true,stuff:written(o),occlusion:0,at:(u,v,out)=>{const [x,y]=spot(u,v);sum.set(0,0,0);for(const [a,b] of [[0,0],[1.1,0],[-1.1,0],[0,1.3],[0,-1.3]] as const){on(x+a,y+b,lift+.22*v,soft);sum.add(soft);}out.copy(sum).multiplyScalar(.2);},bind:(p,u,v)=>{const [x,y]=spot(u,v),b=o.hold(x,y);return typeof b==='function'?b(p,u,v):b;},shade:(_p,u,v)=>{const [x,y]=spot(u,v);return o.shade*o.edge(x,y)*(v>.9?1:v>.5?.76:.90);}});
+ const c=Math.cos(roll),n=Math.sin(roll),rag=(u:number)=>1-(o.torn??0)*noise(u*5+x0,y0*1.3),spot=(u:number,v:number)=>{const a=(u-.5)*o.wide*100,b=-v*o.long*100*rag(u);return [x0+a*c-b*n,y0+a*n+b*c] as const;},soft=new THREE.Vector3(),sum=new THREE.Vector3();
+ s.net({nu:2,nv:o.go===STUCK&&s.detail<.8?2:3,exact:true,stuff:written(o),occlusion:0,at:(u,v,out)=>{const [x,y]=spot(u,v);sum.set(0,0,0);for(const [a,b] of [[0,0],[1.1,0],[-1.1,0],[0,1.3],[0,-1.3]] as const){on(x+a,y+b,lift+.22*v,soft);sum.add(soft);}out.copy(sum).multiplyScalar(.2);},bind:(p,u,v)=>{const [x,y]=spot(u,v),b=o.hold(x,y);return typeof b==='function'?b(p,u,v):b;},shade:(_p,u,v)=>{const [x,y]=spot(u,v);return o.shade*o.edge(x,y)*(v>.9?1:v>.5?.76:.90);}});
 }
 function paper(s:Sculpt){
  const r=dice(7),at=new THREE.Vector3(),out=new THREE.Vector3(),HUNG=[262,118,108,126,130,110,50],size=()=>({wide:.055*mix(.88,1.26,r()),long:.16*(r()<.14?mix(.5,.75,r()):mix(.88,1.28,r()))});
@@ -97,27 +98,46 @@ function paper(s:Sculpt){
    at.set(Math.sin(a)*(base+layer+.004),y,Math.cos(a)*(base+layer+.004)+ahead(y));out.set(Math.sin(a),slope,Math.cos(a)).normalize();
    // None stands out beyond the outline of the whole.
    const paper=size(),room=Math.asin(clamp((between(SHELL,y-paper.long,1)+.010-base-layer)/paper.long,.05,1));
-   hanging(s,at,out,{...paper,roll:.17*(r()+r()-1)+(r()<.10?.8*(r()-.5):0),stand:Math.min(room,(stick<.14?mix(.40,.62,r()):mix(.06,.30,stick))*smooth(2.50,2.20,y)),fold:s.detail<.8||i%4?0:mix(-.55,.30,r()),twist:1.1*(r()+r()-1),torn:r()<.22?mix(.2,.55,r()):0,color:tint(a,y,r()),band,m:clamp(Math.floor(5*((y-from)/(to-from))+3.5*(1-layer/.09)*r()),0,7),bind:trunk,shade:mix(.90,1.06,r())*mix(.62,1,smooth(.05,.40,y))});}
+   const over=smooth(2.36,2.50,y);hanging(s,at,out,{...paper,long:paper.long*mix(1,.72,over),roll:.17*(r()+r()-1)+(r()<.10?.8*(r()-.5):0),stand:Math.min(room,(stick<.14?mix(.40,.62,r()):mix(.06,.30,stick))*smooth(2.50,2.20,y))-.10*over,/* On the crown they bend over the head; stiff ones made a hat of it. */fold:s.detail<.8?0:over>.1?-.75*Math.atan(slope)*over:i%4?0:mix(-.55,.30,r()),twist:1.1*(r()+r()-1),torn:r()<.22?mix(.2,.55,r()):0,color:tint(a,y,r()),go:goes(band,clamp(Math.floor(5*((y-from)/(to-from))+3.5*(1-layer/.09)*r()),0,7)),bind:trunk,shade:mix(.74,1.06,r()**.7)*mix(.86,1,layer/.07)*mix(.62,1,smooth(.05,.40,y))});}
   // Flat over the face, brow first, the last one across the chin. They lap over each other like shingles, so the face under them can be made out.
   const top=band===6,w=top?7:f.person.w,h=top?9.5:f.person.h,hollow=(a:number,b:number)=>mound(a,b,w*.40,h*.19,2.6,2.0)+mound(a,b,-w*.40,h*.19,2.6,2.0),across=s.detail<.8?2:3,rows=s.detail<.8?4:5;
   for(let row=0;row<rows;row++)for(let k=0;k<across;k++){
    const last=!row&&k===across-1,t=row/(rows-1),x=last?1.2:((k+(row%2?.72:.28))/across*2-1)*w*.92+1.2*(r()-.5),y=mix(-h*.18,h*1.10,t)+2.2*(r()-.5);
-   pressed(s,top?onBlank:f.at,x,y,last?-.55:.16*(r()+r()-1)-x*.012,1.15+.80*t+.18*r(),{wide:.055*mix(.85,1.15,r()),long:.16*mix(.85,1.15,r()),color:TINTS[r()<.85?0:1],band,m:last?7:clamp(Math.floor(5.2*(1-t)+1.8*r()),0,6),bind:'f7',hold:top?()=>'f7':(a,b)=>{const g=f.weights(a,b);return ()=>g;},shade:mix(.86,1.05,r()),edge:(a,b)=>(1-.42*smooth(.70,1.08,Math.max(Math.abs(a)/w,Math.abs(b)/h)))*(1-(top?.10:.40)*hollow(a,b))*(1-(top?0:.35)*mound(a,b,0,-h*.46,3.2,1.5))});}
+   pressed(s,top?onBlank:f.at,x,y,last?-.55:.16*(r()+r()-1)-x*.012,1.15+.80*t+.18*r(),{wide:.055*mix(.85,1.15,r()),long:.16*mix(.85,1.15,r()),color:TINTS[r()<.85?0:1],go:goes(band,last?7:clamp(Math.floor(5.2*(1-t)+1.8*r()),0,6)),bind:'f7',hold:top?()=>'f7':(a,b)=>{const g=f.weights(a,b);return ()=>g;},shade:mix(.86,1.05,r()),edge:(a,b)=>(1-.42*smooth(.70,1.08,Math.max(Math.abs(a)/w,Math.abs(b)/h)))*(1-(top?.10:.40)*hollow(a,b))*(1-(top?0:.35)*mound(a,b,0,-h*.46,3.2,1.5))});}
+ }
+}
+
+/** Names that never let go: soaked, torn across, half under the hair. They tie the faces to what they grow out of, so that nobody sees a
+ * plate on a black ground. On the head at the top there is none. x and y in shares of the face, roll, length in metres, tint, shade. */
+const KEPT:readonly (readonly (readonly [number,number,number,number,0|1|2,number])[])[]=[
+ [[-.70,1.15,-.10,.075,1,.80],[.30,-.55,.25,.100,0,.78]],
+ [[.55,1.20,.12,.080,0,.90],[-.92,.25,-.12,.100,1,.75],[.10,-.80,.10,.090,1,.85]],
+ [[-.30,1.25,-.20,.078,1,.85],[.95,.10,.10,.110,0,.68],[-.75,-.45,.30,.080,2,1]],
+ [[.02,1.28,.08,.072,0,.93],[-.95,.45,.08,.090,2,1],[.64,-.55,-.22,.110,1,.80]],
+ [[-.50,1.20,.30,.070,1,.90],[.92,-.10,-.20,.120,1,.72],[-.35,-.80,-.10,.100,0,.80]],
+ [[.35,1.22,-.15,.080,1,.80],[-.95,0,.12,.110,0,.70],[.20,-.84,.20,.120,1,.80]]];
+function stuck(s:Sculpt){
+ const r=dice(23),at=new THREE.Vector3(),out=new THREE.Vector3();
+ FACES.forEach((f,k)=>KEPT[k].forEach(([x,y,roll,long,t,shade],i)=>{const {w,h}=f.person;pressed(s,f.at,x*w,y*h,roll,.34+.06*i,{wide:mix(.046,.060,r()),long,torn:.45,color:TINTS[t],go:STUCK,bind:'f1',hold:(a,b)=>{const g=f.weights(a,b);return ()=>g;},shade,edge:(a,b)=>1-.45*smooth(.80,1.25,Math.max(Math.abs(a)/w,Math.abs(b)/h))});}));
+ for(let i=0;i<s.many(44);i++){
+  const y=mix(.24,2.30,(i*.7548777)%1);let a=wrap(TAU*(i*.5698403)+.4*r());for(const f of FACES)if(Math.abs(y-.05-f.person.y)<.17&&Math.abs(wrap(a-f.turned*2))<.62)a=f.turned*2+Math.sign(wrap(a-f.turned*2)||1)*mix(.62,.95,r());
+  const base=column(a,y)+.004,slope=(skull(a,y-.05)-skull(a,y+.05))/.1;at.set(Math.sin(a)*base,y,Math.cos(a)*base+ahead(y));out.set(Math.sin(a),slope,Math.cos(a)).normalize();
+  hanging(s,at,out,{wide:.055*mix(.7,1.1,r()),long:mix(.06,.15,r()),torn:mix(.1,.7,r()),roll:.7*(r()+r()-1),stand:mix(.03,.16,r()),fold:0,twist:.5*(r()-.5),color:TINTS[r()<.35?0:r()<.6?1:2],go:STUCK,bind:trunk,shade:mix(.55,.95,r())});
  }
 }
 
 /** What has fallen stays lost, so one body has to remember. */
-type Memory={tune:SpringTuning;shed:number;clock:number;most:number;hunted:boolean;bow:number;ripple:number;mouth:number[];turn:number[];nod:number[];back:number[]};
+type Memory={tune:SpringTuning;tail:SpringTuning;shed:number;clock:number;most:number;hunted:boolean;bow:number;ripple:number;mouth:number[];turn:number[];nod:number[];back:number[]};
 /** Loose hair streams while it hunts. When it listens, the hair goes stiff with it: nothing sways that would take the edge off the silence. */
-const LOOSE={stiff:4,keep:.94,gravity:5},HELD={stiff:45,keep:.30,gravity:45};
-const memories=new WeakMap<Rig,Memory>(),blankMemory=():Memory=>({tune:{...LOOSE,limit:.36},shed:0,clock:0,most:-1,hunted:false,bow:0,ripple:0,mouth:PEOPLE.map(()=>0),turn:[0,0,0,0,0,0,0],nod:[0,0,0,0,0,0,0],back:[0,0,0,0,0,0,0]});
+const LOOSE={stiff:4,keep:.94,gravity:5},/** The braid is as thick as a wrist and wet: it hangs, it does not fly. */BRAID={stiff:6,keep:.96,gravity:40},HELD={stiff:45,keep:.30,gravity:45},/** Struck: hair drops like a cut rope and has come to rest before the picture freezes. */CUT={stiff:3,keep:.60,gravity:220};
+const memories=new WeakMap<Rig,Memory>(),blankMemory=():Memory=>({tune:{...LOOSE,limit:.36},tail:{...BRAID,limit:.42},shed:0,clock:0,most:-1,hunted:false,bow:0,ripple:0,mouth:PEOPLE.map(()=>0),turn:[0,0,0,0,0,0,0],nod:[0,0,0,0,0,0,0],back:[0,0,0,0,0,0,0]});
 /** Seconds of its clock from one band to the next, and how long a band takes to fall. */
 const EVERY=2.6,FALL=.80;
 const DEG=Math.PI/180,CALM=[1,2,3,4,4,4],RUN=[6,10,14,18,21,24],BOW=[-2,0,2,12,40,70],HANG=[0,2,4,10,20,40],FOLD=[0,1,2,5,12,28];
 const lean=[0,0,0,0,0,0],spot=new THREE.Vector3();
 function remember(f:Frame,m:Memory){
  const dt=f.dt;
- if(f.arrive>0){Object.assign(m,blankMemory(),{tune:m.tune});return;}
+ if(f.arrive>0){Object.assign(m,blankMemory(),{tune:m.tune,tail:m.tail});return;}
  if(f.read==='stunned')return;
  if(f.beat){if(!m.hunted&&f.into>1){m.most=f.into;m.shed=Math.floor(f.into/EVERY)/7;PEOPLE.forEach((_,k)=>{m.mouth[k]=f.into>EVERY*k+FALL+.5?1:0;});m.bow=f.into/18;}m.hunted=true;m.clock=Math.min(18,f.into);m.most=Math.max(m.most,f.into);}
  if(m.hunted)m.shed=Math.min(Math.min(7,Math.floor(m.most/EVERY)+1)/7,m.shed+dt/(FALL*7));
@@ -143,19 +163,19 @@ export const hatred:Design={
   s.limb([[.014,1.972,-.195],[.012,1.944,-.196]],[.021,.019],{around:9,steps:2,stuff:{color:'#55513f',rough:.9},bind:'tail2'});
   for(let i=0;i<3;i++)s.strand([[.012+.008*(i-1),1.952,-.196],[.012+.014*(i-1),1.87,-.198+.006*i],[.02+.020*(i-1),1.77-.02*i,-.194]],.017,.002,{steps:4,stuff:{...HAIR,grain:0},bind:'tail2',occlusion:.3});
   for(const [k,d] of [['L',1],['R',-1]] as const)for(let i=0;i<3;i++){const z=-.06+.055*i;s.strand([[d*.17,2.06-.03*i,z*.7],[d*.215,1.90,z],[d*(.236+.008*i),1.62,z*.9],[d*(.232-.006*i),1.44-.06*i,z*.7+.01]],.009,.0015,{steps:7,flat:.4,stuff:{...HAIR,grain:0},occlusion:.3,bind:handOver(['c4','loose'+k,'loose'+k+'b'],[1.93,1.60],.06)});}
-  locks(s);paper(s);
+  locks(s);paper(s);stuck(s);
  },
  joints(r){
-  const m=blankMemory();memories.set(r,m);r.spring(['tail0','tail1','tail2'],[.02,1.77,-.195],m.tune);
+  const m=blankMemory();memories.set(r,m);r.spring(['tail0','tail1','tail2'],[.02,1.77,-.195],m.tail);
   for(const [k,d] of [['L',1],['R',-1]] as const)r.spring(['loose'+k,'loose'+k+'b'],[d*.235,1.28,.01],m.tune);
   for(let k=1;k<=7;k++)r.bone('f'+k).rotation.order='YXZ';
  },
  feet:[],
  beat:e=>({beat:'rush',into:e.traitTime}),
  pose(f){
-  const r=f.rig,m=memories.get(r)!;remember(f,m);const quiet=f.stun>0?0:1-f.idle;for(const k of ['stiff','keep','gravity'] as const)m.tune[k]=mix(LOOSE[k],HELD[k],quiet);
+  const r=f.rig,m=memories.get(r)!;remember(f,m);const quiet=f.stun>0?0:1-f.idle;for(const k of ['stiff','keep','gravity'] as const){m.tune[k]=mix(mix(LOOSE[k],HELD[k],quiet),CUT[k],f.stun);m.tail[k]=mix(mix(BRAID[k],HELD[k],quiet),CUT[k],f.stun);}
   // When it bends down to you the loose hair has to hang from it, not to stand out behind.
-  m.tune.limit=mix(.36,.75,f.near);m.tune.gravity+=9*f.near;
+  const free=Math.max(f.near,f.stun);m.tune.limit=mix(.36,.75,free);m.tail.limit=mix(.42,.75,free);m.tune.gravity+=9*f.near;
   const dt=f.dt,stun=f.stun,near=f.near*(1-stun),fold=Math.max(f.sleep,f.read==='giveup'?1-f.open:0)*(1-stun),ring=f.ring*(1-near)*(1-stun);
   // The column: it bows to where it goes. Angles are those of each piece against the plumb line.
   for(let i=0;i<6;i++){const hunting=mix(mix(CALM[i],RUN[i],m.bow)+1.5*ring,BOW[i],near);lean[i]=mix(mix(hunting,FOLD[i],fold),HANG[i],stun)*DEG;const b=r.bone('c'+i).rotation;b.x=lean[i]-(i?lean[i-1]:0);b.z=.013*Math.sin(f.t*.55+f.own*6-i*.8)*f.idle*(1-stun);}

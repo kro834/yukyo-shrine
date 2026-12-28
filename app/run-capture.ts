@@ -1,6 +1,8 @@
 import {captureCause,type CaptureCause} from './capture-cause.ts';
 import {isFinale} from './enemy-traits.ts';
+import {key} from './corridor-plans.ts';
 import {dropHeld,scatterDropped} from './magatama.ts';
+import {gatedCells,landingOf} from './movers.ts';
 import type {Position} from './movement.ts';
 import type {Altar} from './run-altar.ts';
 import type {Body} from './run-body.ts';
@@ -33,11 +35,13 @@ export function createCapture({camera,layout,enemies,pursuer,goal,beads,mirrors,
     for(const e of enemies.actors){const d=apart(e.position,camera.position);if(!e.dormant&&e.brain.mode==='chase'&&Math.abs(e.floor-now.elevation)<1&&d<nearest){best=e;nearest=d;}}
     return best??enemies.actors[0];
   };
-  /** Deep water, a crouching passage, the cell of a gate: nobody wakes there and nothing is left lying there. */
-  const barred=(p:Position)=>layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4));
+  /** Deep water, a crouching passage, the cell of a gate, a bridge that a bell can shut: nobody wakes there and nothing is left lying there. */
+  const gated=gatedCells(layout.movers,layout.plan),barred=(p:Position)=>layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4))||gated.has(key(Math.round(p.x/4),Math.round(p.z/4)));
   const nodeNear=(p:Position,floor:number,within=6)=>enemies.nodesNear(p,floor,within).filter(n=>floor>0||!barred(n)).sort((a,b)=>apart(a,p)-apart(b,p))[0];
   /** Held beads fall where the visitor stood, or beside the stair they stood on. Offered ones stay on the altar. */
   const drop=(at:Position,floor:number):Position=>{
+    // No gate opens to whoever wants in: from a gated bridge the bundle rolls to the landing of the nearer bank.
+    const bank=floor<1?landingOf(layout.movers,layout.plan,at.x,at.z):null;if(bank)at={x:bank[0]*4,z:bank[1]*4};
     const node=floor<1&&barred(at)?nodeNear(at,floor,40):Math.abs(now.elevation-floor)>.05?nodeNear(at,floor):undefined,point=node??at;
     report.scattered=scatterDropped(beads);report.dropped=dropHeld(beads,point,floor);finds.fell();return point;
   };

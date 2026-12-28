@@ -80,9 +80,14 @@ export class FramePipeline{
  }
  private pane(m:THREE.RawShaderMaterial,name:string,t:THREE.WebGLRenderTarget){const [w,h]=this.used.get(t)!;(m.uniforms[name].value as THREE.Vector4).set(w/t.width,h/t.height,(w-.5)/t.width,(h-.5)/t.height);}
  private draw(material:THREE.RawShaderMaterial,to:THREE.WebGLRenderTarget|null){this.quad.material=material;this.renderer.setRenderTarget(to);this.renderer.render(this.quad,this.view);}
- private clear(to:THREE.WebGLRenderTarget,alpha:number){const r=this.renderer,a=r.getClearAlpha();r.getClearColor(this.clearColor);r.setRenderTarget(to);r.setClearColor(0,alpha);r.clear();r.setClearColor(this.clearColor,a);}
- render({seconds=0,shadowsReady=false,mood=CALM,echo}:FrameView={}){
-  const {renderer,camera,plan,look}=this,autoClear=renderer.autoClear,shadows=renderer.shadowMap.autoUpdate,calls=renderer.info.autoReset;
+ private clear(to:THREE.WebGLRenderTarget,alpha:number){const r=this.renderer,a=r.getClearAlpha();r.getClearColor(this.clearColor);r.setRenderTarget(to);r.setClearColor(0,alpha);try{r.clear();}finally{r.setClearColor(this.clearColor,a);}}
+ /** One picture. A scene that cannot be drawn, whatever the reason, leaves the renderer as it was: somebody else may use it next. */
+ render(view:FrameView={}){
+  const {renderer}=this,autoClear=renderer.autoClear,shadows=renderer.shadowMap.autoUpdate,calls=renderer.info.autoReset;
+  try{this.develop(view);}finally{renderer.setRenderTarget(null);renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadows;renderer.info.autoReset=calls;}
+ }
+ private develop({seconds=0,shadowsReady=false,mood=CALM,echo}:FrameView){
+  const {renderer,camera,plan,look}=this,shadows=renderer.shadowMap.autoUpdate;
   renderer.shadowMap.autoUpdate=shadows&&!shadowsReady;renderer.autoClear=true;renderer.setRenderTarget(this.main);renderer.render(this.scene,camera);renderer.info.autoReset=false;
   if(echo){this.clear(this.echo,0);echo();}
   renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;
@@ -107,7 +112,7 @@ export class FramePipeline{
   u.bloom.value=glow?look.bloom:0;if(!mood.frozen)u.time.value=seconds%64;u.grain.value=this.film?look.grain:0;u.exposure.value=renderer.toneMappingExposure*look.exposure*mood.exposure;u.saturation.value=mood.sat;u.menu.value=mood.menu;u.ripple.value=mood.ripple;u.aspect.value=camera.aspect;u.sharpen.value=this.scale<1?.5:.15;
   set('balance',...mood.wb);set('shadowTint',...look.shadow);set('highTint',...look.high);set('tone',look.contrast,look.satLo,look.satHi,look.vignette+mood.vignette);set('edge',...mood.edge);
   (u.outline.value as THREE.Vector2).set(echo?1:0,1/this.used.get(this.echo)![1]);
-  this.draw(this.finish,null);renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadows;renderer.info.autoReset=calls;
+  this.draw(this.finish,null);
  }
  /** Builds the pipeline's own shaders. */
  warm(){for(const m of this.materials){this.quad.material=m;this.renderer.compile(this.quad,this.view);}}

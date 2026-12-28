@@ -1,10 +1,10 @@
-import {memo,useEffect,useReducer,useRef} from 'react';
+import {memo,useContext,useEffect,useReducer,useRef} from 'react';
 import type {ActionId} from './bindings.ts';
 import {GlyphMark,Relic} from './glyph.tsx';
 import {slot,type MotionFrame} from './hud-motion.ts';
-import {hudBit} from './hud-rules.ts';
+import {hudBit,sealUsed,type SealLook} from './hud-rules.ts';
 import type {HudState,SealState} from './hud-store.ts';
-import {useHud,useMotion} from './use-hud.ts';
+import {HudContext,useHud,useMotion} from './use-hud.ts';
 export type SealId=keyof HudState['seals'];
 /** A power is a character, a thing is its picture. */
 const SEALS:Readonly<Record<SealId,{action:ActionId;kanji?:string}>>={burst:{action:'burst',kanji:'閃'},stop:{action:'timeStop',kanji:'止'},item:{action:'item'},mirror:{action:'mirror'}};
@@ -19,11 +19,11 @@ const LEVELS:Readonly<Record<SealId,ReturnType<typeof fill>>>={burst:fill(f=>f.b
 /** Uses on this visit. The word above a seal stands until the hand has done it three times. */
 const used:Record<Named,number>={burst:0,stop:0,mirror:0,bell:0,ward:0},LEARNED=3;
 function useWord(name:Named,s:SealState):string|null{
- const last=useRef({name,busy:s.busy>0||s.active>0,count:s.count}),[,again]=useReducer((n:number)=>n+1,0),busy=s.busy>0||s.active>0;
+ const busy=s.busy>0||s.active>0,last=useRef<SealLook>({name,busy,count:s.count}),[,again]=useReducer((n:number)=>n+1,0),store=useContext(HudContext)?.store;
  useEffect(()=>{
-  const l=last.current;last.current={name,busy,count:s.count};
-  if(l.name===name&&(s.count===null?busy&&!l.busy:s.count<(l.count??0))&&++used[name]===LEARNED)again();
- },[name,busy,s.count]);
+  const now={name,busy,count:s.count},before=last.current;last.current=now;
+  if(sealUsed(before,now,!!store?.get().caught)&&++used[name]===LEARNED)again();
+ },[name,busy,s.count,store]);
  return used[name]<LEARNED?WORD[name]:null;
 }
 /** One token over its key. The mouse belongs to the view, so only a press that no pointer made can reach the button. */

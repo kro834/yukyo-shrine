@@ -69,13 +69,13 @@ function first(items:Obstacle[],any:boolean,best:number):number{
   }
   return best;
 }
-/** Does the ground segment a→b touch any footprint, whatever its height? */
+/** Does the ground segment a→b touch any footprint, whatever its height? A line without a proper beginning or end touches none. */
 export function segmentHits(items:Obstacle[],x1:number,z1:number,x2:number,z2:number,ignore?:Obstacle):boolean{
-  ax=x1;az=z1;dx=x2-x1;dz=z2-z1;tall=false;skip=ignore;return first(items,true,MISS)<MISS;
+  ax=x1;az=z1;dx=x2-x1;dz=z2-z1;tall=false;skip=ignore;return Number.isFinite(dx+dz)&&first(items,true,MISS)<MISS;
 }
 /** The same line with heights: something may be seen above a counter or below a lintel. */
 export function rayHits(items:Obstacle[],x1:number,y1:number,z1:number,x2:number,y2:number,z2:number,ignore?:Obstacle):boolean{
-  ax=x1;ay=y1;az=z1;dx=x2-x1;dy=y2-y1;dz=z2-z1;tall=true;skip=ignore;return first(items,true,MISS)<MISS;
+  ax=x1;ay=y1;az=z1;dx=x2-x1;dy=y2-y1;dz=z2-z1;tall=true;skip=ignore;return Number.isFinite(dx+dy+dz)&&first(items,true,MISS)<MISS;
 }
 /** Is a disc's bounding square inside any footprint? A square that only touches a box is outside. */
 export function pointHits(items:Obstacle[],x:number,z:number,margin:number):boolean{
@@ -93,5 +93,5 @@ function covers(list:readonly Obstacle[],x:number,z:number,margin:number){
 /** Metres to the first box in a direction of any length, at most `max`; 0 from inside one. */
 export function rayDistance(items:Obstacle[],x:number,y:number,z:number,rx:number,ry:number,rz:number,max:number):number{
   const length=Math.hypot(rx,ry,rz),reach=Math.min(max,SIZE*METRES*2)/length;if(!(max>0))return 0;if(!(length>0))return max;
-  ax=x;ay=y;az=z;dx=rx*reach;dy=ry*reach;dz=rz*reach;tall=true;skip=undefined;const t=first(items,false,1);return t<1?t*reach*length:max;
+  ax=x;ay=y;az=z;dx=rx*reach;dy=ry*reach;dz=rz*reach;tall=true;skip=undefined;if(!Number.isFinite(x+y+z+dx+dy+dz))return max;const t=first(items,false,1);return t<1?t*reach*length:max;
 }

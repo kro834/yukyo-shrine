@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {mix,noise,smooth,type Layer,type Sculpt,type Stuff,type Weights} from '../sculpt.ts';
+import {dice,mix,noise,smooth,type Layer,type Sculpt,type Stuff,type Weights} from '../sculpt.ts';
 import {line,mound} from '../relief.ts';
 import {HOLE} from '../palette.ts';
 
@@ -17,7 +17,7 @@ export type Person={
 };
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x;
 export const PAPER:Stuff={color:'#d2c8b4',rough:.70,grain:.3,mottle:.22};
-const STAIN:Stuff={color:'#7d705a',rough:.62,grain:.3,mottle:.3};
+const STAIN:Stuff={color:'#7d705a',rough:.62,grain:.3,mottle:.3},/** Ink of the names that were pasted above, washed down over the paper. */INK:Stuff={color:'#2a231c',rough:.55,grain:.3};
 /** How deep eyes and mouths are, and how far a face stands out of the hair. */
 const DEEP=1.6,RISE=5.2,SUNK=1.0;
 
@@ -70,7 +70,7 @@ export function place(p:Person,column:Column,bone:string,chin:string):Placed{
  };
  const weights=(x:number,y:number,below=y<lips(p,x).mid):Weights=>{const j=jaw(p,x,y,below);return [[bone,1-j],[chin,j]];};
  return {person:p,at,weights,turned,build(s){
-  const small=s.detail<.8,k=p.h/10.75,nu=small?14:p.nu??24;
+  const small=s.detail<.8,k=p.h/10.75,nu=small?14:p.nu??22;
   // The rows of the net, chin to hairline. Between two named lines lie `n` more at even distances.
   type Row={y:(x:number)=>number;dip?:(x:number)=>number;below?:boolean};const rows:Row[]=[],put=(y:Row['y'],n=0,more:Partial<Row>={})=>{const last=rows.at(-1)?.y;if(last)for(let i=1;i<=n;i++){const t=i/(n+1);rows.push({y:x=>mix(last(x),y(x),t),below:more.below});}rows.push({y,...more});},more=(n:number)=>small?Math.floor(n/2):Math.round(n*(p.dense??1)),low={below:true},nb=p.nose.base;
   put(()=>-p.h,0,low);put(()=>-p.h+2.5*k,more(2),low);put(x=>lips(p,x).low-1.35*k,more(1),low);put(x=>lips(p,x).low-.62*k,0,low);put(x=>lips(p,x).low-.09,0,low);
@@ -82,14 +82,17 @@ export function place(p:Person,column:Column,bone:string,chin:string):Placed{
    // Asked six times for every point, by its place, its bones, its shade and its three surfaces.
    spot=(u:number,v:number)=>known[Math.round(v*nv)*(nu+1)+Math.round(u*nu)]??=(()=>{const row=rows[Math.round(v*nv)],a=column(u);let y=row.y(0),x=a*width(p,y);y=row.y(x);x=a*width(p,y);return {x,y:row.y(x),row,a:Math.abs(a)};})();
   const hollow=(x:number,y:number)=>{const h=relief(p,x,y);let sum=0;for(const [a,b] of [[1.25,0],[-1.25,0],[0,1.25],[0,-1.25]] as const)sum+=relief(p,x+a,y+b);return h-sum/4;};
-  const wet:Layer=[STAIN,(_p,u,v)=>{const {x,y,a}=spot(u,v),q=noise(x*.33+p.seed,y*.20,p.seed*1.7);return .62*smooth(.62,.95,a+.22*(q-.5))+.5*smooth(.58,.78,q)*.6+.35*smooth(-5,-p.h,y);}];
+  // Where it lies on lids and lips the paper is soaked through and takes the colour of what is under it: flesh, not a white plate.
+  const wet:Layer=[STAIN,(_p,u,v)=>{const {x,y,a}=spot(u,v),q=noise(x*.33+p.seed,y*.20,p.seed*1.7),m=p.mouth;return .62*smooth(.55,.95,a+.22*(q-.5))+.36*smooth(.55,.75,q)+.35*smooth(-5,-p.h,y)+.62*mound(x,y,m.x,m.y,m.w/2+.9,m.h/2+1.5)+p.eyes.reduce((sum,e)=>sum+(e.w>1?.50*mound(x,y,e.x,e.y+.1,e.w/2+1.2,2.1):0),0);}],
+   r=dice(p.seed*17+3),runs=[...p.eyes.filter(e=>e.w>1).map(e=>({x:e.x+(r()-.5)*e.w*.7,y:e.y-e.h*.4,long:mix(2.5,7,r()),wide:mix(.45,.70,r())})),...Array.from({length:5},()=>({x:(r()*2-1)*p.w*.8,y:p.h*mix(.45,1,r()),long:mix(3,9,r()),wide:mix(.45,.85,r())}))],
+   ink:Layer=[INK,(_p,u,v)=>{const {x,y}=spot(u,v);let most=0;for(const q of runs)if(y<q.y+1&&y>q.y-q.long-1)most=Math.max(most,line(x,y,[[q.x,q.y],[q.x+.25*Math.sin(q.long*5),q.y-q.long*.5],[q.x+.1,q.y-q.long]],q.wide,true)*smooth(q.y-q.long,q.y-q.long*.3,y));return .55*most;}];
   s.net({nu,nv,exact:true,flip:true,stuff:PAPER,occlusion:0,
    at:(u,v,out)=>{const {x,y,row}=spot(u,v);at(x,y,0,out,row.dip?.(x)??0);},
    bind:(_p,u,v)=>{const {x,y,row}=spot(u,v);return weights(x,y,!!row.below);},
    // The hollows of a face hold their own shadow; it has to stay when the slips in front of them have fallen, so it is not baked.
    // Towards the hair the paper is in its shade, so that no face ends at a line.
-   shade:(_p,u,v)=>{const {x,y,row,a}=spot(u,v),c=hollow(x,y);return p.tone*(1-.34*smooth(.55,.95,Math.max(a,Math.abs(y)/p.h)))*clamp(1+(c<0?.62:.10)*c,.30,1.06)*(1-.5*(row.dip?.(x)??0));},
-   blend:[wet,[HAIR,(_p,u,v)=>{const {x,y,a}=spot(u,v),streak=noise(x*2.6+p.seed*7,y*.35,3.3),end=Math.abs(y)/p.h;const out=y>0?Math.max(a,end*.985):Math.max(a*(1-.25*smooth(-.55,-.95,y/p.h)),end*.93);
+   shade:(_p,u,v)=>{const {x,y,row,a}=spot(u,v),c=hollow(x,y);return p.tone*(1-.34*smooth(.55,.95,Math.max(a,Math.abs(y)/p.h)))*clamp(1+(c<0?.85:.10)*c,.24,1.06)*(1-.5*(row.dip?.(x)??0));},
+   blend:[wet,ink,[HAIR,(_p,u,v)=>{const {x,y,a}=spot(u,v),streak=noise(x*2.6+p.seed*7,y*.35,3.3),end=Math.abs(y)/p.h;const out=y>0?Math.max(a,end*.985):Math.max(a*(1-.25*smooth(-.55,-.95,y/p.h)),end*.93);
     // Strands reach in by different lengths, but the last of the paper is always under them.
     return Math.max(p.gone?.(x,y)??0,smooth(.80,.97,out+(y>-p.h*.6?mix(.26,.66,smooth(.5,.85,y/p.h)):.04)*(streak-.5)*(1-smooth(.90,.98,out))));}],[HOLE,(_p,u,v)=>{const {x,row}=spot(u,v);return row.dip?.(x)??0;}]]});
  }};
@@ -105,7 +108,7 @@ export function tear(s:Sculpt,f:Placed,points:readonly (readonly [number,number]
 export function wisp(s:Sculpt,points:readonly (readonly [number,number,number])[],wide:number,o:{at:(x:number,y:number,lift:number,out:THREE.Vector3)=>void;bind:(x:number,y:number,p:THREE.Vector3)=>Weights;steps?:number;tone?:number;thick?:number;seed?:number;stuff?:Stuff}){
  const path=new THREE.CatmullRomCurve3(points.map(q=>new THREE.Vector3(...q)),false,'centripetal'),q=new THREE.Vector3(),t=new THREE.Vector3(),seed=o.seed??0;
  const spot=(u:number,v:number)=>{path.getPoint(v,q);path.getTangent(v,t);const n=1/Math.max(1e-6,Math.hypot(t.x,t.y)),k=u*2-1,w=wide*Math.min(1,.22+v*4.2)*(1-v)**.55*(.75+.5*noise(v*5,seed,1.7));return {x:q.x-t.y*n*k*w,y:q.y+t.x*n*k*w,l:q.z-(o.thick??.35)*wide*k*k};};
- s.net({nu:2,nv:o.steps??5,flip:true,stuff:o.stuff??HAIR,occlusion:0,at:(u,v,out)=>{const c=spot(u,v);o.at(c.x,c.y,c.l,out);},bind:(p,u,v)=>{const c=spot(u,v);return o.bind(c.x,c.y,p);},shade:(_p,u,v)=>(o.tone??1)*(u===.5?1.25:.55)*(.65+.6*noise(v*6+seed,seed*3.1))*smooth(-.15,.25,v)});
+ s.net({nu:2,nv:Math.max(3,Math.round((o.steps??5)*(s.detail<.8?.7:1))),exact:true,stuff:o.stuff??HAIR,occlusion:0,at:(u,v,out)=>{const c=spot(u,v);o.at(c.x,c.y,c.l,out);},bind:(p,u,v)=>{const c=spot(u,v);return o.bind(c.x,c.y,p);},shade:(_p,u,v)=>(o.tone??1)*(u===.5?1.25:.55)*(.65+.6*noise(v*6+seed,seed*3.1))*smooth(-.15,.25,v)});
 }
 /** A lock laid over a face, x, y and lift in centimetres. It moves with that face, and gives a little where the chin drops. */
 export const lock=(s:Sculpt,f:Placed,points:readonly (readonly [number,number,number])[],wide:number,steps=8)=>wisp(s,points.map(([x,y,l])=>[x,y,l+.22] as const),wide,{at:(x,y,l,out)=>{f.at(x,y,l,out);},bind:(x,y)=>f.weights(x,y),steps,stuff:SLICK,seed:points[0][0]*3.3+points[1][0]+f.person.seed});

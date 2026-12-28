@@ -21,15 +21,15 @@ const STAND={
  leaf:135,gape:0,
  // Long arm: fingers, palm; `steady` takes it off the shoulder's rise and fall.
  ...folded([.10,-1,-.07],[.0,-1,.10]),hx:-.03,hy:-1,hz:.06,px:-1,py:0,pz:.15,steady:0,sy:0,sz:0,fist:.14,hook:.30,thumb:.05,point:.08,
- // Wrist of the short arm, on the cloth of the belly.
- bx:-.095,by:1.205,bz:.160};
+ // Wrist of the short arm: the hand lies on the breast and holds the robe shut.
+ bx:-.028,by:1.605,bz:.134};
 type Stance=typeof STAND;type Key='asleep'|'walk'|'sweep'|'suspect'|'felt'|'up'|'point'|'trace'|'look'|'giveup'|'stunned';
 const SLEEP:Stance={...STAND,low:.98,back:-.10,lean:-.30,bend:1.18,curl:.12,level:0,nx:.012,ny:-.045,nz:-.015,leaf:0,...folded([.27,-.94,.10],[-.74,-.43,.30]),hx:-.85,hy:-.10,hz:.10,px:0,py:-1,pz:.12,fist:-.12,hook:.25,bx:-.10,by:1.64,bz:.44};
 const STANCES:Record<Key,Stance>={
  asleep:SLEEP,walk:STAND,sweep:{...STAND,leaf:90},suspect:{...STAND,leaf:90,gape:45,aim:1},
  felt:{...STAND,leaf:90,gape:0,hx:.5,hy:-.35,hz:.8,px:-.2,py:-1,pz:-.3,fist:-.05,hook:.05,thumb:-.3,point:-.05},
- up:{...STAND,back:-.055,lean:-.02,aim:1,...folded([.33,.07,.94],[-.03,1,-.01]),hx:.02,hy:1,hz:.0,px:-.12,py:0,pz:1,steady:1,sz:-.060,fist:.02,hook:.06,thumb:-.25,point:-.02},
- point:{...STAND,low:.11,lean:.20,bend:.06,curl:.04,cy:2.105,cz:.155,aim:1,bx:-.075,by:1.36,bz:.172,...folded([.15,-.72,-.66],[-.09,.20,.97]),hx:-.06,hy:.16,hz:.98,px:-.35,py:-1,pz:.1,steady:1,sy:-.13,sz:.13,fist:.62,hook:.85,thumb:.25,point:-.03},
+ up:{...STAND,back:-.055,lean:-.02,aim:1,...folded([.33,.07,.94],[-.03,1,-.01]),hx:.02,hy:1,hz:.0,px:-1,py:0,pz:.10,steady:1,sz:-.060,fist:-.06,hook:-.16,thumb:.10,point:-.06},
+ point:{...STAND,low:.11,lean:.20,bend:.06,curl:.04,cy:2.105,cz:.155,aim:1,...folded([.15,-.72,-.66],[-.09,.20,.97]),hx:-.06,hy:.16,hz:.98,px:-.35,py:-1,pz:.1,steady:1,sy:-.13,sz:.13,fist:.62,hook:.85,thumb:.25,point:-.03},
  trace:{...STAND,low:.10,lean:.17,bend:.05,cy:2.125,cz:.13,leaf:90,...folded([.10,-.95,-.24],[-.02,-.98,.10])},
  look:{...STAND,leaf:90},
  giveup:{...STAND,low:.05,bend:.08,curl:.10,level:0,ny:.175,nz:.075,nod:.62,leaf:0},
@@ -163,12 +163,13 @@ export const watcher:Design={
   const drop=q?clamp(Math.atan2(spot.y+EYE-NECK_TOP-q.y,Math.max(.4,Math.hypot(q.x,q.z)-spot.z)),0,.35):0;
   own.setFromEuler(euler.set(pose.nod+drop*pose.aim+.26*nod*searching,f.lead*pose.level*(1-near*.5),pose.tip*d,'YXZ'));
   const chest=turn.setFromRotationMatrix(frame(r,'chest')).invert();a3.copy(spot).sub(base);const long=a3.length();
-  const neck=hold.setFromUnitVectors(UP,a3.normalize()).multiply(own.clone().slerp(new THREE.Quaternion(),.55));b('neck').quaternion.copy(chest).multiply(neck);
-  neck.invert();b('cabinet').position.copy(a3).multiplyScalar(long).applyQuaternion(neck);b('cabinet').quaternion.copy(neck).multiply(own);
+  // Set down on the shoulders the box swallows the neck, which then stands upright inside it instead of being turned out through the collar.
+  const neck=hold.setFromUnitVectors(UP,a3.normalize().lerp(UP,1-smooth(.05,.16,a3.y*long)).normalize()).multiply(own.clone().slerp(new THREE.Quaternion(),.55));b('neck').quaternion.copy(chest).multiply(neck);
+  neck.invert();b('cabinet').position.copy(spot).sub(base).applyQuaternion(neck);b('cabinet').quaternion.copy(neck).multiply(own);
   const gape=mix(pose.leaf+pose.gape*f.open,20,near)*RAD;for(const [name,k] of [['leafOver',d],['leafUnder',-d]] as const)b(name).rotation.y=k*(gape-Math.PI/2);
 
   // ---- Fingers, limbs.
-  for(const [n,k] of [['handLong',d],['handShort',-d]] as const){const wide=n==='handLong';b(n+'-fingers').rotation.z=-k*(wide?pose.fist:.03);b(n+'-tips').rotation.z=-k*(wide?pose.hook:.06);b(n+'-thumb').rotation.z=-k*(wide?pose.thumb:-.1);if(wide)b(n+'-point').rotation.z=-k*pose.point;}
+  for(const [n,k] of [['handLong',d],['handShort',-d]] as const){const wide=n==='handLong';b(n+'-fingers').rotation.z=-k*(wide?pose.fist:.10);b(n+'-tips').rotation.z=-k*(wide?pose.hook:.16);b(n+'-thumb').rotation.z=-k*(wide?pose.thumb:-.1);if(wide)b(n+'-point').rotation.z=-k*pose.point;}
   r.solve();
   m.feet.forEach((p,i)=>{const side=i?1:-1;r.reach('leg'+(i?'L':'R'),a1.set(p.x,p.y+TIP,p.z),a2.set(side*mix(.10,.45,lying),0,1));});SKIRT.drape(r);
   const swing=.10*w.wave(1,.30)*still*(1-pose.steady),shoulder=r.at('armLong',a1);if(pose.steady)shoulder.lerp(a2.set(d*.150,SHOULDER+pose.sy,pose.sz),pose.steady);
@@ -185,9 +186,8 @@ export const watcher:Design={
   const palm=new THREE.Vector3(pose.px*d,pose.py,pose.pz);palm.addScaledVector(fingers,-palm.dot(fingers)).normalize();
   const grip=(F:THREE.Vector3,N:THREE.Vector3,k:number)=>hold.setFromRotationMatrix(basis.makeBasis(N.clone().multiplyScalar(-k),F.clone().negate(),new THREE.Vector3().crossVectors(N,F).multiplyScalar(k)));
   r.reach('armLong',wrist,bent,grip(fingers,palm,d));
-  // The other hand lies on the cloth, and the cloth goes where the thigh under it goes, once the body stands.
-  const limp=smooth(-.12,-.165,pose.bx),under=d>0?'R':'L',up=r.at('shin'+under,a5).sub(r.at('thigh'+under,a1)).applyQuaternion(turn.setFromRotationMatrix(frame(r,'spine')).invert()),ride=clamp(Math.atan2(up.z,-up.y),0,1.3)*(1-limp)*(1-smooth(0,.12,down)),c=Math.cos(ride),n=Math.sin(ride),low=pose.by-1.41,out=(pose.bz-.03)*(1-.32*n);
-  const onBelly=r.at('spine',new THREE.Vector3(),[pose.bx*d,1.41+low*c+out*n,.03-low*n+out*c]),lifted=(x:number,y:number,z:number)=>new THREE.Vector3(x,y*c+z*n,z*c-y*n).normalize();
-  r.reach('armShort',onBelly,a1.set(-d*.55,-.1,-1),grip(lifted(mix(.86,.05,limp)*d,mix(-.50,-1,limp),mix(.06,.1,limp)),lifted(mix(.05,1,limp)*d,0,mix(-1,.0,limp)),-d));
+  // The other hand stays on the breast whatever the legs do. Asleep it lies in the lap, struck it hangs.
+  const limp=smooth(-.12,-.165,pose.bx),trunkTurn=turn.setFromRotationMatrix(frame(r,'spine')),laid=(chest:Vec,lap:Vec,loose:Vec)=>new THREE.Vector3(chest[0]*d,chest[1],chest[2]).applyQuaternion(trunkTurn).lerp(a5.set(lap[0]*d,lap[1],lap[2]),down).lerp(a5.set(loose[0]*d,loose[1],loose[2]),limp).normalize();
+  r.reach('armShort',r.at('spine',new THREE.Vector3(),[pose.bx*d,pose.by,pose.bz]),a1.set(-d*.65,mix(-.50,-.1,down),mix(-.56,-1,down)),grip(laid([.80,.58,-.10],[.86,-.50,.06],[.05,-1,.1]),laid([-.10,.06,-1],[.05,0,-1],[1,0,0]),-d));
  },
 };

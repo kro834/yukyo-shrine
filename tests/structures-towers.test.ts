@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import {createBuildKit} from '../app/build-kit.ts';
 import {movePlayer,type Obstacle,type Position} from '../app/movement.ts';
 import {NightClock,nightConfig,type NightEvent} from '../app/night-clock.ts';
+import {floorBand} from '../app/vertical-layout.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {pointHits} from '../app/spatial.ts';
 import {STAGE_ORDER,type StageId} from '../app/stage-profile.ts';
@@ -26,8 +28,8 @@ type Struck=NightClock&{strike(origin:Position,floor:number):boolean};
 /** The method as handed over for night-clock.ts. Once the clock has its own, that one is tested and this one can go. */
 (NightClock.prototype as Partial<Struck>).strike??=function(this:NightClock,origin:Position,floor:number){
   const c=this.config;if(this.stopped||this.state==='hunt'||!Number.isFinite(c.tollSeconds))return false;
-  if(this.state!=='warning'){this.state='warning';this.left=c.warnSeconds;this.deferred=0;this.fraction=Math.max(this.fraction,1-c.warnSeconds/c.tollSeconds);}
-  this.origin={x:origin.x,z:origin.z};this.originFloor=floor;this.revision++;return true;
+  if(this.state!=='warning'){this.state='warning';this.left=c.warnSeconds;this.deferred=0;this.fraction=Math.max(this.fraction,1-c.warnSeconds/c.tollSeconds);(this as unknown as {warnings:number}).warnings++;}
+  this.origin={x:origin.x,z:origin.z};this.originFloor=floorBand(floor);this.revision++;return true;
 };
 const FOOT={x:40,z:-76},clockOf=(mode:'normal'|'gallery'='normal')=>new NightClock(nightConfig(mode)) as Struck;
 const run=(clock:NightClock,seconds:number,chasing=false)=>{const out:NightEvent[]=[];for(let t=0;t<seconds-1e-9;t+=.1)out.push(...clock.step({liveDt:.1,elapsed:60,chasing,riding:false,player:{x:0,z:0},floor:0}));return out;};
@@ -52,6 +54,11 @@ test('calm granted after a capture still holds the toll back, for as long as it 
   const clock=clockOf();clock.rest(20);assert.equal(clock.strike(FOOT,0),true);assert.equal(clock.calmHold,20);
   assert.deepEqual(run(clock,19.5),[]);assert.equal(clock.state,'warning');assert.ok(run(clock,1).some(e=>e.kind==='toll'));
   const long=clockOf();long.rest(300);long.strike(FOOT,0);assert.deepEqual(run(long,41.5),[]);assert.ok(run(long,1).some(e=>e.kind==='toll'));
+});
+
+test('an offering still silences a struck bell, and the next warning is no longer the first',()=>{
+  const clock=clockOf();clock.strike(FOOT,0);assert.ok(clock.fraction>=1-clock.config.warnSeconds/clock.config.tollSeconds-1e-9,'the bar tells the truth');
+  clock.purify({blue:1,red:0});assert.equal(clock.state,'calm');const [warning]=run(clock,60);assert.ok(warning.kind==='warning'&&!warning.first);
 });
 
 // ---- the rule of the bell
@@ -90,6 +97,18 @@ test('the log swings, meets the bronze once and never passes through it; the lam
   // Each later bell of the night moves the same log.
   for(let t=0;t<12;t+=.05)houses.step(.05,at,0);near(pose(houses,'log')[12],0);log.phase=1;houses.step(.02,at,0);assert.ok(Math.abs(pose(houses,'log')[12])<.06,'without a jump');for(let t=0;t<HIT/3;t+=.02)houses.step(.02,at,0);near(pose(houses,'log')[12],-GAP,.02);
 });
+test('a bell that calls while the log still swings takes it along without a jump, at every picture rate',()=>{
+  for(const fps of [20,60,144])for(let at=.1;at<9.5;at+=.37){
+    const {p,log,houses}=night(),spot=p.point(STRIKER.x,STRIKER.z),dt=1/fps;houses.interact(spot,0);let last=0,least=0,rang=0;
+    for(let t=0;t<14;t+=dt){if(t>=at)log.phase=1;houses.step(dt,spot,0);const x=pose(houses,'log')[12];assert.ok(Math.abs(x-last)<6*dt,`${fps} fps, bell after ${at.toFixed(2)} s: ${last} to ${x}`);assert.ok(x>=-GAP-1e-6);last=x;if(t>at&&t<at+HIT+dt)least=Math.min(least,x);}
+    rang=log.cue.filter(c=>c==='log').length;assert.equal(rang,at<HIT?1:2);assert.ok(least<-GAP*.8,'it meets the bronze');
+  }
+});
+test('a broken clock tick does not stop the log for the rest of the night',()=>{
+  const {p,log,houses}=night(),at=p.point(STRIKER.x,STRIKER.z);houses.interact(at,0);houses.step(NaN,at,0);houses.step(-1,at,0);houses.step(0,at,0);for(let t=0;t<2;t+=.05)houses.step(.05,at,0);
+  assert.equal(log.cue.filter(c=>c==='log').length,1);const swung=pose(houses,'log');assert.ok(swung.every(Number.isFinite)&&swung[12]!==0);
+  const huge=night();huge.houses.interact(huge.p.point(STRIKER.x,STRIKER.z),0);huge.houses.step(1e6,at,0);near(pose(huge.houses,'log')[12],0);near(pose(huge.houses,'shutter3')[13],0);
+});
 test('after the second bell nothing hangs in the loft, once nobody has looked',()=>{
   for(const stage of STAGE_ORDER){
     const {p,houses}=night(0,stage),bell=bellOf(p,stage),away={x:p.centre.x+FAR+40,z:p.centre.z},settle=(seen:boolean)=>{for(let t=0;t<UNSEEN+.5;t+=.1)houses.settle(()=>seen,away,.1);};
@@ -123,6 +142,28 @@ test('both towers are climbed and left by a real body in every turn and mirror i
     for(const path of [way,[...way].reverse()]){let at=p.point((path[0][0]-1)*4,(path[0][1]-1)*4);
       for(const [i,j] of path){const to=p.point((i-1)*4,(j-1)*4);let n=0;for(;n<200&&Math.hypot(at.x-to.x,at.z-to.z)>.3;n++){const l=Math.hypot(to.x-at.x,to.z-at.z);at=movePlayer(at,(to.x-at.x)/l,(to.z-at.z)/l,0,true,.03,walls);}assert.ok(n<200,`${k.id} turn ${turn}: held before ${i},${j}`);}}
   }
+});
+/** Triangles between the soles and the eyes of whoever walks from one free place to the next. */
+function inTheWay(k:Kind,stage:StageId,mobile:boolean,turn:number){
+  const p=lay(k,turn,stage),kit=kitFor(stage,mobile),walls=assemble([p],{stage,seed:1}).boxes as Obstacle[],lift=planLift(p.plan),cells=new Map<string,number[][][]>(),met=new Set<string>();
+  for(const _ of k.build(kit,p,{stage,fine:!mobile,random:seededRandom(5)}));
+  for(const m of kit.batch.build()){const P=m.geometry.getAttribute('position'),I=m.geometry.index!;for(let i=0;i<I.count;i+=3){
+    const v=[0,1,2].map(j=>[P.getX(I.getX(i+j)),P.getY(I.getX(i+j)),P.getZ(I.getX(i+j))]),x=v.map(q=>q[0]),z=v.map(q=>q[2]);if(Math.min(...v.map(q=>q[1]))>6)continue;
+    for(let a=Math.floor(Math.min(...x));a<=Math.max(...x);a++)for(let b=Math.floor(Math.min(...z));b<=Math.max(...z);b++){const key=a+','+b;if(!cells.has(key))cells.set(key,[]);cells.get(key)!.push(v);}}}
+  const ray=new THREE.Ray(),hit=new THREE.Vector3(),[A,B,C]=[0,1,2].map(()=>new THREE.Vector3()),to=new THREE.Vector3(),free=(q:Position)=>!pointHits(walls,q.x,q.z,.42);
+  for(let u=-5.9;u<5.7;u+=.2)for(let v=-5.9;v<5.7;v+=.2){const h=lift(u,v),q=p.point(u,v);if(h===null||!free(q))continue;
+    for(const [du,dv] of [[.2,0],[0,.2]]){const g=lift(u+du,v+dv),r=p.point(u+du,v+dv);if(g===null||!free(r))continue;
+      for(const e of [.35,1,1.68]){ray.origin.set(q.x,h+e,q.z);to.set(r.x,g+e,r.z);const l=to.distanceTo(ray.origin);ray.direction.copy(to).sub(ray.origin).divideScalar(l);
+        for(const key of new Set([Math.floor(q.x)+','+Math.floor(q.z),Math.floor(r.x)+','+Math.floor(r.z)]))for(const t of cells.get(key)??[])if(ray.intersectTriangle(A.fromArray(t[0]),B.fromArray(t[1]),C.fromArray(t[2]),false,hit)&&hit.distanceTo(ray.origin)<=l)met.add(`${u.toFixed(1)},${v.toFixed(1)} at ${e}`);}}}
+  return [...met];
+}
+test('nobody walks through a post, a rail or a beam: what is drawn leaves the free ground free',()=>{
+  for(const k of TOWERS)for(const [stage,mobile,turn] of [['shrine',false,0],['circus',true,5]] as const)assert.deepEqual(inTheWay(k,stage,mobile,turn).slice(0,6),[],`${k.id} ${stage}`);
+});
+test('the boards of the double stair creak under a walker, once a stride, and nothing else happens',()=>{
+  const p=lay(sazae),{log,ctx}=context(),houses=new StructureRuntime(assemble([p],{stage:'shrine',seed:3}),ctx,TOWERS);let at=p.point(-4,1.5);const to=p.point(-4,-1.5),n=60;
+  for(let i=0;i<=n;i++){const q={x:at.x+(to.x-at.x)*i/n,z:at.z+(to.z-at.z)*i/n};houses.step(1/60,q,0);assert.equal(houses.prompt(q,0),'');}
+  assert.equal(log.cue.length,2);assert.ok(log.cue.every(c=>c==='creak'));for(let i=0;i<60;i++)houses.step(1/60,to,0);assert.equal(log.cue.length,2,'silent while he stands');assert.equal(houses.state(0),0);
 });
 test('the two stairs are one turned by half a circle, level at the doors and highest in the middle',()=>{
   const lift=planLift(sazae.plans[0]);for(let u=-5.9;u<6;u+=.37)for(let v=-5.9;v<6;v+=.41){const a=lift(u,v),b=lift(-u,-v);if(a===null)assert.equal(b,null);else near(a,b!,1e-9);}
@@ -163,8 +204,12 @@ const volume=(turn:number,build:(b:ReturnType<typeof bench>)=>void)=>{
 test('the bench lays the same solid down in all eight turns, never inside out',()=>{
   const solids:((b:ReturnType<typeof bench>)=>void)[]=[
     b=>{b.beam([-2,1,-1],[1.5,2.4,2],.2,.3,'wood');b.done();},b=>{b.box(1,1,2,.5,2,.9,'red');b.done();},b=>{const q:P3[]=[[1,0,1],[2,0,1],[2,0,0],[1,0,0]],o:P3=[1.5,1,.5];b.quad('dark',q[3],q[2],q[1],q[0]);for(let i=0;i<4;i++)b.quad('dark',q[i],q[(i+1)%4],o,o);b.done();},
-    b=>{b.lathe([[0,0],[.5,.2],[.3,1],[0,1.4]],1,'gold',9,2,-1);b.done();}];
+    b=>{b.lathe([[0,0],[.5,.2],[.3,1],[0,1.4]],1,'gold',9,2,-1);b.done();},
+    // A shape without an index, as polyhedra come: mirrored all the same.
+    b=>{b.geometry(new THREE.IcosahedronGeometry(.6).translate(1,2,-1),'gold');b.done();}];
   for(const build of solids){const first=volume(0,build);assert.ok(first.v>.01);for(const turn of TURNS){const t=volume(turn,build);near(t.v,first.v,1e-4);assert.equal(t.wrong,0,`turn ${turn}`);}}
+  // The ceiling under a narrow hat: the walls are nearer to the middle than the ceiling is wide.
+  for(const turn of [0,5])assert.equal(volume(turn,b=>{b.roof({e:1.75,ye:3,i:0,yi:4.4,wall:.6,lift:.16,sag:.12,courses:3,across:4,pitch:9,skin:'roofMetal',timber:'dark',edge:'dark',laps:false,under:3.1});b.done();}).wrong,0);
   // Nothing but the place differs between the turns of a whole tower.
   const plain=measure(shoro,'shrine',false,0);for(const turn of [1,6]){const c=measure(shoro,'shrine',false,turn);assert.equal(c.total,plain.total);near(c.top,plain.top,1e-4);}
 });

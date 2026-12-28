@@ -289,11 +289,11 @@ function nestRule(ctx:RuleContext):Rule{
     }};
 }
 function hutRule(p:Placed,ctx:RuleContext):Rule{
-  let bells=0;const row=hutsOf(p.plan.rows[0].length),last=row.length-1,warm=row[Math.min(1,last)].x+BUNK.u;
+  let bells=0;const reach=p.plan.rows[0].length*2+2,row=hutsOf(p.plan.rows[0].length),last=row.length-1,warm=row[Math.min(1,last)].x+BUNK.u;
   const glow=(seconds:number)=>ctx.power('narabi-'+(last+1),bells>2?1.6:5,seconds);
   return {state:()=>bells,toll(n){bells=n;if(n>2)glow(1);},reset(){bells=0;glow(0);},
     step(_dt,q,floor){
-      if(floor>.5)return null;const l=p.local(q.x,q.z);
+      if(floor>.5||Math.hypot(q.x-p.centre.x,q.z-p.centre.z)>reach)return null;const l=p.local(q.x,q.z);
       for(let k=0;k<row.length;k++)if(Math.abs(l.x-row[k].x-SHELF.u)<.7&&l.z>.05&&l.z<1.36){ctx.say(bells>1?LATER:BOOK,true);break;}
       return null;
     },

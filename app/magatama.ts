@@ -80,9 +80,9 @@ export function collectMagatama(beads:Bead[],player:Position,floor:number,walls:
 export function beadWithin(beads:readonly Bead[],color:Bead['color'],player:Position,yaw:number,floor:number,walls:Obstacle[],reach:number):Bead|null{
   let best:Bead|null=null,nearest=reach;
   for(const b of beads){
-    if(b.collected||b.color!==color||Math.abs(b.floor-floor)>=.5)continue;
+    if(b.collected||b.color!==color||!(Math.abs(b.floor-floor)<.5))continue;
     const dx=b.position.x-player.x,dz=b.position.z-player.z,d=Math.hypot(dx,dz);
-    if(!(d<=nearest)||best&&d===nearest||d>=.6&&(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d<.3||segmentHits(walls,player.x,player.z,b.position.x,b.position.z))continue;
+    if(!(d<=nearest)||best&&d===nearest||d>=.6&&!((-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d>=.3)||segmentHits(walls,player.x,player.z,b.position.x,b.position.z))continue;
     best=b;nearest=d;
   }
   return best;

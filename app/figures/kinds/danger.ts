@@ -19,7 +19,7 @@ function stance(joints:readonly [y:number,x?:number,z?:number,nod?:number,tip?:n
 }
 const WALKING=stance([[.45],[1.05],[1.70],[2.02],[FOOT]],[[.76,0,0,0,0,1],[1.375,0,0,0,0,1],[1.87,0,0,0,0,1]]),
  /** Body .12 and neck .14 higher; the hem stays on the floor. */
- RAISED=stance([[.45],[1.10],[1.82],[2.285],[FOOT+.26]],[[.78,0,0,0,0,1],[1.455,0,0,0,0,1],[2.03,0,0,0,0,.95]]),
+ RAISED=stance([[.45],[1.10],[1.82],[2.285],[FOOT+.26]],[[.78,0,0,0,0,1],[1.455,0,0,0,0,1],[2.03,0,0,0,0,.88]]),
  /** It bows: the neck that carried the stand looks at you with its hole while the empty tray is held out. */
  OFFERING=stance([[.45,0,-.03],[1.01,0,-.07,.10],[1.57,0,-.06,.30],[1.89,0,.055,1.02],[1.06,0,.355]],[null,null,[1.755,0,-.02,.62,0,1]]),
  LOW=stance([[.44,0,-.05],[.84,0,-.10,.25],[1.18,0,-.03,.55],[1.42,0,.12,1.15],[.72,0,.355]]),
@@ -85,27 +85,28 @@ export const danger:Design={
   COLUMN.forEach(([name,parent],i)=>{const [y,x,z,nod,tip,wide]=now[i];put(r,name,parent,x,y,z,E.set(nod,0,tip,'XYZ')).scale.set(wide,i===1?mix(1,.5,clamp((wide-1)/.62)):1,wide);});
   // The stand answers to nobody but the level of the world.
   const [y,x,z,nod,tip]=now[7];put(r,'stand','chest',x,y,z,E.set(nod,h.turn*(1-struck),tip,'XZY'));
-  const thin=1-.20*rise*(1-struck);r.bone('neck').scale.set(thin,1,thin);
+  // Under the lifted stand the cloth draws together like a throat, and the hands find room.
+  const thin=1-.40*rise*(1-struck)*(1-near);r.bone('neck').scale.set(thin,1,thin);
   // The papers are the last to come up and the first to go; lying down they show the soot of their backs. In the walk they
   // lean into the dark of the box and are no brighter than its wood; when it knows, they stand up.
   const gone=Math.max(smooth(.05,.30,f.sleep),struck,smooth(.02,.3,f.stun),h.down),forward=smooth(0,.4,f.open);
   for(const [name,yaw] of PAPERS){
-   const b=r.bone(name),out=(yaw?-.043:.07)*forward*(1-gone)+.010*(1-forward)*(1-gone)-PAPER_BACK*.4*gone,bow=mix(1.12*(1-forward),Math.PI/2,gone);
+   const b=r.bone(name),out=(yaw?-.043:.07)*forward*(1-gone)+(yaw?.002:.010)*(1-forward)*(1-gone)-PAPER_BACK*.4*gone,bow=mix(1.12*(1-forward),Math.PI/2,gone);
    // Leaning, the two at the sides hang lower than the one in front, so that no paper cuts through another or hides it.
    b.position.x+=Math.sin(yaw)*out;b.position.z+=Math.cos(yaw)*out;b.position.y-=mix((yaw?.038:-.018)*(1-forward),.112,gone);b.rotation.set(yaw?0:bow,0,-Math.sign(yaw)*bow);
   }
-  skirts(f,h,Math.max(asleep(.5,1.4),struck),1-struck);arms(f,rise,near,struck,asleep(.3,1.3),h);
+  skirts(f,h,Math.max(asleep(.5,1.4),struck),1-struck);arms(f,rise,near,struck,h);
  },
 };
 /** How far each side of the skirt has slid outwards when it lies on the floor. */
-const HEAPED=[.34,.66,.44,.24,.58,.30] as const;
+const HEAPED=[.34,.60,.44,.24,.54,.30] as const;
 /** The hem: it trails, every hidden footfall sends one low swell up it, and when the hips come down it lies out on the floor. */
 function skirts(f:Frame,h:Habit,spread:number,alive:number){
  const {rig:r,stride:w}=f,pace=w.walk.cadence(w.speed),swells=.021*f.idle*w.moving*(1-.5*w.run)*alive,flutter=.10*f.idle*smooth(.3,1,w.run)*alive,x=h.x*alive,z=h.z*alive;
  HEMS.forEach((a,i)=>{
   const sin=Math.sin(a),cos=Math.cos(a),root=r.bone('hem'+i),knee=r.bone('hem'+i+'b'),
    swell=(late:number)=>{let sum=0;for(const home of w.homes){const since=((w.phase+home.phase)%1)/pace-late;if(since>0&&since<.30)sum+=(.65+.35*Math.sign(home.x)*sin)*Math.sin(Math.PI*since/.30)**2;}return sum*swells;},
-   above=swell(.13),below=swell(0)-above,wave=flutter*Math.sin((w.phase*2-.16*Math.abs(Math.sin(a/2))+i*.37)*Math.PI*2),lie=spread*HEAPED[i],flat=spread*(1.17+.09*Math.sin(i*1.7))-lie;
+   above=swell(.13),below=swell(0)-above,wave=flutter*Math.sin((w.phase*2-.16*Math.abs(Math.sin(a/2))+i*.37)*Math.PI*2),lie=spread*HEAPED[i],flat=spread*(1.14+.09*Math.sin(i*1.7))-lie;
   root.position.x+=sin*above;root.position.z+=cos*above;knee.position.x+=sin*below;knee.position.z+=cos*below;
   // Cloth that is pressed against what walks inside gives way less than cloth that blows free.
   const free=.62+.38*Math.max(0,sin*Math.sign(x||1)*Math.min(1,Math.abs(x)*9)+cos*Math.sign(z||1)*Math.min(1,Math.abs(z)*9));
@@ -117,26 +118,30 @@ function skirts(f:Frame,h:Habit,spread:number,alive:number){
 function tilt(b:THREE.Bone,x:number,z:number){const by=Math.hypot(x,z);if(by>1e-6)b.quaternion.setFromAxisAngle(V.set(-z/by,0,x/by),by);}
 /** Where the two wrists are wanted, and how the hands are held there. */
 const WANTED:Record<'L'|'R',Place>={L:{at:new THREE.Vector3(),turn:new THREE.Quaternion()},R:{at:new THREE.Vector3(),turn:new THREE.Quaternion()}};
-function arms(f:Frame,rise:number,near:number,struck:number,sleep:number,h:Habit){
- const r=f.rig,held=PLACES.get('stand')!,chest=PLACES.get('chest')!,q=rise,groping=(d:number)=>h.side===d?smooth(0,1,h.felt):0;H2.copy(chest.turn).invert();
+function arms(f:Frame,rise:number,near:number,struck:number,h:Habit){
+ const r=f.rig,held=PLACES.get('stand')!,chest=PLACES.get('chest')!,groping=(d:number)=>h.side===d?smooth(0,1,h.felt):0,
+  // Who gropes, gropes with one hand; the other stays inside until it is sure.
+  reach=(d:number)=>rise*(h.side===d?1:1-smooth(0,.3,h.felt)*(1-smooth(.75,1,rise)));H2.copy(chest.turn).invert();
  for(const [k,d] of SIDES){
-  const gropes=groping(d),{at,turn}=WANTED[k];
-  // Folded away: hanging straight down inside the cloth, or folded together under the heap.
-  at.set(d*.075,-.630,.02).applyQuaternion(chest.turn).add(chest.at).lerp(W.set(-d*.03,.10+.035*d,.13+.02*d),sleep);turn.setFromEuler(E.set(0,0,-d*1.5*sleep));
+  const gropes=groping(d),q=reach(d),{at,turn}=WANTED[k];
+  // Out of sight they hang straight down inside the cloth. In the heap there is no room for them: they shrink out of the
+  // way, which nobody sees; an elbow through the back of the robe everybody would.
+  at.set(d*.075,-.630,.02).applyQuaternion(chest.turn).add(chest.at);turn.identity();
+  // The two do not hold alike: its left reaches farther forward and lies flatter.
   // On its way to the box a hand comes out of the side fold low, swings wide and closes from below.
-  const grip=W.set(d*.226,-.052,.122).applyQuaternion(held.turn).add(held.at),b0=(1-q)**2,b1=2*q*(1-q);at.set(b0*at.x+b1*d*.52+q*q*grip.x,b0*at.y+b1*1.52+q*q*grip.y,b0*at.z+b1*.20+q*q*grip.z);
-  turn.slerp(H.setFromEuler(E.set(-.55,h.turn+d*.12,-d*(Math.PI/2-.12),'YXZ')),smooth(.15,.9,q));
-  if(gropes>0){at.lerp(W.set(d*.30,1.15,.38),gropes);turn.slerp(H.setFromEuler(E.set(-1.35,d*.15,-d*.35,'YXZ')),gropes);}
+  const grip=W.set(d*.224+.004,-.036-.003*d,.138+.008*d).applyQuaternion(held.turn).add(held.at),b0=(1-q)**2,b1=2*q*(1-q);at.set(b0*at.x+b1*d*.52+q*q*grip.x,b0*at.y+b1*1.52+q*q*grip.y,b0*at.z+b1*.20+q*q*grip.z);
+  turn.slerp(H.setFromEuler(E.set(-.50-.09*d,h.turn+d*.12+.05,-d*(Math.PI/2+.02)+.03,'YXZ')),smooth(.15,.9,q));
+  if(gropes>0){at.lerp(W.set(d*.30,1.15,.38),gropes);at.x+=d*.20*Math.sin(Math.PI*gropes);at.z-=.10*Math.sin(Math.PI*gropes);turn.slerp(H.setFromEuler(E.set(-1.35,d*.15,-d*.35,'YXZ')),gropes);}
   if(struck>0){at.lerp(W.set(d*.31,.58,.06),struck);turn.slerp(H.setFromEuler(E.set(-.10,d*.3,-d*.06,'YXZ')),struck);}
   // The robe has no shoulders, so nobody can tell where an arm begins: it comes out of its fold as far as it is needed.
   const shoulder=r.bone('arm'+k).position,out=Math.max(smooth(0,.45,q),smooth(0,.5,gropes),struck);shoulder.x=mix(.070,.130,out)*d;shoulder.z=mix(-.035,.0,near);
-  V.copy(shoulder).applyQuaternion(chest.turn).add(chest.at).lerp(W.set(d*.05,.27,-.10),sleep);
+  V.copy(shoulder).applyQuaternion(chest.turn).add(chest.at);
   const far=V.distanceTo(at),most=r.span('arm'+k)*.985;if(far>most)V.lerp(at,1-most/far);shoulder.copy(V).sub(chest.at).applyQuaternion(H2);
  }
  r.solve();
  for(const [k,d] of SIDES){
-  const gropes=groping(d),{at,turn}=WANTED[k];
-  pole.set(d*(q+2*sleep),-.15*q-.7*sleep,-(1-q)).lerp(W.set(d*.6,-.2,-.6),Math.max(near*.6,struck,gropes*.7));r.reach('arm'+k,at,pole,turn);
+  const gropes=groping(d),q=reach(d),{at,turn}=WANTED[k];r.bone('arm'+k).scale.setScalar(mix(1,.3,smooth(0,.12,f.sleep)));
+  pole.set(d*q,-.15*q,-(1-q)).lerp(W.set(d*.6,-.2,-.6),Math.max(near*.6,struck,gropes*.7));r.reach('arm'+k,at,pole,turn);
   const hold=q*(1-gropes)*(1-struck),finger=(part:string)=>r.bone('hand'+k+'-'+part).rotation;
   finger('fingers').z=-d*(.10-.10*hold+.22*struck-.16*gropes);finger('tips').z=-d*(.14-.16*hold+.40*struck-.05*gropes);finger('thumb').set(-.25*hold+.3*gropes,0,-d*.15*hold);
  }

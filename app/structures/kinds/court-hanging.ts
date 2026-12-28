@@ -115,7 +115,8 @@ function* roof(b:Bench,skin:Skin):Generator<void>{
   for(let k=0;k<(fine?9:4);k++){const t=.35+k*(fine?.42:.9),z0=k%3===1?TORN:TORN+random()*.4,l=.6+random()*1.5;facing(b,'planks',[slope(1,t,z0,.02),slope(1,t,z0+l,.02),slope(1,t+.2,z0+l-.05,.02),slope(1,t+.2,z0,.02)],[1,-1,0]);}
   for(let k=0;k<3;k++){const t=.5+k*1.15,l=.5+random()*.8;facing(b,'planks',[slope(1,t,VERGE-l,.02),slope(1,t,VERGE-.05,.02),slope(1,t+.2,VERGE-.05,.02),slope(1,t+.2,VERGE-l*.8,.02)],[1,-1,0]);}
   // 棟: the ridge is the lowest line of the house and the first thing overhead.
-  b.box(0,RIDGE-.03,0,.42,.13,VERGE*2,'tile',ALL&~PY);b.box(0,RIDGE-.13,0,.26,.1,VERGE*2+.06,'tile',ALL&~PY);
+  // In two lengths: the batch never hides a longer piece, and a box is not cut by the bench.
+  for(const s of [-1,1]){b.box(0,RIDGE-.03,s*VERGE/2,.42,.13,VERGE,'tile',ALL&~PY);b.box(0,RIDGE-.13,s*(VERGE+.03)/2,.26,.1,VERGE+.03,'tile',ALL&~PY);}
   for(const z of [-VERGE,VERGE]){b.box(0,RIDGE+.08,z+Math.sign(z)*.06,.5,.5,.1,'tile');for(const s of [-1,1])b.beam(slope(s,.1,z+Math.sign(z)*.03,-.08),slope(s,EAVE+.05,z+Math.sign(z)*.03,-.08),.07,.26,'steel',true,false);}
   // An aerial for a programme from below.
   b.box(1,3,-2.4,.04,1.9,.04,'steel');b.box(1,2.2,-2.4,.03,.03,1.2,'steel');for(let k=0;k<(fine?6:3);k++)b.box(1,2.2,-2.95+k*(fine?.22:.5),.9-k*.09,.022,.022,'steel');
@@ -134,9 +135,9 @@ function* walls(b:Bench,skin:Skin):Generator<void>{
   for(const s of [-1,1]){
     const z=s*DEEP,n:P3=[0,0,s];
     wall(b,paint,[[-HALF,eave,z],[HALF,eave,z],[HALF,FLOOR,z],[-HALF,FLOOR,z]],n);wall(b,paint,[[-HALF,eave,z],[0,RIDGE+.05,z],[HALF,eave,z],[HALF,eave,z]],n);
-    wall(b,paint,[[s*HALF,eave,-DEEP],[s*HALF,eave,DEEP],[s*HALF,FLOOR,DEEP],[s*HALF,FLOOR,-DEEP]],[s,0,0]);
+    wall(b,paint,[[s*HALF,eave,-DEEP],[s*HALF,eave,DEEP],[s*HALF,FLOOR,DEEP],[s*HALF,FLOOR,-DEEP]],[s,0,0]);for(const e of [-1,1])b.box(s*(HALF+.02),(FLOOR+GARDEN)/2-.1,e*DEEP/2,.08,GARDEN-FLOOR+.2,DEEP,'concrete',ALL&~PY);
     // 見切り: without its dark lines a pale gable is a sheet of paper.
-    b.box(0,eave,z+s*.03,HALF*2+.1,.16,.07,'steel');b.box(0,(FLOOR+GARDEN)/2-.1,z+s*.02,HALF*2+.1,GARDEN-FLOOR+.2,.08,'concrete',ALL&~PY);b.box(s*(HALF+.02),(FLOOR+GARDEN)/2-.1,0,.08,GARDEN-FLOOR+.2,DEEP*2,'concrete',ALL&~PY);
+    b.box(0,eave,z+s*.03,HALF*2+.1,.16,.07,'steel');b.box(0,(FLOOR+GARDEN)/2-.1,z+s*.02,HALF*2+.1,GARDEN-FLOOR+.2,.08,'concrete',ALL&~PY);
     for(const x of [-HALF,HALF])b.box(x,(eave+FLOOR)/2,z+s*.02,.14,FLOOR-eave,.08,'steel',ALL&~(PY|NY));
     if(skin.fine)for(let k=1;k<7;k++)b.box(0,eave+.1+k*.33,z+s*.012,HALF*2,.035,.03,'parallelPaint',ALL&~PY);
     if(skin.fine)for(const x of [-1.75,0,1.75])b.box(x,(roofAt(x)+eave)/2+.05,z+s*.02,.08,eave-roofAt(x)-.05,.06,'steel',ALL&~(PY|NY));
@@ -211,7 +212,7 @@ const movers=():MoverPart[]=>{
     {part:'beam',key:'wood',tint:'#cdc4ab',size:[.016,RIDGE+HALF+1.35-CORD,.016],at:[LAMP.x,(RIDGE+HALF+1.35+CORD)/2,LAMP.z],group:'cord'},{part:'beam',key:'red',tint:'#a13430',gloss:.4,size:[.055,.12,.055],at:[LAMP.x,CORD,LAMP.z],group:'cord'}];
 };
 /** Not drawn: too small to see, but still a matrix a normal can be taken from. */
-const gone=(out:Float32Array)=>{out[0]=out[5]=out[10]=.001;};
+export const gone=(out:Float32Array)=>{out[0]=out[5]=out[10]=.001;};
 const PULL=.4,DIP=.11;
 function rule(p:Placed,ctx:RuleContext):Rule{
   let lit=true,tolls=0,since=PULL,told=false;

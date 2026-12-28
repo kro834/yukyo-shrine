@@ -27,7 +27,9 @@ class Buffers{
   if(v*3>this.position.length){
    const size=Math.max(v,Math.ceil(this.position.length/3*1.8));
    const grow=<T extends Float32Array|Int8Array|Int16Array|Uint8Array>(old:T,width:number):T=>{const next=new (old.constructor as new(n:number)=>T)(size*width);next.set(old);return next;};
-   this.position=grow(this.position,3);this.normal=grow(this.normal,4);this.uv=grow(this.uv,2);this.edge=grow(this.edge,4);this.box=grow(this.box,4);if(this.color)this.color=grow(this.color,3);
+   this.position=grow(this.position,3);this.normal=grow(this.normal,4);this.uv=grow(this.uv,2);this.edge=grow(this.edge,4);this.box=grow(this.box,4);
+   // What was not painted is white, in the new part as well.
+   if(this.color){const known=this.color.length;this.color=grow(this.color,3).fill(1,known);}
   }
   if(i>this.index.length){const next=new Uint32Array(Math.max(i,Math.ceil(this.index.length*1.8)));next.set(this.index);this.index=next;}
  }

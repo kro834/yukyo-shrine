@@ -9,7 +9,7 @@ import {assemble} from '../app/structures/shell.ts';
 import {DIR,stand,type Met} from '../app/structures/plan.ts';
 import {StructureRuntime} from '../app/structures/runtime.ts';
 import {createMovers,MOST_PARTS,moverGroups,outlineRows,type MoverPart} from '../app/structures/movers.ts';
-import rinzo,{courtPlan,drumParts,drumTurn,drumRebound,LEAD,PAWL,pawlSeconds,QUARTER,revolvingDoor,type DrumRide} from '../app/structures/kinds/rinzo.ts';
+import rinzo,{courtPlan,doorSeconds,drumParts,drumTurn,drumRebound,LEAD,PAWL,pawlSeconds,QUARTER,revolvingDoor,type DrumRide} from '../app/structures/kinds/rinzo.ts';
 import suisha,{AXIS,FLOOD,HUSH,HUSHED,PADDLE,SLUICE,TURN,wheelParts,wheelRule} from '../app/structures/kinds/suisha.ts';
 import type {Kind,Placed,Plan,RuleContext} from '../app/structures/types.ts';
 import type {StageId} from '../app/stage-profile.ts';
@@ -38,15 +38,15 @@ const inside=(o:Obstacle,p:Position,r=BODY)=>p.x>o.minX-r&&p.x<o.maxX+r&&p.z>o.m
 
 // ---- What is built ---------------------------------------------------------------------------------------------------------
 function raise(kind:Kind,stage:StageId,mobile:boolean,o:Laid={}){
-  const kit=createBuildKit({stage,seed:1,layout:{} as never,mobile,obstacles:[],site:{} as never}),p=lay(kind,stage,o),steps:number[]=[],built:THREE.BufferGeometry[]=[];
+  const kit=createBuildKit({stage,seed:1,layout:{} as never,mobile,obstacles:[],site:{} as never}),p=lay(kind,stage,o),steps:number[]=[],built:THREE.BufferGeometry[]=[],peak:Record<string,number>={};
   // The batch is empty after every reading: each slice counts what came since the last breath.
-  const seen=()=>{const slice=kit.batch.build().map(b=>b.geometry);built.push(...slice);steps.push(slice.reduce((n,g)=>n+g.index!.count/3,0));};
+  const seen=()=>{const slice=kit.batch.build().map(b=>{b.geometry.computeBoundingBox();peak[b.material]=Math.max(peak[b.material]??-9,b.geometry.boundingBox!.max.y);return b.geometry;});built.push(...slice);steps.push(slice.reduce((n,g)=>n+g.index!.count/3,0));};
   for(const _ of kind.build(kit,p,{stage,fine:!mobile,random:seededRandom(77)}))seen();seen();
   let crown=0,longest=0,low=Infinity,high=-Infinity,broken=0;
   for(const geometry of built){const at=geometry.getAttribute('position'),index=geometry.index!;
     for(let i=0;i<index.count;i+=3){const v=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(at,index.getX(i+k)));if(v.some(q=>!Number.isFinite(q.x+q.y+q.z)))broken++;
       const top=Math.max(...v.map(q=>q.y));if(top>4.501)crown++;high=Math.max(high,top);low=Math.min(low,...v.map(q=>q.y));for(let k=0;k<3;k++)longest=Math.max(longest,Math.abs(v[k].x-v[(k+1)%3].x),Math.abs(v[k].z-v[(k+1)%3].z));}}
-  return {p,built,tris:steps.reduce((n,v)=>n+v,0),steps,crown,longest,low,high,broken,lamps:kit.lamps()};
+  return {p,built,tris:steps.reduce((n,v)=>n+v,0),steps,crown,longest,low,high,peak,broken,lamps:kit.lamps()};
 }
 test('both machines and the revolving door stay inside their triangles in every place, near and on a phone',()=>{
   for(const {kind,stages} of KINDS)for(const stage of stages)for(const plan of kind.plans)for(const mobile of [false,true]){
@@ -65,6 +65,12 @@ test('an arm without a lane is closed, every turn builds, and under a deck nothi
     for(const turn of kind.plans[0].turns){const r=raise(kind,'shrine',true,{turn});assert.ok(r.tris<=kind.tris.phone&&r.broken===0,'turn '+turn+': '+r.tris);}
     let deck:{x:number;z:number}|undefined;for(let x=-30;x<30&&!deck;x++)for(let z=-40;z<30&&!deck;z++){const c=lay(kind,'shrine',{at:{x,z}}).centre;if(belowUpperDeck(c.x-7,c.x+7,c.z-7,c.z+7))deck={x,z};}
     assert.ok(deck,'the house has decks');const under=raise(kind,'shrine',false,{at:deck});assert.ok(under.high<=4.561,under.high+' m under the deck');assert.ok(under.tris<whole.tris);
+  }
+});
+test('no pale wall of the mill stands above the height at which the light map takes a point for outdoors',()=>{
+  for(let mask=1;mask<1<<suisha.plans[0].mouths.length;mask++){
+    const met=suisha.plans[0].mouths.map((_,mouth)=>({mouth,stub:0})).filter(m=>mask>>m.mouth&1),{peak}=raise(suisha,'shrine',false,{met});
+    assert.ok(peak.plaster>3&&peak.plaster<4.62,'mouths '+mask.toString(2)+': plaster up to '+peak.plaster?.toFixed(2)+' m');
   }
 });
 test('names and marks are those of the map, and no builder draws at random',()=>{
@@ -106,6 +112,11 @@ test('four quarters in a run are one reading, said once and rewarded with a rest
 test('when the pursuers know the house the pawl holds eight seconds flat',()=>{
   const n=night(rinzo,'shrine',{way:60}),c=n.p.centre;push(n,c);n.runtime.finale();rest(n,c,PAWL+.05);assert.equal(n.runtime.prompt(c,0),'押して回す');
   push(n,c);rest(n,c,PAWL+.05);assert.equal(n.runtime.prompt(c,0),'押して回す');
+});
+test('in the hotel, where the people walk, the pawl of the door holds until a walker is round one side of the court',()=>{
+  // Out of one arm, half way round, into the next one; 2.05 m/s is the slower of the two when it hurries.
+  for(const way of [32,48]){const n=night(door,'ultrareal',{way}),c=n.p.centre,walk=(way/2+20)/2.05;push(n,c);rest(n,c,walk);assert.equal(n.runtime.prompt(c,0),'',way+' m');rest(n,c,doorSeconds(way)-walk+.1);assert.equal(n.runtime.prompt(c,0),'押して回す');}
+  assert.ok(doorSeconds(160)<=28);
 });
 test('whoever stands in a closing gate is out of it within .7 s and stands free',()=>{
   for(const [kind,stage] of [[rinzo,'shrine'],[door,'ultrareal']] as const)for(const plan of kind.plans)for(const who of ['visitor-low','masks'] as const){
@@ -155,6 +166,19 @@ test('the drum goes round with whoever stands in it, also in a mirrored house, a
   assert.ok(drumTurn(LEAD*.8)<0&&drumTurn(LEAD+QUARTER)>.9999&&drumTurn(LEAD+QUARTER*.5)<.5,'it starts heavily');assert.equal(drumRebound(1),0);
   for(let t=0,b=drumTurn(LEAD);t<=QUARTER;t+=.01){const a=drumTurn(LEAD+t);assert.ok(a>=b-1e-9);b=a;}
 });
+test('pushed while time stands still, the drum leaves the visitor where he is until time goes on',()=>{
+  // `live` is 0 as long as a tool has stopped the night: the first step after the push carries nobody away.
+  for(const still of [0,NaN]){const n=night(rinzo,'shrine'),c=n.p.centre,at={x:c.x+.2,z:c.z+1.1};assert.ok(n.runtime.interact(at,0));
+    for(let i=0;i<3;i++){const ride=n.runtime.step(still,at,0) as DrumRide;assert.deepEqual([ride.x,ride.z,ride.yaw,ride.done],[at.x,at.z,0,false]);}
+    let last:DrumRide|null=null;for(let i=0;i<120;i++)last=n.runtime.step(DT,last??at,0) as DrumRide|null??last;assert.ok(last!.done&&Math.hypot(last!.x-c.x,last!.z-c.z)<1e-6);assert.equal(n.runtime.state(0),1);}
+});
+test('whoever is caught in the turn wakes elsewhere and is not fetched back, and the drum still comes to rest',()=>{
+  for(const [awake,floor] of [[{x:0,z:14},0],[null,4.8]] as const){
+    const n=night(rinzo,'shrine'),c=n.p.centre,there=awake??c;n.runtime.interact(c,0);assert.ok(n.runtime.step(DT,c,0));n.runtime.release();
+    for(let t=0;t<LEAD+QUARTER+.1;t+=DT){assert.equal(n.runtime.step(DT,there,floor),null);assert.equal(n.runtime.riding,false);}
+    assert.equal(n.runtime.state(0),1);assert.equal(n.runtime.gates('visitor').length,2);
+  }
+});
 test('at every angle the drum clears the boxes that stand about it and the beams over it',()=>{
   for(const stage of STAGES)for(const fine of [true,false])for(const s of drumParts({stage,fine,random:()=>.5})){
     const m=matrix(s),v=new THREE.Vector3();
@@ -171,6 +195,11 @@ test('the wheel turns seven times a minute about its own axle, and backwards whe
   assert.ok(wheelParts({stage:'error',fine:true,random:()=>.5}).some(s=>s.group==='wheel-back'));
   // It hangs clear of the ground water, the beams of the passage and the walls of its pit.
   for(const stage of STAGES)for(const s of wheelParts({stage,fine:true,random:()=>.5}))if(s.group!=='water')for(let k=0;k<8;k++){const v=new THREE.Vector3(k&1?.5:-.5,k&2?.5:-.5,k&4?.5:-.5).applyMatrix4(matrix(s));assert.ok(Math.hypot(v.x-AXIS.x,v.y-AXIS.y)<2.24,stage+' '+Math.hypot(v.x-AXIS.x,v.y-AXIS.y));assert.ok(v.z>1.55&&v.z<3.3,stage+' z '+v.z);}
+});
+test('no reading of the clock stops the wheel for good or throws it off its axle',()=>{
+  const n=night(suisha,'shrine'),out=new Float32Array(16),angle=()=>{out.fill(0);out[0]=out[5]=out[10]=out[15]=1;n.runtime.pose(0,'wheel',out);assert.ok(out.every(Number.isFinite));return Math.atan2(out[1],out[0]);};
+  rest(n,OPEN,1);const before=angle();for(const bad of [NaN,Infinity,-Infinity,-3,0])n.runtime.step(bad,OPEN,0);assert.equal(angle(),before);
+  n.runtime.step(1e6,OPEN,0);angle();const a=angle();rest(n,OPEN,.5);assert.ok(Math.abs(angle()-a)>.1,'it turns on');
 });
 test('near the wheel steps, doors and slams carry a quarter as far, and nothing else is changed by it',()=>{
   for(const turn of suisha.plans[0].turns){
@@ -209,6 +238,18 @@ test('the court of the hotel exists in both depths, with its door on the pin the
   for(const plan of revolvingDoor.plans){assert.equal(plan.rows[0].length,5);assert.equal(plan.mouths.length,4);const p=lay(door,'ultrareal',{plan}),pin=p.point(0,plan.rows.length===4?-2:0),cell=p.cells.find(c=>c.x*4===pin.x&&c.z*4===pin.z);assert.ok(cell?.floor&&cell.i===2);for(const b of [...plan.boxes,...plan.gates.flat()])assert.ok(b.maxY!<1.1);}
 });
 
+test('an arm of the hotel that found no lane is barred where the body stops, and costs nothing more',()=>{
+  for(const plan of revolvingDoor.plans)for(let gone=0;gone<4;gone++)for(const mobile of [false,true]){
+    const met=[0,1,2,3].filter(m=>m!==gone).map(mouth=>({mouth,stub:0})),r=raise(door,'ultrareal',mobile,{plan,met}),pin=plan.rows.length===4?-2:0,[dx,dz]=DIR[plan.mouths[gone][2]];
+    assert.ok(r.tris<=(mobile?door.tris.phone:door.tris.high),r.tris+' triangles');
+    // Nothing else stands within a pace of the pin's own axis at the height of a hand.
+    const bar=(sx:number,sz:number)=>r.built.some(g=>{const at=g.getAttribute('position');for(let i=0;i<at.count;i++){const l=r.p.local(at.getX(i),at.getZ(i)),z=l.z-pin,d=l.x*sx+z*sz,s=Math.abs(l.x*sz-z*sx),y=at.getY(i);if(y>.85&&y<1&&d>2.05&&d<2.4&&s<1)return true;}return false;});
+    for(const [sx,sz] of DIR)assert.equal(bar(sx,sz),sx===dx&&sz===dz,'arm '+sx+','+sz+' of '+plan.rows.length);
+    // The body does stop there: between the drum and the bar is no way on.
+    const n=night(door,'ultrareal',{plan,met});if(dx)push(n,n.p.point(0,pin));let p=n.p.point(0,pin);for(let i=0;i<200;i++)p=stroll(p,dx,dz,.05,n.solid());const l=n.p.local(p.x,p.z);assert.ok(l.x*dx+(l.z-pin)*dz<2.1);
+  }
+});
+
 // ---- Two draws for everything that moves ----------------------------------------------------------------------------------------
 function machines(stage:StageId,turn=0){
   const placed:Placed[]=[lay(rinzo,stage),{...lay(suisha,stage,{at:{x:-18,z:4},turn}),index:1}],plan=assemble(placed,{stage,seed:9}),kinds=[rinzo,suisha],runtime=new StructureRuntime(plan,context().ctx,kinds);
@@ -236,7 +277,7 @@ test('the shaders of the movers find every place in the library they hook into',
   const {plan,kinds,runtime}=machines('shrine'),scene=new THREE.Scene(),movers=createMovers(scene,plan,kinds,(p,g,o)=>runtime.pose(p,g,o));
   for(const child of scene.children as THREE.InstancedMesh[]){
     const m=child.material as THREE.MeshStandardMaterial,lib=THREE.ShaderLib.standard,shader={uniforms:{...lib.uniforms},vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader} as never as THREE.WebGLProgramParametersWithUniforms;
-    m.onBeforeCompile(shader,null as never);assert.match(shader.vertexShader,/vMvTrim=aTrim/);assert.match(shader.fragmentShader,/mvBend/);assert.ok(shader.uniforms.mvClock);
+    m.onBeforeCompile(shader,null as never);assert.match(shader.vertexShader,/vMvTrim=aTrim/);assert.match(shader.fragmentShader,/mvBend/);assert.match(shader.fragmentShader,/vMvTrim\.z>5\.5&&vMvFace<1\.5\)discard/);assert.ok(shader.uniforms.mvClock);
     const depth=THREE.ShaderLib.depth,shade={uniforms:{...depth.uniforms},vertexShader:depth.vertexShader,fragmentShader:depth.fragmentShader} as never as THREE.WebGLProgramParametersWithUniforms;
     child.customDepthMaterial!.onBeforeCompile(shade,null as never);assert.match(shade.vertexShader,/aTrim/);assert.doesNotMatch(shade.vertexShader,/#include <begin_vertex>/);
   }

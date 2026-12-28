@@ -72,6 +72,17 @@ test('no hint stands without its moment (300 random runs)',()=>{
  }}
  assert.ok(chased>1000);
 });
+test('taught again in the middle of a night: nothing done before counts, and the option may change behind a pause',()=>{
+ const used={...USED,map:2,lantern:3},g=fresh({learned:['map'],shown:{lantern:2}}),s=quiet({lantern:true,inked:60,used});run(g,s,5);assert.ok(g.store.learned.includes('lantern'));g.save();
+ g.relearn();assert.equal(g.dirty,true);assert.deepEqual([g.store.learned,g.store.shown,g.store.tried],[[],{},[]]);
+ assert.deepEqual(run(g,s,13).said.slice(0,2),['[use] 火を移せ。炎の数だけ勾玉がある','[map] 絵図。歩いた道は墨になる']);assert.ok(!g.store.learned.includes('map'));
+ run(g,{...s,used:{...used,map:3}},1);assert.ok(g.store.learned.includes('map'),'and what is done from now on does');
+ let on=false;const o=new Guidance(sanitizeGuidance(null),{gallery:false,on:()=>on});assert.equal(run(o,quiet({lantern:true}),5).last,null);assert.equal(o.teaches('bell'),false);on=true;assert.equal(run(o,quiet({lantern:true}),4).last?.id,'lantern');
+});
+test('the gate that the light hides is spoken of three times, ever',()=>{
+ const g=fresh();assert.deepEqual([g.dark(),g.dark()],[true,true]);const later=new Guidance(sanitizeGuidance(JSON.parse(g.save())),{gallery:false,on:true});assert.deepEqual([later.dark(),later.dark()],[true,false]);
+ assert.equal(fresh({},{gallery:false,on:false}).dark(),false);assert.equal(fresh({},{gallery:true,on:true}).dark(),false);
+});
 test('what is stored is only what is known, and it survives a round trip',()=>{
  const s=sanitizeGuidance({learned:['move','fly','move',7],shown:{map:2,fly:9,lantern:-3,offer:NaN,hide:1e9},lived:['bead','x'],causes:{light:2,cold:1},nights:'3',tried:['burst','wrath','x'],extra:1});
  assert.deepEqual(s,{v:1,learned:['move'],shown:{map:2,hide:999},lived:['bead'],causes:{light:2},nights:0,tried:['burst','wrath']});
@@ -88,4 +99,7 @@ test('hints are short, name buttons by what they do, and use the words of the ho
  assert.equal(HINT_TEXTS.length,20);
  for(const text of HINT_TEXTS){const words=handParts(text).map(p=>'text' in p?p.text:'').join('');assert.ok([...words].length<=20,words);assert.doesNotMatch(words,BANNED);}
  assert.deepEqual(handParts('振り向いて [burst] 閃光を浴びせろ'),[{text:'振り向いて'},{glyph:'burst'},{text:'閃光を浴びせろ'}]);assert.deepEqual(handParts('[move] 歩く'),[{glyph:'move'},{text:'歩く'}]);
+});
+test('who already stands clear of the bell can still read that he is safe',()=>{
+ const g=fresh(),far=quiet({bell:'warning',bellDistance:30});const two=run(g,far,2);assert.deepEqual(two.said,['ここなら凌げる']);assert.equal(two.last?.done,false);assert.equal(run(g,far,1).last?.done,true);
 });

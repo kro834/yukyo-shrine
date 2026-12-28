@@ -4,11 +4,11 @@ import {createSectorLayout} from '../app/sector-layout.ts';
 import {Doors,Enemies} from '../app/shrine-gameplay.ts';
 import {stairRails,upperDoors,STAIRS} from '../app/annex.ts';
 import {STAGES,type StageId} from '../app/stage-profile.ts';
-import {homeLean,homeTree} from '../app/way-home.ts';
+import {FINALE,homeLean,homePrice,homeTree} from '../app/finale-room.ts';
 void test('from every cell of every stage the walk ends at the altar',()=>{
  for(const stage of Object.keys(STAGES) as StageId[]){
   const layout=createSectorLayout(17,stage),doors=new Doors([...layout.doors,...upperDoors]),{graph}=new Enemies(layout.cells,[...layout.obstacles,...doors.frames,...stairRails,...STAIRS]);
-  const room=layout.rooms.find(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2)!,altar=(room.x1+1)+','+(room.z1+1),tree=homeTree(graph,altar);
+  const room=layout.rooms.find(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2)!,altar=(room.x1+1)+','+(room.z1+1),tree=homeTree(graph,altar,FINALE.turn,homePrice(layout.rooms,layout.structures.placed));
   assert.equal(tree.size,graph.size,stage);assert.equal(tree.get(altar),null);
   for(const start of graph.keys()){let at:string|null=start,n=0;while(at!==altar){const next:string|null=tree.get(at)??null;assert.ok(next&&graph.get(at)!.includes(next));at=next;if(++n>graph.size)assert.fail('a circle');}const lean=homeLean(tree,start);assert.ok(start===altar?lean===null:lean!==null&&lean>=0&&lean<8);}
  }

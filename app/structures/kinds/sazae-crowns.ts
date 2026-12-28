@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {ALL,NY,PY} from '../../static-batch.ts';
+import {ALL,NX,NY,NZ,PX,PY,PZ} from '../../static-batch.ts';
 import type {Kit} from '../../build-kit.ts';
 import {stageLook} from '../../stage-look.ts';
 import type {StageId} from '../../stage-profile.ts';
@@ -96,12 +96,16 @@ function* wells(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<v
   for(const r of round)r.box(-2.21,6.12,-3.91,7.82,.44,4.42,s.dark);for(const x of [-6,6]){b.beam([x,6.95,-6],[x,6.95,6],.05,.06,'steel',false);for(let z=-6;z<=6;z+=fine?1.5:3)b.box(x,6.64,z,.05,.62,.05,'steel',ROUND);}for(const z of [-6,6])b.beam([-6,6.95,z],[6,6.95,z],.05,.06,'steel',false);
   b.done();yield;
   for(const [x,top,key] of [[-1.62,15.2,s.lit],[1.62,12.9,s.painted]] as const){
-    const w=1.42,d=2.5;b.box(x,(6.3+top)/2,0,2*w,top-6.3,2*d,'concrete',ROUND);b.box(x,top+.1,0,2*w+.3,.2,2*d+.3,'concrete');
+    const w=1.42,d=2.5,foot=6.3,inner=x<0?PX:NX;b.box(x,(foot+top)/2,0,2*w,top-foot,2*d,'concrete',ROUND&~inner);
+    // The sides that face each other stand in the shaft: below its lid only the ends are there, or two blades hang over the chamber.
+    b.box(x,(LID+top)/2,0,2*w,top-LID,2*d,'concrete',inner);for(const o of [1,-1])b.box(x,(foot+LID)/2,o*2.1,2*w,LID-foot,.8,'concrete',inner);
+    b.box(x,top+.1,0,2*w+.3,.2,2*d+.3,'concrete');
     // Landings zigzag behind glass on the long sides, a strip of glass runs up the narrow ones.
     const flights=Math.floor((top-7)/1.35);for(const o of [1,-1]){const f=face(b,x+(o>0?w:-w),o>0?d:-d,0,-o,o,0);if(x*o<0)continue;for(let i=0;i<flights;i++){const y=6.9+i*1.35,up=i&1;f.fill(key,.5,2*d-.5,up?[y+.9,y]:[y,y+.9],up?[y+1.45,y+.55]:[y+.55,y+1.45],.02);if(fine)f.bars('steel',.5,2*d-.5,up?[y+.9,y]:[y,y+.9],up?[y+1.45,y+.55]:[y+.55,y+1.45],.66,.05,.02);}}
     for(const o of [1,-1]){const f=face(b,x-o*.62,o*d,o,0,0,o);for(let i=0;i<flights;i++)f.fill(key,0,1.24,7.05+i*1.35,8+i*1.35,.02);}
   }
-  b.box(0,9.7,0,.42,.3,1.6,'concrete');b.post(-1.62,-.9,15.3,16.6,.8,'parallelBlue',false,fine?14:8);b.lathe([[0,.16],[.82,0]].reverse() as [number,number][],16.6,'parallelBlue',fine?14:8,-1.62,-.9);b.box(1.62,14.1,1.2,.06,2.2,.06,'steel');for(const y of [14.4,14.8,15.1])b.box(1.62,y,1.2,.05,.05,1.1,'steel');b.done();yield;
+  // What closes the gap between them, and the bridge across it.
+  b.box(0,(6.3+LID)/2,0,.42,LID-6.3,3.4,'concrete',PZ|NZ|PY);b.box(0,9.7,2.1,.42,.3,.7,'concrete');b.post(-1.62,-.9,15.3,16.6,.8,'parallelBlue',false,fine?14:8);b.lathe([[0,.16],[.82,0]].reverse() as [number,number][],16.6,'parallelBlue',fine?14:8,-1.62,-.9);b.box(1.62,14.1,1.2,.06,2.2,.06,'steel');for(const y of [14.4,14.8,15.1])b.box(1.62,y,1.2,.05,.05,1.1,'steel');b.done();yield;
 }
 /** The cage of a lift that was never built, as a lantern of brass, and the stair still winding round it. */
 function* cage(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<void>{

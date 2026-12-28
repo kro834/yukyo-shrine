@@ -131,7 +131,7 @@ function legs(f:Frame,p:Pose,slide:number,steps:readonly Step[]){
 function plates(r:Rig){
  const lean=r.bone('hips').rotation.x;turn.setFromRotationMatrix(r.frames[r.names.indexOf('hips')]).invert();const way=(['L','R'] as const).map(k=>{r.at('shin'+k,a).sub(r.at('thigh'+k,b)).applyQuaternion(turn).normalize();return {fore:Math.atan2(a.z,Math.max(.05,-a.y)),out:Math.asin(THREE.MathUtils.clamp(a.x*(k==='L'?1:-1),-1,1))};});
  for(const [name] of PLATES){const side=name.endsWith('L')?1:-1,l=way[side>0?0:1],o=r.bone('skirt-'+name).rotation;
-  if(name.startsWith('front'))o.set(-Math.max(0,l.fore*.88-.10),0,side*Math.max(0,l.out-.12)*.46,'ZXY');else if(name.startsWith('side'))o.set(-.8*lean-Math.max(0,l.fore-lean-.5)*.35,0,side*Math.max(0,l.out-.10)*.27,'ZXY');else o.set(Math.max(-lean,-l.fore-.16),0,side*Math.max(0,l.out-.3)*.3,'ZXY');}
+  if(name.startsWith('front'))o.set(-Math.max(0,l.fore*.86-.12),0,side*Math.max(0,l.out-.12)*.36,'ZXY');else if(name.startsWith('side'))o.set(-.95*lean-Math.max(0,l.fore-lean-.5)*.35,0,side*Math.max(0,l.out-.10)*.27,'ZXY');else o.set(Math.max(-lean,-l.fore-.16),0,side*Math.max(0,l.out-.3)*.3,'ZXY');}
 }
 /** It comes together: first only what is white hangs there; then the blocks lock from the neck down; the legs are last. */
 function arrive(f:Frame,p:Pose){

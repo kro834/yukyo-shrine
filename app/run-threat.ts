@@ -8,7 +8,7 @@ import type {RunNight} from './run-night.ts';
 import type {RunProgress} from './run-progress.ts';
 import {riding,type Moment,type Place} from './run-state.ts';
 import type {Tools} from './run-tools.ts';
-import type {Enemy} from './shrine-gameplay.ts';
+import {looksPast,type Enemy} from './shrine-gameplay.ts';
 import {UPSTAIRS} from './relief.ts';
 import {rayHits} from './spatial.ts';
 /** Half the view as a cosine: what stands within it is looked at. */
@@ -25,7 +25,9 @@ export function createThreat(place:Place,now:Moment,run:RunProgress,night:RunNig
   let director:EncounterDirector|null=null,said:Known=known.step(0,[]),pursued=false,contact=false,sighted=false,told=false,notice=0;
   const flat=(e:Enemy)=>Math.hypot(e.position.x-camera.position.x,e.position.z-camera.position.z),level=(e:Enemy)=>Math.abs(e.floor-now.elevation)<1;
   const inView=(p:Position)=>{const yaw=camera.rotation.y,dx=p.x-camera.position.x,dz=p.z-camera.position.z,d=Math.hypot(dx,dz);return d<1e-6||(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d>=VIEW;};
-  const clear=(e:Enemy)=>{const {x,y,z}=camera.position;return !rayHits(now.walls,x,y,z,e.position.x,e.floor+FACE,e.position.z)&&!(hill&&now.elevation<UPSTAIRS&&e.floor<UPSTAIRS&&hill(x,z,y,e.position.x,e.position.z,e.floor+FACE));};
+  /** A blind hides a face from him exactly where it hides him from the face. */
+  const veiled=(e:Enemy)=>{const {x,y,z}=camera.position;return enemies.veils.length>0&&now.elevation<UPSTAIRS&&e.floor<UPSTAIRS&&!looksPast(e,flat(e))&&rayHits(enemies.veils,x,y,z,e.position.x,e.floor+FACE,e.position.z);};
+  const clear=(e:Enemy)=>{const {x,y,z}=camera.position;return !rayHits(now.walls,x,y,z,e.position.x,e.floor+FACE,e.position.z)&&!veiled(e)&&!(hill&&now.elevation<UPSTAIRS&&e.floor<UPSTAIRS&&hill(x,z,y,e.position.x,e.position.z,e.floor+FACE));};
   /** The strongest suspicion in view; `darkOnly` counts only gauges filled by movement in the dark, for the one lesson about it. */
   const noticeLevel=(darkOnly=false)=>{
     let strongest=0;

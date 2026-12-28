@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useReducer,useRef,useState} from 'react';
 import {slot,type MotionBus,type MotionFrame} from './hud-motion.ts';
-import {HALF,SPAN,type Ink,type MapMark,type MapSource} from './ink-map.ts';
+import {HALF,SPAN,sameMarks,type Ink,type MapMark,type MapSource} from './ink-map.ts';
 import {CELL_PX,ICONS,allCells,bands,carriedView,inkTransform,northOf,paintCells,paintIcon,paintMarks,readSkin,wholeView,type MapIcon} from './ink-raster.ts';
 type Floor=0|1|2;
 /** What the sheet explains, in the order of its use; only what is on it. */
@@ -31,11 +31,15 @@ function Carried({source,bus}:{source:()=>MapSource|null;bus:MotionBus}){
   const write=(f:MotionFrame)=>{
    const map=latest.current();show(map?.legible?'1':'0');if(!map?.legible||!size)return;
    const ink=map.inks[f.floor as Floor]??map.inks[0],now=performance.now();
-   if(ink!==painted){ink.takeDirty();inkCtx.clearRect(0,0,inkCanvas.width,inkCanvas.height);todo=bands(ink,f.z/4);painted=ink;asked=-Infinity;}
+   if(ink!==painted){ink.takeDirty();inkCtx.clearRect(0,0,inkCanvas.width,inkCanvas.height);todo=bands(ink,f.z/4);painted=ink;asked=-Infinity;last='';}
    else if(ink.revision!==revision)paintCells(inkCtx,ink,ink.takeDirty(),skin);
    const strip=todo.shift();if(strip)paintCells(inkCtx,ink,strip,skin);
    // Things on the way change seldom; the ink says at once when it does.
-   if(ink.revision!==revision||now-asked>240){marks=map.marks(ink.plan.floor);asked=now;last='';}
+   if(ink.revision!==revision||now-asked>240){
+    // Zooming or another screen changes the pixels, but not the size the observer watches.
+    if(ratio()!==scale)measure();
+    const next=map.marks(ink.plan.floor);if(ink.revision!==revision||!sameMarks(marks,next)){marks=next;last='';}asked=now;
+   }
    revision=ink.revision;
    const view=carriedView(f,size,pin),pose=inkTransform(view);move(pose);if(pose===last)return;last=pose;
    const n=northOf(view,pin*.95);point(`translate(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px) translate(-50%,-50%)`);

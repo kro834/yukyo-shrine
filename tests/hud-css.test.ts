@@ -23,3 +23,8 @@ test('colours are written once, as tokens; braces and nesting are plain enough f
  for(const name of new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map(m=>m[1])))if(name!=='--n')assert.match(css,new RegExp(name+'\\s*:|@property '+name),name+' is defined');
  assert.match(css,/prefers-reduced-motion/);
 });
+test('the note keeps to its corner on a low screen, whatever comes earlier in the sheet',()=>{
+ const low=css.match(/@container stage \(height<480px\)[^{]*\{\s*\.note-card\{([^}]*)\}((?:[^{}]*\{[^{}]*\})*)/);assert.ok(low);
+ assert.match(low[1],/top:62px;right:auto;left:/);assert.match(low[2],/\.note-card small\{position:absolute;opacity:0\}/,'it would reach the ring of the thumb in large letters');
+ for(const m of css.slice(low.index!+low[0].length).matchAll(/\.note-card\{([^}]*)\}/g))assert.doesNotMatch(m[1],/(?:^|;)(?:top|right|left):/,'a later rule would undo it');
+});

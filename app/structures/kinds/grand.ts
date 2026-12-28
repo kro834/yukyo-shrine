@@ -9,7 +9,7 @@ import {planLift} from '../lift.ts';
 import {box,DIR,plan} from '../plan.ts';
 import type {MoverPart} from '../movers.ts';
 import type {Kind,Placed,Rule,RuleContext,Shape,Skin} from '../types.ts';
-import {facing} from './court-hanging.ts';
+import {facing,gone} from './court-hanging.ts';
 
 // 大座敷: an existing room of three by four cells, furnished for somebody four times as tall. A room of six mats, each of them
 // 3.9 by 7.8 metres. What tells the scale is what everybody has held in his hand: a bowl, a pillow, the pull of a sliding door,
@@ -109,17 +109,18 @@ function* outside(b:Bench,bays:readonly Bay[],skin:Skin,cloth:Cloth):Generator<v
     if(front){sheet(b,w,'dark',-2,2,0,1.25,skinned,true);sheet(b,w,'washiLit',-2,2,1.25,LINTEL,skinned,true);sheet(b,w,'plaster',-2,2,LINTEL,EAVE,skinned,true);
       for(const a of fine?[-1,0,1]:[0])stick(b,w,'dark',a,(1.3+LINTEL)/2,.08,LINTEL-1.3,skinned,.06,true);for(let k=1;k<(fine?6:4);k++)stick(b,w,'dark',0,1.25+(LINTEL-1.25)*k/(fine?6:4),4,.08,skinned,.05,true);
       stick(b,w,'dark',0,LINTEL+.1,4,.3,skinned,.14,true);stick(b,w,'dark',2,LINTEL/2,.34,LINTEL,skinned,.16,true);}
-    else{sheet(b,w,far?'planks':'plaster',-2.2,2.2,foot,EAVE,skinned,true);stick(b,w,'dark',2,(foot+EAVE)/2,.3,EAVE-foot,skinned,.1,true);if(fine)stick(b,w,'dark',0,LINTEL,4,.26,skinned,.1,true);}
+    // A wall down to the ground comes in two storeys: no piece may be longer than eight metres, upright ones neither.
+    else{for(const [y0,y1] of foot?[[foot,EAVE]]:[[0,4.4],[4.4,EAVE]]){sheet(b,w,far?'planks':'plaster',-2.2,2.2,y0,y1,skinned,true);stick(b,w,'dark',2,(y0+y1)/2,.3,y1-y0,skinned,.1,true);}if(fine)stick(b,w,'dark',0,LINTEL,4,.26,skinned,.1,true);}
   }
   b.done();yield;
   // 寄棟: a hipped roof, steep and concave. Thatch is thick at the eave and has no gutter.
-  const eu=U+1.5,ev=V+1.5,ridge=4.2,thick=far?.75:.3,rows=fine?4:2,cols=fine?4:2;
+  const eu=U+1.5,ev=V+1.5,ridge=4.2,thick=far?.75:.3,rows=fine?4:2,cols=fine?4:3;
   const profile=(t:number)=>EAVE+(RIDGE-EAVE)*(t-(far?.02:.05)*4*t*(1-t));
   const at=(s:number,f:number,t:number,long:boolean):P3=>long?[s*eu*(1-t),profile(t),f*(ev+(ridge-ev)*t)]:[f*eu*(1-t),profile(t),s*(ev+(ridge-ev)*t)];
   for(const long of [true,false])for(const s of [-1,1]){
     const n:P3=long?[s,1,0]:[0,1,s];
     for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){const t0=r/rows,t1=(r+1)/rows,f0=-1+2*k/cols,f1=-1+2*(k+1)/cols;facing(b,cloth.roof,[at(s,f0,t0,long),at(s,f1,t0,long),at(s,f1,t1,long),at(s,f0,t1,long)],n);}
-    for(let k=0;k<2;k++){const a=at(s,k-1,0,long),c=at(s,k,0,long),d:P3=[a[0],a[1]-thick,a[2]],e:P3=[c[0],c[1]-thick,c[2]];facing(b,far?'rope':'dark',[a,c,e,d],long?[s,0,0]:[0,0,s]);
+    for(let k=0;k<3;k++){const a=at(s,k*2/3-1,0,long),c=at(s,k*2/3-1/3,0,long),d:P3=[a[0],a[1]-thick,a[2]],e:P3=[c[0],c[1]-thick,c[2]];facing(b,far?'rope':'dark',[a,c,e,d],long?[s,0,0]:[0,0,s]);
       const i=(p:P3):P3=>long?[s*(U+.1),EAVE-.02,p[2]*V/ev]:[p[0]*U/eu,EAVE-.02,s*(V+.1)];facing(b,'dark',[d,e,i(e),i(d)],[0,-1,0]);}
   }
   b.beam([0,RIDGE+.05,-ridge-.3],[0,RIDGE+.05,ridge+.3],.9,.5,far?'rope':'dark');
@@ -132,8 +133,8 @@ function* outside(b:Bench,bays:readonly Bay[],skin:Skin,cloth:Cloth):Generator<v
 /** 遠い家: a veranda at the height of a brow, a stone to step up to it, and sandals a metre long, toes outward. */
 function veranda(b:Bench,skin:Skin){
   const {fine}=skin,top=1.7,u0=U+.24,u1=U+1.9,n=fine?6:2;
-  for(let k=0;k<n;k++){const a=u0+(u1-u0)*k/n,c=u0+(u1-u0)*(k+1)/n-.03;for(const s of [-1,1])facing(b,'planks',[[a,top,0],[c,top,0],[c,top,s*(V+.1)],[a,top,s*(V+.1)]],[0,1,0]);}
-  b.beam([u1,top-.2,-V-.1],[u1,top-.2,V+.1],.16,.4,'wood');for(const v of [-7.6,-3.8,0,3.8,7.6]){b.box(u1-.12,(top-.4)/2,v,.42,top-.4,.42,'wood',ALL&~(PY|NY));b.box(u1-.12,.08,v,.8,.2,.8,'rock',ALL&~NY);b.beam([u1-.05,top,v],[u1-.05,EAVE-.5,v],.34,.34,'wood',false);}
+  for(let k=0;k<n;k++){const a=u0+(u1-u0)*k/n,c=u0+(u1-u0)*(k+1)/n-.03;for(const s of [-1,1])facing(b,'planks',[[a,top,0],[c,top,0],[c,top,s*(V+.05)],[a,top,s*(V+.05)]],[0,1,0]);}
+  b.beam([u1,top-.2,-V-.05],[u1,top-.2,V+.05],.16,.4,'wood');for(const v of [-7.6,-3.8,0,3.8,7.6]){b.box(u1-.12,(top-.4)/2,v,.42,top-.4,.42,'wood',ALL&~(PY|NY));b.box(u1-.12,.08,v,.8,.2,.8,'rock',ALL&~NY);b.beam([u1-.05,top,v],[u1-.05,EAVE-.5,v],.34,.34,'wood',false);}
   facing(b,'black',[[u0+.3,0,-V],[u0+.3,0,V],[u0+.3,top,V],[u0+.3,top,-V]],[1,0,0]);
   const at=u1+.85;b.box(at,.4,1.9,1.5,.8,2.9,'rock',ALL&~NY);
   for(const v of [1.35,2.35]){
@@ -223,8 +224,6 @@ function movers(_p:Placed,skin:Skin):MoverPart[]{
   out.push({part:'beam',key:'steel',tint:'#010202',gloss:1,size:[.03,LINTEL-.1,.9],at:[U-.14,LINTEL/2,5.52],group:'gap'});
   return out;
 }
-/** Not drawn: too small to see, but still a matrix a normal can be taken from. */
-const gone=(out:Float32Array)=>{out[0]=out[5]=out[10]=.001;};
 function rule(_p:Placed,ctx:RuleContext):Rule{
   let tolls=0;const burn=(seconds:number)=>{const low=tolls>1;ctx.power('grand',low?5:12,seconds);ctx.power('grand-high',low?2.5:9,seconds);};
   return {
@@ -242,7 +241,7 @@ function rule(_p:Placed,ctx:RuleContext):Rule{
 }
 
 const MARK=['.....##.....','....####....','...######...','..########..','.##########.','############','.#........#.','.#.######.#.','.#.######.#.','.#.######.#.','.#.######.#.','.#.##..##.#.'];
-const kind:Kind={id:'grand',name:stage=>stage==='outer'?'遠い家':'大座敷',max:1,top:RIDGE,underDeck:false,tris:{high:8500,phone:3700,crown:2000},mark:()=>MARK,build,movers,rule,
+const kind:Kind={id:'grand',name:stage=>stage==='outer'?'遠い家':'大座敷',max:1,top:RIDGE,underDeck:false,tris:{high:5200,phone:3300,crown:2000},mark:()=>MARK,build,movers,rule,
   plans:[plan({rows:['ooo','ooo','ooo','ooo'],mouths:[],need:0,stub:0,lifts:MOUND,
     boxes:[box(LAMP.u,LAMP.v,1.1,1.1,3.2),box(TRAY.u,TRAY.v,1.2,1.2,.45),box(FIRE.u,FIRE.v,1.1,1.8,1.2),box(CUSHION.u,CUSHION.v,2.04,2.04,.3),box(SCREEN.u,SCREEN.v,SCREEN.w,.3,2.3)],
     gates:[[box(.675,0,.45,3.1,SOFT),box(1.9,-1.41,2.8,.3,SOFT)],[box(1.925,0,2.95,3.1,SOFT)]],

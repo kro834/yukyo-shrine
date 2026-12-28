@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {composeFinish} from './material-finish.ts';
 import {LAMP_CONE} from './fixture-shadow.ts';
 import {LAMP_SOFTNESS,type LampField,type Region} from './lamp-field.ts';
+import {NIGHT_BOUNDS,NIGHT_LIGHT as N} from './open-air.ts';
 
 /** Uniforms shared by every material of a world. */
 export type LampFieldUniforms={lampField:{value:THREE.DataArrayTexture};lampTint:{value:THREE.DataArrayTexture};/** Trodden lines and the glow of paper shades, see `LampField.notes`. */lampNotes:{value:THREE.DataArrayTexture};lampGrid:{value:THREE.Vector4};
@@ -44,16 +45,33 @@ const begin=THREE.ShaderChunk.lights_fragment_begin;
 const direct='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 /** The same district voltage curve as `hotelVoltage`, evaluated where the lamp hangs. */
 export const SAG=`float lampVoltage(vec3 at){float s=abs(floor((at.x+2.)/16.)+floor((at.z+2.)/16.)*7.+floor(at.y/4.8)*13.),t=mod(lampSag.x+s*17.31,76.);return 1.-lampSag.y*.84*smoothstep(0.,1.6,t)*(1.-smoothstep(4.,6.8,t));}\n`;
-function lightLoop(sag:boolean){
+/** How much stronger the moon shines on a house with gardens than on open country: boards are dark, and lanterns stand beside them. */
+const MOON=2;
+/** Metres that a ray towards the moon climbs and drifts west for every metre it goes north. */
+const CLIMB=N.y/-N.z,DRIFT=N.x/N.z,HIGH=(lip:number,eaves:number)=>(lip-eaves*CLIMB).toFixed(3);
+/** Moon and open sky at a surface, from what `LampField.light` says about the ground below it: over the rail, under the
+ * eaves and between the posts, at the height where the surface is. What faces the sky from the top of a roof lies outside. */
+const NIGHT=`
+ if(lampMix.x>0.0&&lampEarth.a>=0.0){
+  // The map is read a little off the surface; along the ray to the moon that place lies higher or lower.
+  float nightY=lampAt.y-lampLow+${(.36*CLIMB).toFixed(4)}*-lampFace.z,nightTop=step(max(${NIGHT_BOUNDS.indoors.toFixed(1)},lampEarth.g),nightY)*smoothstep(.2,.3,lampFace.y);
+  lampAir=max(lampEarth.a,nightTop);lampMoon=smoothstep(-.09,.09,nightY-lampEarth.g)*max(nightTop,1.0-smoothstep(-.09,.09,nightY-lampEarth.b));
+  if(lampMoon>0.0&&lampAir<.9){
+   float back=mod(lampFrom.z+2.0,4.0),rise=lampEarth.b+back*${CLIMB.toFixed(4)};
+   if(min(abs(rise-${HIGH(N.lip,N.eaves)}),abs(rise-${HIGH(N.hallLip,N.hallEaves)}))<.15){float post=abs(mod(lampAt.x-(lampAt.z-lampFrom.z+back)*${DRIFT.toFixed(4)},2.0)-1.0);lampMoon*=smoothstep(.07-back*.008,.09+back*.012,post);}
+  }
+  lampOpen=min(1.0,${N.sky}*lampAir+${(1-N.sky).toFixed(2)}*lampMoon);lampMoon*=${MOON.toFixed(2)};
+ }`;
+function lightLoop(sag:boolean,lift:number|null){
  // Most lights miss most pixels: skip the reflection model where a light contributes nothing.
  let chunk=begin.split(direct).join('if ( directLight.visible ) { '+direct+' }');
  const must=(from:string,to:string)=>{if(!chunk.includes(from))throw new Error('three light chunk changed: '+from.slice(0,60));chunk=chunk.replace(from,to);};
  must('IncidentLight directLight;',`IncidentLight directLight;
  vec3 lampAt=cameraPosition+(vec4(geometryPosition,0.0)*viewMatrix).xyz,lampFace=(vec4(nonPerturbedNormal,0.0)*viewMatrix).xyz,lampFrom=lampAt+lampFace*.36;
  // Read on the lit side of the surface, never inside the wall it belongs to.
- float lampLow=lampGround(lampFrom);vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
+ ${lift===null?'float lampLow=0.0;':`vec4 lampEarth=textureLod(lampField,vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0);float lampLow=lampEarth.r;`}vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
  vec4 lampSample=textureLod(lampField,lampUv,0.0),lampHue=textureLod(lampTint,lampUv,0.0);
- float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x;vec3 lampBounce=vec3(0.0);
+ float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x,lampMoon=lampOpen,lampAir=lampOpen;vec3 lampBounce=vec3(0.0);${lift===null?'':NIGHT}
  if(lampLit>.0005){
   vec3 lampOffset=lampSample.xyz/lampSample.w,lampPlace=vec3(lampFrom.x+lampOffset.x,lampLow+lampUv.z*4.8+lampOffset.z,lampFrom.z+lampOffset.y),lampVector=lampPlace-lampAt;
   ${sag?'lampLit*=lampVoltage(lampPlace);':''}
@@ -74,9 +92,9 @@ function lightLoop(sag:boolean){
    reflectedLight.directSpecular+=streakColor[i]*lampTone*(lampMix.x*far*max(dot(lampFace,to),0.0)/(r2+${(LAMP_SOFTNESS**2).toFixed(4)}))*BRDF_GGX(normalize((viewMatrix*vec4(to,0.0)).xyz),geometryViewDir,geometryNormal,lampFloor);
   }
  }`);
- // Moonlight only falls where the sky is open.
- must('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight );directLight.color*=lampOpen;directLight.visible=lampOpen>0.0;');
- must('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );irradiance+=lampBounce+lampSky*lampOpen*(.55+.45*lampFace.y)+vec3(.60,.80,1.0)*(lampMix.z*(.4+.6*saturate(dot(geometryNormal,geometryViewDir)))/(dot(geometryPosition,geometryPosition)+3.0));
+ // Moonlight only falls where the moon is to be seen.
+ must('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight );directLight.color*=lampMoon;directLight.visible=lampMoon>0.0;');
+ must('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );irradiance+=lampBounce+lampSky*lampAir*(.55+.45*lampFace.y)+vec3(.60,.80,1.0)*(lampMix.z*(.4+.6*saturate(dot(geometryNormal,geometryViewDir)))/(dot(geometryPosition,geometryPosition)+3.0));
  // What the flashlight hits lights the room around it.
  if(torchSpotColor.g>0.0){vec3 to=torchSpot.xyz-lampAt;float r2=dot(to,to);irradiance+=torchSpotColor*((.3+.7*max(dot(lampFace,to)*inversesqrt(r2+1e-4),0.0))/(r2+torchSpot.w));}`);
  return chunk;
@@ -92,13 +110,13 @@ uniform sampler2DArray lampNotes;
 vec2 lampNote(vec3 p){return textureLod(lampNotes,vec3((p.xz-lampGrid.xy)*lampGrid.zw,lampLevel(p)),0.0).rg;}
 #endif
 `;
-const patched=new Map<boolean,string>();let physical:string|undefined;
+const patched=new Map<string,string>();let physical:string|undefined;
 export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/** `LampField.liftLayer`. */lift?:number|null};
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
 export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
- composeFinish(material,'lamp-field-v5'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
-  Object.assign(shader.uniforms,uniforms);let loop=patched.get(sag);if(!loop)patched.set(sag,loop=lightLoop(sag));
+ composeFinish(material,'lamp-field-v6'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+  Object.assign(shader.uniforms,uniforms);const kind=sag+'|'+lift;let loop=patched.get(kind);if(!loop)patched.set(kind,loop=lightLoop(sag,lift));
   // A shade finish that ran before this one asks how brightly the lamp inside burns.
   const shade=shader.fragmentShader.includes('LAMP_SHADE');
   shader.fragmentShader=shader.fragmentShader

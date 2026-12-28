@@ -5,9 +5,9 @@ import type {GraphicsQuality} from './preferences.ts';
 /** Draws the figures that only the hand mirror shows, through walls, over whatever is bound. */
 export function renderEnemyEcho(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.PerspectiveCamera){
  const background=scene.background,mask=camera.layers.mask,autoClear=renderer.autoClear,shadowUpdate=renderer.shadowMap.autoUpdate;
- scene.background=null;camera.layers.set(1);renderer.autoClear=false;renderer.clearDepth();renderer.shadowMap.autoUpdate=false;
- renderer.render(scene,camera);
- scene.background=background;camera.layers.mask=mask;renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadowUpdate;
+ scene.background=null;camera.layers.set(1);renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;
+ try{renderer.clearDepth();renderer.render(scene,camera);}
+ finally{scene.background=background;camera.layers.mask=mask;renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadowUpdate;}
 }
 /** Whether this device can draw into a high-range picture. The rare one that cannot gets the scene straight on screen. */
 export const highRange=(renderer:THREE.WebGLRenderer)=>renderer.extensions?.has('EXT_color_buffer_float')||renderer.extensions?.has('EXT_color_buffer_half_float');

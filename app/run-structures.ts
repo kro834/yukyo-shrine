@@ -4,6 +4,7 @@ import type {Obstacle,Position} from './movement.ts';
 import type {Moment,Place} from './run-state.ts';
 import {seededRandom} from './seeded-random.ts';
 import {createStructureRuntime} from './structures/index.ts';
+import {Den} from './structures/kinds/azekura.ts';
 import type {Follower,Send} from './structures/ride.ts';
 import type {RuleContext,StructureCue} from './structures/types.ts';
 /** Height of the eyes over a floor. */
@@ -16,7 +17,7 @@ const RULES=0x2c7d15;
 /** What the rules ask of the bell. */
 type Bell={strike(at:Position):boolean;rest(seconds:number):void;readonly clock:{readonly phase:0|1|2}};
 /** Fields the masks may bring along. Asked for by name, so that this works before they do and after. */
-type Pursuit={standIn?:((p:Position)=>Position|null)|null;quiet?:((x:number,z:number)=>number)|null;avoid?:((x:number,z:number)=>boolean)|null};
+type Pursuit={standIn?:((p:Position)=>Position|null)|null;quiet?:((x:number,z:number)=>number)|null;avoid?:((x:number,z:number)=>boolean)|null;den?:Den|null};
 /** The structures while a run lasts: what their machines ask of masks, bell, lamps and ear, and what body, ground and hand
  * ask of them. Everything of theirs lies on the ground floor; whoever stands on a deck above is none of their business. */
 export function createRunStructures({seed,stage,camera,layout,enemies,signals,cues,search,house,raised}:Place,now:Moment){
@@ -45,6 +46,7 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
   const low=()=>now.elevation<.5,pursuit:Pursuit=enemies as unknown as Pursuit;
   if('standIn' in pursuit)pursuit.standIn=p=>run.standIn(p);
   if('avoid' in pursuit)pursuit.avoid=reserved;
+  const store=plan.placed.findIndex(p=>p.kind==='azekura');if('den' in pursuit)pursuit.den=store<0?null:new Den(plan.placed[store],()=>run.state(store)===1);
   const quiet='quiet' in pursuit;if(quiet)pursuit.quiet=(x,z)=>run.hush(x,z);
   const send:Send=(id,to,wait,seconds)=>enemies.carry(id,to,wait,seconds);
   /** The mask on the visitor's heels leaps after him, and none is left standing in a gate. */
@@ -52,7 +54,7 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
     if(!now.awake)return;const {actors}=enemies;masks.length=Math.min(masks.length,actors.length);
     for(let i=0;i<actors.length;i++){
       const e=actors[i],m=masks[i]??={id:0,x:0,z:0,floor:0,chasing:false};
-      if(e.floor<.5&&!enemies.flights.has(e.id)){const out=run.evict(e.position,live,'masks');if(out){e.position.x=out.x;e.position.z=out.z;}}
+      if(e.floor<.5&&!enemies.flights.has(e.id)){const out=run.evict(e.position,live,e.kind==='mire'?'visitor-low':'masks');if(out){e.position.x=out.x;e.position.z=out.z;}}
       m.id=e.id;m.x=e.position.x;m.z=e.position.z;m.floor=e.floor;m.chasing=!e.dormant&&e.brain.mode==='chase';
     }
     run.follow(live,masks,here,send);
@@ -62,7 +64,8 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
   return {
     set night(bell:Bell){own.night=bell;},set lessMotion(on:boolean){own.lessMotion=on;},
     get riding(){return run.riding;},sightDoors:run.sightDoors,
-    gates:(who:'visitor'|'masks'):Obstacle[]=>run.gates(who==='visitor'&&now.posture.crouching?'visitor-low':who),
+    /** `small`: for those that crawl anyway, and for every eye. */
+    gates:(who:'visitor'|'masks'|'small'):Obstacle[]=>run.gates(who==='small'||who==='visitor'&&now.posture.crouching?'visitor-low':who),
     prompt:()=>run.prompt(here,now.elevation,!now.posture.crouching),interact:()=>run.interact(here,now.elevation),
     pace:(p:Position,elevation:number)=>elevation<.5?run.pace(p):1,
     /** Factor on the noise the visitor makes, unless the masks ask for it themselves. */

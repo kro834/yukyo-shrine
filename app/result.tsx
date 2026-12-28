@@ -5,6 +5,7 @@ import {PlaceBackdrop,Print,RankSeal} from './place-backdrop';
 import {PLAY_MODES} from './play-mode';
 import type {ScoreResult} from './records';
 import type {Session} from './screen-flow';
+import {RANK} from './seals';
 import {STAGES} from './stage-profile';
 const BEST={first:'初めての踏破',score:'これまでで最も高い',time:'これまでで最も速い'} as const;
 const points=(n:number)=>(n<0?'−':'')+Math.abs(n).toLocaleString('ja-JP');
@@ -15,7 +16,7 @@ export function Result({session,result,facts,best,next,onSame,onNext,onElsewhere
  return <div data-ui="" className="screen"><main ref={ref} className="view result" aria-labelledby="result-title" data-still={still||undefined}>
   <PlaceBackdrop stage={session.stage} mode="result" still={!!still}/><div className="result-shade" aria-hidden="true"/>
   <section className="goshuin paper" aria-label="踏破のしるし"><p className="v goshuin-mode">踏破　{PLAY_MODES.find(m=>m.id===session.mode)!.name}</p><h1 id="result-title" className="v" style={{'--n':[...place.name].length} as CSSProperties}><Print text="幽境之印"/><span>{place.name}</span></h1>
-   <span className="goshuin-rank" role="img" aria-label={result.rank?'位 '+result.rank:'踏破'}><RankSeal rank={result.rank}/>{result.rank&&<b aria-hidden="true">{result.rank}</b>}</span></section>
+   <span className="goshuin-rank" role="img" aria-label={result.rank?`位 ${RANK[result.rank].sign} (${result.rank})`:'踏破'}><RankSeal rank={result.rank}/>{result.rank&&<b aria-hidden="true">{result.rank}</b>}</span></section>
   <section className="ledger" data-scroll="" aria-label="この夜の記し">
    {result.rank!==null&&<p className="ledger-total"><b>{points(result.score)}</b><span>点</span>{best&&<em>{BEST[best]}</em>}</p>}{result.rank===null&&<p className="ledger-total"><b className="ledger-walk">歩き終えた</b>{best&&<em>{BEST[best]}</em>}</p>}
    {result.rank!==null&&<table><tbody>{result.lines.map((l,i)=><tr key={l.label} style={{'--i':i} as CSSProperties}><th scope="row">{l.label}</th><td>{l.detail}</td><td data-minus={l.points<0||undefined}>{points(l.points)}</td></tr>)}

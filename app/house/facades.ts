@@ -1,12 +1,13 @@
-import {DIR,buildingAt,type Dir} from '../corridor-plans.ts';
-import type {Cell} from '../shrine-layout.ts';
+import {DIR,buildingAt,key,type Dir} from '../corridor-plans.ts';
+
+import type {Wall} from '../shrine-layout.ts';
 import {NY,PY} from '../static-batch.ts';
 import type {StageId} from '../stage-profile.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
-import {buildHood,sheets,type HoodEnd,type HoodSkin,type Point} from './bridges.ts';
-import type {EdgeFrame} from './frame.ts';
-import {litPanels,litTransom,plate,FIRST,LIT,type Plate} from './panels.ts';
+import {buildHood,cellUnderDeck,crest,roofedStage,sheets,type HoodEnd,type HoodSkin,type Point} from './bridges.ts';
+import {edgeFrame,type EdgeFrame} from './frame.ts';
+import {dirOf,insideOf,litPanels,litTransom,plate,FIRST,LIT,type Plate} from './panels.ts';
 
 /** What the outside of a house is made of. `roof` null: the stage has a ceiling over its courts, the wall goes up to it. */
 export type FacadeSkin={panel:MaterialKey;dado:MaterialKey;frame:MaterialKey;rail:MaterialKey;foot:MaterialKey;roof:MaterialKey;gable:MaterialKey;soffit:MaterialKey;/** The high wall under the roof of a covered court. */upper:MaterialKey;cornice:MaterialKey;hood:HoodSkin|null;/** Ways to fill a bay, taken in turns along a front. */bays:readonly string[]};
@@ -62,7 +63,7 @@ export function buildFoot(kit:Kit,{f,level,drop,low,ends,skin}:Pick<Front,'f'|'l
 }
 /** Posts, rails and what fills them. */
 function buildFrame(p:Plate,o:Front){
-  const {kit,FRONT,SIDES,f}=p,{skin,top,low,ends,bay}=o,{mobile}=kit,{t,w}=spanOf(ends),wall=Math.min(top,o.hood?HOOD.root:top),variation=f.cx*3+f.cz*5+f.dir;
+  const {kit,SIDES,f}=p,{skin,top,low,ends,bay}=o,{mobile}=kit,{t,w}=spanOf(ends),wall=Math.min(top,o.hood?HOOD.root:top),variation=f.cx*3+f.cz*5+f.dir;
   for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const){
     // One post serves both sides of an outer corner: the side whose right end it is brings it.
     if(e.turn==='out'&&s<0&&!e.rail)continue;const width=e.turn==='out'?.5:.14;
@@ -79,7 +80,7 @@ function buildFrame(p:Plate,o:Front){
   p.bar(t,wall-.1,.07,w,.2,skin.rail,NY);
   if(top>wall+.3)gallery(p,o,wall);
   else if(top>wall+.01)p.bar(t,(top+wall)/2,.01,w,top-wall,skin.panel);
-  void FRONT;
+
 }
 /** The filling of one bay by its letter: framed plaster, boards, shutters, a barred window, tin, painted canvas boards. */
 function fill(p:Plate,bay:string,t:number,w:number,top:number,skin:FacadeSkin,variation:number){
@@ -161,7 +162,7 @@ function roof(kit:Kit,{f,top,ends,skin,tight}:Front,mode:'full'|'eave'){
   out.done();
 }
 /** A little roof of its own over a wall that stands under the open sky. */
-function coping(kit:Kit,{f,top,ends,skin}:Front){
+function coping(kit:Kit,{f,top,ends,skin}:Pick<Front,'f'|'top'|'ends'|'skin'>){
   const out=sheets(kit),crest=top+.42,P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},along:Point=[-f.dz||0,0,f.dx];
   for(const w of [1,-1]){
     const u=2+w*.55,tip=(e:End,s:number)=>s*(e.turn==='out'&&e.same?2+w*.55:e.turn==='in'&&e.same?2-w*.55:2),a=tip(ends[0],-1),b=tip(ends[1],1),look:Point=[f.dx*w,0,f.dz*w];
@@ -172,21 +173,38 @@ function coping(kit:Kit,{f,top,ends,skin}:Front){
   for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(!e.same||e.turn==='end')out.face(skin.gable,[P(s*2,top-.05,1.45),P(s*2,crest,2),P(s*2,top-.05,2.55)],[along[0]*s,0,along[2]*s]);
   out.done();
 }
-/** 築地塀: the earthen wall round open country, with the five pale lines of a temple of rank. Both of its sides are ours. */
-export function buildPrecinctWall(kit:Kit,o:Front,rocky:boolean){
+/** 築地塀: the earthen wall round open country, with the five pale lines of a temple of rank. Its inner face and its roof come from `fieldWall`; this is the face towards a garden. */
+export function buildPrecinctFront(kit:Kit,o:Front,rocky:boolean){
   const {f,top,low,skin}=o;buildFoot(kit,o);kit.level(o.level);
-  for(const outside of [true,false]){
-    const p=plate(f,outside?FACE:1.86,outside),{t,w}=outside?spanOf(o.ends):{t:0,w:4},earth:MaterialKey=rocky?'rock':'plaster';
-    p.bar(t,(top-low)/2,.004,w,top+low,earth);if(rocky)continue;
-    p.bar(t,(.55-low)/2,.05,w,.55+low,'stone',PY);
-    if(!kit.mobile)for(let i=0;i<5;i++)p.bar(t,1.25+i*.52,.012,w,.05,'paper');
-    p.bar(t,top-.12,.06,w,.2,skin.rail,NY);
+  const p=plate(f,FACE,true),{t,w}=spanOf(o.ends);earthFace(p,t,w,low,top,rocky,skin.rail);if(o.lid!==null)upperWall(p,o,o.lid);
+}
+function earthFace(p:Plate,t:number,w:number,low:number,top:number,rocky:boolean,rail:MaterialKey){
+  p.bar(t,(top-low)/2,.004,w,top+low,rocky?'rock':'plaster');if(rocky)return;
+  p.bar(t,(.55-low)/2,.05,w,.55+low,'stone',PY);if(!p.kit.mobile)for(let i=0;i<5;i++)p.bar(t,1.3+i*.52,.012,w,.045,'paper');p.bar(t,top-.14,.06,w,.2,rail,NY);
+}
+/** Height of the walls round open country. The eye takes everything under the open sky to end at 4.15 m. */
+export const PRECINCT=4.2;
+/** The wall between open country and whatever is not: one earthen face for every side one can stand on, and a little roof. Under rock it is rock up to the ceiling. */
+export function fieldWall(kit:Kit,w:Wall){
+  const {layout}=kit,[cx,cz]=insideOf(w),rocky=roofedStage(kit.stage)||cellUnderDeck(cx,cz),sides:readonly (readonly [number,number,number])[]=w.twoSided?[[cx,cz,1],[cx-w.insideX,cz-w.insideZ,-1]]:[[cx,cz,1]],level=Math.max(...sides.map(([x,z])=>crest(layout,x,z)));
+  kit.level(level);
+  for(const [x,z,s] of sides){
+    const c=layout.grid.get(key(x,z));if(!c)continue;const f=edgeFrame(kit,x,z,dirOf(-w.insideX*s,-w.insideZ*s)),floor=layout.relief.plane(x,z),low=Math.max(0,level-Math.min(floor(...f.point(-2,1.9)),floor(...f.point(2,1.9))));
+    earthFace(plate(f,1.86),0,4,low,rocky?Math.max(c.h,w.h):PRECINCT,rocky,'dark');
   }
-  if(o.lid!==null)upperWall(plate(f,FACE,true),o,o.lid);else coping(kit,o);
+  if(!rocky)laneCoping(kit,w,PRECINCT);
+}
+/** The little roof over a wall between two places that have none. */
+export function laneCoping(kit:Kit,w:Wall,top:number){
+  const {layout}=kit,[cx,cz]=insideOf(w),dir=dirOf(-w.insideX,-w.insideZ),[dx,dz]=DIR[dir],has=(x:number,z:number)=>layout.grid.has(key(x,z)),height=crest(layout,cx,cz);
+  const end=(s:number):End=>{
+    const x=cx+(-dz||0)*s,z=cz+dx*s,there=has(x,z),same=!there||Math.abs(crest(layout,x,z)-height)<.02,rail=false,under=false;
+    return !there?{turn:'out',same:!w.twoSided,rail,under}:!w.twoSided&&has(x+dx,z+dz)?{turn:'in',same,rail,under}:{turn:'on',same,rail,under};
+  };
+  coping(kit,{f:edgeFrame(kit,cx,cz,dir),top,ends:[end(-1),end(1)],skin:facadeSkin(kit.stage,'field')});
 }
 
 /** Which letter fills a bay: fronts are dealt by building and side, and their pattern runs along the wall. */
 export function bayOf(kit:Kit,skin:FacadeSkin,cx:number,cz:number,dir:Dir,deal:(x:number,z:number)=>number){
   const b=buildingAt(cx,cz),pattern=skin.bays[deal(b*7+dir,b*3+(DIR[dir][0]?cx:cz))%skin.bays.length],along=DIR[dir][0]?cz:cx;return pattern[((along%pattern.length)+pattern.length)%pattern.length];
 }
-export type HouseCell=Cell;

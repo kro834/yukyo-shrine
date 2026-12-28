@@ -4,7 +4,7 @@ import {HAI,HOLE} from '../palette.ts';
 
 /** What fire leaves of a joined guardian: char in cells a finger wide, here and there glazed; ash on whatever faces the
  * ceiling; burnt gesso; and inside the joints a heat that is not quite out. */
-export const CHAR:Stuff={color:'#28231f',rough:.84,grain:.72,mottle:.4},GLAZED:Stuff={color:'#231e1b',rough:.55,grain:.72,mottle:.3},ASH:Stuff={color:'#8e8880',rough:.97,grain:.5,mottle:.3},
+export const CHAR:Stuff={color:'#28231f',rough:.84,grain:.72,mottle:.4},GLAZED:Stuff={color:'#231e1b',rough:.68,grain:.72,mottle:.3},ASH:Stuff={color:'#8e8880',rough:.97,grain:.5,mottle:.3},
  GESSO:Stuff={color:'#d2c8b4',rough:.55,grain:.54,mottle:.2},BURNT:Stuff={...HAI,grain:.52,mottle:.3},HEART:Stuff={color:'#0a0605',rough:1,ember:.7};
 /** Squares along one side of a net on this machine: phones get about two thirds. */
 export const along=(s:Sculpt,count:number,least=2)=>Math.max(least,Math.round(count*s.detail**.84));

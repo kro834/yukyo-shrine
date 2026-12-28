@@ -8,7 +8,7 @@ export class FramePacer{
   if(rate===Infinity){this.rate=rate;this.next=-Infinity;return true;}
   const gap=1000/rate;
   // A new rate starts at once; so does a clock that jumped, back or far ahead.
-  if(rate!==this.rate||time<this.next-gap-1||time>this.next+gap){this.rate=rate;this.next=time+gap;return true;}
+  if(rate!==this.rate||!(time>=this.next-gap-1&&time<=this.next+gap)){this.rate=rate;this.next=time+gap;return true;}
   // Half a millisecond of grace: display clocks jitter, and a frame missed by a hair would wait for the next refresh.
   if(time<this.next-.5)return false;
   this.next+=gap;return true;

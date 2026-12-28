@@ -81,7 +81,7 @@ export const fox:Design={
   w.feet.forEach((foot,i)=>{const on=foot.load===1;if(!on&&m.landed[i]){m.steps++;m.skip=m.steps%9===0&&f.read==='patrol'?i:m.skip===i?-1:m.skip;}m.landed[i]=on;});
   const skip=m.skip>=0?w.feet[m.skip].y/.12*f.idle*(1-go):0;
   // When he stands still, his cloth stops with him; when he is struck down, it drops.
-  const held=poised||f.read==='sleep'||f.read==='giveup';for(const [t,rest,drop,weight] of cloths.get(r)!){const fallen=f.stun>.02;t.stiff=out?3:f.read==='sleep'?90:held?Math.max(20,rest.stiff):rest.stiff;t.keep=held||fallen?.62:rest.keep;t.gravity=fallen?weight:rest.gravity;t.limit=fallen?drop:rest.limit;}
+  const held=poised||f.read==='sleep'||f.read==='giveup';for(const [t,rest,drop,weight] of cloths.get(r)!){const fallen=f.stun>.02;t.stiff=out?3:held?Math.max(/* Asleep, the sash reaches the floor and would creep there for a second. */f.read==='sleep'?35:20,rest.stiff):rest.stiff;t.keep=held||fallen?.62:rest.keep;t.gravity=fallen?weight:rest.gravity;t.limit=fallen?drop:rest.limit;}
   const heel=mix(mix(mix(.52,.30,go),.40,search),.62,look);
   for(const k of HANDS){
    const d=k==='L'?1:-1,i=k==='R'?0:1,foot=w.feet[i],own=m.foot[k],to=set[k],stands=k!==m.air,free=stands?1-settled:1,up=smooth(0,1,aloft(k)),

@@ -95,7 +95,8 @@ export function* raiseSectorLayout(seed=1,stage:StageId='shrine'){
   const hill:Hill|null=relief.flat?null:(ax,az,ay,bx,bz,by)=>relief.blocked(ax,az,ay+(raised(ax,az)??0),bx,bz,by+(raised(bx,bz)??0));
   yield;const movers=planMovers(plan,seed,stage);
   // `cells`: what the house builds; `walked`: that and the floors of the structures, for whoever walks, sees or draws a map.
-  return {cells:walked.filter(c=>c.section!=='structure'),walked,grid,...envelope,obstacles:[...envelope.obstacles,...structures.boxes,...gateFrames(movers)],movers,rooms,expansionAreas:rooms,sectors,stages:sectors,stage,connections:plan.connections,landforms,plan,relief,land,raised,ground,/** Whether the ground itself hides one body from another; asked after the walls. */hill,structures,courts:[] as {x:number;z:number;rx:number;rz:number;h:number}[],paddies:[] as {x1:number;x2:number;z1:number;z2:number}[]};
+  // `joined`: false between two neighbouring cells that a structure keeps apart.
+  return {cells:walked.filter(c=>c.section!=='structure'),walked,grid,joined:structures.joined,...envelope,obstacles:[...envelope.obstacles,...structures.boxes,...gateFrames(movers)],movers,rooms,expansionAreas:rooms,sectors,stages:sectors,stage,connections:plan.connections,landforms,plan,relief,land,raised,ground,/** Whether the ground itself hides one body from another; asked after the walls. */hill,structures,courts:[] as {x:number;z:number;rx:number;rz:number;h:number}[],paddies:[] as {x1:number;x2:number;z1:number;z2:number}[]};
 }
 export function createSectorLayout(seed=1,stage:StageId='shrine'){const work=raiseSectorLayout(seed,stage);for(;;){const step=work.next();if(step.done)return step.value;}}
 export type SectorLayout=ReturnType<typeof createSectorLayout>;

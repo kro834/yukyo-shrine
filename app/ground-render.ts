@@ -23,7 +23,9 @@ export function createGroundRender(scene:THREE.Scene,camera:THREE.Camera,beam:TH
   const floored=(x:number,z:number)=>grid.has(Math.round(x/CELL)+','+Math.round(z/CELL));
   /** The ground under the eye, evened out where a slope begins and ends. */
   const eye=(x:number,z:number,floor=0)=>relief.flat||floor>=UPSTAIRS?ground(x,z,floor):eyeLift(relief,floored,x,z)+(raised(x,z)??0);
-  return {lower,eye,raise(){
+  /** `upstairs`: the visitor belongs to an upper storey, or something carries him there. His height alone does not tell: who
+   * is thrown over the end of a bridge flies high, and is still of the ground storey. */
+  return {lower,eye,raise(upstairs=false){
     if(moved.length)lower();
     for(const o of scene.children){
       const kind=o as THREE.Object3D&{isLight?:boolean;isInstancedMesh?:boolean;isPoints?:boolean;isHemisphereLight?:boolean;isDirectionalLight?:boolean};
@@ -31,7 +33,7 @@ export function createGroundRender(scene:THREE.Scene,camera:THREE.Camera,beam:TH
       // A lamp hangs from its building; only bodies and things stand on the floors in it. A bare object is where a lamp points.
       const {x,y,z}=o.position,by=(o.userData.lift as number|undefined)??(kind.isLight||o.type==='Object3D'?land:ground)(x,z,y);if(by)put(o,by);
     }
-    const {x,y,z}=camera.position,by=eye(x,z,y);if(by){put(camera,by);put(beam,by);put(beam.target,by);}
+    const {x,z}=camera.position,by=upstairs?ground(x,z,UPSTAIRS):eye(x,z);if(by){put(camera,by);put(beam,by);put(beam.target,by);}
   }};
 }
 export type GroundRender=ReturnType<typeof createGroundRender>;

@@ -36,6 +36,8 @@ export function wheelRule(p:Placed,ctx:RuleContext,sluice=SLUICE):Rule{
     state:()=>open>0?1:0,prompt,
     use(at,floor){if(!prompt(at,floor))return false;open=FLOOD.open;ctx.hear(axis,{radius:FLOOD.call,limit:1,cause:'sluice'});return true;},
     step(dt){
+      // One bad reading of the clock would stop the wheel for the rest of the night: what is no angle stays none.
+      if(!(dt>0&&dt<Infinity))return null;
       clock=(clock+dt*(open>0?1.6:1))%TURN;
       if(open>0){open-=dt;if(open<=0)refill=FLOOD.refill;}else if(refill>0)refill-=dt;
       return null;
@@ -120,14 +122,17 @@ function faces(b:Bench){
 }
 type Faces=ReturnType<typeof faces>;
 
+/** Over this height the light map counts a point as outdoors: pale walls would stand there in the moon, as if the roof were
+ * open. So everything above it is boarded dark. */
+const SOOT=4.5;
 /** The passage as one walks it: walls with a dado, posts, and the opening towards the wheel. */
 function passage(b:Bench,f:Faces,d:Dress,p:Placed,fine:boolean,top:(z:number)=>number,open:(i:number,to:number)=>boolean){
   for(let i=0;i<3;i++){const c=(i-1)*4,x0=c-2,x1=c+2,side=i-1;if(!floorAt(p,i,0))continue;
     b.box(c,-.06,-2,4,.12,4,d.floor,d.floor==='planks'?ALL:PY);
-    if(side){f.z(d.dado,x0,x1,0,1.15,-.2,-1);f.z(d.inner,x0,x1,1.15,top(0),-.2,-1);b.box(c,1.17,-.24,4,.09,.09,d.post,NZ|PY|NY);b.box(c,.09,-.24,4,.18,.08,d.post,NZ|PY);}
+    if(side){f.z(d.dado,x0,x1,0,1.15,-.2,-1);f.z(d.inner,x0,x1,1.15,Math.min(SOOT,top(0)),-.2,-1);if(top(0)>SOOT)f.z('dark',x0,x1,SOOT,top(0),-.2,-1);b.box(c,1.17,-.24,4,.09,.09,d.post,NZ|PY|NY);b.box(c,.09,-.24,4,.18,.08,d.post,NZ|PY);}
     if(!open(i,3)){f.z(d.dado,x0,x1,0,1.15,-3.8,1);f.z(d.inner,x0,x1,1.15,top(-3.8),-3.8,1);b.box(c,1.17,-3.76,4,.09,.09,d.post,PZ|PY|NY);b.box(c,.09,-3.76,4,.18,.08,d.post,PZ|PY);}
     // Where the next cell has lost its lane it is boarded up.
-    for(const s of S)if((i+s<0||i+s>2)?!open(i,s>0?0:2):!floorAt(p,i+s,0)){f.x(d.dado,-4,0,0,1.15,c+s*1.8,-s);f.x(d.inner,-4,0,1.15,top(-4),c+s*1.8,-s,top(0));b.box(c+s*1.76,1.17,-2,.09,.09,4,d.post,(s>0?NX:PX)|PY|NY);}
+    for(const s of S)if((i+s<0||i+s>2)?!open(i,s>0?0:2):!floorAt(p,i+s,0)){f.x(d.dado,-4,0,0,1.15,c+s*1.8,-s);if(top(0)>SOOT){f.x(d.inner,-4,0,1.15,3.3,c+s*1.8,-s);f.x('dark',-4,0,3.3,top(-4),c+s*1.8,-s,top(0));}else f.x(d.inner,-4,0,1.15,top(-4),c+s*1.8,-s,top(0));b.box(c+s*1.76,1.17,-2,.09,.09,4,d.post,(s>0?NX:PX)|PY|NY);}
   }
   if(fine)for(const s of S)if(floorAt(p,s+1,0)){b.box(s*4,top(-.2)/2,-.22,.16,top(-.2),.12,d.post,UPRIGHT&~PZ);if(!open(s+1,3))b.box(s*4,top(-3.8)/2,-3.78,.16,top(-3.8),.12,d.post,UPRIGHT&~NZ);b.box(s*4,2.42,-.23,4,.13,.07,d.post,NZ|PY|NY);if(!open(s+1,3))b.box(s*4,2.42,-3.77,4,.13,.07,d.post,PZ|PY|NY);}
   for(const x of [-2,2]){b.box(x,top(-.2)/2,-.2,.26,top(-.2),.26,d.post,UPRIGHT);b.box(x,top(-3.8)/2,-3.84,.22,top(-3.8),.22,d.post,UPRIGHT);}
@@ -156,7 +161,7 @@ function outside(b:Bench,f:Faces,d:Dress,fine:boolean,top:(z:number)=>number,ope
   if(open(1,3)){b.box(0,3.12,-4.02,4,.3,.36,d.post,ALL&~PX&~NX);f.z(d.wall,-2,2,3.27,lay(4.1),-4.12,-1);f.z(d.inner,-2,2,3.27,top(3.9),-3.86,1);}
   for(const s of S){const at=s*6.1,mouth=open(s+1,s>0?0:2),out=s>0?PX:NX;
     f.x(d.wall,0,4.12,.3,lay(0),at,s,lay(4.1));b.box(s*6.18,.13,2.1,.3,.4,4.3,d.kerb,out|PY);
-    if(mouth){f.x(d.wall,-4.12,0,3.3,lay(4.1),at,s,lay(0));f.x(d.inner,-4,0,3.3,top(4),s*5.86,-s,top(0));b.box(s*5.98,3.18,-2,.38,.28,4.1,d.post,ALL&~PZ&~NZ);}
+    if(mouth){f.x(d.wall,-4.12,0,3.3,lay(4.1),at,s,lay(0));f.x(top(0)>SOOT?'dark':d.inner,-4,0,3.3,top(4),s*5.86,-s,top(0));b.box(s*5.98,3.18,-2,.38,.28,4.1,d.post,ALL&~PZ&~NZ);}
     else{f.x(d.wall,-4.12,0,.3,lay(4.1),at,s,lay(0));b.box(s*6.18,.13,-2.1,.3,.4,4.2,d.kerb,out|PY);}
     for(const z of [-4.02,0,4.02])b.box(s*6.02,lay(z)/2,z,.3,lay(z),.3,d.post,UPRIGHT);
     if(fine){b.box(s*6.15,3.42,2.05,.09,.2,4.1,d.post,out|PY|NY);for(const z of [1.05,2.05,3.05])b.box(s*6.125,1.85,z,.05,3.1,.07,d.post,out|PZ|NZ);}
@@ -172,7 +177,7 @@ function roof(b:Bench,d:Dress,fine:boolean){
     }
     // Boarded underside: seen from the passage over the ties and from the lane under the eaves.
     for(const [z0,z1] of [[0,2.6],[2.6,EAVE]] as const)for(const h of S){const x0=h<0?-END:0,x1=h<0?0:END,[a,c]=s>0?[x1,x0]:[x0,x1];b.quad(wood,[a,pitch(z1),s*z1],[c,pitch(z1),s*z1],[c,pitch(z0),s*z0],[a,pitch(z0),s*z0],[[a,pitch(z1),s*z1],[a,pitch(z0),s*z0]]);}
-    for(const h of S)b.beam([h*3.375-3.375,pitch(EAVE)+.07,s*EAVE],[h*3.375+3.375,pitch(EAVE)+.07,s*EAVE],.07,.2,d.post,h!==0);
+    for(const h of S)b.beam([h*3.375-3.375,pitch(EAVE)+.07,s*EAVE],[h*3.375+3.375,pitch(EAVE)+.07,s*EAVE],.07,.2,d.post);
     for(const x of [-END,END]){b.beam([x,pitch(EAVE)+.08,s*EAVE],[x,pitch(2.6)+.08,s*2.6],.09,.26,d.post,false);b.beam([x,pitch(2.6)+.08,s*2.6],[x,RIDGE+.10,0],.09,.26,d.post,false);}
     if(fine)for(let i=0;i<9;i++){const x=-6+i*1.5;if(s<0)b.beam([x,pitch(2.9)-.07,-2.9],[x,RIDGE-.10,0],.08,.13,wood,false,false);b.beam([x,pitch(2.9)-.07,s*2.9],[x,pitch(EAVE-.12)-.07,s*(EAVE-.12)],.08,.13,wood,true,false);}
   }

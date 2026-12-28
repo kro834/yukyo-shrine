@@ -138,7 +138,7 @@ function neck(s:Sculpt,w:Head){
 }
 /** Seven places along the edge of the hair on her left, from the middle of the forehead round the ear to the nape, and the
  * direction each lock takes over the skull on its way to the nape. */
-const EDGE:readonly (readonly number[])[]=[[0,0,.0610,.0790],[.16,.030,.0605,.0715],[.30,.050,.0545,.0600],[.42,.0600,.0370,.0510],[.54,.0690,.0110,.0350],[.66,.0735,-.0150,.0170],[.76,.0735,-.0020,-.0060],[.86,.0715,-.0460,-.0160],[.93,.0620,-.0680,-.0340],[1,.0480,-.0880,-.0560]];
+const EDGE:readonly (readonly number[])[]=[[0,0,.0610,.0790],[.16,.030,.0605,.0715],[.30,.050,.0545,.0600],[.42,.0600,.0370,.0510],[.54,.0690,.0110,.0350],[.66,.0735,-.0150,.0170],[.76,.0735,-.0020,-.0060],[.86,.0705,-.0560,-.0140],[.93,.0620,-.0730,-.0320],[1,.0480,-.0880,-.0560]];
 const COURSE:readonly (readonly number[])[]=[[0,0,1,-.25],[.3,.42,.86,-.28],[.54,.86,.42,-.32],[.76,.94,.05,-.42],[1,.7,-.5,-.7]];
 const H1=new THREE.Vector3(),H2=new THREE.Vector3(),H3=new THREE.Vector3();
 /** Point on the hair: `u` across from ear to ear, `v` from the edge back to the nape, `off` above the skull. */
@@ -158,10 +158,11 @@ function combed(s:Sculpt,w:Head){
  if(knot){
   // She has twisted it up herself, without a mirror: flat, too low, a little to one side.
   s.ball([.006,1.545,-.089],[.0370,.0310,.0290],{around:lean(s,14),steps:lean(s,8),turn:[.15,0,.35],stuff:HAIR,bind:'head',push:p=>{const a=Math.atan2(p.y-1.545,p.x-.006),r=Math.hypot(p.x-.006,p.y-1.545),t=.0034*Math.sin(a*2+r*230);p.z-=t;p.x+=.0016*Math.sin(a*5);},shade:p=>{const a=Math.atan2(p.y-1.545,p.x-.006),r=Math.hypot(p.x-.006,p.y-1.545);return .75+.4*Math.sin(a*2+r*230);}});
-  for(const [x,y,z,dx,l] of [[.020,1.522,-.080,.012,.092],[-.012,1.520,-.082,-.006,.112]] as const)s.strand([[x,y,z],[x+dx*.5,y-l*.4,z-.004],[x+dx*.7,y-l*.75,z+.010],[x+dx,y-l,z+.012]],.0026,.0005,{steps:6,flat:.4,stuff:HAIR,bind:handOver(['chest','neck','head'],[1.435,1.51],.03)});
+  // What has come loose sticks to her neck behind the ears: from in front it is all that tells that the hair is long.
+  for(const [x,z,l,r] of [[.063,-.020,.118,.0100],[.056,-.036,.100,.0085],[-.063,-.022,.108,.0095],[-.057,-.036,.122,.0080]] as const)s.strand([[x,1.566,z],[x*.95,1.530,z-.002],[x*.86,1.566-l*.68,z+.004],[x*.98,1.566-l,z+.012]],r,.0012,{steps:4,flat:.38,stuff:HAIR,bind:handOver(['chest','neck','head'],[1.435,1.51],.03)});
  }else{
-  // Too long at the nape: it hangs in points on the wet collar.
-  for(let i=0;i<9;i++){const q=(i+.5+.7*(noise(i*5.3,4)-.5))/9*2-1,x=q*.052,z=-.080+.030*q*q,l=.030+.062*noise(i*3.7,1);s.strand([[x*.96,1.530,z+.004],[x,1.505,z-.004],[x*1.04+.004*Math.sin(i*2.4),1.505-l*.6,z-.012],[x*1.02+.007*Math.sin(i*1.7),1.505-l,z-.012]],.0118,.0012,{steps:5,flat:.35,stuff:HAIR,bind:'head'});}
+  // Too long at the nape: rooted under the hem of the hair, some locks end in points on the neck, some run down into the wet collar.
+  for(let i=0;i<9;i++){const q=(i+.5+.7*(noise(i*5.3,4)-.5))/9*2-1,x=q*.050,z=-.074+.032*q*q,l=.026+.066*noise(i*3.7,1)**1.5;s.strand([[x*.96,1.566,z-.002],[x,1.566-l*.35,z-.003],[x*1.03+.003*Math.sin(i*2.4),1.566-l*.7,z-.004],[x*1.02+.006*Math.sin(i*1.7),1.566-l,z-.004]],.0085+.0065*noise(i*2.3,7),.0008,{steps:5,flat:.35,stuff:HAIR,bind:'head'});}
  }
 }
 /** Shorn weeks ago and thin on top: the skull itself, with the hair as a shadow in the skin. */
