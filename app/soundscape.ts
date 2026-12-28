@@ -21,6 +21,8 @@ export const PROFILES:Record<StageId,Profile>={
  ultrareal:profile({drone:[50,100],level:.02,wind:.01,band:300,rain:.055,hum:.012,wet:.3,events:['ding','knock','creak'],gap:[10,22]}),
 };
 export const DEFAULT_MIX:Mix={master:.8,ambience:.7,effects:.85};
+/** Seconds: a warning lasts, its bell is still audible over a small one, and flames answer one after another. */
+export const WARNING_HUSH=12,WARNING_RING=3,LANTERN_BELL={f:1568,gain:.1,every:.35,most:4} as const;
 export const STEP_LEVEL:Record<Pace,number>={run:1,walk:.42,crouch:.2};
 /** The heartbeat follows the visible threat meter; a chase is never calm. */
 export function heartbeat(pressure:number,chase:boolean,frozen:boolean){
@@ -46,7 +48,7 @@ export function createSoundscape(options:Options={}){
  const random=options.random??Math.random,events=options.events??(typeof document==='undefined'?undefined:document);
  const make=options.context??(()=>{const A=window.AudioContext??(window as unknown as {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;return A?new A():null;});
  let ctx:AudioContext|null=null,graph:Graph|null=null,bed:Bed|null=null,stage:StageId='shrine',mix:Mix={...DEFAULT_MIX},disposed=false;
- let nextBeat=0,nextBreath=0,nextEvent=0,stunnedUntil=0,side=1,lastFilter='',lastWind=-1,lastHum=-1;
+ let nextBeat=0,nextBreath=0,nextEvent=0,stunnedUntil=0,ringingUntil=0,hushUntil=0,side=1,lastFilter='',lastWind=-1,lastHum=-1,lub=-9,previousLub=-9;
  const running=()=>!!ctx&&!!graph&&!disposed&&ctx.state==='running';
  const env=(param:AudioParam,t:number,peak:number,attack:number,decay:number)=>{param.setValueAtTime(.0001,t);param.exponentialRampToValueAtTime(Math.max(.0002,peak),t+attack);param.exponentialRampToValueAtTime(.0001,t+attack+decay);};
  /** One disposable voice: every node is disconnected when its last source ends. */
@@ -150,6 +152,29 @@ export function createSoundscape(options:Options={}){
   // Beyond sight range a flare would betray the enemy that stepped on the ward.
   else if((c.distance??0)<=WARD_BURN_HEARD.seen){const s=sound({gain:.3*near,wet:.35,pan:aim});s.hiss({t,attack:.03,decay:.47,gain:1,type:'bandpass',f:1800,to:600,q:.8});s.tone({f:90,to:42,t,decay:.3,gain:.9});}
  };
+ /** A body against the frame: the leaf gives, then rattles in its groove. */
+ const shoulder=(t:number)=>{const s=sound({gain:.42,wet:.22});s.tone({f:140,to:55,t,decay:.155,gain:1});s.hiss({t,decay:.095,gain:.7,type:'lowpass',f:2400,to:500});[.06,.13,.21].forEach((at,i)=>s.hiss({t:t+at,attack:.003,decay:.04,gain:.45-i*.12,type:'bandpass',f:1500-i*170,q:3}));};
+ const slam=(t:number)=>{const s=sound({gain:.4,wet:.25});s.hiss({t,attack:.03,decay:.09,gain:.7,type:'lowpass',f:900,to:1500,q:.8});s.tone({f:95,to:50,t:t+.15,decay:.13,gain:1});s.hiss({t:t+.15,attack:.003,decay:.05,gain:.5,type:'lowpass',f:1300});};
+ const catchFire=(s:ReturnType<typeof sound>,t:number,gain:number)=>s.hiss({t,attack:.12,decay:.55,gain,type:'bandpass',f:900,to:2300,q:.7});
+ const lantern=(c:Extract<WorldCue,{kind:'lantern'}>,t:number)=>{
+  catchFire(sound({gain:.16,wet:.25}),t,1);
+  const n=Math.max(0,Math.min(LANTERN_BELL.most,Math.floor(c.count)||0));if(!n)return;
+  // One bell per flame is a count, so it must not be struck into the shrine's own bell.
+  const from=Math.max(t+.45,ringingUntil),s=sound({gain:LANTERN_BELL.gain,wet:.55,pan:Number.isFinite(c.angle)?Math.sin(c.angle!)*.8:0});
+  for(let i=0;i<n;i++)s.bell(LANTERN_BELL.f,from+i*LANTERN_BELL.every,1,1.3);
+ };
+ /** The lit crossings wake one after another; it plays under the finale's tolls and stays far below them. */
+ const homeward=(count:number,t:number)=>{const n=Math.max(0,Math.min(8,Math.floor(count)||0));if(!n)return;const s=sound({gain:.09,wet:.7});for(let i=0;i<n;i++)catchFire(s,t+i*.15,.9-i*.07);s.bell(LANTERN_BELL.f,Math.max(t+n*.15+.35,ringingUntil),.7,1.8);};
+ const brush=(s:ReturnType<typeof sound>,t:number)=>s.hiss({t,attack:.04,decay:.16,gain:.8,type:'bandpass',f:3200,to:1800,q:.8});
+ const woodBlock=(s:ReturnType<typeof sound>,t:number,gain:number)=>{s.tone({f:620,to:540,t,attack:.002,decay:.09,gain});s.tone({f:1480,t,attack:.002,decay:.035,gain:gain*.3,type:'triangle'});};
+ const pact=(act:Extract<WorldCue,{kind:'pact'}>['act'],t:number)=>{
+  if(act==='possible')sound({gain:.1,wet:1}).bell(784,t,.7,2.6);
+  else if(act==='ask'){const s=sound({gain:.24,wet:.3});for(const at of [0,.17])s.hiss({t:t+at,attack:.03,decay:.11,gain:.7,type:'bandpass',f:2500,to:2000,q:.7});}
+  else if(act==='bound'){const s=sound({gain:.34,wet:.45});brush(s,t);woodBlock(s,t+.34,.9);}
+  else if(act==='declined'){const s=sound({gain:.2,wet:.5});s.hiss({t,attack:.25,decay:.7,gain:.35,type:'highpass',f:4200});s.bell(1174.7,t+.2,.35,1.8);}
+  // Straw and paper give way in short fibres.
+  else {const s=sound({gain:.32,wet:.2});for(let i=0;i<6;i++)s.hiss({t:t+i*.045,attack:.004,decay:.05,gain:.8-i*.1,type:'bandpass',f:1700+i*330,q:1.4});s.tone({f:210,to:120,t:t+.3,decay:.12,gain:.35});}
+ };
  const cue=(c:WorldCue)=>{
   if(!running())return;const t=now();
   switch(c.kind){
@@ -157,7 +182,9 @@ export function createSoundscape(options:Options={}){
    case 'pickup':{const s=sound({gain:.28,wet:.55});if(c.color==='blue'){s.bell(1318.5,t,1,1.6);s.bell(1975.5,t+.09,.45,1.2);}else if(c.color==='red'){s.bell(880,t,1,2.2);s.bell(932.3,t+.02,.7,2.2);s.tone({f:220,t,attack:.3,decay:1.5,gain:.25,type:'triangle'});}else{[659.3,830.6,987.8,1318.5,1661].forEach((f,i)=>s.bell(f,t+i*.07,.8,2.4));s.hiss({t,attack:.4,decay:1.2,gain:.15,type:'highpass',f:5000});}break;}
    case 'mirror-pickup':glint(t,1,.2);break;
    case 'note':{const s=sound({gain:.32,wet:.15});s.hiss({t,attack:.01,decay:.12,gain:.8,type:'bandpass',f:3200,q:.7});s.hiss({t:t+.16,attack:.02,decay:.2,gain:.6,type:'bandpass',f:2400,q:.7});s.bell(1568,t+.2,.25,1.2);break;}
-   case 'door':{const s=sound({gain:.32,wet:.25});s.hiss({t,attack:.12,decay:.38,gain:1,type:'lowpass',f:c.open?600:1100,to:c.open?1400:500,q:.8});if(!c.open)s.tone({f:95,to:60,t:t+.46,decay:.12,gain:.6});break;}
+   case 'door':{
+    if(c.force==='shoulder'){shoulder(t);break;}if(c.force==='slam'){slam(t);break;}
+    const s=sound({gain:.32,wet:.25});s.hiss({t,attack:.12,decay:.38,gain:1,type:'lowpass',f:c.open?600:1100,to:c.open?1400:500,q:.8});if(!c.open)s.tone({f:95,to:60,t:t+.46,decay:.12,gain:.6});break;}
    case 'offer':{if(c.surplus){sound({gain:.26,wet:.6}).bell(1568,t,1,2.4);break;}const s=sound({gain:.38,wet:.75});s.bell(98,t,1,5);s.tone({f:49,t,attack:.02,decay:3.5,gain:.5});s.bell(1318.5,t+.25,.3,2);if(c.unlocked&&!c.rite)opening(s,t+.6);break;}
    case 'mechanism':{const s=sound({gain:.28,wet:.35});s.hiss({t,decay:.12,gain:.7,type:'lowpass',f:420});s.tone({f:88,to:60,t,decay:.14,gain:.7});s.tone({f:1250,t:t+.02,decay:.06,gain:.2,type:'triangle'});break;}
    case 'burst':{const s=sound({gain:.3,wet:.35});s.hiss({t,attack:.03,decay:.4,gain:1,type:'bandpass',f:500,to:3200,q:.9});s.tone({f:2200,to:700,t,decay:.3,gain:.3});if(c.hits>0)s.bell(2489,t+.08,.4,.8);break;}
@@ -169,9 +196,18 @@ export function createSoundscape(options:Options={}){
    case 'finale':{const s=sound({gain:.42,wet:.6});for(const f of [36.7,55,73.4])s.tone({f,t,attack:1.6,decay:2.6,gain:.7,type:'sawtooth',lowpass:600});s.hiss({t,attack:1.8,decay:.4,gain:.5,type:'lowpass',f:300,to:1800});s.tone({f:48,to:30,t:t+1.8,decay:1.6,gain:1});break;}
    case 'caught':{const s=sound({gain:.48,wet:.5});s.hiss({t,decay:.6,gain:1,type:'lowpass',f:3200,to:200});s.tone({f:70,to:28,t,decay:1.2,gain:1});s.tone({f:2600,t:t+.05,attack:.05,decay:2.4,gain:.08});stunnedUntil=t+2.6;nextBeat=0;break;}
    case 'clear':{const s=sound({gain:.3,wet:.7});[587.3,659.3,784,880,1174.7,1568].forEach((f,i)=>s.bell(f,t+i*.16,.7,3));s.tone({f:146.8,t,attack:1,decay:4,gain:.35,type:'triangle'});break;}
+   case 'lantern':lantern(c,t);break;
+   case 'homeward':homeward(c.count,t);break;
+   // The altar bell that opened the rite, a step higher the second time. Whether the pursuer kneels is for the eye.
+   case 'breath':sound({gain:.36,wet:.8}).bell(c.count===2?110:98,t,1,4.5);break;
+   case 'pact':pact(c.act,t);break;
+   // Oil running out: a few uneven licks of the flame, no click and no pitch.
+   case 'lamp':{const s=sound({gain:.05,wet:.2});for(const [at,level] of [[0,1],[.13,.55],[.31,.85],[.42,.4],[.68,.6]])s.hiss({t:t+at,attack:.03,decay:.1,gain:level,type:'bandpass',f:720-at*380,q:1.1});break;}
+   // Heavy metal that hums under the sleeve but stays where it is.
+   case 'gold-touch':{const s=sound({gain:.09,wet:.5});s.tone({f:415.3,t,attack:.18,decay:1.1,gain:.7,type:'triangle'});s.tone({f:830.6,t:t+.03,attack:.22,decay:.8,gain:.3});break;}
    // The shrine's own bells mark the night; none of them comes from an enemy.
    case 'bell':{
-    if(c.beat==='warning'){sound({gain:.32,wet:1}).bell(65,t,.5,6);duck(1.5);}
+    if(c.beat==='warning'){sound({gain:.32,wet:1}).bell(65,t,.5,6);duck(1.5);ringingUntil=t+WARNING_RING;hushUntil=t+WARNING_HUSH;}
     else if(c.beat==='toll'){const s=sound({gain:.42,wet:.8}),n=Math.max(1,Math.min(5,Math.floor(c.count)||1));for(let i=0;i<n;i++){s.bell(65,t+i*2.2,1,6);s.tone({f:32.5,t:t+i*2.2,decay:7,gain:.6});}}
     else if(c.survived){const s=sound({gain:.16,wet:.7});[1760,2093,2637].forEach((f,i)=>s.tone({f,t:t+i*.14,attack:.01,decay:1.4,gain:.6}));}
     break;}
@@ -194,6 +230,8 @@ export function createSoundscape(options:Options={}){
   cue,
   duck,
   ui(kind:'move'|'open'|'close'|'confirm'){if(!running())return;const t=now(),s=sound({gain:kind==='move'?.035:.07,wet:.1});if(kind==='move')s.tone({f:1500,t,decay:.03,gain:1});else s.hiss({t,decay:kind==='confirm'?.09:.06,gain:1,type:'bandpass',f:kind==='close'?900:kind==='open'?1500:2200,q:2});},
+  /** Seconds since the heart was last heard, so that the picture can answer it; null when it is silent. */
+  beatAge(){if(!running()||!nextBeat)return null;const t=now(),age=t>=lub?t-lub:t-previousLub;return age>=0&&age<3?age:null;},
   /** Called every frame; schedules only what is due within the next moment. */
   frame(f:SoundFrame){
    if(!running()||!bed)return;const c=ctx!,g=graph!,t=c.currentTime,p=PROFILES[stage];
@@ -203,11 +241,13 @@ export function createSoundscape(options:Options={}){
    if(wind!==lastWind){lastWind=wind;bed.wind.gain.setTargetAtTime(wind,t,1.2);}
    if(hum!==lastHum){lastHum=hum;bed.hum.gain.setTargetAtTime(hum,t,1.2);}
    const live=f.mood==='play'&&t>=stunnedUntil,beat=live?heartbeat(f.pressure,f.chase,f.frozen):null;
-   if(beat){if(nextBeat<t)nextBeat=t+.05;if(nextBeat<t+.15){const s=sound({gain:beat.level*.55});s.tone({f:62,to:44,t:nextBeat,attack:.008,decay:.16,gain:1});s.tone({f:124,to:88,t:nextBeat,attack:.008,decay:.1,gain:.3});s.tone({f:55,to:40,t:nextBeat+.2,attack:.01,decay:.2,gain:.6});nextBeat+=60/beat.bpm;}}else nextBeat=0;
+   if(beat){if(nextBeat<t)nextBeat=t+.05;if(nextBeat<t+.15){const s=sound({gain:beat.level*.55});s.tone({f:62,to:44,t:nextBeat,attack:.008,decay:.16,gain:1});s.tone({f:124,to:88,t:nextBeat,attack:.008,decay:.1,gain:.3});s.tone({f:55,to:40,t:nextBeat+.2,attack:.01,decay:.2,gain:.6});previousLub=lub;lub=nextBeat;nextBeat+=60/beat.bpm;}}else nextBeat=0;
    if(live&&f.exhausted){if(nextBreath<t)nextBreath=t+.1;if(nextBreath<t+.15){const s=sound({gain:.09,wet:.1});s.hiss({t:nextBreath,attack:.28,decay:.3,gain:1,type:'bandpass',f:1100,q:1.2});s.hiss({t:nextBreath+.7,attack:.08,decay:.55,gain:.8,type:'bandpass',f:700,q:1.2});nextBreath+=1.55;}}else nextBreath=0;
    if((f.mood==='play'||f.mood==='title')&&!f.frozen&&t>=stunnedUntil){
     const wet=['cave','cistern','bath'].includes(f.area)&&f.elevation<2;
     if(!nextEvent)nextEvent=t+3+random()*4;
+    // The place holds its breath while a warning stands: nothing may cover the bell or be taken for it.
+    if(t<hushUntil)nextEvent=Math.max(nextEvent,hushUntil);
     if(t>=nextEvent){const pool=wet?[...p.events,'drip','drip'] as Ambient[]:p.events;ambient[pool[Math.floor(random()*pool.length)]](t+.02);nextEvent=t+(p.gap[0]+random()*(p.gap[1]-p.gap[0]))*(wet?.6:1);}
    }
   },

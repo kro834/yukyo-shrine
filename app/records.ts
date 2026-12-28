@@ -3,7 +3,9 @@ import {STAGES,type StageId} from './stage-profile.ts';
 import {PHASE_NAMES,type NightPhase} from './night-clock.ts';
 import type {OmenId} from './run-omens.ts';
 export type Rank='S'|'A'|'B'|'C'|'D';
-export type RunSummary={stage:StageId;mode:PlayMode;elapsed:number;deaths:number;escapes:number;notes:number;notesTotal:number;hunts?:number;clearPhase?:NightPhase;surplus?:{blue:number;red:number};omen?:{ids:OmenId[];multiplier:number}};
+export type RunSummary={stage:StageId;mode:PlayMode;elapsed:number;deaths:number;escapes:number;notes:number;notesTotal:number;hunts?:number;clearPhase?:NightPhase;surplus?:{blue:number;red:number};omen?:{ids:OmenId[];multiplier:number};
+ /** What opened the gate; whether no pact was bound; whether this night was played again from its seed. */
+ road?:'blue'|'red'|'gold';noPact?:boolean;replay?:boolean};
 export type ScoreLine={label:string;detail:string;points:number};
 export type ScoreResult={score:number;rank:Rank|null;multiplier:number;omenMultiplier?:number;lines:ScoreLine[]};
 export type StageRecord={clears:number;bestTime:number|null;bestScore:number|null;bestRank:Rank|null;fewestDeaths:number|null};
@@ -34,6 +36,7 @@ export function scoreRun(r:RunSummary):ScoreResult{
  if(hunts>0)lines.push({label:'鐘を凌いだ',detail:hunts+'回',points:Math.min(5,hunts)*150});
  if(r.clearPhase!==undefined&&PHASE_NAMES[r.clearPhase])lines.push({label:'刻',detail:PHASE_NAMES[r.clearPhase]+'に封門',points:[600,250,0][r.clearPhase]});
  if(blue+red>0)lines.push({label:'余剰奉納',detail:'青'+blue+'・赤'+red,points:surplusPoints({blue,red})});
+ if(r.noPact)lines.push({label:'無契',detail:'契りなし',points:500});
  const omen=r.omen&&Number.isFinite(r.omen.multiplier)&&r.omen.multiplier>0?r.omen.multiplier:1;
  const score=Math.max(0,Math.round(lines.reduce((sum,l)=>sum+l.points,0)*multiplier*omen));
  return {score,rank:RANK_FLOORS.find(([,floor])=>score>=floor)![0],multiplier,...r.omen?{omenMultiplier:omen}:{},lines};
@@ -50,7 +53,9 @@ export function sanitizeRecords(raw:unknown):Records{
  }
  return result;
 }
+/** A night played again from its seed is known in advance, so it leaves the records alone. */
 export function applyClear(records:Records,summary:RunSummary,result:ScoreResult){
+ if(summary.replay)return {records,newTime:false,newScore:false,first:false};
  const key=recordKey(summary.stage,summary.mode),old=records[key],elapsed=Math.floor(Math.max(0,summary.elapsed));
  const newTime=old?.bestTime==null||elapsed<old.bestTime,newScore=result.rank!==null&&(old?.bestScore==null||result.score>old.bestScore);
  const next:StageRecord={clears:(old?.clears??0)+1,bestTime:newTime?elapsed:old!.bestTime,bestScore:newScore?result.score:old?.bestScore??null,bestRank:newScore?result.rank:old?.bestRank??null,fewestDeaths:Math.min(old?.fewestDeaths??Infinity,summary.deaths)};

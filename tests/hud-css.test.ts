@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const css=readFileSync(new URL('../app/hud.css',import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\//g,''),each=(property:string)=>[...css.matchAll(new RegExp('(?:^|[;{\\s])'+property+'\\s*:([^;}]*)','g'))].map(m=>m[1]);
+test('over a running night only transform and opacity move',()=>{
+ const moved=[...each('transition'),...each('transition-property')];assert.ok(moved.length);
+ for(const value of moved)for(const part of value.replace(/\([^()]*\)/g,'').split(','))assert.match(part.trim(),/^(opacity|transform|visibility|none)\b/,value);
+ const frames=[...css.matchAll(/@keyframes\s+[\w-]+\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].map(m=>m[1]);assert.ok(frames.length>=4);
+ for(const f of frames)for(const [,property] of f.matchAll(/[{;]\s*([\w-]+)\s*:/g))assert.ok(['transform','opacity'].includes(property),property);
+});
+test('nothing is blurred over the picture and few layers are kept alive',()=>{
+ assert.doesNotMatch(css,/backdrop-filter/);assert.deepEqual(each('filter').filter(v=>v.trim()!=='none'),[]);
+ assert.ok(each('will-change').length<=8);assert.ok(each('will-change').every(v=>v.trim()==='transform'));
+});
+test('letters never fall below twelve pixels at the smallest unit',()=>{
+ for(const value of [...each('--fs-small'),...each('--fs-label'),...each('--fs-body')])assert.match(value,/max\(1[23]px/);
+ for(const value of each('font-size'))if(/\d+px/.test(value)&&!/max\(|min\(|calc\(/.test(value))assert.ok(parseFloat(value)>=12,value);
+});
+test('colours are written once, as tokens; braces and nesting are plain enough for older browsers',()=>{
+ let depth=0,deepest=0;for(const c of css.replace(/url\("[^"]*"\)/g,'')){if(c==='{')deepest=Math.max(deepest,++depth);if(c==='}')depth--;assert.ok(depth>=0);}
+ assert.equal(depth,0);assert.ok(deepest<=4,'layer, container, keyframes, rule');
+ for(const name of new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map(m=>m[1])))if(name!=='--n')assert.match(css,new RegExp(name+'\\s*:|@property '+name),name+' is defined');
+ assert.match(css,/prefers-reduced-motion/);
+});

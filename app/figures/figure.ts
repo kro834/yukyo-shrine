@@ -1,0 +1,129 @@
+import * as THREE from 'three';
+import {Sculpt} from './sculpt.ts';
+import {Rig} from './rig.ts';
+import {Stride,type FootHome,type Ground,type Walk} from './stride.ts';
+import {figureMaterial,type FigureUniforms} from './skin.ts';
+import {enemyRead,type EnemyRead,type Manner} from '../enemy-manner.ts';
+import type {Enemy} from '../shrine-gameplay.ts';
+
+export type Beat='windup'|'rush'|'recover';
+/** A scripted stand: the being stops for a reason of its own. */
+export type Stand={why:'listen'|'heard'|'signal'|'landed'|'stop';left:number;whole:number};
+/** What a being may tell its body beyond the plain enemy record. Everything here may be missing. */
+export type Being=Enemy&{gaze?:number;stand?:Stand|null;dip?:number;seenLow?:boolean;manner?:Manner|null;trail?:number};
+/** Everything a pose may depend on. Weights glide between 0 and 1; nothing here knows more than the being does. */
+export type Frame={
+ rig:Rig;stride:Stride;e:Being;
+ /** Simulation clock in seconds; it stands still while time is stopped. */
+ t:number;dt:number;
+ chase:number;/** 0…1 while it is noticing somebody, before any chase. */alert:number;search:number;stun:number;
+ /** 1 asleep. Waking takes 1.5 s from the first movement of the feet to the white, which comes last. */
+ sleep:number;
+ /** Attack rhythm of kinds that have one, and how far into that beat it is. Null in the startle and while it follows a trace. */
+ beat:Beat|null;into:number;
+ /** Where it believes the visitor's eyes are, in its own space. Null when it has noticed nobody. */
+ quarry:THREE.Vector3|null;
+ /** A constant number that differs between two of the same kind. */
+ own:number;
+ /** What it is doing, and for how many seconds. */
+ read:EnemyRead;since:number;
+ /** The one opening gesture: 0 folded, 1 fully open. */
+ open:number;
+ /** Factor on every secondary motion. It dies before anything else happens: stillness is the warning. */
+ idle:number;
+ /** Seconds left of the startle, the look round or the giving up. */
+ left:number;
+ /** It hunts but does not perceive you now. */
+ lost:boolean;
+ /** Angle by which head, box or mask is ahead of the drawn body. */
+ lead:number;
+ /** The last metre of a chase, 0…1. */
+ near:number;
+ /** It noticed by touch, in the dark: where the white does not turn. */
+ felt:boolean;
+ stand:Stand|null;
+ /** Seconds into a dip under the lamps, or -1. */
+ dip:number;
+};
+export type Design={
+ /** Bones and surfaces, in metres, standing on y=0 and facing +z. `variant` counts beings of one kind, so that no two are twins. */
+ build(s:Sculpt,variant:number):void;
+ /** How many variants `build` tells apart. */
+ variants?:number;
+ /** Limbs and spring chains. */
+ joints?(r:Rig):void;
+ feet?:readonly FootHome[];walk?:Walk;
+ /** Turns bones for this frame. Runs after `rig.rest()` and must end with `rig.solve()` and any `rig.reach(...)`. */
+ pose(f:Frame):void;
+ /** The attack rhythm, for kinds that have one. */
+ beat?(e:Enemy):{beat:Beat;into:number}|null;
+};
+type Cast={geometry:THREE.BufferGeometry;sculpt:Sculpt};
+const clamp=(x:number)=>x<0?0:x>1?1:x,smooth=(t:number)=>t*t*(3-2*t),wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
+/** Two of a kind never have the same height; nobody grows, because doorways do not. */
+const HEIGHTS=[1,.96,.98,.94,.97,.95];
+/** The drawn body follows its heading like something with weight: critically damped, never faster than a person turns. */
+const TURN=14,MOST=8,WAKE=1.5;
+const OPEN:Partial<Record<EnemyRead,number>>={startle:1,chase:1,trace:1,sleep:0,stunned:0,giveup:0},STILL=new Set<EnemyRead>(['suspect','startle','giveup','sleep','stunned']);
+/** One being: a skinned mesh, its skeleton and the state of its motion. */
+export class Figure{
+ readonly root=new THREE.Group();readonly mesh:THREE.SkinnedMesh;readonly rig:Rig;readonly stride:Stride;readonly uniforms:FigureUniforms;readonly material:THREE.MeshStandardMaterial;readonly size:number;
+ private design:Design;private frame:Frame;private aim=new THREE.Vector3();private spot=new THREE.Vector3();private at=new THREE.Vector3();private drawn=false;
+ private yaw=0;private spin=0;private woke=Infinity;private walker={position:{x:0,z:0},floor:0,facing:0,brain:{mode:'patrol'}};private last={x:NaN,z:NaN};
+ constructor(name:string,design:Design,cast:Cast,count=0){
+  this.design=design;this.root.name=name;const {material,uniforms}=figureMaterial();this.material=material;this.uniforms=uniforms;const size=this.size=HEIGHTS[count%HEIGHTS.length];
+  this.rig=new Rig(cast.sculpt);design.joints?.(this.rig);this.stride=new Stride(design.feet??[{x:-.11,z:.02,phase:0},{x:.11,z:.02,phase:.5}],design.walk,size);
+  const mesh=this.mesh=new THREE.SkinnedMesh(cast.geometry,material);mesh.name='figure';mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=true;for(const b of this.rig.roots)mesh.add(b);mesh.updateMatrixWorld(true);mesh.bind(this.rig.skeleton,new THREE.Matrix4());
+  // Limbs and cloth swing beyond the resting shape; a fixed generous sphere never needs recomputing.
+  mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.3,0),2.4);this.root.add(mesh);this.root.scale.setScalar(size);
+  // Nobody needs the bones of a being that is not drawn.
+  const root=this.root,update=root.updateMatrixWorld.bind(root);root.updateMatrixWorld=(force?:boolean)=>{if(root.visible)update(force);};
+  this.frame={rig:this.rig,stride:this.stride,e:null as unknown as Being,t:0,dt:0,chase:0,alert:0,search:0,stun:0,sleep:0,beat:null,into:0,quarry:null,own:0,read:'patrol',since:0,open:0,idle:1,left:0,lost:false,lead:0,near:0,felt:false,stand:null,dip:-1};
+ }
+ /** A see-through copy that shares shape and pose. */
+ echo(material:THREE.Material){const m=new THREE.SkinnedMesh(this.mesh.geometry,material);m.name='echo';m.bind(this.rig.skeleton,new THREE.Matrix4());m.boundingSphere=this.mesh.boundingSphere;m.layers.set(1);m.renderOrder=20;m.visible=false;this.root.add(m);return m;}
+ private turn(facing:number,dt:number,jumped:boolean){
+  if(jumped){this.yaw=facing;this.spin=0;return;}
+  // Exact step of a critically damped spring, so a long frame cannot overshoot.
+  const off=wrap(this.yaw-facing),v=this.spin+TURN*off,e=Math.exp(-TURN*dt),next=(off+v*dt)*e,most=MOST*dt,step=next-off;
+  if(Math.abs(step)>most){this.spin=Math.sign(step)*MOST;this.yaw=wrap(this.yaw+Math.sign(step)*most);}else{this.spin=(v-TURN*(off+v*dt))*e;this.yaw=wrap(this.yaw+step);}
+ }
+ /** Follows the being's movement. `drawn` false keeps only the footsteps and the clocks, which cost nothing. */
+ animate(e:Being,time:number,drawn=true,ground?:Ground){
+  const f=this.frame,s=this.stride,w=this.walker,before=f.t,mode=e.brain.mode,moved=!(Math.hypot(e.position.x-this.last.x,e.position.z-this.last.z)<1.2)||Math.abs(this.walker.floor-e.floor)>.5,first=!this.drawn||moved,step=before&&time/1000>before?Math.min(.1,time/1000-before):0;
+  this.turn(e.facing,step,first);this.last.x=e.position.x;this.last.z=e.position.z;
+  w.position.x=e.position.x;w.position.z=e.position.z;w.floor=e.floor;w.facing=this.yaw;w.brain.mode=mode;s.sample(w,time,ground);
+  const dt=s.dt;f.e=e;f.dt=dt;f.t=time/1000;f.own=(e.id*.6180339887)%1;
+  const ease=(from:number,to:number,rate:number)=>first?to:from+(to-from)*(1-Math.exp(-dt*rate)),read=enemyRead(e),alert=e.alert??0;
+  if(read!==f.read){f.read=read;f.since=0;}else f.since+=dt;
+  f.stun=ease(f.stun,mode==='stunned'?1:0,mode==='stunned'?26:5);f.chase=ease(f.chase,mode==='chase'?1:0,7);f.alert=ease(f.alert,mode==='patrol'?Math.min(1,alert):0,9);
+  f.search=ease(f.search,mode==='patrol'&&(e.searchTime>0||!!e.investigate)?1:0,3);
+  if(e.dormant&&!(e.wakeTurn!>0)){f.sleep=ease(f.sleep,1,4);this.woke=0;}else{this.woke+=dt;f.sleep=Math.min(first?1:f.sleep,1-smooth(clamp(this.woke/WAKE)));}
+  const goal=OPEN[read]??clamp(Math.max((alert-.35)/.65,(e.hunting??0)>0?.4:0));f.open=ease(f.open,goal,read==='stunned'?26:goal>f.open?16:3);
+  f.idle=ease(f.idle,STILL.has(read)?0:read==='patrol'?1-smooth(clamp((alert-.2)/.15)):1,20);
+  f.left=e.manner?.left??0;f.lost=read==='trace'||mode==='chase'&&(e.brain.lostFor??0)>0;f.felt=e.alertSource==='dark';f.stand=e.stand??null;f.dip=e.dip??-1;
+  f.lead=Math.max(-1.2,Math.min(1.2,wrap(e.facing+(e.gaze??0)-this.yaw)));
+  const seen=mode==='chase'?e.brain.lastSeen??null:null,close=seen&&read==='chase'?smooth(clamp((3.6-Math.hypot(seen.x-e.position.x,seen.z-e.position.z))/2.5)):0;f.near=close>f.near?close:ease(f.near,close,8);
+  if(!drawn){this.drawn=false;return;}
+  if(first)this.rig.still();this.drawn=true;
+  const b=read==='startle'||read==='trace'?null:this.design.beat?.(e)??null;f.beat=b&&(mode==='chase'||(e.riftWindup??0)>0)?b.beat:null;f.into=b?.into??0;
+  const known=seen??(alert>=.35?e.suspect??e.investigate:null);
+  if(known){const dx=known.x-e.position.x,dz=known.z-e.position.z,sin=Math.sin(this.yaw),cos=Math.cos(this.yaw),k=1/this.size;this.aim.set((dx*cos-dz*sin)*k,(e.seenLow?1:1.6)*k,(dx*sin+dz*cos)*k);if(!f.quarry||first)this.spot.copy(this.aim);else this.spot.lerp(this.aim,1-Math.exp(-dt*6));f.quarry=this.spot;}else f.quarry=null;
+  // Struck beings and stopped time hold every joint, hair and hem included.
+  if(!first&&(dt===0||mode==='stunned'&&f.stun>.995))return;
+  this.root.position.set(e.position.x,e.floor,e.position.z);this.root.rotation.y=this.yaw;
+  // Cloth is worked out in the figure's own measure, in a world shrunk to fit.
+  this.rig.rest();this.design.pose(f);this.rig.settle(this.at.copy(this.root.position).divideScalar(this.size),this.yaw,dt);
+ }
+ dispose(){this.material.dispose();this.rig.skeleton.dispose();}
+}
+const casts=new Map<string,Cast>();
+/** Shapes are built once per kind and variant and shared by every being that has them. */
+export function cast(kind:string,design:Design,detail=1,count=0):Cast{
+ const variant=count%(design.variants??1),key=kind+':'+detail+':'+variant;let c=casts.get(key);if(!c){const sculpt=new Sculpt(detail);design.build(sculpt,variant);c={geometry:sculpt.geometry(),sculpt};casts.set(key,c);}return c;
+}
+/** Turns head bones towards a point, shared between neck and head and kept within what a spine allows. */
+export function lookAt(f:Frame,target:THREE.Vector3|null,weight:number,bones:readonly {name:string;share:number}[],limit={yaw:1.2,pitch:.7}){
+ if(!target||weight<=0)return;const head=f.rig.joint(bones.at(-1)!.name),dx=target.x-head.x,dy=target.y-head.y,dz=target.z-head.z,yaw=Math.max(-limit.yaw,Math.min(limit.yaw,Math.atan2(dx,dz)))*weight,pitch=Math.max(-limit.pitch,Math.min(limit.pitch,-Math.atan2(dy,Math.hypot(dx,dz))))*weight;
+ for(const b of bones){const r=f.rig.bone(b.name).rotation;r.y+=yaw*b.share;r.x+=pitch*b.share;}
+}

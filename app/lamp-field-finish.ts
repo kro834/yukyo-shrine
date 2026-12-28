@@ -1,0 +1,124 @@
+import * as THREE from 'three';
+import {composeFinish} from './material-finish.ts';
+import {LAMP_SOFTNESS,type LampField,type Region} from './lamp-field.ts';
+
+/** Uniforms shared by every material of a world. */
+export type LampFieldUniforms={lampField:{value:THREE.DataArrayTexture};lampTint:{value:THREE.DataArrayTexture};/** Trodden lines and the glow of paper shades, see `LampField.notes`. */lampNotes:{value:THREE.DataArrayTexture};lampGrid:{value:THREE.Vector4};
+ /** Gain, the share of the light that comes back from walls and floors, what a dark-adapted eye makes out close by, and how brightly all shades glow. */lampMix:{value:THREE.Vector4};
+ /** The lamp that is drawn as a real, shadow-casting light at the moment, and how much of it. */lampOwner:{value:THREE.Vector4};
+ /** What the hour does to the colour of every lamp at once. */lampTone:{value:THREE.Vector3};
+ /** Faint light of the open sky. */lampSky:{value:THREE.Color};
+ /** Seconds and depth of the hotel's slow voltage sag. */lampSag:{value:THREE.Vector2};
+ /** Where the flashlight's beam lands, how wide the lit patch is (in square metres), and the light it throws back. */torchSpot:{value:THREE.Vector4};torchSpotColor:{value:THREE.Color};
+ /** Lamps whose reflection runs along the floor: place and presence, light, and how many of them count. */streakLamp:{value:THREE.Vector4[]};streakColor:{value:THREE.Color[]};streakCount:{value:number}};
+/** The arrays are always this long: what a quality level uses is a number, not another shader. */
+export const STREAK_SLOTS=8;
+const empty=(type:THREE.TextureDataType,data:Uint16Array|Uint8Array,format:THREE.PixelFormat=THREE.RGBAFormat)=>{const t=new THREE.DataArrayTexture(data as Uint16Array<ArrayBuffer>,1,1,1);t.type=type;t.format=format;t.unpackAlignment=1;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t;};
+export function lampFieldUniforms():LampFieldUniforms{return {lampField:{value:empty(THREE.HalfFloatType,new Uint16Array(4))},lampTint:{value:empty(THREE.UnsignedByteType,new Uint8Array(4))},lampNotes:{value:empty(THREE.UnsignedByteType,new Uint8Array([255,255]),THREE.RGFormat)},lampGrid:{value:new THREE.Vector4(0,0,1,1)},
+ lampMix:{value:new THREE.Vector4(0,.2,0,1)},lampOwner:{value:new THREE.Vector4(0,-99,0,0)},lampTone:{value:new THREE.Vector3(1,1,1)},lampSky:{value:new THREE.Color(0,0,0)},lampSag:{value:new THREE.Vector2(0,0)},
+ torchSpot:{value:new THREE.Vector4(0,-99,0,1)},torchSpotColor:{value:new THREE.Color(0,0,0)},streakLamp:{value:Array.from({length:STREAK_SLOTS},()=>new THREE.Vector4())},streakColor:{value:Array.from({length:STREAK_SLOTS},()=>new THREE.Color(0,0,0))},streakCount:{value:0}};}
+/** Keeps the graphics card's copy of a lamp field in step with doors opening and lamps dying. */
+export function lampFieldTextures(u:LampFieldUniforms,field:LampField,gain=1){
+ const {width,height,layers}=field,tune=<T extends THREE.Texture>(t:T,type:THREE.TextureDataType,format:THREE.PixelFormat)=>{t.type=type;t.format=format;t.unpackAlignment=1;return t;};
+ const make=(source:Uint16Array|Uint8Array,type:THREE.TextureDataType,depth:number,format:THREE.PixelFormat=THREE.RGBAFormat)=>{const t=tune(new THREE.DataArrayTexture(source as Uint16Array<ArrayBuffer>,width,height,depth),type,format);t.minFilter=t.magFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=false;t.needsUpdate=true;return t;};
+ u.lampField.value.dispose();u.lampTint.value.dispose();u.lampNotes.value.dispose();
+ const light=u.lampField.value=make(field.light,THREE.HalfFloatType,layers+(field.liftLayer===null?0:1)),tint=u.lampTint.value=make(field.tint,THREE.UnsignedByteType,layers),notes=u.lampNotes.value=make(field.notes,THREE.UnsignedByteType,layers,THREE.RGFormat);
+ u.lampGrid.value.set(field.minX,field.minZ,1/field.metres[0],1/field.metres[1]);u.lampMix.value.x=gain;
+ // Never uploaded themselves: they only hand three the arrays to copy a patch from.
+ const patch=(t:THREE.DataArrayTexture)=>tune(new THREE.DataTexture(t.image.data as Uint16Array<ArrayBuffer>,width,height),t.type,t.format as THREE.PixelFormat),pair=(t:THREE.DataArrayTexture)=>[patch(t),t] as const,lamps=[pair(light),pair(tint)],marks=[pair(notes)],box=new THREE.Box3(),to=new THREE.Vector3();
+ const send=(renderer:THREE.WebGLRenderer,list:Region[],pairs:typeof lamps)=>{for(const r of list){box.min.set(r.x1,r.z1,r.layer);box.max.set(r.x2,r.z2,r.layer+1);to.set(r.x1,r.z1,r.layer);for(const [from,texture] of pairs)renderer.copyTextureToTexture(from,texture,box,to);}list.length=0;};
+ return {
+  /** Sends the changed patches. */
+  update(renderer:THREE.WebGLRenderer){send(renderer,field.dirty,lamps);send(renderer,field.dirtyNotes,marks);},
+  dispose(){light.dispose();tint.dispose();notes.dispose();},
+ };
+}
+/** Which storey of the map a point belongs to, counted from the ground beneath it. `lift` is the map's layer that holds
+ * the height of that ground, or null where every floor is flat. Needs `lampField` and `lampGrid`. */
+export const lampLevelGLSL=(lift:number|null)=>`float lampGround(vec3 p){return ${lift===null?'0.0':`textureLod(lampField,vec3((p.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0).r`};}
+float lampStorey(float above){return step(4.62,above)+step(9.42,above);}
+float lampLevel(vec3 p){return lampStorey(p.y-lampGround(p));}
+`;
+const begin=THREE.ShaderChunk.lights_fragment_begin;
+const direct='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+/** The same district voltage curve as `hotelVoltage`, evaluated where the lamp hangs. */
+export const SAG=`float lampVoltage(vec3 at){float s=abs(floor((at.x+2.)/16.)+floor((at.z+2.)/16.)*7.+floor(at.y/4.8)*13.),t=mod(lampSag.x+s*17.31,76.);return 1.-lampSag.y*.84*smoothstep(0.,1.6,t)*(1.-smoothstep(4.,6.8,t));}\n`;
+function lightLoop(sag:boolean){
+ // Most lights miss most pixels: skip the reflection model where a light contributes nothing.
+ let chunk=begin.split(direct).join('if ( directLight.visible ) { '+direct+' }');
+ const must=(from:string,to:string)=>{if(!chunk.includes(from))throw new Error('three light chunk changed: '+from.slice(0,60));chunk=chunk.replace(from,to);};
+ must('IncidentLight directLight;',`IncidentLight directLight;
+ vec3 lampAt=cameraPosition+(vec4(geometryPosition,0.0)*viewMatrix).xyz,lampFace=(vec4(nonPerturbedNormal,0.0)*viewMatrix).xyz,lampFrom=lampAt+lampFace*.36;
+ // Read on the lit side of the surface, never inside the wall it belongs to.
+ float lampLow=lampGround(lampFrom);vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
+ vec4 lampSample=textureLod(lampField,lampUv,0.0),lampHue=textureLod(lampTint,lampUv,0.0);
+ float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x;vec3 lampBounce=vec3(0.0);
+ if(lampLit>.0005){
+  vec3 lampOffset=lampSample.xyz/lampSample.w,lampPlace=vec3(lampFrom.x+lampOffset.x,lampLow+lampUv.z*4.8+lampOffset.z,lampFrom.z+lampOffset.y),lampVector=lampPlace-lampAt;
+  ${sag?'lampLit*=lampVoltage(lampPlace);':''}
+  // One lamp nearby is drawn as a real light with shadows; the map steps back around it.
+  float lampSquare=dot(lampVector,lampVector),lampShare=1.0-lampOwner.w*(1.0-smoothstep(.8,3.0,distance(lampPlace,lampOwner.xyz)));vec3 lampColor=lampHue.rgb*lampHue.rgb*lampTone*lampLit;
+  lampBounce=lampColor*lampMix.y/(lampSquare+5.0);
+  directLight.direction=normalize((viewMatrix*vec4(lampVector,0.0)).xyz);directLight.color=lampColor*lampShare/(lampSquare+${(LAMP_SOFTNESS**2).toFixed(4)});directLight.visible=true;
+  ${direct}
+ }
+ // Far lamps run along a smooth floor toward the eye. The map already draws the ones close to the surface.
+ if(lampFace.y>.72&&material.roughness<.68){
+  PhysicalMaterial lampFloor=material;lampFloor.roughness=max(material.roughness,.22);float lampGloss=(1.0-smoothstep(.52,.68,material.roughness))*LAMP_STREAK_KEEP;
+  for(int i=0;i<streakCount;i++){
+   vec3 to=streakLamp[i].xyz-lampAt;float r2=dot(to,to),far=smoothstep(9.0,49.0,r2)*streakLamp[i].w*lampGloss;if(far<.01)continue;
+   to*=inversesqrt(r2);${sag?'far*=lampVoltage(streakLamp[i].xyz);':''}
+   reflectedLight.directSpecular+=streakColor[i]*lampTone*(lampMix.x*far*max(dot(lampFace,to),0.0)/(r2+${(LAMP_SOFTNESS**2).toFixed(4)}))*BRDF_GGX(normalize((viewMatrix*vec4(to,0.0)).xyz),geometryViewDir,geometryNormal,lampFloor);
+  }
+ }`);
+ // Moonlight only falls where the sky is open.
+ must('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight );directLight.color*=lampOpen;directLight.visible=lampOpen>0.0;');
+ must('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );irradiance+=lampBounce+lampSky*lampOpen*(.55+.45*lampFace.y)+vec3(.60,.80,1.0)*(lampMix.z*(.4+.6*saturate(dot(geometryNormal,geometryViewDir)))/(dot(geometryPosition,geometryPosition)+3.0));
+ // What the flashlight hits lights the room around it.
+ if(torchSpotColor.g>0.0){vec3 to=torchSpot.xyz-lampAt;float r2=dot(to,to);irradiance+=torchSpotColor*((.3+.7*max(dot(lampFace,to)*inversesqrt(r2+1e-4),0.0))/(r2+torchSpot.w));}`);
+ return chunk;
+}
+/** The reflection table has one level, and lights are now evaluated behind branches where derivatives are undefined. */
+const table=()=>{const from=/texture2D\( dfgLUT, (vec2\( [\w.]+, \w+ \)) \)/g,chunk=THREE.ShaderChunk.lights_physical_pars_fragment,next=chunk.replace(from,'textureLod( dfgLUT, $1, 0.0 )');if(next.includes('texture2D( dfgLUT')||next===chunk)throw new Error('three light chunk changed: dfgLUT');return next;};
+/** Finishes are stacked in no fixed order, so what builds on `lampLevel` is declared behind everybody's uniforms. */
+export const PARS_END='#include <clipping_planes_pars_fragment>';
+/** Reads `LampField.notes` where a surface stands; for materials that carry the lamp field as well. */
+export const LAMP_NOTES=`#ifndef LAMP_NOTES
+#define LAMP_NOTES
+uniform sampler2DArray lampNotes;
+vec2 lampNote(vec3 p){return textureLod(lampNotes,vec3((p.xz-lampGrid.xy)*lampGrid.zw,lampLevel(p)),0.0).rg;}
+#endif
+`;
+const patched=new Map<boolean,string>();let physical:string|undefined;
+export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/** `LampField.liftLayer`. */lift?:number|null};
+/** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
+ * of far lamps on floors. */
+export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,o:LampFinishOptions|boolean={}):void{
+ const {sag=false,lift=null}=typeof o==='boolean'?{sag:o}:o;
+ composeFinish(material,'lamp-field-v4'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+  Object.assign(shader.uniforms,uniforms);let loop=patched.get(sag);if(!loop)patched.set(sag,loop=lightLoop(sag));
+  // A shade finish that ran before this one asks how brightly the lamp inside burns.
+  const shade=shader.fragmentShader.includes('LAMP_SHADE');
+  shader.fragmentShader=shader.fragmentShader
+   .replace('#include <common>',`#include <common>
+uniform highp sampler2DArray lampField;
+uniform sampler2DArray lampTint;
+uniform vec4 lampGrid;
+uniform vec4 lampMix;
+uniform vec4 lampOwner;
+uniform vec3 lampTone;
+uniform vec3 lampSky;
+uniform vec4 torchSpot;
+uniform vec3 torchSpotColor;
+uniform vec4 streakLamp[${STREAK_SLOTS}];
+uniform vec3 streakColor[${STREAK_SLOTS}];
+uniform int streakCount;
+#ifndef LAMP_STREAK_KEEP
+#define LAMP_STREAK_KEEP 1.0
+#endif
+${lampLevelGLSL(lift)}${sag?'uniform vec2 lampSag;\n'+SAG:''}`)
+   .replace(PARS_END,shade?PARS_END+'\n'+LAMP_NOTES+'#define LAMP_SHADE (lampNote((vec4(-vViewPosition,0.0)*viewMatrix).xyz+cameraPosition).g*lampMix.w)\n':PARS_END)
+   .replace('#include <lights_physical_pars_fragment>',physical??=table())
+   .replace('#include <lights_fragment_begin>',loop);
+ });
+}

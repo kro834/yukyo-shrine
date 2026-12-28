@@ -128,7 +128,7 @@ export function createHotelElevatorMeshes(scene:THREE.Scene,mats:Record<Mat,THRE
  put(cab,0,2.52,1.266,.50,.10,.024,'black');
  const floorIndicators=[0,1,2].map(i=>put(cab,(i-1)*.13,2.52,1.245,.055,.05,.012,'hotelShade'));
  put(cab,0,2.57,0,.88,.025,.64,diffuser);
- const light=new THREE.PointLight('#d5b995',3.1,4.2,2);light.name='hotel-cabin-light';light.position.set(0,2.36,0);cab.add(light);
+ const light=new THREE.PointLight('#d5b995',3.1,4.2,2);light.name='hotel-cabin-light';light.position.set(HOTEL_LIFT.x,2.36,HOTEL_LIFT.z);scene.add(light);
  // Low emergency strips remain readable through a slow voltage sag.
  put(cab,0,.15,-1.27,.38,.025,.02,indicator);
  for(const floor of HOTEL_LIFT.floors){const level:THREE.Mesh[]=[];
@@ -141,7 +141,7 @@ export function createHotelElevatorMeshes(scene:THREE.Scene,mats:Record<Mat,THRE
   const state=runtime.presentation(horror);root.visible=Math.hypot(viewer.x-HOTEL_LIFT.x,viewer.z-HOTEL_LIFT.z)<100;cab.position.y=runtime.y;
   panels.forEach((pair,i)=>pair.forEach((p,j)=>p.position.x=(j?1:-1)*(.675+state.landingDoors[i]*1.32)));
   cabinDoors.forEach((p,j)=>p.position.x=(j?1:-1)*(.65+state.cabinDoors*1.31));
-  light.intensity=3.1*state.light;diffuser.emissiveIntensity=.65*state.light;
+  light.position.y=runtime.y+2.36;light.intensity=root.visible?3.1*state.light:0;diffuser.emissiveIntensity=.65*state.light;
   floorIndicators.forEach((p,i)=>p.material=i===runtime.floor?indicator:mats.hotelShade);
- },dispose(){root.removeFromParent();root.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});diffuser.dispose();indicator.dispose();doorMetal.dispose();}};
+ },dispose(){root.removeFromParent();light.removeFromParent();root.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});diffuser.dispose();indicator.dispose();doorMetal.dispose();}};
 }

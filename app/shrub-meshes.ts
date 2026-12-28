@@ -13,9 +13,9 @@ export class ShrubMeshes{
  readonly ready:Promise<void>;
  private parts:Part[]=[];private textures=new Set<THREE.Texture>();private disposed=false;
  private quality:GraphicsQuality='low';private viewer=new THREE.Vector3();
- private scene:THREE.Scene;private placements:ShrubPlacement[];private mobile:boolean;
- constructor(scene:THREE.Scene,placements:ShrubPlacement[],mobile:boolean,enabled=true){
-  this.scene=scene;this.placements=placements;this.mobile=mobile;
+ private scene:THREE.Scene;private placements:ShrubPlacement[];private mobile:boolean;private finish:(material:THREE.MeshStandardMaterial)=>void;
+ constructor(scene:THREE.Scene,placements:ShrubPlacement[],mobile:boolean,enabled=true,finish:(material:THREE.MeshStandardMaterial)=>void=finiteFixture){
+  this.finish=finish;this.scene=scene;this.placements=placements;this.mobile=mobile;
   this.ready=enabled&&placements.length?this.load():Promise.resolve();
  }
  private async load(){
@@ -35,7 +35,7 @@ export class ShrubMeshes{
     const g=o.geometry.clone().applyMatrix4(o.matrixWorld);g.computeBoundingBox();
     g.applyMatrix4(propTransform(g.boundingBox!,{width:1.1,height:.85,depth:1.1}));g.computeBoundingSphere();
     const m=original.clone();m.alphaMap=alpha;m.alphaTest=.5;m.transparent=false;m.side=THREE.DoubleSide;m.metalness=0;m.metalnessMap=null;m.roughness=.9;
-    finiteFixture(m);for(const t of [m.map,m.normalMap,m.roughnessMap,alpha])if(t)t.anisotropy=2;
+    this.finish(m);for(const t of [m.map,m.normalMap,m.roughnessMap,alpha])if(t)t.anisotropy=2;
     const mesh=new THREE.InstancedMesh(g,m,24);mesh.count=0;mesh.name='bank-shrubs';mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;
     this.parts.push({mesh,normal:m.normalMap,roughness:m.roughnessMap});this.scene.add(mesh);
    }

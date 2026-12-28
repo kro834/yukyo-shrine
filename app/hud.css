@@ -1,0 +1,171 @@
+/* 紺紙金泥: indigo paper, gold and silver ink; washi only for what somebody wrote; vermilion only for a seal or a danger.
+   In play nothing moves but transform and opacity. No filter over the picture, no blur behind it, no animated shadow. */
+@layer reset,tokens,parts,hud,touch,screens,state;
+@property --u{syntax:'<length>';inherits:true;initial-value:1px}
+@property --ts{syntax:'<number>';inherits:true;initial-value:1}
+@layer tokens{
+ :root{
+  --konshi-0:#060a13;--konshi-1:#0c1424;--konshi-2:#141f37;--konshi-3:#22304e;
+  --washi:#f0e6d0;--washi-2:#aeb7c2;--washi-3:#8f99a8;--paper:#ddd3be;--on-paper:#1a1510;--on-paper-2:#5a4932;--on-paper-shu:#8e2414;
+  /* gold says where to go and what to do. -2 and -line are lines, never words */
+  --gilt-hi:#f6e3b0;--gilt:#e0bc72;--gilt-2:#8e7341;--gilt-line:#8e734199;--gilt-veil:#e0bc722e;
+  /* --shu is ink; words of danger are small and need the lighter one */
+  --shu:#c23a26;--shu-text:#f0866c;--ember:#f2a55c;--stick:#a9692f;--frost:#a9d6e5;--frost-veil:#a9d6e533;--hemp:#cdbf9c;--drop:#dcd8cc;
+  --bead-blue:#7fc0ee;--bead-red:#ef8089;--bead-gold:#efc86a;
+  /* on the live picture: the ground under words, the dark line round light ones, the ground of a seal */
+  --scrim:#060a13b8;--under:#060a13d9;--plate:#0a101ddb;--night:#05070de8;
+  --serif:'Yukyo Mincho','Hiragino Mincho ProN','Yu Mincho',serif;--sans:'Yukyo UI','Hiragino Sans','Noto Sans JP',sans-serif;
+  --t-in:220ms;--t-out:140ms;--t-draw:260ms;--ease:cubic-bezier(.2,.7,.2,1);--ease-in:cubic-bezier(.6,0,.9,.5);
+  --safe-t:env(safe-area-inset-top,0px);--safe-r:env(safe-area-inset-right,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);
+  --tex-relics:url(/ui/relics.webp);
+  /* 墨だまり: a pool of ink with an uneven edge, cut in nine, drawn once by the browser */
+  --tex-stain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='a' x='-20%25' y='-20%25' width='140%25' height='140%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05' numOctaves='2' seed='8'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='16'/%3E%3CfeGaussianBlur stdDeviation='8'/%3E%3C/filter%3E%3Crect x='21' y='21' width='86' height='86' rx='14' fill='%23060a13' fill-opacity='.8' filter='url(%23a)'/%3E%3C/svg%3E");
+  --tex-fibre:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .33 0 0 0 0 .24 0 0 0 0 .12 .55 .3 0 0 -.33'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23a)'/%3E%3C/svg%3E");
+ }
+ .stage{position:fixed;inset:0;overflow:hidden;container:stage/size;background:var(--konshi-0);color:var(--washi);font-family:var(--sans);-webkit-text-size-adjust:100%;text-size-adjust:100%;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+ /* Distances grow with the picture (--u), letters also with the reader's setting (--ts). Nothing is ever smaller than 12 px. */
+ .hud{--u:clamp(1px,min(100cqw/1280,100cqh/720),2.25px);--ts-big:min(var(--ts),1.25);--fs-small:max(12px,calc(13*var(--u)*var(--ts)));--fs-label:max(12px,calc(15*var(--u)*var(--ts)));--fs-body:max(13px,calc(18*var(--u)*var(--ts)));--fs-head:calc(28*var(--u)*var(--ts-big));--fs-tell:calc(22*var(--u)*var(--ts-big));--fs-danger:calc(32*var(--u)*var(--ts-big));--hair:max(1px,calc(1*var(--u)));--rule:max(2px,calc(2*var(--u)))}
+ @container stage (aspect-ratio<3/4){.hud{--fs-small:max(12px,calc(12*var(--u)*var(--ts)));--fs-label:max(12px,calc(14*var(--u)*var(--ts)));--fs-body:max(13px,calc(16*var(--u)*var(--ts)));--fs-head:calc(23*var(--u)*var(--ts-big));--fs-tell:min(calc(19*var(--u)*var(--ts-big)),5.4cqw);--fs-danger:min(calc(26*var(--u)*var(--ts-big)),6.7cqw)}}
+ @container stage (height<480px) and (aspect-ratio>=3/4){.hud{--fs-small:max(12px,calc(12*var(--u)*var(--ts)));--fs-label:max(12px,calc(14*var(--u)*var(--ts)));--fs-body:max(13px,calc(15*var(--u)*var(--ts)));--fs-head:calc(22*var(--u)*var(--ts-big));--fs-tell:calc(19*var(--u)*var(--ts-big));--fs-danger:calc(22*var(--u)*var(--ts-big))}}
+}
+@layer reset{.hud,.hud *,.hud *::before,.hud *::after{box-sizing:border-box;margin:0;padding:0}.hud svg{display:block}.hud i,.hud em{font-style:normal}}
+/* Signs that the dock, the thumbs and the hints share. */
+@layer parts{
+ .icon{display:block;width:1em;height:1em;fill:none;stroke:currentColor;stroke-linejoin:miter;stroke-miterlimit:6;flex:none}.icon [data-fill]{fill:currentColor;stroke:none}
+ .relic{display:inline-block;width:1em;height:1em;flex:none;background:var(--tex-relics) 0 0/400% 300% no-repeat}
+ .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .afloat{padding:.35em 1em;border:0 solid transparent;border-image:var(--tex-stain) 40 fill/1.5em/.9em;word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
+ .glyph{position:relative;display:inline-grid;place-items:center;min-width:1.75em;height:1.75em;font:600 max(12px,.9em)/1 var(--sans);vertical-align:middle;color:var(--washi);white-space:nowrap}
+ .glyph[data-shape=key],.glyph[data-shape=wide],.glyph[data-shape=mouse]:not(:has(svg)){background:var(--plate);border:max(1px,.08em) solid var(--gilt);border-radius:.22em}.glyph[data-shape=wide]{padding:0 .5em}
+ .glyph[data-shape=round],.glyph[data-shape=place]{background:var(--plate);border-radius:50%}
+ .glyph svg{display:block;width:1.75em;height:1.75em;fill:currentColor}.glyph circle{fill:none;stroke:currentColor;stroke-width:1.3}.glyph circle[data-on]{fill:currentColor;stroke:none}
+ .glyph-word{font-weight:600;color:var(--gilt-hi);white-space:nowrap}
+ /* A power is a character, a thing is its picture. Gold line: it can be used. */
+ .seal{--d:calc(48*var(--u));position:relative;display:grid;place-items:center;width:var(--d);height:var(--d);color:var(--washi);flex:none}.seal>span:not([class]){display:contents}
+ .plate{position:absolute;inset:0;background:var(--plate);border:max(1.2px,calc(1.2*var(--u))) solid var(--gilt);border-radius:calc(2*var(--u));box-shadow:0 0 0 1.5px var(--under)}
+ .seal-well{position:absolute;inset:2px;overflow:hidden;border-radius:1px}.seal-fill{position:absolute;inset:0;background:var(--gilt-veil);transform-origin:50% 100%;transform:scaleY(0)}
+ .seal-glyph{position:relative;font:600 calc(var(--d)*.56)/1 var(--serif)}.relic.seal-glyph{font-size:calc(var(--d)*.86)}
+ .seal-left{position:absolute;inset:0;display:grid;place-items:center;padding-top:.12em;font:600 calc(var(--d)*.46)/1 var(--sans);font-variant-numeric:tabular-nums}
+ .seal-count{position:absolute;right:calc(-3*var(--u));bottom:calc(-3*var(--u));min-width:1.5em;height:1.5em;display:grid;place-items:center;font:600 var(--fs-small,12px)/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--washi);background:var(--konshi-0);border-radius:.75em}
+ .seal-strike{position:absolute;inset:0;background:linear-gradient(to top right,transparent 47%,var(--shu) 47.5% 53%,transparent 53.5%)}
+ .seal[data-state=cooling] .plate,.seal[data-state=struck] .plate,.seal[data-state=empty] .plate{border-color:var(--gilt-2)}
+ .seal[data-state=cooling] b.seal-glyph,.seal[data-state=active] b.seal-glyph{position:absolute;left:7%;top:6%;font-size:max(12px,calc(var(--d)*.27));color:var(--washi-2)}
+ .seal[data-state=cooling] .relic,.seal[data-state=active] .relic{opacity:.25}.seal[data-state=empty] .seal-glyph,.seal[data-state=struck] .seal-glyph{opacity:.4}
+ .seal[data-state=active]{color:var(--frost)}.seal[data-state=active] .plate{border-color:var(--frost)}.seal[data-state=active] .seal-fill{background:var(--frost-veil)}
+}
+@layer hud{
+ .hud{position:absolute;inset:0;pointer-events:none;contain:strict;font-size:var(--fs-label);line-height:1.6;color:var(--washi)}
+ .hud>*{position:absolute}.hud .v{writing-mode:vertical-rl;text-orientation:mixed}
+ .goal,.place,.tray,.dock,.stamina{transition:opacity var(--t-in) var(--ease)}
+ .hud [data-off],.hud [data-level=off]{opacity:0;visibility:hidden;transition:opacity var(--t-out) linear,visibility 0s var(--t-out)}.hud [data-level=dim]{opacity:.6}
+
+ /* 方位の帯. Letters, ticks and lines carry a dark edge, so that a lit paper door behind them costs nothing */
+ .strip{top:calc(var(--safe-t) + 12*var(--u));left:50%;width:calc(360*var(--u));margin-left:calc(-180*var(--u));height:calc(52*var(--u));contain:layout style;font-family:var(--serif)}
+ .strip-window{position:absolute;inset:0 0 auto;height:calc(26*var(--u));overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent)}
+ .strip-band{position:absolute;left:50%;width:300%;height:100%;will-change:transform}
+ .strip-band::before,.strip-band::after{content:'';position:absolute;left:-.5px;right:-.5px;bottom:0;height:calc(4*var(--u))}
+ .strip-band::before{background:repeating-linear-gradient(90deg,var(--under) 0 calc(3*var(--hair)),transparent 0 calc(100%/36));transform:translateX(calc(-1*var(--hair)))}.strip-band::after{background:repeating-linear-gradient(90deg,var(--gilt) 0 var(--hair),transparent 0 calc(100%/36))}
+ .strip-band>svg{position:absolute;inset:0 0 auto;width:100%;height:calc(100% - 5*var(--u));overflow:visible}
+ .strip-band text{font:600 var(--fs-small) var(--serif);text-anchor:middle;fill:var(--gilt);stroke:var(--under);stroke-width:3px;paint-order:stroke;stroke-linejoin:round}.strip-band text[data-cardinal]{font-size:max(15px,calc(17*var(--u)*var(--ts-big)));fill:var(--gilt-hi)}
+ .strip-lean{position:absolute;bottom:calc(3*var(--u));margin-left:-.5em;font-size:calc(17*var(--u))}.strip-lean .icon{overflow:visible}.strip-lean .icon [data-fill]{stroke:var(--under);stroke-width:3;paint-order:stroke}
+ .strip-lean[data-c=blue]{color:var(--bead-blue)}.strip-lean[data-c=red]{color:var(--bead-red)}.strip-lean[data-c=gold]{color:var(--bead-gold)}
+ .strip-rule{position:absolute;left:0;right:0;top:calc(26*var(--u));height:var(--rule);background:linear-gradient(90deg,transparent,var(--gilt) 10% 90%,transparent)}
+ .strip-rule::before{content:'';position:absolute;inset:-2px 6%;background:var(--under);z-index:-1}.strip-rule::after{content:'';position:absolute;left:8%;right:8%;top:calc(4*var(--u));height:var(--hair);background:var(--gilt-line)}
+ /* 線香 instead of the gold rule: it burns from the right, the ember rides on its tip */
+ .strip-incense,.strip-ember{position:absolute;left:8%;right:8%;top:calc(25.5*var(--u));height:max(3px,calc(3*var(--u)));opacity:0;transform-origin:0 50%;will-change:transform}.strip-incense{background:var(--stick)}
+ .strip-ember::after{content:'';position:absolute;right:calc(-3.5*var(--u));top:50%;width:calc(7*var(--u));height:calc(7*var(--u));margin-top:calc(-3.5*var(--u));border-radius:50%;background:radial-gradient(#ffe0ae 24%,var(--ember) 52%,#f2a55c00 72%)}
+ .strip[data-incense] .strip-rule{background:linear-gradient(90deg,transparent,#4a3a28 10% 90%,transparent)}.strip[data-incense] .strip-incense,.strip[data-incense] .strip-ember{opacity:1}.strip[data-incense=hunt] .strip-incense{background:var(--shu)}
+ .strip-now{position:absolute;left:50%;top:calc(-6*var(--u));width:calc(9*var(--u));height:calc(7*var(--u));margin-left:calc(-4.5*var(--u));background:var(--washi);clip-path:polygon(0 0,100% 0,50% 100%)}
+ .strip-mark{position:absolute;left:0;top:calc(31*var(--u));width:100%;height:calc(20*var(--u));opacity:0}
+ .strip-mark>span{position:absolute;left:0;transform:translateX(-50%);display:flex;align-items:center;gap:.2em;font:600 var(--fs-small)/1.5 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--gilt-hi)}
+ .strip-mark>span::before{content:'';position:absolute;inset:-1px -6px;z-index:-1;border:0 solid transparent;border-image:var(--tex-stain) 40 fill/8px}
+ .strip-mark .icon{font-size:calc(18*var(--u))}.strip-mark b{font-weight:600}
+ .strip-mark[data-edge='-1']>span{transform:none}.strip-mark[data-edge='1']>span{transform:translateX(-100%)}
+ .strip-mark[data-edge='-1']>span::after,.strip-mark[data-edge='1']>span::after{content:'';width:.42em;height:.7em;background:currentColor;clip-path:polygon(100% 0,0 50%,100% 100%);order:-1}.strip-mark[data-edge='1']>span::after{order:3;transform:scaleX(-1)}
+ .strip-mark[data-mark=bundle]>span{color:var(--drop)}.strip-mark[data-mark=stairs]>span,.strip-mark[data-mark=station]>span{color:var(--washi)}.strip-mark[data-mark=toll]>span{color:var(--shu-text)}
+ /* 影 in the glass: a drop of ink with a frosted rim. A tail says which way it leaves this floor, an empty rim that it sleeps */
+ .strip-blots{position:absolute;inset:0;contain:layout style}.strip-blots>span{position:absolute;left:0;top:calc(17*var(--u));width:100%;height:calc(20*var(--u));opacity:0;transform-origin:0 50%}
+ .strip-blots i{position:absolute;left:calc(-10*var(--u));top:0;width:calc(20*var(--u));height:calc(20*var(--u));background:radial-gradient(var(--frost) 22%,var(--konshi-0) 30%);border:max(1.8px,calc(2.2*var(--u))) solid var(--frost);border-radius:52% 48% 56% 44%/46% 58% 42% 54%}
+ .strip-blots [data-asleep] i{background:none;border-width:max(1px,calc(1.1*var(--u)));opacity:.7}
+ .strip-blots [data-level='1'] i::after,.strip-blots [data-level='-1'] i::after{content:'';position:absolute;left:50%;width:calc(7*var(--u));height:calc(4*var(--u));margin-left:calc(-3.5*var(--u));background:var(--frost)}
+ .strip-blots [data-level='1'] i::after{bottom:calc(100% + 3*var(--u));clip-path:polygon(50% 0,100% 100%,0 100%)}.strip-blots [data-level='-1'] i::after{top:calc(100% + 3*var(--u));clip-path:polygon(0 0,100% 0,50% 100%)}
+
+ /* 勾玉の緒 */
+ .tray{--pitch:calc(26*var(--u));--bead:calc(34*var(--u));top:calc(var(--safe-t) + 22*var(--u));left:calc(var(--safe-l) + 24*var(--u));display:flex;gap:calc(10*var(--u));height:calc(40*var(--u));padding:calc(5*var(--u)) calc(4*var(--u)) 0}
+ .cord{position:absolute;left:calc(-10*var(--u));top:0;width:calc(100% + 18*var(--u));height:calc(12*var(--u));fill:none;overflow:visible;stroke:var(--hemp);stroke-width:max(2px,calc(2.2*var(--u)));stroke-linecap:round}.cord path{vector-effect:non-scaling-stroke}.cord path:first-child{stroke:var(--under);stroke-width:max(4px,calc(5*var(--u)))}
+ .tray-group{display:flex;position:relative}.tray:not([data-level=bright]) .tray-group[data-none]:not([data-c=blue]){display:none}
+ .bead{position:relative;width:var(--pitch);height:var(--bead);font-size:var(--bead)}.bead>*{position:absolute;left:50%;top:0;margin-left:-.5em;width:1em;height:1em}
+ .bead svg{fill:#060a1380;stroke:var(--washi);stroke-width:1.15;overflow:visible}.bead circle{stroke-width:.9}.bead[data-s=empty] svg{opacity:.8}.bead:not([data-s=empty]) svg{stroke-width:2.4}
+ .tray-group[data-c=blue] .bead:not([data-s=empty]) svg{fill:#1c5f9e;stroke:var(--bead-blue)}.tray-group[data-c=red] .bead:not([data-s=empty]) svg{fill:#8f2630;stroke:var(--bead-red)}.tray-group[data-c=gold] .bead:not([data-s=empty]) svg{fill:#a97b2c;stroke:var(--bead-gold)}
+ .bead .relic{animation:hang 420ms var(--ease) both;transform-origin:50% 0}
+ .bead[data-s=offered]::after{content:'';position:absolute;left:18%;right:18%;bottom:calc(-1*var(--u));height:max(2px,calc(2*var(--u)));background:var(--gilt);box-shadow:0 0 0 1px var(--under)}
+
+ .goal{top:calc(var(--safe-t) + 74*var(--u));left:calc(var(--safe-l) + 12*var(--u));max-width:calc(330*var(--u)*var(--ts))}.goal b{display:block;font:600 var(--fs-body)/1.4 var(--serif);letter-spacing:.12em;color:var(--gilt-hi)}.goal small{display:block;font-size:var(--fs-small);line-height:1.5;font-variant-numeric:tabular-nums}
+ .place{top:calc(var(--safe-t) + 20*var(--u));right:calc(var(--safe-r) + 20*var(--u));display:flex;flex-direction:column;gap:.1em;font-family:var(--serif);white-space:nowrap}.place{padding:.9em .35em}
+ .place b{font-size:calc(24*var(--u)*var(--ts-big));font-weight:600;line-height:1.25;letter-spacing:.16em}.place small{font:600 var(--fs-small)/1.5 var(--serif);letter-spacing:.14em;color:var(--washi-2)}.place small[data-tone=red]{color:var(--shu-text)}
+
+ /* 告げ */
+ .tell{top:18%;left:0;right:0;font-family:var(--serif);font-weight:600;text-align:center}.tell-line{display:grid;justify-items:center;animation:bleed var(--t-in) var(--ease) both}
+ .tell p{max-width:calc(100% - 48px);font-size:var(--fs-tell);letter-spacing:.14em;line-height:1.5}
+ .tell-line[data-rank='3'] p{font-size:var(--fs-danger);letter-spacing:.18em}.slash{width:calc(230*var(--u));height:calc(23*var(--u));margin-top:calc(-7*var(--u));fill:var(--shu);transform-origin:0 50%;animation:draw var(--t-draw) var(--ease-in) both}
+ /* 手元 */
+ .hand{left:0;right:0;bottom:calc(var(--safe-b) + 72*var(--u));display:grid;justify-items:center}.hand p{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 .5em;max-width:calc(100% - 48px);font-size:var(--fs-label);line-height:1.75;animation:bleed var(--t-in) var(--ease) both}
+ .hand [data-kind=reply]{font-family:var(--serif);font-weight:600;letter-spacing:.1em}.hand [data-done]{color:var(--gilt)}
+ .prompt{left:50%;top:calc(50% + 64*var(--u));transform:translateX(-50%);display:grid;justify-items:center;gap:.1em;width:max-content;max-width:calc(100% - 48px);text-align:center}
+ .prompt>span{display:flex;align-items:center;gap:.6em;font:600 var(--fs-body)/1.5 var(--serif);letter-spacing:.12em}.prompt b{position:relative;font-weight:600}.prompt small{font-size:var(--fs-small)}
+ .prompt-work{position:absolute;left:0;right:.12em;bottom:-.08em;height:max(3px,calc(3*var(--u)));background:var(--gilt-hi);transform:scaleX(0);transform-origin:0 50%}
+
+ /* 目 */
+ .eye{left:50%;top:calc(50% + 38*var(--u));width:calc(44*var(--u));margin-left:calc(-22*var(--u));text-align:center}.eye::before{content:'';position:absolute;inset:-7px -12px auto;height:calc(18*var(--u) + 14px);z-index:-1;border:0 solid transparent;border-image:var(--tex-stain) 40 fill/14px}
+ .eye-lids{position:relative;height:calc(18*var(--u))}.eye svg{position:absolute;left:0;width:100%;height:50%;overflow:visible;fill:none;stroke:currentColor;stroke-width:max(1.6px,calc(1.8*var(--u)));stroke-linecap:round}.eye path{vector-effect:non-scaling-stroke}.eye [data-lid=up]{top:0;transform-origin:50% 100%}.eye [data-lid=low]{top:50%;transform-origin:50% 0}
+ .eye-look{position:absolute;inset:0;display:grid;place-items:center}.eye-look i{width:calc(9*var(--u));height:calc(9*var(--u));border-radius:50%;background:currentColor}.eye[data-search] .eye-look{animation:sweep 1.7s ease-in-out infinite alternate}
+ .eye[data-tone=near]{color:var(--gilt)}.eye[data-tone=seen] .eye-look i{background:var(--shu-text)}.eye small{display:block;width:max-content;margin:4px 0 0 50%;transform:translateX(-50%);color:var(--washi);font-size:var(--fs-small);padding:0 .8em;border:0 solid transparent;border-image:var(--tex-stain) 40 fill/1em/.3em}
+ .stamina{left:50%;bottom:calc(var(--safe-b) + 116*var(--u));width:calc(160*var(--u));margin-left:calc(-80*var(--u));height:var(--rule);background:#e0bc7238;box-shadow:0 0 0 1.5px var(--under)}.stamina i{display:block;height:100%;background:var(--washi)}.stamina[data-empty] i{background:var(--shu-text)}
+
+ /* 力と道具 */
+ .dock{right:calc(var(--safe-r) + 24*var(--u));bottom:calc(var(--safe-b) + 24*var(--u));display:flex;gap:calc(9*var(--u));padding-bottom:calc(27*var(--u))}
+ .dock .glyph{position:absolute;top:calc(100% + 5*var(--u));height:1.6em;min-width:1.6em;font-size:var(--fs-small)}.dock .glyph svg{width:1.6em;height:1.6em}.dock .glyph[data-shape=wide]{padding:0 .35em}
+ .seal-word{position:absolute;bottom:calc(100% + 4*var(--u));font:600 max(12px,calc(13*var(--u)*var(--ts-big)))/1.3 var(--serif);letter-spacing:.06em;white-space:nowrap;-webkit-text-stroke:3px var(--under);paint-order:stroke}
+
+ /* 囚 */
+ .caught{inset:0;display:grid;justify-items:center;align-content:center;gap:calc(6*var(--u));background:var(--night);text-align:center;font-family:var(--serif)}
+ .captive{width:calc(250*var(--u));aspect-ratio:1;margin-bottom:calc(10*var(--u));fill:var(--shu);overflow:visible}.captive path{animation:press 90ms var(--ease-in) both;transform-origin:50% 50%}.captive [data-wall]{animation-delay:calc(180ms + 70ms*var(--n))}
+ .hud:has(.caught)>:not(.caught){opacity:0;visibility:hidden}
+ .caught h2{font-size:var(--fs-head);font-weight:600;letter-spacing:.34em;text-indent:.34em}.caught p{font-size:var(--fs-body);font-weight:600;letter-spacing:.1em}.caught [data-lesson]{margin-top:calc(10*var(--u));color:var(--ember)}
+ /* 手記: a slip of the paper it was written on, darkened for eyes that have been in the night */
+ .note-card{--slip:#1d2f2e;top:calc(var(--safe-t) + 190*var(--u));right:calc(var(--safe-r) + 24*var(--u));height:calc(330*var(--u));display:flex;flex-direction:column;gap:calc(3*var(--u));writing-mode:vertical-rl;font-family:var(--serif);color:var(--on-paper);background:linear-gradient(#060a1330,#060a1330),var(--tex-fibre) 0 0/256px,var(--paper);box-shadow:0 0 0 1px var(--under);animation:bleed var(--t-in) var(--ease) both;padding:calc(32*var(--u)) calc(10*var(--u)) calc(52*var(--u))}
+ .note-card[data-hand=girl]{--slip:#8e3a2c}.note-card[data-hand=scholar]{--slip:#6f5836}.note-card::before{content:'';position:absolute;inset:0 0 auto;height:calc(20*var(--u));background:var(--slip);border-bottom:var(--hair) solid var(--gilt)}
+ .note-card b{font-size:calc(19*var(--u)*var(--ts-big));font-weight:600;letter-spacing:.12em;line-height:1.5}.note-card small{align-self:flex-end;font-size:var(--fs-small);font-weight:600;letter-spacing:.12em;color:var(--on-paper-2)}.note-card em{font-weight:600;font-size:var(--fs-label);letter-spacing:.08em;color:var(--on-paper-shu)}.note-card .relic{position:absolute;left:50%;bottom:calc(4*var(--u));margin-left:-.5em;font-size:calc(46*var(--u))}
+ .intro{left:0;right:0;top:30%;display:grid;justify-items:center;font-family:var(--serif);text-align:center}.intro h2{font-size:calc(40*var(--u)*var(--ts-big));font-weight:600;letter-spacing:.3em;text-indent:.3em;line-height:1.5}.intro p{font-size:var(--fs-label);font-weight:600;letter-spacing:.14em;color:var(--washi-2)}
+ .intro{border:0 solid transparent}.intro>div{display:grid;justify-items:center;padding:calc(30*var(--u)) calc(80*var(--u));border:0 solid transparent;border-image:var(--tex-stain) 40 fill/calc(44*var(--u)) calc(90*var(--u))}.intro h2,.intro p{animation:bleed 700ms var(--ease) both}.intro p{animation-delay:260ms}.hud:has(.intro) .place{opacity:0}
+
+ @keyframes bleed{from{opacity:0;transform:translate3d(0,4px,0)}}
+ @keyframes draw{from{transform:scaleX(0)}}
+ @keyframes press{from{opacity:0;transform:scale(1.06)}}
+ @keyframes hang{from{opacity:0;transform:rotate(-14deg) scale(1.25)}}
+ @keyframes sweep{from{transform:translate3d(-22%,0,0)}to{transform:translate3d(22%,0,0)}}
+
+ @container stage (aspect-ratio<3/4){
+  /* The lowest 330 px belong to the thumbs, the right end of the first row to the menu */
+  .strip{width:min(264px,100cqw - 124px);margin-left:calc(min(264px,100cqw - 124px)/-2)}
+  .tray{--pitch:22px;--bead:28px;top:calc(var(--safe-t) + 66px);left:20px;height:34px;gap:8px}.place{top:calc(var(--safe-t) + 66px);right:10px}.place b{font-size:calc(18px*var(--ts-big))}
+  .goal{top:calc(var(--safe-t) + 106px);left:8px;max-width:calc(100% - 100px)}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
+  .tell{top:calc(var(--safe-t) + 100px)}.tell p{max-width:min(100% - 48px,15.5em)}.hand{top:calc(var(--safe-t) + 176px);bottom:auto}
+  .eye{top:min(50% + 38px,100% - var(--safe-b) - 350px)}.prompt{top:min(50% + 64px,100% - var(--safe-b) - 324px)}.captive{width:200px}.note-card{top:calc(var(--safe-t) + 128px);right:14px;height:290px}.intro{top:30%}.intro h2{font-size:min(calc(32px*var(--ts-big)),8cqw);letter-spacing:.18em;text-indent:.18em}
+ }
+ @container stage (height<480px) and (aspect-ratio>=3/4){
+  .strip{top:8px;width:260px;margin-left:-130px}.tray{--pitch:22px;--bead:28px;top:14px;left:calc(max(var(--safe-l),12px) + 8px);height:34px;gap:8px}.place{top:8px;right:calc(max(var(--safe-r),12px) + 66px)}.place b{font-size:calc(17px*var(--ts-big))}
+  .goal{top:56px;left:calc(max(var(--safe-l),12px) - 2px);max-width:min(230px,calc(50cqw - 176px))}.tell{top:60px;left:176px;right:176px}.tell p{max-width:100%}.slash{width:190px;height:19px}
+  .hand{bottom:calc(var(--safe-b) + 14px)}.hand p,.prompt{max-width:calc(100% - 400px)}.captive{width:150px}.caught{gap:3px}.intro{top:28%}.intro h2{font-size:calc(28px*var(--ts-big))}
+ }
+ /* Where height is short the slip lies on its side */
+ @container stage (height<720px) and (aspect-ratio<3/4){.hand{top:calc(var(--safe-t) + 164px)}.note-card{top:calc(var(--safe-t) + 104px)}}
+ @container stage (height<480px) and (aspect-ratio>=3/4){.note-card{top:62px;right:auto;left:calc(max(var(--safe-l),12px) + 8px)}}
+ @container stage ((height<720px) and (aspect-ratio<3/4)) or ((height<480px) and (aspect-ratio>=3/4)){
+  .note-card{writing-mode:horizontal-tb;height:auto;width:262px;gap:0;padding:8px 56px 8px 24px}.note-card b{font-size:calc(16px*var(--ts-big))}.note-card small{align-self:auto}.note-card::before{inset:0 auto 0 0;width:14px;height:auto;border:0;border-right:1px solid var(--gilt)}.note-card .relic{left:auto;right:6px;bottom:auto;top:8px;font-size:42px}
+ }
+}
+@layer state{
+ @media (prefers-reduced-motion:reduce){.hud *,.hud *::before,.hud *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+ @media (prefers-contrast:more){:root{--scrim:#060a13f2;--washi-2:#e2e6ec;--gilt-2:#e0bc72;--gilt-line:#e0bc72}.hud [data-level=dim]{opacity:1}}
+}

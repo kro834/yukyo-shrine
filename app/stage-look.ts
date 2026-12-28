@@ -1,0 +1,58 @@
+import type {StageId} from './stage-profile.ts';
+
+export type Rgb=[number,number,number];
+/** How a place is lit, what its air is made of and how the picture is developed: the only colour table of the game.
+ * Lamps carry the picture; the rest decides what the dark between them looks like. Lamp and sky colours are light, not
+ * paint; `accent` is the one paint a stage is remembered by. */
+export type StageLook={
+ /** Colour of the ordinary lamp and its strength in units of 7 cd. */lamp:string;lamps:number;
+ /** Light from above and from below that reaches every surface, and its strength. */above:string;below:string;ambient:number;
+ /** Strength of the soft room reflection on polished things. */reflection:number;
+ /** What a dark-adapted eye still makes out within a few steps. */eye:number;
+ fog:string;density:number;
+ /** Lamplight caught by the air, how quickly distance swallows it, and how strongly the flashlight shows in it. */haze:number;extinction:number;beam:number;
+ /** Development of the picture: the tints act between the film curve and its outset, where nothing can clip. */
+ exposure:number;contrast:number;satLo:number;satHi:number;shadow:Rgb;high:Rgb;vignette:number;bloom:number;grain:number;
+ /** Reach of the contact shade in metres. */contact:number;
+ accent:string};
+type Own=Omit<StageLook,'reflection'|'eye'|'haze'|'extinction'|'beam'|'bloom'|'grain'|'contact'>&Partial<StageLook>;
+/** What all nine places share. */
+const HOUSE={reflection:.012,eye:1.6,haze:.0011,extinction:.045,beam:.32,bloom:.13,grain:.022,contact:.60};
+const LOOKS:Record<StageId,Own>={
+ shrine:{lamp:'#FFB066',lamps:2.6,above:'#5B6CA0',below:'#1E1610',ambient:4.6,fog:'#0D121C',density:.0205,exposure:1,contrast:1.10,satLo:.80,satHi:1.06,shadow:[-.012,.004,.022],high:[.012,.002,-.010],vignette:.34,accent:'#B3331F'},
+ abyss:{lamp:'#E8B87E',lamps:2.6,above:'#3E7488',below:'#0A1E26',ambient:3.4,fog:'#061820',density:.034,exposure:1.10,contrast:1.12,satLo:.78,satHi:.95,shadow:[-.012,.007,.016],high:[.008,0,-.006],vignette:.36,accent:'#2E6F73'},
+ outer:{lamp:'#FFB46E',lamps:2.8,above:'#6E8CC4',below:'#1A2030',ambient:2.4,fog:'#14243A',density:.012,exposure:1.05,contrast:1.10,satLo:.82,satHi:1.04,shadow:[-.010,.002,.022],high:[.014,.002,-.010],vignette:.30,accent:'#C9472B'},
+ orchestra:{lamp:'#FFC27C',lamps:2.6,above:'#5F6A8E',below:'#1C1620',ambient:3,fog:'#0C0E18',density:.028,exposure:1.27,contrast:1.08,satLo:.70,satHi:1,shadow:[-.001,-.003,.014],high:[.012,0,-.008],vignette:.34,bloom:.15,accent:'#6E1420'},
+ circus:{lamp:'#FFC670',lamps:2,above:'#62699C',below:'#241428',ambient:3.4,fog:'#130F1E',density:.022,exposure:.95,contrast:1.14,satLo:.84,satHi:1.14,shadow:[-.008,.007,.008],high:[.014,.002,-.010],vignette:.34,accent:'#2F7F7A'},
+ error:{lamp:'#F2DCC4',lamps:2.9,above:'#6E6C7A',below:'#26080C',ambient:5,fog:'#110C0F',density:.028,exposure:1.05,contrast:1.18,satLo:.50,satHi:.74,shadow:[-.002,.003,.003],high:[.012,-.004,-.006],vignette:.42,bloom:.12,accent:'#C4161C'},
+ parallel:{lamp:'#E4F0C4',lamps:2.2,above:'#6C7090',below:'#262230',ambient:3.1,fog:'#1A1B28',density:.010,exposure:1,contrast:1.10,satLo:.74,satHi:.90,shadow:[-.006,.007,.004],high:[.002,.004,-.003],vignette:.28,bloom:.12,accent:'#E0663A'},
+ mountain:{lamp:'#FFE2B0',lamps:2.6,above:'#7C90B0',below:'#26241F',ambient:2.6,fog:'#3A4854',density:.030,exposure:1,contrast:1.08,satLo:.76,satHi:.95,shadow:[-.008,.002,.018],high:[.010,.002,-.006],vignette:.28,accent:'#8F4A28'},
+ ultrareal:{lamp:'#FFD09A',lamps:2.4,above:'#60759A',below:'#1E1A24',ambient:2.5,fog:'#12161C',density:.012,haze:.0007,exposure:1.20,contrast:1.08,satLo:.85,satHi:.98,shadow:[-.004,.001,.008],high:[.006,.001,-.004],vignette:.34,accent:'#3FA36B'},
+};
+/** Names the world still uses for the light from above and below, and how far today's fixture colours are paled. */
+export type EarlierLook={sky:string;ground:string;pale:number};
+export function stageLook(stage:StageId):StageLook&EarlierLook{const own=LOOKS[stage]??LOOKS.shrine;return {...HOUSE,...own,shadow:[...own.shadow],high:[...own.high],sky:own.above,ground:own.below,pale:.25};}
+
+const clamp=(v:number)=>Math.min(1,Math.max(0,v));
+/** '#rrggbb' as linear light, and back. Mixing lamps by their screen codes would darken every blend. */
+export const linear=(hex:string):Rgb=>[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}) as Rgb;
+export const hex=(c:Rgb)=>'#'+c.map(v=>{const x=clamp(v);return Math.round(255*(x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055)).toString(16).padStart(2,'0');}).join('').toUpperCase();
+export const blend=(a:string,b:string,share:number)=>{const x=linear(a),y=linear(b);return hex(x.map((v,i)=>v+(y[i]-v)*share) as Rgb);};
+
+/** What burns in each kind of quarter. In the shrine itself they are the quarters' own lamps; elsewhere the place has its
+ * own light and the quarter only colours it. */
+const AREA_LAMPS:Record<string,string>={factory:'#FFB24D',bath:'#BFE6DA',cistern:'#8FD0CF',shop:'#FFB877',cave:'#FFB36B',yokocho:'#FF9E57'};
+export function areaLamp(stage:StageId,kind:string):string{
+ const base=stageLook(stage).lamp,own=Object.hasOwn(AREA_LAMPS,kind)?AREA_LAMPS[kind]:null;
+ return !own?base:stage==='shrine'?own:blend(base,own,.6);
+}
+
+/** Lamps, their strength and the light of the dark, relative to dusk. */
+export type NightLook={lamp:string;gain:number;fill:number};
+const COLD='#BFD2FF';
+export function nightLook(base:StageLook,phase:0|1|2,finale:boolean):NightLook{
+ if(finale)return {lamp:blend(blend(base.lamp,COLD,.30),base.accent,.30),gain:.94,fill:1};
+ if(phase===2)return {lamp:blend(base.lamp,COLD,.55),gain:.89,fill:.97};
+ if(phase===1){const [r,g,b]=linear(base.lamp);return {lamp:hex([r,g*.90,b*.80]),gain:.93,fill:.97};}
+ return {lamp:base.lamp,gain:1,fill:1};
+}

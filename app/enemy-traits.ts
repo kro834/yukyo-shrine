@@ -18,7 +18,7 @@ export const isFinale=(kind:string):kind is FinaleKind=>kind==='hatred'||kind===
 export const ENEMY_NAMES={hotelStaff:'夜勤の係員',hotelGuest:'帰らない宿泊者',parallax:'継ぎ目を渡る者',crusher:'圧壊',mire:'泥這い',warden:'鐘守',fox:'狐面の影',pilgrim:'枯枝の巡礼',errorWatch:'逆面',errorWeep:'哭面',hatred:'憎悪',wrath:'憤怒'} as const;
 export const FINALE_BALANCE={
  hatred:{startSpeed:8.7,maximumSpeed:11.4,pressureSeconds:18,predictionSeconds:.8,predictionMetres:5,replan:.18,doorDelay:.18},
- wrath:{windupSeconds:.75,rushSeconds:1.25,recoverySeconds:1.65,windupSpeed:1.1,rushSpeed:16.2,recoverySpeed:3.2,replan:.16,doorDelay:.12},
+ wrath:{windupSeconds:.7,rushSeconds:1.35,recoverySeconds:1,windupSpeed:1.1,rushSpeed:16.2,recoverySpeed:5.4,replan:.16,doorDelay:.12},
 } as const;
 export function hatredPressure(time:number){return Math.max(0,Math.min(1,time/FINALE_BALANCE.hatred.pressureSeconds));}
 /** This active-chase clock is shared by movement and the visible boss telegraph. */
@@ -35,8 +35,25 @@ export function finaleSpeed(kind:FinaleKind,time:number,difficulty=1){
 }
 /** The fastest the final pursuer ever moves: hatred at full pressure, wrath mid-rush. */
 export function finalePeakSpeed(kind:FinaleKind,difficulty=1){const d=Math.max(.85,Math.min(1.2,difficulty));return (kind==='hatred'?FINALE_BALANCE.hatred.maximumSpeed:FINALE_BALANCE.wrath.rushSpeed)*d;}
-/** Inside the altar ring the pursuer's peak stays below a sprinting visitor. */
-export const ringScale=(kind:FinaleKind,difficulty=1)=>Math.min(.6,.97*SPRINT_SPEED/finalePeakSpeed(kind,difficulty));
+/** Inside the altar ring the pursuer's peak stays below a sprinting visitor. Hatred never pauses
+ * for breath as wrath does, so the ring has to hold it back harder for the same chance. */
+const RING:Readonly<Record<FinaleKind,number>>={hatred:.45,wrath:.6};
+export const ringScale=(kind:FinaleKind,difficulty=1)=>Math.min(RING[kind],.97*SPRINT_SPEED/finalePeakSpeed(kind,difficulty));
+/** Seconds a flash holds a finale pursuer; and its haste toward the altar bell while it is farther away than this. */
+export const FINALE_STUN=4,RITE_CALL=1.6,RITE_CALL_BEYOND=20;
+/** Hatred counts as near within `close` metres, or in clear line within `sight`. */
+export const HATRED_CLOCK={cruise:6,close:14,sight:40,gather:2,hold:1.5,fade:1.5} as const;
+export const hatredNear=(distance:number,clear:boolean)=>distance<HATRED_CLOCK.close||clear&&distance<HATRED_CLOCK.sight;
+/** 憎悪's pressure lives on closeness: it cruises just above a sprint until it has you near, and loses its
+ * breath again once you have really broken the line. A clock that only ever rises ends every finale the same way. */
+export function stepHatredClock(time:number,near:boolean,unseenFor:number,dt:number):number{
+ const c=HATRED_CLOCK,top=FINALE_BALANCE.hatred.pressureSeconds,clock=Number.isFinite(time)?Math.max(0,Math.min(top,time)):0;
+ if(!Number.isFinite(dt)||dt<=0)return clock;
+ if(near)return Math.min(top,clock+dt);
+ if(clock<c.cruise)return Math.min(c.cruise,clock+c.gather*dt);
+ // Only the part of the step after the grace counts, so the clock does not depend on the frame rate.
+ return Math.max(c.cruise,clock-c.fade*Math.max(0,Math.min(dt,unseenFor-c.hold)));
+}
 /** Integrate phase boundaries, so a frame ending at rush onset cannot steal
  * movement from the advertised windup or shorten the recovery interval. */
 export function finaleDistance(kind:FinaleKind,time:number,dt:number,difficulty=1){

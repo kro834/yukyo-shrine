@@ -16,8 +16,9 @@ export class ButtonEdges {
   }
 }
 export function allowMouseLook(mode:string,paused:boolean,locked:boolean){return mode!=='gamepad'&&!paused&&locked;}
-export function allowExploration(mode:string,paused:boolean,focused:boolean,locked:boolean){
-  return focused&&!paused&&(mode!=='gamepad'||locked);
+/** A pad needs a captured cursor only where some other program turns its stick into a mouse: pass `required` = DeviceTracker.mapperSeen && locking is supported. */
+export function allowExploration(mode:string,paused:boolean,focused:boolean,locked:boolean,required=true){
+  return focused&&!paused&&(mode!=='gamepad'||locked||!required);
 }
 export class TouchInput {
   x=0;z=0;sprint=false;
@@ -37,8 +38,5 @@ export class TouchInput {
   end(id:number){const p=this.pointers.get(id);if(p?.kind==='move')this.x=this.z=0;if(p?.kind==='sprint')this.sprint=false;this.pointers.delete(id);}
   clear(){this.x=this.z=0;this.sprint=false;this.pointers.clear();}
 }
-
-
-
 /** Only controller navigation requires a confined cursor; touch never does. */
 export const needsControllerLock=(mode:string,paused:boolean,locked:boolean)=>mode==='gamepad'&&!paused&&!locked;

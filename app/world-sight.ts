@@ -1,0 +1,64 @@
+import type {createSectorLayout} from './sector-layout.ts';
+import type {StageId} from './stage-profile.ts';
+import {Sightlines,type SightDoor} from './sightlines.ts';
+import {HIGH_STAIRS,SECOND_DECK,THIRD_DECK} from './vertical-layout.ts';
+import {STAIRS} from './annex.ts';
+import {underUpperDeck} from './ground-clearance.ts';
+import {parallelOpen} from './parallel-world.ts';
+
+type Layout=ReturnType<typeof createSectorLayout>;
+type Wall=Layout['walls'][number];
+type StoreyDoor=SightDoor&{spec:{floor?:number}};
+const between=(v:number,a:number,b:number)=>v>=a-.01&&v<=b+.01;
+/** The grid the lamp map is baked on: the same walls, or open ground where nothing blocks a lamp. */
+export function createLampSight(stage:StageId,layout:Layout,doors:readonly StoreyDoor[]){
+ // The parallel world's rails block no view, but its lamps were tuned on walls alone.
+ return stage==='parallel'||stage==='mountain'?new Sightlines([
+  {cells:layout.cells,walls:layout.walls.filter(high),enclosed:false},
+  {cells:SECOND_DECK.cells,walls:[],enclosed:false},{cells:THIRD_DECK.cells,walls:[],enclosed:false}],[],()=>true):grid(stage,layout,doors,high);
+}
+/** The stage's walls, doors and stair wells as an occlusion grid. Null where the view is open in every direction. */
+export function createSight(stage:StageId,layout:Layout,doors:readonly StoreyDoor[]):Sightlines|null{
+ // Mountain slopes rise above any wall in front of them.
+ if(stage==='mountain')return null;
+ const parallel=stage==='parallel',cellAt=(w:Wall,side:number)=>layout.grid.get(Math.round((w.x+w.insideX*2*side)/4)+','+Math.round((w.z+w.insideZ*2*side)/4));
+ const rocky=stage==='shrine'||stage==='abyss'||stage==='outer'||stage==='error';
+ /** Where a room ends upwards; the vault of a cave rises above every partition, and under open sky whatever is not
+  * `tall` ends at 4.15 m. */
+ const top=(c:Layout['cells'][number]|undefined)=>!c||rocky&&c.kind==='cave'?Infinity:(parallel?parallelOpen(c.kind):skyAbove(stage,c))?4.15:c.h;
+ return grid(stage,layout,doors,w=>{
+  // Bridges and gardens of the parallel world end at a rail instead of a wall.
+  if(!high(w)||parallel&&!w.twoSided&&parallelOpen(cellAt(w,1)?.kind??'hall'))return false;
+  // The outer rock of a cave is modelled up to its roof, whatever its height is given as.
+  if(rocky&&w.kind==='cave'&&!w.twoSided)return true;
+  // A wall that stops short of both ceilings leaves a slit to look through.
+  return w.h>=Math.min(top(cellAt(w,1)),top(cellAt(w,-1)))-.08;
+ });
+}
+const high=(w:Wall)=>w.h>=2.6;
+const skyAbove=(stage:StageId,c:{x:number;z:number;kind:string})=>stage!=='abyss'&&stage!=='orchestra'&&stage!=='ultrareal'&&(c.kind==='yokocho'||c.kind==='field')&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2);
+function grid(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean){
+ const parallel=stage==='parallel',covered=stage==='abyss'||stage==='orchestra'||stage==='ultrareal',annex=[];for(let x=12;x<=23;x++)for(let z=0;z<=8;z++)annex.push({x,z});
+ const well=(list:readonly {minX:number;maxX:number;minZ:number;maxZ:number}[])=>{const cells=[];for(let x=-50;x<=50;x++)for(let z=-50;z<=50;z++)if(list.some(s=>between(x*4,s.minX,s.maxX)&&between(z*4,s.minZ-2,s.maxZ+2)))cells.push({x,z});return cells;};
+ const lower=well(STAIRS),upper=well(HIGH_STAIRS),tall=layout.cells.filter(c=>c.h>5.8&&c.kind!=='field'&&c.kind!=='yokocho');
+ const outdoor=({x,z}:{x:number;z:number})=>{const c=layout.grid.get(x+','+z);return !c||(parallel?parallelOpen(c.kind):skyAbove(stage,c));};
+ // Under a deck a room of 4.5 m and more, or one without a roof, ends at the slab above; beside a deck it shows the edge.
+ const beside=(c:{x:number;z:number})=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(SECOND_DECK.grid.has((c.x+dx)+','+(c.z+dz)))return true;return false;};
+ const under=layout.cells.filter(c=>c.kind!=='cave'&&(c.h>=4.5||c.kind==='yokocho'||c.kind==='field')&&beside(c));
+ return new Sightlines([
+  // A circus has no transoms above its doors, so an opening there never blocks the view.
+  {cells:layout.cells,walls:layout.walls.filter(solid),doors:stage==='circus'?[]:doors.filter(d=>!d.spec.floor),enclosed:false},
+  {cells:[...SECOND_DECK.cells,...annex,...tall],walls:[],enclosed:!parallel},
+  {cells:THIRD_DECK.cells,walls:[],enclosed:!parallel},
+ ],[{from:0,to:1,cells:[...lower,...tall]},{from:1,to:0,cells:lower},{from:1,to:2,cells:upper},{from:2,to:1,cells:upper},{from:0,to:1,cells:under,slab:true}],
+ (c,layer)=>layer===0?stage==='circus'||!covered&&outdoor(c):parallel,2,parallel?[1,2]:[]);
+}
+/** Lamps and lit paper outshine the haze that has already swallowed a wall. */
+const BRIGHT=new Set(['light','coolLight','washiLit','lightSpill','circusGlow','hotelBulb','hotelLampShade']);
+const REACH=110,OPEN=new Set<StageId>(['outer','parallel','ultrareal']);
+/** How far, in metres, a material of the static world is worth drawing: where a wall keeps 4 % of its contrast. */
+export function fogReach(stage:StageId,density:number,material:string):number{
+ if(stage==='mountain')return material==='rock'?300:64;
+ if(OPEN.has(stage)||!(density>0))return REACH;
+ return Math.min(REACH,(BRIGHT.has(material)?2.5:1.79)/density);
+}

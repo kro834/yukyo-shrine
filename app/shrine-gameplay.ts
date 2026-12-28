@@ -153,7 +153,7 @@ export class Enemies {
     this.areaAt=createAreaLookup(cells);
     const kinds=new Map(cells.map(c=>[c.x+','+c.z,c.kind]));
     this.wingAt=p=>kinds.get(Math.round(p.x/4)+','+Math.round(p.z/4));
-    const free=(p:Position)=>!walls.some(o=>p.x>o.minX-RADIUS&&p.x<o.maxX+RADIUS&&p.z>o.minZ-RADIUS&&p.z<o.maxZ+RADIUS);
+    const free=(p:Position)=>!nearbyObstacles(walls,p.x-RADIUS,p.z-RADIUS,p.x+RADIUS,p.z+RADIUS).some(o=>p.x>o.minX-RADIUS&&p.x<o.maxX+RADIUS&&p.z>o.minZ-RADIUS&&p.z<o.maxZ+RADIUS);
     for(const c of cells){const p={x:c.x*4,z:c.z*4};if(free(p))this.nodes.set(c.x+','+c.z,p);}
     for(const [key,p] of this.nodes){const [x,z]=key.split(',').map(Number);this.graph.set(key,[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dz])=>(x+dx)+','+(z+dz)).filter(k=>this.nodes.has(k)&&!segmentBlocked(p,this.nodes.get(k)!,walls)));}
     for(let x=12;x<=23;x++)for(let z=0;z<=8;z++){

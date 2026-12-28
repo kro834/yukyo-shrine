@@ -19,12 +19,14 @@ import {organicFinish} from './organic-finish.ts';
 import {slidingDoorLeaf} from './sliding-door-leaf.ts';
 import type {Preferences} from './preferences.ts';
 import type {Doors,Enemies,Enemy} from './shrine-gameplay';
-export function createDoorMeshes(scene:THREE.Scene,doors:Doors,gothic=false,modern=false){
+/** Whether something standing here could be in the viewer's sight; walls and closed doors hide the rest. */
+export type Sees=(x:number,z:number,floor:number)=>boolean;
+export function createDoorMeshes(scene:THREE.Scene,doors:Doors,gothic=false,modern=false,finish:(material:THREE.MeshStandardMaterial)=>void=finiteFixture){
   const wood=new THREE.MeshStandardMaterial({color:'#251914',roughness:.88,vertexColors:true});
   const paper=new THREE.MeshStandardMaterial({color:gothic?'#716658':'#b7af9b',roughness:.97,vertexColors:true});
   agedFinish(paper,modern?'plaster':gothic?'wood':'paper');if(!gothic&&!modern)fusumaPaperFinish(paper);
   const metal=new THREE.MeshStandardMaterial({color:gothic?'#55524b':'#5e5141',metalness:.72,roughness:.48,vertexColors:true});
-  const surfaces=new SurfaceLibrary([wood,paper],4);surfaces.setLightingFinish(finiteFixture);if(!gothic)surfaces.preserveBaseFinish(paper);if(!modern)surfaces.add('/materials/wood_planks_diff.jpg',[wood],{tint:gothic?'#837563':'#d9d0c2',normal:'/materials/wood_planks_nor_gl.jpg',roughness:'/materials/wood_planks_rough.jpg',normalStrength:.65,ultra:{full:'/materials/ultra/wood_planks_diff_2k.jpg',normal:'/materials/ultra/wood_planks_nor_gl_2k.jpg',roughness:'/materials/ultra/wood_planks_rough_2k.jpg'}});
+  const surfaces=new SurfaceLibrary([wood,paper],4);surfaces.setLightingFinish(finish);if(!gothic)surfaces.preserveBaseFinish(paper);if(!modern)surfaces.add('/materials/wood_planks_diff.jpg',[wood],{tint:gothic?'#837563':'#d9d0c2',normal:'/materials/wood_planks_nor_gl.jpg',roughness:'/materials/wood_planks_rough.jpg',normalStrength:.65,ultra:{full:'/materials/ultra/wood_planks_diff_2k.jpg',normal:'/materials/ultra/wood_planks_nor_gl_2k.jpg',roughness:'/materials/ultra/wood_planks_rough_2k.jpg'}});
   const box=(x:number,y:number,z:number,w:number,h:number,d:number)=>{const g=chamferedBox(w,h,d).translate(x,y,z);surfaceUV(g,.38,'timber-photo');return g;};
   if(gothic)surfaces.add('/materials/wood_planks_diff.jpg',[paper],{tint:'#716658',normal:'/materials/wood_planks_nor_gl.jpg',roughness:'/materials/wood_planks_rough.jpg',normalStrength:.5,preserveFinish:true});
   else if(modern){wood.color.set('#788388');surfaces.add('/materials/urban/concrete_wall_007_diff_1k.jpg',[paper,wood],{tint:'#a0aaa8',normal:'/materials/urban/concrete_wall_007_nor_gl_1k.jpg',roughness:'/materials/urban/concrete_wall_007_rough_1k.jpg',normalStrength:.16,lowSize:256});}
@@ -37,11 +39,11 @@ export function createDoorMeshes(scene:THREE.Scene,doors:Doors,gothic=false,mode
   if(!gothic)upgradeBlenderGeometry(pullGeometry,'/models/error/pull.glb');
   const chunks=new Map<string,number[]>();
   doors.states.forEach(({spec:d},i)=>{const key=Math.floor(d.x/24)+':'+Math.floor(d.z/24)+':'+(d.floor??0);if(!chunks.has(key))chunks.set(key,[]);chunks.get(key)!.push(i);});
-  const frames:THREE.InstancedMesh[]=[],matrix=new THREE.Matrix4();
+  const frames:THREE.InstancedMesh[]=[],frameDoors=new Map<THREE.InstancedMesh,number[]>(),matrix=new THREE.Matrix4();
   for(const indices of chunks.values()){
     const mesh=new THREE.InstancedMesh(frameGeometry,wood,indices.length);mesh.name='fusuma-frames';mesh.castShadow=mesh.receiveShadow=true;
     indices.forEach((id,i)=>{const d=doors.states[id].spec;matrix.makeRotationY(d.alongX?0:Math.PI/2);matrix.setPosition(d.x,d.floor??0,d.z);mesh.setMatrixAt(i,matrix);});
-    mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;scene.add(mesh);frames.push(mesh);
+    mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;scene.add(mesh);frames.push(mesh);frameDoors.set(mesh,indices);
   }
   const panels=doors.states.map(({spec:d})=>{
     const root=new THREE.Group(),leaf=new THREE.Group();root.name='fusuma';leaf.name='fusuma-leaf';root.position.set(d.x,d.floor??0,d.z);if(!d.alongX)root.rotation.y=Math.PI/2;
@@ -49,12 +51,12 @@ export function createDoorMeshes(scene:THREE.Scene,doors:Doors,gothic=false,mode
     for(const [g,m] of [[paperGeometry,paper],[leafWoodGeometry,wood],[pullGeometry,metal]] as const){const mesh=new THREE.Mesh(g,m);mesh.castShadow=mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;leaf.add(mesh);}
     root.add(leaf);root.updateMatrix();root.matrixAutoUpdate=false;scene.add(root);return {root,leaf,progress:0};
   });
-  return {setQuality(quality:Preferences['quality']){surfaces.setQuality(quality);},update(viewer?:{x:number;y?:number;z:number},range=110){
-    for(const frame of frames){const b=frame.boundingSphere!;frame.visible=!viewer||Math.hypot(b.center.x-viewer.x,b.center.z-viewer.z)<range+b.radius;}
-    doors.states.forEach((d,i)=>{const p=panels[i];p.root.visible=!viewer||Math.hypot(d.spec.x-viewer.x,d.spec.z-viewer.z)<range;if(d.progress!==p.progress){p.progress=d.progress;p.leaf.position.x=d.progress*3.02;}});
+  return {setQuality(quality:Preferences['quality']){surfaces.setQuality(quality);},update(viewer?:{x:number;y?:number;z:number},range=110,sees:Sees=()=>true){
+    doors.states.forEach((d,i)=>{const p=panels[i];p.root.visible=!viewer||Math.hypot(d.spec.x-viewer.x,d.spec.z-viewer.z)<range&&sees(d.spec.x,d.spec.z,d.spec.floor??0);if(d.progress!==p.progress){p.progress=d.progress;p.leaf.position.x=d.progress*3.02;}});
+    for(const frame of frames)frame.visible=frameDoors.get(frame)!.some(i=>panels[i].root.visible);
   },dispose(disposeGeometry=true){surfaces.dispose();for(const frame of frames){frame.removeFromParent();frame.dispose();}for(const p of panels)p.root.removeFromParent();for(const m of [wood,paper,metal])m.dispose();if(disposeGeometry)for(const g of [frameGeometry,paperGeometry,leafWoodGeometry,pullGeometry])g.dispose();}};
 }
-export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false){
+export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false,finish:(material:THREE.MeshStandardMaterial)=>void=finiteFixture){
   const mergeFixed=mergeEnemyParts;
   const cloth=new THREE.MeshStandardMaterial({color:'#302822',metalness:0,roughness:.97});
   const skin=new THREE.MeshStandardMaterial({color:'#928477',roughness:.94});
@@ -70,7 +72,7 @@ export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false)
   const cord=new THREE.MeshStandardMaterial({color:'#6a5c40',roughness:1});
   const aura=new THREE.MeshBasicMaterial({color:'#a7c4c0',transparent:true,opacity:.23,depthWrite:false,depthTest:false,fog:false});
   let enabled=true;
-  const surfaces=new SurfaceLibrary([cloth,paleCloth,tailoredCloth,tailoredPale,skin,mask,sculpt],4);surfaces.setLightingFinish(finiteFixture);surfaces.preserveBaseFinish(cloth,paleCloth,tailoredCloth,tailoredPale);surfaces.add('/horror-hemp.png',[cloth,paleCloth],{bump:.0015});
+  const surfaces=new SurfaceLibrary([cloth,paleCloth,tailoredCloth,tailoredPale,skin,mask,sculpt],4);surfaces.setLightingFinish(finish);surfaces.preserveBaseFinish(cloth,paleCloth,tailoredCloth,tailoredPale);surfaces.add('/horror-hemp.png',[cloth,paleCloth],{bump:.0015});
   surfaces.add('/materials/textile/rough_linen_diff_1k.jpg',[tailoredCloth,tailoredPale],{normal:'/materials/textile/rough_linen_nor_gl_1k.jpg',roughness:'/materials/textile/rough_linen_rough_1k.jpg',repeat:[.30/.2707081393,.30/.2712999880],normalStrength:.32,preserveFinish:true,lowSize:256,ultra:{full:'/materials/textile/rough_linen_diff_2k.jpg',normal:'/materials/textile/rough_linen_nor_gl_2k.jpg',roughness:'/materials/textile/rough_linen_rough_2k.jpg'}});
   surfaces.add('/materials/enemies/ritual-mask-v60.png',[sculpt],{tint:'#f3eee5',bump:.00035,lowSize:256});
   const part=(parent:THREE.Group,g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number)=>{const mesh=new THREE.Mesh(g,m);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=m!==aura;parent.add(mesh);return mesh;};
@@ -121,21 +123,24 @@ export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false)
       body.rotation.y=-swing*.028;body.position.y=baseY+(1-Math.cos(gait.phase*2))*gait.weight*.010;
     }};
   };
-  const actors=new Map<string,ReturnType<typeof createActor>>();
+  const actors=new Map<string,ReturnType<typeof createActor>>();let stage:THREE.Camera|undefined;
   for(const e of enemies.actors)actors.set(e.id+':'+e.kind,createActor(e));
   // Build both final pursuers up front: constructing a rig on the frame the
   // finale begins stalls the main thread. They stay hidden until needed.
   const finale=(['hatred','wrath'] as const).map(kind=>{const e={...enemies.actors[0],id:12,kind},a=createActor(e);a.root.visible=false;actors.set(e.id+':'+kind,a);return a;});
   return {setQuality(quality:Preferences['quality']){surfaces.setQuality(quality);},
-    /** Compile the pursuers' programs and upload their buffers before they are first seen. */
-    warm(renderer:THREE.WebGLRenderer,camera:THREE.Camera){if(typeof renderer.compile!=='function')return;const saved=finale.map(a=>a.root.position.clone());for(const a of finale){a.root.visible=true;a.root.position.copy(camera.position);}try{renderer.compile(scene,camera);}finally{finale.forEach((a,i)=>{a.root.visible=false;a.root.position.copy(saved[i]);});}},
+    /** Stands one of every figure in front of the camera during `draw`, so that nothing about them is new later on. */
+    rehearse(camera:THREE.Camera,draw:()=>void){stage=camera;try{draw();}finally{stage=undefined;}},
     /** Run `draw` with every actor hidden, for passes that must not capture a moving figure. */
     withoutActors(draw:()=>void){const shown=[...actors.values()].map(a=>[a,a.root.visible] as const);for(const [a] of shown)a.root.visible=false;try{draw();}finally{for(const [a,v] of shown)a.root.visible=v;}},
-    setEnabled(value:boolean){enabled=value;for(const a of actors.values())a.root.visible=value;},update(time:number,viewer?:{x:number;z:number},range=125,reveal=false){
+    setEnabled(value:boolean){enabled=value;for(const a of actors.values())a.root.visible=value;},update(time:number,viewer?:{x:number;z:number},range=125,reveal=false,sees:Sees=()=>true){
+    if(stage){let i=0;for(const a of actors.values()){a.root.visible=a.echoGroup.visible=true;a.root.position.set(0,-1.4,-3-i++%4).applyMatrix4(stage.matrixWorld);a.root.scale.setScalar(1);a.sync();}return;}
     for(const a of actors.values())a.root.visible=false;
     for(const e of enemies.actors){const key=e.id+':'+e.kind;let a=actors.get(key);if(!a){a=createActor(e);actors.set(key,a);}
       // Sample culled actors too: re-entering view must not replay their entire hidden travel.
-      a.animate(e,time);a.root.visible=enabled&&(!viewer||Math.hypot(e.position.x-viewer.x,e.position.z-viewer.z)<range);a.echoGroup.visible=reveal;if(!a.root.visible)continue;
+      a.animate(e,time);const away=viewer?Math.hypot(e.position.x-viewer.x,e.position.z-viewer.z):0;
+      // Near ones stay even behind a corner: a lamp may throw their shadow into view.
+      a.root.visible=enabled&&away<range&&(reveal||away<16||sees(e.position.x,e.position.z,e.floor));a.echoGroup.visible=reveal;if(!a.root.visible)continue;
       a.root.position.set(e.position.x,e.floor,e.position.z);a.root.rotation.y=e.facing;
       // A sleeper only breathes; an omen-bound pursuer resolves out of nothing over its last 1.5 s.
       a.root.rotation.z=e.dormant?Math.sin(time*.0006+e.id)*.004:0;const wake=e.wakeIn??0;a.root.scale.setScalar(wake>1.5?.02:1-(wake/1.5)*.98);a.sync();

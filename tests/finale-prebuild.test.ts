@@ -15,6 +15,8 @@ test('both final pursuers are built hidden at load, so the finale frame construc
   for(const kind of ['hatred','wrath'])assert.equal(w.scene.children.filter(o=>o.name==='horror-'+kind&&!o.visible).length,1,kind);
   const gold=w.scene.children.find(o=>o.name==='magatama-gold-yokocho')!;w.camera.position.set(gold.position.x,1.68,gold.position.z);w.step(.05);
   assert.ok(w.finale);w.render(16);assert.equal(rigs(),before,'no rig is added when the finale begins');
+  // Walls hide figures from the renderer as well; the mirror shows them through walls.
+  assert.ok(w.useMirror());w.render(32);
   assert.equal(w.scene.children.filter(o=>o.name==='horror-'+w.finale&&o.visible).length,1);
  }finally{w.dispose();}
 });

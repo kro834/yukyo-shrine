@@ -23,6 +23,8 @@ export class ShrineGoal {
  get riteSeconds(){return this.riteNeed;}
  set riteSeconds(seconds:number){if(!this.unlocked||this.riteNeed===0&&this.progress===0)this.riteNeed=Number.isFinite(seconds)?Math.max(0,seconds):0;}
  get riteActive(){return this.unlocked&&this.riteSeconds>0&&this.rite<this.riteSeconds;}
+ /** Whole breaths held out in the ring: three to a rite, and 0 when there is none. */
+ get breath():0|1|2|3{return this.riteNeed>0?Math.min(3,Math.floor(this.rite/(this.riteNeed/3)+1e-9)) as 0|1|2|3:0;}
  nearAltar(player:Position,yaw:number,floor:number,walls:Obstacle[]){
   const dx=this.altar.x-player.x,dz=this.altar.z-player.z,d=Math.hypot(dx,dz);
   // Test the reachable front edge, not the centre inside the altar pedestal.

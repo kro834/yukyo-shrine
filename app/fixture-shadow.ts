@@ -2,14 +2,22 @@ import * as THREE from 'three';
 import type {LightFixture} from './fixture-lighting.ts';
 import type {GraphicsQuality} from './preferences.ts';
 type Slot={current:LightFixture|null;target:LightFixture|null;gain:number};
-/** One downward shadow atlas, with stable ownership and no extra phone pass. */
+/** How much of its lamp the real light takes over from the map, and what a 7 cd lamp gave before there was a map. */
+const SHARE=.72,PLAIN=5.25;
+/** `FixtureShadow.gain` for a map drawn with this gain, in which a 7 cd fixture was given `power`. */
+export const handover=(mapGain:number,power:number)=>SHARE*mapGain*power/PLAIN;
+/** One downward shadow atlas, with stable ownership and no extra phone pass. The light itself never leaves the scene while
+ * its quality lasts, because a changing number of lights would rebuild every shader; without an owner it has no power. */
 export class FixtureShadow {
  readonly light=new THREE.SpotLight('#ffc184',0,11,1.24,.45,2);
  private owner:LightFixture|null=null;
  private blend=0;
  private enabled=false;
- private lastUpdate=-Infinity;
- private dynamicLastFrame=false;
+ private lastUpdate=-Infinity;private earlier=-Infinity;
+ private dynamicLastFrame=false;private fresh=false;private must=false;
+ /** Strength of the lamp map against a plain 7 cd lamp, and the hour's tone: the light and the map must hand over the
+  * same light, or the nearest lamp changes as one steps closer. `handover` works the strength out. */
+ gain=1;readonly tone=new THREE.Color(1,1,1);
  constructor(scene:THREE.Scene){
   this.light.name='nearest-fixture-shadow';this.light.visible=false;
   const s=this.light.shadow;s.autoUpdate=false;s.camera.near=.05;s.camera.far=11;s.camera.up.set(0,0,-1);s.bias=-.00012;s.normalBias=.008;s.radius=2;
@@ -18,12 +26,12 @@ export class FixtureShadow {
  configure(quality:GraphicsQuality,mobile:boolean){
   const enabled=!mobile&&(quality==='high'||quality==='ultra'),size=quality==='ultra'?1024:512;
   if(!enabled||this.light.shadow.mapSize.x!==size){this.light.shadow.dispose();this.light.shadow.map=this.light.shadow.mapPass=null;}
-  // An unallocated depth map cannot be bound to a PCF shadow sampler. Keep the
-  // fixture out of the renderer until an owner lights it and requests its atlas.
-  this.light.shadow.mapSize.set(size,size);this.enabled=enabled;this.light.visible=false;this.light.castShadow=enabled;
-  this.lastUpdate=-Infinity;if(!enabled){this.owner=null;this.blend=0;this.light.intensity=0;}
+  // An unallocated depth map cannot be bound to a PCF shadow sampler, so the atlas is drawn once even without an owner.
+  this.light.shadow.mapSize.set(size,size);this.enabled=enabled;this.light.visible=this.light.castShadow=enabled;this.light.intensity=0;this.light.shadow.needsUpdate=enabled;this.fresh=enabled;
+  this.lastUpdate=-Infinity;if(!enabled){this.owner=null;this.blend=0;}
  }
- update(slots:Slot[],viewer:THREE.Vector3,dt:number,time:number,dynamic:boolean){
+ /** `level` tells how much of its power a fixture gives at the moment, for lamps that dim or die. */
+ update(slots:Slot[],viewer:THREE.Vector3,dt:number,time:number,dynamic:boolean,level:(id:number)=>number=()=>1){
   if(!this.enabled)return;
   const candidates=slots.filter(s=>s.current?.shadowPosition&&s.current.id===s.target?.id&&s.gain>.05);
   candidates.sort((a,b)=>{
@@ -39,12 +47,21 @@ export class FixtureShadow {
    if(next?.shadowPosition){this.light.position.set(next.shadowPosition.x,next.shadowPosition.y,next.shadowPosition.z);this.light.target.position.set(next.shadowPosition.x,next.floor+.05,next.shadowPosition.z);this.light.color.set(next.color);}
   }
   const gain=(same?ownerSlot?.gain:slots.find(s=>s.current?.id===this.owner?.id)?.gain)??0;
-  this.light.intensity=this.owner?5.25*((this.owner.power??7)/7)*this.blend*gain:0;
-  this.light.visible=this.light.intensity>0&&this.owner!==null;
+  this.light.intensity=this.owner?PLAIN*this.gain*((this.owner.power??7)/7)*Math.max(0,level(this.owner.id))*this.blend*gain:0;
   // Static rooms reuse the atlas; moving doors/actors refresh at up to 30 Hz.
-  const refresh=this.light.intensity>0&&(this.lastUpdate===-Infinity||(dynamic||this.dynamicLastFrame)&&time-this.lastUpdate>=1000/30);
-  this.light.shadow.needsUpdate=refresh;if(refresh){this.lastUpdate=time;this.dynamicLastFrame=dynamic;}
+  if(this.owner)this.light.color.set(this.owner.color).multiply(this.tone);
+  const refresh=this.fresh||this.light.intensity>0&&(this.lastUpdate===-Infinity||(dynamic||this.dynamicLastFrame)&&time-this.lastUpdate>=1000/30);
+  this.light.shadow.needsUpdate=refresh;this.must=this.fresh;this.fresh=false;if(refresh){this.earlier=this.lastUpdate;this.lastUpdate=time;this.dynamicLastFrame=dynamic;}
  }
- pointGain(fixtureId:number){return this.enabled&&this.owner?.id===fixtureId?1-.72*this.blend:1;}
+ /** What this frame's refresh is for, if there is one. */
+ get want():'lamp-new'|'lamp-moving'|null{return !this.enabled||!this.light.shadow.needsUpdate?null:this.earlier===-Infinity?'lamp-new':'lamp-moving';}
+ /** Another pass goes first. A lamp without a shadow of its own stays dark until it gets one; a moving one keeps the old. */
+ defer(){
+  if(!this.want||this.must)return;this.light.shadow.needsUpdate=false;this.lastUpdate=this.earlier;this.dynamicLastFrame=true;
+  if(this.earlier===-Infinity){this.blend=0;this.light.intensity=0;}
+ }
+ /** The lamp drawn as a real light, and how much of its glow the lamp map has to leave to it. */
+ get owned(){return this.enabled&&this.blend>0?this.owner:null;}
+ get share(){return this.owned?SHARE*this.blend:0;}
  dispose(){this.light.shadow.dispose();this.light.removeFromParent();this.light.target.removeFromParent();}
 }

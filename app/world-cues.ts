@@ -1,4 +1,5 @@
 import type {FinaleKind} from './enemy-traits.ts';
+import type {PactId} from './pacts.ts';
 import type {StageId} from './stage-profile.ts';
 export type Surface='wood'|'stone'|'grass'|'carpet';
 export type Pace='run'|'walk'|'crouch';
@@ -8,8 +9,9 @@ export type WorldCue=
  |{kind:'step';surface:Surface;pace:Pace}
  |{kind:'pickup';color:'blue'|'red'|'gold'}
  |{kind:'mirror-pickup'}
- |{kind:'note';id:string}
- |{kind:'door';open:boolean}
+ |{kind:'note';id:string;clue?:string}
+ /** `force` absent: a hand slid it, as before. */
+ |{kind:'door';open:boolean;force?:'slide'|'shoulder'|'slam'}
  |{kind:'offer';unlocked:boolean;surplus?:boolean;rite?:boolean}
  |{kind:'mechanism'}
  |{kind:'burst';hits:number}
@@ -26,7 +28,14 @@ export type WorldCue=
  |{kind:'notice'}
  |{kind:'item';action:'throw'|'ring'|'pickup'|'place'|'burn';distance?:number;angle?:number;item?:'bell'|'ward'}
  |{kind:'recover';count:number;blue:number;red:number;gold:number}
- |{kind:'rite';beat:'start'|'tick'|'complete'};
+ |{kind:'rite';beat:'start'|'tick'|'complete'}
+ /** `lean` is an octant of the compass for the words; `angle` is the same direction from the view (radians, right positive) for the ear. */
+ |{kind:'lantern';act:'lit'|'again';colour:'blue'|'red'|'gold';count:number;lean:number|null;kana:string;upstairs:boolean;spent:boolean;angle?:number}
+ |{kind:'homeward';count:number}
+ |{kind:'breath';count:1|2;knelt:boolean}
+ |{kind:'pact';act:'possible'|'ask'|'bound'|'declined'|'spent';id?:PactId}
+ |{kind:'lamp';act:'gutter'}
+ |{kind:'gold-touch'};
 /** A ward flares under an enemy's foot, so it may only be heard where the visitor
  * could already perceive it: close by, or within sight. */
 export const WARD_BURN_HEARD={near:12,seen:30} as const;
