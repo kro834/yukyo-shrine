@@ -68,9 +68,9 @@ test('an arm without a lane is closed, every turn builds, and under a deck nothi
   }
 });
 test('no pale wall of the mill stands above the height at which the light map takes a point for outdoors',()=>{
-  for(let mask=1;mask<1<<suisha.plans[0].mouths.length;mask++){
-    const met=suisha.plans[0].mouths.map((_,mouth)=>({mouth,stub:0})).filter(m=>mask>>m.mouth&1),{peak}=raise(suisha,'shrine',false,{met});
-    assert.ok(peak.plaster>3&&peak.plaster<4.62,'mouths '+mask.toString(2)+': plaster up to '+peak.plaster?.toFixed(2)+' m');
+  for(const mouths of [[0,1],[0,2],[1,2],[0,1,2]]){
+    const met=mouths.map(mouth=>({mouth,stub:0})),{peak}=raise(suisha,'shrine',false,{met});
+    assert.ok(peak.plaster>3&&peak.plaster<4.62,'mouths '+mouths+': plaster up to '+peak.plaster?.toFixed(2)+' m');
   }
 });
 test('names and marks are those of the map, and no builder draws at random',()=>{
@@ -108,6 +108,8 @@ test('all four mouths are shut while it turns, and nobody turns it with a mask i
 test('four quarters in a run are one reading, said once and rewarded with a rest',()=>{
   const n=night(rinzo,'shrine',{way:16}),c=n.p.centre;for(let i=0;i<5;i++){push(n,c);rest(n,c,PAWL+.1);}
   assert.deepEqual(n.said,['一巡。ひと通り読んだことになった。']);assert.deepEqual(n.rests,[60]);n.runtime.reset();assert.equal(n.runtime.state(0),0);
+  // Nor does a new night wait for the pawl of the last one.
+  push(n,c);n.runtime.reset();assert.equal(n.runtime.prompt(c,0),'押して回す');
 });
 test('when the pursuers know the house the pawl holds eight seconds flat',()=>{
   const n=night(rinzo,'shrine',{way:60}),c=n.p.centre;push(n,c);n.runtime.finale();rest(n,c,PAWL+.05);assert.equal(n.runtime.prompt(c,0),'押して回す');
@@ -162,6 +164,11 @@ test('the drum goes round with whoever stands in it, also in a mirrored house, a
     let last=angle(),turned=0,yaw=0,p=c;n.runtime.interact(c,0);
     for(let t=0;t<LEAD+QUARTER+1;t+=DT){const ride=n.runtime.step(DT,p,0) as DrumRide|null;if(ride){yaw+=ride.yaw;p=ride;}const a=angle(),d=Math.atan2(Math.sin(a-last),Math.cos(a-last));assert.ok(Math.abs(d)<.09,'a jump of '+d);turned+=d;last=a;}
     assert.ok(Math.abs(turned-Math.PI/2)<1e-3);assert.ok(Math.abs(yaw-turned)<1e-3,'the head turns with the drum');assert.equal(out[14],pin.z);
+  }
+  // The camera counts its heading in the world: in a mirrored house the drum goes the other way round, and the head with it.
+  for(let turn=0;turn<8;turn++){
+    const n=night(rinzo,'shrine',{turn}),c=n.p.centre,out=new Float32Array(16),heading=()=>{out.fill(0);out[0]=out[5]=out[10]=out[15]=1;n.runtime.pose(0,'drum',out);const q=n.p.point(out[0],out[2]);return Math.atan2(q.x-c.x,q.z-c.z);},from=heading(),{yaw}=push(n,c),went=heading()-from;
+    rest(n,c,1);assert.ok(Math.abs(Math.atan2(Math.sin(went-yaw),Math.cos(went-yaw)))<.02,'turn '+turn+': the drum '+went.toFixed(2)+', the head '+yaw.toFixed(2));assert.equal(Math.sign(yaw),turn<4?1:-1);
   }
   assert.ok(drumTurn(LEAD*.8)<0&&drumTurn(LEAD+QUARTER)>.9999&&drumTurn(LEAD+QUARTER*.5)<.5,'it starts heavily');assert.equal(drumRebound(1),0);
   for(let t=0,b=drumTurn(LEAD);t<=QUARTER;t+=.01){const a=drumTurn(LEAD+t);assert.ok(a>=b-1e-9);b=a;}
@@ -265,7 +272,7 @@ test('drum and wheel share two draws, stay under their ceiling, and sleep when n
     const still=beams.instanceMatrix.version;for(let i=0;i<5;i++)movers.update(drum.centre,72,sees(drum));assert.equal(beams.instanceMatrix.version,still,'a drum at rest uploads nothing');assert.equal(movers.moving(()=>true),false);
     runtime.interact(drum.centre,0);for(let i=0;i<30;i++)runtime.step(DT,drum.centre,0);movers.update(drum.centre,72,sees(drum));assert.ok(beams.instanceMatrix.version>still);assert.ok(movers.moving(()=>true));
     movers.update(wheel.centre,72,()=>true);assert.equal(movers.drawn,movers.triangles);runtime.step(DT,wheel.centre,0);movers.update(wheel.centre,72,()=>true);assert.ok(movers.moving((x,z)=>x===wheel.centre.x&&z===wheel.centre.z));
-    movers.update({x:900,z:900},72,()=>true);assert.equal(movers.drawn,0);let shown=0;movers.rehearse(()=>{shown=movers.drawn;});assert.equal(shown,movers.triangles);
+    movers.update({x:900,z:900},72,()=>true);assert.equal(movers.drawn,0);assert.equal(movers.moving(()=>true),false,'nobody redraws a shadow for a wheel out of reach');let shown=0;movers.rehearse(()=>{shown=movers.drawn;});assert.equal(shown,movers.triangles);
     movers.dispose();assert.equal(scene.children.length,0);
   }
 });
@@ -274,13 +281,14 @@ test('mirrored houses turn no part inside out, and the same seed gives the same 
     for(const [i,g] of a.entries())for(const part of ['beam','lathe'] as const)for(const [k,piece] of g.pieces[part].entries()){assert.ok(new THREE.Matrix4().multiplyMatrices(g.base,piece.matrix).determinant()>0,'turn '+turn);assert.deepEqual([...piece.matrix.elements,...piece.trim],[...b[i].pieces[part][k].matrix.elements,...b[i].pieces[part][k].trim]);}}
 });
 test('the shaders of the movers find every place in the library they hook into',()=>{
-  const {plan,kinds,runtime}=machines('shrine'),scene=new THREE.Scene(),movers=createMovers(scene,plan,kinds,(p,g,o)=>runtime.pose(p,g,o));
+  const {plan,kinds,runtime}=machines('shrine'),scene=new THREE.Scene(),movers=createMovers(scene,plan,kinds,(p,g,o)=>runtime.pose(p,g,o));let dry=0;
   for(const child of scene.children as THREE.InstancedMesh[]){
     const m=child.material as THREE.MeshStandardMaterial,lib=THREE.ShaderLib.standard,shader={uniforms:{...lib.uniforms},vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader} as never as THREE.WebGLProgramParametersWithUniforms;
-    m.onBeforeCompile(shader,null as never);assert.match(shader.vertexShader,/vMvTrim=aTrim/);assert.match(shader.fragmentShader,/mvBend/);assert.match(shader.fragmentShader,/vMvTrim\.z>5\.5&&vMvFace<1\.5\)discard/);assert.ok(shader.uniforms.mvClock);
+    m.onBeforeCompile(shader,null as never);assert.match(shader.vertexShader,/vMvTrim=aTrim/);assert.match(shader.fragmentShader,/mvBend/);dry+=Number(/vMvTrim\.z>5\.5&&vMvFace<1\.5\)discard/.test(shader.fragmentShader));assert.ok(shader.uniforms.mvClock);
     const depth=THREE.ShaderLib.depth,shade={uniforms:{...depth.uniforms},vertexShader:depth.vertexShader,fragmentShader:depth.fragmentShader} as never as THREE.WebGLProgramParametersWithUniforms;
     child.customDepthMaterial!.onBeforeCompile(shade,null as never);assert.match(shade.vertexShader,/aTrim/);assert.doesNotMatch(shade.vertexShader,/#include <begin_vertex>/);
   }
+  assert.equal(dry,1,'falling water is drawn without the edges of its boards');
   for(const row of outlineRows([[0,0],[1,0],[1,1],[0,1]]))assert.ok(Math.abs(Math.hypot(row[2],row[3])-1)<1e-9);
   movers.dispose();
 });

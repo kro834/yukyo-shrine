@@ -28,18 +28,20 @@ const relief=(x:number,y:number)=>{
  return z;
 };
 const cells=(x:number,y:number)=>cell(x+.012*noise(x*40,y*40,1),y*.8+.3*x+.012*noise(x*40+7,y*40,2),.031,3),charred=(x:number,y:number)=>-.0032-.0058*cells(x,y);
-const curve=(x:number,y:number)=>-.078*(Math.abs(x)/.135)**2.7-.016*(Math.abs(y)/.165)**2.6;
+/** Round the head, and at the temples deep enough to go under the hair, which would cut through it in slivers otherwise. */
+const curve=(x:number,y:number)=>-.078*(Math.abs(x)/.135)**2.7-.016*(Math.abs(y)/.165)**2.6-.026*smooth(.102,.134,Math.abs(x))*smooth(-.035,.015,y);
 const up=(x:number,y:number)=>(relief(x,y-.004)-relief(x,y+.004))/.008;
 const crackle=(x:number,y:number)=>line(x,y,[[.034,.165],[.040,.128],[.030,.098],[.046,.066]],.0024)+line(x,y,[[.096,-.010],[.088,-.040],[.100,-.075]],.0022);
 /** One half of the face, or of the jaw: its own block. The edge towards the other one is ragged, but only that edge: farther in it
  * would tear the nose into strips; and the columns stand closest beside the nose, where the relief is steepest. */
 function half(s:Sculpt,d:number,o:{bind:string;nu:number;nv:number;top:(a:number)=>number;low:(a:number)=>number;wide:(y:number)=>number;reach:number;back?:number}){
  const n=o.nu,m=o.nv,W=n+2,H=m+1,white=d>0,back=o.back??.045,flat=(u:number,v:number)=>{const i=Math.round(u*W),j=Math.round(v*H),t=Math.max(0,Math.min(1,(i-1)/n)),q=t*(.72+.28*t),w=Math.min(1,j/m),nominal=mix(MIDDLE,d*o.reach,q),a=Math.abs(nominal),y=mix(o.top(a),o.low(a),w),edge=border(y);return {x:mix(MIDDLE,d*o.reach*o.wide(y),q)+(edge-MIDDLE+d*.0011)*(1-q)**3,y,in:i===0||i===W?1:0,under:j>m?1:0,edge};};
- const chips=(x:number,y:number,edge:number)=>smooth(.53,.66,noise(x*40+3,y*34,2.2)*.8+noise(x*92,y*80,7)*.2+.34*(1-smooth(0,.018,Math.abs(x-edge)))+.16*smooth(.110,.137,Math.abs(x))+.14*smooth(.135,.165,y)+.12*smooth(-.12,-.17,y)-.05);
+ // Along the split no more than a nail's breadth is chipped off: its half of the nose has to stay white, or no nose is left to see.
+ const chips=(x:number,y:number,edge:number)=>smooth(.53,.66,(noise(x*40+3,y*34,2.2)*.8+noise(x*92,y*80,7)*.2)*(1-.45*mound(x,y,.018,-.020,.030,.052))+.30*(1-smooth(0,.0065,Math.abs(x-edge)))+.16*smooth(.110,.137,Math.abs(x))+.14*smooth(.135,.165,y)+.12*smooth(-.12,-.17,y)-.05);
  s.net({nu:W,nv:H,exact:true,flip:d<0,bind:o.bind,stuff:white?GESSO:CHAR,
   at:(u,v,p)=>{const f=flat(u,v);p.set(f.x,f.y+(f.under?.004:0),curve(f.x,f.y)+relief(f.x,f.y)+(white?-.0016*noise(f.x*210,f.y*190):charred(f.x,f.y))-(f.in?(Math.abs(f.x-f.edge)<.02?.030:back):0)-(f.under?.030:0));p.x+=FACE[0];p.y+=FACE[1];p.z+=FACE[2];},
   shade:(_p,u,v)=>{const f=flat(u,v);return white?(1-.45*smooth(.0,1,Math.max(0,-up(f.x,f.y)*.35)))*(1-.8*Math.min(1,crackle(f.x,f.y))):.75+.5*noise(f.x*60,f.y*60);},
-  blend:white?[[SUSU,(_p,u,v)=>{const f=flat(u,v),hollow=both(f.x,f.y,[[.040,-.030],[.062,-.054],[.088,-.086]],.012)+.8*mound(f.x,f.y,.054,.030,.046,.030)+.7*both(f.x,f.y,[[.0085,.090],[.0075,.030]],.010)+.7*mound(f.x,f.y,0,-.052,.034,.012);return Math.min(.8,.52*hollow+.38*smooth(.60,.82,noise(f.x*26,f.y*9+2,5)));}],
+  blend:white?[[SUSU,(_p,u,v)=>{const f=flat(u,v),hollow=both(f.x,f.y,[[.040,-.030],[.062,-.054],[.088,-.086]],.012)+.8*mound(f.x,f.y,.054,.030,.046,.030)+.9*both(f.x,f.y,[[.0095,.090],[.0120,.034]],.015)+.7*mound(f.x,f.y,0,-.052,.034,.012);return Math.min(.8,.52*hollow+.38*smooth(.60,.82,noise(f.x*26,f.y*9+2,5)));}],
      [CHAR,(_p,u,v)=>{const f=flat(u,v);return Math.max(chips(f.x,f.y,f.edge),f.in||f.under);}],[HOLE,(_p,u,v)=>{const f=flat(u,v);return Math.max(smooth(.35,.75,socket(f.x,f.y)),f.in&&Math.abs(f.x-f.edge)<.02?1:0);}]]
    :[[ASH,(_p,u,v)=>{const f=flat(u,v);return .62*smooth(.25,1.1,up(f.x,f.y))*smooth(.3,.6,noise(f.x*40,f.y*40,3))*(1-cells(f.x,f.y));}],[HOLE,(_p,u,v)=>{const f=flat(u,v);return Math.max(smooth(.35,.75,socket(f.x,f.y)),.75*cells(f.x,f.y),f.in&&Math.abs(f.x-f.edge)<.02?1:0);}]]});
 }
@@ -62,7 +64,9 @@ export function head(s:Sculpt){
  s.loft(([[2.412,.090,.100,.006],[2.392,.120,.132,.012],[2.350,.143,.155,.016],[2.28,.148,.156,.012],[2.20,.146,.142,.008],[2.10,.128,.118,.004],[2.035,.100,.095,0]] as const).map(([y,rx,rz,z])=>({at:[0,y,z] as Vec,rx,rz,round:.86})),{around:LOCKS*3,steps:9,level:true,stuff:CHAR,bind:'head',cut:(u,v)=>Math.abs(u-.5)>.355&&v>.22,
   push:(p,u)=>{const h=hair(p),k=1+(h*(.013*lock(u)-.002)+(1-h)*-.006)/Math.max(.05,Math.hypot(p.x,p.z));p.x*=k;p.z=.01+(p.z-.01)*k;
    // No two strands are equally broad, and none runs straight.
-   const sway=h*(.075*Math.sin(u*31.4+1.3)+.060*Math.sin(p.y*36+u*25)),x=p.x;p.x=x*Math.cos(sway)+p.z*Math.sin(sway);p.z=p.z*Math.cos(sway)-x*Math.sin(sway);p.y+=.016*h*(noise(p.x*20,p.z*20)-.5);sunk(p);},
+   const sway=h*(.075*Math.sin(u*31.4+1.3)+.060*Math.sin(p.y*36+u*25)),x=p.x;p.x=x*Math.cos(sway)+p.z*Math.sin(sway);p.z=p.z*Math.cos(sway)-x*Math.sin(sway);p.y+=.016*h*(noise(p.x*20,p.z*20)-.5);
+   // The hairline comes down at the temples in an arch; the opening for the face would be a plain window otherwise.
+   p.y-=.024*Math.exp(-(((Math.abs(u-.5)-.365)/.075)**2))*smooth(2.42,2.35,p.y)*smooth(2.20,2.30,p.y);sunk(p);},
   shade:(p,u)=>scorched(p)*mix(1,.30+.80*lock(u),hair(p)),blend:[[GLAZED,p=>smooth(.60,.74,noise(p.x*9,p.y*5,p.z*9+7))],[ASH,(p,u)=>.55*lock(u)*smooth(2.20,2.39,p.y)*smooth(.32,.62,noise(p.x*14,p.y*9,p.z*14+3))]]});
  const nt=n(11);facets(s,{nu:nt,nv:3,bind:'head',seed:137,ash:.4,shade:()=>.7,at:(i,j,p)=>{const a=i%nt/nt*Math.PI*2,q=[0,.52,.62,1][j],w=j<3?.70+.55*noise(Math.sin(a)*2+3,Math.cos(a)*2):1,e=1/1.18;p.set(Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**e*.088*q*w,[2.408,2.428,2.408,2.412][j]+.030*(noise(Math.sin(a)*3+j,Math.cos(a)*3)-.5)*(j<3?1:0),.006+Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**e*.098*q*w);sunk(p);}});
  // Ears: a long lobe on the white side, a stump on the burnt one.

@@ -694,7 +694,9 @@ export class Enemies {
       if(!goal){
         e.planIn-=activeDt;
         if(!e.waypoint||Math.hypot(e.waypoint.x-at.x,e.waypoint.z-at.z)<.15||e.planIn<=0){
-          this.wander(e,upstairs,blockers);e.planIn=omniscient?.22:3;
+          this.wander(e,upstairs,blockers);
+          // Whoever has an errand and no way yet looks for one again soon: every step of the stroll used to put it off by three seconds.
+          if(omniscient)e.planIn=.22;else if(!errand)e.planIn=3;
         }
         goal=e.waypoint;
       }

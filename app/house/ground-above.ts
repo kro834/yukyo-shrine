@@ -4,7 +4,7 @@ import {NY,NX,PX,PZ,NZ} from '../static-batch.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import {edgeFrame} from './frame.ts';
-import {Sheet,chance,joined,squaresOf,survey,type Plot} from './ground-plan.ts';
+import {Sheet,WET,chance,joined,squaresOf,survey,type Plot} from './ground-plan.ts';
 /** What hangs over a garden without a sky. Below a deck its underside; elsewhere the rock of 深淵, the ceiling of the opera
  * with its one pale lamp a court, or the glass roof of the hotel. */
 export const CEILING={abyss:8,orchestra:9,ultrareal:6} as const,/** Height of the underside of a deck and of its beams. */DECK=4.5,BEAM=.3;
@@ -42,6 +42,8 @@ function rocks(kit:Kit,p:Plot,y:number){
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i;s.face(at[a],at[a+1],at[a+n+2],at[a+n+1]);}
   s.into(kit,'rock');
 }
+/** The top of the building on a cell: the hole that it makes in a ceiling is closed above it, and never in front of it. */
+const roofOf=({layout}:Kit,x:number,z:number)=>{const s=layout.structures.placed[layout.structures.at(x,z)];return (s.level??0)+s.top+.05;};
 /** Where the ceiling next door hangs lower, or there is none at all behind a bridge, an upright face closes the gap. */
 function steps(kit:Kit,map:ReturnType<typeof survey>,p:Plot,rock:boolean){
   const y=heightOver(kit,p),n=kit.mobile?1:2,wall:MaterialKey=rock?'rock':kit.gothic?'parallelVelvet':kit.hotel?'parallelPaint':'dark';
@@ -50,7 +52,7 @@ function steps(kit:Kit,map:ReturnType<typeof survey>,p:Plot,rock:boolean){
     if(q){low=q.sky?y-.3:heightOver(kit,q);if(low>y-.01)continue;}
     // House walls, galleries and the backs of the mass reach up to the ceiling by themselves.
     else if(p.deck||!p.bridge&&side!=='structure')continue;
-    else low=side==='structure'?kit.layout.relief.lift((p.x+DIR[d][0])*4,(p.z+DIR[d][1])*4)+4.2:kit.layout.relief.lift(p.x*4,p.z*4)+kit.layout.grid.get(p.x+','+p.z)!.h-.1;
+    else low=side==='structure'?roofOf(kit,p.x+DIR[d][0],p.z+DIR[d][1]):kit.layout.relief.lift(p.x*4,p.z*4)+kit.layout.grid.get(p.x+','+p.z)!.h-.1;
     if(low>y-.02)continue;
     const f=edgeFrame(kit,p.x,p.z,d),s=new Sheet(),drop=(x:number,z:number)=>rock&&q&&!q.deck&&!q.sky?lump(x,z):0;
     // It stands a finger inside the edge: the slab of a deck may end exactly on it.
@@ -59,17 +61,17 @@ function steps(kit:Kit,map:ReturnType<typeof survey>,p:Plot,rock:boolean){
     s.into(kit,wall,kit.gothic?1/.6:kit.hotel?.5:undefined);
   }
 }
-/** One lamp over the middle of every light well, so pale that the floor below is only just there. */
+/** One lamp over the middle of every light well, so pale that the floor below is only just there. In the opera the waters have one too: without it nobody would know that there is water. */
 function* paleLamps(kit:Kit):Generator<void>{
   const map=survey(kit.layout);
   for(const g of kit.layout.plan.gardens){
-    if(g.motif!=='light')continue;const plots=(map.of.get(g.id)??[]).filter(p=>!p.bridge&&!p.deck);if(!plots.length)continue;
-    const mx=plots.reduce((v,p)=>v+p.x,0)/plots.length,mz=plots.reduce((v,p)=>v+p.z,0)/plots.length,many=Math.min(3,Math.ceil(plots.length/12)),left=[...plots].sort((a,b)=>Math.hypot(a.x-mx,a.z-mz)-Math.hypot(b.x-mx,b.z-mz)||a.x-b.x||a.z-b.z),chosen:Plot[]=[];
+    const well=g.motif==='light',plots=(map.of.get(g.id)??[]).filter(p=>!p.bridge&&!p.deck);if(!plots.length||!well&&!(kit.gothic&&WET.has(g.motif)&&plots.length>=4))continue;
+    const mx=plots.reduce((v,p)=>v+p.x,0)/plots.length,mz=plots.reduce((v,p)=>v+p.z,0)/plots.length,many=well?Math.min(3,Math.ceil(plots.length/12)):Math.min(2,Math.ceil(plots.length/24)),left=[...plots].sort((a,b)=>Math.hypot(a.x-mx,a.z-mz)-Math.hypot(b.x-mx,b.z-mz)||a.x-b.x||a.z-b.z),chosen:Plot[]=[];
     for(const p of left){if(chosen.length>=many)break;if(chosen.every(o=>Math.hypot(o.x-p.x,o.z-p.z)>=2.5))chosen.push(p);}
     for(const p of chosen){
       const x=p.x*4,z=p.z*4,y=heightOver(kit,p);kit.level(p.level);const top=y-p.level;
       if(kit.gothic){const n=kit.mobile?8:16;kit.add(new THREE.CylinderGeometry(.62,.7,.12,n,1,true).translate(x,top-.06,z),'steel');kit.add(new THREE.CircleGeometry(.6,n).rotateX(Math.PI/2).translate(x,top-.07,z),'coolLight');}
-      kit.fixture(x,top-.4,z,kit.gothic?'#c3d0d6':'#a9bfcc',kit.floor,0,kit.gothic?30:12);yield;
+      kit.fixture(x,top-.4,z,kit.gothic?'#c3d0d6':'#a9bfcc',kit.floor,0,kit.gothic?well?30:20:12);yield;
     }
   }
   kit.level(0);

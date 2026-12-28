@@ -31,6 +31,8 @@ test('every cell that a line of sight enters is reported, on every stage',()=>{
   if(stage==='mountain'){assert.equal(sight,null);continue;}
   assert.ok(sight);const edge=(x:number,z:number)=>x+','+z,walls=new Set<string>(),shut=new Map(doors.filter(d=>!d.spec.floor).map(d=>[edge(d.spec.x,d.spec.z),d]));
   for(const w of l.walls){const rail=stage==='parallel'&&!w.twoSided&&parallelOpen(l.grid.get(at(w.x+w.insideX*2)+','+at(w.z+w.insideZ*2))?.kind??'hall');if(w.h>=2.6&&!rail)walls.add(edge(w.x,w.z));}
+  // The far side of a garden and the bodies of buildings in it end a view like any other wall.
+  for(const w of [...l.backs.filter(b=>!b.open),...l.structures.walls])walls.add(edge(w.x,w.z));
   let entered=0;
   for(let e=0;e<20;e++){
    const c=l.cells[Math.floor(rnd()*l.cells.length)],x=c.x*4+rnd()*3.6-1.8,z=c.z*4+rnd()*3.6-1.8;for(const d of doors)d.progress=rnd()<.4?.02:0;sight.look(x,z,0,72);
@@ -75,6 +77,12 @@ test('the view is worked out again only when something about it changed',()=>{
  assert.equal(s.look(0,0),true);assert.equal(s.look(0,0),false);assert.equal(s.sees(12,0),false);
  door.progress=.3;assert.equal(s.look(0,0),true);assert.equal(s.sees(12,0),true);door.progress=.6;assert.equal(s.look(0,0),false,'further open shows no more');door.progress=0;assert.equal(s.look(0,0),true);assert.equal(s.sees(12,0),false);
  assert.equal(s.look(0,0,0,40),true,'another range is another question');assert.equal(s.look(.1,0,0,40),true);
+});
+
+test('from the very line between two cells both sides are seen, but not through a wall that stands on it',()=>{
+ const cells=[];for(let x=-6;x<=6;x++)for(let z=-6;z<=6;z++)cells.push({x,z});
+ const open=new Sightlines([{cells,walls:[],enclosed:true}]);for(const [x,z] of [[2,1],[-2,1],[1,2],[1,-6],[2,2],[-2,-6]]){open.look(x,z);assert.equal(cells.filter(c=>!open.sees(c.x*4,c.z*4)).length,0,x+','+z);}
+ const wall=new Sightlines([{cells,walls:cells.filter(c=>c.x===0).map(c=>({x:2,z:c.z*4,alongX:false})),enclosed:true}]);wall.look(2,1);assert.equal(wall.sees(20,0),true);assert.equal(wall.sees(-12,0),false);
 });
 
 test('static scenery ends where the fog has swallowed it',()=>{

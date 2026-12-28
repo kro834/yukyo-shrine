@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import {STAIRS} from './annex.ts';
-import {cast,Figure,type Being,type Design} from './figures/figure.ts';
+import {castInSlices,Figure,type Being,type Design} from './figures/figure.ts';
+import {composeFinish} from './material-finish.ts';
 import type {Preferences} from './preferences.ts';
 import type {GroundHeight} from './relief.ts';
 import type {Enemies} from './shrine-gameplay.ts';
+import {crawls} from './structures/crouch.ts';
 import {leapHeight} from './structures/ride.ts';
 import {surfaceTag} from './surface-tag.ts';
 import {SurfaceLibrary} from './surface-library.ts';
@@ -20,14 +22,18 @@ export type EnemyLook={
  detail?:number;
  /** Metres that the picture adds to the flat floor of the rules. */
  ground?:GroundHeight;
+ /** Share of a bent back that a place asks for, 0 to 1. */
+ low?:(x:number,z:number,facing:number)=>number;
  /** Kinds that enter later and must be complete before they do. */
  later?:readonly string[];
 };
-type Body={figure:Figure;echo:THREE.SkinnedMesh;id:number;kind:string;/** Clock of its last step, and whether it was drawn then. */at:number;drawn:boolean};
+type Body={figure:Figure;echo:THREE.SkinnedMesh;id:number;kind:string;/** Clock of its last step, and whether it was drawn then. */at:number;drawn:boolean;/** How far its back is bent. */bend:number};
 /** Nearer than this a body stays although a corner hides it: a lamp may throw its shadow into view. */
 const SHADE=16,ARRIVE=4;
 /** Who is hidden and farther away than this walks by a slower clock: nobody can tell, and it is soon enough for his feet. */
 const REMOTE=40,REMOTE_STEP=110;
+/** How readily a back bends before a lintel and straightens behind it, a second. */
+const BOW=8;
 /** Real stairs. The rules climb a ramp, the eye sees steps whose edges lie one rise above it. */
 const STEPS=24,FLIGHTS=[...STAIRS.map(s=>({...s,low:0,high:4.8})),...HIGH_STAIRS.map(s=>({...s,low:4.8,high:9.6}))].map(s=>({...s,depth:(s.maxZ-s.minZ)/STEPS,rise:(s.high-s.low)/STEPS}));
 /** The flight at a point for somebody at this height, or a pace before and behind it. */
@@ -39,23 +45,35 @@ export function treadHeight(x:number,z:number,floor:number){
 }
 /** Height at which a body goes up: midway between the ramp and the edges, so that neither foot has to reach far. */
 export function bodyHeight(x:number,z:number,floor:number){const f=flightAt(x,z,floor);return f?floor+f.rise/2*Math.min(1,(z-f.minZ)/f.depth,(f.maxZ-z)/f.depth):floor;}
+/** Nothing about a being shines by itself. Mirrors, gilding and white paper right in front of the torch would outdo the
+ * lanterns and be given a halo: above SHY light is pressed together and never reaches WHITE. Where a triangle is seen
+ * exactly on edge its relief has no direction, and a single such point would be smeared into a hole in the whole picture. */
+const SHY='.55',WHITE='.95';
+const tame=(material:THREE.MeshStandardMaterial)=>composeFinish(material,'enemy-tame-v1',shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+ outgoingLight=max(outgoingLight,vec3(0.0));float shyPeak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+ if(!(shyPeak<1e4))outgoingLight=vec3(0.0);else if(shyPeak>${SHY})outgoingLight*=(${SHY}+(${WHITE}-${SHY})*(1.0-exp((${SHY}-shyPeak)/(${WHITE}-${SHY}))))/shyPeak;
+ #include <opaque_fragment>`);});
+/** Shapes outlive a world and are looked up by name. The two of the finale are others in the hotel than anywhere else, and a
+ * page may see both houses in one evening: whoever comes second under the same name gets a name of his own. */
+const dressed=new Map<string,Design[]>();
+const nameOf=(kind:string,design:Design)=>{let all=dressed.get(kind);if(!all)dressed.set(kind,all=[]);let i=all.indexOf(design);if(i<0)i=all.push(design)-1;return i?kind+'-'+i:kind;};
 /** Bodies of everything that hunts. Yields after each shape, because modelling one takes a noticeable moment. */
 export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
  const aura=new THREE.MeshBasicMaterial({name:'enemy-echo',color:'#a7c4c0',transparent:true,opacity:.23,depthWrite:false,depthTest:false,fog:false});
  const all:Body[]=[],count=new Map<string,number>(),lift=look.ground??(()=>0);
  let enabled=true,stage:THREE.Camera|undefined,standing=0;
- const add=(id:number,kind:string)=>{
+ const add=function*(id:number,kind:string){
   const nth=count.get(kind)??0,design=look.design(kind);count.set(kind,nth+1);
-  const figure=new Figure('horror-'+kind,design,cast(kind,design,look.detail??1,nth),nth);
+  const figure=new Figure('horror-'+kind,design,yield* castInSlices(nameOf(kind,design),design,look.detail??1,nth),nth);
   // It carries the height of its ground itself: feet, hem and hair have to know it, not only the picture.
-  figure.root.visible=false;figure.root.userData.lift=0;scene.add(figure.root);all.push({figure,echo:figure.echo(aura),id,kind,at:-Infinity,drawn:false});
+  figure.root.visible=false;figure.root.userData.lift=0;scene.add(figure.root);all.push({figure,echo:figure.echo(aura),id,kind,at:-Infinity,drawn:false,bend:0});
  };
- for(const e of enemies.actors){add(e.id,e.kind);yield 'figure';}
- for(const kind of look.later??[]){add(12,kind);yield 'figure';}
+ for(const e of enemies.actors){yield* add(e.id,e.kind);yield 'figure';}
+ for(const kind of look.later??[]){yield* add(12,kind);yield 'figure';}
  const materials=all.map(b=>b.figure.material),kept:boolean[]=all.map(()=>false);
  // Every body has a material of its own for its own presence; all of them share one program.
  const surfaces=new SurfaceLibrary(materials,4);surfaces.preserveBaseFinish(...materials);
- surfaces.setLightingFinish(material=>{look.finish(material);surfaceTag(material,0);});
+ surfaces.setLightingFinish(material=>{look.finish(material);tame(material);surfaceTag(material,0);});
  surfaces.add('/materials/textile/rough_linen_diff_1k.jpg',materials,{normal:'/materials/textile/rough_linen_nor_gl_1k.jpg',roughness:'/materials/textile/rough_linen_rough_1k.jpg',normalStrength:.5,preserveFinish:true,lowSize:256});
  const hide=()=>{for(let i=0;i<all.length;i++)all[i].figure.root.visible=false;};
  /** Actors and bodies come in the same order all night; only the pair of the finale stands apart. */
@@ -66,13 +84,19 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
   const {x,z}=e.position,f=enemies.flights?.size?enemies.flights.get(e.id):undefined;
   return f&&f.clock>f.wait?leapHeight(land,f.from,f.to,f.clock-f.wait,f.seconds):bodyHeight(x,z,e.floor)+lift(x,z,e.floor);
  };
+ /** Whoever is under the store walks bent the whole way; everybody else only while a lintel is near. Those that crawl anyway
+  * pass as they are. */
+ const stoop=(e:Being)=>e.floor>=.5||crawls(e.kind)?0:enemies.den?.bent(e.id,e.position)?1:look.low?.(e.position.x,e.position.z,e.facing)??0;
  /** The rules know one flat floor. For the length of one call the being is lent the height it is drawn at, so that body,
   * feet and cloth reckon in one measure; nobody else can look meanwhile. */
- const move=(b:Body,e:Being,time:number,drawn:boolean)=>{const flat=standing=e.floor;e.floor=height(e);try{b.figure.animate(e,time,drawn,underfoot);}finally{e.floor=flat;}b.at=time;b.drawn=drawn;};
+ const move=(b:Body,e:Being,time:number,drawn:boolean)=>{const flat=standing=e.floor,goal=stoop(e),seconds=(time-b.at)/1000;b.bend=seconds>=0&&seconds<.5?goal+(b.bend-goal)*Math.exp(-seconds*BOW):goal;e.floor=height(e);try{b.figure.animate(e,time,drawn,underfoot,b.bend<.002?0:b.bend);}finally{e.floor=flat;}b.at=time;b.drawn=drawn;};
  const pose=()=>{all.forEach((b,i)=>{const r=b.figure.root;r.visible=b.echo.visible=true;b.figure.uniforms.presence.value=1;r.position.set((i%5-2)*.5,-1.4,-3-(i/5|0)).applyMatrix4(stage!.matrixWorld);});};
  const culled=(value:boolean)=>{for(const b of all)b.figure.mesh.frustumCulled=b.echo.frustumCulled=value;};
  return {
+  /** Who moves them, for whoever has to look at one of them. */
   enemies,
+  /** The bodies, in the order of the actors, the pair of the finale last. */
+  shown:()=>all.map(b=>b.figure),
   /** Settles when no picture of theirs is on its way. */
   get arrived(){return surfaces.arrived;},
   setQuality(quality:Preferences['quality']){surfaces.setQuality(quality);},

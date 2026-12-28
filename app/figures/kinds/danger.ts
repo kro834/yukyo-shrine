@@ -91,8 +91,9 @@ export const danger:Design={
   // lean into the dark of the box and are no brighter than its wood; when it knows, they stand up.
   const gone=Math.max(smooth(.05,.30,f.sleep),struck,smooth(.02,.3,f.stun),h.down),forward=smooth(0,.4,f.open);
   for(const [name,yaw] of PAPERS){
-   const b=r.bone(name),out=(yaw?-.043:.07)*forward*(1-gone)+(yaw?.002:.010)*(1-forward)*(1-gone)-PAPER_BACK*.4*gone,bow=mix(1.12*(1-forward),Math.PI/2,gone);
-   // Leaning, the two at the sides hang lower than the one in front, so that no paper cuts through another or hides it.
+   const b=r.bone(name),out=(yaw?-.043:.07)*forward*(1-gone)+(yaw?-.016:.010)*(1-forward)*(1-gone)-PAPER_BACK*.4*gone,bow=mix((yaw?1.0:1.20)*(1-forward),Math.PI/2,gone);
+   // The two at the sides lie deeper and lean less, or their rims would still be seen from behind through a side window.
+   // Leaning, they hang lower than the one in front, so that no paper cuts through another or hides it.
    b.position.x+=Math.sin(yaw)*out;b.position.z+=Math.cos(yaw)*out;b.position.y-=mix((yaw?.038:-.018)*(1-forward),.112,gone);b.rotation.set(yaw?0:bow,0,-Math.sign(yaw)*bow);
   }
   skirts(f,h,Math.max(asleep(.5,1.4),struck),1-struck);arms(f,rise,near,struck,h);
@@ -129,7 +130,7 @@ function arms(f:Frame,rise:number,near:number,struck:number,h:Habit){
   at.set(d*.075,-.630,.02).applyQuaternion(chest.turn).add(chest.at);turn.identity();
   // The two do not hold alike: its left reaches farther forward and lies flatter.
   // On its way to the box a hand comes out of the side fold low, swings wide and closes from below.
-  const grip=W.set(d*.224+.004,-.036-.003*d,.138+.008*d).applyQuaternion(held.turn).add(held.at),b0=(1-q)**2,b1=2*q*(1-q);at.set(b0*at.x+b1*d*.52+q*q*grip.x,b0*at.y+b1*1.52+q*q*grip.y,b0*at.z+b1*.20+q*q*grip.z);
+  const grip=W.set(d*.224+.004,-.032+.009*d,.138+.008*d).applyQuaternion(held.turn).add(held.at),b0=(1-q)**2,b1=2*q*(1-q);at.set(b0*at.x+b1*d*.52+q*q*grip.x,b0*at.y+b1*1.52+q*q*grip.y,b0*at.z+b1*.20+q*q*grip.z);
   turn.slerp(H.setFromEuler(E.set(-.50-.09*d,h.turn+d*.12+.05,-d*(Math.PI/2+.02)+.03,'YXZ')),smooth(.15,.9,q));
   if(gropes>0){at.lerp(W.set(d*.30,1.15,.38),gropes);at.x+=d*.20*Math.sin(Math.PI*gropes);at.z-=.10*Math.sin(Math.PI*gropes);turn.slerp(H.setFromEuler(E.set(-1.35,d*.15,-d*.35,'YXZ')),gropes);}
   if(struck>0){at.lerp(W.set(d*.31,.58,.06),struck);turn.slerp(H.setFromEuler(E.set(-.10,d*.3,-d*.06,'YXZ')),struck);}

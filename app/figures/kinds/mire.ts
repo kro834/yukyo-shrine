@@ -11,7 +11,7 @@ const SIDES=[['L',1],['R',-1]] as const,LOCKS=[['L',1,.27],['R',-1,.23],['P',1,.
 const HAUL=gait(.68,.24,.5,.10,{plant:.24,roll:0}),HOME={x:.17,z:.08},WRIST=.036;
 /** What one of them is in the middle of. Face, chest and raised palm answer the lamp each in its own time, so they need a
  * clock of their own: `dark` counts since it went out, `from` is where they were then. */
-type Mood={fresh:boolean;t:number;dark:number;face:number;rear:number;palm:number;from:[number,number,number];halt:number;lead:number;pat:number;wipe:number;feel:number;sag:number;run:number;launch:number;/** Where the roots of the locks were a moment ago. */trail:THREE.Vector3[]};
+type Mood={fresh:boolean;t:number;dark:number;face:number;rear:number;palm:number;from:[number,number,number];halt:number;/** Seconds since he stopped, or -1; `hands` are his palms as they were last drawn on the floor, `rest` where they stopped. */stood:number;hands:THREE.Vector3[];rest:THREE.Vector3[];jaw:number;ask:number;/** Which arm stays out when he suspects, 1 his left; 0 when he stops for another reason. */lead:number;pat:number;wipe:number;feel:number;sag:number;run:number;launch:number;/** Where the roots of the locks were a moment ago. */trail:THREE.Vector3[]};
 const moods=new WeakMap<Rig,Mood>(),at=new THREE.Vector3(),pole=new THREE.Vector3(),goal=new THREE.Vector3(),hold=new THREE.Quaternion(),other=new THREE.Quaternion(),euler=new THREE.Euler();
 const DOWN=new THREE.Vector3(0,-1,0),turned=(r:Rig,name:string,out:THREE.Quaternion)=>out.setFromRotationMatrix(r.frames[r.names.indexOf(name)]);
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x,dice=(n:number)=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x);};
@@ -34,7 +34,7 @@ export const mire:Design={
 };
 function mood(f:Frame):Mood{
  let m=moods.get(f.rig);const fresh=!m||f.t<m.t||f.t-m.t>.3,dt=f.dt;
- if(!m)moods.set(f.rig,m={fresh,t:0,dark:9,face:0,rear:0,palm:0,from:[0,0,0],halt:0,lead:1,pat:0,wipe:0,feel:0,sag:0,run:0,launch:9,trail:LOCKS.map(()=>new THREE.Vector3())});
+ if(!m)moods.set(f.rig,m={fresh,t:0,dark:9,face:0,rear:0,palm:0,from:[0,0,0],halt:0,stood:-1,hands:[new THREE.Vector3(),new THREE.Vector3()],rest:[new THREE.Vector3(),new THREE.Vector3()],jaw:0,ask:0,lead:0,pat:0,wipe:0,feel:0,sag:0,run:0,launch:9,trail:LOCKS.map(()=>new THREE.Vector3())});
  // He sees nothing but a burning lamp, so attention that falls means it has gone out.
  const runs=f.read==='chase',lit=(runs||f.read==='startle'||f.read==='suspect')&&!f.felt&&!f.lost;
  if(lit){// He follows the light as fast as a man can, however suddenly it falls on him. Hunting, the raised palm comes down first.
@@ -44,9 +44,10 @@ function mood(f:Frame):Mood{
   m.dark+=dt*(1+1.5*f.stride.moving);m.face=m.from[0]*(1-smooth(0,.22,m.dark));m.rear=m.from[1]*(1-smooth(.05,.85,m.dark));m.palm=m.from[2]*(1-smooth(.45,1.18,m.dark));if(!runs)m.launch=0;}
  if(fresh&&!lit){m.dark=9;m.face=m.rear=m.palm=0;}
  m.fresh=fresh;
- const to=(from:number,on:boolean,rate:number)=>fresh?+on:from+(+on-from)*(1-Math.exp(-dt*rate)),stands=f.read==='suspect'||f.read==='startle';
- if(stands&&m.halt<.02)m.lead=f.stride.feet[0].z>f.stride.feet[1].z?-1:1;
- m.halt=to(m.halt,stands,14);m.pat=to(m.pat,f.read==='look',9);m.wipe=to(m.wipe,f.read==='search',5);m.feel=to(m.feel,f.felt&&f.open>0&&f.read!=='chase',11);m.sag=to(m.sag,f.read==='giveup',5);m.run=to(m.run,runs,12);
+ const to=(from:number,on:boolean,rate:number)=>fresh?+on:from+(+on-from)*(1-Math.exp(-dt*rate)),stands=f.read==='suspect'||f.read==='startle'||f.read==='look'||f.read==='giveup';
+ // Stopping, a palm stays where the haul has brought it and comes down there. It must not creep home afterwards: he is still.
+ if(!stands)m.stood=-1;else if(m.stood<0){m.stood=fresh?1:0;m.rest.forEach((p,i)=>{if(fresh)p.set(f.stride.homes[i].x,WRIST,f.stride.homes[i].z);else p.copy(m!.hands[i]);});m.lead=f.read!=='suspect'?0:m.rest[0].z>m.rest[1].z?-1:1;}else m.stood+=dt;
+ m.halt=stands?1:to(m.halt,false,14);m.jaw+=((f.read==='startle'||runs?m.face:m.face*.35)-m.jaw)*(fresh?1:1-Math.exp(-dt*24));m.ask=fresh?f.near:Math.min(f.near,m.ask+dt/.22);m.pat=to(m.pat,f.read==='look',9);m.wipe=to(m.wipe,f.read==='search',5);m.feel=to(m.feel,f.felt&&f.open>0&&f.read!=='chase',11);m.sag=to(m.sag,f.read==='giveup',5);m.run=to(m.run,runs,12);
  m.t=f.t;return m;
 }
 /** Closes the hand: `knuckle` and `tip` in radians, `spread` fans the fingers. */
@@ -69,12 +70,12 @@ function pose(f:Frame){
  // One haul: he braces and pulls through six tenths of it and stops for the rest, so the body surges against its own mean.
  const step=(w.phase*2+.30)%1,surge=(step<.6?mix(-1,1,smooth(0,.6,step)):mix(1,-1,smooth(.6,1,step)))*w.moving,heave=Math.sin(step*Math.PI*2)*w.moving,thrown=run*bump((m.launch-.10)/.06);
  const tall=mix(.25,.36,run)+(.39-.25)*rear-.065*m.pat-.045*m.sag-.09*thrown+mix(.012,.035,run)*heave,y=mix(tall,mix(.062,.105,struck),mass),side=w.wave(1,.02);
- const [far,near]=[clamp(w.turning*.10,-.3,.3),f.near*up],sees=f.quarry&&face>0?f.quarry:null,nod=sees?clamp(Math.atan2(sees.y-.5,Math.max(.4,Math.hypot(sees.x,sees.z))),-.1,.62):.12,yaw=sees?clamp(Math.atan2(sees.x,Math.max(.05,sees.z)),-.8,.8)*face:0;
+ const far=clamp(w.turning*.10,-.3,.3),sees=f.quarry&&face>0?f.quarry:null,nod=sees?clamp(Math.atan2(sees.y-.5,Math.max(.4,Math.hypot(sees.x,sees.z))),-.1,.62):.12,yaw=sees?clamp(Math.atan2(sees.x,Math.max(.05,sees.z)),-.8,.8)*face:0;
  b('chest').position.set(0,y,.08+mix(.05,.03,run)*surge-.035*rear);turn('chest').set((-.20*rear-.10*run+.05*heave)*up+.05*mass,(.10+.06*run)*w.wave(1,.12)+far+.10*palm,(.08*side+.13*palm*(1-run))*up);
  b('pelvis').position.set(.02*w.wave(1,.35),mix(.15,.055,mass)+.015*heave*run,-.18+.035*surge);turn('pelvis').y=-.10*w.wave();
  const pitch=mix(1.37,-nod,face),look=yaw+(f.lead*(1-face)*.55+.9*m.pat*f.lead)*up;
  turn('neck').set(mix(pitch*.20-.10*face,.44,mass),look*.45,0);turn('head').set(pitch-turn('neck').x-turn('chest').x,look*.55,.10*face*(1-run)+.22*f.stun);
- turn('jaw').x=.16*(f.read==='startle'||run>.5?face:face*.35);
+ turn('jaw').x=.16*m.jaw*up;
  // The train takes the way the hips took, one link after the other; the rope comes one beat later still.
  for(let i=0;i<4;i++)turn('train'+i).y=(.17*w.wave(1,-.15*(i+1))-.7*far)*up+.07*Math.sin(i*2.3+f.own*6);
  if(r.has('rope0'))for(let i=0;i<3;i++)turn('rope'+i).y=(.22*w.wave(1,-.75-.12*i)-.5*far)*up+[.55,-.95,.80][i]*(1-rope)+.10*Math.sin(i*1.9+f.own*8);
@@ -84,13 +85,14 @@ function pose(f:Frame){
  r.solve();LOCKS.forEach((_,i)=>hang(f,m,i));
  w.feet.forEach((foot,i)=>{const K=i?'L':'R',d=i?1:-1,hand='hand'+K,home=w.homes[i],cycle=(w.phase+home.phase)%1,held=cycle<loads,s=held?cycle/loads:(cycle-loads)/(1-loads),go=w.moving;
   // Hooked fingers drag at the end of a haul, hang while the arm swings and are flat again before they strike.
-  const hook=held?smooth(.55,1,s)*go:(1-smooth(0,.45,s))*go,air=held?0:Math.sin(Math.PI*s)*go,wide=m.wipe*air,reach=raises(r,K)?palm:0,begs=raises(r,K)?near:0;
-  const bend=.25*hook+.18*air*(1-m.wipe),ahead=foot.z-.02+.05*run-(d===m.lead?0:.08*m.halt*(1-rear));
+  const hook=held?smooth(.55,1,s)*go:(1-smooth(0,.45,s))*go,air=held?0:Math.sin(Math.PI*s)*go,wide=m.wipe*air,reach=raises(r,K)?palm:0,begs=raises(r,K)?m.ask*(1-f.sleep):0;
+  const bend=.25*hook+.18*air*(1-m.wipe),ahead=foot.z-.02+.05*run;
   // At full speed the swinging hand would run far ahead of him; he is not that long.
   at.set(foot.x+d*.30*wide,foot.y*(1-.8*m.wipe)+WRIST,ahead>.38?.38+(ahead-.38)*.3:ahead);euler.set(bend,-d*(.10+.7*wide),0);hold.setFromEuler(euler);pole.set(d,.10,-.35);
   let knuckle=.06*go+.25*hook+.24*air*(1-m.wipe),tip=.06+.58*hook+.22*air*(1-m.wipe),spread=.05+.10*m.halt;
-  // He stops in the middle of a haul: one arm stays out, as far as it goes.
-  if(d===m.lead)at.lerp(goal.set(d*.31,at.y,.45),m.halt*(1-rear)*.9);
+  if(m.halt>.002){// Suspecting, one arm stays out in the middle of its haul, as far as it goes.
+   const q=smooth(0,.20,m.stood<0?1:m.stood),p=m.rest[i],out=d===m.lead?(raises(r,K)?.35:1):0;goal.set(mix(p.x,d*mix(clamp(Math.abs(p.x),.14,.26),.31,out),q),mix(p.y,WRIST,q),mix(p.z,mix(clamp(p.z,-.02,.30),.44,out),q));at.lerp(goal,m.halt);}
+  m.hands[i].copy(at);
   if(m.pat>.002){// Both palms search the floor where the light was, three strokes a second.
    const beat=f.t*3+f.own*7,n=Math.floor(beat),mine=(n+i)%2===0?n:n-1,p=Math.min(1,(beat-mine)/2*2.4),q=smooth(0,.8,p),x=(k:number)=>d*(.10+.24*dice(k*3.1+i)),z=(k:number)=>.14+.24*dice(k*5.7+i+.4);
    goal.set(mix(x(mine-2),x(mine),q),WRIST+.07*Math.sin(Math.PI*Math.min(1,p/.85))**1.4,mix(z(mine-2),z(mine),q));at.lerp(goal,m.pat);spread=mix(spread,.16,m.pat);}

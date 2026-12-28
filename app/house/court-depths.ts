@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {PY,PX,NX,PZ,NZ} from '../static-batch.ts';
 import {PALE,boulder,limb,set,strip,type Rgb,type V3} from './court-shapes.ts';
-import {floor,kerb,sidesOf,type Court} from './court-ground.ts';
+import {floor,kerb,sidesOf,type Court,type Spot} from './court-ground.ts';
 import {strew} from './court-stones.ts';
 import type {MaterialKey} from '../world-materials.ts';
 /** 奈落 and 井戸: what goes down. */
-export const DEPTH=12,RING=1.5,/** Where the ember lies: the deepest ledge that somebody at a rail can still look at over the full breadth of nine cells. */EMBER=7.5,LEDGE=.5;
+export const DEPTH=12,RING=1.5,LEDGE=.5;
 /** Below this the endless earth of 外縁 begins; a pit there is full to the brim. */
 const EARTH=-2.5;
 /** Daylight dies on the way down. It is painted, because sky and lamps know nothing of depth. */
@@ -32,17 +32,23 @@ export function* shaft(court:Court):Generator<void>{
   for(const s of sides){kit.add(lining(s.alongX,s.out,s.x,s.z,s.from,s.to,depth,fine||flooded?RING:RING*2,random()),'outdoorTimber');yield;}
   for(const [x,z] of cells)kit.box(x*4,-depth-.05,z*4,4,.1,4,flooded||garden.sky?'pond':'black',PY);yield;
   if(!sides.length)return;
-  // The light lies where most of those who stand at a rail can see it, and is gone for the others.
-  const far=(p:{x:number;z:number})=>rails.reduce((n,r)=>{const d=Math.hypot(r.x-p.x,r.z-p.z);return n+(d>8&&d<20?1:0);},0);
   if(flooded){
     // A paper lantern somebody set afloat for the dead.
     const p=court.heart(),x=p.x+(random()-.5)*2.4,z=p.z+(random()-.5)*2.4,y=-depth;kit.box(x,y+.02,z,.34,.04,.34,'wood');kit.box(x,y+.15,z,.20,.22,.20,'light',PX|NX|PZ|NZ);kit.fixture(x,y+.42,z,'#ffb065',0,0,2.2);
   }else{
-    const spots=sides.map(s=>{const e=s.to-.8;return {x:s.x+(s.alongX?e:0)-s.out[0]*.13,z:s.z+(s.alongX?0:e)-s.out[1]*.13};}),at=spots.reduce((a,b)=>far(b)>far(a)?b:a,spots[0]),y=-EMBER+.09;
-    for(const [a,b,w] of [[0,0,.10],[.09,.05,.06],[-.08,.06,.05]] as const)kit.box(at.x+a,y+w*.4,at.z+b,w,w*.8,w,'light',PY|PX|NX|PZ|NZ);
+    const spots=sides.map(s=>{const e=s.to-.8;return {x:s.x+(s.alongX?e:0)-s.out[0]*.13,z:s.z+(s.alongX?0:e)-s.out[1]*.13};}),{at,y}=emberOf(spots,rails,ground);
+    for(const [a,b,w] of [[0,0,.15],[.14,.03,.09],[-.13,.04,.08]] as const)kit.box(at.x+a,y+w*.4,at.z+b,w,w*.8,w,'light',PY|PX|NX|PZ|NZ);
     if(fine)ladder(court,sides[Math.floor(random()*sides.length)]);
   }
   kit.air=null;yield;
+}
+/** The deepest beam on which half of those who stand at the rails across the pit can still see a light; it is gone for the
+ * others. The rail stops the look down at `STEEP`: nobody ever sees the ground of the pit. */
+const EYE=1.65,STEEP=.66;
+export function emberOf<T extends Spot>(spots:readonly T[],rails:Court['rails'],ground:number){
+  const lowest=(p:Spot)=>rails.flatMap(r=>{const d=Math.hypot(r.x-p.x,r.z-p.z);return d>6&&d<16?[r.floor+EYE-STEEP*(d+.65)-ground]:[];}).sort((a,b)=>a-b);
+  let at=spots[0],best=0;for(const p of spots){const y=lowest(p),half=y[Math.floor(y.length/2)]??0;if(half<best-1e-6){best=half;at=p;}}
+  return {at,y:-RING*Math.min(DEPTH/RING-1,Math.max(1,Math.floor(-best/RING)))+.09};
 }
 /** A ladder that somebody let down and that ends in the middle of the wall. */
 function ladder({kit,random}:Court,s:ReturnType<typeof sidesOf>[number]){
@@ -92,7 +98,7 @@ export function* well(court:Court):Generator<void>{
   }
   yield;
   // Slabs round the well, worn by those who came for water.
-  if(!kit.hotel)for(let i=0;i<(fine?7:4);i++){const a=i/(fine?7:4)*Math.PI*2+shift*2,d=1.62+random()*.2,w=.36+random()*.14;if(room<d+w)continue;kit.add(new THREE.CylinderGeometry(w,w*1.06,.06,fine?7:5,1).scale(1,1,.8).rotateY(random()*6).translate(x+Math.cos(a)*d,.01,z+Math.sin(a)*d),'pavement');}
+  if(!kit.hotel)for(let i=0;i<(fine?7:4);i++){const a=i/(fine?7:4)*Math.PI*2+shift*2,d=1.62+random()*.2,w=.36+random()*.14;if(room<d+w)continue;kit.add(new THREE.CylinderGeometry(w,w*1.06,.06,fine?7:5,1).scale(1,1,.8).rotateY(random()*6).translate(x+Math.cos(a)*d,.01,z+Math.sin(a)*d),'stone');}
   kit.air=null;yield;
 }
 

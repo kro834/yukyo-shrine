@@ -77,8 +77,9 @@ export function planRelief(plan:CorridorPlan,seed:number,stage:string,deck:(x:nu
  const y0=new Float32Array(SPAN*SPAN),y1=new Float32Array(SPAN*SPAN),climbs:{x:number;z:number;alongX:boolean;from:number;to:number}[]=[];
  for(let i=0;i<terrace.length;i++)if(terrace[i]>=0)y0[i]=y1[i]=height[terrace[i]];
  for(const r of runs){let y=height[r.a];const all=height[r.b]-height[r.a];for(const i of r.cells){const c=cellAt[i]!,n=y+all*rise(c)/r.limit;y0[i]=y;y1[i]=n;if(all)climbs.push({x:c.x,z:c.z,alongX:climb[i]===1,from:y,to:n});y=n;}}
- // Gardens lie below everything that borders on them.
- const gardenAt=new Int16Array(SPAN*SPAN).fill(-1),gardens=plan.gardens.map(g=>{let lowest=Infinity,highest=-Infinity;for(const [x,z] of g.cells){const i=at(x,z);gardenAt[i]=g.id;for(const s of STEP)if(cellAt[i+s]){lowest=Math.min(lowest,y0[i+s],y1[i+s]);highest=Math.max(highest,y0[i+s],y1[i+s]);}}return {ground:(isFinite(lowest)?lowest:0)-GARDEN_DROP,eaves:isFinite(highest)?highest:0};});
+ // Gardens lie below everything that borders on them; the dyke towards lowered land stands at the level of the storey.
+ const lowered=new Uint8Array(SPAN*SPAN);for(const c of plan.lowered)lowered[at(c.x,c.z)]=1;
+ const gardenAt=new Int16Array(SPAN*SPAN).fill(-1),gardens=plan.gardens.map(g=>{let lowest=Infinity,highest=-Infinity;for(const [x,z] of g.cells){const i=at(x,z);gardenAt[i]=g.id;for(const s of STEP)if(cellAt[i+s]){lowest=Math.min(lowest,y0[i+s],y1[i+s]);highest=Math.max(highest,y0[i+s],y1[i+s]);}else if(lowered[i+s])lowest=Math.min(lowest,0);}return {ground:(isFinite(lowest)?lowest:0)-GARDEN_DROP,eaves:isFinite(highest)?highest:0};});
  // One pond, one level: planks may cross it at any height.
  const water=new Map<number,number>();for(const g of plan.gardens)if(g.motif==='pond')water.set(g.building,Math.min(water.get(g.building)??0,gardens[g.id].ground));for(const g of plan.gardens)if(g.motif==='pond')gardens[g.id].ground=water.get(g.building)!;
  const cellOf=(x:number,z:number)=>at(Math.round(x/4),Math.round(z/4)),plane=(cx:number,cz:number)=>{const i=at(cx,cz),a=y0[i],b=y1[i];if(a===b)return ()=>a;const alongX=climb[i]===1;return (x:number,z:number)=>a+(b-a)*Math.max(0,Math.min(1,((alongX?x-cx*4:z-cz*4)+2)/4));};

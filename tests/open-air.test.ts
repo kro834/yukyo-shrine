@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DataUtils} from 'three';
-import type {CorridorPlan} from '../app/corridor-plans.ts';
+import {DIR,type CorridorPlan} from '../app/corridor-plans.ts';
 import {LampField} from '../app/lamp-field.ts';
 import {NIGHT_BOUNDS,NIGHT_LIGHT as N,createNight,createOpenness,moonAt,railNear} from '../app/open-air.ts';
 import {createSectorLayout} from '../app/sector-layout.ts';
@@ -53,6 +53,9 @@ test('the map carries the night in the layer of its ground, whole or in slices, 
  const base=whole.width*whole.height*whole.liftLayer!*4,read=(x:number,z:number)=>{const p=base+(Math.floor(z-whole.minZ)*whole.width+Math.floor(x-whole.minX))*4;return [0,1,2,3].map(k=>DataUtils.fromHalfFloat(whole.light[p+k]));};
  const garden=layout.plan.gardens.find(g=>g.sky&&g.type==='court'&&g.cells.length>8)!,[x,z]=garden.cells[4],[ground,low,high,sky]=read(x*4,z*4);
  assert.ok(Math.abs(ground-layout.ground(x*4,z*4))<.05);assert.ok(low>=NIGHT_BOUNDS.least&&low<NIGHT_BOUNDS.most);assert.equal(high,NIGHT_BOUNDS.most);assert.equal(sky,1);
+ // Behind a lattice no seam of the garden's moonlight lies on the boards.
+ let seams=0;for(const e of layout.plan.edges){const at=layout.plan.grid.get(e.x+','+e.z)!;if(e.bay!=='lattice'||at.sky||layout.plan.edges.some(o=>o.x===e.x&&o.z===e.z&&o.bay==='rail'))continue;const [dx,dz]=DIR[e.dir];for(const across of [-1,0,1]){const [,low]=read(e.x*4+dx*1.6+dz*across,e.z*4+dz*1.6+dx*across);assert.ok(low>1,`${e.x},${e.z}: ${low}`);}seams++;}
+ assert.ok(seams>5,`${seams} lattices`);
  const room=layout.rooms.find(r=>r.x2-r.x1>1)!;assert.equal(read(room.x1*4+4,room.z1*4+4)[3],0);
  const wide=createSectorLayout(17,'parallel'),plain=new LampField(createLampSight('parallel',wide,[]),lamps,[],4,0,undefined,wide.ground);
  assert.equal(DataUtils.fromHalfFloat(plain.light[plain.width*plain.height*plain.liftLayer!*4+3]),-1,'the old rule holds there');

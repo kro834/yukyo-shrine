@@ -55,13 +55,13 @@ function grid(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:W
  const lower=well(STAIRS),upper=well(HIGH_STAIRS),tall=layout.cells.filter(c=>c.h>5.8&&c.kind!=='field'&&c.kind!=='yokocho');
  // Eyes and lamps reach into the gardens over the rails, and end at their far sides.
  const sky=new Map(layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>[x+','+z,g.sky] as const))),gardens=layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>({x,z})));
- const outdoor=({x,z}:{x:number;z:number})=>{const k=x+','+z,c=layout.grid.get(k);return c?c.sky===true||(parallel?parallelOpen(c.kind):skyAbove(stage,c)):sky.get(k)??true;};
+ const outdoor=({x,z}:{x:number;z:number})=>{const k=x+','+z,c=layout.grid.get(k);return c?c.sky===true||(parallel?parallelOpen(c.kind):stage!=='circus'&&skyAbove(stage,c)):sky.get(k)??true;};
  // Under a deck a room of 4.5 m and more, or one without a roof, ends at the slab above; beside a deck it shows the edge.
  const beside=(c:{x:number;z:number})=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(SECOND_DECK.grid.has((c.x+dx)+','+(c.z+dz)))return true;return false;};
  const under=layout.cells.filter(c=>c.kind!=='cave'&&(c.h>=4.5||c.kind==='yokocho'||c.kind==='field')&&beside(c));
  return new Sightlines([
   // A circus has no transoms above its doors, so an opening there never blocks the view.
-  {cells:[...layout.walked,...gardens],walls:[...layout.walls.filter(solid),...layout.backs,...layout.structures.walls],doors:doors.filter(d=>!d.spec.floor&&(stage!=='circus'||!('id' in d.spec))),enclosed:false},
+  {cells:[...layout.walked,...gardens],walls:[...layout.walls.filter(solid),...layout.backs.filter(b=>!b.open),...layout.structures.walls],doors:doors.filter(d=>!d.spec.floor&&(stage!=='circus'||!('id' in d.spec))),enclosed:false},
   {cells:[...SECOND_DECK.cells,...annex,...tall],walls:[],enclosed:!parallel},
   {cells:THIRD_DECK.cells,walls:[],enclosed:!parallel},
  ],[{from:0,to:1,cells:[...lower,...tall]},{from:1,to:0,cells:lower},{from:1,to:2,cells:upper},{from:2,to:1,cells:upper},{from:0,to:1,cells:under,slab:true}],

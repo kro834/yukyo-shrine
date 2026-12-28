@@ -73,7 +73,7 @@ function coat(s:Sculpt,longer:number){
  // Roots have gone down his spine and out to the shoulder blades; the cloth is stretched over them.
  const roots=(x:number,y:number)=>Math.max(line(x,y,[[.03,1.42],[.016,1.32],[-.012,1.22],[.008,1.12],[-.004,1.02]],.030),.9*line(x,y,[[.02,1.40],[.070,1.32],[.086,1.20]],.024),.8*line(x,y,[[-.02,1.40],[-.072,1.35],[-.108,1.26]],.022));
  const gather=(a:number,y:number)=>pleat(a,1.1-y,{depth:1,count:8,seed:2,twist:.35,sharp:.6}),slack=(a:number,y:number)=>pleat(a,y,{depth:1,count:5,seed:6,twist:2.6,sharp:.6});
- const depth=(a:number,y:number)=>.21*smooth(1.05,.70,y)*gather(a,y)+.17*smooth(1.05,1.12,y)*(1-smooth(1.33,1.49,y))*slack(a,y)+.06*smooth(1.17,1.10,y)*smooth(1.02,1.07,y)*gather(a*2.6,y);
+ const depth=(a:number,y:number)=>.25*smooth(1.05,.70,y)*gather(a,y)+.23*smooth(1.05,1.12,y)*(1-smooth(1.33,1.49,y))*slack(a,y)+.06*smooth(1.17,1.10,y)*smooth(1.02,1.07,y)*gather(a*2.6,y);
  // Rows lie close at the shoulders, at the cord and in the torn hem.
  const rows=[[0,1.61],[.10,1.555],[.20,1.49],[.42,1.27],[.56,1.10],[.62,1.05],[.72,.86],[.86,.60],[1,.53]] as const;
  s.net({stuff:AI,bind:cloth,nu:few?48:56,nv:few?17:19,at:(u,v,out)=>{
@@ -102,18 +102,18 @@ function coat(s:Sculpt,longer:number){
   shade:p=>(.80+.20*sag(p.x,p.y))*(1-.20*kept(p.x,p.y)),
   blend:[[WASHED,p=>.62*strokes(p.x,p.y)],[{...MOMEN,color:'#8b7a5c'},p=>.42*smooth(.50,.66,noise(p.x*17+2,p.y*8,3))],[{...MOMEN,color:'#6b5d47'},p=>.55*Math.max(0,1-Math.abs(p.y-1.02-.05*noise(p.x*20,3)-.03*noise(p.x*60,8))/.014)],[{...MOMEN,color:'#4c4336'},p=>.9*(1-smooth(.64,.80+.10*noise(p.x*30,1),p.y))]]});
  // A cord of straw draws the waist in; it is sewn to the two fronts and never crosses the white.
- const cord:Vec[]=[];for(let i=0;i<=12;i++){const a=.70+(TAU-1.40)*i/12,y=1.056-.010*Math.cos(a)+.006*Math.sin(i*2.1),[x,z]=wall(a,y);cord.push([x*1.03,y,z*1.03]);}
+ const cord:Vec[]=[];for(let i=0;i<=12;i++){const a=.70+(TAU-1.40)*i/12,y=1.056-.010*Math.cos(a)+.006*Math.sin(i*2.1),[x,z]=wall(a,y);cord.push([x*1.03,y,z*1.03-(z<0?.021*roots(x,y):0)]);}
  s.rope(cord,.0095,{strands:2,around:4,steps:22,stuff:CORD,bind:cloth});
  for(const [a,long] of [[.74,.19],[.62,.13]] as const){const [x,z]=wall(a,1.05);s.strand([[x*1.03,1.055,z*1.04],[x*1.09,1.055-long*.45,z*1.12],[x*1.10,1.055-long,z*1.10]],.0070,.0045,{flat:.9,steps:3,stuff:CORD,bind:cloth});}
- // The floor looks up into the hem.
- s.net({nu:18,nv:1,stuff:KURO,bind:cloth,flip:true,at:(u,v,out)=>{const [x,z]=wall(u*TAU,.70);out.set(x*.92*v,.74-.04*v,Math.min(z*.92,edgeZ(.70,by)-.050)*v);}});
+ // The floor looks up into the hem. This lid lies inside the deepest fold, or it would show as slits in the cloth.
+ s.net({nu:18,nv:1,stuff:KURO,bind:cloth,flip:true,at:(u,v,out)=>{const [x,z]=wall(u*TAU,.70);out.set(x*.74*v,.74-.04*v,Math.min(z*.74,edgeZ(.70,by)-.050)*v);}});
 }
 function arms(s:Sculpt){
  for(const [k,d] of [['L',1],['R',-1]] as const){
   const long=k==='L'?-.055:.075,joint=handOver(['chest','arm'+k,'fore'+k],[1.485,1.168],.045),sleeve:Bind=p=>{const t=smooth(.105,.175,Math.abs(p.x));return p.y>1.36?[['chest',1-t],['arm'+k,t]]:(joint as (p:THREE.Vector3,u:number,v:number)=>Shares)(p,0,0);},
    crease=(p:THREE.Vector3)=>Math.abs(Math.sin(p.y*46+Math.atan2(p.x-d*.21,p.z+.02)*1.5+d+3*noise(p.y*9,d*5)))*smooth(1.46,1.36,p.y);
   // Empty cloth gathers behind the elbow, which is below it once the arm is lifted. The mouth is doubled and closed inside.
-  s.loft([{at:[d*.070,1.525,-.004],rx:.040,rz:.068},{at:[d*.138,1.490,-.005],rx:.056,rz:.075},{at:[d*.184,1.405,-.007],rx:.048,rz:.066},{at:[d*.203,1.285,-.018],rx:.040,rz:.062},{at:[d*.213,1.165+Math.max(0,long),-.036],rx:.040,rz:.080},{at:[d*.223,1.045+long,-.056],rx:.037,rz:.114},{at:[d*.224,1.038+long,-.055],rx:.030,rz:.104},{at:[d*.222,1.12+long,-.036],rx:.027,rz:.066}],{around:14,steps:16,level:true,ends:[false,true],folds:{depth:.22,count:5,seed:d*2+7,from:.12,twist:1.7},stuff:AI,bind:sleeve,push:(p,u,v)=>{const c=crease(p)-.5,w=.015*c*(v<.70?1:0);p.x+=Math.sin(u*TAU)*w;p.z+=Math.cos(u*TAU)*w;if(v>.66&&v<.88)p.y-=(d>0?.085:.050)*(noise(u*9+d,1.7)+.5*noise(u*27,4)-.4)*smooth(.66,.78,v);},
+  s.loft([{at:[d*.070,1.525,-.004],rx:.040,rz:.068},{at:[d*.138,1.490,-.005],rx:.056,rz:.075},{at:[d*.184,1.405,-.007],rx:.048,rz:.066},{at:[d*.203,1.285,-.018],rx:.040,rz:.062},{at:[d*.213,1.165+Math.max(0,long),-.036],rx:.040,rz:.080},{at:[d*.223,1.045+long,-.056],rx:.037,rz:.114},{at:[d*.224,1.038+long,-.055],rx:.030,rz:.104},{at:[d*.222,1.12+long,-.036],rx:.027,rz:.066}],{around:14,steps:16,level:true,ends:[false,true],folds:{depth:.22,count:5,seed:d*2+7,from:.12,twist:1.7},stuff:AI,bind:sleeve,push:(p,u,v)=>{const c=crease(p)-.5,w=.020*c*(v<.70?1:0);p.x+=Math.sin(u*TAU)*w;p.z+=Math.cos(u*TAU)*w;if(v>.66&&v<.88)p.y-=(d>0?.085:.050)*(noise(u*9+d,1.7)+.5*noise(u*27,4)-.4)*smooth(.66,.78,v);},
    shade:p=>.62+.38*crease(p),blend:[[CHA,p=>.95*smooth(.42,.56,.62*noise(p.x*8,p.y*5+8,p.z*8)+.38*noise(p.x*40,p.y*6,p.z*40)+.30*smooth(1.35,1.5,p.y))],[DORO_DRY,p=>.3*smooth(1.44,1.52,p.y)],[SOAKED,p=>d>0?.8*(1-smooth(.97,1.05,p.y)):0],[KURO,(_p,_u,v)=>smooth(.84,.88,v)]]});
   // Forearm: two bones and a tendon under skin, not a tube.
   const bark=k==='R'?1:0,skin=k==='L'?HADA:HADA_K,wrist:Vec=[d*.222,.902,.010];
@@ -139,7 +139,7 @@ function staff(s:Sculpt){
  s.strand([at(-.043,.006,-.004),at(-.062,.022,.004),at(-.066,.045,-.002),at(-.082,.066,.006)],.0034,.0010,{steps:3,flat:.9,stuff:BARK,bind:'staff'});
 }
 function hat(s:Sculpt,variant:number){
- const r=dice(19+variant),[hx,hy,hz]=HAT,W=s.detail<1?52:72,straws=W/2,length=Array.from({length:W+1},()=>1-.030*r()-(r()<.16?.075*r():0)),lift=Array.from({length:W+1},()=>(r()-.5)*.010),tint=Array.from({length:W+1},()=>r()<.13?.34:.62+.38*r()),bite=variant?-2.02:.50,skin:Skin={stuff:STRAW,bind:'hat'};
+ const r=dice(19+variant),[hx,hy,hz]=HAT,W=s.detail<1?50:68,straws=W/2,length=Array.from({length:W+1},()=>1-.030*r()-(r()<.16?.075*r():0)),lift=Array.from({length:W+1},()=>(r()-.5)*.010),tint=Array.from({length:W+1},()=>r()<.13?.34:.62+.38*r()),bite=variant?-2.02:.50,skin:Skin={stuff:STRAW,bind:'hat'};
  const at=(list:readonly number[],a:number)=>{const i=((a/TAU+1)%1)*W,k=Math.floor(i);return mix(list[k],list[(k+1)%W],i-k);},
   rim=(a:number)=>{const q=Math.abs(Math.atan2(Math.sin(a-bite),Math.cos(a-bite)))/.19;return .462*at(length,a)*(1+.014*Math.sin(2*a+.7))-(q<1?.100*(1-q**4)*(.70+.5*noise(a*24,7)):0);};
  // Torn open behind: below the crown a gap that widens to the rim. The crown itself is whole, or the sky would stand where
@@ -149,17 +149,19 @@ function hat(s:Sculpt,variant:number){
  const high=(q:number,a:number)=>.240*Math.max(0,1-q)**1.10+.030*q*(1-q)*Math.sin(a*3+1)-.016*q*q*(1+Math.sin(a*2-.6))+.006*q**3*Math.sin(a*5+2)+.018*Math.exp(-(((q-.55)/.16)**2+((a+1.1)/.45)**2))*-1.6,
   spot=(u:number,q:number,out:THREE.Vector3)=>{const from=Math.PI-gap(q,1),to=-Math.PI+gap(q,-1),a=mix(from,to,u),m=q*rim(a);out.set(hx+Math.sin(a)*m,hy+high(q,a)+q*q*at(lift,a),hz+Math.cos(a)*m);return a;};
  // One skin: out over the straws, round the rim, back along the sooty inside. Both cut edges close to a line.
- const TOP_ROWS=[0,.11,.235,.50,.525,.765,.79,.978,1],V=TOP_ROWS.length-1,all=V+3,crease=(u:number)=>s.detail===1?Math.round(u*W)%2:.5,sewn=new Set([3,4,5,6]),
+ const TOP_ROWS=[0,.11,.235,.50,.525,.765,.79,.978,1],V=TOP_ROWS.length-1,all=V+4,crease=(u:number)=>s.detail===1?Math.round(u*W)%2:.5,sewn=new Set([3,4,5,6]),
   // Straws end where they broke: no course has an even edge, or the hat would be a shell.
   frayed=(u:number,j:number)=>j>2&&j<7?.040*(noise(Math.round(u*W)*.83,(j-1)>>1,4)-.5)*Math.min(1,Math.min(u,1-u)*24):0;
- s.net({nu:W,nv:all,exact:s.detail===1,...skin,flip:true,at:(u,v,out)=>{const j=v*all,top=j<=V+.01,q=top?mix(TOP_ROWS[Math.floor(j)],TOP_ROWS[Math.min(V,Math.floor(j)+1)],j%1):[1,.97,.52,.02][Math.min(3,Math.round(j)-V)],cut=Math.min(1,Math.min(u,1-u)*24);spot(u,q+(top?frayed(u,Math.round(j)):0),out);if(top)out.y+=(.0062*crease(u)*smooth(.05,.3,q)+(sewn.has(Math.round(j))&&Math.round(j)%2?.001:-.004))*cut;else out.y-=(.012+.012*(1-q))*cut;},
-  shade:(p,u,v)=>{const j=v*all;return j<=V?Math.min(1,(.62+.38*crease(u))*(sewn.has(Math.round(j))?(Math.round(j)%2?.85:.5):1)*1.12*tint[Math.round(u*W)]):1;},
+ s.net({nu:W,nv:all,exact:s.detail===1,...skin,flip:true,at:(u,v,out)=>{const j=v*all,top=j<=V+.01,q=top?mix(TOP_ROWS[Math.floor(j)],TOP_ROWS[Math.min(V,Math.floor(j)+1)],j%1):[1,.97,.52,.24,.02][Math.min(4,Math.round(j)-V)],cut=Math.min(1,Math.min(u,1-u)*24);spot(u,q+(top?frayed(u,Math.round(j)):0),out);if(top)out.y+=(.0062*crease(u)*smooth(.05,.3,q)+(sewn.has(Math.round(j))&&Math.round(j)%2?.001:-.004))*cut;else out.y-=(.012+.012*(1-q))*cut;},
+  shade:(p,u,v)=>{const j=v*all;return j<=V?Math.min(1,(.62+.38*crease(u))*(sewn.has(Math.round(j))?(Math.round(j)%2?.85:.5):1)*1.12*tint[Math.round(u*W)]):.5;},
   blend:[[MOSS,p=>.9*smooth(.50,.66,noise(p.x*9+3,p.z*9,1.5)+.15*smooth(.05,-.2,p.z))],[DORO_DRY,p=>.5*smooth(.5,.75,noise(p.x*14,p.z*14,6))],[SUSU,(_p,_u,v)=>smooth(V+.1,V+.9,v*all)]]});
  // What is left of the back: one broken tongue of straw between the boughs, sooty inside like the rest.
  s.net({nu:8,nv:3,exact:true,closed:true,flip:true,ends:[false,true],...skin,at:(u,v,out)=>{const k=Math.round(u*8)%8,below=k>4,c=below?8-k:k,m=mix(.095,[.214,.322,.250,.300,.180][c],v),x=mix(-.066,.050,c/4)*(1-.35*v)+.010*v*(c%2?1:-1),a=Math.PI-Math.asin(x/m);out.set(hx+Math.sin(a)*m,hy+high(m/.46,a)+(c%2?.004:-.002)-(below&&c%4?.012:0),hz+Math.cos(a)*m);},
   shade:(_p,u,v)=>[.30,.62,.24,.50,.22][Math.min(Math.round(u*8),8-Math.round(u*8))]*(1-.35*v),blend:[SUSU,(_p,u)=>u>.51&&u<.99?1:0]});
  // Single straws lie on it, loose at one end: nothing else tells the eye how big a straw is.
- for(let i=0;i<46;i+=s.detail<1?2:1){const from=.10+.62*r(),to=Math.min(1.015,from+.22+.30*r()),room=Math.PI-gap(from,1)-.12,a=(r()*2-1)*Math.min(2.7,room),b=a+(r()-.5)*.16,on=(q:number,t:number,up:number):Vec=>{const m=Math.min(.468,q*rim(t));return [hx+Math.sin(t)*m,hy+high(q,t)+up,hz+Math.cos(t)*m];},k=.45+.55*r();s.strand([on(from,a,.003),on(to,b,.006+.010*r())],.0042,.0026,{steps:1,flat:.7,stuff:STRAW,bind:'hat',shade:()=>k});}
+ for(let i=0;i<46;i+=s.detail<1?2:1){const from=.10+.62*r(),to=Math.min(1.015,from+.20+.24*r()),room=Math.PI-gap(from,1)-.30,a=(r()*2-1)*Math.min(2.7,room),b=a+(r()-.5)*.16,
+  m=(q:number,t:number)=>Math.min(.468,q*rim(t)),h=(q:number,t:number)=>hy+high(q,t),bulge=Math.max(0,...[.25,.5,.75].map(t=>h(mix(from,to,t),mix(a,b,t))-mix(h(from,a),h(to,b),t))),on=(q:number,t:number,up:number):Vec=>[hx+Math.sin(t)*m(q,t),h(q,t)+bulge+up,hz+Math.cos(t)*m(q,t)],k=.45+.55*r();
+  s.strand([on(from,a,.008),on(to,b,.010+.008*r())],.0030,.0017,{steps:1,flat:.7,stuff:STRAW,bind:'hat',shade:()=>k});}
  // Loose and broken straws along the tear, the bite and the rim.
  for(let i=0;i<18;i+=s.detail<1?2:1){const side=i%2?1:-1,tear=i<9,q=tear?.35+.6*r():.93,a=tear?side*(Math.PI-gap(q,side)-.04):i<14?bite+(r()-.5)*.44:(r()-.5)*5,m=q*rim(a),h=hy+high(q,a)+.002,x=Math.sin(a),z=Math.cos(a),l=.05+.07*r(),t=(r()-.5)*.9;s.strand([[hx+x*m*.9,h+.006,hz+z*m*.9],[hx+x*(m+l*.4),h-.012,hz+z*(m+l*.4)],[hx+x*(m+l)*.98+z*l*t,h-.030-.03*r(),hz+z*(m+l)*.98-x*l*t]].map(p=>{const w=Math.hypot(p[0]-hx,p[2]-hz),k=Math.min(1,.470/w);return [hx+(p[0]-hx)*k,p[1],hz+(p[2]-hz)*k] as Vec;}),.0046,.0016,{steps:2,flat:.5,stuff:STRAW,bind:'hat',shade:()=>.8});}
  for(let i=0;i<9;i++){const a=-2.25+4.5*i/8+.12*(r()-.5),x=Math.sin(a),z=Math.cos(a),y=(q:number)=>hy+high(q,a)-.020-.010*(1-q);s.strand([[hx+x*.05,y(.11),hz+z*.05],[hx+x*.24,y(.52)-.004,hz+z*.24],[hx+x*.435,y(.945)+.004,hz+z*.435]],.0060,.0040,{steps:2,flat:.7,stuff:{...WARA,color:'#33291a'},bind:'hat'});}
@@ -181,8 +183,8 @@ function log(s:Sculpt){
   const cut=h<-.09?(h+.09)*(.34*Math.sin(a+.9)-.16):h>.09?(h-.09)*(.6*noise(a*2+7,3)+.4*Math.sin(a-1)):0;
   out.set(mid[0]+Math.sin(a)*m,mid[1]+h+cut,mid[2]+Math.cos(a)*m*.96);return {q,blow:Math.max(0,1-Math.abs(h-p.step)/.016)};
  },v3=new THREE.Vector3(),gape=[-.150,-.100,-.066,-.040,-.012,.012,.040,.066,.100,.150],columns=[...gape,...edges.flatMap(e=>s.detail<1?[e-split]:[e-split-.045,e-split+.030]),TAU-.150],U=columns.length-1,nv=s.detail<1?8:13;
- s.net({stuff:{...KOBOKU,rough:.90,grain:.52},bind:'head',nu:U,nv,exact:true,closed:true,ends:[true,true],at:(u,v,out)=>{const c=columns[Math.min(U-1,Math.round(u*U))],j=v*nv,h=j<.5?half:mix(half,-half,(Math.round(j)-1)/(nv-1));spot(split+c+(Math.abs(c)<.2?(crack(h)-split)*(1-Math.abs(c)/.2):0),h,out);/* Its broken top is hollowed, not sawn off. */if(j<.5){out.x=mix(mid[0],out.x,.62);out.z=mix(mid[2],out.z,.62);out.y-=.016;}},
-  shade:p=>{const h=Math.max(-half,Math.min(half,p.y-mid[1])),{q,blow}=spot(Math.atan2(p.x-mid[0],(p.z-mid[2])/.96),h,v3);return (1-.95*smooth(.10,.6,q))*(.66+.5*noise(p.x*60,p.y*7,p.z*60)+.25*blow);},blend:[[{...KOBOKU,color:'#211b16',rough:.96},p=>.7*smooth(.45,.62,noise(p.x*15+1,p.y*9,p.z*15))]]});
+ /* Grain under the measure of the lacquer cracks: their closed rings read as scribbles on the one flat face he has. */s.net({stuff:{...KOBOKU,rough:.90,grain:.44},bind:'head',nu:U,nv,exact:true,closed:true,ends:[true,true],at:(u,v,out)=>{const c=columns[Math.min(U-1,Math.round(u*U))],j=v*nv,h=j<.5?half:mix(half,-half,(Math.round(j)-1)/(nv-1));spot(split+c+(Math.abs(c)<.2?(crack(h)-split)*(1-Math.abs(c)/.2):0),h,out);/* It broke off above: the end stands up in splinters, it is no hole. */if(j<.5){out.x=mix(mid[0],out.x,.60);out.z=mix(mid[2],out.z,.60);out.y+=.002+.034*noise(c*8,2.7);}},
+  shade:p=>{const h=Math.max(-half,Math.min(half,p.y-mid[1])),{q,blow}=spot(Math.atan2(p.x-mid[0],(p.z-mid[2])/.96),h,v3);return (1-.95*smooth(.10,.6,q))*(.66+.5*noise(p.x*60,p.y*7,p.z*60)+.25*blow);},blend:[[{...KOBOKU,color:'#211b16',rough:.96,grain:.44},p=>.7*smooth(.45,.62,noise(p.x*15+1,p.y*9,p.z*15))],[{...KOBOKU,color:'#5a5045',rough:.94,grain:.44},(_p,_u,v)=>v<.5/nv?.85:0]]});
  // What carries it: the staff's own wood, come up through the collar, two roots wound round it.
  s.loft([{at:[.004,1.44,-.040],rx:.040},{at:[-.004,1.52,-.034],rx:.032},{at:[.004,1.60,-.002],rx:.036}],{around:7,steps:6,stuff:BARK,bind:handOver(['chest','neck','head'],[1.53,1.585],.03),push:p=>jitter(p,.012)});
  for(const d of [1,-1])s.limb([[d*.050,1.45,-.012],[d*.018,1.51,.002],[-d*.026,1.555,.006],[-d*.034,1.60,-.020]],[.013,.012,.0105,.007],{around:5,steps:5,stuff:BARK,bind:handOver(['chest','neck','head'],[1.53,1.585],.03)});

@@ -1,58 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {specialEnemyRig} from '../app/enemy-rigs.ts';
-import type {Enemy} from '../app/shrine-gameplay.ts';
+import {cast,Figure,type Being} from '../app/figures/figure.ts';
+import {bodyOf} from '../app/figures/company.ts';
+import {freshManner} from '../app/enemy-manner.ts';
+import {FINALE_BALANCE} from '../app/enemy-traits.ts';
 
-const materials=()=>{
- const material=()=>new THREE.MeshStandardMaterial();
- return {cloth:material(),paleCloth:material(),sculpt:material(),skin:material(),mask:material(),black:material(),cord:material()};
-};
-function make(kind:'hatred'|'wrath'){
- const root=new THREE.Group(),m=materials(),rig=specialEnemyRig(root,kind,m,()=>{});
- const enemy={brain:{mode:'chase'},traitTime:0,investigate:false,patrol:null,flankPoint:null} as unknown as Enemy;
- const named=(name:string)=>{const item=root.getObjectByName(name);assert.ok(item,`missing ${name}`);return item;};
- const dispose=()=>{root.traverse(item=>{if(item instanceof THREE.Mesh)item.geometry.dispose();});Object.values(m).forEach(material=>material.dispose());};
- return {root,rig,enemy,named,dispose};
+function make(kind:'hatred'|'wrath',hotel=false){
+ const design=bodyOf(hotel)(kind),shape=cast(kind+(hotel?'Hotel':''),design),figure=new Figure(kind,design,shape),v=new THREE.Vector3();
+ const e={id:12,kind,position:{x:0,z:0},facing:0,floor:0,brain:{mode:'chase',lastSeen:{x:0,z:9},lostFor:0},alert:1,traitTime:0,searchTime:0,investigate:null,suspect:null,manner:freshManner()} as unknown as Being;let t=1000;
+ /** Goes on for some seconds at a speed; the prey stays nine metres ahead. */
+ const run=(seconds:number,speed:number)=>{for(let i=0;i<Math.round(seconds*60);i++){t+=1000/60;e.traitTime+=1/60;e.position.z+=speed/60;if(e.brain.lastSeen)e.brain.lastSeen={x:0,z:e.position.z+9};figure.animate(e,t);}};
+ return {figure,e,run,at:(name:string)=>figure.rig.at(name,v).clone(),later:(ms:number)=>figure.animate(e,t+=ms),triangles:shape.geometry.index!.count/3};
 }
+const pose=(f:Figure)=>f.mesh.skeleton.bones.flatMap(b=>[...b.position.toArray(),...b.quaternion.toArray(),...b.scale.toArray()]);
 
-test('Hatred keeps its multi-mask frame but advances head and articulated hands during a chase',()=>{
- const item=make('hatred');
- try{
-  item.enemy.traitTime=.85;item.rig.animate(item.enemy,850);item.root.updateMatrixWorld(true);
-  const upper=item.named('tailored-upper'),head=item.named('tailored-head'),forearms=item.root.getObjectsByProperty('name','hatred-articulated-forearm'),arms=item.root.getObjectsByProperty('name','tailored-arm');
-  assert.ok(upper.rotation.x>.015,'Hatred leans into its local +Z target direction');
-  assert.ok(Math.abs(head.rotation.y)>.04,'Hatred turns its head after the body has faced the target');
-  assert.equal(forearms.length,2);assert.ok(forearms.every(arm=>arm.rotation.x<-.02),'both elbows extend as separate articulated joints');
-  assert.ok(arms.every(arm=>arm.rotation.x<-.01));
- }finally{item.dispose();}
+test('憎悪 rears its many faces towards its prey while it hunts',()=>{
+ const item=make('hatred'),faces=['f1','f2','f3','f4','f5','f6','f7'];item.e.brain.mode='patrol';item.e.alert=0;item.run(2,3);const calm=faces.map(item.at);
+ item.e.brain.mode='chase';item.run(3,11);const hunt=faces.map(item.at);assert.ok(Math.max(...hunt.map((p,i)=>p.distanceTo(calm[i])))>.05,'the column changes when it hunts');
+ const apart=Math.max(...hunt.flatMap((a,i)=>hunt.slice(i+1).map(b=>a.distanceTo(b))));assert.ok(apart>.3,'the faces are spread over the whole body');item.figure.dispose();
 });
-
-test('Wrath has visibly distinct windup, rush, and recovery poses',()=>{
- const item=make('wrath');
- try{
-  const upper=item.named('tailored-upper'),arm=()=>item.root.getObjectByName('tailored-arm')!;
-  const headZ=()=>{item.root.updateMatrixWorld(true);return item.named('tailored-head').getWorldPosition(new THREE.Vector3()).z;};
-  item.enemy.traitTime=.25;item.rig.animate(item.enemy,250);const windup={lean:upper.rotation.x,arm:arm().rotation.x,headZ:headZ()};
-  item.enemy.traitTime=1.1;item.rig.animate(item.enemy,1100);const rush={lean:upper.rotation.x,arm:arm().rotation.x,headZ:headZ()};
-  item.enemy.traitTime=2.5;item.rig.animate(item.enemy,2500);const recover={lean:upper.rotation.x,arm:arm().rotation.x};
-  assert.ok(windup.lean<-.04&&windup.arm>.035,'windup draws the torso and hands away from local +Z');
-  assert.ok(rush.lean>.09&&rush.arm<-.10,'rush throws torso and hands toward local +Z');
-  assert.ok(rush.headZ>windup.headZ+.10,'the actual head moves at least 10 cm toward the player between windup and rush');
-  assert.ok(recover.lean>0&&recover.lean<rush.lean&&recover.arm>0&&recover.arm<windup.arm,'recovery settles without repeating the windup');
- }finally{item.dispose();}
+test('憤怒 has visibly distinct windup, rush and recovery poses',()=>{
+ const item=make('wrath'),b=FINALE_BALANCE.wrath;item.run(b.windupSeconds-.05,b.windupSpeed);const windup={head:item.at('head'),hand:item.at('handR')};
+ item.run(b.rushSeconds*.6,b.rushSpeed);const rush={head:item.at('head'),hand:item.at('handR')};item.run(b.rushSeconds*.4+.05+b.recoverySeconds*.7,b.recoverySpeed);const recover={head:item.at('head'),hand:item.at('handR')};
+ assert.ok(rush.head.z>windup.head.z+.10,'the head goes at least 10 cm towards the visitor between windup and rush');assert.ok(rush.hand.z>windup.hand.z+.15,'and the arm with it');
+ assert.ok(recover.head.y>rush.head.y+.2,'it rises again');assert.ok(recover.hand.y<rush.hand.y-.4,'with its arm hanging');item.figure.dispose();
 });
-
-test('finale rig stun pose is time-invariant and remains inside its existing draw budget',()=>{
- for(const kind of ['hatred','wrath'] as const){
- const item=make(kind);
-  try{
-   assert.equal(item.root.getObjectsByProperty('isLight',true).length,0,`${kind} adds no lighting budget`);
-   item.enemy.traitTime=1.1;item.enemy.brain.mode='stunned';item.rig.animate(item.enemy,0);
-   const snapshot=()=>['tailored-upper','tailored-head','tailored-arm','hatred-articulated-forearm'].flatMap(name=>item.root.getObjectsByProperty('name',name)).map(node=>[node.rotation.x,node.rotation.y,node.rotation.z,node.position.x,node.position.y,node.position.z]);
-   const before=snapshot();item.rig.animate(item.enemy,12500);assert.deepEqual(snapshot(),before,`${kind} must stay motionless during the nine-second stun`);
-   let triangles=0;item.root.traverse(node=>{if(node instanceof THREE.Mesh)triangles+=(node.geometry.index?.count??node.geometry.getAttribute('position').count)/3;});
-   assert.ok(triangles<= (kind==='hatred'?23000:14000),`${kind} triangle budget`);
-  }finally{item.dispose();}
+test('struck, all four pursuers of the finale hold perfectly still, carry no lamp and keep to their budget',()=>{
+ for(const kind of ['hatred','wrath'] as const)for(const hotel of [false,true]){
+  const item=make(kind,hotel),{figure,e}=item;item.run(1.1,6);e.brain.mode='stunned';e.brain.lastSeen=null;item.run(1,0);const before=pose(figure);item.later(16);item.later(9000);assert.deepEqual(pose(figure),before,kind+' stays motionless during the stun');
+  assert.equal(figure.root.getObjectsByProperty('isLight',true).length,0);assert.ok(item.triangles<=22000,`${kind}: ${item.triangles} triangles`);figure.dispose();
  }
 });

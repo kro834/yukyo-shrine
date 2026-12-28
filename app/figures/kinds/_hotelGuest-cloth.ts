@@ -43,7 +43,9 @@ export function sheet(s:Sculpt,g:Garment,o:SheetOptions){
  s.net({nu,nv,exact:true,flip:false,stuff:o.stuff,bind:worn,shade:(p,u)=>{const a0=outerEdge(g,p.y);return furrow(g.fold,a0-cols[Math.round(u*nu)].c*(TAU+a0-innerEdge(g,p.y)),p.y,.20);},blend:[...(n?[[STRIPE,(_p,u)=>cols[Math.round(u*nu)].dark?.9:0] as Layer]:[]),...(o.blend??[])],
   at:(u,v,out)=>{const col=cols[Math.round(u*nu)],j=Math.round(v*nv),inside=o.turned&&j===0,row=rows[inside?1:j]+(inside?.03:0),
     // The two upper corners are cut away under the collar, which leaves the edge there for the neck.
-    y=row>1.36?mix(row,1.36+(row-1.36)*.35,smooth(.10,.03,Math.min(col.c,1-col.c))):row,a0=outerEdge(g,y),a=a0-col.c*(TAU+a0-innerEdge(g,y)),over=.0105*(1-smooth(.10,.34,col.c))-.002*smooth(.8,1,col.c);
+    y=row>1.36?mix(row,1.36+(row-1.36)*.35,smooth(.10,.03,Math.min(col.c,1-col.c))):row,a0=outerEdge(g,y),a=a0-col.c*(TAU+a0-innerEdge(g,y)),
+    // On top of the shoulder the sleeve lies over the body: the lift of the upper front ends before it, or it comes through.
+    head=smooth(1.29,1.35,y)*smooth(1.428,1.405,y)*smooth(.55,.85,Math.abs(Math.sin(a))),over=.0105*(1-smooth(.10,.34,col.c))*(1-head)-.002*smooth(.8,1,col.c)-.0035*head;
    on(g,a,y,over-(col.in??0)-(inside?.011:0),P);out.copy(P);out.y+=(g.sag?.(a)??0)*smooth(rows[0]+.35,rows[0],y);}});
 }
 export type BandOptions={/** Heights at which it begins on the upper edge and ends on the lower one. */from:number;to:number;/** Its width by height on the front edges. */width:(y:number)=>number;

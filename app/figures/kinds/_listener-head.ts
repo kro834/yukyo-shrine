@@ -6,9 +6,11 @@ import {bell,lean} from './_listener-hand.ts';
 
 const TAU=Math.PI*2,signed=(x:number,power:number)=>Math.sign(x)*Math.abs(x)**power;
 /** The hood as rings from its inside over the front edge to the back of the skull: z, half width, top, bottom, and how round
- * its upper and lower half are (1 an ellipse, towards 0 a box). Its front stands .035 proud of the cloth: that edge, not a
- * trick of the light, is what takes the white away beside its field of view. */
-const RINGS=[[.226,.002,1.752,1.748,1,1],[.236,.080,1.880,1.588,.70,.36],[.318,.0905,1.870,1.560,.66,.38],[.3265,.0962,1.8755,1.553,.66,.38],[.319,.1015,1.884,1.549,.68,.40],[.290,.1035,1.900,1.556,.74,.48],[.245,.1000,1.914,1.574,.84,.56],[.195,.0970,1.914,1.628,.93,.88],[.145,.0930,1.894,1.652,1,1],[.101,.0815,1.856,1.676,1,1],[.071,.0560,1.815,1.712,1,1],[.0610,.002,1.767,1.763,1,1]] as const,LAST=RINGS.length-1;
+ * its upper and lower half are (1 an ellipse, towards 0 a box). Its front stands .024 proud of the cloth: that edge, not a
+ * trick of the light, is what takes the white away beside its field of view. A few degrees later than the field is wide, because
+ * the head is carried far in front of the axis from which the field is measured. The cheeks hang 7 cm lower than the cloth, so
+ * that somebody crouching beside it does not see the white from below either. */
+const RINGS=[[.226,.002,1.752,1.748,1,1],[.236,.080,1.880,1.572,.70,.36],[.318,.0905,1.870,1.538,.66,.38],[.3265,.0962,1.8755,1.531,.66,.38],[.319,.1015,1.884,1.528,.68,.40],[.290,.1035,1.900,1.536,.74,.48],[.245,.1000,1.914,1.560,.84,.56],[.195,.0970,1.914,1.628,.93,.88],[.145,.0930,1.894,1.652,1,1],[.101,.0815,1.856,1.676,1,1],[.071,.0560,1.815,1.712,1,1],[.0610,.002,1.767,1.763,1,1]] as const,LAST=RINGS.length-1;
 const ring=(v:number,i:number)=>{const q=Math.max(0,Math.min(LAST-1e-6,v*LAST)),j=Math.floor(q),t=q-j,a=RINGS[Math.max(0,j-1)][i],b=RINGS[j][i],c=RINGS[j+1][i],d=RINGS[Math.min(LAST,j+2)][i];return .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);};
 /** Temples wide, jaw narrow; and the whole front leans, brow ahead of chin, as a face does that is bent over somebody. */
 const jaw=(y:number)=>1-.17*smooth(1.79,1.585,y),stoop=(y:number,z:number)=>.115*(y-1.765)*smooth(.13,.25,z);
@@ -45,7 +47,8 @@ export function hood(s:Sculpt){
   shade:(_p,_u,v)=>v<.2?.5:1,blend:[{...KURO,color:'#2e2927'},(p,_u,v)=>.8*bell((v-.29)/.05)*noise(p.x*40,p.y*40,3)],cut:(u,v)=>{point(u,v,probe,true);return v>.45&&Math.abs(probe.x)>.03&&Math.hypot(probe.z-EAR[2],probe.y-EAR[1])<GAP;}});
  // Below the jaw it is gathered around the neck and tied.
  s.loft([{at:[0,1.700,.160],rx:.068,rz:.068},{at:[0,1.662,.140],rx:.058,rz:.060},{at:[0,1.642,.127],rx:.0480,rz:.0490},{at:[0,1.630,.120],rx:.0520,rz:.0535},{at:[0,1.614,.112],rx:.0540,rz:.0555},{at:[0,1.622,.116],rx:.046,rz:.047}],{around:15,steps:6,level:true,folds:{depth:.12,count:7,seed:4},stuff:KURO,bind:'head',push:(p,u)=>{if(p.y<1.634)p.y-=.014*noise(u*7,5.1);}});
- s.limb(Array.from({length:12},(_,i):Vec=>{const a=i/11*TAU*1.04;return [Math.sin(a)*.0500,1.643+.004*Math.cos(a*2),.127+Math.cos(a)*.0510];}),[.0050],{around:4,steps:13,stuff:{...CHA,color:'#4c4136'},bind:'head'});
+ // A coarser net does not dip as far where it is tied; the cord has to lie farther out there or it would vanish.
+ const tied=s.detail<1?.0555:.0500;s.limb(Array.from({length:12},(_,i):Vec=>{const a=i/11*TAU*1.04;return [Math.sin(a)*tied,1.643+.004*Math.cos(a*2),.127+Math.cos(a)*(tied+.001)];}),[.0050],{around:4,steps:13,stuff:{...CHA,color:'#4c4136'},bind:'head'});
 }
 /** An ear eaten into a funnel: the hood gnawed through and turned in, a worn shell of skin, then nothing. */
 export function ear(s:Sculpt,d:1|-1){
@@ -69,7 +72,7 @@ export function ear(s:Sculpt,d:1|-1){
 }
 
 /** The cloth: cut straight, hung inside the hood, its lower edge free before the throat. */
-const BASE=.2885,HALF=.0850,TOP=1.872,LOW=1.600,wide=(y:number)=>Math.min(HALF*jaw(y),Math.max(.045,across(1.5/LAST,y)-.003)),
+const BASE=.3000,HALF=.0850,TOP=1.869,LOW=1.614,wide=(y:number)=>Math.min(HALF*jaw(y),Math.max(.045,across(1.7/LAST,y)-.003)),
  /** It leans with the hood and hangs from the two corners of the brow: slack swags between them, pipes that open downwards. */
  plane=(x:number,y:number)=>BASE+stoop(y,.3)+.0075*(1-(x/HALF)**2)*smooth(1.60,1.66,y)+.0030*Math.sin(x*mix(58,40,smooth(1.60,1.80,y))+.9+.8*Math.sin(y*9))*smooth(1.82,1.61,y)+.0022*Math.sin((y+3.2*x*x)*66)*smooth(1.75,1.86,y);
 /** Hollow of cloth drawn into an opening: a taut rim and a bag behind it. */
@@ -94,5 +97,5 @@ export function sheet(s:Sculpt,burnt:boolean){
  // The same cloth when the breath is held. Nothing in it is a hole: it is only drawn into what is behind it. The net is finer in the middle;
  // both cloths share their side edges, or the face would leave the picture sooner than the blank does.
  s.net({nu:lean(s,25),nv:lean(s,38),flip:true,stuff:{...MOMEN,rough:.90,weave:.5},occlusion:.25,cut,blend:[brown],bind:'head',at:(u,v,out)=>{const q=u*2-1;point(.5+q*(.80+.20*q*q)/2,v,out);out.z-=(DEEP-relief(out.x,out.y-1.75))*(1-.78*smooth(.72,.97,Math.abs(out.x)/wide(out.y)));sag(out);},
-  shade:p=>{const x=p.x,y=p.y-1.75;return yellowed(p)*(1-.58*Math.max(LEFT(x,y),RIGHT(x,y),MOUTH(x,y))**1.5);}});
+  shade:p=>{const x=p.x,y=p.y-1.75;return yellowed(p)*(1-.65*Math.max(LEFT(x,y),RIGHT(x,y),MOUTH(x,y))**1.3);}});
 }

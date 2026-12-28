@@ -88,8 +88,8 @@ function poles(b:Bench,skin:Skin){
     if(fine)for(let k=0;k<6;k++)b.box(x+(k%2?.27:-.27),4.6+k*.8,z,.2,.03,.03,'steel');
     if(x*z>0){b.lathe([[0,0],[.27,.03],[.29,.1],[.29,.75],[.24,.86],[0,.88]],3.5,'steel',fine?10:6,x+s*.02,z-Math.sign(z)*.52);b.box(x,3.95,z-Math.sign(z)*.24,.12,.1,.36,'steel');}
   }
-  // Two street lamps burn for whoever walks below; they know nothing of the cord.
-  for(const s of [-1,1]){const x=-s*6,z=s*6;b.beam([x,3.9,z],[x+s*1.05,4.1,z-s*.35],.05,.05,'steel',false);b.box(x+s*1.1,4.06,z-s*.37,.5,.1,.24,'steel',ALL&~NY);b.box(x+s*1.1,4,z-s*.37,.4,.05,.16,'coolLight',ALL&~PY);b.fixture(x+s*1.1,3.85,z-s*.37,COLD,4.5);}
+  // Two street lamps, on the same wire as the house: whoever pulls the cord has the whole court dark.
+  for(const s of [-1,1]){const x=-s*6,z=s*6;b.beam([x,3.9,z],[x+s*1.05,4.1,z-s*.35],.05,.05,'steel',false);b.box(x+s*1.1,4.06,z-s*.37,.5,.1,.24,'steel',ALL&~NY);b.box(x+s*1.1,4,z-s*.37,.4,.05,.16,'coolLight',ALL&~PY);b.fixture(x+s*1.1,3.85,z-s*.37,COLD,4.5,s<0?'hang-east':'hang-west');}
   // The wires sag toward their own ground.
   const wire=(p:P3,q:P3)=>{const n=fine?5:3,at=(t:number):P3=>[p[0]+(q[0]-p[0])*t,p[1]+2.6*t*(1-t),p[2]+(q[2]-p[2])*t];for(let k=0;k<n;k++)b.beam(at(k/n),at((k+1)/n),.022,.022,'black',false,false);};
   for(const x of [-6,6])for(const u of fine?[-.75,.35]:[-.75])wire([x+u,2.65,-6],[x+u,2.65,6]);
@@ -193,7 +193,7 @@ function lamps(b:Bench,skin:Skin){
   b.beam([x,RIDGE+HALF+.1,z],[x,hang-.2,z],.025,.025,'black',false);b.box(x,RIDGE+HALF+.09,z,.7,.06,.1,'planks');shade(b,x,hang,z,-1,.3,sides);
   b.fixture(x,hang+.25,z,color,6,'hang-room');b.fixture(-1.6,FLOOR-1.6,DEEP-.5,color,2.5,'hang-window');
   // Over the door, so that the first look from the south finds a front and not a shadow.
-  b.box(2.75,FLOOR-2.2,DEEP+.16,.18,.26,.2,'light');b.fixture(2.6,FLOOR-2.3,DEEP+.75,color,3.5);
+  b.box(2.75,FLOOR-2.2,DEEP+.16,.18,.26,.2,'light');b.fixture(2.6,FLOOR-2.3,DEEP+.75,color,3.5,'hang-porch');
   // Its light falls through the rafters: the field knows storeys, so the pool on your floor has a source of its own.
   b.fixture(x,4.4,z,color,6,'hang-low');
   b.beam([LAST.x,roofAt(LAST.x)+.1,LAST.z],[LAST.x,2.78,LAST.z],.02,.02,'black',false);shade(b,LAST.x,2.6,LAST.z,1,.2,sides);b.fixture(LAST.x,2.5,LAST.z,color,5,'hang-last');
@@ -218,8 +218,8 @@ function rule(p:Placed,ctx:RuleContext):Rule{
   let lit=true,tolls=0,since=PULL,told=false;
   const north=off(p),cord=p.point(LAMP.x,LAMP.z+north);
   const near=(at:{x:number;z:number},floor:number)=>floor<.5&&Math.hypot(at.x-cord.x,at.z-cord.z)<REACH;
-  /** One lamp burns at a time: after the last bell it is the one that hangs down to you. */
-  const burn=(seconds:number)=>{const last=tolls>2;for(const [name,cd] of [['hang-room',6],['hang-window',2.5],['hang-low',6]] as const)ctx.power(name,lit&&!last?cd:0,seconds);ctx.power('hang-last',lit&&last?5:0,seconds);told=true;};
+  /** One lamp of the room burns at a time: after the last bell it is the one that hangs down to you. */
+  const burn=(seconds:number)=>{const last=tolls>2;for(const [name,cd] of [['hang-room',6],['hang-window',2.5],['hang-low',6]] as const)ctx.power(name,lit&&!last?cd:0,seconds);ctx.power('hang-last',lit&&last?5:0,seconds);for(const [name,cd] of [['hang-east',4.5],['hang-west',4.5],['hang-porch',3.5]] as const)ctx.power(name,lit?cd:0,seconds);told=true;};
   return {
     state:()=>tolls?1:0,
     prompt:(at,floor)=>near(at,floor)?'紐を引く':'',
@@ -229,7 +229,7 @@ function rule(p:Placed,ctx:RuleContext):Rule{
     pose(group,out){
       out[14]=north;
       if(group==='cord')out[13]=since<PULL?-DIP*Math.sin(since/PULL*Math.PI):0;
-      else if(group==='laid'){if(tolls<2)gone(out);else out[5]=-1;out[12]=LAMP.x+.36;out[13]=FLOOR-.76;out[14]+=LAMP.z+.24;}
+      else if(group==='laid'){if(tolls<2)gone(out);else out[5]=out[10]=-1;out[12]=LAMP.x+.36;out[13]=FLOOR-.76;out[14]+=LAMP.z+.24;}
       else if(tolls){const a=2.2;out[0]=out[10]=Math.cos(a);out[8]=Math.sin(a);out[2]=-Math.sin(a);out[12]=LAST.x;out[14]+=LAST.z;}
       else{out[0]=-1;out[5]=-1;out[10]=1;out[12]=LAMP.x+.36;out[13]=FLOOR;out[14]+=LAMP.z+.74;}
     },

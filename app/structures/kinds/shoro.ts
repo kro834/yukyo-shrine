@@ -34,12 +34,16 @@ export function logSway(t:number){
 }
 /** The moment wood meets bronze. */
 export const HIT=SWING*.64;
+/** Seconds after a blow in which the next bell asks for no second one. */
+export const SETTLED=.5;
 function rule(p:Placed,ctx:RuleContext):Rule{
   const foot=p.point(0,4),loft=p.point(0,0);
   let struck=false,tied=false,tolls=0,phase:number|null=null,since=Infinity,shut=-1,left=0;
   /** `left`: where a log still swinging was when the next bell called it back; let go of within a quarter of a second. */
   const sway=()=>left?Math.max(-GAP,logSway(since)+left*Math.max(0,1-(since-SWING/2)/.25)):logSway(since);
-  const near=(at:Position,floor:number)=>{if(floor>.5)return false;const l=p.local(at.x,at.z);return l.z<ROPE_SIDE&&l.x>2&&Math.hypot(l.x-STRIKER.x,l.z-STRIKER.z)<REACH;};
+  // Asked in every picture while he is about the tower, so in numbers: metres of the structure along its own two axes.
+  const e=p.point(1,0),s=p.point(0,1),ex=e.x-loft.x,ez=e.z-loft.z,sx=s.x-loft.x,sz=s.z-loft.z;
+  const near=(at:Position,floor:number)=>{if(floor>.5)return false;const dx=at.x-loft.x,dz=at.z-loft.z,u=dx*ex+dz*ez,v=dx*sx+dz*sz;return v<ROPE_SIDE&&u>2&&Math.hypot(u-STRIKER.x,v-STRIKER.z)<REACH;};
   const poses:Record<string,(out:Float32Array,pivot:number)=>void>={
     // Bronze hardly moves: a hand's breadth at the rim, a moment after the blow.
     bell:(out,pivot)=>{if(tolls>=2){hide(out);return;}const t=since-HIT;if(t>0&&t<REST)tip(out,.035*Math.sin(t*3.1)*Math.exp(-t/2.2),pivot);},
@@ -71,8 +75,8 @@ function rule(p:Placed,ctx:RuleContext):Rule{
       const before=since;since+=dt;if(struck)shut+=dt;if(before<HIT&&since>=HIT)ctx.cue('log',loft);
       // Every bell of the night is this one; the phase is what the night shows of its bells. The note is already in the
       // air, so the log comes in on its way to the bronze, through the place where it was at rest. One that a hand has
-      // just let go is on that way already.
-      const now=ctx.phase();if(phase!==null&&now>phase&&!(since<HIT)){left=logSway(since);since=SWING/2;}phase=now;return null;
+      // let go is on that way already, or has only just met it: that blow is the one.
+      const now=ctx.phase();if(phase!==null&&now>phase&&!(since<HIT+SETTLED)){left=logSway(since);since=SWING/2;}phase=now;return null;
     },
     toll(count){tolls=Math.max(tolls,count);},
     pose(group,out){let n=named.get(group);if(!n){const [name,pivot]=group.split(':');named.set(group,n=[name,+pivot]);}poses[n[0]]?.(out,n[1]);},

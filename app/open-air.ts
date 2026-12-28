@@ -3,10 +3,13 @@ import type {Relief} from './relief.ts';
 import type {Placed} from './structures/types.ts';
 /** What the night reaches: moonlight over water and boards, and the rail from which one looks at something in a garden. */
 const SPAN=128,EDGE=46,at=(x:number,z:number)=>(x+64)*SPAN+z+64,STEP=[SPAN,-SPAN,1,-1] as const;
-/** Where masks stop when something falls into a garden: the nearest cell behind an open rail of the same garden. Null outside the gardens. */
-export function railNear(plan:Pick<CorridorPlan,'gardens'|'edges'>,x:number,z:number):At|null{
- const cx=Math.round(x/4),cz=Math.round(z/4),garden=plan.gardens.find(g=>g.cells.some(([u,v])=>u===cx&&v===cz));if(!garden)return null;let best:At|null=null,least=Infinity;
- for(const e of plan.edges)if(e.garden===garden.id&&e.bay==='rail'){const d=Math.hypot(e.x*4-x,e.z*4-z);if(d<least){least=d;best=[e.x,e.z];}}return best;
+/** Where masks stop when something falls into a garden: the nearest cell behind an open rail of the same garden. The open
+ * country of 外縁 has only a low fence: its cells count as well, for gardens and for lowered land. Null everywhere else. */
+export function railNear(plan:Pick<CorridorPlan,'gardens'|'edges'>&Partial<Pick<CorridorPlan,'lowered'|'cells'>>,x:number,z:number):At|null{
+ const cx=Math.round(x/4),cz=Math.round(z/4),garden=plan.gardens.find(g=>g.cells.some(([u,v])=>u===cx&&v===cz));if(!garden&&!plan.lowered?.some(c=>c.x===cx&&c.z===cz))return null;
+ let best:At|null=null,least=Infinity;const near=(u:number,v:number)=>{const d=Math.hypot(u*4-x,v*4-z);if(d<least){least=d;best=[u,v];}};
+ if(garden)for(const e of plan.edges)if(e.garden===garden.id&&e.bay==='rail')near(e.x,e.z);
+ if(plan.lowered?.length)for(const c of plan.cells??[])if(c.section==='land')near(c.x,c.z);return best;
 }
 /** `x`,`y`,`z` point to the moon of open-sky.ts. A garden keeps `sky` of its light in shadow; under a roof the sky alone falls off over one cell from `inner`.
  * `lip` and `eaves` are the height and the reach of the hood over a gallery's rail, `hallLip` and `hallEaves` those of a hall. */
@@ -16,7 +19,7 @@ export const NIGHT_LIGHT={x:-.187,y:.438,z:-.879,sky:.45,inner:.35,reach:4,rail:
 export type NightAt={low:number;high:number;sky:number};
 export type Night={/** Whether the night reaches into this cell at all. */asked(cx:number,cz:number):boolean;/** Nobody walks there: the mass of a house, a grove. */solid(cx:number,cz:number):boolean;read(x:number,z:number,out:NightAt):NightAt;/** Light on the floor there, moon and sky together. */floor(x:number,z:number):number};
 /** Heights no point of the world reaches: nothing in the way, and never the moon. */
-export const NIGHT_BOUNDS={least:-4,most:20,indoors:2.9} as const;
+export const NIGHT_BOUNDS={least:-.6,most:20,indoors:2.9} as const;
 /** What the ray needs to know beyond the plan: lanes without a ceiling, walls between two cells, upper decks, towers and halls in the gardens. */
 export type NightHouse={open?(cx:number,cz:number):boolean;wall?(cx:number,cz:number,dir:0|1|2|3):boolean;deck?(cx:number,cz:number):boolean;structures?:readonly Pick<Placed,'kind'|'top'|'level'|'cells'>[]};
 /** Water, posts and a roof high up: the night comes in from all sides. Every other structure is a house that keeps it out and throws a shadow. */
@@ -28,9 +31,9 @@ export const nightShare=(n:NightAt,y:number)=>n.sky>=1?moonAt(n,y)?1:NIGHT_LIGHT
  * the moon instead of whether one sees it from the floor, so a single answer holds for boards, walls and whoever walks there. */
 export function createNight(plan:CorridorPlan,relief:Pick<Relief,'lift'|'gardens'>,house:NightHouse={}):Night{
  const L=NIGHT_LIGHT,flat=Math.hypot(L.x,L.z),hx=L.x/flat,hz=L.z/flat,climb=L.y/flat,cells:(PlanCell|undefined)[]=new Array(SPAN*SPAN),top=new Float32Array(SPAN*SPAN).fill(-Infinity),floor=new Float32Array(SPAN*SPAN),bare=new Uint8Array(SPAN*SPAN),rail=new Uint8Array(SPAN*SPAN),lattice=new Uint8Array(SPAN*SPAN),garden=new Int16Array(SPAN*SPAN).fill(-1),body=new Uint8Array(SPAN*SPAN);
- for(const c of plan.cells)cells[at(c.x,c.z)]=c;for(const g of plan.gardens)for(const [x,z] of g.cells)garden[at(x,z)]=g.id;for(const e of plan.edges)(e.bay==='rail'?rail:lattice)[at(e.x,e.z)]|=1<<e.dir;
+ const country=new Set(plan.lowered.map(c=>at(c.x,c.z)));for(const c of plan.cells)cells[at(c.x,c.z)]=c;for(const g of plan.gardens)for(const [x,z] of g.cells)garden[at(x,z)]=g.id;for(const e of plan.edges)(e.bay==='rail'?rail:lattice)[at(e.x,e.z)]|=1<<e.dir;
  let highest:number=L.grove;
- for(let x=-EDGE;x<=EDGE;x++)for(let z=-EDGE;z<=EDGE;z++){const i=at(x,z),c=cells[i];floor[i]=relief.lift(x*4,z*4);bare[i]=garden[i]>=0&&plan.gardens[garden[i]].sky||c&&(c.sky||house.open?.(x,z))?1:0;if(bare[i])continue;
+ for(let x=-EDGE;x<=EDGE;x++)for(let z=-EDGE;z<=EDGE;z++){const i=at(x,z),c=cells[i];floor[i]=relief.lift(x*4,z*4);bare[i]=garden[i]>=0&&plan.gardens[garden[i]].sky||c&&(c.sky||house.open?.(x,z))||country.has(i)&&!house.deck?.(x,z)?1:0;if(bare[i])continue;
   top[i]=garden[i]>=0||house.deck?.(x,z)?L.deck:c?floor[i]+c.h+.24:band(x)&&band(z)?L.grove:L.house;highest=Math.max(highest,top[i]);}
  for(const s of house.structures??[])if(!AIRY.has(s.kind))for(const c of s.cells){const i=at(c.x,c.z);bare[i]=0;body[i]=1;top[i]=(s.level??0)+s.top;highest=Math.max(highest,top[i]);}
  // The ray runs north and a little west: only two of the four sides are ever crossed.

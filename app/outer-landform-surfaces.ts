@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 type Identity='levee'|'riverside'|'underpass'|'greenway'|'floodgate'|'paddy';
 type Cell={x:number;z:number;kind:string};
-type Region={sectorId:string;identity:Identity;cx:number;cz:number;rotation:number;removed:readonly Cell[]};
+type Region={sectorId:string;identity:Identity;cx:number;cz:number;rotation:number;removed:readonly Cell[];/** Moats and dykes close it off: no terrain beyond its own cells. */moated?:boolean};
 type Material='bank'|'concrete'|'water';
 type Options={
  belowUpperDeck?:(minX:number,maxX:number,minZ:number,maxZ:number)=>boolean;
@@ -39,7 +39,7 @@ export function createOuterLandformSurfaces(grid:Map<string,Cell>,regions:readon
  for(const r of regions)for(const c of r.removed)addTile(c.x,c.z,true);
  // Exactly two cells of exterior halo. This includes internal path edges; the map
  // removes duplicate tiles and leaves occupied paths and protected decks untouched.
- for(const c of grid.values())if(c.kind==='field')for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)addTile(c.x+dx,c.z+dz);
+ if(!regions.some(r=>r.moated))for(const c of grid.values())if(c.kind==='field')for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)addTile(c.x+dx,c.z+dz);
 
  // Blend depth only across the 8 m gap between neighbouring region footprints.
  // Within a sector each identity retains its authored depth. This sample is world

@@ -326,9 +326,10 @@ async function play(view,{tour}){
   if(o.caught)await beCaught();
   if(!tour){
    const lamps=await qa('lanterns');if(lamps.length&&s.mode!=='gallery'){const lamp=lamps.filter(l=>!l.lit).sort((a,b)=>near(a,s)-near(b,s))[0];if(lamp){say('to a lantern, '+Math.round(near(lamp,s))+' m');if(await walk(lamp,{near:1.7})!=='lost'){await face(lamp,.3);await device.tap('use');await idle(100);const now=(await qa('lanterns')).sort((a,b)=>near(a,lamp)-near(b,lamp))[0];check('the lantern burns',now?.lit);await screen('lantern');}}}
-   const changes=[...o.change],change=async()=>{const next=changes.shift();if(!next)return;say('now with '+next);const light=s.light;await use(next);
+   const changes=[...o.change],change=async()=>{const next=changes.shift();if(!next)return;say('now with '+next);const lost=device.kind==='pad';await use(next);
+    if(lost){check('a pad that is gone opens the pause book',s.phase==='pause','the phase is '+s.phase);await regain();}
     // One press, nothing before it: a game that swallows the first input of a new device fails here.
-    if(next==='pad'||next==='touch'||s.locked){await device.tap('light');await idle(10);}check('the first press after changing to '+next+' counts',s.light!==light,'light stayed '+light);await regain();if(s.light===light)await effect('light answers after the change','light',s=>s.light);await effect('light again after the change','light',s=>s.light);await screen('device-'+next);};
+    const light=s.light;await device.tap('light');await idle(10);check('the first press after changing to '+next+' counts',s.light!==light,'light stayed '+light);await regain();if(s.light===light)await effect('light answers after the change','light',s=>s.light);await effect('light again after the change','light',s=>s.light);await screen('device-'+next);};
    if(s.mode!=='gallery'){
     await page.evaluate(()=>window.__qa.mark('blue'));await fetch('blue');await change();
     // An offering is safe from capture, so whoever loses the bead on the way simply fetches it again.

@@ -45,8 +45,10 @@ const begin=THREE.ShaderChunk.lights_fragment_begin;
 const direct='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 /** The same district voltage curve as `hotelVoltage`, evaluated where the lamp hangs. */
 export const SAG=`float lampVoltage(vec3 at){float s=abs(floor((at.x+2.)/16.)+floor((at.z+2.)/16.)*7.+floor(at.y/4.8)*13.),t=mod(lampSag.x+s*17.31,76.);return 1.-lampSag.y*.84*smoothstep(0.,1.6,t)*(1.-smoothstep(4.,6.8,t));}\n`;
-/** How much stronger the moon shines on a house with gardens than on open country: boards are dark, and lanterns stand beside them. */
-const MOON=2;
+/** How much stronger the moon shines on a house with gardens than on open country, and on what lies under its eaves: boards
+ * are three times darker than gravel, clouds and the low moon take most of it away, and a lantern always hangs beside them.
+ * There it is bluer as well, because brown wood turns the colour of the moon into grey. */
+const MOON={garden:'2.0',boards:'vec3(15.0,22.0,34.0)'};
 /** Metres that a ray towards the moon climbs and drifts west for every metre it goes north. */
 const CLIMB=N.y/-N.z,DRIFT=N.x/N.z,HIGH=(lip:number,eaves:number)=>(lip-eaves*CLIMB).toFixed(3);
 /** Moon and open sky at a surface, from what `LampField.light` says about the ground below it: over the rail, under the
@@ -60,7 +62,7 @@ const NIGHT=`
    float back=mod(lampFrom.z+2.0,4.0),rise=lampEarth.b+back*${CLIMB.toFixed(4)};
    if(min(abs(rise-${HIGH(N.lip,N.eaves)}),abs(rise-${HIGH(N.hallLip,N.hallEaves)}))<.15){float post=abs(mod(lampAt.x-(lampAt.z-lampFrom.z+back)*${DRIFT.toFixed(4)},2.0)-1.0);lampMoon*=smoothstep(.07-back*.008,.09+back*.012,post);}
   }
-  lampOpen=min(1.0,${N.sky}*lampAir+${(1-N.sky).toFixed(2)}*lampMoon);lampMoon*=${MOON.toFixed(2)};
+  lampOpen=min(1.0,${N.sky}*lampAir+${(1-N.sky).toFixed(2)}*lampMoon);lampSilver=mix(${MOON.boards},vec3(${MOON.garden}),smoothstep(.4,.9,lampAir));
  }`;
 function lightLoop(sag:boolean,lift:number|null){
  // Most lights miss most pixels: skip the reflection model where a light contributes nothing.
@@ -71,7 +73,7 @@ function lightLoop(sag:boolean,lift:number|null){
  // Read on the lit side of the surface, never inside the wall it belongs to.
  ${lift===null?'float lampLow=0.0;':`vec4 lampEarth=textureLod(lampField,vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0);float lampLow=lampEarth.r;`}vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
  vec4 lampSample=textureLod(lampField,lampUv,0.0),lampHue=textureLod(lampTint,lampUv,0.0);
- float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x,lampMoon=lampOpen,lampAir=lampOpen;vec3 lampBounce=vec3(0.0);${lift===null?'':NIGHT}
+ float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x,lampMoon=lampOpen,lampAir=lampOpen;vec3 lampBounce=vec3(0.0),lampSilver=vec3(1.0);${lift===null?'':NIGHT}
  if(lampLit>.0005){
   vec3 lampOffset=lampSample.xyz/lampSample.w,lampPlace=vec3(lampFrom.x+lampOffset.x,lampLow+lampUv.z*4.8+lampOffset.z,lampFrom.z+lampOffset.y),lampVector=lampPlace-lampAt;
   ${sag?'lampLit*=lampVoltage(lampPlace);':''}
@@ -93,7 +95,7 @@ function lightLoop(sag:boolean,lift:number|null){
   }
  }`);
  // Moonlight only falls where the moon is to be seen.
- must('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight );directLight.color*=lampMoon;directLight.visible=lampMoon>0.0;');
+ must('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight );directLight.color*=lampSilver*lampMoon;directLight.visible=lampMoon>0.0;');
  must('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );irradiance+=lampBounce+lampSky*lampAir*(.55+.45*lampFace.y)+vec3(.60,.80,1.0)*(lampMix.z*(.4+.6*saturate(dot(geometryNormal,geometryViewDir)))/(dot(geometryPosition,geometryPosition)+3.0));
  // What the flashlight hits lights the room around it.
  if(torchSpotColor.g>0.0){vec3 to=torchSpot.xyz-lampAt;float r2=dot(to,to);irradiance+=torchSpotColor*((.3+.7*max(dot(lampFace,to)*inversesqrt(r2+1e-4),0.0))/(r2+torchSpot.w));}`);

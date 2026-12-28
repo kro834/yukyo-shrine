@@ -115,7 +115,7 @@ function buildBay(kit:Kit,bay:Bay){
     const out=sheets(kit),P=(t:number,y:number):Point=>{const [x,z]=f.point(t,2.0085);return [x,y,z];},drop=(t:number)=>level-floor(...f.point(t,1.9));
     out.face(skin.fill,[P(-2,crown),P(2,crown),P(2,crown-drop(2)-.02),P(-2,crown-drop(-2)-.02)],[f.dx,0,f.dz]);out.done();
   }
-  if(!skin.hood){if(!deck)ledge(bay,crown);}
+  if(!skin.hood){if(!deck&&free(layout,edge))ledge(bay,crown);}
   else{
     const own=hoodOf(kit,edge);if(own){
       const like=(e:OpenEdge|undefined)=>{const o=e&&hoodOf(kit,e);return !!o&&(['root','reach','drop'] as const).every(k=>Math.abs(o[k]-own[k])<.02);};
@@ -148,8 +148,13 @@ function buildLattice(kit:Kit,bay:Bay,top:number){
   for(const y of kit.mobile?[.9]:[.5,1.4,2.3])f.box(0,y,1.955,4,.05,.03,skin.cap,IN|PY|NY);
   if(!kit.mobile)for(const y of [.8,2])f.box(a.t,y,2.075,a.w,.07,.03,skin.lintel,OUT|PY|NY);
   kit.air=air;
+  // Beside a rail or a way through one sees the lattice from its end: a jamb closes it there.
+  for(const [i,s] of [-1,1].entries()){
+    const turn=ends[i];if(turn!=='gap'&&(turn!=='on'||facing(kit.layout,f.cx-(f.dz||0)*s,f.cz+f.dx*s,f.dx,f.dz)?.bay==='lattice'))continue;
+    f.box(s*1.97,(top+low)/2,2.012,.06,top-low,.156,skin.lintel,ALL&~(PY|NY));
+  }
   // Without a roof above it the lattice ends in a cap of its own.
-  if(kit.layout.grid.get(f.cx+','+f.cz)!.sky||openLane(kit.stage,kit.layout.grid.get(f.cx+','+f.cz)!))f.box(a.t,top+.05,2,a.w,.1,.2,skin.lintel,ALL&~((ends[0]==='on'?LEFT:0)|(ends[1]==='on'?RIGHT:0)));
+  if(bay.cell.sky||openLane(kit.stage,bay.cell)&&!openSides(kit.layout).covers.has(f.cx+','+f.cz))f.box(a.t,top+.05,2,a.w,.1,.2,skin.lintel,ALL&~((ends[0]==='on'?LEFT:0)|(ends[1]==='on'?RIGHT:0)));
 }
 /** What the floor stands on, seen from the garden: a stone foot under the house, stilts in the water under a bridge. */
 function buildFoot(kit:Kit,bay:Bay){

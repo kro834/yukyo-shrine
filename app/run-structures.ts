@@ -22,7 +22,7 @@ type Pursuit={standIn?:((p:Position)=>Position|null)|null;quiet?:((x:number,z:nu
  * ask of them. Everything of theirs lies on the ground floor; whoever stands on a deck above is none of their business. */
 export function createRunStructures({seed,stage,camera,layout,enemies,signals,cues,search,house,raised}:Place,now:Moment){
   const plan=layout.structures,here=camera.position,told=new Set<string>(),reserved=(x:number,z:number)=>plan.reserved(Math.round(x/4),Math.round(z/4));
-  let random=seededRandom((seed^RULES)>>>0),looked=0;
+  let random=seededRandom((seed^RULES)>>>0),looked=0,spun=0;
   /** Told later: the night is made after the ground, which has to know the gates. */
   const own:{night:Bell|null;lessMotion:boolean}={night:null,lessMotion:false};
   const ctx:RuleContext={
@@ -36,7 +36,7 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
     power(lamp,candela,seconds){for(const id of house?.namedLamps.get(lamp)??[])if(!search.dead.has(id))signals.lamp?.(id,candela/(house!.lamps[id].power||1),seconds);},
     cue(name:StructureCue,at){
       const dx=at.x-here.x,dz=at.z-here.z,distance=Math.hypot(dx,dz);if(distance>EARSHOT)return;
-      const a=Math.atan2(dx,-dz)+camera.rotation.y;cues.push({kind:'structure',name,distance,angle:Math.atan2(Math.sin(a),Math.cos(a))});
+      const a=Math.atan2(dx,-dz)+camera.rotation.y;cues.push({kind:'structure',name,distance,angle:Math.atan2(Math.sin(a),Math.cos(a)),...(name==='creak'?{height:raised(at.x,at.z)??0}:{})});
     },
     say(line,oncePerRun){if(oncePerRun){if(told.has(line))return;told.add(line);}cues.push({kind:'say',line});},
     masksNear(at,metres){if(!now.awake)return 0;let n=0;for(const e of enemies.actors)if(e.floor<.5&&Math.hypot(e.position.x-at.x,e.position.z-at.z)<=metres)n++;return n;},
@@ -63,7 +63,7 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
   const streams=plan.placed.filter(p=>p.kind==='suisha').map(p=>p.centre),still=plan.placed.filter(p=>p.kind==='grand'||p.kind==='court'&&stage==='shrine');
   return {
     set night(bell:Bell){own.night=bell;},set lessMotion(on:boolean){own.lessMotion=on;},
-    get riding(){return run.riding;},sightDoors:run.sightDoors,
+    get riding(){return run.riding;},get dropping(){return run.dropping;},sightDoors:run.sightDoors,
     /** `small`: for those that crawl anyway, and for every eye. */
     gates:(who:'visitor'|'masks'|'small'):Obstacle[]=>run.gates(who==='small'||who==='visitor'&&now.posture.crouching?'visitor-low':who),
     prompt:()=>run.prompt(here,now.elevation,!now.posture.crouching),interact:()=>run.interact(here,now.elevation),
@@ -79,8 +79,10 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
       const ride=run.step(live,here,now.elevation,way);
       if(run.surveyed.size>looked){looked=run.surveyed.size;search.survey(here);}
       herd(live);
-      if(!ride)return null;place.x=ride.x;place.y=ride.y+EYES-(ride.floor<.5?raised(ride.x,ride.z)??0:0);place.z=ride.z;place.floor=ride.floor;return place;
+      if(!ride)return null;if(!own.lessMotion)spun+=(ride as {yaw?:number}).yaw??0;place.x=ride.x;place.y=ride.y+EYES-(ride.floor<.5?raised(ride.x,ride.z)??0:0);place.z=ride.z;place.floor=ride.floor;return place;
     },
+    /** Radians by which a machine has turned the visitor since the last question. */
+    takeTurn(){const t=spun;spun=0;return t;},
     evict:(live:number)=>low()?run.evict(here,live,now.posture.crouching?'visitor-low':'visitor'):null,
     settle(live:number){run.settle(seen,here,live);},
     toll(count:1|2|3){run.toll(count);},finale(){run.finale();},release(){run.release();},
@@ -93,7 +95,7 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
       return murmur;
     },
     /** Dusk: the same seed has the same night. */
-    reset(firstNight:boolean){random=seededRandom((seed^RULES)>>>0);told.clear();looked=0;run.reset();run.bind(firstNight?BOUND:0);},
+    reset(firstNight:boolean){random=seededRandom((seed^RULES)>>>0);told.clear();looked=spun=0;run.reset();run.bind(firstNight?BOUND:0);},
   };
 }
 export type RunStructures=ReturnType<typeof createRunStructures>;

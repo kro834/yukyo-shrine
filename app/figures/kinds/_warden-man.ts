@@ -8,7 +8,7 @@ import {BEAM,RIM} from './_warden-bell.ts';
 export const HIPS=.98,STANCE=.14,ANKLE=.07,THIGH=.44;
 const KNEE=ANKLE+THIGH,HIP=KNEE+THIGH,SHOULDER:Vec=[.17,1.48,-.015],UPPER=.27,FORE=.26;
 /** Under the bell there is no light to speak of. Hands and face still return a little, the body between them next to none: what opens is a mouth, not a man. */
-const INSIDE=.45,DEEP=.05,DIM:Stuff={...HADA,cavity:INSIDE},ARM:Stuff={...HADA_K,cavity:.16},SKIN:Stuff={...HADA,color:'#645b50',mottle:.5,grain:.26},CLOTH:Stuff={...SHIBU,mottle:.6};
+const INSIDE=.45,DEEP=.015,DIM:Stuff={...HADA,cavity:INSIDE},ARM:Stuff={...HADA_K,cavity:.16},SKIN:Stuff={...HADA,color:'#645b50',mottle:.5,grain:.26},CLOTH:Stuff={...SHIBU,mottle:.6};
 /** The one pale thing about him: fingers that have held bronze for so long that its colour has gone into the nails. */
 const PALE:Stuff={...KINU,rough:.60,weave:0,grain:.2,mottle:.18},NAIL:Stuff={...TSUME,color:'#2b382e',rough:.38};
 /** Where each hand holds: across from the middle, wrist and knuckles above the beam. */

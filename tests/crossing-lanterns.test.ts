@@ -13,10 +13,11 @@ import {createCrossingLanterns} from '../app/crossing-lantern-mesh.ts';
 const stages=Object.keys(STAGES) as StageId[],clear=()=>true;
 void test('every district of every stage has one lantern in a free corner of a real crossing',()=>{
  for(const stage of stages)for(const seed of [17,42]){
-  const layout=createSectorLayout(seed,stage),list=districts(layout.sectors),doors=new Doors([...layout.doors,...upperDoors]),walls=[...layout.obstacles,...doors.frames,...stairRails],nav=new Enemies(layout.cells,[...walls,...STAIRS]);
-  const inRoom=(x:number,z:number)=>layout.rooms.some(r=>x>=r.x1*4-2&&x<=r.x2*4+2&&z>=r.z1*4-2&&z<=r.z2*4+2),sites=lanternSites(list,layout.sectors,nav.nodes,nav.graph,inRoom,walls);
+  const layout=createSectorLayout(seed,stage),list=districts(layout.sectors),doors=new Doors([...layout.doors,...upperDoors]),walls=[...layout.obstacles,...doors.frames,...stairRails],nav=new Enemies(layout.walked,[...walls,...STAIRS]);
+  const inRoom=(x:number,z:number)=>layout.rooms.some(r=>x>=r.x1*4-2&&x<=r.x2*4+2&&z>=r.z1*4-2&&z<=r.z2*4+2),wanted=new Set(layout.plan.lanterns.map(([x,z])=>x+','+z)),sites=lanternSites(list,layout.sectors,nav.nodes,nav.graph,inRoom,walls,wanted);
   assert.equal(sites.length,25,stage+' '+seed);assert.equal(new Set(sites.map(s=>s.district.kana)).size,25);assert.equal(new Set(sites.map(s=>s.cell)).size,25);
-  assert.equal(sites.find(s=>s.district.kana==='わ')!.cell,'0,0');
+  // The first lantern greets whoever begins, on the crossing in front of the first court; in the ring of the circus it hangs in the middle.
+  assert.equal(sites.find(s=>s.district.kana==='わ')!.cell,stage==='circus'?'0,0':'0,3');assert.ok(sites.every(s=>wanted.has(s.cell)),stage+' '+seed);
   for(const s of sites){
    assert.ok(nav.graph.get(s.cell)!.length>=3);assert.ok(!inRoom(s.position.x,s.position.z));assert.equal(districtAt(list,s.position),s.district);assert.equal(districtAt(list,s.corner),s.district);
    const b=lanternBlocker(s);assert.ok(!walls.some(o=>b.minX<o.maxX&&b.maxX>o.minX&&b.minZ<o.maxZ&&b.maxZ>o.minZ),stage+' '+s.district.kana);
@@ -24,7 +25,7 @@ void test('every district of every stage has one lantern in a free corner of a r
    // Its body must not close the crossing for anyone.
    assert.ok(Math.max(Math.abs(s.corner.x-s.position.x),Math.abs(s.corner.z-s.position.z))-LANTERN.size/2>=1.03);
   }
-  assert.deepEqual(lanternSites(list,[...layout.sectors].reverse(),nav.nodes,nav.graph,inRoom,walls),sites);
+  assert.deepEqual(lanternSites(list,[...layout.sectors].reverse(),nav.nodes,nav.graph,inRoom,walls,wanted),sites);
  }
 });
 void test('furniture in every corner moves a lantern to the next crossing',()=>{

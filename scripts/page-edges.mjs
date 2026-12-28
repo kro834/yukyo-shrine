@@ -91,9 +91,9 @@ const cases={
   await menu();await twice('最初からやり直す');await go('もう一度押すと');await step(20);ok('nobody hunts any more',await page.evaluate(()=>window.__yukyo.store.get().threat!=='chase'));await enter();
  },
  async again(){
-  const {seed}=await flow();await page.evaluate(()=>Object.defineProperty(window.__yukyo.world,'completed',{configurable:true,value:true}));await step(4);ok('the gate leads to the result',s.phase==='result',s.phase);await sleep(1000);await step(4);await shot('result');
+  const {seed}=await flow();await page.evaluate(()=>{Object.defineProperty(window.__yukyo.world,'completed',{configurable:true,value:true});});await step(4);ok('the gate leads to the result',s.phase==='result',s.phase);await sleep(1000);await step(4);await shot('result');
   const kept=await stored(RECORDS),last=await stored(LAST);ok('the night is written down',!!kept,kept);const f=await go('同じ夜をもう一度');ok('the same night again',f.seed===seed&&f.replay===true,[seed,f]);await enter();
-  await page.evaluate(()=>Object.defineProperty(window.__yukyo.world,'completed',{configurable:true,value:true}));await step(4);await sleep(1000);await step(4);ok('a night played again changes no record',await stored(RECORDS)===kept&&await stored(LAST)===last);
+  await page.evaluate(()=>{Object.defineProperty(window.__yukyo.world,'completed',{configurable:true,value:true});});await step(4);await sleep(1000);await step(4);ok('a night played again changes no record',await stored(RECORDS)===kept&&await stored(LAST)===last);
   await button('ほかの場所へ');ok('and leads to the places',s.phase==='select',s.phase);
  },
  async gallery(){

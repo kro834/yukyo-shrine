@@ -67,9 +67,11 @@ function shell(s:Sculpt,variant:number){
  const nu=at.length,nv=rows.length-1,col=(u:number)=>Math.round(u*nu)%nu,up=(p:THREE.Vector3)=>p.y-RIM,turn=(p:THREE.Vector3)=>Math.atan2(p.x,p.z);
  const cracked=(i:number,y:number)=>i===left&&y<CRACK.to,
   // The bronze is left out behind the boss, whose heart lies deeper than the wall around it.
-  behindBoss=(i:number,y:number)=>y===.379&&Math.abs(bearing(i,.445))<.205&&Math.abs(bearing((i+1)%nu,.445))<.205;
+  behindBoss=(i:number,y:number)=>y===.379&&Math.abs(bearing(i,.445))<.185&&Math.abs(bearing((i+1)%nu,.445))<.185;
  s.net({nu,nv,exact:true,closed:true,flip:true,stuff:BRONZE,bind:'bell',occlusion:.12,cut:(u,v)=>{const i=Math.floor(u*nu),y=rows[Math.floor(v*nv)];return cracked(i,y)||behindBoss(i,y);},
-  at:(u,v,out)=>{const i=col(u),y=height(i,rows[Math.round(v*nv)]),a=bearing(i,y);out.set(...spot(a,y));},
+  at:(u,v,out)=>{const i=col(u),y=height(i,rows[Math.round(v*nv)]),a=bearing(i,y);
+   // Under the petals the wall gives way, or its edge would show in the side of the hollow.
+   out.set(...spot(a,y,-.016*(1-smooth(.076,.092,Math.hypot(a*.325,y-.445)))));},
   shade:p=>{const a=turn(p),y=up(p);return (.80+.18*around(a,3,y*2.5,4))*(1-.70*foot(a,y))*(1-.35*smooth(.02,0,Math.abs(wrap(a-crackAt(y)))*.33-crackWide(y)/2)*(y<CRACK.to?1:0));},
   blend:[[PATINA,p=>.5*smooth(.42,.62,.6*noise(p.x*8+4,p.y*2.3,p.z*8)+.4*noise(p.x*27,p.y*6.5,p.z*27))],[WORN,p=>{const a=turn(p),y=up(p);return .7*raised(a,y)*smooth(.3,.7,around(a,6,y*17,3))+.7*smooth(.030,.046,y)*(1-smooth(.047,.056,y))*around(a,6,1)+.4*(1-smooth(0,.012,y));}],[ROKUSHO,p=>verdigris(turn(p),up(p))],
    [ROKUSHO_EDGE,p=>.6*verdigris(turn(p),up(p))*smooth(.55,.8,around(turn(p),19,up(p)*21,8))],[FRACTURE,p=>{const y=up(p),e=edge(turn(p));return e>.03?1-smooth(.004,.016,y-e):0;}],[DORO_DRY,p=>.5*smooth(1.02,1.09,up(p))*smooth(.3,.6,noise(p.x*13,p.z*13))]]});
@@ -104,7 +106,7 @@ function boss(s:Sculpt){
  const light=s.detail<1,rings=light?[0,.3,.5,.68,.86,1]:[0,.24,.42,.54,.66,.80,.92,1],n=light?16:24,Y=.445,sink=(x:number,y:number)=>1-smooth(.35,1,Math.hypot((x-.008)/.045,(y+.010)/.040)*(.80+.45*noise(4+Math.sin(Math.atan2(x,y))*1.6,Math.cos(Math.atan2(x,y))*1.6)));
  s.net({nu:n,nv:rings.length-1,exact:true,closed:true,flip:true,stuff:BRONZE,bind:'bell',occlusion:.8,at:(u,v,out)=>{
   const b=u*TAU,k=rings[Math.round(v*(rings.length-1))],petal=Math.abs(Math.cos(b*4)),rad=.094*k*(1-.12*petal**3*smooth(.6,1,k)),x=Math.sin(b)*rad,y=Math.cos(b)*rad,gouge=sink(x,y);
-  const h=.011+.009*smooth(.38,.46,k)*(1-smooth(.62,.97,k))*(1-.75*petal**2)+.006*(1-smooth(.36,.44,k))-.020*smooth(.90,1,k)-.046*gouge+.006*Math.max(0,1-Math.abs(gouge-.15)/.15);
+  const h=.011+.009*smooth(.38,.46,k)*(1-smooth(.62,.97,k))*(1-.75*petal**2)+.006*(1-smooth(.36,.44,k))-.020*smooth(.90,1,k)-.041*gouge+.006*Math.max(0,1-Math.abs(gouge-.15)/.15);
   out.set(...spot(x/.325,Y+y,h-.009));},
   shade:(p,u,v)=>mix(1,.30,sink((Math.atan2(p.x,p.z))*.325,p.y-RIM-Y))*(1-.65*Math.abs(Math.cos(u*TAU*4))**6*smooth(.4,.6,v)),
   blend:[[WORN,(p,u)=>{const q=sink(Math.atan2(p.x,p.z)*.325,p.y-RIM-Y);return .95*Math.max(0,1-Math.abs(q-.25)/.3)*smooth(.2,.5,noise(u*9,3));}],[ROKUSHO,(_p,u,v)=>.85*smooth(.80,.98,v)*smooth(.3,.6,noise(u*13,5))]]});

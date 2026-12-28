@@ -1,5 +1,4 @@
 import {DIR,buildingAt,key,type Dir} from '../corridor-plans.ts';
-
 import type {Wall} from '../shrine-layout.ts';
 import {NY,PY} from '../static-batch.ts';
 import type {StageId} from '../stage-profile.ts';
@@ -26,7 +25,7 @@ export const facadeSkin=(stage:StageId,kind:string|undefined):FacadeSkin=>({...T
 
 /** How a front goes on at one end. `out`: round a corner of its own house; `in`: into a corner of the court; `on`: straight; `end`: against something else. */
 export type Turn='out'|'in'|'on'|'end';
-export type End={turn:Turn;/** The next roof lies as high as this one. */same:boolean;/** The next one is higher and hides the end of this. */under:boolean;/** The next side is a rail or a lattice, whose hood knows nothing of ours. */rail:boolean};
+export type End={turn:Turn;/** The next roof lies as high as this one. */same:boolean;/** The next one is higher and hides the end of this. */under:boolean;/** The next side is a rail or a lattice, whose hood knows nothing of ours. */rail:boolean;/** Somebody can walk past this corner: nothing may step out there. */way?:boolean};
 /** One bay of a house as the garden sees it. Heights count from `level`, the floor of the house. */
 export type Front={
   f:EdgeFrame;level:number;/** Metres from the floor down to the ground of the garden, and to the lowest edge of a floor that climbs. */drop:number;low:number;/** Eaves. */top:number;/** Underside of what hangs over the court, or null under the night. */lid:number|null;
@@ -57,8 +56,8 @@ export function buildFoot(kit:Kit,{f,level,drop,low,ends,skin}:Pick<Front,'f'|'l
   const courses=Math.max(1,Math.ceil((high-.5)/1.15)),step=(high+.3)/courses,a=ends[0].turn==='out',b=ends[1].turn==='out';
   for(let i=0;i<courses;i++){
     // The top course carries the sill; each lower one stands a hand further out.
-    const u=FACE+.06+(courses-1-i)*.07,y0=-.3+i*step,w=4+(a?u-2:0)+(b?u-2:0);
-    f.box(((b?u-2:0)-(a?u-2:0))/2,y0+step/2,u-.15,w,step,.3,skin.foot,f.OUT|PY|(a?f.LEFT:0)|(b?f.RIGHT:0));
+    const u=FACE+.06+(courses-1-i)*.07,y0=-.3+i*step,l=a?ends[0].way?FACE-2:u-2:0,r=b?ends[1].way?FACE-2:u-2:0;
+    f.box((r-l)/2,y0+step/2,u-.15,4+l+r,step,.3,skin.foot,f.OUT|PY|(a?f.LEFT:0)|(b?f.RIGHT:0));
   }
 }
 /** Posts, rails and what fills them. */
@@ -66,8 +65,10 @@ function buildFrame(p:Plate,o:Front){
   const {kit,SIDES,f}=p,{skin,top,low,ends,bay}=o,{mobile}=kit,{t,w}=spanOf(ends),wall=Math.min(top,o.hood?HOOD.root:top),variation=f.cx*3+f.cz*5+f.dir;
   for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const){
     // One post serves both sides of an outer corner: the side whose right end it is brings it.
-    if(e.turn==='out'&&s<0&&!e.rail)continue;const width=e.turn==='out'?.5:.14;
-    p.bar(e.turn==='out'?s*(FACE+.05-.25):postAt(e,s),(top-low)/2,.055,width,top+low,skin.frame,SIDES);
+    if(e.turn==='out'&&s<0&&!e.rail)continue;
+    // Two bays of one front share a post as well.
+    const shared=e.turn==='on'&&e.same&&!e.rail&&low<.02;if(shared&&s<0)continue;const width=e.turn==='out'?.5:shared?.26:.14;
+    p.bar(e.turn==='out'?s*(FACE+.05-.25):shared?s*2:postAt(e,s),(top-low)/2,.055,width,top+low,skin.frame,mobile?0:SIDES);
     if(e.turn==='out')f.box(s*(FACE+.05-.02),(top-low)/2,FACE+.05-.25,.04,top+low,.5,skin.frame,s>0?f.RIGHT:f.LEFT);
   }
   if(low>.02)p.bar(t,-low/2,.02,w,low,skin.dado);
@@ -91,10 +92,10 @@ function fill(p:Plate,bay:string,t:number,w:number,top:number,skin:FacadeSkin,va
   }
   if(bay==='b'||bay==='g'){
     const high=bay==='g'?top:Math.min(2.3,top);
-    if(bay==='g'){p.bar(t,(top+1.02)/2,.01,w,top-1.02,panel);p.bar(t,.55,.03,w,1.02,dado);if(!mobile)for(let i=-4;i<=4;i++)p.bar(i*.44,(top+1.02)/2,.035,.05,top-1.02,panel,SIDES);p.bar(t,1.1,.06,w,.1,rail,PY);return;}
+    if(bay==='g'){p.bar(t,(top+1.02)/2,.01,w,top-1.02,panel);p.bar(t,.55,.03,w,1.02,dado);if(!mobile)for(let i=-4;i<=4;i++)p.bar(i*.44,(top+1.02)/2,.035,.05,top-1.02,panel);p.bar(t,1.1,.06,w,.1,rail,PY);return;}
     if(mobile)p.bar(t,(high+.16)/2,.01,w,high-.16,'wood');else p.boards(t,.01,w,.16,high,.5,variation);
     if(top>high)p.bar(t,(top+high)/2,.008,w,top-high,panel);p.bar(t,high,.06,w,.12,rail,NY);
-    if(!mobile)for(const s of [-1,0,1])p.bar(s*1.0,high/2+.08,.035,.045,high-.16,frame,SIDES);
+    if(!mobile)for(const s of [-1,0,1])p.bar(s*1.0,high/2+.08,.035,.045,high-.16,frame);
     return;
   }
   p.bar(t,(top+1.02)/2,.008,w,top-1.02,panel);
@@ -109,8 +110,8 @@ function fill(p:Plate,bay:string,t:number,w:number,top:number,skin:FacadeSkin,va
   p.bar(t,1.1,.055,w,.12,rail,PY);
   if(bay==='w'){
     // 連子窓: a barred window with nothing behind it but the dark.
-    p.bar(0,1.75,.012,1.9,.86,'black');const n=mobile?5:9;for(let i=0;i<n;i++)p.bar(-.95+(i+.5)*1.9/n,1.75,.04,.05,.86,frame,mobile?0:SIDES);
-    for(const y of [1.28,2.22])p.bar(0,y,.06,2.1,.08,frame,y<2?PY:NY);for(const s of [-1,1])p.bar(s*1.0,1.75,.06,.1,.86,frame,SIDES);
+    p.bar(0,1.75,.012,1.9,.86,'black');const n=mobile?5:7;for(let i=0;i<n;i++)p.bar(-.95+(i+.5)*1.9/n,1.75,.04,.05,.86,frame);
+    for(const y of [1.28,2.22])p.bar(0,y,.06,2.1,.08,frame,y<2?PY:NY);for(const s of [-1,1])p.bar(s*1.0,1.75,.06,.1,.86,frame,mobile?0:SIDES);
   }else if(!mobile)p.bar(0,1.72,.04,.11,1.12,frame,SIDES);
   if(top>2.5)p.bar(t,2.36,.055,w,.12,rail,NY);
 }
@@ -119,7 +120,7 @@ function gallery(p:Plate,{skin,top,ends}:Front,from:number){
   const {t,w}=spanOf(ends),{mobile}=p.kit;p.bar(t,(from+top)/2,.008,w,top-from,skin.panel);
   const high=top-from,belts=Math.max(1,Math.round(high/2.1));
   for(let i=1;i<=belts;i++)p.bar(t,from+high*i/belts-(i===belts?.1:0),.06,w,.18,skin.rail,NY);
-  if(!mobile&&high>.8)for(const s of [-.67,.67])p.bar(s,(from+top)/2,.04,.1,high,skin.frame,p.SIDES);
+  if(!mobile&&high>.8)for(const s of [-.67,.67])p.bar(s,(from+top)/2,.04,.1,high,skin.frame);
 }
 /** From the eaves of a house in a covered court up to what hangs over it. */
 function upperWall(p:Plate,{skin,top,ends}:Front,lid:number){
@@ -147,14 +148,15 @@ function roof(kit:Kit,{f,top,ends,skin,tight}:Front,mode:'full'|'eave'){
   const look:Point=[f.dx,0,f.dz],along:Point=[-f.dz||0,0,f.dx];
   // A gallery roof comes down to the wall; ours only carries it on over the edge.
   const foot=mode==='eave'?base-(far-2)*RIDGE/2:base,y=(u:number)=>mode==='eave'?base-(u-2)*RIDGE/2:base+RIDGE*(far-u)/far,back=mode==='eave'?2:0;
-  const end=(e:End,s:number):readonly [lip:number,ridge:number]=>!e.same||tight?[s*2,s*2]:e.turn==='out'?[s*far,s*(mode==='eave'?2:0)]:e.turn==='in'?mode==='eave'?[s*2,s*2]:[s*(4-far),s*4]:[s*2,s*2];
+  const end=(e:End,s:number):readonly [lip:number,ridge:number]=>!e.same||tight?[s*2,s*2]:e.turn==='out'?[s*far,s*(mode==='eave'?2:0)]:e.turn==='in'?mode==='eave'?[s*2,s*2]:[s*(4-far),s*3.94]:[s*2,s*2];
   const [l0,l1]=end(ends[0],-1),[r0,r1]=end(ends[1],1),slope=[P(l0,foot,far),P(r0,foot,far),P(r1,y(back),back)];if(r1-l1>.01)slope.push(P(l1,y(back),back));
   out.face(skin.roof,slope,UP);
   out.face(skin.soffit,[P(l0,foot-.02,far),P(r0,foot-.02,far),P(r0,foot-.02,FACE),P(l0,foot-.02,FACE)],DOWN,along);
   out.face(skin.soffit,[P(l0,foot-.1,far),P(r0,foot-.1,far),P(r0,foot+.03,far),P(l0,foot+.03,far)],look,along);
   // The wall goes on behind the eaves until it meets the slope.
   out.face(skin.panel,[P(-2,top-.01,FACE),P(2,top-.01,FACE),P(2,y(FACE),FACE),P(-2,y(FACE),FACE)],look);
-  for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(!e.same&&!e.under||e.turn==='end'||tight&&e.turn!=='on')if(mode==='full')out.face(skin.gable,[P(s*2,foot,far),P(s*2,y(0),0),P(s*2,foot,0)],[along[0]*s,0,along[2]*s]);
+  // The gable goes down on the far side as well: half of one would stand against the sky like a fin.
+  for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(!e.same&&!e.under||e.turn==='end'||tight&&e.turn!=='on')if(mode==='full')out.face(skin.gable,[P(s*2,foot,far),P(s*2,y(0),0),P(s*2,y(2),-2),P(s*2,foot,-2)],[along[0]*s,0,along[2]*s]);
   if(mode==='full'&&!kit.mobile&&r1-l1>1){
     const W=.11,crest=y(0),a=Math.max(-2,l1),b=Math.min(2,r1);
     out.face(skin.roof,[P(a,crest-.08,W),P(b,crest-.08,W),P(b,crest+.13,W),P(a,crest+.13,W)],look);out.face(skin.roof,[P(a,crest+.13,W),P(b,crest+.13,W),P(b,crest+.13,-W),P(a,crest+.13,-W)],UP);
@@ -180,7 +182,7 @@ export function buildPrecinctFront(kit:Kit,o:Front,rocky:boolean){
 }
 function earthFace(p:Plate,t:number,w:number,low:number,top:number,rocky:boolean,rail:MaterialKey){
   p.bar(t,(top-low)/2,.004,w,top+low,rocky?'rock':'plaster');if(rocky)return;
-  p.bar(t,(.55-low)/2,.05,w,.55+low,'stone',PY);if(!p.kit.mobile)for(let i=0;i<5;i++)p.bar(t,1.3+i*.52,.012,w,.045,'paper');p.bar(t,top-.14,.06,w,.2,rail,NY);
+  p.bar(t,(.55-low)/2,.05,w,.55+low,'stone',PY);for(let i=0;i<5;i+=p.kit.mobile?2:1)p.bar(t,1.3+i*.52,.012,w,.045,'paper');p.bar(t,top-.14,.06,w,.2,rail,NY);
 }
 /** Height of the walls round open country. The eye takes everything under the open sky to end at 4.15 m. */
 export const PRECINCT=4.2;

@@ -36,6 +36,7 @@ import type {Stage} from './view/stage.ts';
 import {programGuard,warmUp} from './warm-up.ts';
 import type {Search,Signals,ViewNow} from './world-contract.ts';
 import type {Rules} from './world-rules.ts';
+import {lowBend} from './structures/crouch.ts';
 import {KINDS} from './structures/index.ts';
 import {courtView} from './structures/kinds/court.ts';
 import {createMovers} from './structures/movers.ts';
@@ -69,7 +70,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
 
   // ---- Raising, piece by piece: a page that shows its progress draws a frame at every `yield` ----------------------------
   const doorLeaves=createDoors(open,doors,house);
-  yield 'doors';const figures=yield* raiseEnemies(scene,enemies,{design:bodyOf(stage==='ultrareal'),finish:lit,detail:budget.mobile?PHONE_FIGURES:1,ground,later:['hatred','wrath']}),heights=createGroundRender(scene,camera,torch.beam,layout,layout.grid);
+  yield 'doors';const figures=yield* raiseEnemies(scene,enemies,{design:bodyOf(stage==='ultrareal'),finish:lit,detail:budget.mobile?PHONE_FIGURES:1,ground,low:structures?lowBend(structures):undefined,later:['hatred','wrath']}),heights=createGroundRender(scene,camera,torch.beam,layout,layout.grid);
   // Whatever opens and shuts, besides the doors of the rooms: gates of the structures, moon doors, bell gates.
   const houseMovers=rules.houseMovers??new MoverRuntime(layout.movers),gates=[...rules.works.sightDoors,...houseMovers.sightDoors()];
   yield 'figures';const outlook=createOutlook({open,layout,house,doors,structures,gates}),{sees}=outlook,air=createAir(open),hour=createHour(look,lampUniforms.lampTone.value);
@@ -81,7 +82,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   yield 'beads';const mirrorMeshes=createMirrorMeshes(scene,mirrorPickups),noteMeshes=createNoteMeshes(scene,notes),itemMeshes=createItemMeshes(scene,itemPickups,glow,ground);
   yield 'things';const machines=createMovers(scene,layout.structures,KINDS,rules.works.pose,{finish:lit,mobile:budget.mobile,lift}),court=yield* courtView(layout.structures,{scene,fine:!budget.mobile,finish:lit,mirror:budget.mobile?undefined:floorUniforms,lamps:lampUniforms,beam:torch.beam});
   const leaves=createHouseMovers(scene,{plan:layout.movers,runtime:houseMovers,stage,mats,finish:lit,mobile:budget.mobile,ground});
-  const courtFrame={eye:camera.position,seconds:0,sees,still:false};signals.seen=(x,z)=>sees(x,z,0);
+  const courtFrame={eye:camera.position,seconds:0,sees,still:false,moon:1};signals.seen=(x,z)=>sees(x,z,0);
   yield 'machines';const surfaces=dressSurfaces({stage,mats,anisotropy:renderer.capabilities.getMaxAnisotropy(),mobile:budget.mobile,lit,lampUniforms,floorUniforms});
   lit(water.material);floorSheen(water.material,floorUniforms,!budget.mobile);finiteSceneFixtures(scene,lit);
   yield 'surfaces';const scanLighting=pendingFixtureFinish(scannedProps.ready,scene,lit),passes=createPasses({open,relief:layout.relief,house,outlook,lamps,court});
@@ -161,7 +162,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
       outlook.look(elevation);hour.step(dt,now.hour,afresh);
       air.step(dt,{area,share:hour.fill,scale:gallery?1:now.fogScale,seconds:clock/1000,omens:now.omens,skyOpen:outlook.skyOpen,atOnce:afresh});afresh=false;
       lamps.step(time,dt,sees,stirring);lastClock=clock;carryTorch(dt,view);
-      machines.update(camera.position,house.reach('wood'),sees,outlook.skyOpen,waterClock.value);leaves.update({eye:camera.position,seconds:clock/1000,reach:house.reach('wood'),sees,still:!!view.reducedMotion});courtFrame.seconds=clock/1000;courtFrame.still=!!view.reducedMotion;court?.update(courtFrame);
+      machines.update(camera.position,house.reach('wood'),sees,outlook.skyOpen,waterClock.value);leaves.update({eye:camera.position,seconds:clock/1000,reach:house.reach('wood'),sees,still:!!view.reducedMotion,chased:now.danger.state==='chase'});courtFrame.seconds=clock/1000;courtFrame.still=!!view.reducedMotion;courtFrame.moon=now.omens.includes('newmoon')?0:1;court?.update(courtFrame);
       doorLeaves.update(camera.position,house.reach('wood'),sees);scannedProps.update(camera.position);shrubs.update(camera.position);hotelBeds.update(camera.position,!far);elevatorMeshes?.update(camera.position,!gallery);
       figures.update(clock,camera.position,FIGURES_TO[far],echoing(),sees);
       mirrorMeshes.update(clock);itemMeshes.update(clock,bells,wards);beadMeshes.update(clock);noteMeshes.update(clock);

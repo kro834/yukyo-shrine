@@ -24,6 +24,8 @@ export function createPlaceNames(stage:StageId,layout:ReturnType<typeof createSe
 function houseNames(stage:StageId,layout:ReturnType<typeof createSectorLayout>):(p:Position,elevation:number)=>string{
   const cellAt=(p:Position)=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4)),kindAt=(p:Position)=>cellAt(p)?.kind??'hall',roomAt=(p:Position)=>layout.rooms.find(r=>inside(r,p));
   const number=(r:Room)=>r.id.slice(-2);
+  /** Corridors are called after their building, as the boards and the map call it: 廃工場 · 百柱の間, 宵闇横丁 · 双廊 · 最危険. The open country is called after its landscape. */
+  const within=(area:string,p:Position)=>{const c=cellAt(p),b=c?.building===undefined?undefined:layout.plan.buildings[c.building];if(!b||b.form==='land')return area;const parts=area.split(' · ');parts.splice(1,0,b.name);return parts.join(' · ');};
   switch(stage){
     case 'ultrareal':return (p,elevation)=>{
       const theme=elevation<1?roomAt(p)?.themeId:undefined;
@@ -33,22 +35,22 @@ function houseNames(stage:StageId,layout:ReturnType<typeof createSectorLayout>):
     case 'parallel':return (p,elevation)=>STOREYS[storey(elevation)]+PARALLEL_AREAS[parallelArea(kindAt(p))];
     case 'error':return (p,elevation)=>{
       if(elevation>4.5)return elevation>9.3?'三層 · 面裏の桟敷':'二層 · 終わらない橋掛かり';
-      const r=roomAt(p);return r?horrorArea(r.themeId)?.name??'無終の能舞台':'歪んだ舞台裏の回廊';
+      const r=roomAt(p);return r?horrorArea(r.themeId)?.name??'無終の能舞台':within('歪んだ舞台裏の回廊',p);
     };
     case 'circus':return (p,elevation)=>{
       if(elevation>4.5)return elevation>9.3?'三層 · 吊り道具の回廊':'二層 · 空中桟橋';
-      const r=roomAt(p);return r?circusRoomName(r):CIRCUS_AREA_NAMES[kindAt(p)];
+      const r=roomAt(p);return r?circusRoomName(r):within(CIRCUS_AREA_NAMES[kindAt(p)],p);
     };
   }
   const gothic=stage==='orchestra';
   return (p,elevation)=>{
     const level=storey(elevation);if(level)return STOREYS[level]+deckTheme(p,level===2?2:1);
     const r=layout.expansionAreas.find(r=>inside(r,p)),kind=cellAt(p)?.kind;
-    if(gothic)return !r?ORCHESTRA_AREA_NAMES[kind??'hall']??'音楽堂':r.themeId?.startsWith('orchestra-')?horrorArea(r.themeId)?.name??'音楽堂':(ORCHESTRA_AREA_NAMES[kind??'hall']??'音楽堂')+' · '+number(r);
+    if(gothic)return !r?within(ORCHESTRA_AREA_NAMES[kind??'hall']??'音楽堂',p):r.themeId?.startsWith('orchestra-')?horrorArea(r.themeId)?.name??'音楽堂':(ORCHESTRA_AREA_NAMES[kind??'hall']??'音楽堂')+' · '+number(r);
     if(r)return (layout.sectors.find(s=>inside(s,p))?.kind==='yokocho'?'宵闇横丁 · ':'')+(horrorArea(r.themeId)?.name??AREA_THEMES[(Number(number(r))-1)%9]+' · '+number(r));
-    if(stage==='abyss'&&kind==='field')return '埋没した排水路';
-    if(stage==='abyss'&&kind==='yokocho')return '地底の封鎖横丁 · 最危険';
+    if(stage==='abyss'&&kind==='field')return within('埋没した排水路',p);
+    if(stage==='abyss'&&kind==='yokocho')return within('地底の封鎖横丁 · 最危険',p);
     const landform=kind==='field'?layout.landforms.find(r=>Math.abs(p.x-r.cx*4)<=34&&Math.abs(p.z-r.cz*4)<=34):undefined;
-    return landform?LANDSCAPE_NAMES[landform.identity]:SHRINE_AREAS[kind??'']??'祭殿回廊';
+    return landform?LANDSCAPE_NAMES[landform.identity]:within(SHRINE_AREAS[kind??'']??'祭殿回廊',p);
   };
 }

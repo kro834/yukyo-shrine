@@ -49,7 +49,7 @@ export class FrameGovernor{
   // One hitch says nothing about the pace, so the longest frame does not count; a few hitches are no reason for a leap.
   const mean=(this.ms-this.longest)/(this.n-1),span=this.ms,crowd=this.late*2>=this.n,{scale,tier}=this;this.forget();
   if(this.won)this.strain+=span;if(mean<=this.slow)this.recover(mean);else if(mean<this.won/EVEN)this.won=mean;
-  if(mean>Math.max(this.slow,this.won*EVEN)){this.smooth=this.even=0;this.climbing=false;this.descend(mean,crowd);}
+  if(mean>Math.max(this.slow,this.won*EVEN)){this.smooth=this.even=0;this.climbing=false;this.descend(mean,crowd,calm);}
   else this.keep(mean,span,calm);
   return this.scale!==scale||this.tier!==tier;
  }
@@ -60,7 +60,7 @@ export class FrameGovernor{
   // Slower than 47 Hz it may as well be a machine that cannot even idle: that one still wants help.
   if(pace<=SLOW)this.screen=pace;
  }
- private descend(mean:number,crowd:boolean){
+ private descend(mean:number,crowd:boolean,calm:boolean){
   if(this.sinceUp<3000){
    // The last step up was too much: take back just that one and ask less often, least of all for a pass that shows when it goes.
    this.ceiling=this.rung(this.scale,this.tier);this.patience=Math.min(this.ceiling>0?LONGEST:LONGEST*3,this.patience*2);this.sinceUp=Infinity;
@@ -74,7 +74,9 @@ export class FrameGovernor{
   this.before=mean;
   if(floor){
    if(mean<=origin.mean*GAINED||origin.scale<=this.min&&origin.tier===TIERS){this.won=mean;return;}
-   // Nothing gained all the way down: the picture is not what holds this machine up.
+   // Nothing gained all the way down: the picture is not what holds this machine up. Giving it back is a step up as well,
+   // so it waits for the end of the hunt.
+   if(!calm)return;
    this.scale=origin.scale;this.tier=origin.tier;this.before=0;this.verdict=mean;this.hold=this.rest;this.rest=Math.min(LONG_REST,this.rest*3);return;
   }
   // Behind a synchronised screen a gain may show only at the last step, so there is no giving up half-way: rather straight on.

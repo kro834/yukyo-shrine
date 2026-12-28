@@ -33,6 +33,8 @@ import {EncounterDirector,TEMPO,directorMasks,type DirectorMask} from '../app/en
 import {enemyRead,mannerRules} from '../app/enemy-manner.ts';
 import {KnownThreat,type Foe} from '../app/known-threat.ts';
 import {LEASH} from '../app/enemy-rules.ts';
+import {START,chooseAltar} from '../app/finale-room.ts';
+import {gatedCells,openColour,passageShut,passages} from '../app/movers.ts';
 
 type Visitor='careful'|'typical'|'runner';
 const VISITORS=['careful','typical','runner'],MODES=['normal','hard','nightmare'],SPAWN={x:0,z:14},DT=.05,EYE=1.5;
@@ -58,19 +60,21 @@ const num=(x:number,digits=0)=>Number.isFinite(x)?x.toFixed(digits):'–',clock=
 /** The placement of shrine-world.ts without its meshes; furniture and scenery are missing, so rooms are a little emptier than in play. */
 function house(seed:number){
  const layout=createSectorLayout(seed,stage),doors=new Doors([...layout.doors,...upperDoors].map(d=>hotel?{...d,opening:1.35}:d)),runRandom=seededRandom(seed^0x918237);
- const altarRooms=layout.expansionAreas.filter(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2),room=altarRooms[Math.floor(runRandom()*altarRooms.length)];
+ const altarRooms=layout.expansionAreas.filter(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2),room=chooseAltar(layout.plan,altarRooms,layout.doors,runRandom(),START,layout.structures.joined).room;
  const goal=new ShrineGoal({x:(room.x1+room.x2)*2,z:(room.z1+room.z2)*2-15.5},.7),walls:Obstacle[]=[...layout.obstacles,...doors.frames,...stairRails,...goal.walls],maskWalls=[...walls,...STAIRS];
  const roster:EnemyKind[]|undefined=hotel?['hotelStaff','hotelGuest']:stage==='error'?['errorWatch','errorWeep']:stage==='parallel'?['parallax','crusher','parallax','warden']:undefined;
- const enemies:Enemies=new Enemies(layout.cells,maskWalls,roster);enemies.humanMotion=hotel;
+ // Of everything that moves only the bell gates change a way: the moon doors open to whoever comes.
+ const gated=gatedCells(layout.movers,layout.plan),barred=(p:Position)=>gated.has(cell(p))||layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4));
+ const enemies:Enemies=new Enemies(layout.walked,maskWalls,roster,barred);enemies.humanMotion=hotel;enemies.hill=layout.hill;enemies.setPassages(passages(layout.movers,layout.plan));
  const beads:Bead[]=[...placeMagatama(layout.rooms,walls,[]),...placeRedMagatama(layout.cells,enemies.nodes.values(),walls,seededRandom(seed^0x5231))];
- const alleys=[...enemies.nodes.values()].filter(p=>layout.grid.get(cell(p))?.kind==='yokocho'&&!walls.some(o=>p.x>o.minX-1&&p.x<o.maxX+1&&p.z>o.minZ-1&&p.z<o.maxZ+1));
+ const alleys=[...enemies.nodes.values()].filter(p=>layout.grid.get(cell(p))?.kind==='yokocho'&&!barred(p)&&!walls.some(o=>p.x>o.minX-1&&p.x<o.maxX+1&&p.z>o.minZ-1&&p.z<o.maxZ+1));
  const guard=enemies.actors.find(e=>e.kind==='danger')??enemies.actors.find(e=>e.kind==='errorWeep'&&e.homeFloor===0)??enemies.actors[0];
  guard.home={...alleys.reduce((a,b)=>hyp(a,SPAWN)>hyp(b,SPAWN)?a:b)};
  const gold=chooseReadableMagatama(alleys,enemies.nodes.values(),walls,runRandom);beads.push({id:'gold-yokocho',position:gold,floor:0,color:'gold',collected:false,offered:false,home:{...gold,floor:0}});
  enemies.addPatrolTargets([...beads.map(b=>({id:'room:'+b.id,position:b.position,floor:b.floor})),...layout.expansionAreas.map(r=>({id:r.id,position:{x:(r.x1+r.x2)*2,z:(r.z1+r.z2)*2},floor:0}))]);
  const list=districtKit?.districts(layout.sectors)??[],at=(p:Position,c?:'blue'|'red'|'gold')=>districtKit!.districtAt(list,p,c);
  const inRoom=(x:number,z:number)=>layout.expansionAreas.some(r=>x>=r.x1*4-2&&x<=r.x2*4+2&&z>=r.z1*4-2&&z<=r.z2*4+2);
- const sites=lanternKit&&districtKit?lanternKit.lanternSites(list,layout.sectors,enemies.nodes,enemies.graph,inRoom,walls):[];
+ const sites=lanternKit&&districtKit?lanternKit.lanternSites(list,layout.sectors,enemies.nodes,enemies.graph,inRoom,walls,new Set(layout.plan.lanterns.map(([x,z])=>x+','+z))):[];
  const bodies=sites.map(s=>lanternKit!.lanternBlocker(s));walls.push(...bodies);maskWalls.push(...bodies);
  const doorCells=new Set<string>();for(const {spec:d} of doors.states)for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++)doorCells.add(cell({x:d.x+i*4,z:d.z+k*4}));
  return {seed,layout,doors,doorCells,goal,walls,maskWalls,enemies,beads,guard,runRandom,list,at,lanterns:lanternKit&&districtKit?new lanternKit.CrossingLanterns(sites,at):null,rooms:layout.expansionAreas,
@@ -96,9 +100,12 @@ class Night{
   e.difficulty=stageRules(stage,mode);e.notice=noticeRules(mode);e.modifiers={blueBalance:0,sense:1,hearing:1};this.stamina.setEnabled(modeAids(mode).staminaForced);
   if(!off.has('manner'))e.manner=mannerRules(mode);
   if(guardKit&&stage!=='error'&&!hotel){const gold=h.beads.find(b=>b.color==='gold')!,from=this.flood(cell(gold.position)),post=guardKit.guardPost(gold.position,e.nodes,p=>from.get(cell(p))??Infinity,SPAWN,h.goal.altar);if(post)h.guard.home=post;}
-  this.night=new NightClock(nightConfig(mode));const [a,b]=this.night.config.sleepers;e.setDormant(chooseSleepers(e.actors,h.guard.id,a+b,seededRandom(h.seed^0x51ee9)));e.reset();this.leash();
+  this.night=new NightClock(nightConfig(mode));const [a,b]=this.night.config.sleepers;e.setDormant(chooseSleepers(e.actors,h.guard.id,a+b,seededRandom(h.seed^0x51ee9)));e.reset();this.leash();this.gates(openColour(0,false));
   this.director=off.has('director')?null:new EncounterDirector(TEMPO[mode],hotel?{pace:1.45,reach:54}:{});this.refresh();
  }
+ private readonly closed=new Set<string>();
+ /** The bell opens the bridges of one colour and shuts those of the other; whoever is on a shut one still gets out. */
+ private gates(open:'white'|'black'|'both'){const {movers,plan}=this.h.layout,all=passages(movers,plan);this.closed.clear();all.forEach((cells,p)=>{if(passageShut(p,open))for(const c of cells)this.closed.add(c);});this.es.shutPassages(p=>passageShut(p,open),all.length);}
  private leash(){if(guardKit&&!hotel)Object.assign(this.h.guard,{leash:{home:{...this.h.guard.home},metres:LEASH}});}
  private refresh(){const g=this.h.doors.blockers(),gate=this.h.goal.blockers();if(g===this.built&&gate===this.gate)return;this.built=g;this.gate=gate;this.collision=combineObstacles(this.h.walls,g,gate);this.maskCollision=combineObstacles(this.h.maskWalls,g,gate);}
  private flood(from:string){const d=new Map<string,number>([[from,0]]),q=[from];for(let i=0;i<q.length;i++)for(const n of this.es.graph.get(q[i])??[])if(!d.has(n)){d.set(n,d.get(q[i])!+4);q.push(n);}return d;}
@@ -107,7 +114,7 @@ class Night{
  private around(){const k=this.here();if(k&&k!==this.fieldKey){this.fieldKey=k;this.field=this.flood(k);}return this.field;}
  private way(goal:(k:string)=>boolean,avoid?:(k:string)=>boolean):Position[]|null{
   const from=this.here();if(!from)return null;const parent=new Map<string,string|null>([[from,null]]),q=[from];
-  for(let i=0;i<q.length;i++){if(goal(q[i])){const out:Position[]=[];let k:string|null=q[i];while(k){out.push(this.es.nodes.get(k)!);k=parent.get(k)??null;}return out.reverse();}for(const n of this.es.graph.get(q[i])??[])if(!parent.has(n)&&!avoid?.(n)){parent.set(n,q[i]);q.push(n);}}
+  for(let i=0;i<q.length;i++){if(goal(q[i])){const out:Position[]=[];let k:string|null=q[i];while(k){out.push(this.es.nodes.get(k)!);k=parent.get(k)??null;}return out.reverse();}for(const n of this.es.graph.get(q[i])??[])if(!parent.has(n)&&!avoid?.(n)&&(!this.closed.has(n)||this.closed.has(q[i]))){parent.set(n,q[i]);q.push(n);}}
   return null;
  }
  /** Asked by the visitor's eyes, the director and the honest threat within one step: the line is drawn once per move. */
@@ -185,7 +192,7 @@ class Night{
   if(!finale&&!caught){
    for(const ev of this.night.step({liveDt:dt,elapsed:this.t,chasing:chase,riding:false,player:this.p,floor:0})){
     if(ev.kind==='warning')this.bell={origin:{...ev.origin}};
-    else if(ev.kind==='toll'){this.tolls++;es.modifiers.blueBalance=this.night.blueBalance;this.pendingWake+=Number.isFinite(ev.wake)?ev.wake:es.actors.filter(e=>e.dormant).length;this.pendingFor=60;es.hunt(ev.origin,ev.floor,this.night.config.hunters,this.night.config.huntSeconds,this.nightRandom);}
+    else if(ev.kind==='toll'){this.tolls++;this.gates(openColour(this.tolls,false));es.modifiers.blueBalance=this.night.blueBalance;this.pendingWake+=Number.isFinite(ev.wake)?ev.wake:es.actors.filter(e=>e.dormant).length;this.pendingFor=60;es.hunt(ev.origin,ev.floor,this.night.config.hunters,this.night.config.huntSeconds,this.nightRandom);}
     else if(ev.kind==='hunt-end'){this.bell=null;if(ev.survived)this.burst=0;}
    }
    if(this.pendingWake>0){this.pendingFor-=dt;this.pendingWake-=es.wakeBatch(this.pendingWake,this.p,0,this.collision,this.pendingFor<=0);if(!es.actors.some(e=>e.dormant))this.pendingWake=0;}
@@ -207,7 +214,7 @@ class Night{
   if(wakingKit){const field=this.flood(this.here(at)??cell(at));points=wakingKit.wakingPoints({nodes,capture:at,homes,bundle:dropped?at:null,walk:p=>field.get(cell(p))??Infinity,clear:this.clearTo,blue:p=>districtKit?h.at(p).colour==='blue':true,free});}
   this.p={...(points[Math.floor(h.runRandom()*points.length)]??SPAWN)};this.route=[];this.plan='search';this.targetRoom=-1;this.fleeing=this.hiding=this.pause=this.startled=this.wary=this.offered=this.dangerFor=0;this.light=true;this.chasing=false;this.fieldKey='';
  }
- beginFinale(random:()=>number){const {h,es}=this;es.beginFinale(this.p,0,random,this.finales++&&h.goal.unlocked?4:6,h.goal.altar);this.night.stop();this.route=[];this.plan='altar';this.light=true;}
+ beginFinale(random:()=>number){const {h,es}=this;es.beginFinale(this.p,0,random,this.finales++&&h.goal.unlocked?4:6,h.goal.altar);this.night.stop();this.gates('both');this.route=[];this.plan='altar';this.light=true;}
 
  // ---- what a person does
  private mind(dt:number,visible:readonly Enemy[],hunters:readonly Enemy[]){

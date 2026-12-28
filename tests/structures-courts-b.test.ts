@@ -85,12 +85,36 @@ test('the cord puts the hanging house out and lights it again',()=>{
   const ctx=context(),p=court(hanging,'parallel'),rule=hanging.rule!(p,ctx),lamps=lampsOf(ctx),cord=p.point(1.3,.6+2);rule.step!(.1,cord,0);
   assert.equal(rule.prompt!(cord,0),'紐を引く');assert.equal(rule.prompt!(cord,4.8),'');assert.equal(rule.prompt!({x:cord.x+3,z:cord.z},0),'');
   assert.equal(lamps.get('hang-low'),6);assert.equal(lamps.get('hang-last'),0);
-  assert.ok(rule.use!(cord,0));assert.equal(lamps.get('hang-low'),0);assert.equal(lamps.get('hang-room'),0);
+  assert.ok(rule.use!(cord,0));assert.deepEqual([...lamps].filter(([,cd])=>cd>0),[],'the whole court is dark');
   assert.equal(rule.use!(cord,0),false,'one pull at a time');rule.step!(.5,cord,0);assert.ok(rule.use!(cord,0));assert.equal(lamps.get('hang-low'),6);
   assert.deepEqual((ctx as unknown as Log).cues,['cord','cord']);
   // The third bell lets the lamp down: the same cord, another lamp.
   rule.toll!(3);assert.equal(lamps.get('hang-low'),0);assert.equal(lamps.get('hang-last'),5);rule.step!(.5,cord,0);assert.ok(rule.use!(cord,0));assert.equal(lamps.get('hang-last'),0);
   rule.reset!();assert.deepEqual([lamps.get('hang-low'),lamps.get('hang-last'),rule.state()],[6,0,0]);
+});
+
+test('the cord reaches every lamp the court brought along, at the strength it was built with',()=>{
+  const p=court(hanging,'parallel'),kit=createBuildKit({stage:'parallel',seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile:false,obstacles:[],site:{} as never}),built:number[]=[],named=new Map<string,number>(),fixture=kit.fixture;
+  kit.fixture=((...a:Parameters<typeof fixture>)=>{built.push(a[6]??0);return fixture(...a);}) as typeof fixture;(kit as unknown as {lampName:(n:string)=>void}).lampName=n=>{named.set(n,built.at(-1)!);built[built.length-1]=-1;};
+  for(const _ of hanging.build(kit,p,{stage:'parallel',fine:true,random:seededRandom(77)}));
+  assert.ok(built.length>=6);assert.deepEqual(built.filter(cd=>cd>=0),[],'no lamp without a name');
+  const ctx=context(),rule=hanging.rule!(p,ctx);rule.reset!();for(const [name,cd] of lampsOf(ctx))assert.equal(cd,name==='hang-last'?0:named.get(name),name);assert.deepEqual([...lampsOf(ctx).keys()].sort(),[...named.keys()].sort());
+});
+
+test('nothing is ever shown as its mirror image: movers are drawn from outside only',()=>{
+  for(const [p,k] of [...courts.map(([c,s])=>[court(c,s),c] as const),[room(),grand] as const])for(let tolls=0;tolls<4;tolls++){
+    const rule=k.rule!(p,context());for(let n=1;n<=tolls;n++)rule.toll!(n as 1|2|3);
+    for(const g of new Set(k.movers!(p,{stage:'shrine',fine:true,random:()=>0}).map(m=>m.group))){const m=pose(rule,g),det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]);assert.ok(det>0,`${k.rule===grand.rule?'grand':''} ${g} after bell ${tolls}`);}
+  }
+});
+
+test('the curtain shuts the eyes out until somebody is close to it, and never a body',()=>{
+  for(const plan of pines.plans!){
+    const p=court(pines,'error',plan);let mask=false;const ctx={...context(),masksNear:()=>mask?1:0},run=new StructureRuntime(assemble([p],{stage:'error',seed:3}),ctx,[asKind(pines)]),[cloth]=run.sightDoors,at=(z:number)=>({x:0,z});
+    assert.equal(run.sightDoors.length,1);assert.deepEqual({...cloth.spec},{x:0,z:-10,alongX:true});assert.equal(cloth.progress,0);
+    const look=(z:number)=>{run.step(1/60,at(z),0);return cloth.progress;};
+    assert.equal(look(-8),0);assert.equal(look(-8.5),1);assert.equal(look(-11.4),1);assert.equal(look(-13),0);mask=true;assert.equal(look(5),1);mask=false;assert.equal(look(5),0);assert.equal(run.gates('masks').length,0);
+  }
 });
 
 test('a chair comes down with the first bell and stands in nobody’s way; the second lays a fourth place',()=>{
@@ -112,17 +136,26 @@ test('table, bed, screen and lamp leave all twelve nodes of the giant room joine
 });
 
 test('the hollow under the quilt hides a crouched body until the second bell, then there is none',()=>{
-  const ctx=context(),p=room(),plan=assemble([p],{stage:'shrine',seed:3}),run=new StructureRuntime(plan,ctx,[grand]),inside=p.point(2.1,.2),walls=run.gates('masks');
-  assert.equal(walls.length,2);assert.equal(run.sightDoors.length,0,'no wall of the house closes');assert.ok(run.zone('low',inside.x,inside.z)>=1);assert.ok(plan.reserved(p.cells[4].x,p.cells[4].z)||plan.reserved(p.cells[5].x,p.cells[5].z));
-  const eye=(u:number,v:number)=>{const q=p.point(u,v);return rayHits([...walls],q.x,1.68,q.z,inside.x,.95,inside.z);};
-  assert.ok(eye(-5,1)&&eye(-4,-5),'not from the west, not from the north');assert.ok(!eye(5.4,.6)&&!eye(3,7),'but through both openings');
+  const ctx=context(),p=room(),plan=assemble([p],{stage:'shrine',seed:3}),run=new StructureRuntime(plan,ctx,[grand]),inside=p.point(2.1,.2),walls=[...plan.boxes];
+  assert.equal(run.gates('masks').length,0);assert.equal(run.sightDoors.length,0,'no wall of the house closes');assert.ok(run.zone('low',inside.x,inside.z)>=1);assert.ok(plan.reserved(p.cells[4].x,p.cells[4].z)||plan.reserved(p.cells[5].x,p.cells[5].z));
+  // Wherever he crouches in it and wherever a mask can stand: he is seen through the two openings and through nothing else.
+  const [[x1,z1,x2,z2]]=p.plan.zones[0].rects,free=(u:number,v:number)=>{const q=p.point(u,v);return !walls.some(o=>q.x>o.minX-RADIUS&&q.x<o.maxX+RADIUS&&q.z>o.minZ-RADIUS&&q.z<o.maxZ+RADIUS);};
+  const quilt=p.plan.boxes.filter(o=>o.maxX>x1-.3&&o.minX<x2&&o.maxZ>z1-.1&&o.minZ<z2).map(p.box);assert.equal(quilt.length,2);let hidden=0,seen=0;
+  for(const height of [1.62,2.05])for(let bu=x1+RADIUS;bu<x2;bu+=.3)for(let bv=z1+RADIUS;bv<z2;bv+=.3)for(let u=-5.3;u<5.4;u+=.45)for(let v=-7.3;v<7.4;v+=.45){
+    if(u>x1-.5&&u<x2+.1&&v>z1-.4&&v<z2+.1||!free(u,v))continue;
+    // Which side of the hollow the line to him crosses.
+    const east=u>x2?(x2-bu)/(u-bu):2,west=u<x1?(x1-bu)/(u-bu):2,south=v>z2?(z2-bv)/(v-bv):2,north=v<z1?(z1-bv)/(v-bv):2,first=Math.min(east,west,south,north),closed=first===west||first===north;
+    const corner=first<2&&[east,west,south,north].filter(t=>t<first+.25).length>1;if(corner)continue;
+    const q=p.point(u,v),b=p.point(bu,bv),cut=rayHits(quilt,q.x,height,q.z,b.x,.95,b.z);assert.equal(cut,closed,`${height}: from ${u},${v} to ${bu},${bv}`);cut?hidden++:seen++;
+  }
+  assert.ok(hidden>1000&&seen>1000,hidden+' '+seen);
   const posture={crouching:false} as never,low=new LowPassage(plan,posture);assert.ok(low.step(inside.x,inside.z));
   // In by the south, out by the east.
-  let at=p.point(2,3);for(const [u,v] of [[2,.2],[4,.2]]){const to=p.point(u,v);for(let n=0;n<60;n++)at=slide(at,(to.x-at.x)*.2,(to.z-at.z)*.2,[...walls]);}assert.ok(Math.hypot(at.x-p.point(4,.2).x,at.z-p.point(4,.2).z)<.1);
+  let at=p.point(2,3);for(const [u,v] of [[2,.2],[4,.2]]){const to=p.point(u,v);for(let n=0;n<60;n++)at=slide(at,(to.x-at.x)*.2,(to.z-at.z)*.2,walls);}assert.ok(Math.hypot(at.x-p.point(4,.2).x,at.z-p.point(4,.2).z)<.1);
   run.toll(1);run.toll(2);for(let n=0;n<4;n++)run.settle(()=>false,{x:200,z:200},1);
   const [full,...rest]=run.gates('masks');assert.equal(rest.length,0);assert.ok(inside.x>full.minX&&inside.x<full.maxX&&inside.z>full.minZ&&inside.z<full.maxZ);
   assert.equal(lampsOf(ctx).get('grand'),5);const out=run.evict(inside,.1);assert.ok(out&&(out.x!==inside.x||out.z!==inside.z));
-  run.reset();assert.equal(run.gates('masks').length,2);assert.equal(lampsOf(ctx).get('grand'),12);
+  run.reset();assert.equal(run.gates('masks').length,0);assert.equal(lampsOf(ctx).get('grand'),12);
 });
 
 test('what the bells change in the giant room',()=>{
@@ -142,6 +175,8 @@ test('the house leaves its inner walls to the dressed room and keeps those of th
   const p=room(),c=p.cells[0],grid=new Map([[(c.x-1)+','+c.z,{x:c.x-1,z:c.z,h:3.7,kind:'hall'}]]) as never,x=c.x*4-2,z=c.z*4;
   const wall={x,z,alongX:false,h:4.4,insideX:1,insideZ:0,twoSided:true};
   assert.deepEqual(wallBeside(p,wall,grid),{...wall,insideX:-1,insideZ:-0,kind:'hall',h:3.7,twoSided:false});
+  // The room next door may have raised the wall between the two: its own face stays, ours goes.
+  const theirs={...wall,insideX:-1};assert.deepEqual(wallBeside(p,theirs,grid),{...theirs,twoSided:false});const single={...theirs,twoSided:false};assert.equal(wallBeside(p,single,grid),single);
   assert.equal(wallBeside(p,wall,new Map() as never),null);const other={...wall,x:x+80};assert.equal(wallBeside(p,other,grid),other);assert.equal(wallBeside(undefined,wall,grid),wall);
   const bays=baysOf(p,{doors:[{x,z}],grid});assert.equal(bays.length,14);assert.equal(bays.filter(b=>b.door).length,1);assert.equal(bays.filter(b=>b.beyond).length,1);
 });
@@ -152,7 +187,8 @@ test('all three stay inside their budgets at both qualities, in pieces that can 
     assert.ok(r.total<=(mobile?k.tris.phone:k.tris.high),`${name} ${r.total}`);assert.ok(r.wide<=7.95,`${name} ${r.wide}`);assert.ok(r.most<=1500,String(r.most));if(!mobile)assert.ok(r.crown<=Math.max(k.tris.crown,1),`crown ${r.crown}`);
     assert.equal(raise(k.build,p,stage,mobile).print,r.print,'the same house every time');}};
   for(const [c,stage] of courts)for(const plan of c.plans!)check(c.name,c,court(c,stage,plan),stage);
-  for(const stage of GRAND_STAGES)check(grand.name(stage),grand,room(stage,stage==='outer'?5:0),stage);
+  // The kind declares what its dearest stage costs; the others have a limit of their own.
+  for(const stage of GRAND_STAGES)check(grand.name(stage),{build:grand.build,tris:stage==='outer'?grand.tris:{...grand.tris,phone:2700}},room(stage,stage==='outer'?5:0),stage);
 });
 
 test('movers are few, named, and all of them get a place',()=>{

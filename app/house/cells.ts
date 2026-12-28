@@ -43,7 +43,7 @@ export function covered(kit:Kit,c:Cell):boolean{
  * and `corner`: where it comes down to `drop` below it, in front of a lining and in front of a bare wall. `rib` is the timber under
  * the boards: the clear height is measured below it. The end plates stand `plate` higher than that. */
 export const BOAT={flat:.68,reach:1.36,corner:1.82,drop:.5,rib:.07,plate:.24} as const;
-export const boatCeiling=(kit:Kit,c:Cell)=>c.section==='low'&&!kit.hotel&&!kit.parallel&&!kit.mountain&&covered(kit,c)&&(kit.gothic?c.kind!=='cave':c.kind==='passage'||c.kind==='hall'||c.kind==='stone'||kit.stage==='abyss'&&c.kind==='yokocho');
+export const boatCeiling=(kit:Kit,c:Cell)=>c.section==='low'&&!kit.hotel&&!kit.parallel&&!kit.mountain&&covered(kit,c)&&!(kit.circus&&circusCentral(c.x*4,c.z*4))&&(kit.gothic?c.kind!=='cave':c.kind==='passage'||c.kind==='hall'||c.kind==='stone'||kit.stage==='abyss'&&c.kind==='yokocho');
 /** The rim that a crossing's ceiling keeps round its coffer. */
 export const coffered=(kit:Kit,c:Cell)=>c.section==='crossing'&&!kit.hotel&&!kit.parallel&&!kit.mountain&&c.kind!=='cave'&&covered(kit,c)&&!(kit.circus&&circusCentral(c.x*4,c.z*4));
 /** Stages whose caves are rock and not a set. */
@@ -63,7 +63,7 @@ const portalTo=(kit:Kit,n:Cell):Cell=>planned(n)&&covered(kit,n)?{...n,kind:'hal
 /** The wall between two ceilings of different height. It belongs to the higher cell and stands wholly inside it, so that no
  * face shares a plane with the lower ceiling. */
 function buildSteps(kit:Kit,c:Cell,w:Way){
-  const {layout,box}=kit,over=covered(kit,c);if(vaulted(kit,c)||kit.mountain||c.section==='room'||kit.circus&&circusCentral(c.x*4,c.z*4))return;
+  const {layout,box}=kit,over=covered(kit,c);if(vaulted(kit,c)||kit.mountain||c.section==='room'||!over&&c.section==='bridge'||kit.circus&&circusCentral(c.x*4,c.z*4))return;
   const own=over?seam(kit,c):c.kind==='yokocho'?5.7:c.kind==='field'?8.2:0,x=c.x*4,z=c.z*4;
   const key:MaterialKey=kit.hotel||kit.parallel?'parallelPaint':kit.circus?'circusRed':kit.gothic||c.kind==='factory'||c.kind==='cistern'?'concrete':c.kind==='bath'?'tile':c.kind==='field'||kit.stage==='abyss'&&c.kind==='yokocho'?'rock':c.kind==='yokocho'?'wood':'dark';
   DIR.forEach(([dx,dz],d)=>{
@@ -126,30 +126,41 @@ function buildBeams(kit:Kit,b:Bench,c:Cell,w:Way,key:MaterialKey,lath:MaterialKe
 /** Metres beside the middle at which a lamp hangs out of the way of the tallest mask. */
 export const ASIDE=.92;
 const hand=(c:Cell)=>Math.floor((c.x+c.z)/3)&1?1:-1;
+/** Where a lamp hangs, in metres from the middle of its cell: beside the walk, on the inner side of a gallery; where ways meet it
+ * hangs between two of them, in a corner of the cell that nobody crosses. */
+export function lampPlace(c:Cell,w:Way):readonly [x:number,z:number]{
+  if(w.run>=0){const s=w.out>=0?-DIR[w.out as Dir][w.run===1?1:0]:hand(c);return w.run===1?[0,s*ASIDE]:[s*ASIDE,0];}
+  const shut=([sx,sz]:readonly [number,number])=>(w.open[sx>0?0:1]?0:2)+(w.open[sz>0?2:3]?0:2)-(w.out>=0&&(DIR[w.out as Dir][0]===sx||DIR[w.out as Dir][1]===sz)?3:0),h=hand(c);
+  const [sx,sz]=([[h,h],[-h,-h],[h,-h],[-h,h]] as const).reduce((a,b)=>shut(b)>shut(a)?b:a);return [sx*ASIDE,sz*ASIDE];
+}
 /** A lantern on its cord, beside the middle where the ceiling is low and over it where there is room. */
-export function hangLantern(kit:Kit,b:Bench,c:Cell,w:Way,top:number,o:{y?:number;power?:number;middle?:boolean}={}){
-  const middle=o.middle??top>=3.8,y=o.y??Math.min(3.4,top-(middle?.66:.68)),t=middle?0:w.out>=0?-ASIDE:hand(c)*ASIDE,power=o.power??(middle?8:7),[x,,z]=b.at([t,0,0]);
-  if(kit.gothic){b.lathe([[.15,-.17],[.11,-.125],[.11,-.125]],y,'gold',8,t);b.lathe([[.11,-.125],[.11,.125]],y,'light',10,t);b.lathe([[.18,.13],[.05,.2]],y,'dark',10,t);b.box(t,(y+.2+top)/2,0,.018,top-y-.2,.018,'dark',ALL&~PY&~NY);kit.fixture(x,y-.18,z,undefined,0,.10,power);return;}
-  kit.lantern(x,y,z,false,power);if(top>y+.34)b.box(t,(y+.32+top)/2,0,.02,top-y-.32,.02,'gold',ALL&~PY&~NY);
+export function hangLantern(kit:Kit,c:Cell,w:Way,top:number,o:{y?:number;power?:number;middle?:boolean}={}){
+  const middle=o.middle??top>=3.8,y=o.y??Math.min(3.4,top-(middle?.66:.68)),power=o.power??(middle?8:7),[u,v]=middle?[0,0]:lampPlace(c,w),x=c.x*4+u,z=c.z*4+v,b=bench(kit,x,z);
+  if(kit.gothic){b.lathe([[.15,-.17],[.11,-.125],[.11,-.125]],y,'gold',8);b.lathe([[.11,-.125],[.11,.125]],y,'light',10);b.lathe([[.18,.13],[.05,.2]],y,'dark',10);b.box(0,(y+.2+top)/2,0,.018,top-y-.2,.018,'dark',ALL&~PY&~NY);b.done();kit.fixture(x,y-.18,z,undefined,0,.10,power);return;}
+  kit.lantern(x,y,z,false,power);if(top>y+.34)b.box(0,(y+.32+top)/2,0,.02,top-y-.32,.02,'gold',ALL&~PY&~NY);b.done();
 }
 /** Works: a tube in a steel tray over the walk, or a caged lamp on the wall where the ceiling is low. */
 function buildWorksLamp(kit:Kit,b:Bench,c:Cell,w:Way,h:number){
   const light:MaterialKey=c.kind==='factory'?'light':'coolLight';
-  if(c.section==='low'){wallLamp(kit,b,c,w,light);return;}
+  if(h<3.2){wallLamp(kit,c,w,light);return;}
   b.box(0,h-.30,0,.32,.12,1.7,'steel',ALL&~PY);b.box(0,h-.375,0,.17,.04,1.45,light,ALL&~PY);const [x,,z]=b.at([0,0,0]);kit.fixture(x,h-.45,z,undefined,0,0,c.h>=3.8?8:7);
 }
-function wallLamp(kit:Kit,b:Bench,c:Cell,w:Way,light:MaterialKey){
-  // On a wall that is there: beside the walk on a straight piece, else on the first closed side.
-  const side=w.run>=0||w.out>=0?null:w.open.indexOf(false),s=w.out>=0?-1:hand(c),put=side===null?b:side<0?null:bench(kit,c.x*4,c.z*4,ACROSS[side]),t=side===null?s:1;if(!put)return;
-  put.box(t*1.68,2.12,0,.32,.34,.16,'dark');put.box(t*1.45,2.1,0,.17,.24,.20,light,ALL&~PY&~NY);put.box(t*1.46,2.24,0,.22,.04,.26,'dark',ALL);put.box(t*1.46,1.96,0,.22,.04,.26,'dark',ALL);
-  const [x,,z]=put.at([t*1.30,0,0]);kit.fixture(x,2.1,z,undefined,0,0,5);if(put!==b)put.done();
+function wallLamp(kit:Kit,c:Cell,w:Way,light:MaterialKey){
+  // On a wall that is there and has no door: beside the walk on a straight piece, else on the first closed side.
+  const door=(d:number)=>kit.layout.doors.some(o=>!o.floor&&Math.hypot(o.x-c.x*4-DIR[d][0]*2,o.z-c.z*4-DIR[d][1]*2)<1.6),free=[0,1,2,3].filter(d=>!w.open[d]&&!bayOf(kit,c,d)&&!door(d));
+  if(!free.length){hangLantern(kit,c,w,c.h,{y:Math.min(2.2,c.h-.6),power:5,middle:false});return;}
+  const side=free[hand(c)>0?0:free.length-1],put=bench(kit,c.x*4,c.z*4,ACROSS[side]);
+  put.box(1.68,2.12,0,.32,.34,.16,'dark');put.box(1.45,2.1,0,.17,.24,.20,light,ALL&~PY&~NY);put.box(1.46,2.24,0,.22,.04,.26,'dark',ALL);put.box(1.46,1.96,0,.22,.04,.26,'dark',ALL);put.done();
+  const [x,,z]=put.at([1.30,0,0]);kit.fixture(x,2.1,z,undefined,0,0,5);
 }
 /** An alley or a field under the open sky: wires, or a post with its lamp. */
 function buildOpen(kit:Kit,b:Bench,c:Cell,w:Way){
+  // The planks and the roof of a bridge between two lanes come with the gardens, its lamp hangs from their boards at 3.45 m.
+  if(c.section==='bridge'){if(c.lamp&&!c.sky)hangLantern(kit,c,w,Math.min(c.h,3.45));return;}
   if(c.kind==='yokocho'){
     if(c.z%4===0){b.box(0,4.2,0,4,.018,.018,'black');b.box(0,4.05,.2,4,.018,.018,'black');}
-    if(c.lamp&&c.section!=='torii'&&c.section!=='hall'&&!w.lined){b.box(0,4.12,0,4,.016,.016,'black',NY|PZ|NZ);hangLantern(kit,b,c,w,4.12,{y:c.section==='crossing'?3.4:3.15,middle:c.section==='crossing'});}
-  }else if(c.kind==='field'&&c.lamp&&c.section!=='torii'&&c.section!=='hall'&&c.section!=='bridge'){
+    if(c.lamp&&c.section!=='torii'&&c.section!=='hall'&&!w.lined){b.box(0,4.12,0,4,.016,.016,'black',NY|PZ|NZ);hangLantern(kit,c,w,4.12,{y:c.section==='crossing'?3.4:3.15,middle:c.section==='crossing'});}
+  }else if(c.kind==='field'&&c.lamp&&c.section!=='torii'&&c.section!=='hall'){
     // The post stands in a corner that has a wall behind it, never at the rail.
     const s=w.out>=0?-1:hand(c),[x,,z]=b.at([s*1.55,0,1.55]);b.box(s*1.55,.8,1.55,.13,1.6,.13,'wood',ALL&~PY&~NY);kit.lantern(x,1.8,z,false,7);
   }
@@ -165,9 +176,9 @@ function buildPlanned(kit:Kit,c:Cell){
       if(w.out>=0||s==='bridge')for(const v of [-1,1])b.box(w.out>=0?.04:0,h-.09,v,3.7,.18,.22,'stone',NY|PZ|NZ);
       // Halfway between two lamps, so that every vault frames a pool of light.
       else if(w.run>=0&&((c.x+c.z)%3+3)%3===1&&!underUpperDeck(x-2,x+2,z-2,z+2)&&s!=='torii'){const [ax,,az]=b.at([0,0,2-4*(w.turn&1)]);gothicArch(ax,az,!(w.turn&1),4,h,add);}}
-    if(lamp&&!w.lined)hangLantern(kit,b,c,w,h,{middle:h>=3.8});
+    if(lamp&&!w.lined)hangLantern(kit,c,w,h,{middle:h>=3.8});
   }else if(kind==='cave'){
-    const boards=veranda(kit,c),[lx,,lz]=b.at([w.out>=0?-ASIDE:hand(c)*ASIDE,0,0]),top=boards?seam(kit,c):Math.min(site.cave.heightAt(lx,lz)+.02,h+.9);
+    const boards=veranda(kit,c),[u,v]=lampPlace(c,w),top=boards?seam(kit,c):Math.min(site.cave.heightAt(x+u,z+v)+.02,h+.9);
     if(boards){
       // The rock of the walls draws back under its crown: the boards reach into it.
       const [e,o,n,f]=w.open.map((go,d)=>go||bayOf(kit,c,d)?2:2.3);kit.box(x+(e-o)/2,top+.03,z+(n-f)/2,e+o,.06,n+f,'dark',NY);if(s!=='hall')buildBeams(kit,b,c,w,'wood','wood',top);
@@ -175,20 +186,20 @@ function buildPlanned(kit:Kit,c:Cell){
       add(site.cave.roof(c),'rock');
       DIR.forEach(([dx,dz],d)=>{const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&w.open[d]&&!vaulted(kit,n)){const portal=site.cave.portal(c,portalTo(kit,n),dx,dz);if(portal)add(portal,'rock');}});
     }
-    if(lamp)hangLantern(kit,b,c,w,top,{y:2.6,power:5,middle:false});
+    if(lamp)hangLantern(kit,c,w,top,{y:2.6,power:5,middle:false});
   }else if(!w.lined){
     const works=kind==='factory'||kind==='bath'||kind==='cistern',rock=kind==='yokocho'||kind==='field';
     if(!own)lid(kit,c,works?'concrete':rock?'rock':'dark',h);
     if(!own&&s!=='torii'&&!rock)if(works){
-      const deep=s==='low'?.08:.22;if(s!=='low'||kind!=='bath')b.box(0,h-deep/2,w.out>=0?-1:0,3.7,deep,.2,kind==='factory'?'steel':'concrete',NY|PZ|NZ);
+      const deep=s==='low'?.08:Math.min(.22,h-2.81);if(s!=='low'||kind!=='bath')b.box(0,h-deep/2,w.out>=0?-1:0,3.7,deep,.2,kind==='factory'?'steel':'concrete',NY|PZ|NZ);
       // Pipes keep to the wall side: the middle is the way of the tall ones.
       if(kind!=='bath'&&w.run>=0)b.geometry(new THREE.CylinderGeometry(.08,.08,4,kit.mobile?6:8,1,true).rotateX(Math.PI/2).translate(-1.42,h-.26,0),kind==='factory'?'rust':'steel');
     }else if(s==='low'){
       // A board of 2.80 m has no room for beams over the middle: they end at two rails beside it.
-      for(const u of [-1,1]){b.box(u*.79,h-.05,0,.12,.10,4,'wood',DOWN);if(!kit.mobile)for(const v of [-1.5,-.5,.5,1.5])b.box(u*1.35,h-.03,v,1,.06,.08,'wood',NY|PZ|NZ);}
+      if(w.run>=0||w.out>=0)for(const u of [-1,1]){b.box(u*.79,h-.05,0,.12,.10,4,'wood',DOWN);if(!kit.mobile)for(const v of [-1.5,-.5,.5,1.5])b.box(u*1.35,h-.03,v,1,.06,.08,'wood',NY|PZ|NZ);}
     }else buildBeams(kit,b,c,w,kind==='shop'?'wood':'red','wood');
-    if(lamp&&!boatCeiling(kit,c)){if(works)buildWorksLamp(kit,b,c,w,h);else if(s==='low')wallLamp(kit,b,c,w,'light');else hangLantern(kit,b,c,w,h);}
-    if(lamp&&boatCeiling(kit,c))wallLamp(kit,b,c,w,'light');
+    if(lamp&&!boatCeiling(kit,c)){if(works)buildWorksLamp(kit,b,c,w,h);else if(h<3.2)wallLamp(kit,c,w,'light');else hangLantern(kit,c,w,h);}
+    if(lamp&&boatCeiling(kit,c))wallLamp(kit,c,w,'light');
   }
   b.done();buildSteps(kit,c,w);
 }
@@ -198,8 +209,8 @@ export function buildCell(kit:Kit,c:Cell){
   const {stage,seed,layout,hotel,mountain,parallel,circus,gothic,add,box,cylinder,rock,fixture,circusFixture,lantern,site}=kit;
   const {cave,landforms,civic:civicSites}=site,narrow=narrowCells(kit),isFieldCell=fieldCells(kit);
   const drawn=planned(c),way=drawn?wayOf(kit,c):null;
-  // The first piece of a cell in these two places is its floor: a bridge has its own, and a steep climb gets treads of the same stuff.
-  const bare=drawn&&(c.section==='bridge'||steep(kit,c)),shell=():Kit['add']=>{let floor=false;return !bare?add:(g,m)=>{if(floor){add(g,m);return;}floor=true;g.dispose();if(c.section!=='bridge')buildTreads(kit,c,m);};};
+  // What ends at floor level in the cells of these two places is their floor: a bridge has its own, and a steep climb gets treads of the same stuff.
+  const bare=drawn&&(c.section==='bridge'||steep(kit,c)),shell=():Kit['add']=>{let floor=false;return !bare?add:(g,m)=>{g.computeBoundingBox();if(Math.abs(g.boundingBox!.max.y-.02)>.04){add(g,m);return;}g.dispose();if(!floor&&c.section!=='bridge')buildTreads(kit,c,m);floor=true;};};
   if(hotel){buildHotelCell(c,layout.grid,shell(),(x,y,z,color)=>fixture(x,y,z,color,0,.08,4),0,false,c.h>=8);if(way)buildSteps(kit,c,way);return;}
   if(mountain){buildMountainCell(c,layout.grid,add,(x,y,z,color)=>fixture(x,y,z,color,0,.12,6));return;}
   if(parallel){buildParallelCell(c,layout.grid,shell(),(x,y,z,color)=>fixture(x,y,z,color,0,.05,6));if(way){buildSteps(kit,c,way);return;}
@@ -208,8 +219,8 @@ export function buildCell(kit:Kit,c:Cell){
     return;}
   if(circus){
     if(!way){buildCircusCell(c,add,circusFixture);return;}
-    const s=c.section,b=bench(kit,c.x*4,c.z*4,way.turn),[ax,,az]=b.at([way.out>=0?-ASIDE:hand(c)*ASIDE,0,0]);
-    buildCircusCell(c,add,circusFixture,{bare,open:c.sky||s==='hall'||coffered(kit,c)||boatCeiling(kit,c),dark:s==='torii'||c.sky,beside:s==='crossing'||s==='hall'?undefined:[ax,az]});
+    const s=c.section,[u,v]=lampPlace(c,way);
+    buildCircusCell(c,add,circusFixture,{bare,open:c.sky||s==='hall'||coffered(kit,c)||boatCeiling(kit,c),dark:s==='torii'||c.sky,beside:s==='crossing'||s==='hall'?undefined:[c.x*4+u,c.z*4+v]});
     if(bare&&s!=='bridge')buildTreads(kit,c,'planks');buildSteps(kit,c,way);return;
   }
   if(drawn){buildPlanned(kit,c);return;}

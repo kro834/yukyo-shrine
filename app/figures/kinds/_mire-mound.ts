@@ -6,11 +6,11 @@ import {DORO_DRY,DORO_WET} from '../palette.ts';
  * the way round, so there is never daylight under him. It runs around his spine from `FRONT` to `BACK`. */
 const FRONT=.10,BACK=-.30,clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x,bump=(x:number,r:number)=>Math.exp(-((x/r)**2));
 /** Soaked, but gritty: the weave breaks the gloss up, or it would look like poured plastic. */
-export const SOAKED:Stuff={...DORO_WET,color:'#1a130e',rough:.68,wet:.30,weave:.62,grain:.50,cavity:.68},SLICK:Stuff={...DORO_WET,color:'#1c1510',rough:.30,wet:.75,weave:.55,grain:.44,cavity:.95},
+export const SOAKED:Stuff={...DORO_WET,color:'#1a130e',rough:.68,wet:.30,weave:.62,grain:.50,cavity:.68},SLICK:Stuff={...DORO_WET,color:'#1c1510',rough:.36,wet:.62,weave:.6,grain:.44,cavity:.85},
  /** Where the draught of the corridor has begun to take the water out: the same mud, dull, with the first hairline cracks. */
  DULL:Stuff={color:'#251e17',rough:.92,weave:.6,grain:.66,mottle:.5,cavity:.66},
  /** Dried mud. Its hairline cracks come from the grain; the ones that matter are modelled (`plates`). */
- CRUST:Stuff={...DORO_DRY,color:'#3c342b',grain:.66,weave:.6,mottle:.9,cavity:.8};
+ CRUST:Stuff={...DORO_DRY,color:'#302a22',grain:.66,weave:.6,mottle:.9,cavity:.8};
 const table=(rows:readonly (readonly [number,number])[])=>(z:number)=>{let i=0;while(i<rows.length-2&&z<rows[i+1][0])i++;const [a,p]=rows[i],[b,q]=rows[i+1];return mix(p,q,smooth(a,b,z));};
 /** Height of the back and half width of the trunk, from the throat to the end of the train. The rope bites in at the waist. */
 const spine=table([[.25,.315],[.17,.345],[.08,.368],[-.02,.352],[-.10,.288],[-.165,.212],[-.23,.256],[-.31,.215],[-.40,.135],[-.50,.070],[-.62,.022]]),
@@ -35,16 +35,16 @@ const outline=(a:number,z:number)=>{const s=Math.abs(a),x=Math.sin(a),c=Math.cos
 const sweep=(x:number)=>1.15*Math.max(0,Math.abs(x)-.20)**2;
 type Spot={a:number;z:number;t:number};
 /** Where the skirt begins: under the edge of the back, all the way round. */
-const rim=(a:number,z:number)=>{const x=Math.max(.01,Math.abs(Math.sin(a))),c=Math.cos(a);if(z!==FRONT&&z!==BACK)return trunk(z)*.86;const r=(z===FRONT?.090:.022)/Math.max(.01,Math.abs(c));return Math.min(r,.84*trunk(z+c*Math.min(r,.10))/x);};
+const rim=(a:number,z:number)=>{const x=Math.max(.01,Math.abs(Math.sin(a))),c=Math.cos(a);if(z!==FRONT&&z!==BACK)return trunk(z)*.86;const r=(z===FRONT?.090:.040)/Math.max(.01,Math.abs(c));return Math.min(r,.84*trunk(z+c*Math.min(r,.10))/x);};
 /** Mud does not drape. It slides, piles up in rolls and hangs over its own edge: 0 just below such an edge, 1 on the brink of the next. */
-const pile=({a,z,t}:Spot)=>{const x=Math.sin(a),c=Math.cos(a);return (t*2.7+1.8*noise(x*2.3+z*6+3,c*2.3,1)+.45*noise(x*9,c*9+z*30,4))%1;},piled=(t:number)=>smooth(.12,.30,t)*(1-smooth(.82,.95,t));
+const pile=({a,z,t}:Spot)=>{const x=Math.sin(a),c=Math.cos(a);return (t*2.7+1.8*noise(x*2.3+z*6+3,c*2.3,1)+.45*noise(x*9,c*9+z*30,4))%1;},piled=({z,t}:Spot)=>(z===BACK?smooth(.30,.58,t):smooth(.12,.30,t))*(1-smooth(.82,.95,t));
 /** How far out the skirt has fallen when it has lost the share `t` of its height: a slope at the sides; in front a man's
  * breast stands upright in the puddle, so that he rises out of it when he looks up. */
-const reach=({a,z,t}:Spot)=>{const front=z===FRONT?smooth(.02,.85,Math.cos(a)):0,inner=rim(a,z),
+const reach=({a,z,t}:Spot)=>{const front=z===FRONT?mix(.45,1,smooth(.02,.85,Math.cos(a))):.45*smooth(BACK+.06,FRONT,z)*+(z!==BACK),inner=rim(a,z),
   slope=t**2.1,breast=mix(.46*smooth(0,.34,t),1,smooth(.52,1,t)**1.6),f=furrow(a,z),fall=smooth(.12,.5,t)*(1-smooth(.80,1,t));
  // Collarbones, and the pit between them: he is thin.
  const bones=front*(.022*bump(t-.13-.05*Math.abs(Math.sin(a)),.045)-.022*bump(t-.25,.06)*(1-.5*bump(a,.5))-.014*bump(a,.16)*bump(t-.20,.10));
- const x=Math.sin(a),c=Math.cos(a),slump=.050*(pile({a,z,t})**1.6-.35)*piled(t)*mix(.5,1.25,noise(x*3+7,c*3+z*12,9)),
+ const x=Math.sin(a),c=Math.cos(a),slump=mix(.042,.024,front)*(pile({a,z,t})**1.6-.35)*piled({a,z,t})*mix(.5,1.25,noise(x*3+7,c*3+z*12,9)),
   // Clods and what else came up out of the well with him.
   clod=.020*Math.max(0,noise(a*5+z*26,t*6,12)-.42)*smooth(.1,.3,t)*(1-smooth(.86,1,t));
  return slump+clod+inner+(outline(a,z)-inner)*mix(slope,breast,front)-mix(.016,.003,front)*f*fall+bones+.017*(noise(a*8+z*36,t*9,3)-.5)*smooth(.05,.3,t)*(1-smooth(.85,1,t))+.010*(noise(a*21+z*90,t*23,8)-.5)*(1-smooth(.85,1,t));};
@@ -61,12 +61,14 @@ export const cling=(p:THREE.Vector3):[string,number][]=>{
  if(z>-.25)out.push(['mud',low]);else{const t=clamp((-.25-z)/.10,0,3.001),i=Math.min(3,Math.floor(t)),f=smooth(0,1,t-i);out.push(['train'+Math.max(0,i-1),low*(1-f)],['train'+i,low*f]);}
  return out;};
 /** What stands out dries first; what lies in folds stays wet. */
-export const wetness:readonly Layer[]=[[DULL,p=>.95*smooth(.40,.50,.55*noise(p.x*11+4,p.y*9,p.z*11)+.45*noise(p.x*38,p.y*38,p.z*38))],[SLICK,p=>smooth(.60,.67,.5*noise(p.x*12+1,p.y*10,p.z*11+5)+.5*noise(p.x*44+2,p.y*40,p.z*44))]];
+export const wetness:readonly Layer[]=[[DULL,p=>.95*smooth(.40,.50,.55*noise(p.x*11+4,p.y*9,p.z*11)+.45*noise(p.x*38,p.y*38,p.z*38))],[SLICK,p=>.8*smooth(.62,.70,.5*noise(p.x*12+1,p.y*10,p.z*11+5)+.5*noise(p.x*44+2,p.y*40,p.z*44))]];
+/** Mud is never one brown: grit, silt and water have parted in it. */
+export const blotch=(p:THREE.Vector3)=>mix(.48,1.12,smooth(.25,.72,.6*noise(p.x*17,p.y*17,p.z*17+3)+.4*noise(p.x*43,p.y*43,p.z*43)));
 export function mound(s:Sculpt,k:number){
- s.net({nu:Math.round(20*k),nv:Math.round(32*k),flip:true,stuff:SOAKED,blend:wetness,bind:cling,shade:p=>(1-.55*Math.max(0,-cage(p.x,p.z)/1.2))*mix(.50,1.1,smooth(.25,.7,.6*noise(p.x*15,p.z*15,3)+.4*noise(p.x*40,p.z*40,5))),at:(u,v,out)=>{const z=mix(.215,-.34,v),e=u*2-1,x=Math.sign(e)*Math.abs(e)**.9*trunk(z)*.975;out.set(x,back(x,z)*(1-.5*smooth(.96,1,v)),z);}});
+ s.net({nu:Math.round(20*k),nv:Math.round(32*k),flip:true,stuff:SOAKED,blend:wetness,bind:cling,shade:p=>(1-.55*Math.max(0,-cage(p.x,p.z)/1.2))*blotch(p),at:(u,v,out)=>{const z=mix(.215,-.355,v),e=u*2-1,x=Math.sign(e)*Math.abs(e)**.9*trunk(z)*.975;out.set(x,back(x,z)*(1-.5*smooth(.96,1,v)),z);}});
  // Half circles around both ends of the spine, straight sides between them.
  const spot=(u:number,v:number):Spot=>{const t=u*4,side=t<2?1:-1,h=t<2?t:4-t,cap=.76;let a=Math.PI/2,z=FRONT;if(h<cap)a=h/cap*Math.PI/2;else if(h>2-cap){a=Math.PI/2+(h-2+cap)/cap*Math.PI/2;z=BACK;}else z=mix(FRONT,BACK,(h-cap)/(2-2*cap));return {a:a*side,z,t:v>.9?mix(.965,1,(v-.9)/.1):.965*(v/.9)**.9};};
- s.net({nu:Math.round(70*k),nv:Math.round(15*k),closed:true,stuff:SOAKED,bind:cling,shade:(p,u,v)=>{const q=spot(u,v);return (1-.80*piled(q.t)*(1-smooth(.02,.34,pile(q))))*(1-.22*furrow(q.a,q.z)*smooth(.5,.8,q.t))*mix(.55,1.1,smooth(.25,.7,noise(p.x*24,p.y*24,p.z*24)))*mix(1,.72,smooth(.6,.9,q.t));},
+ s.net({nu:Math.round(70*k),nv:Math.round(15*k),closed:true,stuff:SOAKED,bind:cling,shade:(p,u,v)=>{const q=spot(u,v);return (1-.80*piled(q)*(1-smooth(.02,.34,pile(q))))*(1-.22*furrow(q.a,q.z)*smooth(.5,.8,q.t))*blotch(p)*mix(1,.72,smooth(.6,.9,q.t));},
   blend:[...wetness,
    [CRUST,(p,u,v)=>{const q=spot(u,v);return .85*smooth(.66,.86,q.t+.50*(noise(p.x*9+2,p.z*9,3.3)-.5)-.30*furrow(q.a,q.z)+.16*(noise(p.x*37,p.z*37,1)-.5))*(1-.95*smooth(.93,.99,q.t));}]],
   at:(u,v,out)=>{const q=spot(u,v),r=reach(q),x=Math.sin(q.a)*r;out.set(x,v>=1?0:drop(q)-.012*(1-smooth(0,.14,v)),q.z+Math.cos(q.a)*r-sweep(x));}});

@@ -7,6 +7,8 @@ import {END_POWER,maskHomes,planEnds,raiseEnds,TWIN_CLEAR,TWINS} from '../app/ho
 import {buildNarrow,lampSide,NICHE_POWER} from '../app/house/narrows.ts';
 import {NICHE} from '../app/narrow-interior.ts';
 import type {Kit} from '../app/build-kit.ts';
+import {gatedCells} from '../app/movers.ts';
+import {Doors,Enemies} from '../app/shrine-gameplay.ts';
 import {layoutOf,perCell,raised,STAGES,type Piece} from './house-bench.ts';
 
 /** The step of raise.ts that builds the linings. */
@@ -52,7 +54,7 @@ test('something lit stands at the end of every long view, against its wall and i
       // Where a stage draws all six faces of every box, the same few boxes weigh twice as much.
       const limit=e.twin?mobile?420:960:stage==='mountain'?420:160;assert.ok(count.get(k)!<=limit,`${stage} ${e.twin??e.sort}: ${count.get(k)} triangles`);
       for(const p of pieces){if(Math.abs((p.min[0]+p.max[0])/2-x)>2||Math.abs((p.min[2]+p.max[2])/2-z)>2)continue;const [near,far]=depth(p,x,z,dx,dz),floor=e.twin==='bell'?.98:e.twin==='stand'?1.3:1.445;
-        assert.ok(near>=floor-.001&&far<=2.001,`${stage} ${e.twin??e.sort}: ${p.material} from ${near.toFixed(2)} to ${far.toFixed(2)}`);assert.ok(p.max[1]<=(boatCeiling({stage,...flags(stage)} as Kit,c)?2.32:c.h-.2)+(stage==='mountain'?60:0),`${stage} ${e.sort} reaches ${p.max[1].toFixed(2)} under ${c.h}`);}
+        assert.ok(near>=floor-.001&&far<=2.001,`${stage} ${e.twin??e.sort}: ${p.material} from ${near.toFixed(2)} to ${far.toFixed(2)}`);assert.ok(p.max[1]<=(boatCeiling({stage,...flags(stage)} as Kit,c)?c.h-.48:c.h-.2)+(stage==='mountain'?60:0),`${stage} ${e.sort} reaches ${p.max[1].toFixed(2)} under ${c.h}`);}
     });
   }
 });
@@ -60,7 +62,8 @@ const flags=(stage:string)=>({hotel:stage==='ultrareal',mountain:stage==='mounta
 test('the same seed deals the same ends, another seed others, and never one sort twice running',()=>{
   const a=planEnds(layoutOf('shrine',1),1,'shrine');assert.deepEqual(planEnds(layoutOf('shrine',1),1,'shrine'),a);assert.notDeepEqual(planEnds(layoutOf('shrine',1),9,'shrine').map(e=>e.sort),a.map(e=>e.sort));
   assert.equal(print(raised('shrine',1,raiseEnds).pieces),print(raised('shrine',1,raiseEnds).pieces));
-  for(const stage of STAGES){const ends=planEnds(layoutOf(stage,1),1,stage);for(let i=1;i<ends.length;i++)assert.notEqual(ends[i].sort,ends[i-1].sort);assert.ok(new Set(ends.map(e=>e.sort)).size>=4,stage);}
+  for(const stage of STAGES){const ends=planEnds(layoutOf(stage,1),1,stage);for(let i=1;i<ends.length;i++)assert.notEqual(ends[i].sort,ends[i-1].sort);
+    const twice=ends.filter((e,i)=>ends.some((o,j)=>j<i&&o.dir===e.dir&&o.sort===e.sort&&Math.abs(o.x-e.x)+Math.abs(o.z-e.z)===1)).length;assert.ok(twice<=4,`${stage}: ${twice} neighbours alike`);assert.ok(new Set(ends.map(e=>e.sort)).size>=4,stage);}
 });
 test('four honest twins, far from every mask and every lantern, and none where no mask pretends to be a thing',()=>{
   for(const stage of STAGES)for(const seed of [1,2,3]){
@@ -72,6 +75,13 @@ test('four honest twins, far from every mask and every lantern, and none where n
       for(const [x,z] of layout.plan.lanterns)assert.ok(Math.abs(x-e.x)+Math.abs(z-e.z)>=TWIN_CLEAR.lantern);
       assert.ok(!layout.plan.gardens.some(g=>g.cells.some(([x,z])=>x===e.x&&z===e.z)));
     }
+  }
+});
+test('the homes that the twins keep away from are the homes of the masks',()=>{
+  for(const [stage,seed] of [['shrine',2],['outer',1],['orchestra',3]] as const){
+    const l=layoutOf(stage,seed),shuts=gatedCells(l.movers,l.plan),real=new Enemies(l.walked,[...l.obstacles,...new Doors(l.doors).frames],undefined,p=>shuts.has(p.x/4+','+p.z/4)||l.structures.reserved(p.x/4,p.z/4)).actors.filter(e=>!e.homeFloor),known=maskHomes(l);
+    assert.equal(real.length,known.length);real.forEach((e,i)=>assert.ok(Math.hypot(e.home.x-known[i].x,e.home.z-known[i].z)<.01,`${stage} ${i}`));
+    for(const e of planEnds(l,seed,stage))if(e.twin)for(const m of real)assert.ok(Math.hypot(m.home.x-e.x*4,m.home.z-e.z*4)>=TWIN_CLEAR.home,stage+' '+e.twin);
   }
 });
 test('a board hangs at the right hand of every mouth of a bridge and names the house beyond',()=>{

@@ -118,7 +118,7 @@ export const fox:Design={
   m.extra=toward(m.extra,knows&&f.read==='chase'?clamp(bearing-m.yaw,side>0?-.785:-.14,side>0?.14:.785):0,dt*9);
   m.cock=toward(m.cock,f.felt||down>.1?0:side*(f.open>=.9?-.35:.35*smooth(0,.55,f.open))*(poised?1:0),dt*7);
   const rise=q&&knows?Math.atan2(q.y-1.64,Math.max(.7,far)):0;
-  const pitch=mix(mix(-rise*.8*knows+.03*(1-open)+.30*search+1.02*sorry+.05*go,.05,kneel),2.32,bend),roll=(m.cock+.022*Math.sin(f.t*.9+f.own*9)*f.idle*(1-go))*(1-down)-side*.10*dip;
+  const pitch=mix(mix(-rise*.8*knows+.03*(1-open)+.30*search+1.02*sorry+.05*go,.05,kneel),2.55,bend),roll=(m.cock+.022*Math.sin(f.t*.9+f.own*9)*f.idle*(1-go))*(1-down)-side*.10*dip;
   r.solve();
   // The rest of the way from the chest is shared by neck and head.
   Q.setFromRotationMatrix(r.frames[r.names.indexOf('chest')]).invert().multiply(Q2.setFromEuler(E.set(pitch,m.yaw,roll,'YXZ')));HOLD.identity().slerp(Q,.42);b('neck').quaternion.copy(HOLD);b('head').quaternion.copy(HOLD.invert()).multiply(Q);
@@ -126,7 +126,7 @@ export const fox:Design={
   const wake=mix(mix(BACK,2.0,smooth(1,.74,f.sleep)),BESIDE,smooth(.30,.05,f.sleep));
   m.orbit=f.sleep>.002?-side*wake:toward(m.orbit,struck>.12||out?0:-side*BESIDE,dt*21.8);
   const turned=Math.abs(m.orbit),mask=b('mask'),beside=smooth(.2,1.1,turned),facing=f.sleep>.002?-side*mix(turned,0,smooth(.30,.05,f.sleep)):0;
-  mask.position.set(Math.sin(m.orbit)*ORBIT,mask.position.y+.004*beside+.030*open*beside,Math.cos(m.orbit)*ORBIT+.011*beside*(turned<1.6?1:0)+.030*open);
+  mask.position.set(Math.sin(m.orbit)*ORBIT,mask.position.y+.004*beside+.030*open*beside-.010*bend,/* Struck, he presses his face into it, so that the hood covers its sides: while he is down nothing white may show. */Math.cos(m.orbit)*ORBIT+.011*beside*(turned<1.6?1:0)+.030*open-.095*bend);
   mask.rotation.set(.10*sorry+.03*f.idle*w.wave(2,.3)*(1-go),facing+(m.extra+side*.07)*beside*(turned<1.6?1:0),(.030*Math.sin(f.t*1.3+f.own*5)*f.idle-side*.05)*beside*(turned<1.6?1:0));
   r.solve();
   // ---- arms

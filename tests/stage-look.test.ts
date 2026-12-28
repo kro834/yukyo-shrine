@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {areaLamp,linear,nightLook,stageLook,type Rgb} from '../app/stage-look.ts';
 import {gradeColor} from '../app/stage-grade.ts';
 import {TONES,materialTone} from '../app/material-tone.ts';
-import {surfaceTag} from '../app/surface-tag.ts';
+import {sparesTag,surfaceTag} from '../app/surface-tag.ts';
 import {STAGES,type StageId} from '../app/stage-profile.ts';
 
 const stages=Object.keys(STAGES) as StageId[],HEX=/^#[0-9A-F]{6}$/;
@@ -99,4 +99,13 @@ test('a gain is remembered, can change without a new shader, and survives nonsen
  assert.equal(value(),0);assert.equal(surfaceTag(m),false);assert.equal(value(),0,'a later call without a gain keeps the first');
  const live=build(m).uniforms.surfaceLampGain;surfaceTag(m,.5);assert.equal(live.value,.5);surfaceTag(m,NaN);assert.equal(live.value,1);assert.equal(m.customProgramCacheKey(),key);
  const own=new THREE.MeshStandardMaterial();own.userData.surface={lampGain:0};surfaceTag(own);assert.equal(build(own).uniforms.surfaceLampGain.value,0);
+});
+test('light laid over the picture keeps its colours and leaves the lamp tag alone',()=>{
+ for(const premultipliedAlpha of [false,true]){
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,premultipliedAlpha});assert.equal(sparesTag(m),true);
+  assert.deepEqual([m.blending,m.blendEquation,m.blendSrc,m.blendDst,m.blendSrcAlpha,m.blendDstAlpha],[THREE.CustomBlending,THREE.AddEquation,premultipliedAlpha?THREE.OneFactor:THREE.SrcAlphaFactor,THREE.OneFactor,THREE.ZeroFactor,THREE.OneFactor]);
+  assert.equal(sparesTag(m),false,'once is enough');
+ }
+ // A flame that wants to glow blends by hand, and ordinary glass already weighs the tag down by its own cover.
+ for(const m of [new THREE.MeshStandardMaterial(),new THREE.ShaderMaterial({transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor})]){const before=m.blending;assert.equal(sparesTag(m),false);assert.equal(m.blending,before);assert.equal(m.blendSrcAlpha,null);}
 });

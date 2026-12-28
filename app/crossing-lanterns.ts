@@ -22,7 +22,7 @@ const NONE:readonly LanternEvent[]=[];
 
 /** A lantern stands where walks cross: in the first free corner of the crossing nearest to the middle of the district.
  * `inRoom` and `blocked` are in metres. Furniture in every corner moves it to the next crossing, never into a wall. */
-export function lanternSites(list:readonly District[],sectors:readonly {x1:number;x2:number;z1:number;z2:number}[],nodes:ReadonlyMap<string,Position>,graph:ReadonlyMap<string,readonly string[]>,inRoom:(x:number,z:number)=>boolean,blocked:readonly Obstacle[]):Site[]{
+export function lanternSites(list:readonly District[],sectors:readonly {x1:number;x2:number;z1:number;z2:number}[],nodes:ReadonlyMap<string,Position>,graph:ReadonlyMap<string,readonly string[]>,inRoom:(x:number,z:number)=>boolean,blocked:readonly Obstacle[],/** The crossings that the plan has chosen come first, as long as one of their corners is free. */first?:ReadonlySet<string>):Site[]{
  const walls=blocked as Obstacle[],half=LANTERN.clearance/2,open=[...nodes].filter(([,p])=>!inRoom(p.x,p.z)).map(([cell,p])=>({cell,p,ways:graph.get(cell)?.length??0}));
  const corner=(p:Position)=>{for(const o of OFFSETS)for(const [sx,sz] of CORNERS){const x=p.x+sx*o,z=p.z+sz*o;if(!nearbyObstacles(walls,x-half,z-half,x+half,z+half).some(b=>x+half>b.minX&&x-half<b.maxX&&z+half>b.minZ&&z-half<b.maxZ))return {x,z};}return null;};
  const sites:Site[]=[];
@@ -30,7 +30,7 @@ export function lanternSites(list:readonly District[],sectors:readonly {x1:numbe
   // The rectangle whose middle is this district's: the two lists may come in different orders.
   const s=sectors.find(s=>(s.x1+s.x2)*2===district.centre.x&&(s.z1+s.z2)*2===district.centre.z);if(!s)continue;
   const c=district.centre,far=(n:{p:Position})=>Math.hypot(n.p.x-c.x,n.p.z-c.z);
-  const own=open.filter(n=>n.p.x>=s.x1*4&&n.p.x<=s.x2*4&&n.p.z>=s.z1*4&&n.p.z<=s.z2*4).sort((a,b)=>+(b.ways>=3)-+(a.ways>=3)||far(a)-far(b)||a.p.x-b.p.x||a.p.z-b.p.z);
+  const own=open.filter(n=>n.p.x>=s.x1*4&&n.p.x<=s.x2*4&&n.p.z>=s.z1*4&&n.p.z<=s.z2*4).sort((a,b)=>+!!first?.has(b.cell)-+!!first?.has(a.cell)||+(b.ways>=3)-+(a.ways>=3)||far(a)-far(b)||a.p.x-b.p.x||a.p.z-b.p.z);
   for(const n of own){const at=corner(n.p);if(!at)continue;sites.push({index:district.index,district,cell:n.cell,position:{...n.p},corner:at,family:FAMILY[district.kind]??'wood'});break;}
  }
  return sites;

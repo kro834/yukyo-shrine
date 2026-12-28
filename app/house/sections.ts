@@ -8,7 +8,7 @@ import {bench,type Bench,type P3} from '../structures/joinery.ts';
 import {circusCeiling,circusCentral} from '../circus-scenery.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
-import {BOAT,bayOf,boatCeiling,coffered,covered,hangLantern,lid,seam,veranda,wayOf,type Way} from './cells.ts';
+import {BOAT,bayOf,boatCeiling,coffered,covered,lid,seam,veranda,wayOf,type Way} from './cells.ts';
 
 /** Lacquer that still reads as red by the light of one paper lamp; the cedar red of the beams would be black there. */
 const VERMILION:MaterialKey='candyRed';
@@ -112,7 +112,7 @@ function hangDrum(kit:Kit,b:Bench,c:Cell,top:number){
 /** A pointed rib between two bays of a stone hall. `along` 1: over the line at x 2. */
 function archRib(b:Bench,h:number,along:0|1,fine:boolean){
   const steps=fine?4:2,spring=3.42,crown=h-.12,path:P2[]=[];
-  for(let i=-steps;i<=steps;i++){const t=Math.abs(i)/steps;path.push([i/steps*1.88,crown-(crown-spring)*Math.pow(t,2.4)-(i?.02:0)]);}
+  for(let i=-steps;i<=steps;i++){const t=Math.abs(i)/steps;path.push([i/steps*1.88,crown-(crown-spring)*Math.pow(t,1.9)-(i?.02:0)]);}
   rib(b,path,.11,.20,'stone',(t,y,d)=>along?[2+d,y,-t]:[t,y,2+d]);
 }
 type P2=readonly [t:number,y:number];
@@ -130,7 +130,7 @@ function rib(b:Bench,path:readonly P2[],half:number,thick:number,key:MaterialKey
 /** A hall of the circus: four panels of cloth that hang through to the middle, and a frieze above the canvas walls. */
 function buildTent(kit:Kit,b:Bench,c:Cell,h:number){
   const sag=.42,k:P3=[0,h-sag,0],q:P3[]=[[-2,h,-2],[2,h,-2],[2,h,2],[-2,h,2]];
-  for(let i=0;i<4;i++){const a=q[i],d=q[(i+1)%4],m:P3=[(a[0]+d[0])/2,h,(a[2]+d[2])/2];b.quad((c.x+c.z+i)&1?'circusRed':'circusIvory',a,d,m[0]?[m[0]*.5,h-sag*.55,m[2]*.5]:[m[0]*.5,h-sag*.55,m[2]*.5],k);b.quad((c.x+c.z+i)&1?'circusRed':'circusIvory',a,k,k,k);}
+  for(let i=0;i<4;i++)b.quad((c.x+c.z+i)&1?'circusRed':'circusIvory',q[i],q[(i+1)%4],k,k,[q[i],k]);
   DIR.forEach(([dx,dz],d)=>{
     const n=kit.layout.grid.get((c.x+dx)+','+(c.z+dz));if(n||bayOf(kit,c,d)||h<4.4)return;
     kit.box(c.x*4+dx*1.95,(h+4.1)/2,c.z*4+dz*1.95,dx?.06:4,h-4.1,dx?4:.06,'circusRed',ALL&~(dx?PZ|NZ:PX|NX)&~PY);
@@ -225,7 +225,7 @@ function torii(kit:Kit,b:Bench,v:number){
   // 貫, tied through both posts, and 笠木, whose two ends rise.
   b.box(0,2.90,v,3.7,.20,.14,VERMILION,fine?ALL&~(PX|NX):DOWN_Z);
   const y0=3.29,y1=3.55,a=.12,g=[[-1.95,y0,v],[1.95,y0,v]] as const;
-  for(const [p,q,lp,lq] of [[-1.95,-1.0,.10,0],[-1.0,1.0,0,0],[1.0,1.95,0,.10]]){
+  for(const [p,q,lp,lq] of fine?[[-1.95,-1.0,.10,0],[-1.0,1.0,0,0],[1.0,1.95,0,.10]]:[[-1.95,1.95,0,0]]){
     b.quad(VERMILION,[p,y0+lp,v+a],[q,y0+lq,v+a],[q,y1+lq,v+a],[p,y1+lp,v+a],g);b.quad(VERMILION,[q,y0+lq,v-a],[p,y0+lp,v-a],[p,y1+lp,v-a],[q,y1+lq,v-a],g);
     b.quad(VERMILION,[p,y0+lp,v-a],[q,y0+lq,v-a],[q,y0+lq,v+a],[p,y0+lp,v+a],g);if(fine)b.quad('black',[p,y1+lp,v+a],[q,y1+lq,v+a],[q,y1+lq,v-a],[p,y1+lp,v-a],g);
   }
@@ -233,7 +233,7 @@ function torii(kit:Kit,b:Bench,v:number){
 }
 /** The orchestra has no gods: its file of gates is a file of pointed frames. */
 function pointedFrame(kit:Kit,b:Bench,v:number){
-  const steps=kit.mobile?2:4,path:P2[]=[];for(let i=-steps;i<=steps;i++){const t=Math.abs(i)/steps;path.push([i/steps*1.54,4.02-1.16*Math.pow(t,2.2)-(i?.03:0)]);}
+  const steps=kit.mobile?2:4,path:P2[]=[];for(let i=-steps;i<=steps;i++){const t=Math.abs(i)/steps;path.push([i/steps*1.54,4.02-1.16*Math.pow(t,1.6)-(i?.03:0)]);}
   rib(b,path,.11,.22,'stone',(t,y,d)=>[t,y,v+d]);
   for(const s of [-1,1]){b.box(s*1.65,1.40,v,.22,2.80,.22,'stone',SIDES);b.box(s*1.64,2.84,v,.30,.08,.30,'dark',ALL);b.box(s*1.65,.12,v,.32,.24,.32,'stone',ALL&~NY);}
 }
@@ -255,12 +255,12 @@ function timberSet(kit:Kit,b:Bench,c:Cell,v:number){
   b.geometry(new THREE.CylinderGeometry(.12,.12,cap*2,sides,1,false).rotateZ(Math.PI/2).translate(0,2.92,v),'wood');
   if(!kit.mobile)for(const s of [-1,1])b.beam([s*1.55,2.30,v],[s*1.18,2.82,v],.09,.09,'wood',false);
 }
-/** 行灯 on a post among the feet of the gates: light from below, and red over it. */
+/** 行灯 on a post among the feet of the gates: light from below, and red over it. Where four ways meet no side is closed: there it stands in a corner, behind two of the feet. */
 function standAndon(kit:Kit,c:Cell,w:Way){
-  const closed=[0,1,2,3].filter(d=>!w.open[d]),walls=closed.filter(d=>bayOf(kit,c,d)!=='rail'),list=walls.length?walls:closed;if(!list.length)return;
-  const d=list[(Math.floor((c.x+c.z)/3)&1)%list.length],b=bench(kit,c.x*4,c.z*4,[0,2,1,3][d]),v=w.run>=0?-.67:0,u=1.63,metal:MaterialKey=kit.circus?'circusBrass':'dark';
+  const closed=[0,1,2,3].filter(d=>!w.open[d]),walls=closed.filter(d=>bayOf(kit,c,d)!=='rail'),list=walls.length?walls:closed,pick=Math.floor((c.x+c.z)/3)&1,corner=!list.length;
+  const b=bench(kit,c.x*4,c.z*4,corner?pick*2:[0,2,1,3][list[pick%list.length]]),v=corner?1.72:w.run>=0?-.67:0,u=corner?1.72:1.63,metal:MaterialKey=kit.circus?'circusBrass':'dark';
   const shade:MaterialKey=kit.circus?'circusGlow':'light';
   b.box(u,.37,v,.08,.74,.08,metal,SIDES);b.box(u,.95,v,.23,.36,.23,shade,SIDES);b.box(u,.755,v,.28,.03,.28,metal,ALL);b.box(u,1.145,v,.29,.03,.29,metal,ALL);
   if(!kit.mobile)for(const s of [-1,1])for(const t of [-1,1])b.box(u+s*.115,.95,v+t*.115,.022,.36,.022,metal,SIDES);
-  const [x,,z]=b.at([u-.24,0,v]);kit.fixture(x,.95,z,undefined,0,0,6);b.done();
+  const [x,,z]=b.at(corner?[u-.17,0,v-.17]:[u-.24,0,v]);kit.fixture(x,.95,z,undefined,0,0,6);b.done();
 }

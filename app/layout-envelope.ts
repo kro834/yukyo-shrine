@@ -5,6 +5,8 @@ export type Box={minX:number;maxX:number;minZ:number;maxZ:number;minY?:number;ma
 export type Narrow={x:number;z:number;alongX:boolean;/** Underside of its ceiling. */h:number};
 /** Rail towards a garden: boarded to the floor, so a crouching body disappears behind it. */
 export const RAIL={height:1.1,half:.18} as const;
+/** Top of the low bank between a moat and lowered land: no obstacle to anything. */
+export const DYKE=.1;
 const LINED=new Set(['passage','hall','stone','yokocho']);
 /** Which cells get the inner lining that leaves 2.72 m. Layouts without sections keep today's rule. */
 const lined=(c:Cell)=>c.section?c.kind!=='cave'&&c.kind!=='field'&&(c.section==='lane'||c.section==='low'&&LINED.has(c.kind)):c.kind==='passage'||c.kind==='yokocho';
@@ -43,7 +45,7 @@ export function encloseLayout(grid:ReadonlyMap<string,Cell>,rooms:readonly Room[
  }
  // The far sides of the gardens: walls to the eye, to lamps and to a thrown bell. Neighbouring bays make one box.
  const backs:Wall[]=[],lines=new Map<string,number[]>();
- for(const b of garden?.backs??[]){const [dx,dz]=DIR[b.dir],x=b.x*4+dx*2,z=b.z*4+dz*2,alongX=!!dz;backs.push({x,z,alongX,h:3,insideX:-dx||0,insideZ:-dz||0,garden:b.garden});const k=(alongX?'x':'z')+(alongX?z:x);let l=lines.get(k);if(!l)lines.set(k,l=[]);l.push(alongX?x:z);}
+ for(const b of garden?.backs??[]){const [dx,dz]=DIR[b.dir],x=b.x*4+dx*2,z=b.z*4+dz*2,alongX=!!dz;backs.push({x,z,alongX,h:b.dyke?DYKE:3,insideX:-dx||0,insideZ:-dz||0,garden:b.garden,...b.dyke?{open:'rail' as const}:{}});if(b.dyke)continue;const k=(alongX?'x':'z')+(alongX?z:x);let l=lines.get(k);if(!l)lines.set(k,l=[]);l.push(alongX?x:z);}
  for(const [k,l] of lines){const alongX=k[0]==='x',c=+k.slice(1),v=[...new Set(l)].sort((a,b)=>a-b);for(let i=0;i<v.length;i++){const a=v[i]-2;while(v[i+1]===v[i]+4)i++;const b=v[i]+2;obstacles.push(alongX?{minX:a,maxX:b,minZ:c-RAIL.half,maxZ:c+RAIL.half}:{minX:c-RAIL.half,maxX:c+RAIL.half,minZ:a,maxZ:b});}}
  return {walls,doors:[...openings.values()],obstacles,narrows,backs};
 }

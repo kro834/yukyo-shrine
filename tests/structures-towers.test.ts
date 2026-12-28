@@ -15,7 +15,7 @@ import {DIR,floorAt,stand} from '../app/structures/plan.ts';
 import {FAR,StructureRuntime,UNSEEN} from '../app/structures/runtime.ts';
 import {assemble} from '../app/structures/shell.ts';
 import sazae from '../app/structures/kinds/sazae.ts';
-import shoro,{HIT,logSway,STRIKER} from '../app/structures/kinds/shoro.ts';
+import shoro,{HIT,logSway,SETTLED,STRIKER} from '../app/structures/kinds/shoro.ts';
 import {CROWN_LAMP,GAP} from '../app/structures/kinds/shoro-crowns.ts';
 import type {Kind,Placed,RuleContext} from '../app/structures/types.ts';
 
@@ -83,6 +83,13 @@ test('the bell is struck once in a run, from the deck, and calls to the foot of 
     houses.reset();assert.deepEqual(log.power.at(-1),[CROWN_LAMP,6,0]);assert.equal(houses.prompt(at,0),'鐘を撞く');assert.ok(!shown(pose(houses,'coil'))&&!shown(pose(houses,'shutter0')));
   }
 });
+test('the question for the bell, asked in every picture, makes no objects and agrees with the plan in every turn',()=>{
+  for(const turn of TURNS){
+    const p=lay(shoro,turn),{ctx}=context();let asked=0;const count=<A extends unknown[],R>(f:(...a:A)=>R)=>(...a:A)=>{asked++;return f(...a);},rule=shoro.rule!({...p,local:count(p.local),point:count(p.point)},ctx),spots:[Position,string][]=[];
+    for(let u=-5.5;u<6;u+=.5)for(let v=-5.5;v<6;v+=.5)spots.push([p.point(u,v),v<.9&&u>2&&Math.hypot(u-2.9,v)<1.8?'鐘を撞く':'']);
+    asked=0;for(const [at,text] of spots)assert.equal(rule.prompt!(at,0),text);assert.equal(asked,0);
+  }
+});
 test('first night and finale refuse before the clock is asked',()=>{
   const {p,log,houses}=night(),at=p.point(STRIKER.x,STRIKER.z);houses.bind(180);assert.equal(houses.interact(at,0),true);assert.deepEqual(log.struck,[]);assert.equal(log.say[0],'まだ、固く縛られている');
   const end=night();end.houses.finale();assert.equal(end.houses.prompt(at,0),'');assert.ok(shown(pose(end.houses,'cord')));
@@ -99,9 +106,9 @@ test('the log swings, meets the bronze once and never passes through it; the lam
 });
 test('a bell that calls while the log still swings takes it along without a jump, at every picture rate',()=>{
   for(const fps of [20,60,144])for(let at=.1;at<9.5;at+=.37){
-    const {p,log,houses}=night(),spot=p.point(STRIKER.x,STRIKER.z),dt=1/fps;houses.interact(spot,0);let last=0,least=0,rang=0;
-    for(let t=0;t<14;t+=dt){if(t>=at)log.phase=1;houses.step(dt,spot,0);const x=pose(houses,'log')[12];assert.ok(Math.abs(x-last)<6*dt,`${fps} fps, bell after ${at.toFixed(2)} s: ${last} to ${x}`);assert.ok(x>=-GAP-1e-6);last=x;if(t>at&&t<at+HIT+dt)least=Math.min(least,x);}
-    rang=log.cue.filter(c=>c==='log').length;assert.equal(rang,at<HIT?1:2);assert.ok(least<-GAP*.8,'it meets the bronze');
+    const {p,log,houses}=night(),spot=p.point(STRIKER.x,STRIKER.z),dt=1/fps;houses.interact(spot,0);let last=0,least=0;
+    for(let t=0;t<14;t+=dt){if(t>=at)log.phase=1;houses.step(dt,spot,0);const x=pose(houses,'log')[12];assert.ok(Math.abs(x-last)<6*dt,`${fps} fps, bell after ${at.toFixed(2)} s: ${last} to ${x}`);assert.ok(x>=-GAP-1e-6);last=x;if(at<HIT+SETTLED||t>at&&t<at+HIT+dt)least=Math.min(least,x);}
+    const rang=log.cue.filter(c=>c==='log').length;assert.equal(rang,at<HIT+SETTLED?1:2,`${fps} fps, ${at}`);assert.ok(least<-GAP*.8,'it meets the bronze');
   }
 });
 test('a broken clock tick does not stop the log for the rest of the night',()=>{

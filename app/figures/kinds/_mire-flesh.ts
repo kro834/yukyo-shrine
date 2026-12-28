@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {dice,mix,noise,smooth,type Bind,type Layer,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
 import {line,mound} from '../relief.ts';
 import {DORO_DRY,HADA,HOLE,KAMI_NO_KE,SUSU,TSUME} from '../palette.ts';
-import {cling,SOAKED,wetness} from './_mire-mound.ts';
+import {blotch,cling,SOAKED,wetness} from './_mire-mound.ts';
 
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x;
 const table=(rows:readonly (readonly [number,number])[])=>(y:number)=>{let i=0;while(i<rows.length-2&&y>rows[i+1][0])i++;const [a,p]=rows[i],[b,q]=rows[i+1],t=clamp((y-a)/(b-a));return mix(p,q,t);};
@@ -59,7 +59,7 @@ function clump(s:Sculpt,path:readonly THREE.Vector3[],w:number,bind:Bind,steps:n
  const c=new THREE.CatmullRomCurve3([...path],false,'centripetal'),n=Math.max(3,Math.round(steps*(s.detail<.9?.75:1))),T=new THREE.Vector3(),N=new THREE.Vector3(),S=new THREE.Vector3();
  s.net({nu:3,nv:n,exact:true,closed:true,stuff,bind,shade:(_p,u,v)=>mix(.7,1,smooth(0,.2,v))*(Math.round(u*3)%3===1?1.1:.75),at:(u,v,out)=>{
   c.getPointAt(v,out);c.getTangentAt(v,T);N.set(out.x-SKULL[0],(out.y-SKULL[1])*(out.y<SKULL[1]?.15:.8),out.z-SKULL[2]).addScaledVector(T,-N.dot(T)).normalize();S.crossVectors(T,N);
-  const r=w*mix(.60,1,smooth(0,.14,v))*mix(1,.10,smooth(.30,1,v)),i=Math.round(u*3)%3;out.addScaledVector(S,[-1,.12,1][i]*r).addScaledVector(N,[-.05,.30,-.05][i]*r);}});
+  const r=w*mix(.75,1,smooth(0,.14,v))*mix(1,.10,smooth(.30,1,v)),i=Math.round(u*3)%3;out.addScaledVector(S,[-1,.12,1][i]*r).addScaledVector(N,[-.05,.30,-.05][i]*r);}});
 }
 /** Wet hair, parted where somebody once combed it: a dark sheet over the skull that lets no light through, and on it the clumps
  * that run from the parting past the temples and the nape out over the shoulders, where their ends are set in mud. */
@@ -80,21 +80,23 @@ export function scalp(s:Sculpt,k:number,seed:number,on:(x:number,z:number,above?
  const N=Math.round(30*k),end=(b:number)=>Math.abs(wrap(b))<PART?1:mix(1.02,1.14,noise(b*4,seed+4)),under:Stuff={...HAIR,rough:.9,wet:0,cavity:.22};
  s.net({nu:N,nv:Math.round(11*k),closed:true,stuff:under,shade:(_p,u,w)=>mix(.35,.8,noise(u*N*.7,w*2)),bind:(p,u,w)=>w*end(u*Math.PI*2)>1?glue(p,u,w):'head',at:(u,w,out)=>{const b=u*Math.PI*2;spot(b,w*end(b),.003*noise(b*6,w*3),out);},
   cut:(u,w)=>Math.abs(Math.abs(wrap(u*Math.PI*2))-PART)<Math.PI/N&&w>.52});
- // The parting: elevation 0 is the top of the skull, positive towards the brow. Clumps leave it on both sides, front ones first.
+ // The parting: elevation 0 is the top of the skull, positive towards the brow. Clumps leave it on both sides, front ones first,
+ // and further down two or three of them have stuck together to one tuft.
  const seam=(e:number)=>.05*Math.sin(e*4+seed)+.03,count=s.many(30),a=new THREE.Vector3(),b2=new THREE.Vector3();
  for(let i=0;i<count;i++){
-  const d=i%2?1:-1,g=(i>>1)/(count/2-1),e=mix(.70,-1.15,g)+.10*(r()-.5),b=d*(mix(.74,3.0,g**.72)+.16*(r()-.5)),t=edge(b),lift=.004+.0035*r(),stop=mix(1.45,2,r()),path:THREE.Vector3[]=[];
+  const d=i%2?1:-1,g=(i>>1)/(count/2-1),e=mix(.70,-1.15,g)+.10*(r()-.5),b=d*(mix(.74,3.0,g**.72)+.16*(r()-.5)),t=edge(b),lift=.004+.0035*r(),stop=mix(1.72,2,r()),path:THREE.Vector3[]=[];
   a.set(seam(e)-d*.025,Math.cos(e),Math.sin(e));b2.set(Math.sin(b)*Math.sin(t),Math.cos(t),Math.cos(b)*Math.sin(t));
   for(const q of [0,.22,.45,.70,.92])path.push(lay(new THREE.Vector3().copy(a).lerp(b2,q**.85).normalize(),lift+.003*Math.sin(Math.PI*q)));
-  for(const q of [1.2,1.5,1.8,2])if(q<=stop+.15)path.push(spot(b+.10*(r()-.5),Math.min(q,stop),lift,new THREE.Vector3()));
-  clump(s,path,mix(.0065,.0130,r()),glue,6);}
- // A short fringe has fallen forward and sticks to the brow.
- for(let i=0,m=s.many(7);i<m;i++){const b=mix(-.66,.66,(i+r())/m),t=mix(.72,.94,r()),path:THREE.Vector3[]=[];a.set(seam(.3)+.03*(r()-.5),1,mix(.05,.40,r()));b2.set(Math.sin(b)*Math.sin(t),Math.cos(t),Math.cos(b)*Math.sin(t));for(const q of [0,.35,.7,1])path.push(lay(new THREE.Vector3().copy(a).lerp(b2,q).normalize(),.0055));clump(s,path,mix(.009,.014,r()),'head',4);}
+  for(const q of [1.2,1.5,1.8,2])if(q<=stop+.15)path.push(spot(mix(b,Math.round(b*2.6)/2.6,smooth(1,1.8,q))+.05*(r()-.5),Math.min(q,stop),lift,new THREE.Vector3()));
+  clump(s,path,mix(.0088,.0155,r()),glue,6);}
+ // From the parting forward it lies side by side over the front of the skull, a wet curtain whose ends stick to the brow at unequal heights.
+ for(let i=0,m=s.many(12);i<m;i++){const g=(i+.5)/m*2-1,b=.78*g+.05*(r()-.5),t=mix(.92,1.20,r())+.12*g*g,path:THREE.Vector3[]=[];a.set(.62*g,1,-.12-.10*r());b2.set(Math.sin(b)*Math.sin(t),Math.cos(t),Math.cos(b)*Math.sin(t));
+  for(const q of [0,.3,.6,.85,1])path.push(lay(new THREE.Vector3().copy(a).normalize().lerp(b2,q).normalize(),.0045+.003*(i%2)));clump(s,path,mix(.0125,.0165,r()),'head',4);}
  // Skin shows along it. It is the one thing one sees of him when he crawls towards you.
  const line0:THREE.Vector3[]=[];for(const e of [.74,.45,.1,-.3,-.7])line0.push(lay(new THREE.Vector3(seam(e),Math.cos(e),Math.sin(e)).normalize(),.0062));clump(s,line0,.0042,'head',6,{...HADA,color:'#4b443b',rough:.8});
  // Ends that cling to the brow and the temples, some of them across the face.
  for(const [b,x,y,w] of [[.50,.060,.006,.0062],[-.30,-.026,.040,.0046],[-.62,-.066,-.020,.0070],[.72,.070,-.040,.0058]] as const){
-  const at=(X:number,Y:number)=>{const c=Math.sqrt(Math.max(0,1-(X/wide(Y))**2));return new THREE.Vector3(cx+X,cy+Y,cz+deep(Y)*c**.92+.005);};spot(b,.86,.006,v);const from=v.clone();spot(b,1,.006,v);const X=v.x-cx;
+  const at=(X:number,Y:number)=>{const c=Math.sqrt(Math.max(0,1-(X/wide(Y))**2));return new THREE.Vector3(cx+X,cy+Y,cz+deep(Y)*c**.92+.0078);};spot(b,.86,.006,v);const from=v.clone();spot(b,1,.006,v);const X=v.x-cx;
   clump(s,[from,v.clone(),at(mix(X,x,.45)+.004*(r()-.5),mix(.080,y,.5)),at(x,y)],w,'head',5);}
 }
 /** Loose locks, two on each side: `front` hangs from the temple, the other from before the ear. While he crawls they are the
@@ -149,7 +151,7 @@ export function arm(s:Sculpt,k:number,K:string,d:number){
  const weights=(v:number):[string,number][]=>{const a=smooth(shoulder-.10,shoulder+.10,v),b=smooth(elbow-.045,elbow+.045,v);return [['chest',1-a],['arm'+K,a*(1-b)],['fore'+K,a*b]];};
  // Nothing is left on it but bone and sinew: a knob where the elbow is, the long edge of the ulna down to the wrist, a trough on either side.
  const bone=new THREE.Vector3(d*.55,-.15,-.55).normalize(),n=new THREE.Vector3(),axis=new THREE.CatmullRomCurve3(path.map(([p])=>new THREE.Vector3(d*p[0],p[1],p[2])),false,'centripetal'),centre=new THREE.Vector3();
- s.loft(path.map(([[x,y,z],r])=>({at:[d*x,y,z] as Vec,rx:r,rz:r})),{around:Math.round(12*k),steps:Math.round(19*k),stuff:SOAKED,blend:wetness,bind:(_p,_u,v)=>weights(v),ends:[false,false],
+ s.loft(path.map(([[x,y,z],r])=>({at:[d*x,y,z] as Vec,rx:r,rz:r})),{around:Math.round(12*k),steps:Math.round(19*k),stuff:SOAKED,blend:wetness,shade:blotch,bind:(_p,_u,v)=>weights(v),ends:[false,false],
   push:(p,_u,v)=>{axis.getPointAt(v,centre);n.copy(p).sub(centre);const R=n.length()||1;n.divideScalar(R);const out=n.dot(bone),fore=smooth(elbow-.02,elbow+.06,v)*smooth(1.02,.90,v),upper=smooth(shoulder,shoulder+.10,v)*smooth(elbow,elbow-.08,v),knob=bump(v-elbow,.030);
    const g=.019*knob*Math.max(0,out)**1.5-.004*knob+fore*(.0120*bump(out-1,.15)-.0105*bump(out-.45,.22)+.0045*Math.cos(out*9))+upper*(.0070*Math.cos(Math.acos(clamp(out,-1,1))*2+.6)-.0060*bump(out-.1,.22))+.007*bump(v-shoulder,.05)*Math.max(0,n.y)+.010*(noise(p.x*26,p.y*26,p.z*26)-.5)+.007*(noise(p.x*62,p.y*62,p.z*62)-.5);p.addScaledVector(n,g);}});
  // The web between arm and flank. It closes the space under the elbow while he crawls and hangs in rags when the arm goes up.

@@ -1,5 +1,4 @@
 import type {Design} from './figure.ts';
-import type {EnemyKind} from '../enemy-traits.ts';
 import {normal} from './kinds/normal.ts';
 import {danger} from './kinds/danger.ts';
 import {listener} from './kinds/listener.ts';
@@ -20,7 +19,9 @@ import {hotelGuest} from './kinds/hotelGuest.ts';
 import {hatredHotel} from './kinds/hatredHotel.ts';
 import {wrathHotel} from './kinds/wrathHotel.ts';
 
-const COMPANY:Record<EnemyKind,Design>={normal,danger,listener,watcher,stalker,mire,fox,pilgrim,warden,parallax,crusher,errorWatch,errorWeep,hatred,wrath,hotelStaff,hotelGuest};
+/** Everybody who may hunt in the house. */
+const COMPANY={normal,danger,listener,watcher,stalker,mire,fox,pilgrim,warden,parallax,crusher,errorWatch,errorWeep,hatred,wrath,hotelStaff,hotelGuest} satisfies Record<string,Design>;
+export type EnemyKind=keyof typeof COMPANY;
 /** In the hotel even the two of the finale are people of the house. */
 const IN_THE_HOTEL:Partial<Record<EnemyKind,Design>>={hatred:hatredHotel,wrath:wrathHotel};
 export const bodyOf=(hotel:boolean)=>(kind:string):Design=>hotel&&IN_THE_HOTEL[kind as EnemyKind]||COMPANY[kind as EnemyKind];

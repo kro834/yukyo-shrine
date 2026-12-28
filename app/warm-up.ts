@@ -41,18 +41,17 @@ export async function warmUp({renderer,scene,camera,target,own,arrived,pictures,
  frame();report?.(1);
 }
 /** Finds shaders that slipped past the warm-up. `arm` once everything is warm; `check` then names each new one once.
- * One integer comparison a frame while nothing happens. */
+ * A look at each of some hundred programs a frame, and nothing else while nothing happens. */
 export function programGuard(renderer:Pick<THREE.WebGLRenderer,'info'>){
- const known=new Set<string>(),programs=()=>(renderer.info.programs??[]) as unknown as readonly {name:string;type?:string;cacheKey:string}[];let armed=false,count=0,last:unknown;
+ type Program={name:string;type?:string};
+ // The list has no order: a freed program leaves its place to the last one. Only the programs themselves tell what is new.
+ const known=new WeakSet<object>(),none:Program[]=[],programs=()=>(renderer.info.programs??none) as unknown as readonly Program[],nothing:readonly string[]=[];let armed=false;
  return {
-  arm(){known.clear();for(const p of programs())known.add(p.cacheKey);armed=true;count=programs().length;last=programs().at(-1);},
-  check(){
-   const list=programs();
-   // New programs are appended, so a freed one and a new one in the same frame still change the end of the list.
-   if(!armed||list.length===count&&list.at(-1)===last)return [];
-   count=list.length;last=list.at(-1);const fresh:string[]=[];
-   for(const p of list)if(!known.has(p.cacheKey)){known.add(p.cacheKey);fresh.push(p.name||p.type||'unnamed');}
-   return fresh;
+  arm(){for(const p of programs())known.add(p);armed=true;},
+  check():readonly string[]{
+   let fresh:string[]|undefined;
+   if(armed)for(const p of programs())if(!known.has(p)){known.add(p);(fresh??=[]).push(p.name||p.type||'unnamed');}
+   return fresh??nothing;
   },
  };
 }

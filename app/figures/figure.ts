@@ -54,7 +54,7 @@ export type Frame={
 };
 export type Design={
  /** Bones and surfaces, in metres, standing on y=0 and facing +z. `variant` counts beings of one kind, so that no two are twins. */
- build(s:Sculpt,variant:number):void;
+ build(s:Sculpt,variant:number):void|Generator<void>;
  /** How many variants `build` tells apart. */
  variants?:number;
  /** Limbs and spring chains. */

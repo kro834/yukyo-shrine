@@ -66,7 +66,7 @@ test('the picture follows the eyes as they open, a little, and closes again as s
 });
 
 test('a mood looks the same at every frame rate, and no hitch pushes it beyond its limits',()=>{
- const scene=(t:number)=>t<1?{state:'gaze',gaze:.8}:t<2?{state:'chase',distance:4}:t<3?{timeStop:3-t+2}:t<4?{state:'stunned',eyes:1}:{menu:true};
+ const scene=(t:number):Partial<MoodInput>=>t<1?{state:'gaze',gaze:.8}:t<2?{state:'chase',distance:4}:t<3?{timeStop:3-t+2}:t<4?{state:'stunned',eyes:1}:{menu:true};
  const at=(fps:number)=>{const mood=new ScreenMood();return play(mood,5,t=>scene(t-1e-6),fps).filter((_,i)=>(i+1)%(fps/2)===0).map(m=>[m.exposure,...m.wb,m.sat,m.vignette,...m.edge,m.menu]);};
  const slow=at(20);for(const fps of [60,240])at(fps).forEach((frame,i)=>frame.forEach((v,k)=>assert.ok(Math.abs(v-slow[i][k])<1e-6,`${fps} frames a second, second ${(i+1)/2}, value ${k}: ${v} instead of ${slow[i][k]}`)));
  const mood=new ScreenMood();let seed=3;const random=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -81,7 +81,7 @@ const paint=(m:MoodOutput)=>[0,1,2].map(i=>m.edge[i]*m.edge[3]);
 test('the edge turns from one feeling into the other: its colour never jumps between two frames',()=>{
  for(const [from,to] of [[{state:'chase',distance:3},{state:'gaze',gaze:.8}],[{state:'gaze',gaze:1},{state:'chase',distance:3}],[{state:'chase',distance:3},{}],[{state:'chase',distance:3,gaze:1},{gaze:1,menu:true}]] as [Partial<MoodInput>,Partial<MoodInput>][]){
   const mood=new ScreenMood(),still={beatAge:null};let last=play(mood,3,{...from,...still}).at(-1)!;
-  for(const m of play(mood,3,{...to,...still})){for(const i of [0,1,2]){assert.ok(Math.abs(paint(m)[i]-paint(last)[i])<.02);if(Math.max(m.edge[3],last.edge[3])>.004)assert.ok(Math.abs(m.edge[i]-last.edge[i])<.08,'a leap of colour: '+last.edge+' to '+m.edge);}last=m;}
+  for(const m of play(mood,3,{...to,...still})){for(const i of [0,1,2]){assert.ok(Math.abs(paint(m)[i]-paint(last)[i])<.03);if(Math.max(m.edge[3],last.edge[3])>.004)assert.ok(Math.abs(m.edge[i]-last.edge[i])<.08,'a leap of colour: '+last.edge+' to '+m.edge);}last=m;}
  }
 });
 

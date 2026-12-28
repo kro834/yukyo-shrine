@@ -25,8 +25,11 @@ const BED={u:2,half:1.95,long:4,pitch:.15};
 const DEN=[.9,-1.25,3.25,1.5] as const,CLEAR=1.15;
 const LAMP={u:-5.25,v:-7.2},TRAY={u:5.13,v:0},FIRE={u:-5.22,v:4},CUSHION={u:-2,v:-4},CORD={u:-2,v:.2},SCREEN={u:2,v:-4.4,w:2.9};
 const MOON='#A9BEE0',EMBER='#FF8C4C';
-/** Quilt walls end just under 1.1 m: from there on the runtime takes a gate for a wall of the house and hides rooms behind it. */
+/** The full quilt ends just under 1.1 m: from there on the runtime takes a gate for a wall of the house and hides rooms behind it. */
 const SOFT=1.095;
+/** Its two closed sides are no gates, so they may be as high as the cloth hides: no eye at 2.05 m looks over them at a body
+ * crouched anywhere in the hollow. A hand higher than the brim, for the cloth on top cannot be a box. */
+const HIDE=1.85;
 
 // ---- Colours -----------------------------------------------------------------------------------------------------------
 type Cloth={quilt:MaterialKey;tint:string;sheet:MaterialKey;pale:string;lacquer:MaterialKey;bowl:MaterialKey;cushion:MaterialKey;fire:MaterialKey;pull:MaterialKey;roof:MaterialKey};
@@ -39,12 +42,12 @@ const CLOTHS:Partial<Record<StageId,Cloth>>={
 const clothOf=(stage:StageId)=>CLOTHS[stage]??HOUSE;
 
 // ---- What the house has to leave out -------------------------------------------------------------------------------------
-/** The walls of the house around a dressed room, from outside only: the room has its own inside, and toward the garden
+/** The walls of the house around a dressed room, from outside only (between two rooms either may have raised the wall): the room has its own inside, and toward the garden
  * its own outside as well. Every other wall comes back as it is; null: not needed at all. */
 export function wallBeside(room:Pick<Placed,'cells'>|undefined,w:Wall,grid:{get(key:string):Cell|undefined}):Wall|null{
   if(!room)return w;
   const at=(s:number)=>[Math.round((w.x+w.insideX*2*s)/4),Math.round((w.z+w.insideZ*2*s)/4)] as const,inside=([x,z]:readonly [number,number])=>room.cells.some(c=>c.x===x&&c.z===z);
-  if(!inside(at(1)))return w;
+  if(!inside(at(1)))return w.twoSided&&inside(at(-1))?{...w,twoSided:false}:w;
   const beyond=grid.get(at(-1).join());return beyond?{...w,insideX:-w.insideX,insideZ:-w.insideZ,kind:beyond.kind,h:beyond.h,twoSided:false}:null;
 }
 
@@ -97,7 +100,7 @@ function floorAndCeiling(b:Bench,skin:Skin){
   for(let i=0;i<3;i++)for(let j=0;j<2;j++){const u=(i-1)*3.94,v=(j-.5)*7.9,h=3.92/2,q=(x0:number,x1:number,y:number,key:MaterialKey)=>facing(b,key,[[x0,y,v-3.94],[x1,y,v-3.94],[x1,y,v+3.94],[x0,y,v+3.94]],[0,1,0]);
     q(u-h,u+h,.004,'tatami');for(const s of [-1,1])q(u+s*h-(s>0?.2:0),u+s*h+(s>0?0:.2),.012,'tatamiTrim');}
   facing(b,'planks',[[-U,CEILING,-V],[U,CEILING,-V],[U,CEILING,V],[-U,CEILING,V]],[0,-1,0]);
-  for(let k=1;k<(skin.fine?7:4);k++){const v=-V+2*V*k/(skin.fine?7:4);b.beam([-U,CEILING-.09,v],[U,CEILING-.09,v],.16,.18,'dark',false,false);}
+  for(let k=1;k<(skin.fine?7:3);k++){const v=-V+2*V*k/(skin.fine?7:3);b.beam([-U,CEILING-.09,v],[U,CEILING-.09,v],.16,.18,'dark',false,false);}
 }
 
 // ---- Outside -------------------------------------------------------------------------------------------------------------
@@ -156,14 +159,15 @@ function den(b:Bench,fine:boolean,cloth:Cloth){
 }
 function* bed(b:Bench,p:Placed,skin:Skin,cloth:Cloth):Generator<void>{
   const {fine}=skin,lift=planLift(p.plan),ground=(u:number,v:number)=>lift(u,v)??0,{u,half,long}=BED;
-  /** Cloth over the mound; `puff` is what the filling adds between two seams. */
-  const spread=(key:MaterialKey,v0:number,v1:number,over:number,puff:number,nu:number,nv:number)=>{
-    const y=(a:number,c:number)=>{const e=Math.min(a,nu-a,1)*Math.min(c,nv-c,1);return ground(u-half+2*half*a/nu,v0+(v1-v0)*c/nv)+(e>0?over+puff*((a+c)&1):.012);},at=(a:number,c:number):P3=>[u-half+2*half*a/nu,y(a,c),v0+(v1-v0)*c/nv];
+  /** Cloth over the mound; `puff` is what the filling adds between two seams, `hem` how thick its northern edge is. */
+  const spread=(key:MaterialKey,v0:number,v1:number,over:number,puff:number,nu:number,nv:number,hem=.012)=>{
+    const y=(a:number,c:number)=>{const e=Math.min(a,nu-a,1)*Math.min(c,nv-c,1);return ground(u-half+2*half*a/nu,v0+(v1-v0)*c/nv)+(e>0?over+puff*((a+c)&1):c?.012:hem);},at=(a:number,c:number):P3=>[u-half+2*half*a/nu,y(a,c),v0+(v1-v0)*c/nv];
     for(let a=0;a<nu;a++)for(let c=0;c<nv;c++)facing(b,key,[at(a,c),at(a+1,c),at(a+1,c+1),at(a,c+1)],[0,1,0]);
   };
-  spread(cloth.sheet,-long,2,.035,0,fine?6:4,fine?8:4);b.done();yield;
+  // It ends just under the hem of the quilt: on a coarse mesh the two would cut through each other on top of the mound.
+  spread(cloth.sheet,-long,1.72,.035,0,fine?6:4,fine?8:4);b.done();yield;
   // The foot of the quilt lies as it was left; its upper half is thrown back over the hollow.
-  spread(cloth.quilt,1.62,long+.1,.07,.07,fine?9:4,fine?6:3);
+  spread(cloth.quilt,1.62,long+.1,.07,.07,fine?9:4,fine?6:3,.05);
   den(b,fine,cloth);
   // Pillow: the ends stay, the middle is a moving part.
   for(const s of [-1,1])b.box(u+s*.72,.44,-3.3,.5,.4,.95,cloth.sheet,ALL&~NY);for(const s of [-1,1])b.box(u+s*.99,.44,-3.3,.06,.3,.8,cloth.quilt,ALL&~NY);
@@ -183,21 +187,21 @@ function* things(b:Bench,skin:Skin,cloth:Cloth):Generator<void>{
   for(const v of [-3.6,3.6])b.fixture(U-1.1,2.8,v,MOON,4.5);b.fixture(U-1.1,6.2,0,MOON,5);b.fixture(FIRE.u,1.35,FIRE.v,EMBER,2.4);
   // 膳: supper, served to somebody who has not come yet. Legs, tray, rim.
   {const {u,v}=TRAY,t=.45;b.box(u,t-.05,v,1.2,.07,1.2,cloth.lacquer);for(const s of [-1,1]){b.box(u+s*.45,.18,v,.08,.36,1,cloth.lacquer,ALL&~(PY|NY));b.box(u+s*.575,t+.02,v,.05,.09,1.2,cloth.lacquer);b.box(u,t+.02,v+s*.575,1.1,.09,.05,cloth.lacquer);}
-    const bowl=(x:number,z:number,r:number,h:number,key:MaterialKey)=>b.lathe([[r*.46,0],[r*.46,h*.14],[r*.86,h*.5],[r,h],[r*.93,h],[r*.78,h*.55],[0,h*.5]],t-.01,key,fine?16:9,x,z);
+    const bowl=(x:number,z:number,r:number,h:number,key:MaterialKey)=>b.lathe([[r*.46,0],[r*.46,h*.14],[r*.86,h*.5],[r,h],[r*.93,h],[r*.78,h*.55],[0,h*.5]],t-.01,key,fine?16:7,x,z);
     bowl(u-.26,v-.24,.29,.33,cloth.bowl);bowl(u-.24,v+.3,.24,.25,'black');b.box(u+.22,t+.01,v-.05,.42,.04,.3,cloth.bowl,ALL&~NY);
     for(const s of [0,.05])b.beam([u+.44+s,t+.045,v-.5],[u+.44+s*.4,t+.045,v+.5],.03,.03,'candyRed');}
   b.done();yield;
   // 火鉢 with a kettle one could bathe in.
   {const {u,v}=FIRE;for(const s of [-1,1]){b.box(u+s*.5,.56,v,.1,1.12,1.8,cloth.fire,ALL&~NY);b.box(u,.56,v+s*.85,.9,1.12,.1,cloth.fire,ALL&~NY);}b.box(u,.9,v,.92,.04,1.62,'pavement',PY);
     if(fine)for(let k=0;k<5;k++)b.box(u-.18+(k%3)*.17,.95,v-.42+(k>>1)*.14,.15,.09,.12,k%2?'black':'candyRed',ALL&~NY);
-    b.lathe([[.2,0],[.38,.12],[.42,.3],[.34,.5],[.14,.58],[.14,.63],[.05,.66],[.06,.74],[0,.76]],1.02,'steel',fine?14:8,u,v+.28);b.beam([u,1.34,v-.1],[u,1.58,v-.36],.1,.1,'steel');
+    b.lathe([[.2,0],[.38,.12],[.42,.3],[.34,.5],[.14,.58],[.14,.63],[.05,.66],[.06,.74],[0,.76]],1.02,'steel',fine?14:6,u,v+.28);b.beam([u,1.34,v-.1],[u,1.58,v-.36],.1,.1,'steel');
     b.beam([u,1.45,v-.1],[u,2,v+.05],.05,.05,'steel');b.beam([u,2,v+.05],[u,2,v+.5],.05,.05,'steel');b.beam([u,2,v+.5],[u,1.45,v+.66],.05,.05,'steel');}
   // 座布団, a hand high, with a tuft in the middle.
   {const {u,v}=CUSHION,r=1.02,m:P3=[u,.22,v];for(let k=0;k<4;k++){const [a,c]=[k,k+1].map(n=>{const s=[[-1,-1],[1,-1],[1,1],[-1,1]][n%4];return [u+s[0]*r,.1,v+s[1]*r] as P3;}),out:P3=[(a[0]+c[0])/2-u,0,(a[2]+c[2])/2-v],top=(q:P3):P3=>[u+(q[0]-u)*.86,.3,v+(q[2]-v)*.86],low=(q:P3):P3=>[u+(q[0]-u)*.9,0,v+(q[2]-v)*.9];
       facing(b,cloth.cushion,[low(a),low(c),c,a],out);facing(b,cloth.cushion,[a,c,top(c),top(a)],[out[0],1,out[2]]);facing(b,cloth.cushion,[top(a),top(c),m,m],[0,1,0]);}b.box(u,.25,v,.12,.1,.12,cloth.sheet,ALL&~NY);}
   // The lamp of the ceiling is out. Its cord hangs where a hand would find it in the dark: a hand four times as high as yours.
-  {const {u,v}=CORD,y=2.15;b.lathe([[.1,.5],[.75,.12],[.82,0],[.72,0],[.09,.4]],8.4,skin.stage==='parallel'?'candyYellow':'plaster',fine?14:8,u,v);b.beam([u-.01,CEILING,v],[u+.01,8.85,v],.06,.06,'black',false);
-    b.beam([u,y+.3,v+.3],[u,8.4,v+.3],.045,.045,'rope',false);b.lathe([[0,.62],[.07,.58],[.09,.4],[.05,.34],[.16,.08],[.13,0],[0,.02]],y-.28,skin.stage==='ultrareal'?'gold':cloth.lacquer,fine?10:6,u,v+.3);}
+  {const {u,v}=CORD,y=2.15;b.lathe([[.1,.5],[.75,.12],[.82,0],[.72,0],[.09,.4]],8.4,skin.stage==='parallel'?'candyYellow':'plaster',fine?14:6,u,v);b.beam([u-.01,CEILING,v],[u+.01,8.85,v],.06,.06,'black',false);
+    b.beam([u,y+.3,v+.3],[u,8.4,v+.3],.045,.045,'rope',false);b.lathe([[0,.62],[.07,.58],[.09,.4],[.05,.34],[.16,.08],[.13,0],[0,.02]],y-.28,skin.stage==='ultrareal'?'gold':cloth.lacquer,fine?10:5,u,v+.3);}
   b.done();yield;
 }
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
@@ -241,9 +245,9 @@ function rule(_p:Placed,ctx:RuleContext):Rule{
 }
 
 const MARK=['.....##.....','....####....','...######...','..########..','.##########.','############','.#........#.','.#.######.#.','.#.######.#.','.#.######.#.','.#.######.#.','.#.##..##.#.'];
-const kind:Kind={id:'grand',name:stage=>stage==='outer'?'遠い家':'大座敷',max:1,top:RIDGE,underDeck:false,tris:{high:5200,phone:3300,crown:2000},mark:()=>MARK,build,movers,rule,
+const kind:Kind={id:'grand',name:stage=>stage==='outer'?'遠い家':'大座敷',max:1,top:RIDGE,underDeck:false,tris:{high:4900,phone:3100,crown:2000},mark:()=>MARK,build,movers,rule,
   plans:[plan({rows:['ooo','ooo','ooo','ooo'],mouths:[],need:0,stub:0,lifts:MOUND,
-    boxes:[box(LAMP.u,LAMP.v,1.1,1.1,3.2),box(TRAY.u,TRAY.v,1.2,1.2,.45),box(FIRE.u,FIRE.v,1.1,1.8,1.2),box(CUSHION.u,CUSHION.v,2.04,2.04,.3),box(SCREEN.u,SCREEN.v,SCREEN.w,.3,2.3)],
-    gates:[[box(.675,0,.45,3.1,SOFT),box(1.9,-1.41,2.8,.3,SOFT)],[box(1.925,0,2.95,3.1,SOFT)]],
+    boxes:[box(LAMP.u,LAMP.v,1.1,1.1,3.2),box(TRAY.u,TRAY.v,1.2,1.2,.45),box(FIRE.u,FIRE.v,1.1,1.8,1.2),box(CUSHION.u,CUSHION.v,2.04,2.04,.3),box(SCREEN.u,SCREEN.v,SCREEN.w,.3,2.3),box(.675,0,.45,3.1,HIDE),box(1.9,-1.41,2.8,.3,HIDE)],
+    gates:[[],[box(1.925,0,2.95,3.1,SOFT)]],
     zones:[{kind:'low',value:CLEAR,states:[0],rects:[DEN]}]})]};
 export default kind;

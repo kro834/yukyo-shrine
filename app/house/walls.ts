@@ -36,7 +36,7 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
   if(hotel){const kind=w.kind??'hall';buildHotelWall(w,kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));if(w.twoSided)buildHotelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));litOver(kit,w,.15);return;}
   if(parallel){const cell=layout.grid.get(Math.round((w.x+w.insideX*2)/4)+','+Math.round((w.z+w.insideZ*2)/4));const kind=cell?.kind??'hall';buildParallelWall(w,kind,add);if(w.twoSided)buildParallelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add);return;}
   if(mountain){buildMountainWall(w,w.kind??'hall',add);return;}
-  if(circus){buildCircusWall(w,add,mobile);litOver(kit,w,.10);return;}
+  if(circus){buildCircusWall(w,add,mobile);litOver(kit,w,.12);return;}
   const [inner,outer]=cellsAt(kit,w),bridge=inner?.section==='bridge'&&openSides(layout).covers.has(inner.x+','+inner.z);
   const kind=bridge&&(w.kind==='field'||w.kind==='yokocho')?'passage':w.kind??'hall';
   if(gothic){
@@ -44,7 +44,7 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
     const top=underUpperDeck(w.x-2,w.x+2,w.z-2,w.z+2)?Math.min(w.h,UNDER_DECK):w.h;
     buildGothicWall({...w,h:top},add,box);
     if(w.twoSided)buildGothicWall({...w,h:top,insideX:-w.insideX,insideZ:-w.insideZ},add,box);
-    litOver(kit,w,.17);return;
+    litOver(kit,w,.185);return;
   }
   if(kind==='yokocho'){
     const adjacent=!!inner&&lined(kit,inner.x,inner.z);

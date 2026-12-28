@@ -11,7 +11,7 @@ import {viewDelta} from './view-controls.ts';
 import type {Preferences} from './preferences.ts';
 type Pos={x:number;y:number;z:number};
 /** What the hands need of a world. */
-export type PlayBody={readonly crouching:boolean;readonly riding:boolean;canRun():boolean;toggleCrouch():boolean;hold(down:boolean):void;resetHands():void;step(dt:number):boolean;
+export type PlayBody={/** Radians by which the world itself has turned the visitor since the last question. */takeTurn?():number;readonly crouching:boolean;readonly riding:boolean;canRun():boolean;toggleCrouch():boolean;hold(down:boolean):void;resetHands():void;step(dt:number):boolean;
  travel(v:{x:number;z:number},heading:number,running:boolean,dt:number):Pos&{running:boolean};move(x:number,z:number,yaw:number,sprint:boolean,dt:number):Pos&{running:boolean};camera:{position:{set(x:number,y:number,z:number):unknown};rotation:{set(x:number,y:number,z:number):unknown}}};
 export type Leave='hidden'|'blur'|'lock'|'pad';
 /** What the thumbs do; null without a touch layer. `look` is in CSS px. */
@@ -94,7 +94,7 @@ export function createHands(root:HTMLElement,host:{playing():boolean;prefs():Pre
    const far=Math.max(Math.hypot(raw.mx,raw.my),Math.hypot(keys.x,keys.z),t?Math.hypot(t.x,t.z):0),run=act.sprint(p.sprintMode,far>=.3,dt)||!!t?.run;
    const s=moveStick(raw.mx,raw.my,run),x=s.x+keys.x+(t?.x??0),z=s.z+keys.z+(t?.z??0);
    const a=stick.step(raw.lx,raw.ly,dt,o),b=arrows.step(arrow.x,arrow.y,dt,o),d=thumbs?.look(dt),c=d?viewDelta('touch',d.x,d.y,p):{yaw:0,pitch:0};
-   const yaw=a.yaw+b.yaw+c.yaw+mouse.yaw;pitch=clampPitch(pitch+a.pitch+b.pitch+c.pitch+mouse.pitch);mouse={yaw:0,pitch:0};if(dt>0)rate=yaw/dt;
+   const yaw=a.yaw+b.yaw+c.yaw+mouse.yaw+(w.takeTurn?.()??0);pitch=clampPitch(pitch+a.pitch+b.pitch+c.pitch+mouse.pitch);mouse={yaw:0,pitch:0};if(dt>0)rate=yaw/dt;
    if(act.pressed('turn')&&!w.riding)turn.press(heading,rate,x);if(act.released('turn'))turn.release(TURN.tap*p.textScale);
    const r=turn.step(dt,heading,yaw,p.lessMotion);if(r.committed){loco.turnBy(r.heading-heading);pitch=0;}heading=r.heading;
    w.camera.rotation.set(pitch*(1-r.level),r.view,0);w.hold(act.held('use'));

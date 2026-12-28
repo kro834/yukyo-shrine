@@ -123,7 +123,7 @@ export function createRules(site:Site){
     const doorMoved=hands.step(dt,live);s.walls=now.walls;
     search.look(s,doorMoved);works.settle(live);finds.step();altar.step();search.burn(s);
     finale.stepOmen(live);finale.stepRite(dt,live);
-    const caught=now.awake&&!goal.completed&&enemies.update(live,camera.position,ground.masks,now.elevation,ground.upper,seen>0,ground.third,torch.visible);
+    const caught=now.awake&&!goal.completed&&enemies.update(live,camera.position,ground.masks,now.elevation,ground.upper,seen>0,ground.third,torch.visible)&&!works.dropping;
     if(!caught&&!gallery)tools.stepWards(dt,live);
     const chase=threat.step(dt,live,caught,seen>0);
     if(!caught&&!gallery&&!enemies.finalKind){night.step(live,chase);threat.direct(live);}
@@ -145,7 +145,7 @@ export function createRules(site:Site){
       ground.refresh();search.reset(mode,omens);reach.renew();signals.mode?.(mode);
     },
     get riding(){return riding(place);},
-    move:body.move,travel:body.travel,canRun:()=>body.stamina.canSprint,toggleCrouch:body.toggleCrouch,
+    move:body.move,travel:body.travel,takeTurn:works.takeTurn,canRun:()=>body.stamina.canSprint,toggleCrouch:body.toggleCrouch,
     hold:hands.hold,resetHands:hands.release,press:reach.press,
     useItem:tools.use,stopTime:tools.stopTime,useMirror:tools.useMirror,
     /** The same facts, and whether a gate has just changed over before his eyes. */

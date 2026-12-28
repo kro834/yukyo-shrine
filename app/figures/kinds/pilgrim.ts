@@ -21,7 +21,7 @@ type Channel=keyof Attitude;
 /** Tired: he hangs from the staff, the boughs droop. Everything else is told as a difference from this. */
 const WALK:Attitude={pelvis:[-.012,.915,-.095],trunk:[15,-2,0],head:[7,3],hat:[0,1.5,0,0,0,0,0],doors:[0,0,0],kneel:[0],left:[.248,.835,.060],fist:[.22],holds:[0,1.32],tip:[-.31,0,.05],grip:[-.325,1.10,.20],steps:[1],main:[9,-6, 4,9, -46,60],fork:[35,8, 44,50],second:[-20,4, -50,32, -66,60],shiver:[1.5]};
 /** Noticed: straight up, as if sap had risen; hat back, the split wood against the black of its underside, the coat open. */
-const OPEN:Partial<Attitude>={pelvis:[-.022,.913,-.055],trunk:[1,-3,0],head:[-9,-3],hat:[-15,-2,0,.012,-.03,0,0],doors:[21,-21,0],left:[.300,.900,.075],fist:[-.10],tip:[-.33,0,.13],grip:[-.325,1.12,.13],main:[2,-4, -7,3, 16,-9],second:[-13,-3, -27,2, -20,8],fork:[25,-4, 40,2],shiver:[0]};
+const OPEN:Partial<Attitude>={pelvis:[-.022,.935,-.055],trunk:[1,-3,0],head:[-9,-3],hat:[-15,-2,0,.012,-.03,0,0],doors:[21,-21,0],left:[.300,.900,.075],fist:[-.10],tip:[-.33,0,.13],grip:[-.325,1.12,.13],main:[2,-4, -7,3, 11,-7],second:[-13,-3, -27,2, -20,8],fork:[25,-4, 40,2],shiver:[0]};
 const DRAWN:Partial<Attitude>={pelvis:[0,.695,-.055],trunk:[21,0,0],head:[34,0],hat:[40,0,0,0,-.04,0,0],doors:[6,-6,0],left:[0,0,0],fist:[1],holds:[1,.965],tip:[-.05,0,.38],grip:[-.05,1.10,.36],steps:[0],main:[6,0, 14,-136, 8,-176],second:[-12,-9, -28,-126, -10,-172],fork:[75,-47, 20,-168],shiver:[0]};
 const RUSH:Partial<Attitude>={pelvis:[.02,.840,-.090],trunk:[28,3,0],head:[32,0],hat:[40,2,0,0,-.06,0,0],doors:[8,-8,0],left:[.285,1.00,.20],fist:[.75],tip:[-.29,.02,-.46],grip:[-.285,.93,.17],steps:[0],main:[-3,14, -2,30, -6,44],second:[-8,16, -12,34, -10,48],fork:[24,10, 34,26],shiver:[.5]};
 /** The last metre: they close round the one in front. */
@@ -47,7 +47,7 @@ const OWN:Record<string,Partial<Record<Channel,readonly [number,number]>>>={rush
  * or they would sweep the whole corridor. */
 const LAG:Record<string,Partial<Record<Channel,readonly number[]>>>={rush:{main:[0,.028,.056],second:[0,.028,.056],fork:[.02,.048]},windup:{main:[.08,.11,0],second:[.08,.11,0],fork:[.09,0]},recover:{main:[.12,.10,0],second:[.12,.10,0],fork:[.10,0]},trace:{main:[0,.02,.10],second:[0,.04,.10],fork:[.03,.10]},stunned:{main:[.06,.03,0],second:[.06,.03,0],fork:[.05,0]}},WOOD=new Set<string>(['main','fork','second']);
 type Place={x:number;y:number;z:number};
-type Memory={key:string;since:number;t:number;last:Attitude|null;from:Attitude|null;/** Foot of the staff in the world. */foot:{x:number;z:number;fx:number;fz:number;swing:number;time:number;armed:boolean;poke:number}|null;/** Where he was; how far his feet have come home since he stopped, now and one picture ago; where each foot is, and how far
+type Memory={key:string;since:number;/** Seconds the change takes at least: longer the deeper he knelt, fixed when it begins, or the rest of the way would snap. */rise:number;t:number;last:Attitude|null;from:Attitude|null;/** Foot of the staff in the world. */foot:{x:number;z:number;fx:number;fz:number;swing:number;time:number;armed:boolean;poke:number}|null;/** Where he was; how far his feet have come home since he stopped, now and one picture ago; where each foot is, and how far
   * that is from its footfall, in the world. */x:number;z:number;rest:number;before:number;stood:Place[];off:Place[]};
 const memories=new WeakMap<Rig,Memory>(),hems=new WeakMap<Rig,SpringTuning[]>(),copy=(a:Attitude)=>Object.fromEntries(Object.entries(a).map(([k,v])=>[k,[...v]])) as Attitude;
 const towards=(a:Attitude,b:Partial<Attitude>,w:number,only?:readonly Channel[])=>{if(w<=0)return;for(const k of only??Object.keys(b) as Channel[]){const to=b[k];if(to)to.forEach((x,i)=>{a[k][i]+=(x-a[k][i])*w;});}};
@@ -105,14 +105,16 @@ function intent(f:Frame):Attitude{
  }
  a.shiver[0]*=f.beat==='recover'?1:f.idle;return a;
 }
+/** Dead wood on the back of one who gets up: first it draws in from the side, then link after link stands up, or it would sweep the corridor's wall. Shares of the rise: sideways, then each link. */
+const UNFOLD:readonly (readonly number[])[]=[[0,.45],[0,.70],[.25,1],[.35,1]];
 /** Every change of mind starts from where he is and is over after a fixed time: no part ever jumps, and still is still.
  * A struck body is not posed until it stirs again, so that gap is no absence: he gets up from his knees. */
 function settle(f:Frame,m:Memory,a:Attitude){
  const key=f.beat&&f.read==='chase'?f.beat:f.read,gone=Math.abs(f.t-m.t)>.25&&m.key!=='stunned';m.t=f.t;m.since+=f.dt;
  if(gone||!m.last){m.from=null;m.since=9;m.foot=null;}
- else if(key!==m.key){const from=copy(m.last);for(const k of Object.keys(a) as Channel[]){if(WOOD.has(k))nearer(from[k],a[k],key==='stunned'?100:1);a[k].forEach((x,i)=>{from[k][i]-=x;});}m.from=from;m.since=f.dt;}
+ else if(key!==m.key){const from=copy(m.last);for(const k of Object.keys(a) as Channel[]){if(WOOD.has(k))nearer(from[k],a[k],key==='stunned'?100:1);a[k].forEach((x,i)=>{from[k][i]-=x;});}m.from=from;m.since=f.dt;m.rise=key==='stunned'||f.sleep>0?0:.6*m.last.kneel[0];}
  m.key=key;
- if(m.from){let left=false;for(const k of Object.keys(a) as Channel[]){const [from,to]=OWN[key]?.[k]??[0,m.last&&m.last.kneel[0]>.5&&key!=='stunned'&&f.sleep<=0?.6:TURNS[key]??.2],lag=LAG[key]?.[k];m.from[k].forEach((x,i)=>{const late=lag?.[i>>1]??0,w=1-smooth(from+late,to+late,m.since);if(w>0){left=true;a[k][i]+=x*w;}});}if(!left)m.from=null;}
+ if(m.from){let left=false;const unfold=m.rise>.1&&!OWN[key];for(const k of Object.keys(a) as Channel[]){const [from,to]=OWN[key]?.[k]??[0,Math.max(m.rise,TURNS[key]??.2)],lag=LAG[key]?.[k];m.from[k].forEach((x,i)=>{const late=lag?.[i>>1]??0,[start,end]=unfold&&WOOD.has(k)?UNFOLD[i%2?1+(i>>1):0].map(share=>share*m.rise):[from+late,to+late],w=1-smooth(start,end,m.since);if(w>0){left=true;a[k][i]+=x*w;}});}if(!left)m.from=null;}
  m.last=copy(a);
 }
 /** Turns a chain of boughs so that every link stands at its own angle to the upright, whatever the back does. */
@@ -152,7 +154,7 @@ export const pilgrim:Design={
  variants:2,build:body,beat:e=>beat(e.traitTime),feet:FEET,walk:PACE,
  joints(r){bipedLimbs(r);hems.set(r,HEM.map(({name,tip:at,a})=>{const tune:SpringTuning={stiff:9,keep:.88,gravity:7,limit:Math.cos(a)>.5?.42:Math.cos(a)<-.5?.15:.20,floor:.08,legs:Math.cos(a)<-.5?undefined:.07};r.spring([name,name+'b'],at,tune);return tune;}));},
  pose(f){
-  const r=f.rig,b=(n:string)=>r.bone(n),w=f.stride;let m=memories.get(r);if(!m)memories.set(r,m={key:'',since:9,t:-9,last:null,from:null,foot:null,x:NaN,z:NaN,rest:1,before:1,stood:FEET.map(()=>({x:0,y:0,z:0})),off:FEET.map(()=>({x:0,y:0,z:0}))});
+  const r=f.rig,b=(n:string)=>r.bone(n),w=f.stride;let m=memories.get(r);if(!m)memories.set(r,m={key:'',since:9,rise:0,t:-9,last:null,from:null,foot:null,x:NaN,z:NaN,rest:1,before:1,stood:FEET.map(()=>({x:0,y:0,z:0})),off:FEET.map(()=>({x:0,y:0,z:0}))});
   const here=f.e.position,walks=f.dt>0&&Math.hypot(here.x-m.x,here.z-m.z)/f.dt>.04;m.x=here.x;m.z=here.z;m.before=m.rest;m.rest=walks?0:Math.min(1,m.rest+f.dt/(f.read==='stunned'?.16:.24));
   const a=intent(f);settle(f,m,a);
   const [lean,side,twist]=a.trunk.map(x=>x*D),kneel=a.kneel[0],hips=b('hips');

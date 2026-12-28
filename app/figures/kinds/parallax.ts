@@ -173,7 +173,7 @@ function pose(f:Frame){
  const closing=f.beat==='windup'&&f.into>=.25?f.into:-1,wide=landed>=0?2*Math.abs(poses.L.x):closing<0?0:closing<.41?.05:closing<.57?.14:closing<.73?.29:closing<1.2?.5:closing<1.3?.35:closing<1.4?.2:.05,hollow=r.bone('void'+pale);
  // Shut like a book he shows the corridor his two cuts. The void stands across the joint, or the edge that took the ink would shine there.
  const shut=Math.min(Math.abs(poses.L.yaw),Math.abs(poses.R.yaw))>1.6;m.board=Math.max(0,Math.min(1,m.board+(shut?dt:-dt)/.12));
- if(m.board){hollow.scale.set(.56,.78*m.board,1);hollow.position.y=.435;hollow.position.z=Math.min(poses.L.z+.135*Math.cos(poses.L.yaw),poses.R.z+.135*Math.cos(poses.R.yaw))-.014;}else{const w=wide>.02?1:1e-4;hollow.scale.set(w*wide*2+1e-4,w,w);}
+ if(m.board){hollow.scale.set(.56,(.795+Math.min(poses.L.y,poses.R.y)*.7)*m.board,1);hollow.position.y=.435;hollow.position.z=Math.min(poses.L.z+.135*Math.cos(poses.L.yaw),poses.R.z+.135*Math.cos(poses.R.yaw))-.014;}else{const w=wide>.02?1:1e-4;hollow.scale.set(w*wide*2+1e-4,w,w);}
  // The stitches are pulled out of the seam when he is down, and are gone with the first half that rises.
  m.sewn=Math.max(0,Math.min(1,m.sewn+(m.hit>.11?dt:-dt)/.055));r.bone('thread').scale.setScalar(Math.max(1e-4,m.sewn));
  f.presence=closing>=1.2?closing<1.3?.8:closing<1.4?.55:closing<1.5?.3:0:landed>=0?Math.min(1,.3+landed*4):1;

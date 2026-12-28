@@ -25,27 +25,29 @@ const sideKey=(x:number,z:number,dir:Dir)=>cellKey(x,z)+'|'+dir;
 /** The house from outside: walls that border on a garden, the backs of what nobody can enter, and the groves. */
 export function* raiseEaves(kit:Kit):Generator<void>{
   const {layout}=kit;if(!layout.plan.gardens.length)return;
-  const sides=survey(kit);yield;
+  const sides=yield* survey(kit);yield;
   let made=0;
   for(const s of sides.values()){
     if(s.what==='rail')continue;
     if(s.what==='grove')grove(kit,sides,s);else if(s.what==='cliff')cliff(kit,sides,s);else if(s.what==='fence')fence(kit,sides,s);else front(kit,sides,s);
-    kit.level(0);if(++made%3===0)yield;
+    kit.level(0);if(++made%2===0)yield;
   }
   yield;hiddenLamps(kit);
 }
 /** Every side that looks into a garden, by the cell behind it. */
-function survey(kit:Kit){
+function* survey(kit:Kit):Generator<void,Map<string,Side>>{
   const {layout,stage}=kit,{plan,relief,structures}=layout,sides=new Map<string,Side>(),{covers}=openSides(layout),circus=stage==='circus';
   const taken=(x:number,z:number)=>(structures?.at(x,z)??-1)>=0;
-  const lidOver=(garden:number,x:number,z:number)=>{const g=plan.gardens[garden];return cellUnderDeck(x,z)?UNDER_DECK:g.sky?null:cellUnderDeck(g.cells[0][0],g.cells[0][1])?UNDER_DECK:relief.gardens[garden].ground+(LID[stage]??4.5)+.05;};
+  // A deck over either side of the wall ends it: over the garden it would stand in the deck, over the house there is no roof to build.
+  const lidOver=(garden:number,gx:number,gz:number,x=gx,z=gz)=>{const g=plan.gardens[garden];return cellUnderDeck(x,z)||cellUnderDeck(gx,gz)?UNDER_DECK:g.sky?null:relief.gardens[garden].ground+(LID[stage]??4.5)+.05;};
   for(const e of plan.edges){
     const c=layout.grid.get(cellKey(e.x,e.z));if(!c)continue;const cover=covers.get(cellKey(e.x,e.z));
     sides.set(sideKey(e.x,e.z,e.dir),{x:e.x,z:e.z,dir:e.dir,garden:e.garden,what:'rail',level:cover?.level??crest(layout,e.x,e.z),top:cover?.h??(c.sky?0:c.h),roof:cover?'full':null,lid:null});
   }
+  yield;let seen=0;
   for(const w of layout.walls){
-    if(w.garden===undefined||w.open)continue;const [x,z]=insideOf(w),dir=dirOf(-w.insideX,-w.insideZ),c=layout.grid.get(cellKey(x,z));if(!c||taken(x+DIR[dir][0],z+DIR[dir][1]))continue;
-    const lane=openLane(stage,c),lid=lidOver(w.garden,x,z),level=crest(layout,x,z),
+    if(w.garden===undefined||w.open)continue;if(++seen%120===0)yield;const [x,z]=insideOf(w),dir=dirOf(-w.insideX,-w.insideZ),c=layout.grid.get(cellKey(x,z));if(!c||taken(x+DIR[dir][0],z+DIR[dir][1]))continue;
+    const lane=openLane(stage,c),lid=lidOver(w.garden,x+DIR[dir][0],z+DIR[dir][1],x,z),level=crest(layout,x,z),
       // One bay of rock among roofs is a slab on edge: caves have a cliff only where the garden itself lies under rock or a deck.
       rock=w.kind==='cave'&&c.section!=='room'&&lid!==null&&!circus&&!kit.gothic&&!kit.hotel;
     // A gallery is a hand lower than a closed passage: one line of eaves serves both.
@@ -54,17 +56,21 @@ function survey(kit:Kit){
       roof:lid!==null?null:cover?'eave':lane?'coping':'full'});
   }
   for(const w of layout.backs){
+    if(++seen%120===0)yield;
+    // A dyke is no house: garden-ground.ts lays it. Garden −1 is the open country itself, with cedars at its corners.
+    if(w.open)continue;
     const gx=Math.round((w.x+w.insideX*2)/4),gz=Math.round((w.z+w.insideZ*2)/4),x=gx-w.insideX,z=gz-w.insideZ,dir=dirOf(w.insideX,w.insideZ);if(taken(gx,gz)||taken(x,z))continue;
-    const level=relief.gardens[w.garden!].eaves,lid=lidOver(w.garden!,gx,gz);
+    const wild=w.garden!<0,level=wild?0:relief.gardens[w.garden!].eaves,lid=wild?null:lidOver(w.garden!,gx,gz);
     sides.set(sideKey(x,z,dir),{x,z,dir,garden:w.garden!,what:lid===null&&band(x)&&band(z)?'grove':stage==='abyss'?'cliff':'back',level,top:lid===null?BACK:Math.min(BACK,lid-level),lid,roof:lid===null?'full':null});
   }
   return sides;
 }
-type Sides=ReturnType<typeof survey>;
-function endAt(sides:Sides,o:Side,s:-1|1):End{
+type Sides=ReadonlyMap<string,Side>;
+function endAt({layout:{grid}}:Kit,sides:Sides,o:Side,s:-1|1):End{
   const [dx,dz]=DIR[o.dir],rx=(-dz||0)*s,rz=dx*s,height=o.level+o.top;
   const end=(turn:End['turn'],n:Side|undefined):End|null=>n&&{turn,rail:n.what==='rail',same:n.what!=='grove'&&n.what!=='cliff'&&n.what!=='fence'&&Math.abs(n.level+n.top-height)<.12&&(n.roof==='coping')===(o.roof==='coping'),under:n.level+n.top>height+.12}||null;
-  return end('out',sides.get(sideKey(o.x,o.z,dirOf(rx,rz))))??end('in',sides.get(sideKey(o.x+dx+rx,o.z+dz+rz,dirOf(-rx,-rz))))??end('on',sides.get(sideKey(o.x+rx,o.z+rz,o.dir)))??{turn:'end',same:false,under:false,rail:false};
+  const corner=end('out',sides.get(sideKey(o.x,o.z,dirOf(rx,rz))));if(corner)return {...corner,way:grid.has(cellKey(o.x+dx+rx,o.z+dz+rz))};
+  return end('in',sides.get(sideKey(o.x+dx+rx,o.z+dz+rz,dirOf(-rx,-rz))))??end('on',sides.get(sideKey(o.x+rx,o.z+rz,o.dir)))??{turn:'end',same:false,under:false,rail:false};
 }
 /** A number for a place, the same in every night of this seed. */
 const dealer=(kit:Kit)=>(a:number,b:number)=>Math.floor(seededRandom((kit.seed^STREAM)+Math.imul(a+977,73856093)+Math.imul(b+331,19349663))()*4096);
@@ -74,24 +80,24 @@ const nearDeck=(o:Side)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(cellUnd
 
 function front(kit:Kit,sides:Sides,o:Side){
   const {layout,stage}=kit,{wall}=o,skin=facadeSkin(stage,wall?layout.grid.get(cellKey(o.x,o.z))?.kind:undefined),deal=dealer(kit),lit=!!wall&&litWall(layout,wall);
-  const made:Front={f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-layout.relief.gardens[o.garden].ground,low:fall(kit,o),top:o.top,lid:o.lid===null?null:o.lid-o.level,ends:[endAt(sides,o,-1),endAt(sides,o,1)],skin,
+  const made:Front={f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-layout.relief.gardens[o.garden].ground,low:fall(kit,o),top:o.top,lid:o.lid===null?null:o.lid-o.level,ends:[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],skin,
     roof:o.roof,tight:nearDeck(o),hood:!!skin.hood&&o.what==='wall'&&o.top>=HOODED,lit:lit?firstFront(layout,wall)?'first':'lit':null,bay:bayOf(kit,skin,o.x,o.z,o.dir,deal),house:!!wall};
   const kind=wall?.kind;if(wall&&kind==='field'&&!kit.circus&&!kit.gothic&&!kit.hotel)buildPrecinctFront(kit,made,roofedStage(stage));else buildFront(kit,made);
 }
 /** Open country ends at a low fence; what is left to do is the bank under it. */
 function fence(kit:Kit,sides:Sides,o:Side){
-  buildFoot(kit,{f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-kit.layout.relief.gardens[o.garden].ground,low:fall(kit,o),ends:[endAt(sides,o,-1),endAt(sides,o,1)],skin:facadeSkin(kit.stage,'field')});
+  buildFoot(kit,{f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-kit.layout.relief.gardens[o.garden].ground,low:fall(kit,o),ends:[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],skin:facadeSkin(kit.stage,'field')});
 }
 /** Rock from the ground of the garden up to the roof of the cave behind it, or in 深淵 up to the rock overhead. One noise for the whole world: neighbours meet without a seam, and so do two sides at a corner. */
 function cliff(kit:Kit,sides:Sides,o:Side){
   const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),{ground}=layout.relief.gardens[o.garden],roofed=openSides(layout).covers.has(cellKey(o.x,o.z));
   const crown=o.lid!==null?o.lid:o.level+(roofed?o.top+.05:o.top+.55),high=crown-ground+.3,cols=mobile?2:4,rows=Math.max(2,Math.round(high/(mobile?2.2:1.5)));
-  const ends=[endAt(sides,o,-1),endAt(sides,o,1)],rough=(e:End,s:-1|1)=>{const [dx,dz]=DIR[o.dir],rx=(-dz||0)*s,rz=dx*s,n=sides.get(e.turn==='out'?sideKey(o.x,o.z,dirOf(rx,rz)):e.turn==='on'?sideKey(o.x+rx,o.z+rz,o.dir):'');return n?.what==='cliff';},joined=ends.map((e,i)=>rough(e,i?1:-1));
+  const ends=[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],rough=(e:End,s:-1|1)=>{const [dx,dz]=DIR[o.dir],rx=(-dz||0)*s,rz=dx*s,n=sides.get(e.turn==='out'?sideKey(o.x,o.z,dirOf(rx,rz)):e.turn==='on'?sideKey(o.x+rx,o.z+rz,o.dir):'');return n?.what==='cliff'&&!e.way;},joined=ends.map((e,i)=>rough(e,i?1:-1));
   const position:number[]=[],index:number[]=[],open=o.lid===null&&!roofed;
   for(let j=0;j<=rows+(open?1:0);j++)for(let i=0;i<=cols;i++){
     const s=i===0?-1:i===cols?1:0,e=s?ends[s<0?0:1]:null,share=Math.min(1,j/rows),y=-.3+high*share,[ex,ez]=f.point(-2+4*i/cols,2),a=ground+y;
     const bulge=.16+.34*Math.pow(1-share,1.6)+.17*(Math.sin(ex*1.31+a*1.73)+Math.sin(ez*1.17-a*1.21+2.1)+Math.sin((ex+ez)*2.3+a*2.9)*.5+1.4)*.5;
-    // At an outer corner both sides end in one point; against anything that is no rock the face comes back to the wall.
+    // At an outer corner both sides end in one point; against anything that is no rock, and where a gallery touches the corner, the face comes back to the wall.
     const out=e&&!joined[s<0?0:1]&&e.turn!=='in'?Math.min(bulge,.12):bulge,t=-2+4*i/cols+(e?.turn==='out'&&joined[s<0?0:1]?s*out:0),top=j>rows;
     const ragged=open&&share===1?.34*Math.sin(ex*.9+ez*1.3)+.2*Math.sin(ex*2.7-ez*2.1):0,[x,z]=f.point(t,top?.6:2+out);position.push(x,y+ragged+(top?.35:0),z);
   }
@@ -105,7 +111,7 @@ function cliff(kit:Kit,sides:Sides,o:Side){
 const facing=(g:THREE.BufferGeometry,dx:number,dz:number)=>{const n=g.getAttribute('normal');let sum=0;for(let i=0;i<n.count;i++)sum+=n.getX(i)*dx+n.getZ(i)*dz;return sum;};
 /** Where the moat ends in the dark between four houses: two cedars a side on a bank, and behind them the wood as one black shape against the night. */
 function grove(kit:Kit,sides:Sides,o:Side){
-  const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),deal=dealer(kit),roll=(n:number)=>deal(o.x*31+o.dir*7+n,o.z*17+n*5)/4096,{ground}=layout.relief.gardens[o.garden];
+  const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),deal=dealer(kit),roll=(n:number)=>deal(o.x*31+o.dir*7+n,o.z*17+n*5)/4096,ground=o.garden<0?0:layout.relief.gardens[o.garden].ground;
   const out=sheets(kit),P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},look:Point=[f.dx,0,f.dz],HILL=.5,DEEP=-1.9;
   kit.level(ground);
   out.face('earth',[P(-2,-.3,2.05),P(2,-.3,2.05),P(2,HILL,1.35),P(-2,HILL,1.35)],look);out.face('earth',[P(-2,HILL,1.35),P(2,HILL,1.35),P(2,HILL+.3,DEEP),P(-2,HILL+.3,DEEP)],[0,1,0]);
@@ -113,16 +119,18 @@ function grove(kit:Kit,sides:Sides,o:Side){
   const line=(t:number)=>{const [x,z]=f.point(t,DEEP);return 6.6+Math.sin(x*.83+z*.57)*.55+Math.sin(x*.31-z*.71)*.5;},teeth=mobile?2:4;
   for(let i=0;i<teeth;i++){const a=-2+4*i/teeth,b=a+4/teeth,m=(a+b)/2;out.face('black',[P(a,.3,DEEP),P(b,.3,DEEP),P(b,line(b)-.5,DEEP),P(m,line(m)+.75,DEEP),P(a,line(a)-.5,DEEP)],look);}
   for(const s of [-1,1] as const){
-    const e=endAt(sides,o,s),[dx,dz]=DIR[o.dir],n=e.turn==='on'?sides.get(sideKey(o.x+(-dz||0)*s,o.z+dx*s,o.dir)):undefined;if(e.turn==='out'||n?.what==='grove')continue;
+    const e=endAt(kit,sides,o,s),[dx,dz]=DIR[o.dir],n=e.turn==='on'?sides.get(sideKey(o.x+(-dz||0)*s,o.z+dx*s,o.dir)):undefined;if(e.turn==='out'||n?.what==='grove')continue;
     out.face('black',[P(s*2,-.3,2.05),P(s*2,-.3,DEEP),P(s*2,line(s*2)-.5,DEEP),P(s*2,5.4,2.05)],[(dz||0)*s,0,-dx*s]);
   }
   out.done();kit.air='garden';
   for(const [i,side] of [-1,1].entries()){
-    const [x,z]=f.point(side*(.75+roll(i)*.6),.8-roll(i+2)*.8),lean=roll(i+4),tiers=mobile?3:5;
+    // Beside a gallery the boughs are shorter and the tree stands further in: no leaf hangs into the way.
+    const [ox,oz]=DIR[o.dir],nx=o.x+(-oz||0)*side,nz=o.z+ox*side,way=layout.grid.has(cellKey(nx,nz))||layout.grid.has(cellKey(nx+ox,nz+oz)),slim=way?.7:1;
+    const [x,z]=f.point(side*(way?.35+roll(i)*.25:.75+roll(i)*.6),.8-roll(i+2)*.8),lean=roll(i+4),tiers=mobile?3:5;
     // A trunk is a pillar of seven metres whose lowest boughs begin over a man's head.
     kit.add(new THREE.CylinderGeometry(.1,.19,6.9,mobile?5:6,1,true).translate(x,3.45+.2,z),'wood');
     for(let k=0;k<tiers;k++){
-      const share=k/(tiers-1),width=3.3-2.1*share+roll(i*8+k)*.4,height=mobile?2.4:1.75,y=2.5+share*4.4;
+      const share=k/(tiers-1),width=(3.3-2.1*share+roll(i*8+k)*.4)*slim,height=mobile?2.4:1.75,y=2.85+share*4.05;
       for(const turn of [0,Math.PI/2])kit.add(leafCard('cedar',width,height).rotateY(turn+k*.9+lean*3).translate(x,y,z),'foliage');
     }
   }

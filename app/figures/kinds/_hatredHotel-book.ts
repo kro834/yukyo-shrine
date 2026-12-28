@@ -58,13 +58,13 @@ export function hand(s:Sculpt,k:'L'|'R',d:number){
  s.bone(wrist+'-fingers',wrist,V(.094,.002,.001));s.bone(wrist+'-tips',wrist+'-fingers',V(.141,.002,-.001));s.bone(wrist+'-thumb',wrist,V(.024,.026,.004));
  // Measures along its length: half width, half thickness, shift towards the thumb. The first rows lie in the cuff and
  // follow the forearm, which comes in at an angle; the hand grows out of them.
- const rows:readonly (readonly [number,number,number,number])[]=[[-.050,.0245,.0195,0],[-.028,.0240,.0185,0],[-.010,.0246,.0180,0],[.007,.0285,.0178,.001],[.024,.0345,.0174,.003],[.044,.0398,.0162,.003],[.064,.0415,.0148,.001],[.080,.0415,.0132,0],[.094,.0408,.0112,0],[.105,.0398,.0092,-.0005],[.1145,.0384,.0072,-.001]];
+ const rows:readonly (readonly [number,number,number,number])[]=[[-.050,.0245,.0195,0],[-.026,.0242,.0190,0],[-.009,.0250,.0192,0],[.008,.0285,.0192,.001],[.024,.0345,.0174,.003],[.044,.0398,.0162,.003],[.064,.0415,.0148,.001],[.080,.0415,.0132,0],[.094,.0408,.0112,0],[.105,.0385,.0092,-.0005],[.1145,.0345,.0066,-.001]];
  const knuckles=[[.0300,.094],[.0100,.099],[-.0098,.095],[-.0282,.086]] as const,sideK=new THREE.Vector3(),palmK=new THREE.Vector3(),mid=new THREE.Vector3();
  // Columns run along the fingers and the webs between them, so that every finger leaves the palm out of a ridge of its own.
  const lanes=s.detail<1?[1,.5,0,-.47,-1]:[1,.735,.49,.245,.005,-.24,-.465,-.69,-1],half=lanes.length-1,nu=half*2,lane=(u:number)=>{const i=Math.round(u*nu)%nu;return {f:i<=half?lanes[i]:lanes[nu-i],palm:i<=half?1:-1};};
  const along=(p:THREE.Vector3)=>(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z;
- s.net({nu,nv:rows.length-1,exact:true,closed:true,flip:d>0,ends:[false,true],stuff:SKIN,bind:(p,_u,v)=>{const a=rows[Math.round(v*(rows.length-1))][0],t=smooth(.078,.104,a),w=smooth(-.034,.010,a);return [['fore'+k,1-w],[wrist,w*(1-t)],[wrist+'-fingers',w*t]];},
-  at:(u,v,out)=>{const [a,w,h,m]=rows[Math.round(v*(rows.length-1))],{f,palm}=lane(u),x=f*w+m,round=Math.sqrt(Math.max(0,1-Math.abs(f)**2.5)),web=smooth(.088,.112,a);
+ s.net({nu,nv:rows.length-1,exact:true,closed:true,flip:d>0,ends:[false,true],stuff:SKIN,bind:(p,_u,v)=>{const a=rows[Math.round(v*(rows.length-1))][0],t=smooth(.078,.104,a),w=smooth(-.046,.040,a);return [['fore'+k,1-w],[wrist,w*(1-t)],[wrist+'-fingers',w*t]];},
+  at:(u,v,out)=>{const [a,w,h,m]=rows[Math.round(v*(rows.length-1))],{f,palm}=lane(u),x=(Math.abs(f)<1?f*Math.max(w,.0408*smooth(.085,.10,a)):f*w)+m,round=Math.sqrt(Math.max(0,1-Math.abs(f)**2.5)),web=smooth(.088,.112,a);
    let y=palm*h*mix(round,.42*round+.58*Math.max(0,...knuckles.map(([kx])=>Math.sqrt(Math.max(0,1-((x-kx)/.0098)**2)))),web);const little=1-.016*smooth(.0,-.034,x)*smooth(.06,.10,a)/.1145;
    // Back of the hand (towards the floor here): tendons and knuckles. Inside: the balls of thumb and little finger, a hollow between.
    if(palm<0&&round>0)for(const [kx,ka] of knuckles)y-=.0030*mound(x,a,kx*mix(.60,1,smooth(.02,.09,a)),.058,.0060,.050)+.0036*mound(x,a,kx,ka-.006,.0085,.015);else if(round>0)y+=.0085*mound(x,a,.021,.032,.018,.036)+.0040*mound(x,a,-.024,.034,.016,.036)-.0052*mound(x,a,-.004,.058,.018,.030)+.0028*mound(x,a,0,.090,.040,.013);

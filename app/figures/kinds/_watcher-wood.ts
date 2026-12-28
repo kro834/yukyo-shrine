@@ -12,7 +12,7 @@ export const NECK_TOP=2.24,EYE=(SLOT.low+SLOT.high)/2;
 const FRONT=.120,LEAF={wide:.112,thick:.011},HINGE={under:FRONT+.002,over:FRONT+.0145},PLANK=(HINGE.under+HINGE.over)/2-.100;
 /** Deeper and duller than the lacquer of the furniture: the box has to stay the one black thing between a brown robe and a white
  * face, and polished it would throw the visitor's own lamp back brighter than the face does. */
-const BLACK:Stuff={...URUSHI,color:'#16100d',rough:.58,mottle:.25,grain:.3},WEAR:Stuff={...URUSHI_WORN,mottle:.2,grain:.35},BARE:Stuff={color:'#5a4b3a',rough:.9,grain:.9,mottle:.2},NAIL:Stuff={color:'#1d1917',rough:.55,metal:.3};
+const BLACK:Stuff={...URUSHI,color:'#16100d',rough:.58,mottle:.25,grain:.3},WEAR:Stuff={...URUSHI_WORN,mottle:.2,grain:.35},BARE:Stuff={color:'#5a4b3a',rough:.9,grain:.5,mottle:.2},NAIL:Stuff={color:'#1d1917',rough:.55,metal:.3};
 
 const euler=new THREE.Euler();
 /** Share of the lines a hand-made net keeps in each direction on small machines. */
@@ -80,7 +80,7 @@ function plank(s:Sculpt,knot:boolean){
   if(y<6.1)z+=(mix(1.25,2.15,ridge(y))+.35*under(y))*beside(x,y)*smooth(-3.24,-3.0,y);
   return z;
  };
- const bare=(x:number,y:number)=>{const gone=(cx:number,cy:number,rx:number,ry:number)=>smooth(.05,.30,mound(x,y,cx,cy,rx*1.25,ry*1.25)-.5*(noise(x*2.1+cx,y*.4)-.25));
+ const bare=(x:number,y:number)=>{const gone=(cx:number,cy:number,rx:number,ry:number)=>smooth(-.02,.50,mound(x,y,cx,cy,rx*1.35,ry*1.3)-.42*(noise(x*1.3+cx,y*.45)-.35));
   // The ground has let go from the upper corner and along the edges first; two round spots would make a toy of it.
   const edge=smooth(.98,1.22,.8*noise(x*.5+9,y*.32,4)+.62*smooth(6.2,8,Math.abs(x)+.35*Math.max(0,Math.abs(y)-9)));
   return Math.max(gone(6.2,10.2,2.4,4.2),gone(-6.3,-7.4,1.3,3.6),edge,knot?smooth(.35,.75,mound(x,y,-SCAR.x,SCAR.y+.5,1.5,3.6)-.3*noise(x*3,y*.5)):0,.85*beside(x*1.5,y)*smooth(-3.4,-2.2,y)*(1-smooth(-1.6,1.5,y)));};
@@ -123,7 +123,7 @@ export function cabinet(s:Sculpt,d:number,variant:number){
 }
 /** The two leaves stand straight ahead at rest. `leafOver` carries the cord and closes in front of the other. */
 export const leafAt=(d:number,over:boolean):Vec=>[(over?d:-d)*SLOT.wide/2,EYE,over?HINGE.over:HINGE.under];
-export const KNOT=(d:number):Vec=>[d*(SLOT.wide/2+LEAF.thick+.006),EYE-.012,HINGE.over+LEAF.wide-.012];
+export const KNOT=(d:number):Vec=>[d*(SLOT.wide/2+LEAF.thick+.0095),EYE-.012,HINGE.over+LEAF.wide-.019];
 export function leaves(s:Sculpt,d:number){
  for(const over of [true,false]){
   const k=over?d:-d,[x,y,z]=leafAt(d,over),bind=over?'leafOver':'leafUnder';
@@ -137,15 +137,17 @@ export function leaves(s:Sculpt,d:number){
 }
 export const cordTip=(d:number,first:boolean):Vec=>{const [x,y,z]=KNOT(d);return [x+d*.004,y-(first?.140:.118),z+(first?.013:-.013)];};
 
+// Fibres only: above .45 the toolkit draws hairline cracks, and on a pole, whose grain runs along its length, they close to loops.
+const POLE:Stuff={...KOBOKU,grain:.46};
 /** Legs below the knee: shin, bare foot on its block, and the pole it is tied to. One rigid piece each, because a stilt has no ankle. */
 export function stilt(s:Sculpt,k:'L'|'R',side:number){
- const bind='shin'+k,x=(y:number)=>side*(y>.7?.10:mix(.12,.10,y/.7)),seed=side*3.7+9,wet:Stuff={...KOBOKU,rough:.26,wet:.7},soak=.17+.05*noise(seed,1);
+ const bind='shin'+k,x=(y:number)=>side*(y>.7?.10:mix(.12,.10,y/.7)),seed=side*3.7+9,wet:Stuff={...POLE,rough:.26,wet:.7},soak=.17+.05*noise(seed,1);
  // The pole runs up between the great toe and the others and along the shin.
- s.loft([0,.012,.10,.25,.40,.56,.72,.88].map((y,i)=>({at:[x(y)-side*.016*smooth(.66,.88,y)+.007*(noise(i*1.7,seed)-.5)*(i>1?1:0),y,.005*(noise(i*2.3,seed+4)-.5)] as Vec,rx:[.017,.0265,.0295,.029,.0285,.027,.0245,.014][i],rz:[.016,.0255,.028,.0295,.028,.0275,.025,.015][i],turn:y*1.2})),{around:9,steps:12,ends:[true,true],stuff:KOBOKU,bind,
+ s.loft([0,.012,.10,.25,.40,.56,.72,.88].map((y,i)=>({at:[x(y)-side*.016*smooth(.66,.88,y)+.007*(noise(i*1.7,seed)-.5)*(i>1?1:0),y,.005*(noise(i*2.3,seed+4)-.5)] as Vec,rx:[.017,.0265,.0295,.029,.0285,.027,.0245,.014][i],rz:[.016,.0255,.028,.0295,.028,.0275,.025,.015][i],turn:y*1.2})),{around:9,steps:12,ends:[true,true],stuff:POLE,bind,
   push:(p,u,v)=>{const a=u*Math.PI*2,r=.0024*(noise(a*1.4+seed,v*7)-.5)+.0042*mound(a-3.1,v,.4,.34,.7,.035)+.004*mound(a-3.1,v,-1.4,.62,.7,.03);p.x+=Math.sin(a)*r;p.z+=Math.cos(a)*r;},
   blend:[[DORO_DRY,p=>.75*smooth(soak-.02,soak+.01,p.y+.03*noise(p.x*60,p.z*60))*(1-smooth(soak+.02,soak+.16,p.y+.05*noise(p.x*50,p.z*50,3)))],[wet,p=>1-smooth(soak-.05,soak,p.y+.03*noise(p.x*60,p.z*60))]]});
  const bx=x(.6);
- board(s,[bx+side*.004,.594,-.050],[.082,.150,.088],{turn:[Math.PI/2,0,side*.05],lines:[-.012],rows:3,seed:41+side,chips:.012,edge:.006,stuff:KOBOKU,worn:{...KOBOKU,color:'#4a3d30'},bind,also:[[DORO_DRY,p=>.5*smooth(.3,.7,noise(p.x*40,p.y*40,p.z*40))]]});
+ board(s,[bx+side*.004,.594,-.050],[.082,.150,.088],{turn:[Math.PI/2,0,side*.05],lines:[-.012],rows:3,seed:41+side,chips:.012,edge:.006,stuff:POLE,worn:{...POLE,color:'#4a3d30'},bind,also:[[DORO_DRY,p=>.5*smooth(.3,.7,noise(p.x*40,p.y*40,p.z*40))]]});
  // The end of the thigh: more of it is never seen, because the robe lies on it. It and the knee stand closer to the middle than
  // the joints do: at the side the cloth lags behind a lifted leg, and a leg as wide as the robe would come through.
  s.loft([{at:[side*.080,1.07,0],rx:.014,rz:.016},{at:[side*.080,.950,0],rx:.022,rz:.027}],{around:7,steps:1,level:true,stuff:HADA_K,bind:'thigh'+k});

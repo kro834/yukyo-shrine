@@ -129,7 +129,7 @@ export function* raisePond(kit:Kit,garden:Garden,used:Set<number>):Generator<voi
     kit.air=null;yield;
   }
   for(const p of plots)if(!kit.hotel&&!kit.gothic&&kit.stage!=='abyss'&&!p.deck&&random()<(kit.mobile?.15:.4)){const d=([0,1,2,3] as const).find(e=>map.side(p,e)==='mass'||map.side(p,e)==='house');if(d!==undefined)reeds(kit,...edgeFrame(kit,p.x,p.z,d).point(-1.5+random()*3,1.35),random);}
-  if(kit.circus&&plots.length>=4)yield* net(kit,plots,random);yield;
+  if(kit.circus&&plots.length>=3)yield* net(kit,plots,random);yield;
 }
 /** A flat stone to step on, its rim broken, `h` thick. */
 export function flag(w:number,d:number,h:number,random:()=>number,sides:number){
@@ -138,13 +138,17 @@ export function flag(w:number,d:number,h:number,random:()=>number,sides:number){
   for(let row=0;row<2;row++)for(let i=0;i<sides;i++){const a=row*sides+i,b=row*sides+(i+1)%sides;index.push(a,a+sides,b,b,a+sides,b+sides);}for(let i=2;i<sides;i++)index.push(sides*2,sides*2+i,sides*2+i-1);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(s,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(s.length/3*2),2));g.setIndex(index);const flat=g.toNonIndexed();flat.computeVertexNormals();return flat;
 }
-/** Over the ponds of the circus hangs the net that caught nobody: slack, half of its meshes torn. Its lowest thread is higher than any head. */
+/** Over the walled ponds of the circus hangs the net that caught nobody: slack, with holes as large as what fell through. Its lowest thread is higher than any head. Where only rails stand round the water nothing could hold it. */
 function* net(kit:Kit,plots:readonly Plot[],random:()=>number):Generator<void>{
-  const own=new Set(plots.map(p=>p.x+','+p.z)),inside=(x:number,z:number)=>[-.1,.1].every(a=>[-.1,.1].every(b=>own.has(Math.round((x+a)/4)+','+Math.round((z+b)/4)))),sag=(x:number,z:number)=>inside(x,z)?2.82+.12*Math.sin(x*1.3+z*.7):3.3,step=kit.mobile?2:1,half=.014;
+  const map=survey(kit.layout);let walls=0,open=0;for(const p of plots)for(const d of [0,1,2,3] as const){const s=map.side(p,d);if(s==='house'||s==='mass')walls++;else if(s!=='same'||map.at(p.x+DIR[d][0],p.z+DIR[d][1])!.bridge)open++;}if(walls<open*4)return;
+  const own=new Set(plots.filter(p=>!p.deck).map(p=>p.x+','+p.z)),inside=(x:number,z:number)=>[-.1,.1].every(a=>[-.1,.1].every(b=>own.has(Math.round((x+a)/4)+','+Math.round((z+b)/4)))),phase=random()*9,step=kit.mobile?2:1,LONG=2,half=.009;
+  // Heights belong to knots two metres apart, and everything between lies on the lines that join them: crossing threads touch.
+  const knot=(x:number,z:number)=>inside(x,z)?2.78+.13*Math.sin(x*1.3+z*.7+phase):3.3,sag=(x:number,z:number)=>{const i=Math.floor(x/2)*2,j=Math.floor(z/2)*2,u=(x-i)/2,v=(z-j)/2;return (knot(i,j)*(1-u)+knot(i+2,j)*u)*(1-v)+(knot(i,j+2)*(1-u)+knot(i+2,j+2)*u)*v;};
+  const torn=(x:number,z:number)=>Math.sin(x*.83+phase)*Math.cos(z*.71-phase*1.7)+.35*Math.sin(x*2.1-z*1.7)>.42;
   for(const p of plots){
     if(p.deck)continue;const s=new Sheet();kit.level(p.level);kit.air='garden';
-    for(let i=0;i<4;i+=step)for(let j=0;j<4;j+=step)for(const alongX of [true,false]){
-      const torn=random();if(torn<.3)continue;const x=p.x*4-2+i,z=p.z*4-2+j,x2=x+(alongX?step:0),z2=z+(alongX?0:step),a=alongX?0:half,b=alongX?half:0;
+    for(const alongX of [true,false])for(let i=0;i<4;i+=alongX?LONG:step)for(let j=0;j<4;j+=alongX?step:LONG){
+      const x=p.x*4-2+i,z=p.z*4-2+j,x2=x+(alongX?LONG:0),z2=z+(alongX?0:LONG),a=alongX?0:half,b=alongX?half:0;if(torn((x+x2)/2,(z+z2)/2))continue;
       const q=[s.point(x-a,sag(x,z),z-b,0,-1),s.point(x2-a,sag(x2,z2),z2-b,0,-1),s.point(x2+a,sag(x2,z2),z2+b,0,-1),s.point(x+a,sag(x,z),z+b,0,-1)];if(alongX)s.face(q[0],q[1],q[2],q[3]);else s.face(q[0],q[3],q[2],q[1]);
     }
     s.into(kit,'rope',1);kit.air=null;yield;

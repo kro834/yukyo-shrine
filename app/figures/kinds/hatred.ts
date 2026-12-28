@@ -24,7 +24,7 @@ const column=(a:number,y:number)=>skull(a,y)*(1-.13*(1-tress(a,y)**1.6)*smooth(2
 /** Rows of the column's net: close together at the hem and over the skull, where it curves. */
 const ROWS=[.012,.045,.10,.17,.25,.35,.46,.59,.73,.88,1.04,1.20,1.36,1.52,1.68,1.83,1.97,2.10,2.21,2.31,2.40,2.49,2.57,2.63,2.67,2.692,2.70] as const;
 /** Seven bands of paper, one to a face; a band lets go as a whole. */
-const BANDS=[0,.75,1.09,1.43,1.76,2.08,2.40,2.72],SEGMENT=['c1','c2','c2','c3','c4','c4','c5'],BLANK={y:2.55,z:.022,pitch:.61};
+const BANDS=[0,.75,1.09,1.37,1.76,2.08,2.40,2.72],SEGMENT=['c1','c2','c2','c3','c4','c4','c5'],BLANK={y:2.55,z:.022,pitch:.61};
 const FACES:readonly Placed[]=PEOPLE.map((p,i)=>place(p,column,'f'+(i+1),'j'+(i+1)));
 
 /** Bearings of the six chains of the hem. */
@@ -50,9 +50,10 @@ function hairdress(s:Sculpt){
  const ends=s.many(22);for(let i=0;i<ends;i++){const a=i*1.366/ends+.02*(r()-.5),far=mix(.062,.085,(i*.618)%1)*(1-.6*Math.max(0,-Math.cos(a*4.6))**.5),turn=mix(-.05,.05,r()),y=mix(.30,.55,r());wisp(s,[[a,y,.002],[a+turn*.2,y*.55,.006],[a+turn*.5,.075,.012+far*.12],[a+turn*.8,.018,far*.55],[a+turn,.012,far]],mix(.013,.026,r()),{at:on(0),bind:held,steps:7,seed:i*3.1,tone:.95});}
 }
 /** The top one: brow and cheek of a head that is bowed, and nobody on it. That place is still free. */
-const HALF=(b:number)=>{if(b>-.1)return mix(1,.62,smooth(.25,1,b));const q=(-b-.1)/.9;return Math.max(.10,Math.sqrt(1-q**2.6)*(1-.20*q));};
-function onBlank(x:number,y:number,lift:number,out:THREE.Vector3){
- const b=y/10.6,a=x/(8*HALF(b)),edge=Math.min(1,Math.max(Math.abs(a),Math.abs(b))),front=(1-Math.min(1,Math.abs(a))**2.6)*(1-Math.min(1,Math.abs(b))**3.4),h=(-4.2+9.6*front+.35*mound(x,y,0,4.5,5,4)+.45*(mound(x,y,4.1,-1.2,3,3)+mound(x,y,-4.1,-1.0,3,3))+.5*mound(x,y,.1,-7.6,2.6,2.2)-.35*(mound(x,y,3.0,2.0,2.6,1.9)+mound(x,y,-3.0,2.1,2.6,1.9))+.22*(noise(x*.4+3,y*.22,9)-.5)*(1-edge)+lift)/100+.094,sin=Math.sin(BLANK.pitch),cos=Math.cos(BLANK.pitch);
+const HALF=(b:number)=>{if(b>.1)return Math.max(.14,Math.sqrt(1-clamp((b-.1)/.9)**3));if(b>-.1)return 1;const q=clamp((-b-.1)/.9);return Math.max(.10,Math.sqrt(1-q**2.6)*(1-.20*q));};
+/** `veil` is the paper over it, which hangs from cheek and chin instead of following the skin round the edge. */
+function onBlank(x:number,y:number,lift:number,out:THREE.Vector3,veil=0){
+ const b=y/10.6,a=x/(8*Math.max(veil*smooth(.35,-.25,b),HALF(b))),edge=Math.min(1,Math.max(Math.abs(a),Math.abs(b))),front=Math.max(veil*.72*smooth(.35,-.25,b),(1-Math.min(1,Math.abs(a))**2.6)*(1-Math.min(1,Math.abs(b))**3.4)),h=(-4.2+9.6*front+.35*mound(x,y,0,4.5,5,4)+.45*(mound(x,y,4.1,-1.2,3,3)+mound(x,y,-4.1,-1.0,3,3))+.5*mound(x,y,.1,-7.6,2.6,2.2)-.35*(mound(x,y,3.0,2.0,2.6,1.9)+mound(x,y,-3.0,2.1,2.6,1.9))+.22*(noise(x*.4+3,y*.22,9)-.5)*(1-edge)+lift)/100+.094,sin=Math.sin(BLANK.pitch),cos=Math.cos(BLANK.pitch);
  return out.set(x/100,BLANK.y+(y*cos)/100-h*sin,(y*sin)/100+h*cos+BLANK.z);
 }
 function blank(s:Sculpt){
@@ -68,8 +69,9 @@ function blank(s:Sculpt){
  // The longest ones hang clear of everything, over the paper of the others.
  for(let i=0;i<5;i++){const d=i%2?1:-1,n=(k:number)=>noise(i*3.3,k*1.7,2.6)-.5,a=d*mix(.50,1.15,(i>>1)/3),y=2.36-.06*i,long=mix(.75,1.25,n(1)+.5);wisp(s,[[a,y+.16,.012],[a+.10*n(2),y,.035],[a+.22*n(3),y-long*.4,.085],[a+.35*n(4),y-long*.75,.098],[a+.5*n(5),y-long,.080]].map(([x,b,l])=>[x*.2,b,l] as const),mix(.006,.012,n(6)+.5),{at:(x,b,l,out)=>{const q=skull(x/.2,b)+l;out.set(Math.sin(x/.2)*q,b,Math.cos(x/.2)*q+ahead(b));},bind:held,steps:9,seed:i*4.1,stuff:SLICK});}
 }
-/** Old slips hang beside new ones, but not evenly: people come to paste where others have pasted before. */
-const TINTS=['#cfc6b0','#b0a78f','#55513f'] as const,tint=(a:number,y:number,r:number)=>{const q=noise(Math.sin(a)*2.2+4,y*3.1,Math.cos(a)*2.2+7)*1.1-.05+(r-.5)*.9;return TINTS[q<.56?0:q<.87?1:2];};
+/** Old slips hang beside new ones, but not evenly: people come to paste where others have pasted before. The oldest are at the bottom,
+ * soaked and trodden on; whoever came later had to reach higher. */
+const TINTS=['#cfc6b0','#b0a78f','#55513f'] as const,tint=(a:number,y:number,r:number)=>{const q=noise(Math.sin(a)*2.2+4,y*3.1,Math.cos(a)*2.2+7)*1.1-.05+(r-.5)*.8+.27*(1.05-y);return TINTS[q<.60?0:q<.87?1:2];};
 /** The share of its shedding at which a slip goes: `m` is 0…7 within its band. A share of one never comes: that name is stuck for good. */
 const goes=(band:number,m:number)=>(band*9+m)/63,STUCK=1;
 type Slip={color:string;go:number;bind:Bind;shade:number;wide:number;long:number;torn?:number};
@@ -77,7 +79,7 @@ const written=(o:Slip):Stuff=>({color:o.color,rough:o.go<STUCK?.95:.78,slip:o.go
 /** A name on a slip, pasted by its upper edge to the hair or to another name, damp enough to hang, dry enough to stand off. */
 function hanging(s:Sculpt,at:THREE.Vector3,out:THREE.Vector3,o:Slip&{torn:number;roll:number;stand:number;fold:number;twist:number}){
  const down=new THREE.Vector3(0,-1,0).addScaledVector(out,out.y).normalize(),side=new THREE.Vector3().crossVectors(out,down).normalize(),c=Math.cos(o.roll),n=Math.sin(o.roll),d=down.clone().multiplyScalar(c).addScaledVector(side,n),w=side.multiplyScalar(c).addScaledVector(down,-n),nv=o.fold?2:1;
- s.net({nu:1,nv,exact:true,stuff:written(o),bind:o.bind,occlusion:.5,shade:(_p,_u,v)=>o.shade*(.64+.40*v),
+ s.net({nu:1,nv,exact:true,stuff:written(o),bind:o.bind,occlusion:.5,shade:(_p,_u,v)=>o.shade*(.80+.24*v),
   at:(u,v,p)=>{const x=u-.5,long=o.long*(1-o.torn*(x+.5)*(v===1?1:0)),k=Math.min(v,1/nv)*long,q=Math.max(0,v-1/nv)*long,a=o.stand,b=o.stand+o.fold;p.copy(at).addScaledVector(d,k*Math.cos(a)+q*Math.cos(b)).addScaledVector(out,k*Math.sin(a)+q*Math.sin(b)+x*o.twist*o.wide*v).addScaledVector(w,x*o.wide*(1-.12*Math.abs(o.twist)*v));}});
 }
 /** A name pasted flat over a face: brow, nose and chin press through it. Centimetres of that face; `on` is its softened surface. */
@@ -86,24 +88,26 @@ function pressed(s:Sculpt,on:(x:number,y:number,lift:number,out:THREE.Vector3)=>
  s.net({nu:2,nv:o.go===STUCK&&s.detail<.8?2:3,exact:true,stuff:written(o),occlusion:0,at:(u,v,out)=>{const [x,y]=spot(u,v);sum.set(0,0,0);for(const [a,b] of [[0,0],[1.1,0],[-1.1,0],[0,1.3],[0,-1.3]] as const){on(x+a,y+b,lift+.22*v,soft);sum.add(soft);}out.copy(sum).multiplyScalar(.2);},bind:(p,u,v)=>{const [x,y]=spot(u,v),b=o.hold(x,y);return typeof b==='function'?b(p,u,v):b;},shade:(_p,u,v)=>{const [x,y]=spot(u,v);return o.shade*o.edge(x,y)*(v>.9?1:v>.5?.76:.90);}});
 }
 function paper(s:Sculpt){
- const r=dice(7),at=new THREE.Vector3(),out=new THREE.Vector3(),HUNG=[262,118,108,126,130,110,50],size=()=>({wide:.055*mix(.88,1.26,r()),long:.16*(r()<.14?mix(.5,.75,r()):mix(.88,1.28,r()))});
+ const r=dice(7),at=new THREE.Vector3(),out=new THREE.Vector3(),HUNG=[250,116,108,158,164,138,56],size=()=>({wide:.055*mix(.88,1.26,r()),long:.16*(r()<.14?mix(.5,.75,r()):mix(.88,1.28,r()))});
  for(let band=0;band<7;band++){
   const [from,to]=[BANDS[band],BANDS[band+1]],f=FACES[band];
   // On the hair, all round. The outer ones are pasted on others and go first.
   for(let i=0;i<s.many(HUNG[band]);i++){
    const y=Math.min(2.64,mix(Math.max(.17,from-.02),to+.10,(i*.7548777+.09*r())%1));let a=wrap(TAU*(i*.5698403%1)+band*1.3+.25*(r()-.5));const face=band<6?f.turned*2:0,off=wrap(a-face);
    // Over a face there are only the ones that are pasted to it.
-   if(Math.abs(off)<.46&&(band===6?y<2.60:Math.abs(y-.07-f.person.y)<.12))a=face+Math.sign(off||1)*(.46+.5*r());
+   if(Math.abs(off)<.40&&(band===6?y>2.475&&y<2.66:Math.abs(y-.07-f.person.y)<.12))a=face+Math.sign(off||1)*(.40+.36*r());
    const base=column(a,y),stick=r(),layer=r()*Math.max(0,between(SHELL,y,1)-base-.05)*smooth(2.45,2.25,y),slope=clamp((skull(a,y-.02)-skull(a,Math.min(2.69,y+.02)))/.04,0,2.6);
    at.set(Math.sin(a)*(base+layer+.004),y,Math.cos(a)*(base+layer+.004)+ahead(y));out.set(Math.sin(a),slope,Math.cos(a)).normalize();
    // None stands out beyond the outline of the whole.
    const paper=size(),room=Math.asin(clamp((between(SHELL,y-paper.long,1)+.010-base-layer)/paper.long,.05,1));
-   const over=smooth(2.36,2.50,y);hanging(s,at,out,{...paper,long:paper.long*mix(1,.72,over),roll:.17*(r()+r()-1)+(r()<.10?.8*(r()-.5):0),stand:Math.min(room,(stick<.14?mix(.40,.62,r()):mix(.06,.30,stick))*smooth(2.50,2.20,y))-.10*over,/* On the crown they bend over the head; stiff ones made a hat of it. */fold:s.detail<.8?0:over>.1?-.75*Math.atan(slope)*over:i%4?0:mix(-.55,.30,r()),twist:1.1*(r()+r()-1),torn:r()<.22?mix(.2,.55,r()):0,color:tint(a,y,r()),go:goes(band,clamp(Math.floor(5*((y-from)/(to-from))+3.5*(1-layer/.09)*r()),0,7)),bind:trunk,shade:mix(.74,1.06,r()**.7)*mix(.86,1,layer/.07)*mix(.62,1,smooth(.05,.40,y))});}
+   const over=smooth(2.36,2.50,y);hanging(s,at,out,{...paper,long:paper.long*mix(1,s.detail<.8?.55:.72,over),roll:.17*(r()+r()-1)+(r()<.10?.8*(r()-.5):0),stand:Math.min(room,(stick<.14?mix(.40,.62,r()):mix(.06,.30,stick))*smooth(2.50,2.20,y))-.10*over,/* On the crown they bend over the head; stiff ones made a hat of it. */fold:s.detail<.8?0:over>.1?-.75*Math.atan(slope)*over:i%4?0:mix(-.55,.30,r()),twist:1.1*(r()+r()-1),torn:r()<.22?mix(.2,.55,r()):0,color:tint(a,y,r()),go:goes(band,clamp(Math.floor(5*((y-from)/(to-from))+3.5*(1-layer/.09)*r()),0,7)),bind:trunk,shade:mix(.82,1.06,r()**.7)*mix(.90,1,layer/.07)*mix(.62,1,smooth(.05,.40,y))});}
+  // From the chin of the topmost some hang like a beard, or the dark under it would be a mouth on the one who has none.
+  if(band===6)for(let i=0;i<4;i++){const paper=size();onBlank(-4.8+3.2*i+.8*r(),-6.6+(i%2?.9:0)-.5*Math.abs(i-1.5),1.1+.4*(i%2),at);hanging(s,at,out.set(.10*(i-1.5),0,1).normalize(),{...paper,long:.155,torn:.3*r(),roll:.16*(r()-.5),stand:-.14,fold:0,twist:.5*(r()-.5),color:TINTS[i===2?1:0],go:goes(6,5),bind:'f7',shade:mix(.86,1,r())});}
   // Flat over the face, brow first, the last one across the chin. They lap over each other like shingles, so the face under them can be made out.
   const top=band===6,w=top?7:f.person.w,h=top?9.5:f.person.h,hollow=(a:number,b:number)=>mound(a,b,w*.40,h*.19,2.6,2.0)+mound(a,b,-w*.40,h*.19,2.6,2.0),across=s.detail<.8?2:3,rows=s.detail<.8?4:5;
   for(let row=0;row<rows;row++)for(let k=0;k<across;k++){
    const last=!row&&k===across-1,t=row/(rows-1),x=last?1.2:((k+(row%2?.72:.28))/across*2-1)*w*.92+1.2*(r()-.5),y=mix(-h*.18,h*1.10,t)+2.2*(r()-.5);
-   pressed(s,top?onBlank:f.at,x,y,last?-.55:.16*(r()+r()-1)-x*.012,1.15+.80*t+.18*r(),{wide:.055*mix(.85,1.15,r()),long:.16*mix(.85,1.15,r()),color:TINTS[r()<.85?0:1],go:goes(band,last?7:clamp(Math.floor(5.2*(1-t)+1.8*r()),0,6)),bind:'f7',hold:top?()=>'f7':(a,b)=>{const g=f.weights(a,b);return ()=>g;},shade:mix(.86,1.05,r()),edge:(a,b)=>(1-.42*smooth(.70,1.08,Math.max(Math.abs(a)/w,Math.abs(b)/h)))*(1-(top?.10:.40)*hollow(a,b))*(1-(top?0:.35)*mound(a,b,0,-h*.46,3.2,1.5))});}
+   pressed(s,top?(a,b,l,p)=>{onBlank(a,b,l,p,1);}:f.at,x,y,last?-.55:.16*(r()+r()-1)-x*.012,1.15+.80*t+.18*r(),{wide:.055*mix(.85,1.15,r()),long:.16*mix(.85,1.15,r()),color:TINTS[r()<.85?0:1],go:goes(band,last?7:clamp(Math.floor(5.2*(1-t)+1.8*r()),0,6)),bind:'f7',hold:top?()=>'f7':(a,b)=>{const g=f.weights(a,b);return ()=>g;},shade:mix(.86,1.05,r()),edge:(a,b)=>(1-.42*smooth(.70,1.08,Math.max(Math.abs(a)/w,Math.abs(b)/h)))*(1-(top?.10:.66)*hollow(a,b))*(1-(top?0:.55)*mound(a,b,0,-h*.46,3.4,1.9))});}
  }
 }
 
@@ -119,10 +123,10 @@ const KEPT:readonly (readonly (readonly [number,number,number,number,0|1|2,numbe
 function stuck(s:Sculpt){
  const r=dice(23),at=new THREE.Vector3(),out=new THREE.Vector3();
  FACES.forEach((f,k)=>KEPT[k].forEach(([x,y,roll,long,t,shade],i)=>{const {w,h}=f.person;pressed(s,f.at,x*w,y*h,roll,.34+.06*i,{wide:mix(.046,.060,r()),long,torn:.45,color:TINTS[t],go:STUCK,bind:'f1',hold:(a,b)=>{const g=f.weights(a,b);return ()=>g;},shade,edge:(a,b)=>1-.45*smooth(.80,1.25,Math.max(Math.abs(a)/w,Math.abs(b)/h))});}));
- for(let i=0;i<s.many(44);i++){
+ for(let i=0;i<s.many(24);i++){
   const y=mix(.24,2.30,(i*.7548777)%1);let a=wrap(TAU*(i*.5698403)+.4*r());for(const f of FACES)if(Math.abs(y-.05-f.person.y)<.17&&Math.abs(wrap(a-f.turned*2))<.62)a=f.turned*2+Math.sign(wrap(a-f.turned*2)||1)*mix(.62,.95,r());
   const base=column(a,y)+.004,slope=(skull(a,y-.05)-skull(a,y+.05))/.1;at.set(Math.sin(a)*base,y,Math.cos(a)*base+ahead(y));out.set(Math.sin(a),slope,Math.cos(a)).normalize();
-  hanging(s,at,out,{wide:.055*mix(.7,1.1,r()),long:mix(.06,.15,r()),torn:mix(.1,.7,r()),roll:.7*(r()+r()-1),stand:mix(.03,.16,r()),fold:0,twist:.5*(r()-.5),color:TINTS[r()<.35?0:r()<.6?1:2],go:STUCK,bind:trunk,shade:mix(.55,.95,r())});
+  hanging(s,at,out,{wide:.055*mix(.45,1,r()),long:mix(.06,.14,r()),torn:mix(.3,.8,r()),roll:.7*(r()+r()-1),stand:mix(.02,.10,r()),fold:0,twist:.5*(r()-.5),color:TINTS[r()<.6?1:2],go:STUCK,bind:trunk,shade:mix(.45,.85,r())});
  }
 }
 
@@ -198,11 +202,11 @@ export const hatred:Design={
    const turn=m.turn[k],chin=mix(mix(m.nod[k],.35,fold),.62-a*.3,back),y=k<6?PEOPLE[k].y:BLANK.y,rx=between(HAIR_AT,y,1),rz=between(HAIR_AT,y,2),bearing=turn+built*2,out=oval(rx,rz,bearing)-oval(rx,rz,built*2)-.09*back-.03*fold;
    b.rotation.set(chin,turn,0);b.position.x+=Math.sin(turn)*out;b.position.z+=Math.cos(turn)*out;
    if(k<6){const open=m.mouth[k]*(1-stun)*(1-shut),j=r.bone('j'+(k+1));const [drop,narrow,aside]=PEOPLE[k].mouth.cry;j.rotation.x=.075*drop*open;j.position.y-=drop*open/100;j.position.x+=aside*open/100;j.scale.x=1-narrow*open;}
-   if(f.arrive>0){const come=smooth(0,.30,4-.36*k-f.arrive);b.scale.setScalar(Math.max(.001,come));b.rotation.y+=(1-come)*(k%2?1.3:-1.3);b.rotation.x+=.22*smooth(.02,.2,f.arrive);}
+   if(f.arrive>0){const come=smooth(0,.12,4-.36*k-f.arrive);b.scale.setScalar(Math.max(.001,come));b.rotation.x+=.22*smooth(.02,.2,f.arrive);}
   }
   // It comes together before you: first the faces, then the hair behind them, then the paper from the top down.
   f.shed=f.arrive>0?smooth(.2,1.5,f.arrive):m.shed;
-  if(f.arrive>4)f.presence=0;else if(f.arrive>0)f.presence=mix(1,.45,smooth(.2,1.5,f.arrive));
+  if(f.arrive>4)f.presence=0;else if(f.arrive>0)f.presence=mix(1,.50,smooth(.2,1.5,f.arrive));
   r.solve();
  },
 };
@@ -212,8 +216,9 @@ function locks(s:Sculpt){
  curtain(s,one,-1.2,[.50,.16],5);curtain(s,two,.8,[.16,.40],5);curtain(s,three,2.2,[.12,.30],5);curtain(s,four,-1.6,[.28,.14],6);curtain(s,five,0,[.18,.20],5);curtain(s,six,1.4,[.36,.12],5);
  // Single wet hairs and locks that cross a face: over the gap in the first, over the shut lid of the third, down one cheek of the fourth.
  lock(s,one,[[1.5,9.4,.4],[1.9,5.0,.5],[2.0,1.6,.5],[2.5,-2.0,.5],[3.4,-6.4,.4]],.7);lock(s,one,[[3.0,9.4,.4],[3.7,5.0,.5],[3.9,1.4,.5],[4.6,-2.6,.5],[5.2,-8,.4]],.9);
- lock(s,two,[[-2.6,11.2,.5],[-2.9,6.5,.35],[-2.3,1.6,.45],[-2.5,-3.6,.4],[-3.4,-10,.4]],.32,11);
+ lock(s,two,[[-2.6,11.2,.5],[-2.9,6.5,.35],[-2.1,1.2,.45],[-1.0,-5.0,.6],[-1.6,-11,.4]],.32,11);
  lock(s,three,[[3.0,10.8,.5],[3.9,6.4,.4],[4.1,1.8,.5],[3.9,-3.2,.4],[3.0,-9.6,.4]],.72,11);lock(s,three,[[2.4,10.6,.5],[2.7,6.0,.4],[3.5,1.4,.5],[3.7,-2.4,.4]],.20,9);
  lock(s,four,[[-4.4,10,.4],[-4.0,5.6,.3],[-4.5,1.0,.4],[-3.9,-3.8,.4],[-2.6,-8.4,.3]],.36,11);
+ lock(s,five,[[3.6,10,.4],[2.7,4.6,.5],[1.9,-1.4,.7],[.9,-4.9,.6],[.5,-9.4,.4]],.20,10);
  lock(s,six,[[3.4,10,.4],[3.2,6.2,.4],[4.0,1.6,.5],[4.2,-3.4,.4],[5.0,-9.4,.4]],.60,10);
 }

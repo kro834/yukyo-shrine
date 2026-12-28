@@ -20,7 +20,7 @@ function studio(quality:GraphicsQuality,{w=1600,h=900,mobile=false,lift=null as 
  pipeline.configure(quality);
  const targets=()=>{const found=new Set<THREE.WebGLRenderTarget>();for(const v of Object.values(pipeline))for(const t of Array.isArray(v)?v:[v])if(t instanceof THREE.WebGLRenderTarget)found.add(t);return [...found];};
  const materials=()=>(pipeline as unknown as {materials:THREE.RawShaderMaterial[]}).materials;
- return {pipeline,log,size,renderer,targets,materials,frame:(view={})=>{log.length=0;pipeline.render(view);return log;}};
+ return {scene,pipeline,log,size,renderer,targets,materials,frame:(view={})=>{log.length=0;pipeline.render(view);return log;}};
 }
 const passes=(q:GraphicsQuality,mobile:boolean,pixels:number)=>{const p=framePlan(q,mobile,pixels),air=p.slices>0||p.march>0;return 1+(air?4:0)+(p.halo?2*p.halo-1:0)+1;};
 
@@ -67,4 +67,17 @@ test('only the step after the first halving lifts the lamps, and the flashlight 
 test('the mirror echo is drawn only on request and leaves the renderer as it was',()=>{
  const s=studio('high');let echoes=0;s.frame({echo:()=>{echoes++;}});assert.equal(echoes,1);s.frame();assert.equal(echoes,1);
  assert.ok(s.renderer.autoClear&&s.renderer.shadowMap.autoUpdate&&s.renderer.info.autoReset);
+});
+test('halos of the scene never count as lamps, not even those that join after the first configure',()=>{
+ const s=studio('medium'),halo=()=>{const m=new THREE.SpriteMaterial({blending:THREE.AdditiveBlending}),o=new THREE.Sprite(m);o.visible=false;s.scene.add(o);return m;},pair=new THREE.Mesh(new THREE.BufferGeometry(),[new THREE.MeshBasicMaterial({blending:THREE.AdditiveBlending}),new THREE.MeshBasicMaterial()]);
+ const early=halo();s.scene.add(pair);s.pipeline.configure('high');const late=halo();s.pipeline.warm();
+ for(const m of [early,late,(pair.material as THREE.Material[])[0]]){assert.equal(m.blending,THREE.CustomBlending);assert.equal(m.blendSrcAlpha,THREE.ZeroFactor);assert.equal(m.blendDstAlpha,THREE.OneFactor);}
+ assert.equal((pair.material as THREE.Material[])[1].blending,THREE.NormalBlending);
+});
+test('shadows an earlier pass has drawn are not drawn again, and stopped time holds the film still',()=>{
+ const s=studio('medium'),during:boolean[]=[],render=s.renderer.render;s.renderer.render=o=>{render(o);during.push(s.renderer.shadowMap.autoUpdate);};
+ s.frame({shadowsReady:true});assert.ok(during.every(on=>!on));assert.equal(s.renderer.shadowMap.autoUpdate,true,'and the switch goes back');
+ during.length=0;s.frame();assert.deepEqual([during[0],during.slice(1).some(Boolean)],[true,false],'the scene draws them, the screen passes never do');
+ const calm={exposure:1,wb:[1,1,1],sat:1,vignette:0,edge:[0,0,0,0],ripple:0,menu:0},time=()=>s.log.at(-1)!.material!.uniforms.time.value;
+ s.frame({seconds:3,mood:{...calm,frozen:false}});assert.equal(time(),3);s.frame({seconds:4,mood:{...calm,frozen:true}});assert.equal(time(),3);s.frame({seconds:5,mood:{...calm,frozen:false}});assert.equal(time(),5);
 });

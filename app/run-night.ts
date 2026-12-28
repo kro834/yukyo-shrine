@@ -6,6 +6,7 @@ import type {RunProgress} from './run-progress.ts';
 import {riding,type Moment,type Place} from './run-state.ts';
 import type {Tools} from './run-tools.ts';
 import {seededRandom} from './seeded-random.ts';
+import {HIT} from './structures/kinds/shoro.ts';
 import type {Beads} from './world-contract.ts';
 /** Seconds without a warning on the very first night, so that the bell is not the first thing anybody learns. */
 const FIRST_NIGHT=180;
@@ -53,10 +54,11 @@ export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
       }
       wake(live);
     },
-    /** The visitor has struck the bell himself; false: it stays silent. The cue is the one of every warning. */
+    /** The visitor has struck the bell himself; false: it stays silent. He hears it whatever the clock was doing, as soon as
+     * the log has reached the bronze. */
     strike(at:Position,floor=0){
-      const calm=clock.state!=='warning';if(now.mode==='gallery'||!clock.strike(at,floor))return false;
-      deserted=false;if(calm)cues.push({kind:'bell',beat:'warning',count:1,...from()});return true;
+      if(now.mode==='gallery'||!clock.strike(at,floor))return false;
+      deserted=false;cues.push({kind:'bell',beat:'warning',count:1,wait:HIT,...from()});return true;
     },
     /** So many seconds of quiet, bought by what a machine did. */
     rest(seconds:number){clock.rest(seconds);},

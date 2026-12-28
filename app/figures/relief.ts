@@ -10,9 +10,11 @@ export function mound(x:number,y:number,cx:number,cy:number,rx:number,ry:number,
 export function pit(x:number,y:number,cx:number,cy:number,rx:number,ry:number,turn=0,edge=.35){const c=Math.cos(turn),s=Math.sin(turn),a=((x-cx)*c+(y-cy)*s)/rx,b=((y-cy)*c-(x-cx)*s)/ry;return 1-smooth(1-edge,1,Math.hypot(a,b));}
 /** Closeness to a drawn line, 1 on it and 0 beyond `width`: wrinkles, brows, seams, cracks, lips. */
 export function line(x:number,y:number,points:readonly (readonly [number,number])[],width:number,taper=false){
- let best=Infinity,where=0,total=0;const lengths:number[]=[];for(let i=1;i<points.length;i++){lengths.push(Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));total+=lengths[i-1];}let run=0;
- for(let i=1;i<points.length;i++){const [ax,ay]=points[i-1],dx=points[i][0]-ax,dy=points[i][1]-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(x-ax-dx*t,y-ay-dy*t);if(d<best){best=d;where=(run+lengths[i-1]*t)/total;}run+=lengths[i-1];}
- const w=taper?width*Math.sin(Math.PI*Math.min(.97,Math.max(.03,where)))**.6:width,q=1-(best/w)**2;return q>0?q*q:0;
+ let best=Infinity,where=0,run=0;
+ // Asked for every point of a face and mostly far from the line: nothing is allocated, and nothing worked out that a miss does not need.
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],ax=a[0],ay=a[1],dx=b[0]-ax,dy=b[1]-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1))),ox=x-ax-dx*t,oy=y-ay-dy*t,d=ox*ox+oy*oy,l=taper?Math.sqrt(dx*dx+dy*dy):0;if(d<best){best=d;where=run+l*t;}run+=l;}
+ if(best>=width*width)return 0;
+ const w=taper?width*Math.sin(Math.PI*Math.min(.97,Math.max(.03,where/run)))**.6:width,q=1-best/(w*w);return q>0?q*q:0;
 }
 export type FaceOptions={
  /** Middle of the face and its half sizes. */at:Vec;width:number;height:number;
@@ -33,7 +35,8 @@ export function face(s:Sculpt,o:FaceOptions){
   const over=Math.max(0,Math.max(Math.abs(u),Math.abs(v))-.965)/.035,a=u/Math.max(1,Math.max(Math.abs(u),Math.abs(v))/.965)/.965,b=v/Math.max(1,Math.max(Math.abs(u),Math.abs(v))/.965)/.965;
   const x=a*Math.sqrt(1-b*b/2),y=b*Math.sqrt(1-a*a/2),k=o.edge?o.edge(Math.atan2(x,y)):1;return [x*o.width*mix(1,k,Math.hypot(x,y)),y*o.height*mix(1,k,Math.hypot(x,y)),over];
  };
- const spot=(u:number,v:number)=>plane(u*2-1,v*2-1);
+ // Relief, shade, holes and every coat ask for the same point one after the other.
+ let lastU=NaN,lastV=NaN,last:[number,number,number]=[0,0,0];const spot=(u:number,v:number)=>{if(u!==lastU||v!==lastV){lastU=u;lastV=v;last=plane(u*2-1,v*2-1);}return last;};
  s.net({nu:o.nu??54,nv:o.nv??72,flip:true,stuff:o.stuff,
   at:(u,v,out)=>{const [x,y,over]=spot(u,v),r=(x/o.width)**2+(y/o.height)**2;out.set(x*(1-.05*over),y*(1-.05*over),-curve*r+(1-over)*o.relief(x,y)-over*rim).applyQuaternion(q);out.x+=o.at[0];out.y+=o.at[1];out.z+=o.at[2];},
   bind:typeof o.bind==='function'?o.bind:o.bind,

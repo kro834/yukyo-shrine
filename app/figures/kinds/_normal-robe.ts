@@ -11,7 +11,7 @@ export const CORNER={x:.06,z:.078,at:[1.12,.70,.54],tip:.03} as const;
 export const TRAIN={x:.155,at:[[1.12,-.068],[.56,-.095],[.22,-.19],[.03,-.43]]} as const;
 const TURN=Math.PI*2,SIDES=[['L',1],['R',-1]] as const;
 /** Black silk and hemp give back more lamp than colour: the sash and the black collar are closed a little (`cavity`), or a torch would turn them to tin. */
-const CLOTH:Stuff={...SUMI,weave:.9,mottle:.6},LINING:Stuff={color:'#1f1b1d',rough:.80,weave:.3,mottle:.3},SASH:Stuff={color:'#28211c',rough:.56,weave:.40,mottle:.5,cavity:.70},COLLAR:Stuff={color:'#28211c',rough:.66,weave:.5,mottle:.4,cavity:.72},BACK_CREST:Stuff={...SHIRAKI,rough:.8,weave:.5,grain:0,mottle:.55},
+const CLOTH:Stuff={...SUMI,weave:.7,mottle:.6},LINING:Stuff={color:'#1f1b1d',rough:.80,weave:.3,mottle:.3},SASH:Stuff={color:'#28211c',rough:.56,weave:.22,mottle:.5,cavity:.70},COLLAR:Stuff={color:'#28211c',rough:.66,weave:.5,mottle:.4,cavity:.72},BACK_CREST:Stuff={...SHIRAKI,rough:.8,weave:.5,grain:0,mottle:.55},
  LACQUER:Stuff={color:'#3a1712',rough:.34,grain:.7,mottle:.3};
 /** Half width, half depth and middle of the panel by height. */
 const LEVELS=[[.03,.335,.110,-.02],[.50,.300,.095,-.006],[1.18,.268,.078,0],[1.46,.265,.075,0],[1.78,.270,.070,0],[2.00,.270,.050,0]] as const;
@@ -111,8 +111,8 @@ function collars(s:Sculpt){
  const bind=(t:number):Bind=>upperBind(t<.5?1:-1),creased=(p:THREE.Vector3)=>mix(.80,1.05,noise(p.x*31,p.y*13,p.z*31));
  // The black collars go in behind the sash, the white ones behind the black where these cross.
  const under=(y:number)=>.012*smooth(1.478,1.44,y);
- band(s,path(-.056,y=>.006-under(y),[[.128,1.960,.036],[.132,1.988,.006],[.112,1.994,-.032],[.062,1.966,-.062],[0,1.950,-.069]],1.3),path(.004,y=>.010-under(y),[[.092,1.974,.052],[.096,2.006,.026],[.086,2.030,-.006],[.056,2.045,-.040],[0,2.050,-.060]],1.3),.010,{steps:38,lined:true,stuff:COLLAR,bind,shade:creased});
- band(s,path(-.010,y=>-.002-.024*smooth(1.70,1.60,y),[[.097,1.968,.044],[.100,1.996,.020],[.090,2.014,-.008],[.056,2.024,-.038],[0,2.026,-.056]],1.5),path(.047,y=>.001-.024*smooth(1.70,1.60,y),[[.064,1.986,.056],[.074,2.020,.034],[.070,2.044,.002],[.044,2.060,-.032],[0,2.064,-.050]],1.5),.012,{steps:33,stuff:KINU,bind,shade:p=>creased(p)*mix(.55,1,smooth(1.5,1.66,p.y)),
+ band(s,path(-.056,y=>.006-under(y),[[.128,1.960,.036],[.132,1.988,.006],[.112,1.994,-.032],[.062,1.966,-.062],[0,1.950,-.069]],1.3),path(.004,y=>.010-under(y),[[.092,1.974,.052],[.096,2.006,.026],[.086,2.030,-.006],[.056,2.045,-.040],[0,2.050,-.060]],1.3),.010,{steps:35,lined:true,stuff:COLLAR,bind,shade:creased});
+ band(s,path(-.010,y=>-.002-.024*smooth(1.70,1.60,y),[[.097,1.968,.044],[.100,1.996,.020],[.090,2.014,-.008],[.056,2.024,-.038],[0,2.026,-.056]],1.5),path(.047,y=>.001-.024*smooth(1.70,1.60,y),[[.064,1.986,.056],[.074,2.020,.034],[.070,2.044,.002],[.044,2.060,-.032],[0,2.064,-.050]],1.5),.012,{steps:35,stuff:KINU,bind,shade:p=>creased(p)*mix(.55,1,smooth(1.5,1.66,p.y)),
   // Where a neck would have rubbed it is brown with age, and nothing pale is left to be seen from behind.
   blend:[{...KINU,color:'#5d5347',mottle:.6},p=>Math.max(smooth(.022,-.030,p.z)*smooth(1.94,1.98,p.y),.45*smooth(.55,.85,noise(p.x*26,p.y*19,5)))]});
 }

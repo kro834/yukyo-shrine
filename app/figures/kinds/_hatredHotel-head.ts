@@ -80,13 +80,14 @@ export function head(s:Sculpt){
  s.net({nu,nv,exact:true,closed:true,flip:true,stuff:SKIN,bind:p=>{const t=smooth(1.630,1.665,p.y+(p.z<0?.02:0));return [['neck',1-t],['head',t]];},
   at:(u,v,out)=>{at(u,v,out);place(out);},
   shade:on((x,y)=>{const m=Math.abs(x);return (1-.90*pit(m,y,.0062,-.0464,.0032,.0018,-.3,.55))*(1-.45*line(x,y,[[-.0262,-.0709],[0,-.0707],[.0262,-.0708]],.0015));}),
-  blend:[[HOLLOW,on((x,y,a)=>{const m=Math.abs(x);return Math.max(.9*mound(Math.abs(a),y,.86,-.052,.55,.034),.8*mound(m,y,.030,.004,.026,.020),.7*smooth(-.112,-.120,y),.6*mound(m,y,.0135,-.030,.010,.022));})],
+  blend:[[HOLLOW,on((x,y,a)=>{const m=Math.abs(x);return Math.max(.9*mound(Math.abs(a),y,.86,-.052,.55,.034),.8*mound(m,y,.030,.004,.026,.020),.7*smooth(-.112,-.120,y)*(1-smooth(.80,1.45,Math.abs(a))),.6*mound(m,y,.0135,-.030,.010,.022));})],
    [SHAVEN,on((x,y,a)=>.62*smooth(-.056,-.074,y+.012*smooth(.4,1.2,Math.abs(a)))*(1-smooth(1.25,1.55,Math.abs(a)))*(.75+.25*noise(x*240,y*240))*(1-.8*mound(x,y,0,-.0712,.030,.0105)))],
    [TIRED,on((x,y)=>.62*mound(Math.abs(x),y,.0290,-.0125,.0215,.0105)+.35*mound(Math.abs(x),y,.0200,.0030,.0100,.0100))],
    [LIP,on((x,y)=>.78*Math.max(smooth(0,.35,mound(x,y,0,-.0745,.0268,.0078)),smooth(0,.4,mound(x,y,0,-.0690,.0268,.0062))))],
    [LID,on((x,y)=>{const m=Math.abs(x),q=(m-EYE.x)/EYE.half;if(Math.abs(q)>1.02)return 0;const [up,low]=margins(q);return Math.max(1-smooth(.0002,.0013,Math.abs(y-up)),.55*(1-smooth(.0002,.0011,Math.abs(y-low))));})],
    [HAIR,on((x,y)=>.88*brow(x,y))],
-   [ROOTS,on((_x,y,a)=>smooth(-.003,.003,y-edge(Math.abs(a))))]]});
+   // Clipped short below the cut: the nape and the hair before the ears fade into the skin.
+   [ROOTS,on((_x,y,a)=>{const m=Math.abs(a),up=y-edge(m),fade=.004+.034*smooth(1.75,2.25,m)+.010*smooth(1.05,1.2,m)*(1-smooth(1.40,1.55,m));return Math.max(smooth(-.003,.003,up),.62*smooth(-fade,0,up)*(.7+.3*noise(a*30,y*200)));})]]});
  for(const [k,d] of [['L',1],['R',-1]] as const){
   // The ball of the eye, its pole forwards, so that the iris has rings of its own.
   const c:Vec=[HEAD[0]+d*EYE.x,HEAD[1],HEAD[2]+EYE.z],turn=[0,.24,.44,.50,.56,.80,1.15];
@@ -100,9 +101,9 @@ export function head(s:Sculpt){
 function ear(s:Sculpt,d:number){
  const RINGS=[[.02,-.0075],[.30,-.0070],[.46,-.0010],[.58,.0032],[.72,.0012],[.86,.0050],[.97,.0048],[1.02,.0010],[.90,-.0060],[.62,-.0150]] as const,lie=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.15,d*1.17,0)),nv=RINGS.length-1;
  const ring=(u:number,v:number)=>{const a=u*Math.PI*2,j=Math.round(v*nv),c=Math.cos(a),f=Math.sin(a),lobe=smooth(-.35,-1,c),ahead=smooth(-.35,-.95,f)*(1-lobe*.6);return {j,c,f,lobe,ahead,r:RINGS[j][0],h:RINGS[j][1]};};
- s.net({nu:s.detail<1?9:16,nv,exact:true,closed:true,flip:d>0,ends:[true,false],stuff:SKIN,bind:'head',at:(u,v,out)=>{
+ s.net({nu:s.detail<1?9:20,nv,exact:true,closed:true,flip:d>0,ends:[true,false],stuff:SKIN,bind:'head',at:(u,v,out)=>{
   const {j,c,f,lobe,ahead,r,h}=ring(u,v),wide=.0178*(1-.20*lobe)*(1+.08*Math.max(0,c)),flat=j>2&&j<8?mix(h,.0022,lobe*.8):h,y=c*r*(c<0?.0270:.0330)-(j<3?.0015:0);
-  out.set(d*(Math.sign(f)*Math.abs(f)**mix(1,.72,lobe)*r*wide-(j<3?.0020:0)+.0022*c),y,mix(flat,j<3?h*.5:-.0060,ahead*(j<3?.4:1))).applyQuaternion(lie);out.x+=HEAD[0]+d*(.0765-.0055*lobe);out.y+=HEAD[1]-.013;out.z+=HEAD[2]-.010;},
+  out.set(d*(Math.sign(f)*Math.abs(f)**mix(1,.72,lobe)*r*wide-(j<3?.0020:0)+.0022*c),y,mix(flat,j<3?h*.5:-.0060,ahead*(j<3?.4:1))).applyQuaternion(lie);out.x+=HEAD[0]+d*(.0765-.0025*lobe);out.y+=HEAD[1]-.013;out.z+=HEAD[2]-.010;},
   shade:(_p,u,v)=>{const {j,ahead}=ring(u,v);return j<2?.34:j===2?.7:j===4?mix(.72,1,ahead):1;},blend:[HOLLOW,(_p,u,v)=>{const {lobe,j}=ring(u,v);return Math.max(.7*lobe,j===5||j===6?.35:0);}]});
 }
 /** Oiled hair, combed over from a parting as straight as a ruler: two sheets of combed ridges that leave the parting together
@@ -114,16 +115,16 @@ function hair(s:Sculpt){
   const to=(u:number)=>{const a=mix(.90,Math.PI,Math.max(0,u)**.92),y=edge(a)-.002;return end.set(d*Math.sin(a)*Math.sqrt(1-(y/.121)**2),y/.121,Math.cos(a)*Math.sqrt(1-(y/.121)**2)).normalize();};
   /** Ridges the comb left, uneven in width. */
   const comb=(u:number,v:number)=>Math.abs(Math.sin((u*strands+.9*noise(u*9,d*3.1)+.35*noise(u*5,v*3,4))*Math.PI));
-  /** Point of the combed sheet, from the parting (v 0) to the cut end (1); below zero `u` runs on in front of the hairline. */
+  /** Point of the combed sheet, from the parting (v 0) to the cut end (1); below zero `u` runs on in front of the hairline and down the forehead. */
   const lie=(u:number,v:number,off:number,out:THREE.Vector3)=>{
-   from(u);to(u);const w=Math.acos(Math.max(-1,Math.min(1,root.dot(end)))),k=Math.sin(w)||1;N.copy(root).multiplyScalar(Math.sin((1-v)*w)/k).addScaledVector(end,Math.sin(v*w)/k);if(u<0){N.z-=u;N.normalize();}
+   from(u);to(u);const w=Math.acos(Math.max(-1,Math.min(1,root.dot(end)))),k=Math.sin(w)||1;N.copy(root).multiplyScalar(Math.sin((1-v)*w)/k).addScaledVector(end,Math.sin(v*w)/k);if(u<0){N.z-=u;N.y+=1.3*u;N.normalize();}
    const y=.121*N.y;skull(Math.atan2(N.x,N.z),y,out);n.set(N.x/A[0],N.y/A[1],N.z/A[2]).normalize();
    // They fade where the hair is cut and where it leaves the parting.
    const body=smooth(0,.10,v)*(1-.86*smooth(.45,1,v))*(long?1:mix(.72,1,smooth(.25,.55,u))),front=smooth(-.01,.15,u);
    out.addScaledVector(n,off+.0010+(.0082*body+(long?.0035*mound(u,v,.10,.30,.30,.42):0))*front-.0021*(1-comb(u,v)**.7)*smooth(.02,.16,v)*(1-smooth(.92,1,v))*(1-smooth(.92,1,u)));place(out);return out;};
   s.net({nu:part(s,27)*(long?2:1),nv,exact:true,flip:long,stuff:HAIR,bind:'head',at:(u,t,out)=>{lie(u,row(t),0,out);},
    shade:(_p,u,t)=>{const v=row(t);return t<.5/nv?.8:.66+.46*comb(u,v)-.45*(1-smooth(.02,.10,v));},blend:[[HOLLOW,(_p,u,v)=>v<.5/nv&&u<.46?1:0],[ROOTS,(_p,_u,v)=>.7*smooth(.90,1,v)]]});
-  // A few single hairs along the forehead, which the oil did not hold: the one line on him that is not drawn with a ruler.
-  if(long)for(const [u,off,to] of [[-.030,.0012,.80],[-.058,.0008,.62],[.012,.0040,.97]] as const)s.strand(([[u*.4,.05,off*.5],[u,.30,off],[u*1.15,.56,off*1.2],[u*.7,to,off*.6]] as const).map(([a,v,lift])=>lie(a,v,lift,new THREE.Vector3()).toArray() as unknown as Vec),.0011,.0002,{steps:7,flat:.5,stuff:HAIR,bind:'head',occlusion:.5,shade:()=>.8});
+  // Two hairs the oil did not hold have fallen on his forehead: the one line on him that is not drawn with a ruler.
+  if(long)for(const [lean,r] of [[1,.0010],[.52,.0008]] as const)s.strand(([[.02,.06,.0020],[-.015,.20,.0056],[-.080*lean,.36,.0060],[-.170*lean,.50,.0036],[-.250*lean,.60,.0022]] as const).map(([u,v,off])=>lie(u,v,off,new THREE.Vector3()).toArray() as unknown as Vec),r,.0002,{steps:9,flat:.5,stuff:HAIR,bind:'head',occlusion:.5,shade:()=>.8});
  }
 }

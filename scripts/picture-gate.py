@@ -29,7 +29,7 @@ def faults(name,m):
     if m['p95']<30:out.append('p95 %.1f (at least 30)'%m['p95'])
     if word('passage') and not (word('torch') or word('t')):
         if m['p95']<6*max(m['p10'],.5):out.append('p95/p10 %.1f (at least 6)'%(m['p95']/max(m['p10'],.5)))
-        if m['spread']<18:out.append('hue spread %.0f (at least 18)'%m['spread'])
+        if m['spread']<18:out.append('hue spread %.1f (at least 18)'%m['spread'])
     return out
 def main():
     if len(sys.argv)<2:sys.exit(__doc__)

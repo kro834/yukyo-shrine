@@ -60,10 +60,10 @@ function lapels(s:Sculpt){
 /** What is seen inside the coat: waistcoat, shirt front, a dark tie without a pin, and the wing collar that holds up his chin. */
 export function shirt(s:Sculpt){
  const mid=new THREE.Vector3();
- const open=measure([1.02,0],[1.29,0],[1.33,.020],[1.42,.046],[1.52,.066],[1.58,.074]);
+ const open=measure([1.02,0],[1.29,0],[1.33,.020],[1.42,.046],[1.50,.061],[1.56,.066],[1.605,.058]);
  s.net({nu:9,nv:5,flip:true,stuff:LINEN,bind:TRUNK,at:(u,v,out)=>{const y=mix(1.26,1.602,v);at((u-.5)*mix(1.5,3.6,smooth(.70,1,v)),y,mix(-.0165,-.0100,smooth(.8,1,v)),out);}});
  for(const d of [1,-1]){
-  s.net({nu:7,nv:11,flip:d>0,stuff:VEST,bind:TRUNK,at:(u,v,out)=>{const y=mix(1.012,1.585,v),x0=open(y)-(d>0&&y<1.3?.008:0),a0=Math.asin(Math.min(.9,x0/RX(y))),y1=y+((.040*u-.022*mound(u,0,.22,0,.30,1))*(1-smooth(0,.16,v)));at(mix(a0,1.25,u**1.3),y1,-.0095+(d>0?.0025:0)+.002*(1-smooth(0,.12,u)),out);out.x*=d;}});
+  s.net({nu:7,nv:11,flip:d>0,stuff:VEST,bind:TRUNK,at:(u,v,out)=>{const y=mix(1.012,1.604,v),x0=open(y)-(d>0&&y<1.3?.008:0),a0=Math.asin(Math.min(.9,x0/RX(y))),y1=y+((.040*u-.022*mound(u,0,.22,0,.30,1))*(1-smooth(0,.16,v)));at(mix(a0,1.25,u**1.3),y1,-.0095+(d>0?.0025:0)+.002*(1-smooth(0,.12,u)),out);out.x*=d;}});
  }
  for(let i=0;i<4;i++)s.ball([.003,1.045+i*.066,CZ(1.045+i*.066)+RZ(1.045+i*.066)-.004],[.0062,.0062,.0035],{around:6,steps:4,stuff:HORN,bind:TRUNK});
  // Trousers up to the waistcoat, so nobody looks into the coat.
@@ -72,7 +72,7 @@ export function shirt(s:Sculpt){
  s.loft([{at:[0,1.612,.050],rx:.0135,rz:.010},{at:[0,1.598,.057],rx:.0170,rz:.0125},{at:[.001,1.578,.066],rx:.0085,rz:.0080}],{around:10,steps:5,level:true,ends:[true,true],stuff:TIE,bind:'neck'});
  // Starched band, taller behind; in front it parts and its two points are bent over.
  const R=(a:number)=>.0560+.003*Math.cos(a)**2;
- s.net({nu:28,nv:5,exact:s.detail>=1,stuff:LINEN,bind:'neck',at:(u,v,out)=>{const a=mix(.10,Math.PI*2-.10,u),q=Math.round(v*5),top=1.632+.006*(1-Math.cos(a))/2-.004*Math.cos(a),y=[top,top-.002,1.585,1.585,top-.002,top][q],r=R(a)+[0,.0022,.0040,-.0006,-.0016,0][q];out.set(Math.sin(a)*r,y,-.001+Math.cos(a)*r*1.04);}});
+ s.net({nu:part(s,28),nv:5,exact:true,stuff:LINEN,bind:'neck',at:(u,v,out)=>{const a=mix(.10,Math.PI*2-.10,u),q=Math.round(v*5),top=1.632+.006*(1-Math.cos(a))/2-.004*Math.cos(a),y=[top,top-.002,1.585,1.585,top-.002,top][q],r=R(a)+[0,.0022,.0040,-.0006,-.0016,0][q];out.set(Math.sin(a)*r,y,-.001+Math.cos(a)*r*1.04);}});
  for(const d of [1,-1])s.net({nu:6,nv:4,closed:true,ends:[true,true],flip:d>0,stuff:LINEN,bind:'neck',at:(u,v,out)=>{const w=u*2*Math.PI,x=mix(.006,.036,.5+.5*Math.cos(w)),half=Math.sin(w)*.0016,fall=v*.030*(1-.65*(x-.006)/.030);out.set(d*(x*.98+.004*v),1.6275-fall,.0565-x*x*9+.004+.016*Math.sin(v*1.5)*(1-.4*(x/.036))+half);}});
 }
 /** Both sleeves are cut for the way he holds the book: bent, elbows away from the body. */
@@ -83,7 +83,7 @@ export function sleeve(s:Sculpt,k:'L'|'R',d:number,elbow:Vec,wrist:Vec){
   {around:few(s,16),steps:few(s,22),ends:[false,false],stuff:COAT,bind,blend:[[SHINE,p=>.9*smooth(.055,.02,Math.hypot(p.x-d*(elbow[0]+.030),p.y-elbow[1]+.030,p.z-elbow[2]+.020))],dust(p=>smooth(1.51,1.545,p.y),.34)],
    push:(p,u,v)=>{// Creases: crossed by the bend at the elbow, drawn from the shoulder point, twisted down the forearm.
     const a=u*Math.PI*2,bend=Math.exp(-(((v-.655)/.095)**2)),fore=smooth(.71,.78,v)*(1-smooth(.88,.97,v)),up=smooth(.12,.22,v)*(1-smooth(.46,.60,v)),c=v<.64?[mix(.190,elbow[0],(v-.135)/.505),mix(1.462,elbow[1],(v-.135)/.505),mix(-.006,elbow[2],(v-.135)/.505)]:on((v-.64)*2.39),facing=dir.set(p.x-d*c[0],p.y-c[1],p.z-c[2]).normalize().dot(inside);
-    p.addScaledVector(dir,-.0100*bend*Math.max(0,facing+.55)*Math.abs(Math.sin(v*29+1.2*facing+d*.6))**.8-.0055*fore*Math.abs(Math.sin(a*1.5+v*26+d*2))-.0062*up*Math.abs(Math.sin(a-v*17+d))**.8);}});
+    p.addScaledVector(dir,-.0100*bend*Math.max(0,facing+.55)*Math.abs(Math.sin(v*29+1.2*facing+d*.6))**.8-.0058*fore*Math.sin(a+v*20+d*2)**2-.0060*up*Math.sin(a-v*17+d)**2);}});
  // The turned hem of the sleeve and the starched cuff under it are too short for the loft's even rows: they get rows of their own.
  const along=new THREE.Vector3(wrist[0]-elbow[0],wrist[1]-elbow[1],wrist[2]-elbow[2]).normalize(),across=new THREE.Vector3(-along.z,0,along.x).normalize(),up=new THREE.Vector3().crossVectors(across,along);
  const ring=(rows:readonly (readonly [number,number])[],stuff:Stuff,shade?:(v:number)=>number)=>s.net({nu:part(s,16,10),nv:rows.length-1,exact:true,closed:true,stuff,bind:'fore'+k,shade:shade&&((_p,_u,v)=>shade(v)),flip:d>0,at:(u,v,out)=>{const [t,r]=rows[Math.round(v*(rows.length-1))],a=u*Math.PI*2,[x,y,z]=on(t);out.set(x,y,z).addScaledVector(across,Math.sin(a)*r).addScaledVector(up,Math.cos(a)*r*.96);out.x*=d;}});
@@ -92,7 +92,7 @@ export function sleeve(s:Sculpt,k:'L'|'R',d:number,elbow:Vec,wrist:Vec){
 }
 /** One trouser leg with its pressed crease and one break over the shoe, and the shoe. */
 export function leg(s:Sculpt,k:'L'|'R',d:number,x:number,knee:number,ankle:number){
- const bind=handOver(['hips','thigh'+k,'shin'+k,'foot'+k],[.930,knee,ankle+.02],.075),n=part(s,22,16);
+ const bind=handOver(['hips','thigh'+k,'shin'+k,'foot'+k],[.930,knee,ankle+.02],.075),n=part(s,22,16),/** One stripe for every second column that is really built. */stripes=Math.round(n*Math.sqrt(s.detail))/2;
  s.loft([{at:[d*x*.68,1.045,-.002],rx:.056,rz:.074},{at:[d*x*.74,.990,-.004],rx:.063,rz:.084},{at:[d*x*.74,.930,-.003],rx:.0665,rz:.086},{at:[d*x*.79,.880,-.001],rx:.0670,rz:.084},{at:[d*x*.87,.828,.001],rx:.0630,rz:.079},{at:[d*x*.97,.76,.004],rx:.055,rz:.074},{at:[d*x,.60,.008],rx:.0515,rz:.066},{at:[d*x,knee,.012],rx:.0475,rz:.061},{at:[d*x,.34,.004],rx:.0455,rz:.062},{at:[d*x,.17,.002],rx:.0455,rz:.066},{at:[d*x,.085,.008],rx:.0475,rz:.075},{at:[d*x,.040,.012],rx:.0495,rz:.082},{at:[d*x,.041,.011],rx:.0435,rz:.075},{at:[d*x,.088,.004],rx:.038,rz:.060}],
   {around:n,steps:few(s,17),level:true,ends:[false,true],stuff:TROUSER,bind,push:(p,u,v)=>{
     const a=u*Math.PI*2,c=Math.cos(a),sharp=Math.abs(c)**14,low=smooth(.30,.05,p.y),kneeAt=Math.exp(-(((p.y-knee)/.085)**2));p.z+=Math.sign(c)*.0075*sharp;
@@ -100,7 +100,7 @@ export function leg(s:Sculpt,k:'L'|'R',d:number,x:number,knee:number,ankle:numbe
     p.z+=Math.sign(c)*.086*(Math.sqrt(Math.abs(c))-Math.abs(c))*smooth(.835,.900,p.y)*Math.min(1,Math.max(0,-Math.sin(a)*d)*2);
     // The break: cloth that is a finger too long folds once over the instep.
     const fold=low*Math.max(0,c+.3)*Math.sin(smooth(.035,.17,p.y)*Math.PI*2.2);p.z+=.0075*fold;p.x-=Math.sin(a)*.0040*Math.abs(Math.sin(p.y*42+a+d))*low;p.x-=Math.sin(a)*.0050*kneeAt*Math.abs(Math.sin(p.y*58+d));p.z-=.0060*kneeAt*Math.max(0,-c)*Math.abs(Math.sin(p.y*64));if(v>.72&&v<.86)p.y+=.017*Math.max(0,c)-.006;},
-   blend:[[STRIPE,(_p,u)=>.62*(.5+.5*Math.cos(u*n/2*Math.PI*2))**2],...hem(TROUSER,{top:.13,rough:.42,wet:.55,tide:.5,seed:d+6})]});
+   blend:[[STRIPE,(_p,u)=>.62*(.5+.5*Math.cos(u*stripes*Math.PI*2))**2],...hem(TROUSER,{top:.13,rough:.42,wet:.55,tide:.5,seed:d+6})]});
  // Shoe: upper with a toe cap, a welted sole, a heel. The front bends at the ball of the foot.
  const shoe:Bind=p=>{const t=smooth(.095,.145,p.z);return [['foot'+k,1-t],['toe'+k,t]];},w=measure([-.066,.018],[-.055,.029],[-.02,.034],[.05,.037],[.112,.0450],[.158,.0420],[.196,.031],[.216,.013]),h=measure([-.066,.060],[-.05,.082],[0,.090],[.05,.080],[.10,.058],[.15,.046],[.19,.038],[.216,.024]),lift=measure([-.066,0],[.13,0],[.216,.008]),turn=(z:number)=>d*(x+.022*smooth(-.03,.22,z)-.004);
  s.net({nu:few(s,12),nv:few(s,13),closed:true,ends:[true,true],stuff:SHOE,bind:shoe,at:(u,v,out)=>{const z=mix(-.066,.216,v),a=u*Math.PI*2,co=Math.cos(a),si=Math.sin(a),cap=.0016*smooth(.158,.162,z);out.set(turn(z)+si*(w(z)+cap)*(1-.35*Math.max(0,co)**2),lift(z)+.012+Math.max(0,.5+.62*co)**.8*(h(z)-.012+cap)*.93,z);out.y+=-.0025*Math.abs(Math.sin((z-.10)*170))*mound(z,co,.115,1,.03,1.2);},shade:p=>1-.45*(Math.abs(p.z-.160)<.004?1:0),blend:[DAMP(d),dust(p=>smooth(.04,.02,p.y),.5)]});

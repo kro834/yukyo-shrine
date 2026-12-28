@@ -34,6 +34,8 @@ import {fogReach} from './world-sight.ts';
 export type SearchSite=Pick<Placement,'enemies'|'enemyWalls'|'beads'|'notes'|'mirrorPickups'|'itemPickups'>&{
   stage:StageId;seed:number;layout:ReturnType<typeof createSectorLayout>;doors:Doors;goal:ShrineGoal;circusPlan?:CircusPlan;
   lamps:House['lamps'];
+  /** Lamps whose light belongs to a structure: its own rule turns them up and down, the night never puts them out. */
+  namedLamps?:House['namedLamps'];
   /** Everything on the ground one bumps into. The bodies of the lanterns are added here and to `enemyWalls`. */
   obstacles:Obstacle[];
   placeName:(p:Position,elevation:number)=>string;signals:Signals;cues:CueQueue};
@@ -53,15 +55,16 @@ const swept=(plan?:CircusPlan):Obstacle[]=>plan?[...plan.track.map(p=>around(p,.
 /** One lantern for every district that has a crossing with a free corner. */
 function placeLanterns(list:readonly District[],{layout,enemies,obstacles,enemyWalls,circusPlan}:SearchSite){
   const inRoom=(x:number,z:number)=>layout.structures.at(Math.round(x/4),Math.round(z/4))>=0||layout.rooms.some(r=>x>=r.x1*4-2&&x<=r.x2*4+2&&z>=r.z1*4-2&&z<=r.z2*4+2);
-  const sites=lanternSites(list,layout.sectors,enemies.nodes,enemies.graph,inRoom,[...obstacles,...swept(circusPlan)]);
+  const sites=lanternSites(list,layout.sectors,enemies.nodes,enemies.graph,inRoom,[...obstacles,...swept(circusPlan)],new Set(layout.plan.lanterns.map(([x,z])=>x+','+z)));
   for(const s of sites){const body=lanternBlocker(s);obstacles.push(body);enemyWalls.push(body);}
   return sites;
 }
 /** Every lamp of the house as fate sees it; its number is its place in the list. */
-function mortals(lamps:House['lamps'],goal:ShrineGoal,sites:readonly Site[]):FateLamp[]{
+function mortals(lamps:House['lamps'],named:House['namedLamps']|undefined,goal:ShrineGoal,sites:readonly Site[]):FateLamp[]{
+  const owned=new Set(named?[...named.values()].flat():[]);
   const spots=[SPAWN,goal.altar,...sites.map(s=>s.position)],flights=[...STAIRS,...HIGH_STAIRS];
   const keep=(p:Position)=>spots.some(s=>Math.hypot(p.x-s.x,p.z-s.z)<KEEP)||flights.some(s=>Math.hypot(Math.max(s.minX-p.x,0,p.x-s.maxX),Math.max(s.minZ-p.z,0,p.z-s.maxZ))<KEEP);
-  return lamps.map((l,id)=>({id,x:l.position.x,z:l.position.z,floor:l.floor,keep:keep(l.position)}));
+  return lamps.map((l,id)=>({id,x:l.position.x,z:l.position.z,floor:l.floor,keep:owned.has(id)||keep(l.position)}));
 }
 const holds=(r:Layout['rooms'][number],p:Position)=>p.x>=r.x1*4-2&&p.x<=r.x2*4+2&&p.z>=r.z1*4-2&&p.z<=r.z2*4+2;
 
@@ -75,7 +78,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   const siteAt=plots.map(d=>sites.findIndex(s=>s.index===d.index));
   yield 'lanterns';
   const map=yield* raiseMap({...site,districts:plots,sites});
-  const mortal=mortals(lamps,goal,sites),order=fateOrder(mortal,enemies.nodes,enemies.graph,seededRandom(seed^0x1a4b7));
+  const mortal=mortals(lamps,site.namedLamps,goal,sites),order=fateOrder(mortal,enemies.nodes,enemies.graph,seededRandom(seed^0x1a4b7));
   yield 'fate';
   const wayHome=homeTree(enemies.graph,Math.round(goal.altar.x/4)+','+Math.round(goal.altar.z/4),FINALE.turn,homePrice(layout.rooms,layout.structures.placed));
   const rooms=[...layout.rooms,...UPPER_ROOMS],openings=glowDoors(doors.states.map(d=>d.spec),rooms),ajar=(door:number)=>doors.states[door].progress;

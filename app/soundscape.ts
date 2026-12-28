@@ -212,15 +212,15 @@ export function createSoundscape(options:Options={}){
    // The shrine's own bells mark the night; none of them comes from an enemy.
    case 'bell':{
     // A great bell carries: half as loud at 40 m, and never more than 8 dB down, for the whole house has to hear it.
-    const heard=c.distance===undefined?1:Math.max(.4,1/(1+Math.max(0,c.distance)/40)),pan=Number.isFinite(c.angle)?Math.sin(c.angle!)*.7:0;
-    if(c.beat==='warning'){sound({gain:.32*heard,wet:1,pan}).bell(65,t,.5,6);duck(1.5);ringingUntil=t+WARNING_RING;hushUntil=t+WARNING_HUSH;}
+    const heard=c.distance===undefined?1:Math.max(.4,1/(1+Math.max(0,c.distance)/40)),pan=Number.isFinite(c.angle)?Math.sin(c.angle!)*.7:0,at=t+(c.wait!>0?Math.min(3,c.wait!):0);
+    if(c.beat==='warning'){sound({gain:.32*heard,wet:1,pan}).bell(65,at,.5,6);duck(1.5);ringingUntil=at+WARNING_RING;hushUntil=at+WARNING_HUSH;}
     else if(c.beat==='toll'){const s=sound({gain:.42*heard,wet:.8,pan}),n=Math.max(1,Math.min(5,Math.floor(c.count)||1));for(let i=0;i<n;i++){s.bell(65,t+i*2.2,1,6);s.tone({f:32.5,t:t+i*2.2,decay:7,gain:.6});}}
     else if(c.survived){const s=sound({gain:.16,wet:.7});[1760,2093,2637].forEach((f,i)=>s.tone({f,t:t+i*.14,attack:.01,decay:1.4,gain:.6}));}
     break;}
    case 'purify':{const s=sound({gain:.3,wet:1});s.bell(392,t,1,4.5);s.bell(784,t+.08,.6,4);break;}
    case 'notice':sound({gain:.08}).hiss({t,attack:.06,decay:.34,gain:1,type:'bandpass',f:900,q:1.2});break;
    case 'item':item(c,t);break;
-   case 'structure':structureSound(c.name,t,ringFalloff(c.distance),(gain,wet)=>sound({gain,wet,pan:Math.sin(c.angle)*.8}),random);break;
+   case 'structure':structureSound(c.name,t,ringFalloff(c.distance),(gain,wet)=>sound({gain,wet,pan:Math.sin(c.angle)*.8}),random,c.height);break;
    case 'recover':{const s=sound({gain:.16,wet:.6});[1318.5,1568,1760].forEach((f,i)=>s.bell(f,t+i*.16,.8,1.2));break;}
    case 'rite':{
     if(c.beat==='start'){const s=sound({gain:.36,wet:.8});s.bell(98,t,1,5);s.tone({f:880,to:1318.5,t:t+.4,attack:.6,decay:1.8,gain:.35});s.hiss({t:t+.4,attack:.5,decay:1.6,gain:.25,type:'bandpass',f:1100,to:1650,q:6});}

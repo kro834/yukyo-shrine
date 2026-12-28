@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import {composeFinish} from './material-finish.ts';
 
 /** `userData.surface` of a material. `lampGain` 0 keeps a shining thing from being taken for a lamp. */
@@ -18,4 +18,12 @@ export function surfaceTag(material:THREE.MeshStandardMaterial,lampGain?:number)
   shader.uniforms.surfaceLampGain=uniform;
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float surfaceLampGain;').replace('#include <opaque_fragment>',LAMP_TAG);
  });
+}
+/** Light laid over the picture adds its alpha to what lies beneath, so three's own additive blending would mark a whole
+ * sheet of faint glow as a lamp, down to its black corners. This keeps the colours as they are and leaves the tag alone.
+ * Whoever wants a flame to count as a lamp blends by hand. True when the material was changed. */
+export function sparesTag(material:THREE.Material):boolean{
+ if(material.blending!==THREE.AdditiveBlending)return false;
+ material.blending=THREE.CustomBlending;material.blendEquation=THREE.AddEquation;material.blendSrc=material.premultipliedAlpha?THREE.OneFactor:THREE.SrcAlphaFactor;material.blendDst=THREE.OneFactor;
+ material.blendSrcAlpha=THREE.ZeroFactor;material.blendDstAlpha=THREE.OneFactor;return true;
 }

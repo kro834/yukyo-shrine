@@ -26,8 +26,8 @@ export const web=(g:Page,nu:number,nv:number,at:Knot,o:{ink:Ink|Stuff;bind:strin
 };
 /** The saw cut: plane, black, moving with the cloth on either side of it, and on the page that took the ink its front edge is turned in for 35 mm. */
 export const cut=(g:Page,rows:number,edge:(j:number)=>{y:number;front:number;back:number;yBack?:number},bind:(j:number,z:number)=>string|readonly (readonly [string,number])[])=>{
- const at=g.pale?[()=>0,(e:number)=>Math.min(.45,.034/e),(e:number)=>Math.min(.5,.036/e),()=>1]:[()=>0,()=>1],n=at.length-1;
- web(g,n,rows-1,(i,j)=>{const e=edge(j),q=at[i](e.front-e.back);return [0,mix(e.y,e.yBack??e.y,q),mix(e.front,e.back,q)];},{ink:COAT,bind:(_i,j,p)=>bind(j,p.z),print:i=>i<2?1:0,hole:i=>g.pale&&i<2?0:1,turn:true,occlusion:0});
+ const at=g.pale?[()=>0,(e:number)=>Math.min(.45,.034/e),(e:number)=>Math.min(.5,.036/e),()=>1]:[()=>0,()=>1],n=at.length-1,inked=(j:number)=>{const y=edge(j).y;return y<1.69||y>1.772;};
+ web(g,n,rows-1,(i,j)=>{const e=edge(j),q=at[i](e.front-e.back);return [0,mix(e.y,e.yBack??e.y,q),mix(e.front,e.back,q)];},{ink:COAT,bind:(_i,j,p)=>bind(j,p.z),print:(i,j)=>i<2&&inked(j)?1:0,hole:(i,j)=>g.pale&&i<2&&inked(j)?0:1,turn:true,occlusion:0});
 };
 
 /** The coat: half width without the sleeve, depth in front and behind. */

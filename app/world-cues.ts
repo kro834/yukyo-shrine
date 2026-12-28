@@ -27,7 +27,7 @@ export type WorldCue=
  |{kind:'finale';foe:FinaleKind}
  |{kind:'caught'}
  |{kind:'clear'}
- |{kind:'bell';beat:'warning'|'toll'|'end'|'lull';count:number;survived?:boolean;/** of the tower it hangs in; `angle` from the view, right positive */distance?:number;angle?:number}
+ |{kind:'bell';beat:'warning'|'toll'|'end'|'lull';count:number;survived?:boolean;/** of the tower it hangs in; `angle` from the view, right positive */distance?:number;angle?:number;/** seconds until the wood meets the bronze */wait?:number}
  |{kind:'purify'}
  |{kind:'notice'}
  |{kind:'item';action:'throw'|'ring'|'pickup'|'place'|'burn';distance?:number;angle?:number;item?:'bell'|'ward'}
@@ -41,7 +41,7 @@ export type WorldCue=
  |{kind:'lamp';act:'gutter'}
  |{kind:'gold-touch'}
  /** A structure sounds; `angle` from the view, right positive. */
- |{kind:'structure';name:StructureCue;distance:number;angle:number}
+ |{kind:'structure';name:StructureCue;distance:number;angle:number;/** of the boards that creak, over the ground */height?:number}
  /** One sentence about a structure, for the top of the screen. */
  |{kind:'say';line:string};
 /** A ward flares under an enemy's foot, so it may only be heard where the visitor

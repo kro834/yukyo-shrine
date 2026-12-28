@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {circusCeiling} from '../circus-scenery.ts';
 import {DIR,type Dir} from '../corridor-plans.ts';
 import {underUpperDeck} from '../ground-clearance.ts';
 import {NY,PX,NX,PZ,NZ} from '../static-batch.ts';
@@ -54,7 +55,7 @@ export function crest(layout:Layout,cx:number,cz:number){
   const floor=layout.relief.plane(cx,cz),x=cx*4,z=cz*4;return Math.max(floor(x-2,z),floor(x+2,z),floor(x,z-2),floor(x,z+2));
 }
 
-/** One side of a walkable cell that is open to a garden. At a `mouth` a way leads out to a structure in the garden: no rail, but the roof runs on over it. */
+/** One side of a walkable cell that is open to a garden. At a `mouth` the way leads out into the first court: no rail, but the roof runs on over it. */
 export type OpenEdge={x:number;z:number;dir:Dir;garden:number;bay:'rail'|'lattice'|'mouth'};
 /** The roof over one cell: `level` is the ground it stands on, `h` its ceiling, `rise` how far the ridge lies above the eaves. */
 export type Cover={x:number;z:number;level:number;h:number;rise:number;/** The cell has no ceiling of its own: the roof brings one. */ceiling:boolean;/** A deck is so close that the eaves may not stand out. */tight:boolean;edges:readonly OpenEdge[]};
@@ -64,18 +65,20 @@ const known=new WeakMap<object,{edges:ReadonlyMap<string,readonly OpenEdge[]>;co
 /** Which cells are open to a garden, on which sides, and which of them wear a roof. */
 export function openSides(layout:Layout){
   const old=known.get(layout.plan);if(old)return old;
-  const {stage}=layout,edges=new Map<string,OpenEdge[]>(),covers=new Map<string,Cover>();
+  // The circus hangs its cloth over lanes and fields too, at a height of its own.
+  const {stage}=layout,tent=stage==='circus',edges=new Map<string,OpenEdge[]>(),covers=new Map<string,Cover>();
   for(const e of layout.plan.edges){const k=e.x+','+e.z,list=edges.get(k);if(list)list.push(e);else edges.set(k,[e]);}
-  const built=layout.structures;
-  if(built)for(const g of layout.plan.gardens)for(const [x,z] of g.cells)if(built.at(x,z)>=0)for(const d of [0,1,2,3] as const){
-    const cx=x+DIR[d][0],cz=z+DIR[d][1],c=layout.grid.get(cx+','+cz),k=cx+','+cz,dir=(d^1) as Dir;if(!c||c.section==='structure'||c.section==='room'||built.at(cx,cz)>=0||edges.get(k)?.some(e=>e.dir===dir))continue;
-    const e:OpenEdge={x:cx,z:cz,dir,garden:g.id,bay:'mouth'},list=edges.get(k);if(list)list.push(e);else edges.set(k,[e]);
+  // The way out to the gate of the first court has no edge in the plan, but the eaves of the house run on over it.
+  const court=layout.structures?.placed.find(p=>p.kind==='court'),yard=court&&layout.plan.gardens.find(g=>g.cells.some(([x,z])=>layout.structures!.at(x,z)===court.index));
+  if(court&&yard)for(const c of layout.cells)for(const d of [0,1,2,3] as const){
+    const x=c.x+DIR[d][0],z=c.z+DIR[d][1],k=c.x+','+c.z;if(c.section==='structure'||c.section==='room'||layout.structures!.at(c.x,c.z)>=0||layout.structures!.at(x,z)!==court.index||!layout.grid.has(x+','+z)||!layout.joined!(c.x,c.z,x,z))continue;
+    const e:OpenEdge={x:c.x,z:c.z,dir:d,garden:yard.id,bay:'mouth'},list=edges.get(k);if(list)list.push(e);else edges.set(k,[e]);
   }
   for(const c of layout.cells){
-    const k=c.x+','+c.z,own=edges.get(k)??[],bridge=c.section==='bridge',open=openLane(stage,c);
+    const k=c.x+','+c.z,own=edges.get(k)??[],bridge=c.section==='bridge',open=openLane(stage,c)&&!tent;
     if(c.sky||c.section==='structure'||!bridge&&(!own.length||open))continue;
     const deck=cellUnderDeck(c.x,c.z),low=deck||roofedStage(stage);if(low&&!bridge)continue;
-    const h=open?Math.min(c.h,BRIDGE):c.h,rise=low?Math.min(LOW_RIDGE,deck?4.42-h-EAVE:1):RIDGE;if(rise<.1)continue;
+    const h=open?Math.min(c.h,BRIDGE):tent?circusCeiling(c):c.h,rise=low?Math.min(LOW_RIDGE,deck?4.42-h-EAVE:1):RIDGE;if(rise<.1)continue;
     let tight=false;for(let i=-1;i<=1&&!tight;i++)for(let j=-1;j<=1;j++)if(cellUnderDeck(c.x+i,c.z+j)){tight=true;break;}
     covers.set(k,{x:c.x,z:c.z,level:crest(layout,c.x,c.z),h,rise,ceiling:open,tight,edges:own});
   }

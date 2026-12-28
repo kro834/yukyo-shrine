@@ -72,7 +72,7 @@ export function robe(s:Sculpt){
    [SUSU,(p,u)=>{const col=colAt(Math.round(u*n));return SLITS.includes(Math.floor(col/K)%VALLEYS.length)&&col%K===0?smooth(1.50,1.62,p.y)*smooth(2.0,1.9,p.y):0;}],
    // What the floors have thrown up at it has dried in runs; the soaked edge is wet only in places, or it would shine like oilcloth.
    [DORO_DRY,p=>.34*smooth(.50,.74,noise(p.x*17+3,p.y*2.3,p.z*17))*smooth(1.05,.12,p.y)],
-   [{...TANNED,rough:.70,wet:.35},p=>smooth(.17,.06,p.y+.05*(noise(p.x*9,3.1,p.z*9)-.5))],...hem(TANNED,{top:.15,seed:3,wet:.55,rough:.34}).map(([stuff,cover],i)=>[stuff,(p,u,v)=>cover(p,u,v)*(i?1:smooth(.46,.70,noise(p.x*21,p.y*16,p.z*21)))] as Layer),[BLACK,(_p,_u,v)=>row(v)<-1?1:0]]});
+   [{...TANNED,rough:.78,wet:.20},p=>smooth(.17,.06,p.y+.05*(noise(p.x*9,3.1,p.z*9)-.5))],...hem(TANNED,{top:.15,seed:3,wet:.40,rough:.50}).map(([stuff,cover],i)=>[stuff,(p,u,v)=>cover(p,u,v)*(i?1:smooth(.46,.70,noise(p.x*21,p.y*16,p.z*21)))] as Layer),[BLACK,(_p,_u,v)=>row(v)<-1?1:0]]});
  s.net({nu:n,nv:1,exact:true,closed:true,stuff:{...KURO,color:'#0d0b0b'},bind:(p,u,v)=>v<.5?(cling as (p:unknown,u:number,v:number)=>Weights)(p,u,v):'sole',at:(u,v,out)=>{const [x,z]=drape(colAt(Math.round(u*n)),.112);out.set(x*.915*(1-v),.112+.03*v,z*.915*(1-v));}});
  collar(s,small);sash(s,small);
 }
@@ -88,9 +88,9 @@ function sash(s:Sculpt,small:boolean){
  const n=small?16:32,rows=[[1.298,.955],[1.302,1.03],[1.326,1.052],[1.352,1.032],[1.358,1.062],[1.388,1.070],[1.414,1.045],[1.420,.955]] as const,m=rows.length-1;
  s.net({nu:n,nv:m,exact:true,closed:true,flip:true,stuff:BLACK_SILK,bind:'roll2',at:(u,v,out)=>{const a=u*TAU,[y,k]=rows[Math.round(v*m)],w=1+.010*Math.sin(a*5+v*5)+.012*(noise(Math.sin(a)*3,v*4,Math.cos(a)*3)-.5);out.set(Math.sin(a)*.1645*k*w,y-.012*Math.cos(a)+.006*Math.sin(a+.6)+.004*Math.sin(a*3+v*4),Math.cos(a)*.1435*k*w);},shade:(_p,_u,v)=>Math.abs(v*m-3)<.6?.4:.75});
  const z=-.162;s.ball([.012,1.366,z-.012],[.040,.034,.026],{around:small?9:12,steps:small?6:8,stuff:BLACK_SILK,bind:'roll2',push:p=>{const a=Math.atan2(p.y-1.366,p.x-.012);const k=1+.12*Math.sin(a*3+.7)+.07*Math.sin(a*7);p.x=.012+(p.x-.012)*k;p.y=1.366+(p.y-1.366)*k;}});
- for(const [name,x,tip,long,seed] of [['endL',.026,.060,.30,1],['endR',-.012,-.040,.255,4]] as const){
+ for(const [name,x,tip,long,seed] of [['endL',.030,.082,.30,1],['endR',-.012,-.058,.235,4]] as const){
   s.bone(name,'roll2',[x,1.352,z-.018]);const path:Vec[]=[[x,1.360,z-.010],[x+(tip-x)*.25,1.325,z-.034],[x+(tip-x)*.6,1.352-long*.55,z-.030],[tip,1.352-long,z-.036]];
-  s.strip(path,v=>mix(.040,.078,smooth(0,.5,v)),{thick:.008,steps:7,curl:.10,ragged:.25,across:[1,0,seed*.05],stuff:BLACK_SILK,bind:name,shade:(_p,_u,v)=>mix(.6,1,smooth(0,.3,v))});
+  s.strip(path,v=>mix(.034,.066,smooth(0,.5,v)),{thick:.008,steps:7,curl:.10,ragged:.25,across:[1,0,seed*.05],stuff:BLACK_SILK,bind:name,shade:(_p,_u,v)=>mix(.6,1,smooth(0,.3,v))});
  }
 }
-export const SASH_ENDS=[['endL',[.060,1.052,-.198]],['endR',[-.040,1.097,-.198]]] as const satisfies readonly (readonly [string,Vec])[];
+export const SASH_ENDS=[['endL',[.082,1.052,-.198]],['endR',[-.058,1.117,-.198]]] as const satisfies readonly (readonly [string,Vec])[];

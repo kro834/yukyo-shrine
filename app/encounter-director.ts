@@ -21,6 +21,8 @@ export type DirectorStop={id:string;point:Position;floor:number;visits:number};
 export type DirectorInput={dt:number;player:Position;floor:number;chase:boolean;contact:boolean;sighted?:boolean;held:boolean;masks:readonly DirectorMask[];stops:readonly DirectorStop[];field:(from:Position,floor:number)=>(p:Position)=>number;lit:(p:Position,floor:number)=>number};
 /** stop null = released; pace 0 = the mask's own walk. */
 export type Order={mask:number;stop:string|null;pace:number};
+/** The stop of a mask that plays a 立ち姿: until it has walked off, the director has no say over it. */
+export const BEAT_ORDER='beat';
 type Sweep={mask:number;stop:DirectorStop|null;crossing:boolean;left:number};
 type Trail={x:number;z:number;floor:number;known:boolean};
 const NONE:readonly Order[]=Object.freeze([]),KEEP=DIRECTOR.later+1;
@@ -74,6 +76,8 @@ export class EncounterDirector{
  }
  /** Live seconds of calm the bell owes after an escape; asked once per relief. */
  restFor(){const seconds=this.rest;this.rest=0;return seconds;}
+ /** 立ち姿: somebody stood there and was seen, however far away. That is an encounter, and what follows it is calm. */
+ glimpsed(){if(this.phase==='quiet'){this.phase='contact';this.clearFor=0;}}
  /** The bell keeps its own calm after a capture, so nothing is handed to it here. */
  captured(extra=0){for(const s of this.sweeps)this.drop(s);this.forget();this.rest=0;this.relieve(this.tempo.capture+(Number.isFinite(extra)?Math.max(0,extra):0));}
  reset(){for(const s of this.sweeps)this.drop(s);this.forget();this.phase='quiet';this.quiet=this.left=this.clearFor=this.sightedFor=this.rest=this.live=0;this.round=0;this.chased=this.met=false;this.way=null;}
@@ -154,13 +158,15 @@ export class EncounterDirector{
  }
 }
 /** What the director may know of a mask. The records are kept, so a step allocates nothing. */
-type Actor={id:number;position:Position;floor:number;homeFloor:number;dormant?:boolean;alert?:number;hunting?:number;wakeTurn?:number;investigate:unknown;brain:{mode:string};manner?:{phase:string}|null;order?:{arrived?:boolean}|null};
+type Actor={id:number;position:Position;floor:number;homeFloor:number;dormant?:boolean;alert?:number;hunting?:number;wakeTurn?:number;investigate:unknown;brain:{mode:string};manner?:{phase:string}|null;order?:{arrived?:boolean;stop?:string}|null};
+/** Awake, on its own storey and with nothing on its mind: only such a mask may be sent anywhere. The guard never is. */
+export const atEase=(e:Actor,guard:number)=>e.id!==guard&&!e.dormant&&e.brain.mode==='patrol'&&!e.investigate&&!(e.hunting??0)&&!(e.wakeTurn??0)&&(e.alert??0)<.2&&(!e.manner||e.manner.phase==='none')&&Math.abs(e.floor-e.homeFloor)<.3;
 export function directorMasks(actors:readonly Actor[],guard:number,into:DirectorMask[]):DirectorMask[]{
  into.length=Math.min(into.length,actors.length);
  for(let k=0;k<actors.length;k++){
   const e=actors[k],m=into[k]??={id:e.id,position:e.position,floor:e.floor,free:false,arrived:false};
   m.id=e.id;m.position=e.position;m.floor=e.floor;m.arrived=!!e.order?.arrived;
-  m.free=e.id!==guard&&!e.dormant&&e.brain.mode==='patrol'&&!e.investigate&&!(e.hunting??0)&&!(e.wakeTurn??0)&&(e.alert??0)<.2&&(!e.manner||e.manner.phase==='none')&&Math.abs(e.floor-e.homeFloor)<.3;
+  m.free=e.order?.stop!==BEAT_ORDER&&atEase(e,guard);
  }
  return into;
 }

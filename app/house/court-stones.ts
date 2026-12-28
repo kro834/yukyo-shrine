@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {PALE,boulder,limb,set,turned,type V3} from './court-shapes.ts';
+import {PALE,boulder,dyed,limb,set,turned,type V3} from './court-shapes.ts';
 import {floor,type Court,type Spot} from './court-ground.ts';
 /** 枯山水: three stones in raked gravel. One stands, two attend; the rake went round them and somebody does it every day. */
 export type Stone=Spot&{w:number;h:number;d:number};
@@ -19,8 +19,8 @@ function furrows(p:Spot,inner:number,rings:number,parts:number,y:number,free:(x:
   const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[],row=parts+1;
   for(let i=0;i<=rings;i++){
     // The last one is the furrow in which the straight lines end.
-    const r=inner+i*HALF,last=i===rings,lean=last?0:i&1?.55:-.55,v=(last?.10:i&1?.17:.27)*PALE;
-    for(let k=0;k<=parts;k++){const a=k/parts*Math.PI*2,c=Math.cos(a),s=Math.sin(a),l=Math.hypot(1,lean);position.push(p.x+c*r,last?.003:y,p.z+s*r);normal.push(c*lean/l,1/l,s*lean/l);uv.push(.1+.8*Math.abs(1-2*k/parts),.42+.012*i);color.push(v,v*.985,v*.94);}
+    const r=inner+i*HALF,last=i===rings,lean=last?0:i&1?.55:-.55,v=(last?.12:i&1?.20:.32)*PALE;
+    for(let k=0;k<=parts;k++){const a=k/parts*Math.PI*2,c=Math.cos(a),s=Math.sin(a),l=Math.hypot(1,lean);position.push(p.x+c*r,last?.003:y,p.z+s*r);normal.push(c*lean/l,1/l,s*lean/l);uv.push(.1+.8*Math.abs(1-2*k/parts),.42+.012*i);color.push(v*.96,v,v*1.04);}
   }
   for(let i=0;i<rings;i++)for(let k=0;k<parts;k++){const o=i*row+k,q=(o+row)*3;if(free(position[q],position[q+2])&&free(position[q+3],position[q+5]))index.push(o,o+1,o+row,o+1,o+row+1,o+row);}
   const g=new THREE.BufferGeometry();for(const [name,list,size] of [['position',position,3],['normal',normal,3],['uv',uv,2],['color',color,3]] as const)g.setAttribute(name,new THREE.Float32BufferAttribute(list,size));g.setIndex(index);g.userData.surfaceUV='authored';return g;
@@ -53,7 +53,7 @@ export function* threshing(court:Court):Generator<void>{
   yield;
   // Chaff, swept into a heap, and the mortar.
   const p=[...court.spots].filter(s=>Math.hypot(s.x-m.x,s.z-m.z)>3.4).sort((a,b)=>clear(b.x,b.z)-clear(a.x,a.z)),heap=p[0]??m,stone=p.find(s=>Math.hypot(s.x-heap.x,s.z-heap.z)>3)??m;
-  if(p.length)kit.add(set(turned([[1.15,-.02],[.85,.24],[.45,.58],[.12,.80],[0,.83]],fine?12:7),heap.x+wave(.4),0,heap.z+wave(.4)),'rope');
+  if(p.length)kit.add(set(dyed(boulder(2.5,.78,2.2,random,fine?12:8,fine?5:3),(_,up)=>[.135+.05*up,.100+.036*up,.052+.016*up]),heap.x+wave(.4),0,heap.z+wave(.4)),'outdoorTimber');
   if(p.length>1){const x=stone.x+wave(.4),z=stone.z+wave(.4);kit.add(set(turned([[.27,-.02],[.24,.14],[.31,.32],[.33,.56],[.26,.56],[.17,.36],[0,.32]],fine?12:7),x,0,z),'wood');}
   kit.air=null;yield;
 }

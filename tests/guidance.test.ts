@@ -96,7 +96,7 @@ test('a first night, an old hand, and the first two times of each mistake',()=>{
  const g=fresh();assert.deepEqual([g.captured('light'),g.captured('light'),g.captured('light'),g.captured('bell')],[true,true,false,true]);assert.equal(g.store.causes.light,3);
 });
 test('hints are short, name buttons by what they do, and use the words of the house',()=>{
- assert.equal(HINT_TEXTS.length,20);
+ assert.equal(HINT_TEXTS.length,21);
  for(const text of HINT_TEXTS){const words=handParts(text).map(p=>'text' in p?p.text:'').join('');assert.ok([...words].length<=20,words);assert.doesNotMatch(words,BANNED);}
  assert.deepEqual(handParts('振り向いて [burst] 閃光を浴びせろ'),[{text:'振り向いて'},{glyph:'burst'},{text:'閃光を浴びせろ'}]);assert.deepEqual(handParts('[move] 歩く'),[{glyph:'move'},{text:'歩く'}]);
 });

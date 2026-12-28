@@ -30,7 +30,7 @@ export function courtOf(kit:Kit,garden:Garden){
   /** The freest place; among equals the one nearest to the middle. */
   const mid={x:cells.reduce((n,c)=>n+c[0]*4,0)/(cells.length||1),z:cells.reduce((n,c)=>n+c[1]*4,0)/(cells.length||1)};
   const heart=():Spot=>spots.reduce((a,b)=>{const v=(s:Spot)=>Math.min(6,clear(s.x,s.z))-.02*Math.hypot(s.x-mid.x,s.z-mid.z);return v(b)>v(a)+1e-9?b:a;},spots[0]);
-  const rails=kit.layout.plan!.edges.filter(e=>e.garden===garden.id&&e.bay==='rail').map(e=>({x:e.x*4+DIR[e.dir][0]*2,z:e.z*4+DIR[e.dir][1]*2}));
+  const rails=kit.layout.plan!.edges.filter(e=>e.garden===garden.id&&e.bay==='rail').map(e=>({x:e.x*4+DIR[e.dir][0]*2,z:e.z*4+DIR[e.dir][1]*2,/** Height of the boards on which one stands there. */floor:kit.layout.ground(e.x*4+DIR[e.dir][0]*1.3,e.z*4+DIR[e.dir][1]*1.3)}));
   /** The nearest place from which somebody can look at this point. */
   const watcher=(x:number,z:number):Spot=>rails.reduce((a,b)=>Math.hypot(b.x-x,b.z-z)<Math.hypot(a.x-x,a.z-z)-.05?b:a,rails[0]??{x,z:z+9});
   const roofed=cells.some(([x,z])=>underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2));

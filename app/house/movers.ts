@@ -20,6 +20,8 @@ const LINTEL={under:LEAF.height,high:.20,half:.10} as const,POST=.18,POCKET={fro
 const HOOD={ridge:3.66,lip:3.32,out:.70,half:2.12} as const;
 /** The plate of a gate: below this room it is left out; its rim, the shelf that keeps the rain off, and all of it together. */
 const SMALLEST_PLATE=.17,RIM=.035,SHELF=.05,CASE=PLATE.h+RIM*2+SHELF;
+/** Below the upper storeys nothing may stand higher. */
+const DECKS=4.5;
 /** Whether a cell shows the night above it instead of a ceiling. */
 function roofless(kit:Kit,c:PlanCell){
   if(c.sky)return true;
@@ -30,7 +32,9 @@ function roofless(kit:Kit,c:PlanCell){
 const ceiling=(kit:Kit,c:PlanCell)=>kit.circus?Math.min(c.h,4.25):c.h;
 /** Whether the wall beside a mouth is thick enough to swallow a leaf. Rock and canvas are not: there the pocket is seen. */
 const swallows=(kit:Kit,kind:string|undefined)=>!kit.circus&&!kit.mountain&&(kit.gothic||kit.hotel||kit.parallel||kind!=='cave'&&kind!=='field');
-type Mouth={near:PlanCell;far:PlanCell;/** Where the leaves stand in a lining, on either side of the plane. */lined:readonly [boolean,boolean];posts:MaterialKey;boards:MaterialKey};
+/** Boards are written past the finish of the kit: here they take the cloth of the place themselves, or two more materials are drawn. */
+const planks=(kit:Kit,key:MaterialKey):MaterialKey=>kit.hotel?'hotelOak':kit.parallel||kit.mountain&&key==='dark'?'steel':key;
+type Mouth={near:PlanCell;far:PlanCell;/** Where the leaves stand in a lining, on either side of the plane. */lined:readonly [boolean,boolean];posts:MaterialKey};
 /** A small roof of boards over the far side, the near side or both. */
 function hood(f:EdgeFrame,far:boolean,near:boolean,skin:MaterialKey){
   const rise=HOOD.ridge-HOOD.lip,long=Math.hypot(rise,HOOD.out),angle=Math.atan2(rise,HOOD.out);
@@ -43,14 +47,15 @@ function hood(f:EdgeFrame,far:boolean,near:boolean,skin:MaterialKey){
   f.box(0,HOOD.ridge+.035,2,HOOD.half*2+.12,.11,.20,'dark');
 }
 /** Everything round a pair of leaves that stays where it is. */
-function mouth(f:EdgeFrame,{near,far,lined,posts,boards}:Mouth){
-  const {kit}=f,open=[roofless(kit,near),roofless(kit,far)],shut=[near,far].filter((_,i)=>!open[i]).map(c=>ceiling(kit,c)),top=Math.max(...shut.map(h=>h+.04),open[0]||open[1]?HOOD.ridge-.02:0),ends=f.LEFT|f.RIGHT;
-  const wide=lined[0]&&lined[1]?LEAF.half+.10:2;
+function mouth(f:EdgeFrame,{near,far,lined,posts}:Mouth){
+  const {kit}=f,boards=planks(kit,posts),open=[roofless(kit,near),roofless(kit,far)],shut=[near,far].filter((_,i)=>!open[i]).map(c=>ceiling(kit,c)),top=Math.max(...shut.map(h=>Math.max(h+.04,Math.min(h+.12,DECKS))),open[0]||open[1]?HOOD.ridge-.02:0),ends=f.LEFT|f.RIGHT;
+  // Into the joint of the walls and through the ceiling by a finger, or the next room shines through a hair of air.
+  const wide=lined[0]&&lined[1]?LEAF.half+.10:2.05;
   // The posts stand a hair in front of the lining, so that the two never share a plane.
   for(const s of [-1,1]){
     const inner=LEAF.half-.008;f.box(s*(inner+POST/2),LINTEL.under/2,2,POST,LINTEL.under,LINTEL.half*2,posts,ALL&~PY&~NY);
     if(wide<2)continue;
-    const from=inner+POST,width=2-from;
+    const from=inner+POST,width=wide-from;
     for(const out of [false,true])if(!lined[out?1:0])f.boards(s*(from+width/2),2+(out?1:-1)*.078,width,0,LINTEL.under,.23,s+(out?5:0),boards,out);
     if(!lined[0])f.box(s*(from+width/2),.09,1.915,width,.18,.05,posts,f.IN|PY);if(!lined[1])f.box(s*(from+width/2),.09,2.085,width,.18,.05,posts,f.OUT|PY);
   }
@@ -64,9 +69,9 @@ function mouth(f:EdgeFrame,{near,far,lined,posts,boards}:Mouth){
   if(open[0]||open[1])hood(f,open[1],open[0],'dark');
 }
 /** The box into which a leaf slides where no wall can hide it. */
-function pocket(f:EdgeFrame,s:1|-1,posts:MaterialKey,boards:MaterialKey){
+function pocket(f:EdgeFrame,s:1|-1,posts:MaterialKey){
   const {from,to,half,high}=POCKET,mid=(from+to)/2,wide=to-from,outer=s>0?f.RIGHT:f.LEFT;
-  for(const out of [false,true])f.boards(s*(mid-.03),2+(out?1:-1)*.082,wide-.06,.10,high-.08,.23,s*3+(out?7:0),boards,out);
+  for(const out of [false,true])f.boards(s*(mid-.03),2+(out?1:-1)*.082,wide-.06,.10,high-.08,.23,s*3+(out?7:0),planks(f.kit,posts),out);
   f.box(s*(to-.045),high/2,2,.09,high,half*2,posts,ALL&~PY&~NY);
   f.box(s*mid,high,2,wide+.06,.07,half*2+.08,posts);f.box(s*mid,.04,2,wide,.12,half*2+.02,posts,f.IN|f.OUT|outer|PY|NY);
 }
@@ -96,12 +101,12 @@ export function* raiseGateFrames(kit:Kit):Generator<void>{
   const lined=(c:PlanCell)=>lining.has(key(c.x,c.z));
   for(const g of movers.gates){
     const {near,far}=banks(plan.grid,g),f=edgeFrame(kit,near.x,near.z,dirOf(-g.out[0],-g.out[1])),posts:MaterialKey=g.colour==='white'?'wood':'dark',sides=gatePlates(kit,g);
-    kit.stand(near.x,near.z);mouth(f,{near,far,lined:[lined(near),lined(far)],posts,boards:posts});hung.push(sides);
+    kit.stand(near.x,near.z);mouth(f,{near,far,lined:[lined(near),lined(far)],posts});hung.push(sides);
     for(const s of [-1,1] as const){
       const [x,z]=f.point(s*4,2),at=Math.round(x)+','+Math.round(z);
       // Behind the corner of two closed walls there is nothing but mass.
       const [ax,az]=f.point(s*2,0),[bx,bz]=f.point(s*2,4),mass=walls.has(Math.round(ax)+','+Math.round(az))&&walls.has(Math.round(bx)+','+Math.round(bz))&&swallows(kit,walls.get(Math.round(ax)+','+Math.round(az)));
-      if(!(walls.has(at)&&swallows(kit,walls.get(at)))&&!mass)pocket(f,s,posts,posts);
+      if(!(walls.has(at)&&swallows(kit,walls.get(at)))&&!mass)pocket(f,s,posts);
     }
     for(const p of sides){
       const u=2+(p.x-g.x)*f.dx+(p.z-g.z)*f.dz,out=u>2,mid=u-(out?1:-1)*(DEPTH/2+.002),w=PLATE.w*p.scale,h=PLATE.h*p.scale,rim=RIM*p.scale;
@@ -117,7 +122,7 @@ export function* raiseGateFrames(kit:Kit):Generator<void>{
   // The hall of moons: slim black joinery every four metres.
   for(const m of movers.moons){
     const x=Math.round(m.x/4),z=Math.round((m.z+2)/4),near=plan.grid.get(key(x,z))!,far=plan.grid.get(key(x,z-1))!,f=edgeFrame(kit,x,z,3),sides=[lined(near),lined(far)] as const;
-    kit.stand(x,z);mouth(f,{near,far,lined:sides,posts:'dark',boards:'dark'});
+    kit.stand(x,z);mouth(f,{near,far,lined:sides,posts:'dark'});
     // Beside a wall the boards reach half a metre into the way; the layout knows only those of the gates.
     if(!(sides[0]&&sides[1]))for(const s of [-1,1])f.block(s*1.68,2,.64,FRAME.half*2,LEAF.height);
     yield;
@@ -158,13 +163,13 @@ export const lifted=(along:number)=>along<0?1-smooth(LIFT.full,LIFT.from,-along)
 type Hung={mesh:THREE.InstancedMesh;leaf:THREE.InstancedBufferAttribute;/** What each slot shows, and how. */shown:Int32Array;as:Float64Array;count:number};
 /** One pair as the picture has it. */
 type Pair={pair:LeafPair;moon:boolean;colour:string;x:number;z:number;y:number;turn:number;/** Phase of its moon, or 1 for a black gate. */is:number;/** Opening of the last picture, and when and how hard it struck its end. */p:number;struck:number;by:number};
-type Curtain={blind:MoverRuntime['blinds'][number];x:number;z:number;y:number;turn:number;/** From which side the visitor came. */side:number;lift:number;roll:number;from:number;by:number;sway:number};
+type Curtain={blind:MoverRuntime['blinds'][number];x:number;z:number;y:number;turn:number;/** From which side the visitor came. */side:number;lift:number;roll:number;from:number;by:number;sway:number;/** Whether it hung otherwise one picture ago. */stirred:boolean};
 /** The leaves of the moon doors and the bell gates, and the blinds. Everything about them is decided in mover-motion.ts. */
 export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
   const {plan,runtime,stage,mobile,ground}=site,at=new THREE.Matrix4(),size=new THREE.Vector3(),all:Hung[]=[];
   const pairOf=(plane:Plane,pair:LeafPair,moon:boolean,colour:string,is:number):Pair=>({pair,moon,colour,x:plane.x,z:plane.z,y:ground(plane.x,plane.z,0),turn:plane.alongX?0:Math.PI/2,is,p:pair.p,struck:-9,by:0});
   const last=Math.max(1,plan.moons.length-1),moons=runtime.moons.map(({door,pair})=>pairOf(door,pair,true,'',door.index/last)),gates=runtime.gates.map(({gate,pair})=>pairOf(gate,pair,false,gate.colour,gate.colour==='black'?1:0));
-  const curtains=runtime.blinds.map((blind):Curtain=>({blind,x:blind.blind.x,z:blind.blind.z,y:ground(blind.blind.x,blind.blind.z,0)+BLIND.maxY,turn:blind.blind.alongX?0:Math.PI/2,side:0,lift:0,roll:blind.roll,from:-9,by:0,sway:0})),numbers=curtains.map((_,i)=>(i*.618034)%1);
+  const curtains=runtime.blinds.map((blind):Curtain=>({blind,x:blind.blind.x,z:blind.blind.z,y:ground(blind.blind.x,blind.blind.z,0)+BLIND.maxY,turn:blind.blind.alongX?0:Math.PI/2,side:0,lift:0,roll:blind.roll,from:-9,by:0,sway:0,stirred:false})),numbers=curtains.map((_,i)=>(i*.618034)%1);
   const panes=(plates.get(plan)??[]).flat().map(p=>({...p,y:p.y+ground(p.x,p.z,0)}));
   const hang=(name:string,geometry:()=>THREE.BufferGeometry,look:Parameters<typeof leafSurface>[0],room:number):Hung|null=>{
     if(!room)return null;
@@ -215,8 +220,8 @@ export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
     const reach=beside<LIFT.beside&&o.eye.y<4?lifted(-c.side*across)*(.16+.84*smooth(LIFT.low[0],LIFT.low[1],o.eye.y)):0,roll=c.blind.roll;
     if(!reach&&c.lift){c.from=o.seconds;c.by=SWAY.fallen*-c.side;}
     if(roll>=1&&c.roll<1){c.from=o.seconds;c.by=SWAY.rolled;}
-    c.lift=reach;c.roll=roll;const since=o.seconds-c.from;
-    c.sway=o.still||since<0||since>SWAY.over?0:c.by*Math.exp(-since/SWAY.dies)*Math.sin(2*Math.PI*SWAY.beats*since)*(1-smooth(SWAY.over*.7,SWAY.over,since));
+    const since=o.seconds-c.from,lift=c.lift,sway=c.sway;c.stirred=reach!==lift||roll!==c.roll;c.lift=reach;c.roll=roll;
+    c.sway=o.still||since<0||since>SWAY.over?0:c.by*Math.exp(-since/SWAY.dies)*Math.sin(2*Math.PI*SWAY.beats*since)*(1-smooth(SWAY.over*.7,SWAY.over,since));if(c.sway!==sway)c.stirred=true;
   };
   const cloths=(h:Hung|null,o:LeafMoment)=>{
     if(!h)return;let n=0,changed=false;
@@ -245,7 +250,7 @@ export function createHouseMovers(scene:THREE.Scene,site:LeafSite){
     /** Whether a leaf is on its way where `near` says yes: then the shadows of the lamp there are drawn again. */
     moving(near:(x:number,z:number)=>boolean){
       for(const list of [moons,gates])for(const g of list)if((g.pair.p!==g.p||seconds-g.struck<KNOCK.over)&&near(g.x,g.z))return true;
-      for(const c of curtains)if((c.lift||c.sway||c.blind.roll!==c.roll)&&near(c.x,c.z))return true;
+      for(const c of curtains)if((c.stirred||c.blind.roll!==c.roll)&&near(c.x,c.z))return true;
       return false;
     },
     /** Shows every kind of leaf while `draw` runs, so that its shaders exist before play. */

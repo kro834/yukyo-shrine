@@ -207,7 +207,7 @@ function mirrors(b:Bench,o:Sides,dress:Dress,skin:Skin,q:number,s0:number,s1:num
   const body=new THREE.SphereGeometry(1,skin.fine?12:7,skin.fine?8:4);body.scale(q&1?.56:.21,.25,q&1?.21:.56);const p=h(0,1.12,0);b.geometry(body.translate(p[0],p[1],p[2]),m);
   b.beam(h(.36,1.18,0),h(.60,1.66,0),.2,.34,m);b.beam(h(.52,1.70,0),h(.88,1.52,0),.17,.2,m);b.beam(h(-.5,1.2,0),h(-.68,.66,0),.09,.14,'circusDark');if(skin.fine)b.beam(h(.33,1.45,0),h(.55,1.86,0),.05,.16,'circusDark');
   for(const [s,t] of [[.34,.62],[.28,.40],[-.38,-.20],[-.44,-.62]] as const){const k=s>.3||s<-.4?.1:-.1;if(!skin.fine){b.beam(h(s,1.02,k),h(t,.40,k),.08,.12,m,false);continue;}b.beam(h(s,1.02,k),h((s+t)/2+.04*Math.sign(t-s),.68,k),.1,.13,m,false);b.beam(h((s+t)/2+.04*Math.sign(t-s),.68,k),h(t,.40,k),.07,.1,m);}
-  o.put(q,c,1.36,d+.85,.36,.08,.44,'circusPaint');const pole=h(.05,0,0);b.post(pole[0],pole[2],.24,top,.03,'circusBrass',false,6);
+  o.put(q,c,1.36,d+.85,.36,.08,.44,'circusPaint');const pole=h(.05,0,0);b.post(pole[0],pole[2],.24,top,.03,'circusBrass',false,skin.fine?6:4);
 }
 function ore(b:Bench,o:Sides,dress:Dress,skin:Skin,q:number,s0:number,s1:number,d:number,top:number){
   o.face(q,s0,s1,0,top,d+.27,'planks',false);const n=2,w=(s1-s0)/n;
@@ -271,7 +271,7 @@ function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   b.roof({e:7.05,ye:5.36,i:4.2,yi:6.62,wall:5.95,lift:.36,sag:dress.sag,courses:fine?2:1,across:4,laps:false,pitch:1.45,skin:dress.roof[0],timber:dress.beam,edge:dress.beam,rafter:[.09,.12]});b.done();yield;
   for(const q of SIDES){o.face(q,-4.1,4.1,6.5,7.2,4.1,dress.pane);for(const s of fine?[-4.05,-2.0,0,2.0]:[-4.05,0])o.put(q,s,6.85,4.13,.14,.72,.12,dress.beam,FACES[q]|o.across(q));}
   b.roof({e:5.05,ye:7.14,i:.3,yi:8.42,wall:4.1,lift:.32,sag:.13,courses:1,across:3,laps:false,pitch:2,skin:dress.roof[1],timber:dress.beam,edge:dress.beam,ceiling:false});
-  b.box(0,8.42,0,.62,.14,.62,dress.beam,ALL&~NY);b.lathe([[.25,0],[.11,.1],[.19,.24],[.15,.38],[0,.54]],8.46,dress.trim,fine?8:6);b.done();
+  b.box(0,8.42,0,.62,.14,.62,dress.beam,ALL&~NY);b.lathe([[.25,0],[.11,.1],[.19,.24],[.15,.38],[0,.54]],8.46,dress.trim,fine?8:5);b.done();
 }
 
 // ---- 回転扉 ---------------------------------------------------------------------------------------------------------------

@@ -39,7 +39,7 @@ const FOLD=[[0,0],[.24,.62],[.52,.94],[.72,1],[.86,.05]] as const;
 export function skirt(s:Sculpt){
  const section=s.detail<1?FOLD.filter((_,i)=>i!==1):FOLD,n=section.length*3,m=along(s,5);
  PLATES.forEach(([name,at,half],k)=>{
-  const r=dice(k*7+3),cut=[0,.27+.10*r(),.62+.10*r(),1],notch=.2+.6*r(),out=k%2?.014:0,long=.590+.060*Math.sin(at)+(name==='sideL'?.070:name==='frontL'?.035:name==='sideR'?.030:0),
+  const r=dice(k*7+3),cut=[0,.27+.10*r(),.62+.10*r(),1],notch=.2+.6*r(),out=k%2?.014:0,long=.590+.060*Math.sin(at)+(name==='sideL'?.070:name==='frontL'?.035:name==='sideR'?.045:0),
    column=(u:number)=>{const i=Math.round(u*n),j=Math.min(2,Math.floor(i/section.length)),[t,f]=i===n?[1,0]:section[i%section.length];return {q:mix(cut[j],cut[j+1],t),f};},
    low=(q:number)=>long+.075*noise(q*5+k*5.1,2.3)+.050*noise(q*23+k,7.7)+.085*Math.exp(-(((q-notch)/.10)**2))+.13*smooth(.80,.98,-Math.cos(at+half*(2*q-1))),row=(v:number)=>{const j=Math.round(v*(m+3));return j<=m?{v:j/m,inner:0}:{v:[1,.55,0][j-m-1],inner:1};};
   s.net({nu:n,nv:m+3,exact:true,stuff:CHAR,bind:'skirt-'+name,shade:(p,u,v)=>{const c=column(u),w=row(v);return w.inner?.4:scorched(p)*mix(.45,1.1,c.f)*mix(1,.5,smooth(.75,1,w.v));},

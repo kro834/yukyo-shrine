@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {DIR,type Dir,type Garden} from '../corridor-plans.ts';
-import {leafCard} from '../garden-materials.ts';
-import {ALL,NY,PY} from '../static-batch.ts';
+import {NY,PY} from '../static-batch.ts';
 import type {Kit} from '../build-kit.ts';
 import {boulder,limb,set} from './court-shapes.ts';
 import {edgeFrame} from './frame.ts';
+import {tuft} from './ground-dry.ts';
 import {Sheet,dealt,joined,squaresOf,survey,type Plot} from './ground-plan.ts';
 /** The courts of the houses that have a roof over everything: the light wells of the opera and those of the hotel. */
 const WELLS=0x5e08b7;
@@ -72,7 +72,7 @@ export function* raiseLight(kit:Kit,garden:Garden,cast:Cast):Generator<void>{
   if(kit.hotel){
     // The lamp court of a hotel: a pot with a fern that nobody waters, and the drain beside it.
     kit.add(set(new THREE.CylinderGeometry(.24,.17,.4,kit.mobile?8:14,1,true),x,.2,z),'parallelPaint');kit.add(set(new THREE.CircleGeometry(.225,kit.mobile?8:14).rotateX(-Math.PI/2),x,.36,z),'earth');
-    for(let i=0;i<(kit.mobile?2:4);i++)kit.add(set(leafCard('fern',.8,.6),x,.34,z,i*Math.PI/(kit.mobile?2:4)+random()),'foliage');
+    for(const g of tuft('fern',.36,.64,random()*6,kit.mobile?3:5,.55))kit.add(set(g,x,.34,z),'foliage');
     kit.box(x+.9,.008,z+.6,.3,.016,.3,'steel',PY);kit.add(set(boulder(.3,.07,.26,random,6,2),x+.36,-.01,z+.2,random()*6),'earth');
   }else if(garden===cast.chairs){let k=0;for(const seat of cast.seats){chair(kit,seat,random()<.12?(random()-.5)*.7:(random()-.5)*.06);if(++k%4===0){yield;kit.air='garden';}}}
   else if(garden===cast.pipes?.garden){organ(kit,cast.pipes);yield;kit.air='garden';if(plots.length>4)musicStand(kit,x,z,random()*6);}

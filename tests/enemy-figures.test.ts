@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {raiseEnemies,type EnemyBodies} from '../app/enemy-figures.ts';
-import type {Design} from '../app/figures/figure.ts';
+import {bodyHeight,raiseEnemies,treadHeight,type EnemyBodies,type EnemyLook} from '../app/enemy-figures.ts';
+import type {Being,Design,Figure} from '../app/figures/figure.ts';
 import type {Enemies,Enemy} from '../app/shrine-gameplay.ts';
 
 (globalThis as unknown as Record<string,unknown>).document={createElementNS:()=>({addEventListener(){},removeEventListener(){},set src(_:string){}})};
@@ -11,14 +11,14 @@ const built:string[]=[];
 const post=(name:string):Design=>({variants:2,build(s,variant){built.push(name+variant);s.bone('hips',null,[0,.1,0]);s.limb([[0,.02,0],[0,1.5-variant*.2,0]],[.1,.1],{around:6,stuff:{color:'#302822',rough:.9},bind:'hips'});},pose(f){f.rig.bone('hips').rotation.y=.1*f.open;f.rig.solve();}});
 const designs=new Map<string,Design>(),design=(kind:string)=>{let d=designs.get(kind);if(!d)designs.set(kind,d=post(kind));return d;};
 const enemy=(id:number,kind:string,x=0,z=5):Enemy=>({id,kind,position:{x,z},home:{x,z},homeFloor:0,facing:0,floor:0,destinationFloor:0,lastSeenFloor:0,brain:{mode:'patrol',lastSeen:null,lostFor:0,stunRemaining:0},alert:0,suspect:null,investigate:null,searchTime:0,hunting:0,dormant:false,traitTime:0,riftWindup:0,route:[],visits:new Map(),wakeIn:0} as unknown as Enemy);
-const raise=(actors:Enemy[],finish:(m:THREE.MeshStandardMaterial)=>void=()=>{})=>{
- const scene=new THREE.Scene(),enemies={actors} as unknown as Enemies,steps=raiseEnemies(scene,enemies,{design,finish,detail:.5,later:['hatred','wrath']});let n=0,r=steps.next();while(!r.done){n++;r=steps.next();}
+const raise=(actors:Enemy[],finish:(m:THREE.MeshStandardMaterial)=>void=()=>{},more:Partial<EnemyLook>={})=>{
+ const scene=new THREE.Scene(),enemies={actors} as unknown as Enemies,steps=raiseEnemies(scene,enemies,{design,finish,detail:1,later:['hatred','wrath'],...more});let n=0,r=steps.next();while(!r.done){n++;r=steps.next();}
  return {scene,enemies,bodies:r.value as EnemyBodies,steps:n,root:(kind:string,nth=0)=>scene.children.filter(o=>o.name==='horror-'+kind)[nth]};
 };
 
-test('every hunter has a body, the two of the finale are complete and hidden before they enter, and each shape is a step of its own',()=>{
+test('every hunter has a body, the two of the finale are complete and hidden before they enter, and modelling pauses at least once for each',()=>{
  built.length=0;const w=raise([enemy(0,'normal'),enemy(1,'listener'),enemy(2,'normal'),enemy(3,'normal')]);
- assert.equal(w.steps,6);assert.equal(w.scene.children.length,6);assert.ok(w.scene.children.every(o=>!o.visible));
+ assert.ok(w.steps>=6);assert.equal(w.scene.children.length,6);assert.ok(w.scene.children.every(o=>!o.visible));
  assert.deepEqual(built.sort(),['hatred0','listener0','normal0','normal1','wrath0'],'the third of a kind shares the shape of the first');
  const sizes=[0,1,2].map(i=>w.root('normal',i).scale.x);assert.equal(new Set(sizes).size,3,'nobody is a twin');assert.ok(sizes.every(s=>s<=1));
  w.bodies.update(16);assert.equal(w.root('hatred').visible,false);
@@ -61,4 +61,34 @@ test('all bodies share one program, none of them counts as a lamp, and nothing i
  assert.equal(new Set(mats).size,4);assert.equal(new Set(mats.map(m=>m.customProgramCacheKey())).size,1);assert.equal(lit.length,4);assert.ok(mats.every(m=>(m.userData.surface as {lampGain:number}).lampGain===0&&m.normalMap&&m.roughnessMap));
  let gone=0;for(const m of mats)m.addEventListener('dispose',()=>gone++);const shapes=new Set(w.scene.children.map(o=>(o.getObjectByName('figure') as THREE.SkinnedMesh).geometry));let freed=0;for(const g of shapes)g.addEventListener('dispose',()=>freed++);
  w.bodies.dispose();assert.equal(gone,4);assert.ok(freed>=shapes.size);assert.equal(w.scene.children.length,0);
+});
+test('soles find the floor the picture shows: slopes, steps and upper storeys, while the rules keep their flat floor',()=>{
+ let feet:readonly {wx:number;wz:number;gy:number;load:number}[]=[],root=0;const walker:Design={...post('normal'),variants:1,pose(f){feet=f.stride.feet as unknown as typeof feet;root=(f.e as Being).floor;f.rig.solve();}};designs.set('walker',walker);
+ const slope=(x:number,z:number,floor=0)=>floor<4.4?-1.5+z*.1:0,w=raise([enemy(0,'walker',0,5)],()=>{},{ground:slope}),e=w.enemies.actors[0];let t=1000;
+ const step=(v:number)=>{e.position.z+=v/60;w.bodies.update(t+=1000/60);};
+ for(let i=0;i<120;i++){step(3);assert.equal(e.floor,0,'the rules never see a height');assert.ok(Math.abs(w.root('walker').position.y-slope(0,e.position.z,0))<1e-9);for(const f of feet)if(f.load>.99)assert.ok(Math.abs(f.gy-slope(f.wx,f.wz,0))<.03,`${f.gy} at ${f.wz}`);}
+ assert.equal(w.root('walker').userData.lift,0,'nobody lifts it a second time');
+ // A real stair of 24 steps from the ground to the first deck: the body goes up a ramp, each foot stands on a step.
+ e.position.x=52;e.position.z=5;e.floor=0;step(0);let steps=0,last=-1;
+ for(let i=0;i<460;i++){const z=e.position.z+3/60;e.floor=4.8*Math.min(1,Math.max(0,(z-6)/20));step(3);const up=root-(e.floor<4.4?slope(52,e.position.z,e.floor):0);assert.ok(up>=e.floor-1e-9&&up<=e.floor+.101);
+  for(const f of feet)if(f.load>.99){const on=f.gy-(f.gy<4.8&&e.floor<4.4?slope(f.wx,f.wz,e.floor):0);if(f.wz>6.5&&f.wz<21&&e.floor<4.3){const tread=on/.2;assert.ok(Math.abs(tread-Math.round(tread))<.15||f.gy>4,`${on}`);if(Math.round(tread)!==last){last=Math.round(tread);steps++;}}}}
+ assert.ok(steps>8);assert.ok(Math.abs(treadHeight(52,6.1,0)-.2)<1e-9);assert.ok(Math.abs(treadHeight(52,16.01,2.4)-2.6)<1e-9);assert.equal(treadHeight(0,16,2.4),2.4);assert.ok(Math.abs(bodyHeight(52,16,2.4)-2.5)<1e-9);assert.equal(bodyHeight(52,6,0),0);w.bodies.dispose();
+});
+test('a leap follows the curve of the ride, and whoever is far away and hidden is moved by a slower clock',()=>{
+ const w=raise([enemy(0,'normal',0,0),enemy(1,'listener',0,60)],()=>{},{ground:(x,z)=>z<4?3:0}),flights=new Map([[0,{from:{x:0,z:3},to:{x:0,z:9},wait:.4,seconds:1,clock:0}]]);(w.enemies as unknown as {flights:unknown}).flights=flights;
+ const f=flights.get(0)!,e=w.enemies.actors[0],y:number[]=[];let t=1000;for(let i=0;i<=90;i++){f.clock=i/60;const k=Math.min(1,Math.max(0,(f.clock-f.wait)/f.seconds));e.position.z=3+6*k;w.bodies.update(t+=1000/60,{x:0,z:0});y.push(w.root('normal').position.y);}
+ assert.equal(y[0],3);assert.ok(Math.abs(y.at(-1)!)<.01);assert.ok(Math.max(...y.map((v,i)=>i?Math.abs(v-y[i-1]):0))<.25,'no jump between two pictures');
+ let moves=0;const far=w.enemies.actors[1],at=far.position;far.position=new Proxy(at,{get(o,k){if(k==='x')moves++;return Reflect.get(o,k);}});
+ const count=(sees:()=>boolean)=>{moves=0;for(let i=0;i<60;i++)w.bodies.update(t+=1000/60,{x:0,z:0},125,false,sees);return moves;};assert.ok(count(()=>false)<count(()=>true)*.55);w.bodies.dispose();
+});
+test('a low lintel bends everybody but those that crawl anyway, gently in and gently out',()=>{
+ let low=1;const w=raise([enemy(0,'normal'),enemy(1,'mire')],()=>{},{low:()=>low}),told=new Map<string,number>(),bodies=w.bodies.shown();
+ for(const f of bodies){const own=f.animate.bind(f);f.animate=((...a:Parameters<typeof own>)=>{told.set(f.root.name,a[4]??0);own(...a);}) as typeof f.animate;}
+ low=0;w.bodies.update(16);assert.equal(told.get('horror-normal'),0);low=1;w.bodies.update(33);const first=told.get('horror-normal')!;assert.ok(first>.05&&first<.3);for(let i=0;i<60;i++)w.bodies.update(50+i*16);assert.ok(told.get('horror-normal')!>.99);assert.equal(told.get('horror-mire'),0);
+ low=0;for(let i=0;i<90;i++)w.bodies.update(1100+i*16);assert.equal(told.get('horror-normal'),0);w.bodies.dispose();
+});
+test('two houses in one page may dress the same kind differently, and the same house again models nobody twice',()=>{
+ const other=post('hatred'),own=raise([enemy(0,'normal')]),shape=(w:typeof own)=>(w.root('hatred').getObjectByName('figure') as THREE.SkinnedMesh).geometry,first=shape(own);own.bodies.dispose();built.length=0;
+ const second=raise([enemy(0,'normal')],()=>{},{design:kind=>kind==='hatred'?other:design(kind)});assert.notEqual(shape(second),first);assert.deepEqual(built,['hatred0']);second.bodies.dispose();
+ const third=raise([enemy(0,'normal')]);assert.equal(shape(third),first);assert.deepEqual(built,['hatred0']);third.bodies.dispose();
 });

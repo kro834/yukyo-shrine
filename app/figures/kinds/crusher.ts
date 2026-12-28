@@ -134,7 +134,7 @@ export const crusher:Design={
   for(const [k,d] of [['L',1],['R',-1]] as const){s.bone('thigh'+k,'base',[LEG.stance*d,LEG.hip,0]);s.bone('shin'+k,'thigh'+k,[LEG.stance*d,LEG.knee,LEG.kneeZ]);s.bone('foot'+k,'shin'+k,[LEG.stance*d,LEG.ankle,0]);}
   house(s,levels,variant===1,(bone,home,front,at,t,i)=>remnant(s,bone,home,front,at,t,i+1+variant*7,(h,side)=>stripe(floors[i]+h*t+variant*3.7,side)));
   for(let i=0;i<5;i++)if(i!==3)dark(s,levels[i].bone,levels[i+1].bone,levels[i].y+thick[i],levels[i+1].y);
-  sleepingJoint(s,'head',[0,joint,.090]);legs(s,LEG,'storey1',FLOOR);
+  sleepingJoint(s,'head',[0,joint,.100]);legs(s,LEG,'storey1',FLOOR);
  },
  joints(r){for(const k of ['L','R'])r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);},
  feet:[{x:-LEG.stance,z:0,phase:0},{x:LEG.stance,z:0,phase:.5}],walk:gait(.85,.19,.40,.05,{plant:.28}),

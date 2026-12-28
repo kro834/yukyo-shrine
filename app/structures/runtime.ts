@@ -73,6 +73,8 @@ export class StructureRuntime{
   hush(x:number,z:number):number{return this.area('hush',x,z)?.value??1;}
 
   get riding(){return this.rider!==null;}
+  /** In the air over a gap in a rail: nobody can take hold of such a body. */
+  get dropping(){return !!this.rider?.drop?.riding;}
   /** Factor on the pace of the visitor: a stagger after a leap, water round the knees. */
   pace(p:Position):number{let f=1;for(const h of this.houses)if(h.drop)f=Math.min(f,h.drop.pace);const w=this.zone('wade',p.x,p.z);return w>0?Math.min(f,w):f;}
   /** Metres by which the eyes sink on landing. */

@@ -72,11 +72,12 @@ function alleyLamp(kit:Kit,n:Narrow,side:number){
   if(!kit.mobile)for(const dy of [-.09,.09])p(0,dy,1.396,.32,.010,.010,'dark',towards);
   kit.fixture(n.x+(n.alongX?t:side*1.27),y,n.z+(n.alongX?side*1.27:t),'#f4bb78',0,0,NICHE_POWER);
 }
-/** Canvas on both hands: the solid part stands behind its folds. Its lamps hang from the cell. */
-function buildTentLining({box,add,mobile}:Kit,n:Narrow,top:number){
+/** Canvas on both hands: the solid part stands behind its folds. Its lamps hang from the cell. The coarser cloth does: a third of
+ * the triangles, and where one can only walk along it nobody sees the folds from the front. */
+function buildTentLining({box,add}:Kit,n:Narrow,top:number){
   for(const sign of [-1,1]){
     const x=n.x+(n.alongX?0:sign*1.76),z=n.z+(n.alongX?sign*1.76:0);box(x,top/2,z,n.alongX?4:.48,top,n.alongX?.48:4,'circusDark',ALL&~NY);
-    buildCircusWall({x:n.x+(n.alongX?0:sign*1.43),z:n.z+(n.alongX?sign*1.43:0),h:top,alongX:n.alongX,insideX:n.alongX?0:-sign,insideZ:n.alongX?-sign:0},add,mobile);
+    buildCircusWall({x:n.x+(n.alongX?0:sign*1.43),z:n.z+(n.alongX?sign*1.43:0),h:top,alongX:n.alongX,insideX:n.alongX?0:-sign,insideZ:n.alongX?-sign:0},add,true);
   }
 }
 /** Stone on both hands, with candles in a hollow under the blind arch. Its own vault, except where a low ceiling is laid by sections.ts. */

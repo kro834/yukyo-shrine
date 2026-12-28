@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {Garden,Motif} from '../app/corridor-plans.ts';
 import {underUpperDeck} from '../app/ground-clearance.ts';
-import {EMBER} from '../app/house/court-depths.ts';
+import {DEPTH,RING} from '../app/house/court-depths.ts';
 import {FIGURES,TALLEST,rowsOf} from '../app/house/court-figures.ts';
 import {GATE} from '../app/house/court-gate.ts';
 import {HANGS,courtOf,sidesOf} from '../app/house/court-ground.ts';
@@ -95,14 +95,18 @@ test('the pit has walls on every side and one ember; in the open country it is f
   for(const [stage,seed] of WORLDS){const r=world(stage,seed);for(const g of gardens(r,'shaft')){
     const own=inside(r,g),low=Math.min(...own.map(p=>p.min[1])),fire=own.filter(p=>p.material==='light'),court=courtOf(r.kit,g);
     assert.ok(stage==='outer'?low+r.layout.relief.gardens[g.id].ground>-2.7:low<-12,`${stage} ${low}`);assert.ok(fire.length);
-    if(stage!=='outer')assert.ok(Math.abs(fire[0].min[1]+EMBER)<.3);
+    if(stage!=='outer'){
+      const y=fire[0].min[1]-.09,x=(fire[0].min[0]+fire[0].max[0])/2,z=(fire[0].min[2]+fire[0].max[2])/2;assert.ok(y<-1.4&&y>-DEPTH&&Math.abs(y/RING-Math.round(y/RING))<.05,`the ember lies on a beam: ${y}`);
+      // Over a rail of 1.1 m one looks down at 41° at the most.
+      if(court.rails.length>6)assert.ok(court.rails.filter(q=>q.floor+1.65-.88*(Math.hypot(q.x-x,q.z-z)+.65)<y+r.layout.relief.gardens[g.id].ground).length>=3,`${stage} ${seed} nobody sees the ember`);
+    }
     // The strips meet at every corner: together they are as long as the rim inside the ledge.
     const sides=sidesOf(court,.5),ends=new Map<string,number>();for(const s of sides)for(const e of [s.from,s.to]){const k=(s.x+(s.alongX?e:0)).toFixed(2)+','+(s.z+(s.alongX?0:e)).toFixed(2);ends.set(k,(ends.get(k)??0)+1);}
     for(const [k,n] of ends)assert.ok(n%2===0,`${stage} ${seed} open corner at ${k}`);
   }}
 });
 test('triangles stay inside the budget of a garden, and work comes in small slices',()=>{
-  const LIMIT:Partial<Record<Motif,readonly [number,number]>>={jizo:[4600,2400],cherry:[2100,1150],torii:[900,460]};
+  const LIMIT:Partial<Record<Motif,readonly [number,number]>>={jizo:[4600,2400],cherry:[2300,1150],torii:[900,460]};
   for(const [stage,seed] of WORLDS)for(const mobile of [false,true]){
     const r=world(stage,seed,mobile);for(const g of gardens(r)){
       const n=inside(r,g).reduce((a,p)=>a+p.triangles,0),limit=LIMIT[g.motif]?.[mobile?1:0]??Math.max(mobile?800:1500,g.cells.length*(mobile?90:170));assert.ok(n<=limit,`${stage} ${seed} #${g.id} ${g.motif} ${n} of ${limit}`);

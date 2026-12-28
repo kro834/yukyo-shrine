@@ -64,10 +64,10 @@ function addStructures(plan:CorridorPlan,rooms:readonly Room[],seed:number,stage
 /** The ground storey of a world: 25 buildings in a dark garden, what stands between them, the walls around all of it and the
  * height of the ground. Every `yield` is a point where the browser may draw a frame. */
 export function* raiseSectorLayout(seed=1,stage:StageId='shrine'){
-  const {kinds,connections,fourRooms,mix}=drawSectors(seed,stage);let landforms:ReturnType<typeof planOuterLandforms<PlanCell>>['regions']=[];
+  const {kinds,connections,fourRooms,mix}=drawSectors(seed,stage);let landforms:(ReturnType<typeof planOuterLandforms<PlanCell>>['regions'][number]&{/** Gardens and dykes close it off: its terrain needs no rim of its own. */moated:true})[]=[];
   yield;const plan=yield* raiseCorridors({seed,salt:STAGES[stage].salt,stage,kinds,connections,fourRooms,deck:underDeck,land:stage==='outer'?(cells,fields,rooms)=>{
     const opened=planOuterLandforms(cells,fields.map(b=>({id:`sector-${b.row+1}-${b.col+1}`,x1:b.cx-8,x2:b.cx+8,z1:b.cz-8,z2:b.cz+8,kind:'field',rotation:b.index%4})),rooms,c=>underDeck(c.x,c.z));
-    landforms=opened.regions;return {grid:opened.grid,lowered:opened.regions.flatMap(r=>r.removed)};
+    landforms=opened.regions.map(r=>({...r,moated:true}));return {grid:opened.grid,lowered:opened.regions.flatMap(r=>r.removed)};
   }:undefined}),grid=plan.grid as Map<string,Cell>;
   yield;const withBead=new Set(mix(plan.rooms.filter(r=>['hall','stone'].includes(kinds[r.building]))).slice(0,13));
   const themes=mix(Array.from({length:87},(_,i)=>({id:'expansion-'+String(i+1).padStart(2,'0'),themeId:i>=57?NEW_HORROR_AREAS[i-57].id:undefined,style:(['tatami','ritual','store','stone'] as const)[i%4]})));

@@ -10,7 +10,7 @@ export const SHOULDER:Vec=[.205,1.45,0],ELBOW:Vec=[.430,1.205,.091],WRIST:Vec=[.
 export const HIP:Vec=[.095,.89,-.05],KNEE:Vec=[.095,.482,-.240],ANKLE:Vec=[.095,.085,-.05];
 /** Bearings of the hem's chains, their upper joints and their ends. The two at the back of the picture lie over the knees: they
  * have a second link, so that the cloth breaks there and falls again instead of standing out like a board. */
-export const BREAK=.585,HEM=[0,1.22,2.55,-2.55,-1.22].map((a,i)=>({bone:'hem'+i,lower:i===2||i===3?{bone:'hem'+i+'b',at:[Math.sin(a)*.253,BREAK,-.020-Math.abs(Math.cos(a))*.196] as Vec}:null,at:[Math.sin(a)*.23,.80,-.020+Math.cos(a)*(Math.cos(a)>0?.145:.175)] as Vec,tip:[Math.sin(a)*.275,.385,-.020+Math.cos(a)*(Math.cos(a)>0?.165:.215)] as Vec,bearing:a}));
+export const BREAK=.480,HEM=[0,1.22,2.55,-2.55,-1.22].map((a,i)=>({bone:'hem'+i,lower:i===2||i===3?{bone:'hem'+i+'b',at:[Math.sin(a)*.264,BREAK,-.020-Math.abs(Math.cos(a))*.206] as Vec}:null,at:(i===2||i===3?[Math.sin(a)*.22,.87,-.020+Math.cos(a)*.155]:[Math.sin(a)*.23,.80,-.020+Math.cos(a)*(Math.cos(a)>0?.145:.175)]) as Vec,tip:[Math.sin(a)*.275,.385,-.020+Math.cos(a)*(Math.cos(a)>0?.165:.215)] as Vec,bearing:a}));
 
 /** A flat band whose width may turn from point to point: collars, ties. */
 function band(s:Sculpt,path:readonly (readonly [Vec,Vec])[],wide:number,thick:number,o:{steps:number;ends?:boolean}&Skin){
@@ -31,7 +31,7 @@ const drape=(bearing:number,y:number)=>y>CORD?crest(DRAG,bearing,y,.30)*smooth(C
 /** Half widths and middle of the robe by height. Everything that lies on the cloth asks it where the cloth is. */
 const CUT:readonly (readonly [y:number,rx:number,rz:number,z:number])[]=[[.392,.294,.222,-.068],[.47,.288,.218,-.068],[.60,.274,.208,-.064],[.80,.246,.177,-.046],[.925,.214,.140,-.02],[CORD,.208,.136,-.02],[.975,.226,.148,-.02],[1.03,.234,.152,-.02],[1.18,.216,.143,-.02],[1.32,.206,.142,-.012],[1.42,.194,.142,-.006],[1.49,.168,.130,.004],[1.54,.130,.112,.014],[1.566,.108,.098,.018]];
 /** The left side of the robe lies over the right one, as the living wear it. Its edge crosses the breast here. */
-const edge=(y:number)=>y>1.33?mix(-.024,-.086,(y-1.33)/.145):y>1.15?mix(.042,-.024,(y-1.15)/.18):mix(.092,.042,(y-.965)/.185);
+const lapel=(y:number)=>y>1.33?mix(-.024,-.086,(y-1.33)/.145):y>1.15?mix(.042,-.024,(y-1.15)/.18):mix(.092,.042,(y-.965)/.185);
 /** A point `lift` above the cloth of the breast, which faces away from the visitor. */
 const breast=(x:number,y:number,lift:number):Vec=>{
  let i=0;while(i<CUT.length-2&&y>CUT[i+1][0])i++;const A=CUT[i],B=CUT[i+1],t=clamp((y-A[0])/(B[0]-A[0])),[rx,rz,z]=[1,2,3].map(k=>mix(A[k],B[k],t)),q=Math.max(-.98,Math.min(.98,x/rx)),pz=z-rz*Math.sqrt(1-q*q),r=Math.hypot(x,pz+.02)||1,k=1+(drape(Math.atan2(x,pz+.02),y)-.022*smooth(1.3,.6,y)+lift)/r;
@@ -41,7 +41,7 @@ const skirt:Bind=p=>{
  const a=Math.atan2(p.x,p.z+.020),front=p.z<-.02?smooth(.15,-.45,Math.cos(a)):0,loose=1-smooth(mix(.68,.80,front),mix(.92,.945,front),p.y),waist=smooth(.98,1.12,p.y),chest=smooth(1.14,1.34,p.y),out:[string,number][]=[['hips',(1-loose)*(1-waist)],['spine',waist*(1-chest)],['chest',chest]];if(loose<=0)return out;
  // In front of a thigh and behind it the cloth goes along with the leg, or the knee would come through it.
  const side=clamp(.5+p.x/.11),along=loose*(p.z<-.02?smooth(.50,.72,p.y)*front:.80*smooth(.40,.60,p.y)*smooth(.15,.6,Math.cos(a))),left=loose-along;out.push(['thighL',along*side],['thighR',along*(1-side)]);
- const near=HEM.map(h=>[h.bone,Math.max(0,1-Math.abs(Math.atan2(Math.sin(a-h.bearing),Math.cos(a-h.bearing)))/1.42)] as const).sort((x,y)=>y[1]-x[1]).slice(0,2),sum=near[0][1]**1.6+near[1][1]**1.6;for(const [bone,w] of near){const share=left*w**1.6/sum,fallen=bone==='hem2'||bone==='hem3'?smooth(BREAK+.05,BREAK-.05,p.y):0;out.push([bone,share*(1-fallen)]);if(fallen)out.push([bone+'b',share*fallen]);}
+ const near=HEM.map(h=>[h.bone,Math.max(0,1-Math.abs(Math.atan2(Math.sin(a-h.bearing),Math.cos(a-h.bearing)))/1.42)] as const).sort((x,y)=>y[1]-x[1]).slice(0,2),sum=near[0][1]**1.6+near[1][1]**1.6;for(const [bone,w] of near){const share=left*w**1.6/sum,fallen=bone==='hem2'||bone==='hem3'?smooth(BREAK+.045,BREAK-.045,p.y):0;out.push([bone,share*(1-fallen)]);if(fallen)out.push([bone+'b',share*fallen]);}
  return out.sort((x,y)=>y[1]-x[1]).slice(0,4);
 };
 /** The robe: one closed skin from the cap inside the hem, round its doubled edge, up to the collar and down again inside. */
@@ -50,7 +50,7 @@ export function robe(s:Sculpt){
  s.loft([ring(.485,.200,.160,-.064),ring(.44,.262,.196,-.066),ring(.390,.284,.212,-.068),ring(.380,.292,.220,-.068),...CUT.map(([y,rx,rz,z])=>ring(y,rx,rz,z)),ring(1.572,.100,.092,.018),ring(1.520,.092,.084,.012)],{around:low?32:40,steps:low?22:27,level:true,ends:[true,true],stuff:SILK,bind:skirt,
   shade:(p,u,v)=>inside(v)?.55:mix(.30,1.15,smooth(0,.036,drape(u*TAU,p.y)))*(1-.45*Math.exp(-(((p.y-CORD)/.022)**2)))*mix(.80,1,smooth(.38,.60,p.y)),
   blend:[...hem(SILK,{top:.60,rough:.50,wet:.35,tide:.5,seed:3}),[KURO,(p,_u,v)=>inside(v)?1:p.z<0?smooth(1.27,1.33,p.y)*smooth(.004,-.012,Math.abs(p.x)-(p.y-1.27)*.36):0],[DORO_DRY,(p,_u,v)=>inside(v)?0:.30*smooth(1.42,1.55,p.y)*smooth(.35,.7,noise(p.x*26,p.y*20,p.z*26))]],
-  push:(p,u,v)=>{const a=u*TAU,inner=inside(v)?.6:1,d=drape(a,p.y)*inner+(p.z<-.02&&v>.10?.013*smooth(edge(p.y)+.012,edge(p.y)-.012,p.x)*smooth(1.40,1.28,p.y)*smooth(.94,.97,p.y):0),r=Math.hypot(p.x,p.z+.02)||1,k=1+(d-.022*smooth(1.3,.6,p.y))/r;p.x*=k;p.z=(p.z+.02)*k-.02;
+  push:(p,u,v)=>{const a=u*TAU,inner=inside(v)?.6:1,d=drape(a,p.y)*inner+(p.z<-.02&&v>.10?.013*smooth(lapel(p.y)+.012,lapel(p.y)-.012,p.x)*smooth(1.40,1.28,p.y)*smooth(.94,.97,p.y):0),r=Math.hypot(p.x,p.z+.02)||1,k=1+(d-.022*smooth(1.3,.6,p.y))/r;p.x*=k;p.z=(p.z+.02)*k-.02;
    // The hem was never straight: it rises at the side vents and hangs lower at the left back; the left shoulder has given way.
    const edge=1-smooth(.38,.62,p.y);p.y+=edge*(.050*Math.exp(-(((Math.abs(a>Math.PI?a-TAU:a)-1.62)/.30)**2))-.018*Math.sin(a+.6)+.010*(noise(a*4,1.3)-.5));p.y-=.014*smooth(1.35,1.5,p.y)*smooth(-.05,.15,p.x);}});
 }
@@ -59,10 +59,10 @@ export function robe(s:Sculpt){
  * lining looks out along the neck. */
 export function collar(s:Sculpt){
  const bind:Bind=p=>{const up=smooth(1.14,1.34,p.y),neck=.35*smooth(1.50,1.56,p.y);return [['spine',1-up],['chest',up*(1-neck)],['neck',up*neck]];};
- const shoulder=(d:number,lift:number):(readonly [Vec,Vec])[]=>[[[d*.112,1.566,-.022],[-d*.5,1,.1]],[breast(d*.086,1.475,lift+.004),[-d*.9,.55,.35]],[breast(d*.024,1.33,lift),[-d,.42,0]]];
+ const shoulder=(d:number,lift:number):(readonly [Vec,Vec])[]=>[[[d*.112,1.558,-.022],[-d*.5,1,.1]],[breast(d*.086,1.475,lift+.004),[-d*.9,.55,.35]],[breast(d*.024,1.33,lift),[-d,.42,0]]];
  // The band of the under side goes out of sight where the upper side begins.
- const under:(readonly [Vec,Vec])[]=[...shoulder(1,.014),[breast(-.018,1.235,.004),[-1,.36,0]],[breast(-.040,1.17,-.026),[-1,.34,0]]],upper:(readonly [Vec,Vec])[]=[...shoulder(-1,.024),[breast(edge(1.15),1.15,.026),[1,.36,0]],[breast(edge(.965),.965,.022),[1,.34,0]]];
- band(s,[...upper.reverse(),[[-.120,1.566,.056],[.45,1,0]],[[-.104,1.512,.126],[.1,1,.35]],[[0,1.460,.158],[0,1,.35]],[[.102,1.516,.126],[-.1,1,.35]],[[.117,1.572,.058],[-.45,1,0]],...under],.062,.014,{steps:s.detail<.7?24:32,stuff:SILK,bind,shade:p=>.75+.45*noise(p.x*30,p.y*30,p.z*30),blend:[BENI,(_p,u)=>Math.round(u*6)%6===2||Math.round(u*6)%6===3?1:0]});
+ const under:(readonly [Vec,Vec])[]=[...shoulder(1,.014),[breast(-.006,1.262,.006),[-1,.38,0]],[breast(-.020,1.215,-.028),[-1,.36,0]]],upper:(readonly [Vec,Vec])[]=[...shoulder(-1,.024),[breast(lapel(1.15),1.15,.026),[1,.36,0]],[breast(lapel(.965),.965,.022),[1,.34,0]]];
+ band(s,[...upper.reverse(),[[-.122,1.556,.056],[.85,1,0]],[[-.104,1.512,.126],[.1,1,.35]],[[0,1.460,.158],[0,1,.35]],[[.102,1.516,.126],[-.1,1,.35]],[[.119,1.561,.058],[-.85,1,0]],...under],.062,.014,{steps:s.detail<.7?24:32,stuff:SILK,bind,shade:p=>.75+.45*noise(p.x*30,p.y*30,p.z*30),blend:[BENI,(_p,u)=>Math.round(u*6)%6===2||Math.round(u*6)%6===3?1:0]});
 }
 
 /** Two turns of flat cord hold the robe at the hips; its ends hang where the breast is, on the far side. */

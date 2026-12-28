@@ -8,6 +8,8 @@ export {skyNoise} from './sky-noise.ts';
 const OPEN:Partial<Record<StageId,{moon:number;zenith:string;stars:number}>>={
  shrine:{moon:.6,zenith:'#0a1226',stars:1},outer:{moon:.9,zenith:'#0c1a38',stars:1.25},parallel:{moon:.6,zenith:'#141a34',stars:.8},
  mountain:{moon:.9,zenith:'#16243a',stars:.9},error:{moon:.15,zenith:'#160709',stars:.25},
+ // Only over the yards between the tents: every alley of the circus has a cloth above it.
+ circus:{moon:.5,zenith:'#120f1e',stars:.6},
 };
 /** Toward the moon: low in the north-west, so that open lanes get long, raking light. */
 export const MOON=new THREE.Vector3(-.187,.438,-.879).normalize();

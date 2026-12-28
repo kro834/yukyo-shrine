@@ -83,9 +83,9 @@ export function place(p:Person,column:Column,bone:string,chin:string):Placed{
    spot=(u:number,v:number)=>known[Math.round(v*nv)*(nu+1)+Math.round(u*nu)]??=(()=>{const row=rows[Math.round(v*nv)],a=column(u);let y=row.y(0),x=a*width(p,y);y=row.y(x);x=a*width(p,y);return {x,y:row.y(x),row,a:Math.abs(a)};})();
   const hollow=(x:number,y:number)=>{const h=relief(p,x,y);let sum=0;for(const [a,b] of [[1.25,0],[-1.25,0],[0,1.25],[0,-1.25]] as const)sum+=relief(p,x+a,y+b);return h-sum/4;};
   // Where it lies on lids and lips the paper is soaked through and takes the colour of what is under it: flesh, not a white plate.
-  const wet:Layer=[STAIN,(_p,u,v)=>{const {x,y,a}=spot(u,v),q=noise(x*.33+p.seed,y*.20,p.seed*1.7),m=p.mouth;return .62*smooth(.55,.95,a+.22*(q-.5))+.36*smooth(.55,.75,q)+.35*smooth(-5,-p.h,y)+.62*mound(x,y,m.x,m.y,m.w/2+.9,m.h/2+1.5)+p.eyes.reduce((sum,e)=>sum+(e.w>1?.50*mound(x,y,e.x,e.y+.1,e.w/2+1.2,2.1):0),0);}],
+  const wet:Layer=[STAIN,(_p,u,v)=>{const {x,y,a}=spot(u,v),q=noise(x*.33+p.seed,y*.20,p.seed*1.7),m=p.mouth;return .62*smooth(.55,.95,a+.22*(q-.5))+.50*smooth(.50,.72,q)+.35*smooth(-5,-p.h,y)+.70*mound(x,y,m.x,m.y,m.w/2+1.1,m.h/2+1.9)+p.eyes.reduce((sum,e)=>sum+(e.w>1?.58*mound(x,y,e.x,e.y+.1,e.w/2+1.2,2.1):0),0);}],
    r=dice(p.seed*17+3),runs=[...p.eyes.filter(e=>e.w>1).map(e=>({x:e.x+(r()-.5)*e.w*.7,y:e.y-e.h*.4,long:mix(2.5,7,r()),wide:mix(.45,.70,r())})),...Array.from({length:5},()=>({x:(r()*2-1)*p.w*.8,y:p.h*mix(.45,1,r()),long:mix(3,9,r()),wide:mix(.45,.85,r())}))],
-   ink:Layer=[INK,(_p,u,v)=>{const {x,y}=spot(u,v);let most=0;for(const q of runs)if(y<q.y+1&&y>q.y-q.long-1)most=Math.max(most,line(x,y,[[q.x,q.y],[q.x+.25*Math.sin(q.long*5),q.y-q.long*.5],[q.x+.1,q.y-q.long]],q.wide,true)*smooth(q.y-q.long,q.y-q.long*.3,y));return .55*most;}];
+   ink:Layer=[INK,(_p,u,v)=>{const {x,y}=spot(u,v);let most=0;for(const q of runs)if(y<q.y+1&&y>q.y-q.long-1)most=Math.max(most,line(x,y,[[q.x,q.y],[q.x+.25*Math.sin(q.long*5),q.y-q.long*.5],[q.x+.1,q.y-q.long]],q.wide,true)*smooth(q.y-q.long,q.y-q.long*.3,y));return .66*most;}];
   s.net({nu,nv,exact:true,flip:true,stuff:PAPER,occlusion:0,
    at:(u,v,out)=>{const {x,y,row}=spot(u,v);at(x,y,0,out,row.dip?.(x)??0);},
    bind:(_p,u,v)=>{const {x,y,row}=spot(u,v);return weights(x,y,!!row.below);},
@@ -97,7 +97,7 @@ export function place(p:Person,column:Column,bone:string,chin:string):Placed{
     return Math.max(p.gone?.(x,y)??0,smooth(.80,.97,out+(y>-p.h*.6?mix(.26,.66,smooth(.5,.85,y/p.h)):.04)*(streak-.5)*(1-smooth(.90,.98,out))));}],[HOLE,(_p,u,v)=>{const {x,row}=spot(u,v);return row.dip?.(x)??0;}]]});
  }};
 }
-export const HAIR:Stuff={color:'#1a1512',rough:.38,wet:.4,grain:.45,mottle:.15},/** Single locks are wetter than the mass they came out of. */SLICK:Stuff={color:'#1f1916',rough:.30,wet:.55,grain:.45};
+export const HAIR:Stuff={color:'#1a1512',rough:.38,wet:.4,grain:.45,mottle:.15},/** Single locks are wetter than the mass they came out of. */SLICK:Stuff={color:'#181310',rough:.42,wet:.45,grain:.45},DULL:Stuff={color:'#120e0c',rough:.82,grain:.45};
 /** A thin tear in the paper: black, with the edges a hair's breadth above the face. */
 export function tear(s:Sculpt,f:Placed,points:readonly (readonly [number,number])[],wide:number,steps=14){
  const path=new THREE.CatmullRomCurve3(points.map(([x,y])=>new THREE.Vector3(x,y,0)),false,'centripetal'),q=new THREE.Vector3(),t=new THREE.Vector3(),spot=(u:number,v:number)=>{path.getPoint(v,q);path.getTangent(v,t);const w=wide*Math.sin(Math.PI*clamp(v,.02,.98))**.5*(.55+.9*noise(v*11,wide*9)),k=(u-.5)*w,j=.16*(noise(v*23,4.4)-.5);return {x:q.x-t.y*k+j,y:q.y+t.x*k};};
@@ -108,7 +108,9 @@ export function tear(s:Sculpt,f:Placed,points:readonly (readonly [number,number]
 export function wisp(s:Sculpt,points:readonly (readonly [number,number,number])[],wide:number,o:{at:(x:number,y:number,lift:number,out:THREE.Vector3)=>void;bind:(x:number,y:number,p:THREE.Vector3)=>Weights;steps?:number;tone?:number;thick?:number;seed?:number;stuff?:Stuff}){
  const path=new THREE.CatmullRomCurve3(points.map(q=>new THREE.Vector3(...q)),false,'centripetal'),q=new THREE.Vector3(),t=new THREE.Vector3(),seed=o.seed??0;
  const spot=(u:number,v:number)=>{path.getPoint(v,q);path.getTangent(v,t);const n=1/Math.max(1e-6,Math.hypot(t.x,t.y)),k=u*2-1,w=wide*Math.min(1,.22+v*4.2)*(1-v)**.55*(.75+.5*noise(v*5,seed,1.7));return {x:q.x-t.y*n*k*w,y:q.y+t.x*n*k*w,l:q.z-(o.thick??.35)*wide*k*k};};
- s.net({nu:2,nv:Math.max(3,Math.round((o.steps??5)*(s.detail<.8?.7:1))),exact:true,stuff:o.stuff??HAIR,occlusion:0,at:(u,v,out)=>{const c=spot(u,v);o.at(c.x,c.y,c.l,out);},bind:(p,u,v)=>{const c=spot(u,v);return o.bind(c.x,c.y,p);},shade:(_p,u,v)=>(o.tone??1)*(u===.5?1.25:.55)*(.65+.6*noise(v*6+seed,seed*3.1))*smooth(-.15,.25,v)});
+ s.net({nu:2,nv:Math.max(3,Math.round((o.steps??5)*(s.detail<.8?.7:1))),exact:true,stuff:o.stuff??HAIR,occlusion:0,at:(u,v,out)=>{const c=spot(u,v);o.at(c.x,c.y,c.l,out);},bind:(p,u,v)=>{const c=spot(u,v);return o.bind(c.x,c.y,p);},shade:(_p,u,v)=>(o.tone??1)*(u===.5?1.15:.40)*(.60+.6*noise(v*6+seed,seed*3.1))*smooth(-.15,.25,v),
+  // Wet in places only: one highlight from end to end would make a cable of it.
+  blend:[DULL,(_p,u,v)=>smooth(.36,.62,noise(v*7+seed*1.3,seed*2.1+u*1.6,5.2))]});
 }
 /** A lock laid over a face, x, y and lift in centimetres. It moves with that face, and gives a little where the chin drops. */
 export const lock=(s:Sculpt,f:Placed,points:readonly (readonly [number,number,number])[],wide:number,steps=8)=>wisp(s,points.map(([x,y,l])=>[x,y,l+.22] as const),wide,{at:(x,y,l,out)=>{f.at(x,y,l,out);},bind:(x,y)=>f.weights(x,y),steps,stuff:SLICK,seed:points[0][0]*3.3+points[1][0]+f.person.seed});
@@ -117,6 +119,6 @@ export function curtain(s:Sculpt,f:Placed,part:number,close:readonly [number,num
  const {w,h,seed}=f.person,count=s.detail<.8?most-2:most;
  for(const [k,d] of [[0,1],[1,-1]] as const)for(let i=0;i<count;i++){
   const t=i/(count-1),n=(a:number)=>noise(i*3.7+k*11+seed*5.3,a*1.7,seed)-.5,inner=(1-close[k]*(1-t))*w;
-  lock(s,f,[[part+d*(.1+1.6*t),h+3.6-2.6*t,.3],[part*.5+d*(inner*(.40+.30*t)+.8*n(1)),h*(.86-.10*t),.75],[d*(inner*.86+w*.20*t+1.1*n(2)),h*(.36+.16*n(5)),.85+.4*n(9)],[d*(inner*.92+w*.20*t+1.5*n(3)),-h*(.22+.2*n(6)),.85+.5*n(8)],[d*(inner*.74+w*.36*t+2.2*n(4)),-h*(.92+.5*t+.4*n(7)),.4]],1.05+.9*n(8)+.35*t,8);
+  lock(s,f,[[part+d*(.1+1.6*t),h+3.6-2.6*t,.3],[part*.5+d*(inner*(.40+.30*t)+.8*n(1)),h*(.86-.10*t),.75],[d*(inner*.86+w*.20*t+1.1*n(2)),h*(.36+.16*n(5)),.85+.4*n(9)],[d*(inner*.92+w*.20*t+1.5*n(3)),-h*(.22+.2*n(6)),.85+.5*n(8)],[d*(inner*.74+w*.36*t+2.2*n(4)),-h*(.92+.5*t+.4*n(7)),.4]],.78+.75*n(8)+.30*t,7);
  }
 }

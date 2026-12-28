@@ -4,7 +4,8 @@ import type {HudState,SealState,Store} from './hud-store.ts';
 import {slot,type MotionBus} from './hud-motion.ts';
 import {PETALS,PLAY_SLOTS,touchLayout,type Circle,type Insets,type PetalId,type SlotId} from './touch-layout.ts';
 import {PRESS,TouchRouter,kitRule,strays,type TouchState} from './touch-router.ts';
-import {FaceHold,TouchPainter,type KeyFace,type PaintPart} from './touch-paint.ts';
+import {YANK} from './touch-stick.ts';
+import {FaceHold,TouchPainter,soleThing,type KeyFace,type PaintPart} from './touch-paint.ts';
 /** `frame` once per animation frame, on the clock of requestAnimationFrame in seconds, before `router.take()`.
  * After `clear` take() once more: it hands out the releases of whatever was still pressed. */
 export type TouchLayerHandle={readonly router:TouchRouter;frame(t:number,dt:number,crouching:boolean):void;clear():void};
@@ -30,8 +31,8 @@ type KeyProps={at:Circle;press:(id:SlotId)=>void;store:Store<HudState>};
 const hinted=(s:HudState,...names:string[])=>!!s.hand&&!s.hand.done&&s.hand.parts.some(p=>'glyph' in p&&names.includes(p.glyph));
 const sealState=(s:SealState)=>s.struck?'struck':s.active>0?'active':s.busy>0?'cooling':s.count===0?'empty':'ready';
 const spoken=(s:SealState)=>s.struck?'差し出した':s.active>0?`あと${s.active}秒`:s.busy>0?`あと${s.busy}秒で使える`:s.count===0?'持っていない':s.count===null?'使える':`${s.count}つ`;
-const POWER={burst:{word:'閃光',hint:'burst'},stop:{word:'止',hint:'timeStop'}} as const;
-/** 閃光 and 時止め: the word, and while it recovers the seconds over a level that sinks. */
+const POWER={burst:{word:'閃',hint:'burst'},stop:{word:'止',hint:'timeStop'}} as const;
+/** 閃 and 止: the sign, and while it recovers the seconds over a level that sinks. */
 const Power=memo(({id,at,press,store}:KeyProps&{id:'burst'|'stop'})=>{
  const state=usePick(store,s=>sealState(s.seals[id])),left=usePick(store,s=>s.seals[id].active||s.seals[id].busy),said=usePick(store,s=>spoken(s.seals[id])),hint=usePick(store,s=>hinted(s,POWER[id].hint)),off=usePick(store,s=>s.mode==='gallery');
  return <button type="button" tabIndex={-1} className="seal spot" data-slot={id} data-state={state} data-hint={hint||undefined} data-off={off||undefined} style={place(at)} aria-label={`${id==='burst'?'閃光':'時止め'}、${said}`} onClick={e=>{if(e.detail===0)press(id);}}>
@@ -41,8 +42,9 @@ const Power=memo(({id,at,press,store}:KeyProps&{id:'burst'|'stop'})=>{
 Power.displayName='Power';
 const Thing=({name}:{name:PetalId})=><><i className="relic" data-relic={name}/><Word text={PETAL_NAME[name]}/></>;
 /** 道具 shows the thing a tap would use now. */
-const Kit=memo(({at,press,store}:KeyProps)=>{
- const kind=usePick(store,s=>s.seals.item.kind),count=usePick(store,s=>s.seals.item.count??0),hint=usePick(store,s=>hinted(s,'item','bell','ward','mirror')),off=usePick(store,s=>s.mode==='gallery');
+const Kit=memo(({at,press,store,counts}:KeyProps&{counts:string})=>{
+ const have=useMemo(()=>{const n=counts.split(',').map(Number);return(id:PetalId)=>n[PETALS.indexOf(id)]||0;},[counts]),only=usePick(store,s=>soleThing(s,have)),item=usePick(store,s=>s.seals.item.kind),left=usePick(store,s=>s.seals.item.count??0),kind=only??item,count=only?have(only):left;
+ const hint=usePick(store,s=>hinted(s,'item','bell','ward','mirror')),off=usePick(store,s=>s.mode==='gallery');
  return <button type="button" tabIndex={-1} className="seal spot" data-slot="kit" data-state={count?'ready':'empty'} data-hint={hint||undefined} data-off={off||undefined} style={place(at)} aria-label={`道具、${PETAL_NAME[kind]}、${count?count+'つ':'持っていない'}`} onClick={e=>{if(e.detail===0)press('kit');}}>
   <i className="plate"/><Thing name={kind}/>{count>0&&<small className="seal-count">{count}</small>}
  </button>;
@@ -74,10 +76,11 @@ const Petals=memo(({at,press,counts}:{at:Record<PetalId,Circle>;press:(id:PetalI
  return <>{PETALS.map((id,i)=><button key={id} type="button" tabIndex={-1} className="seal spot petal" data-slot={id} data-state={have[i]==='0'?'empty':'ready'} style={place(at[id])} aria-label={PETAL_NAME[id]+(have[i]?`、${have[i]}つ`:'')} onClick={e=>{if(e.detail===0)press(id);}}><i className="plate"/><Thing name={id}/>{Number(have[i])>0&&<small className="seal-count">{have[i]}</small>}</button>)}</>;
 });
 Petals.displayName='Petals';
-/** What the fingers may do now. During the first words of a night only the menu is a key: any touch begins it. */
+/** What the fingers may do now. During the first words of a night only the menu is a key: any touch begins it.
+ * While 囚 covers the screen no key is drawn, so none is there: a blind thumb would throw the flash away. */
 function touchState(s:HudState,prefs:Prefs,bag:Carried|undefined,turning:boolean):TouchState{
- const play=s.device==='touch'&&s.phase==='play',calm=s.mode==='gallery',on=play&&!calm,kinds=bag?PETALS.filter(id=>bag[id]>0):PETALS;
- return {enabled:{menu:s.device==='touch'&&inPlay(s),use:play&&s.focus!==null,light:play,crouch:play,run:play&&prefs.runMode==='button',kit:on,burst:on,stop:on},
+ const seen=s.device==='touch'&&s.caught===null,play=seen&&s.phase==='play',calm=s.mode==='gallery',on=play&&!calm,kinds=bag?PETALS.filter(id=>bag[id]>0):PETALS;
+ return {enabled:{menu:seen&&inPlay(s),use:play&&s.focus!==null,light:play,crouch:play,run:play&&prefs.runMode==='button',kit:on,burst:on,stop:on},
   petals:{bell:on,ward:on,mirror:on},...kitRule(kinds,s.threat==='chase',s.seals.item.kind==='ward'),turning};
 }
 /** Draws the controls and feeds the router. React renders when a word, a number or the screen changes; whatever follows a finger is written by the painter. */
@@ -115,7 +118,7 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
    case 'live':case 'near':flag(stick,part,value);break;
    case 'run':flag(stick,'run',value);if(keys.get('run'))flag(keys.get('run')!,'lit',value);break;
    case 'wheel':if(value)count();flag(el,'wheel',value);break;
-   case 'face':crouch.dataset.face=value;crouch.dataset.state=value==='stand'?'lit':'ready';crouch.setAttribute('aria-label',FACES[value as KeyFace]);break;
+   case 'face':crouch.dataset.face=value;crouch.dataset.state=value==='stand'?'low':'ready';crouch.setAttribute('aria-label',FACES[value as KeyFace]);break;
    default:flag(keys.get(part)!,'down',value);
   }});
   live.current.painter=painter;
@@ -135,15 +138,15 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
   return()=>{off();live.current.painter=null;handle.current=null;};
  },[bus,store,router,hold,handle,count]);
  useEffect(()=>{
-  let before=store.get();
+  let before=store.get();count();
   return store.subscribe(()=>{
    const s=store.get(),was=before;before=s;
    if(inPlay(was)&&!inPlay(s)||was.device==='touch'&&s.device!=='touch'||was.phase==='play'&&s.phase==='ready')router.clear();
    // The touch that began the night may go on walking and looking, but it opens no door.
    else if(was.phase==='ready'&&s.phase==='play')router.disarm();
-   sync();
+   sync();count();
   });
- },[store,router,sync]);
+ },[store,router,sync,count]);
  useEffect(()=>{
   const el=root.current;if(!el)return;
   let x0=0,y0=0;const apart=new Set<number>(),ours=(e:Event)=>inPlay(store.get())&&!ownUi(e),paint=(t:number)=>{const l=live.current;l.painter?.frame(router,l.layout,hold.face,t);};
@@ -155,7 +158,12 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
    if(router.down(e.pointerId,e.clientX-x0,e.clientY-y0,t,Math.max(e.width,e.height))){if(e.pointerType==='pen')apart.add(e.pointerId);try{el.setPointerCapture(e.pointerId);}catch{/* already lifted */}}
    sync();paint(t);
   };
-  const move=(e:PointerEvent)=>router.move(e.pointerId,e.clientX-x0,e.clientY-y0,seconds(e));
+  const move=(e:PointerEvent)=>{
+   const x=e.clientX-x0,y=e.clientY-y0,s=router.stick;
+   // After a slow frame the browser hands over one event for the whole way. A yank is told from a step back by when the thumb passed where.
+   if(e.pointerId===s.id&&Math.hypot(x-s.fx,y-s.fy)>YANK.inside)for(const c of e.getCoalescedEvents?.()??[])router.move(e.pointerId,c.clientX-x0,c.clientY-y0,seconds(c));
+   router.move(e.pointerId,x,y,seconds(e));
+  };
   const up=(e:PointerEvent)=>{apart.delete(e.pointerId);router.move(e.pointerId,e.clientX-x0,e.clientY-y0,seconds(e));router.up(e.pointerId,seconds(e));};
   const cancel=(e:PointerEvent)=>{apart.delete(e.pointerId);router.cancel(e.pointerId,seconds(e));};
   const glass=(e:TouchEvent)=>{
@@ -176,7 +184,7 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
  return <div ref={ring} className="ring" role="group" aria-label="操作" data-shown={box.w>0&&shown||undefined} data-mirror={mirror||undefined} data-text={text>1?'large':undefined}>
   <i ref={probe} className="ring-probe"/>
   <div className="stick" aria-hidden="true"><i className="stick-run"><i/></i><i className="stick-base"/><i className="stick-knob"/></div>
-  <Use at={s.use} press={press} store={store}/><Kit at={s.kit} press={press} store={store}/><Power id="burst" at={s.burst} press={press} store={store}/><Light at={s.light} press={press} store={store}/><Crouch at={s.crouch} press={press} store={store}/><Power id="stop" at={s.stop} press={press} store={store}/>
+  <Use at={s.use} press={press} store={store}/><Kit at={s.kit} press={press} store={store} counts={bag}/><Power id="burst" at={s.burst} press={press} store={store}/><Light at={s.light} press={press} store={store}/><Crouch at={s.crouch} press={press} store={store}/><Power id="stop" at={s.stop} press={press} store={store}/>
   <button type="button" tabIndex={-1} className="seal spot" data-slot="run" data-state="ready" data-off={runMode!=='button'||undefined} style={place(s.run)} aria-label="走る" onClick={e=>{if(e.detail===0)press('run');}}><i className="plate"/><Word text="走る"/></button>
   <button type="button" tabIndex={-1} className="seal spot" data-slot="menu" data-state="ready" style={place(s.menu)} aria-label="中断" onClick={e=>{if(e.detail===0)press('menu');}}><i className="plate"/><svg className="ring-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.2H20M5.6 12H18.4M3.2 18H20.8"/><path data-fill="" d="M20 6.2L18.1 4L17.2 6.2ZM18.4 12L16.6 9.9L15.7 12ZM20.8 18L18.8 15.7L17.8 18Z"/></svg></button>
   <Petals at={layout.petals} press={press} counts={bag}/>

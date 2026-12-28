@@ -137,8 +137,8 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
  }
  // Names keep their place and lie on top. A thing under a name moves aside, an opening under either is left out; nothing is cut in half by the frame.
  const draw:(()=>void)[]=[],names:(()=>void)[]=[],whole=-pin*.75,fixed:Placed[]=marks.flatMap(m=>{if(m.kind!=='lantern'&&m.kind!=='clue')return [];const [x,y]=at(m.x/4,m.z/4);return [{x,y,r:pin*1.25}];});
- // Away from one mark may be onto the next, so it looks again; between two that stand close it stays where it is after three tries.
- const aside=(x:number,y:number):[number,number]=>{for(let tries=0,moved=true;moved&&tries<3;tries++){moved=false;for(const {x:a,y:b,r:far} of fixed){const dx=x-a,dy=y-b,d=Math.hypot(dx,dy);if(d>=far-.01)continue;moved=true;[x,y]=d<1?[a+far*.7072,b-far*.7072]:[a+dx/d*far,b+dy/d*far];}}return [x,y];};
+ // Away from one mark may be onto the next, so it looks again, three times at most. Every push turns with the sheet, otherwise a turn of the head would make things jump.
+ const aside=(x:number,y:number):[number,number]=>{for(let tries=0,moved=true;moved&&tries<3;tries++){moved=false;for(const {x:a,y:b,r:far} of fixed){const dx=x-a,dy=y-b,d=Math.hypot(dx,dy);if(d>=far-.01)continue;moved=true;[x,y]=d<1?[a+(c+s)*far*.7072,b+(s-c)*far*.7072]:[a+dx/d*far,b+dy/d*far];}}return [x,y];};
  // Plates are the largest marks: they find their place before the things, which then step aside from them too.
  for(const m of marks)if(m.kind==='plate'){
   const box=Math.max(view.cell*1.2,pin*1.1,18),[px,py]=at(m.x/4,m.z/4);if(!inside(px,py,whole))continue;

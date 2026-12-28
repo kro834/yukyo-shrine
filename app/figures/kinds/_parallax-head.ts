@@ -53,7 +53,7 @@ export function head(g:Page){
  };
  const tie=(h:number):readonly (readonly [string,number])[]=>{const up=smooth(-15.6,-13.4,h),root=1-smooth(-19,-16,h);return [['chest'+k,root*.6],['neck'+k,(1-up)*(1-root*.6)],['head'+k,up*(1-root*.6)]];};
  // Skin that looks at the floor was in shadow when he was printed.
- const lit=(i:number,j:number)=>{const h=rows[j].h(0);return turn[i]>REACH||h<-12.9&&h>-14.6?0:1;};
+ const lit=(i:number,j:number)=>{const h=rows[j].h(0);return turn[i]>REACH||h<-12.6?0:1;};
  const shade=(i:number,j:number)=>{if(turn[i]>1.35)return 1;const [x,y]=skin(i,j),cx=x*100,cy=(y-FACE)*100;return (1-.55*line(cx,cy,[[1.35,2.42],[3.1,3.05],[5.4,2.55]],.5,true))*(1-.92*mound(cx,cy,.88,-4.50,.62,.42))*(rows[j].deep===.42?1-.75*(1-smooth(2.3,2.9,cx)):1);};
  web(g,m,n,skin,{ink:SKIN,bind:(_i,j)=>tie(rows[j].h(0)),print:lit,shade});
  eye(g,few);ear(g);
@@ -63,7 +63,7 @@ export function head(g:Page){
 /** Lines across a face without features, a finger's breadth before the real one: turned in at the cut, the profile, the
  * cheek, and back behind the end of the ink. In metres, from the throat to the crown. */
 export const profile=(few:boolean):readonly (readonly Vec[])[]=>(few?[-14.8,-13,-9,-3.6,1,6,10.5,13.6]:[-14.8,-13.2,-12,-9.6,-7,-5,-3.6,-1.5,1,4,7,10,12.4,13.8]).map(h=>[0,0,.45,.98,1.02].map((a,i):Vec=>{
- const [x,y,z]=skull(h,a,h>6?2:1.6),nose=i<3?ridge(h)*(i<2?1:.25)+(i<2?1.6:.6):.3;return [i?i<2?-.009:x/100:TUCK,FACE+(y+1.9*smooth(5,10,h))/100,(z+nose-(i===0?9.4:i===4?2.2:0))/100];}));
+ const [x,y,z]=skull(h,a,h>6?2:1.6),nose=i<3?ridge(h)*(i<2?1:.25)+(i<2?1.6:.6):.3;return [i?i<2?-.009:x/100:TUCK,FACE+(y+1.9*smooth(5,10,h)-1.1*(1-smooth(-13.4,-11.5,h)))/100,(z+nose-(i===0?9.4:i===4?2.2:0))/100];}));
 /** An eye as on a bust: a ring cut round the iris and the pupil drilled. It never gleams and it never closes. */
 function eye(g:Page,few:boolean){
  const n=few?8:14,r=few?[0,.30,.42,.66,1.9]:[0,.20,.31,.33,.58,.67,.76,1.15,1.9],look=.02;

@@ -43,7 +43,7 @@ export function* raisePlace({stage,scene,budget,offline,lit}:Stage,seed:number){
     const things=yield* placeEverything({stage,seed,layout,doors,obstacles,goal,random});
     const signals:Signals={},cues=new CueQueue(),placeName=createPlaceNames(stage,layout);
     const {raised}=layout;if(structures){const {enemies}=things;enemies.paceAt=maskPace(structures,raised);enemies.aloft=e=>{const f=enemies.flights.get(e.id);return f&&f.clock>f.wait?fallHeight(raised(f.from.x,f.from.z)??0,raised(f.to.x,f.to.z)??0,f.clock-f.wait,f.seconds)-(raised(e.position.x,e.position.z)??0):0;};}
-    const search=yield* raiseSearch({...things,stage,seed,layout,doors,goal,circusPlan,lamps:house.lamps,obstacles,placeName,signals,cues});
+    const search=yield* raiseSearch({...things,stage,seed,layout,doors,goal,circusPlan,lamps:house.lamps,namedLamps:house.namedLamps,obstacles,placeName,signals,cues});
     whole=true;return {...things,structures,raised,stage,seed,layout,doors,obstacles,elevator,circusPlan,random,goal,house,placeName,signals,cues,search};
   }finally{if(!whole)vacate(house);}
 }
@@ -81,7 +81,7 @@ export async function buildWorld(canvas:HTMLCanvasElement,{seed=Math.floor(Math.
   // However this ends, a place that is not finished is taken down; for a finished one there is nothing left to do.
   try{
     for(;;){
-      const step=work.next();if(step.done){report?.(1,progress.part);return step.value;}
+      const step=work.next();if(step.done){try{report?.(1,progress.part);}catch(error){step.value.dispose();throw error;}return step.value;}
       progress.step(step.value);if(performance.now()-from<slice)continue;
       report?.(progress.share,progress.part);await new Promise<void>(resolve=>setTimeout(resolve,0));
       if(cancelled())return null;from=performance.now();

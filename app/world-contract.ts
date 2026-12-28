@@ -136,6 +136,8 @@ export type RunControls={
   /** `v` in m/s, seen from the view (x right, z back); same collision, posture and breath as `move`. */
   travel(v:Position,heading:number,running:boolean,dt:number):{x:number;y:number;z:number;running:boolean};
   move(x:number,z:number,yaw:number,sprint:boolean,dt:number):{x:number;y:number;z:number;running:boolean};
+  /** Radians by which a machine has turned the visitor since the last question. */
+  takeTurn?():number;
   canRun():boolean;resetHands():void;toggleCrouch():boolean;
   /** True when the visitor was caught in this step. */
   step(dt:number):boolean;

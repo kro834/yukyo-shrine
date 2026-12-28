@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type {Design,Frame} from '../figure.ts';
 import {bipedBones} from '../biped.ts';
 import {gait} from '../gait.ts';
+import type {Rig} from '../rig.ts';
 import {handOver,mix,smooth,type Stuff,type Vec} from '../sculpt.ts';
 import {head,headBones} from './_hatredHotel-head.ts';
 import {BOOK,GRIP,WRIST,book,bookBones,hand} from './_hatredHotel-book.ts';
@@ -65,9 +66,13 @@ function step(f:Frame,away:number,turned:number){
   s.knee.set(side*.10*Math.cos(away)+Math.sin(away),0,Math.cos(away));s.hold.setFromEuler(e.set(p,yaw,0,'YXZ'));
  }
 }
+/** When each of them last stood waiting where the corridor ends. */
+const waited=new WeakMap<Rig,number>();
 /** The pelvis gives way by as much as the longer leg needs; the trunk takes that up again before it reaches the shoulders. */
 function pelvis(f:Frame,away:number,bow:number){
- const r=f.rig,h=r.bone('hips'),move=f.stride.moving,span=r.span('legL')*.997,twist=.05*f.stride.wave(1,.25),z=mix(-.040,-.008,move)-.150*bow,c=Math.cos(away),n=Math.sin(away);let y=r.joint('thighL').y-.016*move;
+ // Turning round he already sinks to the height at which he walks, so his head does not dip when he sets off.
+ if(f.arrive>0)waited.set(f.rig,f.t);
+ const r=f.rig,h=r.bone('hips'),move=Math.max(f.stride.moving,f.arrive>0?1-smooth(.05,.65,f.arrive):1-smooth(0,.5,f.t-(waited.get(r)??-9))),span=r.span('legL')*.997,twist=.05*f.stride.wave(1,.25),z=mix(-.040,-.008,move)-.150*bow,c=Math.cos(away),n=Math.sin(away);let y=r.joint('thighL').y-.016*move;
  for(const [k,side] of SIDES){const s=soles[k],dx=s.at.x-(side*STANCE*c+z*n),dz=s.at.z-(z*c-side*STANCE*n)+.03*Math.sin(.40*bow),most=s.at.y+Math.sqrt(Math.max(.05,span*span-dx*dx-dz*dz));if(most<y)y+=(most-y)*s.bear;}
  h.position.set(z*n,y+.03,z*c);h.rotation.set(.030*f.ring+.40*bow,away+twist,0,'YXZ');
  const rise=(r.joint('thighL').y-.048*move-y)*(1-bow);for(const [name,share] of [['spine',.4],['chest',.35],['neck',.25]] as const)r.bone(name).position.y+=rise*share;
@@ -86,7 +91,7 @@ function pose(f:Frame){
  b('neck').set(.35*pitch+.12*down+.16*reading,.40*yaw,0);b('head').set(.65*pitch+.20*down+.20*reading,.60*yaw,.02);
  for(const [k,d] of SIDES)b('eye'+k).set(clamp(face.pitch-pitch,-.22,.30)*see+.10*down,clamp(face.yaw-yaw,-.45,.45)*see-d*.02,0);
  // The register: tilted to himself while he walks; in the last metre he rolls it over and holds it out to you.
- const book=r.bone('book');v.set(0,mix(1.205,1.425-.33*low,near),mix(.290,.455,near)+.02*Math.sin(near*Math.PI)).lerp(SHUT_AT,shut);q.setFromEuler(e.set(mix(-.42,1.02-.22*low,near),0,0,'XYZ')).slerp(SHUT,shut);
+ const book=r.bone('book');v.set(0,mix(1.205,1.425-.29*low,near),mix(.290-.022*apart,.455-.050*low,near)+.02*Math.sin(near*Math.PI)).lerp(SHUT_AT,shut);q.setFromEuler(e.set(mix(-.42,1.02-.22*low,near),0,0,'XYZ')).slerp(SHUT,shut);
  book.position.copy(v).sub(r.joint('chest'));book.quaternion.copy(q);
  // Shutting it, the boards move apart by the thickness of the leaves between them.
  const open=mix(.13,Math.PI/2+.028,shut);for(const [k,d] of SIDES){b('book'+k).z=d*open;r.bone('book'+k).position.x+=d*.0155*shut;}
@@ -98,7 +103,7 @@ function pose(f:Frame){
   goal.add(r.at('book'+k,w,[d*.140,BOOK[1],BOOK[2]+.030])).add(w.set(d*.040*near,0,.034*near).applyQuaternion(board));
   if(shut>0){r.at('chest',w,OVER_AT[k].toArray() as unknown as Vec);goal.lerp(w,shut);hold.slerp(p.setFromRotationMatrix(m.extractRotation(r.frames[r.names.indexOf('chest')])).multiply(OVER[k]),shut);}
   // While he waits his elbows are at his sides: from behind he is a coat and nothing else. They come out as he turns.
-  pole.set(d*mix(POLE[0],-.012,apart),POLE[1],POLE[2]).applyAxisAngle(Y,away);r.reach('arm'+k,goal,pole,hold);
+  pole.set(d*mix(POLE[0],-.050,apart),POLE[1],POLE[2]).applyAxisAngle(Y,away);r.reach('arm'+k,goal,pole,hold);
   const s=soles[k];r.reach('leg'+k,s.at,s.knee,s.hold);b('toe'+k).x=-Math.max(0,s.pitch)*.9;
   // Cloth lies on the leg that goes back; the free half of the tail swings from there by its own weight.
   const hip=r.at('thigh'+k,v),knee=r.at('shin'+k,w),behind=Math.cos(away)*(hip.z-knee.z)+Math.sin(away)*(hip.x-knee.x);b('tail'+k).x=Math.max(0,Math.atan2(behind,hip.y-knee.y))*.96+.10*ring+.02-.34*bow;

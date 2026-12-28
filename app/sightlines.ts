@@ -60,8 +60,7 @@ export class Sightlines{
   this.x=x;this.z=z;this.layer=layer;this.range=range;
   for(let i=0;i<this.touchedCount;i++){const at=this.touched[i];this.seen[at]=0;this.has[at]=0;}
   this.touchedCount=0;this.near.fill(0);this.openAir=false;
-  // Exactly between two cells every edge test below would be a tie: stand a few micrometres inside one of them.
-  const off=(v:number)=>Math.abs(v-Math.floor(v)-.5)<1e-6?v+2e-6:v,gx=off(x/SIZE-this.minX),gz=off(z/SIZE-this.minZ),cx=Math.round(gx),cz=Math.round(gz);
+  const gx=x/SIZE-this.minX,gz=z/SIZE-this.minZ,cx=Math.round(gx),cz=Math.round(gz);
   this.lost=!(cx>0&&cz>0&&cx<this.columns-1&&cz<this.rows-1)||this.terraces.includes(layer);if(this.lost)return true;
   const {columns,rows,beam,has,queue,queued,area}=this,reach=(range/SIZE)**2,size=queue.length;let head=0,tail=0;
   const push=(at:number)=>{if(queued[at])return;queued[at]=1;queue[tail]=at;tail=(tail+1)%size;};
@@ -75,26 +74,29 @@ export class Sightlines{
    if(beam[o+2]*bz-beam[o+3]*bx>1e-6){beam[o+2]=bx;beam[o+3]=bz;grew=true;}
    if(grew)push(at);
   };
-  const start=layer*area+cz*columns+cx;visit(start);
+  const out=(at:number,whole:boolean,next:number,side:0|4,ax:number,az:number,bx:number,bz:number)=>{
+   if(whole){enter(next,side,ax,az,bx,bz);return;}
+   for(let from=0;from<8;from+=4){
+    if(!(has[at]&(from?2:1)))continue;const o=at*8+from,lx=beam[o],lz=beam[o+1],rx=beam[o+2],rz=beam[o+3];
+    const inA=lx*az-lz*ax>0,nx=inA?ax:lx,nz=inA?az:lz,inB=bx*rz-bz*rx>0,mx=inB?bx:rx,mz=inB?bz:rz;
+    if(nx*mz-nz*mx>1e-7)enter(next,side,nx,nz,mx,mz);
+   }
+  };
   const step=(at:number,whole:boolean)=>{
    const base=Math.floor(at/area)*area,cell=at-base,i=cell%columns,j=(cell-i)/columns;
    const link=this.links[at];
-   if(link>=0){if(whole){if(!this.seen[link]){visit(link);step(link,true);}}else for(const side of [0,4] as const)if(has[at]&(side?2:1)){const o=at*8+side;enter(link,side,beam[o],beam[o+1],beam[o+2],beam[o+3]);}}
+   if(link>=0){if(whole){if(!this.seen[link]){visit(link);step(link,true);}}else for(let side:0|4=0;;side=4){if(has[at]&(side?2:1)){const o=at*8+side;enter(link,side,beam[o],beam[o+1],beam[o+2],beam[o+3]);}if(side)break;}}
    const w=i-.5-gx,e=i+.5-gx,n=j-.5-gz,s=j+.5-gz;
-   const out=(next:number,side:0|4,ax:number,az:number,bx:number,bz:number)=>{
-    if(whole){enter(next,side,ax,az,bx,bz);return;}
-    for(const from of [0,4] as const){
-     if(!(has[at]&(from?2:1)))continue;const o=at*8+from,lx=beam[o],lz=beam[o+1],rx=beam[o+2],rz=beam[o+3];
-     const inA=lx*az-lz*ax>0,nx=inA?ax:lx,nz=inA?az:lz,inB=bx*rz-bz*rx>0,mx=inB?bx:rx,mz=inB?bz:rz;
-     if(nx*mz-nz*mx>1e-7)enter(next,side,nx,nz,mx,mz);
-    }
-   };
-   if(e>0&&i+1<columns&&w*w<=reach*4&&!this.blocked(this.east[at]))out(at+1,0,e,n,e,s);
-   if(w<0&&i>0&&!this.blocked(this.east[at-1]))out(at-1,0,w,s,w,n);
-   if(s>0&&j+1<rows&&!this.blocked(this.south[at]))out(at+columns,4,e,s,w,s);
-   if(n<0&&j>0&&!this.blocked(this.south[at-columns]))out(at-columns,4,w,n,e,n);
+   if(e>0&&i+1<columns&&w*w<=reach*4&&!this.blocked(this.east[at]))out(at,whole,at+1,0,e,n,e,s);
+   if(w<0&&i>0&&!this.blocked(this.east[at-1]))out(at,whole,at-1,0,w,s,w,n);
+   if(s>0&&j+1<rows&&!this.blocked(this.south[at]))out(at,whole,at+columns,4,e,s,w,s);
+   if(n<0&&j>0&&!this.blocked(this.south[at-columns]))out(at,whole,at-columns,4,w,n,e,n);
   };
-  step(start,true);
+  const start=layer*area+cz*columns+cx,stand=(at:number)=>{visit(at);step(at,true);};stand(start);
+  // On the very line between two cells the viewer stands in both; at a corner in all that are open to each other.
+  const west=cx-.5===gx&&!this.blocked(this.east[start-1]),north=cz-.5===gz&&!this.blocked(this.south[start-columns]);
+  if(west)stand(start-1);if(north)stand(start-columns);
+  if(cx-.5===gx&&cz-.5===gz&&(west&&!this.blocked(this.south[start-columns-1])||north&&!this.blocked(this.east[start-columns-1])))stand(start-columns-1);
   while(head!==tail){
    const at=queue[head];head=(head+1)%size;queued[at]=0;
    const cell=at%area,i=cell%columns,j=(cell-i)/columns,dx=Math.max(0,Math.abs(i-gx)-.5),dz=Math.max(0,Math.abs(j-gz)-.5);

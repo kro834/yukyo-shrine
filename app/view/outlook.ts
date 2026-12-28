@@ -19,7 +19,9 @@ export type Sees=(x:number,z:number,floor:number)=>boolean;
 export function createOutlook({open,layout,house,doors,structures,gates=[]}:{open:Stage;layout:ReturnType<typeof createSectorLayout>;house:House;doors:Doors;structures?:StructurePlan;/** Gates of the structures. */gates?:readonly SightDoor[]}){
   const {stage,camera,scene}=open,{field,staticTiles,reach,seen}=house,sight=createSight(stage,layout,[...doors.states,...gates]);
   const sees:Sees=(x,z,floor)=>!sight||sight.sees(x,z,floor>9?2:floor>4?1:0);
-  const roofless=layout.walked.filter(c=>c.section==='structure'||(stage==='parallel'?parallelOpen(c.kind):c.kind==='field'||c.kind==='yokocho'));
+  // Whoever sees one of these sees the sky: alleys and fields, bare bridges, courts and moats, and the open country.
+  const roofless:{x:number;z:number}[]=[...layout.walked.filter(c=>c.section==='structure'||c.sky||(stage==='parallel'?parallelOpen(c.kind):stage!=='circus'&&(c.kind==='field'||c.kind==='yokocho'))),
+    ...layout.plan.gardens.filter(g=>g.sky).flatMap(g=>g.cells.map(([x,z])=>({x,z}))),...layout.plan.lowered];
   const manned=structures?lookoutAt(structures,house.lookouts):()=>null;
   const fog=scene.fog as THREE.FogExp2;let x=NaN,z=NaN,quality:GraphicsQuality|null=null,skyOpen=true;
   return {

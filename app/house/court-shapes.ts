@@ -23,6 +23,11 @@ class Mesh{
 const sub=(a:V3,b:V3):V3=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cross=(a:V3,b:V3):V3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a:V3,b:V3)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const unit=(a:V3):V3=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];};
 export const mix=(a:V3,b:V3,t:number):V3=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+/** The same line without corners: it passes through every point, `parts` steps from one to the next. */
+export const grown=(line:readonly V3[],parts:number):V3[]=>line.slice(1).flatMap((b,i)=>{
+  const a=line[i],p=line[i-1]??a,q=line[i+2]??b;
+  return Array.from({length:parts},(_,k)=>{const t=(k+1)/parts,at=(n:0|1|2)=>.5*(2*a[n]+(b[n]-p[n])*t+(2*p[n]-5*a[n]+4*b[n]-q[n])*t*t+(3*a[n]-p[n]-3*b[n]+q[n])*t*t*t);return [at(0),at(1),at(2)] as V3;});
+}).reduce<V3[]>((all,p)=>(all.push(p),all),[line[0]]);
 /** Metres walked along a line at each of its points. */
 const lengths=(line:readonly V3[])=>{const out=[0];for(let i=1;i<line.length;i++)out.push(out[i-1]+Math.hypot(...sub(line[i],line[i-1])));return out;};
 /** The photograph shows planks 1.5 m broad and 3.3 m long with dark seams at their ends: a piece keeps to one of them. */
@@ -78,6 +83,8 @@ export function boulder(w:number,h:number,d:number,random:()=>number,sides=9,rin
 }
 /** A turned body about an upright axis, flattened to `deep` of its breadth. */
 export function turned(profile:readonly (readonly [r:number,y:number])[],sides:number,deep=1){const g=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),sides);if(deep!==1){g.scale(1,1,deep);g.computeVertexNormals();}return g;}
+/** Paints a finished body for `outdoorTimber`. */
+export function dyed(g:THREE.BufferGeometry,paint:Paint){const p=g.getAttribute('position'),n=g.getAttribute('normal');g.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:p.count},(_,i)=>paint(p.getY(i),n.getY(i),0).map(v=>v*PALE)).flat(),3));return g;}
 /** A strip of paper or cloth seen from both sides, from its upper edge downwards. */
 export function strip(line:readonly V3[],aside:V3){
   const m=new Mesh();for(const face of [1,-1])line.forEach((q,i)=>{

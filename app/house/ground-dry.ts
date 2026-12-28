@@ -49,7 +49,7 @@ export function* raiseTurf(yard:Yard):Generator<void>{
   const level:(readonly [number,number])[]=[];
   for(const p of plots){
     const s=new Sheet(),known=new Map<string,number>(),at=(x:number,z:number)=>{const k=x+','+z;let n=known.get(k);if(n===undefined){const e=.25,dx=(rise(x+e,z)-rise(x-e,z))/(2*e),dz=(rise(x,z+e)-rise(x,z-e))/(2*e),l=Math.hypot(dx,1,dz);known.set(k,n=s.point(x,rise(x,z),z,-dx/l,1/l,-dz/l));}return n;};
-    const mine=[...squaresOf(p,1)].filter(([i,j])=>soft.has(i+','+j)),bent=fine&&!kit.circus||mine.some(([i,j])=>rise(i,j)+rise(i+1,j)+rise(i,j+1)+rise(i+1,j+1)>.004);
+    const mine=[...squaresOf(p,1)].filter(([i,j])=>soft.has(i+','+j)),bent=fine&&!kit.circus||mine.some(([i,j])=>rise(i,j)+rise(i+1,j)+rise(i,j+1)+rise(i+1,j+1)>.012);
     if(!bent){level.push(...mine);continue;}for(const [i,j] of mine)s.face(at(i,j+1),at(i+1,j+1),at(i+1,j),at(i,j));s.into(kit,turf);yield;
   }
   for(const r of joined(level,1)){flat.level(r,0);flat.into(kit,turf);}yield;
@@ -62,7 +62,7 @@ function* edging({kit,edging:key,plots}:Yard,gravel:ReadonlyMap<string,unknown>,
   for(const [k,list] of runs){
     const [axis,line,way]=k.split(','),c=+line,alongX=axis==='x',v=list.sort((a,b)=>a-b),outer=alongX?(+way>0?PZ:NZ):+way>0?PX:NX;
     for(let i=0;i<v.length;){
-      const most=plain?6:3+Math.floor(chance(c,v[i])*2.4);let m=1;while(m<most&&v[i+m]===v[i]+m)m++;const a=v[i],mid=a+m/2,h=.05+chance(c,a,2)*.035,first=v[i-1]!==a-1,last=v[i+m]!==a+m,more=alongX?.06:-.06,x1=a-(first?more:0),x2=a+m+(last?more:0),w=x2-x1;
+      const most=plain?6:4+Math.floor(chance(c,v[i])*2.4);let m=1;while(m<most&&v[i+m]===v[i]+m)m++;const a=v[i],mid=a+m/2,h=.05+chance(c,a,2)*.035,first=v[i-1]!==a-1,last=v[i+m]!==a+m,more=alongX?.06:-.06,x1=a-(first?more:0),x2=a+m+(last?more:0),w=x2-x1;
       const faces=plain?PY|outer:PY|(alongX?PZ|NZ:PX|NX)|(first?alongX?NX:NZ:0)|(last?alongX?PX:PZ:0);
       kit.box(alongX?(x1+x2)/2:c,h/2-.04,alongX?c:(x1+x2)/2,alongX?w:.12,h+.08,alongX?.12:w,key,faces);i+=m;
     }
@@ -70,15 +70,19 @@ function* edging({kit,edging:key,plots}:Yard,gravel:ReadonlyMap<string,unknown>,
   }
   kit.air=null;kit.level(plots[0].level);yield;
 }
-const leaf=({kit,rise}:Yard,kind:'fern'|'grass',x:number,z:number,w:number,h:number,yaw:number,cards:number)=>{for(let i=0;i<cards;i++)kit.add(set(leafCard(kind,w,h),x,rise(x,z)-.03,z,yaw+i*Math.PI/cards),'foliage');};
+/** The fronds of a fern lean outward from one root, or crossed cards would stand there like a small fir tree; grass stands upright. */
+export function* tuft(kind:'fern'|'grass',w:number,h:number,yaw:number,cards:number,lean=kind==='fern'?.95:0):Generator<THREE.BufferGeometry>{
+  for(let i=0;i<cards;i++)yield leafCard(kind,w,h*(1-(i*2%3)*.12)).rotateX(lean?lean+(i%2?.2:-.2):0).rotateY(yaw+i*(lean?2:1)*Math.PI/cards+(lean?(i%3)*.17:0));
+}
+const leaf=({kit,rise}:Yard,kind:'fern'|'grass',x:number,z:number,w:number,h:number,yaw:number,cards:number)=>{for(const g of tuft(kind,w,h,yaw,cards))kit.add(set(g,x,rise(x,z)-.03,z),'foliage');};
 /** Ferns, tufts and stray stones: along walls and in corners, where a broom does not reach. */
 export function* raiseWeeds(yard:Yard,share:number):Generator<void>{
-  const {kit,plots,clear,green,random}=yard,map=survey(kit.layout),outer=kit.stage==='outer';if(outer)share*=.6;kit.level(plots[0].level);
+  const {kit,plots,clear,green,random}=yard,map=survey(kit.layout),outer=kit.stage==='outer';if(outer)share*=.57;kit.level(plots[0].level);
   for(const p of plots)for(let i=0;i<(outer?3:2);i++){
     const a=random(),b=random(),c=random(),d=random(),x=p.x*4-1.9+a*3.8,z=p.z*4-1.9+b*3.8,rim=clear(x,z);if(c>share*(kit.mobile?.5:1))continue;
     const near=[0,1,2,3].some(e=>{const s=map.side(p,e as 0|1|2|3);return (s==='mass'||s==='grove')&&(x-p.x*4)*DIR[e][0]+(z-p.z*4)*DIR[e][1]>.4;});if(!near&&rim<1.25||rim<.25)continue;
     kit.air='garden';
-    if(green&&d<.78){const h=outer?.35+d*.45:.3+d*.35;leaf(yard,outer||d<.2?'grass':'fern',x,z,outer?h*1.1:.62+d*.4,h,a*3,kit.mobile?1:2);}
+    if(green&&d<.78){const h=outer?.35+d*.45:.3+d*.35;leaf(yard,outer||d<.2?'grass':'fern',x,z,outer?h*1.1:.26+d*.2,h*1.2,a*6,outer||d<.2?kit.mobile?1:2:kit.mobile?2:4);}
     else{const w=.22+a*.3;kit.add(set(boulder(w,.08+b*.14,w*.8,random,kit.mobile?5:6,2),x,yard.rise(x,z)-.02,z,d*6),'stone');}
     kit.air=null;
   }
@@ -90,25 +94,31 @@ export function* raiseStanding(yard:Yard):Generator<void>{
   if(kit.circus)podium(kit,x,y,z,random);
   else if(kit.stage==='outer')tiles(kit,x,y,z,random);
   else{
-    const h=Math.min(1.09-y,.88+random()*.18),w=.5+random()*.12,yaw=random()*3,body=menhir(w,h,w*.7,random,fine?10:7),ring=girdle(body,h*.6,.022);
-    kit.add(set(body,x,y,z,yaw),'stone');kit.add(set(limb(ring,()=>.026,fine?4:3,{coat:'metre'}),x,y,z,yaw),'rope');
-    if(fine)for(const t of [.18,.34,.8]){const c=Math.cos(yaw),s=Math.sin(yaw),q=ring[Math.floor(t*(ring.length-1))],px=q[0]*1.06,pz=q[2]*1.06;kit.add(set(new THREE.BoxGeometry(.055,.19,.006),x+px*c+pz*s,y+q[1]-.115,z-px*s+pz*c,yaw+Math.atan2(px,pz)),'paper');}
+    const h=Math.min(1.09-y,.9+random()*.16),w=.8+random()*.16,yaw=random()*3,body=menhir(w,h,w*.52,random,fine?9:7),ring=girdle(body,h*.45,.014);
+    const rough=body.toNonIndexed();body.dispose();rough.computeVertexNormals();kit.add(set(rough,x,y,z,yaw),'stone');kit.add(set(limb(ring,()=>.019,fine?4:3,{coat:'metre'}),x,y,z,yaw),'rope');
+    if(fine)for(const t of [.1,.35,.6,.85]){const c=Math.cos(yaw),s=Math.sin(yaw),q=ring[Math.floor(t*(ring.length-1))],px=q[0]*1.06,pz=q[2]*1.06;kit.add(set(new THREE.BoxGeometry(.055,.19,.006),x+px*c+pz*s,y+q[1]-.115,z-px*s+pz*c,yaw+Math.atan2(px,pz)),'paper');}
     for(const s of [-1,1]){const a=yaw+s*(1+random()*.6),d=.62+random()*.2,b=.3+random()*.2,px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;kit.add(set(boulder(b,.14+random()*.14,b*.8,random,fine?7:5,2),px,rise(px,pz)-.03,pz,random()*6),'stone');}
   }
   kit.air=null;yield;
 }
-/** A stone that somebody chose and set upright: broad at the foot, a slanting shoulder, no edge that was cut. */
+/** A stone that somebody chose and set upright: a slab as it broke from the rock, one shoulder higher than the other. */
 function menhir(w:number,h:number,d:number,random:()=>number,sides:number){
-  const rows=[[1,-.08],[1.04,.12],[.97,.42],[.88,.72],[.66,.92],[0,1]] as const,wave=Array.from({length:sides},()=>.84+random()*.2),tilt=random()*Math.PI*2,p:number[]=[],index:number[]=[];
-  for(const [r,y] of rows)for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2+y*.25,q=r*wave[k]*(1+(random()-.5)*.07),slant=y>.5?.12*(y-.5)*2*Math.cos(a-tilt)-.1*(y-.5):0;p.push(Math.cos(a)*q*w/2+y*.03,y*h+Math.min(slant*h*(r?1:0),h*(1-y)),Math.sin(a)*q*d/2);}
-  for(let j=1;j<rows.length;j++)for(let k=0;k<sides;k++){const a=(j-1)*sides+k,b=(j-1)*sides+(k+1)%sides;index.push(a,a+sides,b);if(rows[j][0])index.push(b,a+sides,b+sides);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.setIndex(index);g.computeVertexNormals();return g;
+  const rows=[[1,-.08],[1.07,.2],[1.02,.52],[.86,.78],[.56,.93]] as const,wave=Array.from({length:sides},()=>.86+random()*.2),side=random()<.5?-1:1,p:number[]=[],index:number[]=[];
+  for(const [r,y] of rows)for(let k=0;k<sides;k++){
+    const a=k/sides*Math.PI*2,q=r*wave[k]*(1+(random()-.5)*.12),x=Math.cos(a)*q*w/2+side*.09*y*y;
+    // Above the middle everything falls off toward one side.
+    p.push(x,h*(y-(y>.3?(y-.3)*.52*Math.max(0,Math.min(1,.5-side*x/w)):0)),Math.sin(a)*q*d/2);
+  }
+  const peak=p.length/3;p.push(side*w*.2,h,(random()-.5)*d*.3);
+  for(let j=1;j<rows.length;j++)for(let k=0;k<sides;k++){const a=(j-1)*sides+k,b=(j-1)*sides+(k+1)%sides;index.push(a,a+sides,b,b,a+sides,b+sides);}
+  for(let k=0;k<sides;k++)index.push(peak-sides+k,peak,peak-sides+(k+1)%sides);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.setIndex(index);return g;
 }
 /** The line that a rope takes round a body at one height, `slack` metres off its skin. */
 function girdle(g:THREE.BufferGeometry,y:number,slack:number):[number,number,number][]{
   const p=g.getAttribute('position'),index=g.index!,found=new Map<string,[number,number]>();
   for(let i=0;i<index.count;i+=3)for(const [a,b] of [[0,1],[1,2],[2,0]] as const){let u=index.getX(i+a),v=index.getX(i+b);if(p.getY(u)>p.getY(v))[u,v]=[v,u];const y0=p.getY(u),y1=p.getY(v);if(y0>y||y1<=y)continue;const t=(y-y0)/(y1-y0);found.set(u+','+v,[p.getX(u)+(p.getX(v)-p.getX(u))*t,p.getZ(u)+(p.getZ(v)-p.getZ(u))*t]);}
-  const line=[...found.values()].sort((a,b)=>Math.atan2(a[1],a[0])-Math.atan2(b[1],b[0])).filter((_,i)=>i%2===0).map(([x,z]):[number,number,number]=>{const r=Math.hypot(x,z);return [x*(1+slack/r),y+.03*x/r,z*(1+slack/r)];});line.push(line[0]);return line;
+  const line=[...found.values()].sort((a,b)=>Math.atan2(a[1],a[0])-Math.atan2(b[1],b[0])).map(([x,z]):[number,number,number]=>{const r=Math.hypot(x,z);return [x*(1+slack/r),y+.03*x/r,z*(1+slack/r)];});line.push(line[0]);return line;
 }
 /** 外縁: roof tiles, stacked for a roof that was never mended. */
 function tiles(kit:Kit,x:number,y:number,z:number,random:()=>number){
@@ -131,7 +141,7 @@ export function* raiseBasin(yard:Yard):Generator<void>{
   if(fine)for(const v of [-.05,.06])rod(over(-.3,.512,v),over(.3,.512,v+.01),.011);
   rod(over(-.42,.535,-.12),over(.16,.53,.1),.009);kit.add(set(new THREE.CylinderGeometry(.045,.04,.07,fine?8:5),...over(.18,.53,.11)),'wood');
   if(!tub)for(const [a,w,h] of [[1.1,.42,.2],[-1.25,.36,.26]] as const){const px=x+Math.cos(yaw+a)*.66,pz=z+Math.sin(yaw+a)*.66;kit.add(set(boulder(w,h,w*.85,random,fine?7:5,2),px,rise(px,pz)-.03,pz,random()*6),'stone');}
-  if(yard.green)leaf(yard,'fern',x+Math.cos(yaw+2.6)*.62,z+Math.sin(yaw+2.6)*.62,.7,.46,yaw,fine?2:1);
+  if(yard.green)leaf(yard,'fern',x+Math.cos(yaw+2.6)*.62,z+Math.sin(yaw+2.6)*.62,.32,.52,yaw,fine?5:3);
   kit.air=null;yield;
 }
 /** Flat stones that lead from the nearest rail to what the garden is about, as if somebody still went there. */
@@ -151,6 +161,6 @@ export function* raiseTsubo(kit:Kit,garden:Garden):Generator<void>{
   const ring=(r:number,y:number)=>Array.from({length:fine?15:9},(_,i,l=fine?14:8):[number,number,number]=>{const a=i/l*Math.PI*2;return [Math.cos(a)*r,y,Math.sin(a)*r*.86];});
   const ix=x+.92,iz=z+1.18;kit.add(set(turned([[.5,-.04],[.47,.035],[.3,.075],[0,.09]],fine?12:7,.86),ix,0,iz),'moss');for(const r of fine?[.62,.78]:[.66])kit.add(set(limb(ring(r,-.006),()=>.034,fine?4:3,{coat:'metre'}),ix,0,iz),'gravel');
   kit.add(set(boulder(.52,.74,.4,once,fine?8:6,fine?4:3),ix,.05,iz,.6),'stone');
-  for(let i=0;i<(fine?3:2);i++)kit.add(set(leafCard('fern',.74,.5),x-.62,-.02,z+.3,i*Math.PI/3+.3),'foliage');
+  for(const g of tuft('fern',.36,.62,.3,fine?5:3))kit.add(set(g,x-.62,-.02,z+.3),'foliage');
   kit.air=null;yield;
 }

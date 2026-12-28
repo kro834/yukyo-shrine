@@ -22,6 +22,16 @@ test('the edge grows in steps with the pursuer and does not flicker on a border'
 test('a stare shows only once somebody has made the visitor out',()=>{
  assert.ok(settle({gaze:.34}).edge[3]<1e-6);assert.ok(settle({gaze:.6}).edge[3]>.1);
 });
+test('chase and stare hand the edge over without a jump',()=>{
+ for(const fps of [20,60,144])for(const [first,then] of [[{state:'chase',distance:4},{gaze:1}],[{gaze:1},{gaze:1,state:'chase',distance:4}]] as Partial<MoodInput>[][]){
+  const m=new ScreenMood(),dt=1/fps;let last=settle({...first,softFlash:true},m).edge;
+  for(let i=0;i<fps*4;i++){
+   const e=m.step(dt,{...calm,softFlash:true,...then}).edge;
+   // What is seen is colour times strength; the quicker of the two takes a tenth of a second.
+   e.slice(0,3).forEach((v,k)=>assert.ok(Math.abs(v*e[3]-last[k]*last[3])<=.2*(1-Math.exp(-dt/.1))+1e-9,`${fps} fps, step ${i}: ${last} to ${e}`));last=e;
+  }
+ }
+});
 test('one swell per heartbeat, and none for sensitive eyes',()=>{
  let peaks=0;for(let i=2;i<=100;i++){const v=(k:number)=>beatPulse((k*.01)%.5);if(v(i-1)>v(i-2)&&v(i-1)>v(i))peaks++;}
  assert.equal(peaks,1,'half a second a beat: the second starts inside this second');

@@ -40,7 +40,7 @@ export function* jizo(court:Court):Generator<void>{
   const fresh=figures.map((f,i)=>({i,d:Math.hypot(watcher(f.x,f.z).x-f.x,watcher(f.x,f.z).z-f.z)})).sort((a,b)=>a.d-b.d||a.i-b.i)[Math.floor(random()*4)].i;
   for(const [i,f] of figures.entries()){
     const k=f.tall/HIGH,y=rise(f.x,f.z)-.02,down=(g:THREE.BufferGeometry)=>set(g.clone().scale(k*1.04,k,k*1.04),f.x,y,f.z,f.yaw);
-    for(const g of model.stone)kit.add(down(g),'pavement');const base=down(model.base);kit.add(base,'rock');
+    for(const g of model.stone)kit.add(down(g),'stone');const base=down(model.base);kit.add(base,'rock');
     if(i===fresh)kit.add(down(cloth),'candyRed');else if(random()<.55)kit.add(down(cloth),'linen');
     // Somebody has lit it a candle.
     if(i===fresh){const x=f.x+Math.sin(f.yaw)*.34,z=f.z+Math.cos(f.yaw)*.34;kit.add(new THREE.CylinderGeometry(.018,.022,.07,6).translate(x,y+.05,z),'linen');kit.add(new THREE.ConeGeometry(.013,.05,5).translate(x,y+.115,z),'light');kit.fixture(x+Math.sin(f.yaw)*.12,.34,z+Math.cos(f.yaw)*.12,'#ff9a4a',0,0,.55);}

@@ -80,14 +80,15 @@ test('a lamp over the border of two cells lights both sides alike',()=>{
  const {sight}=corridor(8),field=new LampField(sight,[lamp(14)]);for(const d of [2.25,6.25,10.25])assert.ok(Math.abs(field.levelAt(14-d,.25,0)/field.levelAt(14+d,.25,0)-1)<.02);
 });
 
-test('every fade sends its own box, and one call works out one change at most',()=>{
+test('every fade sends its own box, one call works out one change at most, and what is far away waits its turn',()=>{
  const {sight,doors}=corridor(64,[14,214]),lamps=[lamp(18),lamp(218),lamp(100)],field=new LampField(sight,lamps,doors),states=[{progress:1},{progress:1}],viewer={x:116,z:0};
- field.follow(states,viewer,0);assert.equal(doors.filter(d=>d.progress>0).length,1);field.follow(states,viewer,0);assert.equal(doors.filter(d=>d.progress>0).length,2);
+ const open=()=>doors.filter(d=>d.progress>0).length;
+ field.follow(states,viewer,0);assert.equal(open(),1);for(let i=0;i<3;i++){field.follow(states,viewer,0);assert.equal(open(),1,'a hundred metres away');}field.follow(states,viewer,0);assert.equal(open(),2);
  assert.equal(field.follow([{progress:1},{progress:1}],{x:60,z:0},.02),true);
  assert.equal(field.dirty.length,2);const [a,b]=[...field.dirty].sort((p,q)=>p.x1-q.x1);assert.ok(b.x1-a.x2>200,'doors 200 m apart are two uploads');for(const r of field.dirty)assert.ok(r.x2-r.x1<=8*8&&r.z2-r.z1<=8*3);
  field.dirty.length=0;settle(field,states,{x:60,z:0});assert.equal(field.dirty.length,1,'repeated boxes are one box, and the far door was finished at once');
  field.setPower(0,0);field.setPower(1,0);field.setPower(2,0);field.follow(states,viewer,0);assert.equal([0,1,2].filter(i=>field.powerOf(i)===0).length,0,'nothing fades while time stands still');
- field.follow(states,viewer,.6);field.follow(states,viewer,.6);field.follow(states,viewer,.6);assert.deepEqual([0,1,2].map(i=>field.powerOf(i)),[0,0,0]);
+ for(let i=0;i<9;i++)field.follow(states,viewer,.6);assert.deepEqual([0,1,2].map(i=>field.powerOf(i)),[0,0,0]);
  assert.equal(field.follow(states,viewer,.02),false,'a settled field costs nothing');
 });
 
@@ -196,4 +197,13 @@ test('map, real light and streak agree on the colour and strength of a dull lamp
  const shadow=new FixtureShadow(new THREE.Scene());shadow.configure('high',false);shadow.pale=pale;const one={id:1,position:{x:8,y:2.7,z:0},floor:0,color:hex,shadowPosition:{x:8,y:2.4,z:0}};for(let i=0;i<9;i++)shadow.update([{current:one,target:one,gain:1}],new THREE.Vector3(8,1.68,2),.05,i*50,false);
  shadow.light.color.toArray().forEach((v,k)=>assert.ok(Math.abs(v-map[k])<.01,`light ${v} ${map[k]}`));
  const u=lampFieldUniforms(),s=new LampStreaks(u,{pale});s.select({x:0,y:1.68,z:0},0,[dull],()=>true,()=>true);for(let i=0;i<9;i++)s.step(.05);u.streakColor.value[0].toArray().forEach((v,k)=>assert.ok(Math.abs(v/7-map[k])<.01,`streak ${v/7} ${map[k]}`));
+});
+
+test('a door changes exactly what a new map with that door open would show',()=>{
+ const layout=createSectorLayout(17,'shrine'),lamps=layout.walked.filter(c=>c.section!=='room'&&(c.x*3+c.z*5)%7===0&&Math.hypot(c.x,c.z)<22).map(c=>lamp(c.x*4+.3,c.z*4-.2)),make=(open:ReadonlySet<number>)=>{const doors=layout.doors.map((spec,i)=>({spec,progress:open.has(i)?1:0}));return new LampField(createLampSight('shrine',layout,doors),lamps,doors,4);};
+ const near=layout.doors.map((d,i)=>({i,d})).filter(({d})=>Math.hypot(d.x,d.z)<80).slice(0,12).map(o=>o.i),field=make(new Set()),states=layout.doors.map(()=>({progress:0}));assert.ok(near.length>6);
+ for(const i of near)states[i].progress=1;settle(field,states);const fresh=make(new Set(near)),shut=make(new Set());let worst=0,moved=0;
+ for(let p=0;p<fresh.light.length;p+=4){const a=halfAt(field,p+3),b=halfAt(fresh,p+3);worst=Math.max(worst,Math.abs(a-b)/(b+.05));if(Math.abs(b-halfAt(shut,p+3))>.05)moved++;}
+ assert.ok(worst<.02,`${worst}`);assert.ok(moved>200,`${moved} texels`);
+ for(const i of near)states[i].progress=0;settle(field,states);let left=0;for(let p=0;p<fresh.light.length;p+=4)left=Math.max(left,Math.abs(halfAt(field,p+3)-halfAt(shut,p+3))/(halfAt(shut,p+3)+.05));assert.ok(left<.02,`${left}`);
 });

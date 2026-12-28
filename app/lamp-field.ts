@@ -18,6 +18,8 @@ const SIZE=4,EYE=1.1,FLOORS=[0,4.8,9.6],CHANNELS=7,FADE=.55,FAR=60,GUTTER=1.2;
 const BEYOND=40,EVERY=4;
 /** Milliseconds of work between two chances for the page to draw. */
 const SLICE=4;
+/** The whole sky, as the map writes it. */
+const OPEN_SKY=DataUtils.toHalfFloat(1);
 type Hue=readonly [number,number,number];
 type Blocks=Map<number,Float32Array>;
 /** A difference on its way in. `lamp` is −1 for a door; otherwise the lamp goes `from` one power `to` another. */
@@ -86,7 +88,7 @@ export class LampField{
   }
   for(let i=0;i<lamps.length;i++){this.cast(i,this.power[i],shed(this.power[i],this.hues[i]),this.blocks);yield;}
   for(const [at,block] of this.blocks){this.resolve(at,block);yield;}
-  yield* this.sky(night?1:0);if(night)yield* this.night(night);yield* this.wear();for(let i=0;i<lamps.length;i++)if(!this.power[i])this.shade(i);
+  yield* this.sky(night?1:0);if(night)yield* this.night(night);yield* this.wear();for(let i=0;i<lamps.length;i++)if(!this.power[i]){this.shade(i);yield;}
  }
  private layerOf(floor:number){return Math.min(floor>9?2:floor>4?1:0,this.layers-1);}
  /** Adds what one lamp sheds through the walls and doors as they stand now: `power` for the direction, `colour` in light. */
@@ -102,7 +104,7 @@ export class LampField{
   const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);
   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
    const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;if(flat>R2)continue;
-   const window=1-(flat/R2)**2,seen=sight.exposure(at,dx,dz,.3)-(change?sight.exposedBefore(at,dx,dz,.3):0);if(change?Math.abs(seen)<1e-6:seen<=0)continue;
+   const window=1-(flat/R2)**2,seen=(sight.seen[at]?sight.exposure(at,dx,dz,.3):0)-(change?sight.exposedBefore(at,dx,dz,.3):0);if(change?Math.abs(seen)<1e-6:seen<=0)continue;
    if(!block)into.set(at,block=this.spare.pop()?.fill(0)??new Float32Array(texels*texels*CHANNELS));
    // Uphill of the texel a lamp hangs higher over it than over its own feet.
    const h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
@@ -134,7 +136,8 @@ export class LampField{
  }
  /** Moon and sky over the ground storey, for every height at once. A texel beside a wall is mixed with the one behind it, so
   * the first row behind the wall carries on what lies before it: all of it into the mass of a house; into a room only the
-  * height of the shadow, and to the south, where the light under the eaves ends at the wall, its upper bound as well. */
+  * height of the shadow, and to the south, where the light under the eaves ends at the wall, its upper bound as well. Open
+  * sky is never carried under a roof: it would lie on the boards as a bright seam behind every lattice. */
  private *night(night:Night):Generator<void>{
   const {sight,texels,width,height,light,tint,ground}=this,{columns,rows}=sight,step=SIZE/texels,base=this.layers*height*width*4,here={low:0,high:0,sky:0},most=NIGHT_BOUNDS.most;
   const half=(v:number)=>DataUtils.toHalfFloat(Math.max(NIGHT_BOUNDS.least,Math.min(most,v))),asked=new Uint8Array(columns*rows);
@@ -151,7 +154,7 @@ export class LampField{
   const copy=(ci:number,cj:number,di:number,dj:number)=>{
    const a=ci+di,b=cj+dj;if(a<0||b<0||a>=columns||b>=rows||asked[b*columns+a])return;const solid=night.solid(a+sight.minX,b+sight.minZ),run=(d:number)=>d?1:texels;
    for(let n=0;n<run(dj);n++)for(let m=0;m<run(di);m++){
-    const i=di<0?0:di>0?texels-1:m,j=dj<0?0:dj>0?texels-1:n,from=(cj*texels+j)*width+ci*texels+i,to=from+dj*width+di,f=base+from*4,t=base+to*4;
+    const i=di<0?0:di>0?texels-1:m,j=dj<0?0:dj>0?texels-1:n,from=(cj*texels+j)*width+ci*texels+i,to=from+dj*width+di,f=base+from*4,t=base+to*4;if(!solid&&light[f+3]===OPEN_SKY)continue;
     light[t+1]=light[f+1];if(solid||dj>0&&!di)light[t+2]=light[f+2];if(solid){light[t+3]=light[f+3];tint[to*4+3]=tint[from*4+3];}
    }
   };

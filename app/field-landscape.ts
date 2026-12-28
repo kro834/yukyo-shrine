@@ -37,7 +37,7 @@ export function fieldFoliageRoots(layout:Layout,seed:number,height:(x:number,z:n
    add('short',x,height(x,z)-.002,z,101);
   }
  }
- if(layout.stage==='outer')for(const w of layout.walls)if(w.kind==='field'&&!w.twoSided&&w.h<2){
+ if(layout.stage==='outer')for(const w of layout.walls)if(w.kind==='field'&&!w.twoSided&&w.h<2&&w.garden===undefined){
   for(let band=0;band<4;band++)for(let i=0;i<8;i++){
    const hx=Math.round(w.x*4)+i,hz=Math.round(w.z*4)+band,salt=w.alongX?411:513;
    const t=-1.75+i*.5+(hash(hx,hz,salt)-.5)*.36,d=.85+band*.5+(hash(hx,hz,salt+1)-.5)*.24;

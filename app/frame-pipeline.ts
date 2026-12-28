@@ -4,6 +4,7 @@ import type {LampFieldUniforms} from './lamp-field-finish.ts';
 import type {GraphicsQuality} from './preferences.ts';
 import {stageLook,type StageLook} from './stage-look.ts';
 import type {MoodOutput} from './screen-mood.ts';
+import {sparesTag} from './surface-tag.ts';
 
 /** How much more light a tagged lamp sends into the wide halos than its surface holds: a lamp's glare is far stronger
  * than the paint that stands for it, which must stay readable up close. */
@@ -51,8 +52,13 @@ export class FramePipeline{
   this.shrink=make(SHRINK,{source:{value:null},texel:v2(),pane:v4(),calm:f(),lift:f()});
   this.grow=make(GROW,{source:{value:null},base:{value:null},texel:v2(),pane:v4(),basePane:v4(),spread:f(.6)});
   this.finish=make(FINISH,{picture:{value:this.main.texture},air:{value:this.air.texture},near,device,halo:{value:null},echo:{value:this.echo.texture},span:i2(),nearSpan:i2(),picturePane:v4(),haloPane:v4(),echoPane:v4(),bloom:f(),time:f(),grain:f(),exposure:f(1),saturation:f(1),menu:f(),ripple:f(),aspect:f(1),sharpen:f(),balance:v3(1),shadowTint:v3(),highTint:v3(),tone:v4(),edge:v4(),outline:v2()},{AIR_ON:0,HALO_ON:0,SOFTEN:0});
+  // A frame may be asked for before the quality is known.
+  this.fit();
  }
- configure(quality:GraphicsQuality){this.quality=quality;this.resize();}
+ configure(quality:GraphicsQuality){this.quality=quality;this.spare();this.resize();}
+ /** Glows and halos of the scene must not pass for lamps. Figures and signs may join after the first configure, so the
+  * warm-up looks once more; it changes no shader. */
+ private spare(){this.scene.traverse(o=>{const m=(o as THREE.Mesh).material;if(Array.isArray(m))m.forEach(sparesTag);else if(m)sparesTag(m);});}
  /** Follows the frame rate: `scale` shrinks the drawn picture, never the page nor a texture; from `tier` 2 the air
   * goes, from 3 the glow. */
  adapt(scale:number,tier:number){this.scale=Math.min(1,Math.max(.1,scale));this.tier=tier;this.fit();}
@@ -115,6 +121,6 @@ export class FramePipeline{
   this.draw(this.finish,null);
  }
  /** Builds the pipeline's own shaders. */
- warm(){for(const m of this.materials){this.quad.material=m;this.renderer.compile(this.quad,this.view);}}
+ warm(){this.spare();for(const m of this.materials){this.quad.material=m;this.renderer.compile(this.quad,this.view);}}
  dispose(){for(const t of [this.main,this.near,this.air,this.swap,this.echo,...this.down,...this.up])t.dispose();this.depthTexture?.dispose();for(const m of this.materials)m.dispose();this.quad.geometry.dispose();}
 }

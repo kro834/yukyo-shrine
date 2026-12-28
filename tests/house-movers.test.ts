@@ -79,7 +79,7 @@ test('a blind gives way before a face, falls behind it and comes to rest',()=>{
   assert.deepEqual(pose(3,1),[0,0,0]);const before=pose(.6,1.1)[1];assert.ok(Math.abs(before)>.8);
   // Pushed ahead of whoever comes, and still on that side when he has passed below it.
   assert.equal(Math.sign(pose(-.6,1.2)[1]),Math.sign(before));pose(-2.6,1.6);const swing=[1,2,3,4,5].map(k=>pose(-2.7,1.6+k*.1)[2]);assert.ok(Math.max(...swing.map(Math.abs))>.02);
-  assert.deepEqual(pose(-2.7,4),[0,0,0]);pose(-.6,5);pose(-2.6,5.2,{still:true});assert.equal(pose(-2.7,5.4,{still:true})[2],0);
+  assert.deepEqual(pose(-2.7,4),[0,0,0]);pose(-.6,4.2);assert.equal(leaves.moving(()=>true),true);pose(-.6,4.3);assert.equal(leaves.moving(()=>true),false);pose(-.6,5);pose(-2.6,5.2,{still:true});assert.equal(pose(-2.7,5.4,{still:true})[2],0);
 });
 const LIFTS={far:1.6} as const;
 test('a lifted blind clears the head below it and a rolled one the whole way',()=>{

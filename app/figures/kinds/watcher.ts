@@ -19,23 +19,23 @@ const STAND={
  // The cabinet either keeps its own level in the room (`level` 1) or hangs on the neck by `nx,ny,nz`.
  level:1,cy:2.218,cz:.02,nx:0,ny:.19,nz:.02,nod:0,tip:0,aim:0,
  leaf:135,gape:0,
- // Long arm: fingers, palm; `steady` takes it off the shoulder's rise and fall.
- ...folded([.10,-1,-.07],[.0,-1,.10]),hx:-.03,hy:-1,hz:.06,px:-1,py:0,pz:.15,steady:0,sy:0,sz:0,fist:.14,hook:.30,thumb:.05,point:.08,
+ // Long arm: fingers, palm; `spread` opens thumb and index sideways, below 0 it lays the thumb along the hand; `steady` takes it off the shoulder's rise and fall.
+ ...folded([.10,-1,-.07],[.0,-1,.10]),hx:-.03,hy:-1,hz:.06,px:-1,py:0,pz:.15,steady:0,sy:0,sz:0,fist:.14,hook:.30,thumb:.05,point:.08,spread:0,
  // Wrist of the short arm: the hand lies on the breast and holds the robe shut.
  bx:-.028,by:1.605,bz:.134};
 type Stance=typeof STAND;type Key='asleep'|'walk'|'sweep'|'suspect'|'felt'|'up'|'point'|'trace'|'look'|'giveup'|'stunned';
 const SLEEP:Stance={...STAND,low:.98,back:-.10,lean:-.30,bend:1.18,curl:.12,level:0,nx:.012,ny:-.045,nz:-.015,leaf:0,...folded([.27,-.94,.10],[-.74,-.43,.30]),hx:-.85,hy:-.10,hz:.10,px:0,py:-1,pz:.12,fist:-.12,hook:.25,bx:-.10,by:1.64,bz:.44};
 const STANCES:Record<Key,Stance>={
  asleep:SLEEP,walk:STAND,sweep:{...STAND,leaf:90},suspect:{...STAND,leaf:90,gape:45,aim:1},
- felt:{...STAND,leaf:90,gape:0,hx:.5,hy:-.35,hz:.8,px:-.2,py:-1,pz:-.3,fist:-.05,hook:.05,thumb:-.3,point:-.05},
- up:{...STAND,back:-.055,lean:-.02,aim:1,...folded([.33,.07,.94],[-.03,1,-.01]),hx:.02,hy:1,hz:.0,px:-1,py:0,pz:.10,steady:1,sz:-.060,fist:-.06,hook:-.16,thumb:.10,point:-.06},
+ felt:{...STAND,leaf:90,gape:0,hx:.5,hy:-.35,hz:.8,px:-.2,py:-1,pz:-.3,fist:-.05,hook:.05,thumb:-.3,point:-.05,spread:.42},
+ up:{...STAND,back:-.055,lean:-.02,aim:1,...folded([.33,.07,.94],[-.03,1,-.01]),hx:.02,hy:1,hz:.0,px:-1,py:0,pz:.10,steady:1,sz:-.060,fist:-.06,hook:-.16,thumb:.10,point:-.06,spread:-.45},
  point:{...STAND,low:.11,lean:.20,bend:.06,curl:.04,cy:2.105,cz:.155,aim:1,...folded([.15,-.72,-.66],[-.09,.20,.97]),hx:-.06,hy:.16,hz:.98,px:-.35,py:-1,pz:.1,steady:1,sy:-.13,sz:.13,fist:.62,hook:.85,thumb:.25,point:-.03},
  trace:{...STAND,low:.10,lean:.17,bend:.05,cy:2.125,cz:.13,leaf:90,...folded([.10,-.95,-.24],[-.02,-.98,.10])},
  look:{...STAND,leaf:90},
  giveup:{...STAND,low:.05,bend:.08,curl:.10,level:0,ny:.175,nz:.075,nod:.62,leaf:0},
  stunned:{...STAND,low:.30,back:-.17,lean:.17,bend:.09,curl:.10,level:0,nx:.028,ny:.125,nz:.055,nod:.80,tip:.17,leaf:0,...folded([.10,-1,.03],[.02,-1,.05]),hx:0,hy:-1,hz:.02,fist:.22,hook:.4,bx:-.17,by:1.185,bz:.03}};
 /** Seconds until a stance is reached: body, long arm, leaves. Wood and bone arrive exactly and then do not move at all. */
-const TIME:Record<Key,readonly [number,number,number]>={asleep:[.3,.3,.3],walk:[.45,.60,.30],sweep:[.45,.60,.30],suspect:[.20,.22,.16],felt:[.22,.30,.2],up:[.14,.34,.12],point:[.15,.23,.10],trace:[.22,.34,.20],look:[.24,.30,.2],giveup:[.55,.50,.40],stunned:[.17,.17,.08]};
+const TIME:Record<Key,readonly [number,number,number]>={asleep:[.3,.3,.3],walk:[.45,.60,.30],sweep:[.45,.60,.30],suspect:[.20,.22,.16],felt:[.22,.30,.2],up:[.14,.34,.12],point:[.15,.23,.10],trace:[.22,.34,.20],look:[.24,.30,.2],giveup:[.55,.50,.40],stunned:[.20,.17,.08]};
 /** Elbow of the pointing arm, seen from its shoulder: behind the ribs, so that the finger comes no farther than the knees do. */
 const POINTING=new THREE.Vector3(.15,-.72,-.66).setLength(.5).toArray() as Vec,MIRROR=new THREE.Vector3();
 const NAMES=Object.keys(STAND) as (keyof Stance)[],ARM=NAMES.indexOf('lx'),SHORT=NAMES.indexOf('bx'),part=(i:number)=>i>=SHORT||i<NAMES.indexOf('leaf')?0:i>=ARM?1:2;
@@ -170,6 +170,8 @@ export const watcher:Design={
 
   // ---- Fingers, limbs.
   for(const [n,k] of [['handLong',d],['handShort',-d]] as const){const wide=n==='handLong';b(n+'-fingers').rotation.z=-k*(wide?pose.fist:.10);b(n+'-tips').rotation.z=-k*(wide?pose.hook:.16);b(n+'-thumb').rotation.z=-k*(wide?pose.thumb:-.1);if(wide)b(n+'-point').rotation.z=-k*pose.point;}
+  // Feeling about, the hand opens. Raised it is a post and no greeting: the thumb lies along it.
+  b('handLong-thumb').rotation.x=-pose.spread;b('handLong-point').rotation.x=-.7*Math.max(0,pose.spread);
   r.solve();
   m.feet.forEach((p,i)=>{const side=i?1:-1;r.reach('leg'+(i?'L':'R'),a1.set(p.x,p.y+TIP,p.z),a2.set(side*mix(.10,.45,lying),0,1));});SKIRT.drape(r);
   const swing=.10*w.wave(1,.30)*still*(1-pose.steady),shoulder=r.at('armLong',a1);if(pose.steady)shoulder.lerp(a2.set(d*.150,SHOULDER+pose.sy,pose.sz),pose.steady);
