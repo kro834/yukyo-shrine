@@ -71,9 +71,9 @@ function bamboo(q:Quarter,random:Random){
     q.blade(a,b,c,.0036,TAPER,twig);
     for(let k=3;k<=9;k++){
       const t=k/9,u=1-t,x=u*u*a[0]+2*u*t*b[0]+t*t*c[0],y=u*u*a[1]+2*u*t*b[1]+t*t*c[1];
-      for(let n=0;n<3;n++){
-        const long=.085+.075*random(),way=-Math.PI/2+(random()-.5)*2.3+Math.sign(c[0]-a[0])*.35,tip:P=[Math.max(.03,Math.min(.97,x+Math.cos(way)*long)),Math.max(.03,y+Math.sin(way)*long)];
-        q.blade([x,y],[x+Math.cos(way)*long*.5,y+Math.sin(way)*long*.35],tip,.0105,LANCE,vary(leaf,random,.6),.3);
+      for(let n=0;n<4;n++){
+        const long=.10+.085*random(),way=-Math.PI/2+(random()-.5)*1.7+Math.sign(c[0]-a[0])*.35,tip:P=[Math.max(.03,Math.min(.97,x+Math.cos(way)*long)),Math.max(.03,y+Math.sin(way)*long)];
+        q.blade([x,y],[x+Math.cos(way)*long*.5,y+Math.sin(way)*long*.35],tip,.0076,LANCE,vary(leaf,random,.6),.3);
       }
     }
   }

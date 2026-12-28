@@ -25,10 +25,10 @@ const POSES={
  /** Before it stands anywhere: a bar, half a face over it, a palm beside the face. */
  gather:{...STAND,hip:1.0,look:1,hx:-.39,hy:1.985,hz:.17,ex:-.35,ey:-.5,ez:.8,...palm(.06,0,Math.PI-.10),curl:-.1,shut:.3},
  windup:{...STAND,hip:.415,back:-.23,lean:.25,bend:.10,look:1,nod:0,hx:-.385,hy:2.02,hz:.10,ex:-1,ey:-.1,ez:-.45,...palm(.10,0,Math.PI+.03),curl:-.22,stance:1,rx:-.245,rz:.02,lx:.24,lz:.05,open:1,heat:1,shut:1},
- rush:{...STAND,hip:.72,back:-.27,lean:.37,bend:.22,look:1,hx:-.22,hy:1.93,hz:.36,ex:-1,ey:-.2,ez:-.1,...palm(.34,0,Math.PI-.10),curl:-.05,shut:0},
+ rush:{...STAND,hip:.72,back:-.255,lean:.37,bend:.22,look:1,hx:-.22,hy:1.93,hz:.36,ex:-1,ey:-.2,ez:-.1,...palm(.34,0,Math.PI-.10),curl:-.05,shut:0},
  /** It has thrown itself past you and stands beside itself for a second. */
  recover:{...STAND,hip:1.0,back:-.02,lean:-.03,bend:.02,tip:.05,nod:.35,turn:.78,cant:-.10,hx:-.46,hy:1.0,hz:.03,skew:1,shut:.55,curl:.75},
- trace:{...STAND,hip:.72,back:-.27,lean:.37,bend:.20,nod:-.30,hx:-.40,hy:1.02,hz:.20,ex:-1,ey:-.4,ez:-.4,...palm(-.5,1.1,0),shut:.2},
+ trace:{...STAND,hip:.72,back:-.255,lean:.37,bend:.20,nod:-.30,hx:-.40,hy:1.02,hz:.20,ex:-1,ey:-.4,ez:-.4,...palm(-.5,1.1,0),shut:.2},
  giveup:{...STAND,hip:.90,back:-.08,lean:.14,bend:.16,tip:.06,nod:.58,hx:-.40,hy:.86,hz:.20,shut:.8},
  stun:{...STAND,hip:.52,back:-.235,lean:.24,bend:.22,tip:-.16,nod:.58,turn:.12,cant:.10,hx:-.37,hy:.36,hz:.22,ex:-1,ey:0,ez:-.5,...palm(-.15,1.5,-.05),curl:.8,stance:1,rx:-.215,ry:.185,rz:-.40,rp:1.10,lx:.235,lz:.09,gap:.012,skew:.5,shut:.35},
 } satisfies Record<string,Pose>;

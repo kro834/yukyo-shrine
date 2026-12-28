@@ -4,13 +4,13 @@ import {HAI,HOLE} from '../palette.ts';
 
 /** What fire leaves of a joined guardian: char in cells a finger wide, here and there glazed; ash on whatever faces the
  * ceiling; burnt gesso; and inside the joints a heat that is not quite out. */
-export const CHAR:Stuff={color:'#28231f',rough:.84,grain:.57,mottle:.4},COAL:Stuff={color:'#191513',rough:.80,grain:1,mottle:.2},ASH:Stuff={color:'#8e8880',rough:.97,grain:.5,mottle:.3},
- GESSO:Stuff={color:'#d2c8b4',rough:.55,grain:.54,mottle:.2},BURNT:Stuff={...HAI,grain:.52,mottle:.3},HEART:Stuff={color:'#0a0605',rough:1,ember:.7};
+export const CHAR:Stuff={color:'#28231f',rough:.84,grain:.57,mottle:.4},COAL:Stuff={color:'#191513',rough:.97,grain:1,mottle:.2,cavity:.62},/** Where a tongue of fire has been: near char even the sheen of the surface is gone, and only that tells under a torch. */TONGUE:Stuff={color:'#1b1714',rough:.98,grain:.57,mottle:.3,cavity:.55},ASH:Stuff={color:'#8e8880',rough:.97,grain:.5,mottle:.3},
+ GESSO:Stuff={color:'#d2c8b4',rough:.55,grain:.54,mottle:.2},BURNT:Stuff={...HAI,grain:.45,mottle:.3},HEART:Stuff={color:'#0a0605',rough:1,ember:.7};
 /** Squares along one side of a net on this machine: phones get about two thirds. */
 export const along=(s:Sculpt,count:number,least=2)=>Math.max(least,Math.round(count*s.detail**.84));
 const N=new THREE.Vector3(),M=new THREE.Vector3(),A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),D=new THREE.Vector3();
-/** The flames did not lick everywhere alike: black tongues a forearm long between places that are only brown. */
-export const scorched=(p:THREE.Vector3)=>mix(.20,.94,smooth(.36,.60,noise(p.x*6.5+1.7,p.y*2.4+.4,p.z*6.5)*.70+.30*noise(p.x*21,p.y*7,p.z*21)));
+/** The flames did not lick everywhere alike: black tongues a hand wide and a forearm long between places that are only brown. */
+export const licked=(p:THREE.Vector3)=>smooth(.57,.39,noise(p.x*12+1.7,p.y*2.7+.4,p.z*12)*.62+.26*noise(p.x*29,p.y*7,p.z*29)+.12*noise(p.x*4+8,p.y*4,p.z*4)),scorched=(p:THREE.Vector3)=>mix(.94,.45,licked(p));
 /** Where the fire stood longest: it took the left arm, ate its way down that flank and left black coal there, a finger deeper
  * than the skin. One large wound says more than soot everywhere, and it keeps the body from being a suit of armour. */
 export const burnt=(x:number,y:number,z:number)=>{
@@ -38,7 +38,7 @@ export function facets(s:Sculpt,o:Facets){
   const key=.96+.08*r();if(o.skip?.(i,j))continue;get(i,j,A);get(i+1,j,B);get(i,j+1,C);get(i+1,j+1,D);N.copy(B).sub(C);M.copy(D).sub(A).cross(N);if(M.lengthSq()<1e-13)continue;N.copy(M).normalize();
   const cut=o.deep,inner=cut?Math.max(cut(i,j),cut(i+1,j),cut(i,j+1),cut(i+1,j+1)):0,up=(u:number,v:number)=>lie[(j+(v>.5?1:0))*w+i+(u>.5?1:0)];
   const down=(u:number,v:number)=>cut?cut(i+(u>.5?1:0),j+(v>.5?1:0)):0;
-  const over:Layer[]=o.stuff?[]:[[COAL,p=>burnt(p.x,p.y,p.z)],[ASH,(p,u,v)=>inner?0:(o.ash??.5)*(1-.9*burnt(p.x,p.y,p.z))*smooth(-.06,.42,up(u,v)+.35*(noise(p.x*31,p.y*17,p.z*31)-.5))*smooth(.42,.74,noise(p.x*13+3,p.y*11,p.z*13))]];
+  const over:Layer[]=o.stuff?[]:[[TONGUE,licked],[COAL,p=>burnt(p.x,p.y,p.z)],[ASH,(p,u,v)=>inner?0:(o.ash??.5)*(1-.9*burnt(p.x,p.y,p.z))*smooth(.16,.62,up(u,v)+.30*(noise(p.x*31,p.y*17,p.z*31)-.5))*smooth(.30,.62,noise(p.x*13+3,p.y*11,p.z*13))]];
   if(cut)over.push([HOLE,(_p,u,v)=>smooth(.15,.85,down(u,v))]);
   s.net({nu:1,nv:1,exact:true,stuff:o.stuff??CHAR,bind:o.bind,blend:over,shade:p=>key*(o.stuff?1:scorched(p)*(1-.4*burnt(p.x,p.y,p.z)))*(o.shade?.(p)??1),at:(u,v,out)=>{get(i+(u>.5?1:0),j+(v>.5?1:0),out);}});
  }

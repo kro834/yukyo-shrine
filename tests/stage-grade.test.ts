@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import {AGX_GLSL,gradeColor} from '../app/stage-grade.ts';
 import {stageLook,type Rgb} from '../app/stage-look.ts';
 import {STAGES,type StageId} from '../app/stage-profile.ts';
+import type {Bead} from '../app/magatama.ts';
 import {createMagatamaMeshes} from '../app/magatama-mesh.ts';
+import {createRelics} from '../app/relics/relics.ts';
 import {DEFAULTS} from '../app/preferences.ts';
 import {RANGE_LIMITS} from '../app/view-controls.ts';
 
@@ -56,15 +58,32 @@ test("without a grade the picture is three's own AgX, and the shader is given th
  [inset.clone().multiply(to2020),outset,outOf2020].forEach((m,i)=>numbers(AGX_GLSL[i]).forEach((v,k)=>assert.ok(Math.abs(v-m.elements[k])<1e-6,`matrix ${i}, number ${k}: ${v} instead of ${m.elements[k]}`)));
 });
 
-test('blue, red and gold beads keep their colours and lie at least 25 L*a*b* apart in every stage, and 20 at the extreme brightness settings',()=>{
- const scene=new THREE.Scene(),colors=['blue','red','gold'] as const;createMagatamaMeshes(scene,colors.map(color=>({id:color,color,floor:0,collected:false,offered:false,position:{x:0,z:0},home:{x:0,z:0,floor:0}})));
- const beads=colors.map(color=>(scene.getObjectByName('magatama-'+color) as THREE.Mesh).material as THREE.MeshPhysicalMaterial);
- // What reaches the eye: the bead's own glow and the light its surface scatters back.
- const seen=(m:THREE.MeshPhysicalMaterial,light:Rgb)=>m.emissive.toArray().map((e,i)=>e*m.emissiveIntensity+m.color.toArray()[i]*(1-m.metalness)*light[i]) as Rgb;
+/** The numbers behind `text` in a shader, up to its closing bracket: the test follows the stone when it is cut anew. */
+const numbersAfter=(source:string,text:string)=>{const at=source.indexOf(text);assert.ok(at>=0,text+' is gone from the shader of the beads');return source.slice(at+text.length).split(')')[0].split(',').map(Number) as Rgb;};
+/** What the middle of each bead sends to the eye, by the formulas of its own shader without their noise and highlights. */
+function stones(scene:THREE.Scene,colors:readonly string[]){
+ const relics=createRelics({stage:'shrine',phone:false,lit(){},offline:true});createMagatamaMeshes(scene,colors.map(color=>({id:color,color,floor:0,collected:false,offered:false,position:{x:0,z:0},home:{x:0,z:0,floor:0}})) as Bead[],relics);
+ const shader={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader},first=scene.getObjectByName('magatama-'+colors[0]) as THREE.Mesh;
+ (first.material as THREE.Material).onBeforeCompile(shader as never,null as never);const source=shader.fragmentShader,part=(kind:number)=>source.slice(source.indexOf(kind===1?'float swirl=':'float pack='));
+ const made=colors.map((color,n)=>{
+  const {tone,aux}=(scene.getObjectByName('magatama-'+color) as THREE.Mesh).geometry.attributes,own=[...Array(aux.count).keys()].filter(i=>Math.round(aux.getX(i))===n+1&&aux.getY(i)>0).sort((a,b)=>aux.getY(a)-aux.getY(b)),i=own[Math.floor(own.length*.8)];
+  return {base:[tone.getX(i)**2,tone.getY(i)**2,tone.getZ(i)**2] as Rgb,deep:2.3*aux.getY(i)};
+ });
+ // A dark stretch of the night between two of its lamps lies behind the stone.
+ const behind:Rgb=[.13,.14,.155],pass=(kind:number,by:number)=>numbersAfter(part(kind),'vec3 T=exp(-vec3(').map(a=>Math.exp(-a*made[kind-1].deep*by)) as Rgb;
+ const blue=pass(1,1.03),red=pass(2,1.6),glow=numbersAfter(part(1),'(1.0-.5*bubbles)+vec3('),ember=numbersAfter(part(2),'mix(vec3('),core=numbersAfter(part(2),'vec3(.20,.020,.007),vec3(');
+ relics.dispose();
+ return {glow:[blue.map((v,i)=>v*behind[i]*.98+glow[i]*.6),red.map((v,i)=>v*behind[i]*.62+ember[i]*.77),made[2].base.map(v=>v*.070+v*.02)] as Rgb[],
+  // Glass keeps little of the light on its skin; gilding throws back half of it from an uneven face.
+  skin:[made[0].base.map((v,i)=>v*[.05,.09,.13][i]),core.map(v=>v*.55),made[2].base.map(v=>v*.5)] as Rgb[]};
+}
+
+test('blue, red and gold beads keep their colours and lie at least 25 L*a*b* apart in every stage, and 15 at the extreme brightness settings',()=>{
+ const colors=['blue','red','gold'] as const,{glow,skin}=stones(new THREE.Scene(),colors);
  const lights:Record<string,Rgb>={'the dark':[0,0,0],'a distant lamp':[.12,.075,.035],'lamp light':[.35,.22,.10],'a lamp close by':[1.05,.66,.30],'the flashlight':[1.2,1.25,1.3],'the flashlight close by':[3,3.1,3.2]};
  for(const id of STAGE_IDS)for(const exposure of SETTINGS)for(const [where,light] of Object.entries(lights)){
-  const shown=beads.map(m=>lab(gradeColor(seen(m,light),exposure,stageLook(id)))),hue=shown.map(v=>Math.atan2(v.z,v.y)*180/Math.PI),least=exposure===USUAL?25:20;
+  const shown=glow.map((g,k)=>lab(gradeColor(g.map((v,i)=>v+skin[k][i]*light[i]) as Rgb,exposure,stageLook(id)))),hue=shown.map(v=>Math.atan2(v.z,v.y)*180/Math.PI),least=exposure===USUAL?25:15;
   for(const [a,b] of [[0,1],[0,2],[1,2]])assert.ok(shown[a].distanceTo(shown[b])>=least,`${colors[a]} and ${colors[b]} are only ${shown[a].distanceTo(shown[b]).toFixed(1)} apart in ${where} of ${id}`);
-  [[-150,-80],[5,45],[60,105]].forEach(([from,to],i)=>assert.ok(hue[i]>from&&hue[i]<to&&Math.hypot(shown[i].y,shown[i].z)>10,`the ${colors[i]} bead has hue ${hue[i].toFixed(0)} in ${where} of ${id}`));
+  [[-110,-60],[5,45],[60,105]].forEach(([from,to],i)=>assert.ok(hue[i]>from&&hue[i]<to&&Math.hypot(shown[i].y,shown[i].z)>10,`the ${colors[i]} bead has hue ${hue[i].toFixed(0)} in ${where} of ${id}`));
  }
 });

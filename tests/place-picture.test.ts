@@ -36,6 +36,6 @@ test('painting needs neither filter nor shadow, and step by step gives the same 
  }
 });
 test('every way bends, falls or climbs; only the concert hall is symmetrical, because the place is',()=>{
- const source=readFileSync(new URL('../app/place-picture.ts',import.meta.url),'utf8'),ways=[...source.matchAll(/^ (\w+):\{from:\d+,bend:(-?[\d.]+)/gm)].map(m=>[m[1],Math.abs(Number(m[2]))] as const);
+ const source=readFileSync(new URL('../app/place-motifs.ts',import.meta.url),'utf8'),ways=[...source.matchAll(/^ (\w+):\{from:\d+,bend:(-?[\d.]+)/gm)].map(m=>[m[1],Math.abs(Number(m[2]))] as const);
  assert.equal(ways.length,9);assert.deepEqual(ways.filter(w=>w[1]<.1).map(w=>w[0]),['orchestra']);
 });

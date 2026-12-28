@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CaptureStreak,dollWaking,WAKING,wakingPoints,type WakingInput} from '../app/waking.ts';
-import {createSectorLayout as createLayout} from '../app/sector-layout.ts';
-import {Doors,Enemies,segmentBlocked} from '../app/shrine-gameplay.ts';
+import {gatedCells} from '../app/movers.ts';
+import {Enemies,segmentBlocked} from '../app/shrine-gameplay.ts';
 import {ShrineGoal} from '../app/shrine-goal.ts';
 import {createAreaLookup} from '../app/area-rules.ts';
-import {stairRails,STAIRS} from '../app/annex.ts';
+import {STAIRS} from '../app/annex.ts';
 import {nearbyObstacles} from '../app/spatial.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import type {Position} from '../app/movement.ts';
+import {evening} from './corridor-bench.ts';
 const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z);
 /** Path metres from one point over the ground graph, as the world's distance field gives them. */
 const pathFrom=(e:Enemies,at:Position)=>{
@@ -19,9 +20,10 @@ const pathFrom=(e:Enemies,at:Position)=>{
 test('20 seeds: the visitor wakes far from every mask, unseen, in reach of the bundle; one draw decides',()=>{
  let strict=0;
  for(let seed=1;seed<=20;seed++){
-  const stage=seed%2?'shrine':'outer',layout=createLayout(seed,stage),doors=new Doors(layout.doors),areas=layout.expansionAreas.filter(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2),room=areas[seed%areas.length];
-  const goal=new ShrineGoal({x:(room.x1+room.x2)*2,z:(room.z1+room.z2)*2-15.5},.7),walls=[...layout.obstacles,...doors.frames,...stairRails,...goal.walls],closed=[...walls,...doors.blockers(0)],enemies=new Enemies(layout.cells,[...walls,...STAIRS]);
-  const nodes=[...enemies.nodes.values()],random=seededRandom(seed),capture=nodes[Math.floor(random()*nodes.length)],walk=pathFrom(enemies,capture),homes=enemies.actors.map(e=>e.home),area=createAreaLookup(layout.cells);let draws=0;
+  // As a capture asks it (run-capture.ts): nobody wakes on a bridge that a bell can shut, in water or in a low passage.
+  const {layout,doors,obstacles:walls}=evening(seed%2?'shrine':'outer',seed),gated=gatedCells(layout.movers,layout.plan),barred=(k:string)=>{const [x,z]=k.split(',').map(Number);return gated.has(k)||layout.structures.reserved(x,z);};
+  const closed=[...walls,...doors.blockers(0)],enemies=new Enemies(layout.walked,[...walls,...STAIRS],undefined,p=>barred(Math.round(p.x/4)+','+Math.round(p.z/4)));
+  const nodes=[...enemies.nodes].filter(([k])=>!barred(k)).map(([,p])=>p),random=seededRandom(seed),capture=nodes[Math.floor(random()*nodes.length)],walk=pathFrom(enemies,capture),homes=enemies.actors.map(e=>e.home),area=createAreaLookup(layout.walked);let draws=0;
   const free=(p:Position)=>!nearbyObstacles(closed,p.x-.6,p.z-.6,p.x+.6,p.z+.6).some(o=>p.x>o.minX-.6&&p.x<o.maxX+.6&&p.z>o.minZ-.6&&p.z<o.maxZ+.6),clear=(a:Position,b:Position)=>!segmentBlocked(a,b,closed);
   const input:WakingInput={nodes,capture,homes,bundle:capture,walk,clear,blue:p=>area(p)==='blue',free},points=wakingPoints(input);
   assert.ok(points.length>0);assert.ok(points.every(p=>apart(p,capture)>=WAKING.capture&&free(p)));

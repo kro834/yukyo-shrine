@@ -29,7 +29,7 @@ export type GardenBack={x:number;z:number;dir:Dir;/** −1: the open country of 
 export type ViewEnd={x:number;z:number;dir:Dir;run:number};
 export type PlanInput={seed:number;salt:number;stage:string;kinds:readonly Kind[];connections:ReadonlySet<string>;fourRooms:ReadonlySet<number>;
  /** Cells below the first upper deck. */deck:(x:number,z:number)=>boolean;
- /** 外縁 only: thins the open country and says which cells it lowered. */land?:(cells:Map<string,PlanCell>,fields:readonly Building[],rooms:readonly PlanRoom[])=>{grid:Map<string,PlanCell>;lowered:readonly {x:number;z:number}[]}};
+ /** 外縁 only: thins the open country, step by step, and says which cells it lowered. */land?:(cells:Map<string,PlanCell>,fields:readonly Building[],rooms:readonly PlanRoom[])=>Generator<void,{grid:Map<string,PlanCell>;lowered:readonly {x:number;z:number}[]}>};
 export type CorridorPlan={cells:PlanCell[];grid:Map<string,PlanCell>;rooms:PlanRoom[];buildings:Building[];bridges:Bridge[];gardens:Garden[];edges:GardenEdge[];backs:GardenBack[];/** The joins that were built: those asked for, 7:12, what closes a ring, and what shortens a long way round. */connections:ReadonlySet<string>;ends:ViewEnd[];lanterns:readonly At[];/** Where the old cistern pool lies, in metres; none where the only cistern is the hall of moons, and none where every garden is closed. */pool:{x:number;z:number}|null;lowered:readonly {x:number;z:number;/** No upper deck above it. */sky:boolean}[];/** Promises this plan could not keep; empty in every plan that is handed out first. */notes:string[];/** Which drawing this is: 0 unless earlier ones failed. */attempt:number};
 
 export const PLAN_STREAM=0x0c0221d0,SPACING=19,LONGEST=13,BRIDGE_LONGEST=11;
@@ -242,7 +242,7 @@ function* draw(input:PlanInput):Generator<void,CorridorPlan>{
  let grid=new Map<string,PlanCell>(),lowered:readonly {x:number;z:number}[]=[];const cellAt:(PlanCell|undefined)[]=new Array(SPAN*SPAN);
  const SECTIONS:Record<string,Section>={'.':'corridor',',':'lane','=':'hall',T:'torii','^':'climb',b:'bridge',B:'bridge',S:'stair',r:'rail',l:'land',R:'room'};
  for(let x=-49;x<=49;x++)for(let z=-49;z<=49;z++){const i=at(x,z),c=code[i];if(c===undefined)continue;const b=owner[i],section=SECTIONS[c],kind=section==='rail'?'stone':section==='stair'||section==='room'&&fields(b)?'hall':kinds[b]==='hall'&&section!=='room'&&section!=='hall'&&stage!=='circus'?'passage':kinds[b];grid.set(key(x,z),cellAt[i]={x,z,h:section==='room'?clearHeight(stage,kind==='hall'&&fields(b)?'yokocho':kind,section,false):HEIGHT[section],kind,section,building:b,lamp:false,sky:false});}
- if(input.land){const kept=input.land(grid,buildings.filter(b=>b.form==='land'),rooms);grid=kept.grid;lowered=kept.lowered;cellAt.fill(undefined);for(const c of grid.values())cellAt[at(c.x,c.z)]=c;for(let i=0;i<code.length;i++)if(!cellAt[i])code[i]=undefined;}
+ yield;if(input.land){const kept=yield* input.land(grid,buildings.filter(b=>b.form==='land'),rooms);grid=kept.grid;lowered=kept.lowered;cellAt.fill(undefined);for(const c of grid.values())cellAt[at(c.x,c.z)]=c;for(let i=0;i<code.length;i++)if(!cellAt[i])code[i]=undefined;}
  yield;
  // 7. Gardens: courts of the drawings, yards of missing rooms, side gardens the seed opens, and the moat between the buildings.
  const garden=new Int16Array(SPAN*SPAN).fill(-1),gardens:{id:number;building:number;type:GardenType;sky:boolean;cells:[number,number][];wanted:boolean}[]=[],TYPE:Record<string,GardenType>={o:'court','~':'side',y:'yard',m:'moat'};
@@ -276,8 +276,9 @@ function* draw(input:PlanInput):Generator<void,CorridorPlan>{
  // A garden nobody looks into is plain mass again.
  const seen=new Uint8Array(gardens.length),number=new Int16Array(gardens.length).fill(-1);for(const e of edges)if(e.bay==='rail')seen[e.garden]=1;if(lowered.length)for(const g of gardens)if(!seen[g.id]&&g.cells.some(([x,z])=>STEP.some(s=>country(at(x,z)+s))))seen[g.id]=1;let count=0;gardens.forEach(g=>{if(seen[g.id])number[g.id]=count++;});
  const kept=edges.filter(e=>seen[e.garden]).map(e=>({...e,garden:number[e.garden]})),live=gardens.filter(g=>seen[g.id]).map(({id,building,type,sky,cells}):Garden=>({id:number[id],building,type,sky,cells,motif:'moss',lamp:null,great:false})),backs:GardenBack[]=[];
- dress(live,buildings,stage,input.seed);
+ yield;dress(live,buildings,stage,input.seed);yield;
  for(const g of live)for(const [x,z] of g.cells)for(const d of [0,1,2,3] as Dir[]){const n=at(x,z)+STEP[d];if(cellAt[n]||garden[n]>=0&&seen[garden[n]])continue;backs.push(low[n]?{x,z,dir:d,garden:g.id,dyke:true}:{x,z,dir:d,garden:g.id});}
+ yield;
  // At the corners of the open country the cedars of the groves stand right behind its rim.
  if(lowered.length)for(let x=-46;x<=46;x++)for(let z=-46;z<=46;z++){const i=at(x,z);if(!country(i))continue;for(const d of [0,1,2,3] as Dir[]){const u=x+DIR[d][0],v=z+DIR[d][1];if(Math.abs(u)<=45&&Math.abs(v)<=45&&band(u)&&band(v)&&!cellAt[i+STEP[d]]&&!low[i+STEP[d]]&&!deck(u,v))backs.push({x,z,dir:d,garden:-1});}}
  // Without a roof stand the bare bridges, 月見橋 and the planks of the ponds, wherever their garden has a sky and no deck hangs above them.
@@ -290,6 +291,7 @@ function* draw(input:PlanInput):Generator<void,CorridorPlan>{
  for(const e of kept)facesGarden[at(e.x,e.z)]=1;
  for(const r of rooms)for(let d=0;d<4;d++){const [dx]=DIR[d],mid=dx?(r.z1+r.z2)/2:(r.x1+r.x2)/2,a=dx?r.z1:r.x1,b=dx?r.z2:r.x2,line=d===0?r.x2:d===1?r.x1:d===2?r.z2:r.z1;let near=99;const touching:[number,number][]=[];for(let v=a;v<=b;v++){const i=(dx?at(line,v):at(v,line))+STEP[d];if(cellAt[i]){touching.push([i,Math.abs(v-mid)]);near=Math.min(near,Math.abs(v-mid));}}for(const [i,o] of touching)if(o===near){beforeDoor[i]=1;doors.push([xOf(i)-DIR[d][0]/2,zOf(i)-DIR[d][1]/2]);}}
  for(const c of grid.values()){const i=at(c.x,c.z);if(c.section==='bridge'&&!facesGarden[i])c.section='low';if(c.section==='corridor'||c.section==='climb'||c.section==='lane'&&facesGarden[i])c.section=facesGarden[i]?'gallery':ways(i)>=3?'crossing':c.section;}
+ yield;
  // Eight metres of low ceiling before every place that opens up, except where a door frame needs the height.
  const release=(s:Section)=>s==='hall'||s==='torii'||s==='gallery'||s==='bridge',queue:number[]=[],depth=new Uint8Array(SPAN*SPAN);for(const c of grid.values())if(release(c.section)){const i=at(c.x,c.z);depth[i]=1;queue.push(i);}
  for(const i of queue){if(depth[i]===3)continue;for(const s of STEP){const m=cellAt[i+s];if(!m||depth[i+s]||m.section!=='corridor'&&m.section!=='low')continue;depth[i+s]=depth[i]+1;queue.push(i+s);}}
@@ -307,6 +309,7 @@ function* draw(input:PlanInput):Generator<void,CorridorPlan>{
  // 9. The crossing that carries the lantern of each building: three ways or more, two cells from any door so that nobody steps out of a room into it, nearest to the middle.
  const quiet=(c:PlanCell)=>doors.every(([x,z])=>(x-c.x)**2+(z-c.z)**2>=4),found:(PlanCell|undefined)[]=new Array(25),far=new Float64Array(25).fill(Infinity);
  for(const c of grid.values()){if(c.section==='room')continue;const n=buildingAt(c.x,c.z),b=buildings[n],dx=c.x-b.cx,dz=c.z-b.cz;if(Math.abs(dx)>8||Math.abs(dz)>8||ways(at(c.x,c.z))<3)continue;const d=dx*dx+dz*dz+(quiet(c)?0:1000),o=found[n];if(d>far[n]||d===far[n]&&(c.x>o!.x||c.x===o!.x&&c.z>o!.z))continue;far[n]=d;found[n]=c;}
+ yield;
  // The old cistern keeps its pool: the middle of the four court cells nearest to the centre of its building, in the first cistern that has a court.
  let pool:{x:number;z:number}|null=null;{const wet=new Set(live.filter(g=>g.type==='court').flatMap(g=>g.cells.map(([x,z])=>at(x,z))));let best=Infinity;for(const b of buildings)if(b.kind==='cistern'&&!pool)for(let x=b.cx-8;x<b.cx+8;x++)for(let z=b.cz-8;z<b.cz+8;z++){if(![0,SPAN,1,SPAN+1].every(o=>wet.has(at(x,z)+o)))continue;const d=(x+.5-b.cx)**2+(z+.5-b.cz)**2;if(d<best){best=d;pool={x:(x+.5)*4,z:(z+.5)*4};}}}
  return {cells:[...grid.values()],grid,rooms,buildings,bridges,gardens:live,edges:kept,backs,connections,ends,lanterns:buildings.map((b,i)=>{const c=found[i];if(!c)notes.push('no crossing in '+i);return [c?.x??b.cx,c?.z??b.cz] as const;}),pool,lowered:lowered.map(c=>({x:c.x,z:c.z,sky:!deck(c.x,c.z)})),notes,attempt:0};

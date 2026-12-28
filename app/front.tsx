@@ -2,7 +2,7 @@ import {useMemo,useRef,useState,type ReactElement} from 'react';
 import {Archive} from './archive';
 import {useScope} from './menu-focus';
 import type {MenuNav} from './menu-input';
-import {BrushName,Lanterns,PlaceBackdrop,Print,RankSeal,Sign} from './place-backdrop';
+import {BrushName,Lanterns,Miniature,PlaceBackdrop,Print,RankSeal,Sign} from './place-backdrop';
 import {PLAY_MODES,type PlayMode} from './play-mode';
 import {recordKey,stageSummary,type Records} from './records';
 import {formatRunTime} from './run-progress';
@@ -62,7 +62,7 @@ function Select({last,records,nav,onStart,onBack,onBook,sound,still}:Shared&{onB
    {r&&<p className="choice-record"><RankSeal rank={r.bestRank}/><span>{r.bestRank?<><small>最高</small> <b>{r.bestRank}</b></>:'踏破'}</span>{r.bestTime!==null&&<span><small>最短</small> <b>{formatRunTime(r.bestTime)}</b></span>}<span><small>踏破</small> <b>{r.clears}</b></span></p>}
   </section>
   <div className="tiles" role="group" aria-label="場所">{STAGE_ORDER.map(id=>{const {rank,clears}=stageSummary(records,id);return <button type="button" key={id} className="tile" data-stage={id} aria-pressed={id===stage} data-first={id===stage?'':undefined}
-   onClick={e=>{if(id===stage&&e.detail===0)enter.current?.focus({preventScroll:true});else pick(id);}}><b aria-hidden="true">{CREST[id]}</b><span>{STAGES[id].name}</span>{clears>0&&<RankSeal rank={rank}/>}{clears>0&&<span className="sr">{rank?'最高 '+rank:'踏破'}</span>}</button>;})}</div>
+   onClick={e=>{if(id===stage&&e.detail===0)enter.current?.focus({preventScroll:true});else pick(id);}}><Miniature stage={id} kind="slip"/><b aria-hidden="true">{CREST[id]}</b><span>{STAGES[id].name}</span>{clears>0&&<RankSeal rank={rank}/>}{clears>0&&<span className="sr">{rank?'最高 '+rank:'踏破'}</span>}</button>;})}</div>
   <div className="modes"><div className="segments" role="radiogroup" aria-label="難しさ">{PLAY_MODES.map(m=><label key={m.id} data-mode={m.id}><input type="radio" name="mode" value={m.id} checked={mode===m.id} onChange={()=>{setMode(m.id);sound('move');}}/><span>{m.name}</span></label>)}</div><p aria-live="polite">{detail.detail}</p></div>
   <button type="button" ref={enter} className="leaf choice-enter" onClick={go}>踏み入れる</button>
  </main>;

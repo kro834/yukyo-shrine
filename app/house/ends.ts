@@ -174,7 +174,7 @@ function bell(f:Wall,e:End,look:EndLook){
   f.put(flat(new THREE.TorusGeometry(.068,.0175,plain?4:5,plain?8:12).scale(1,1.1,1),0,1.225,u),BRONZE);
   const ring=round(.052,.056,.014,plain?8:12,false).rotateX(Math.PI/2);f.put(flat(ring,0,.42,u-.334),BRONZE);
   if(!plain)for(const a of [-1,1])for(let i=0;i<3;i++)for(let j=0;j<3;j++){
-    const angle=a*(.42+i*.19),h=.70+j*.075,r=.314-(h-.65)*.14;f.put(new THREE.ConeGeometry(.0175,.020,5,1,true).rotateX(Math.PI/2).translate(0,h,r+.012).rotateY(angle).translate(0,0,-u),BRONZE);
+    const angle=a*(.42+i*.19),h=.70+j*.075,r=.314-(h-.65)*.14;f.put(new THREE.ConeGeometry(.0185,.013,6,1,true).rotateX(Math.PI/2).translate(0,h,r+.0065).rotateY(angle).translate(0,0,-u),BRONZE);
   }
   f.block(0,u,.70,.70,1.3);candle(f,look,-.62,0,1.60,.20);candle(f,look,.66,0,1.52,.11);
   f.box(0,1.62,1.735,1.5,.62,.01,'washiLit',f.IN);for(const y of [1.29,1.95])f.box(0,y,1.77,1.62,.05,.22,look.frame,ALL_BUT_BACK(f));for(const t of [-.78,-.26,.26,.78])f.box(t,1.62,1.715,.035,.62,.04,look.frame,side(f));

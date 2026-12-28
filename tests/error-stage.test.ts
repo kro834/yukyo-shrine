@@ -6,14 +6,14 @@ import {createAirborneDust} from '../app/airborne-dust.ts';
 import {prepareBlenderGeometry} from '../app/blender-geometry.ts';
 
 test('Error uses its own two enemy types on every floor, including after death reset',()=>{
- const layout=createSectorLayout(31,'error'),ai=new Enemies(layout.cells,layout.obstacles,['errorWatch','errorWeep']);
+ const layout=createSectorLayout(31,'error'),ai=new Enemies(layout.walked,layout.obstacles,['errorWatch','errorWeep']);
  assert.deepEqual(new Set(ai.actors.map(e=>e.kind)),new Set(['errorWatch','errorWeep']));
  assert.equal(new Set(ai.actors.map(e=>e.floor)).size,3);assert.equal(layout.rooms.length,87);
  assert.equal(new Set(layout.rooms.map(r=>r.themeId)).size,ERROR_ROOMS.length);
  ai.beginFinale({x:0,z:14},0,()=>0);ai.reset();assert.equal(ai.actors.length,12);assert.deepEqual(new Set(ai.actors.map(e=>e.kind)),new Set(['errorWatch','errorWeep']));
 });
 test('inverse mask sees light while weeping mask follows the last audible footstep',()=>{
- const layout=createSectorLayout(31,'error'),ai=new Enemies(layout.cells,[],['errorWatch','errorWeep']);ai.actors=ai.actors.slice(0,2);
+ const layout=createSectorLayout(31,'error'),ai=new Enemies(layout.walked,[],['errorWatch','errorWeep']);ai.actors=ai.actors.slice(0,2);
  for(const e of ai.actors){e.position={x:0,z:-35};e.floor=0;e.brain.reacquireDelay=0;}
  ai.hear({x:0,z:14});assert.equal(ai.actors[0].investigate,null);assert.deepEqual(ai.actors[1].investigate,{x:0,z:14});
  const watcher=ai.actors[0];ai.actors=[watcher];watcher.position={x:0,z:2};watcher.facing=0;

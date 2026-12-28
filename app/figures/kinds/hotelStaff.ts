@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type {Design,Frame} from '../figure.ts';
 import type {Rig} from '../rig.ts';
 import {gait} from '../gait.ts';
-import {mix,noise,smooth,type Bind,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
+import {mix,smooth,type Bind,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
 import {EYE,head} from './_hotelStaff-head.ts';
 import {ANKLE,COTTON,ELBOW,FOOT,HIP,KNEE,LEG,OVER,PELVIS,SHOULDER,WRIST,jacket,leg,sleeve} from './_hotelStaff-uniform.ts';
 
@@ -28,12 +28,12 @@ function glove(s:Sculpt,k:'L'|'R',d:number,bare:boolean,fine:number){
  s.bone(name+'-fingers',name,at(0,knuckle,.002));s.bone(name+'-tips',name+'-fingers',at(-.004,mid,.002));s.bone(name+'-thumb',name,at(-.004,-.030,.030));
  // One skin from the wrist down to the roots of the fingers; the first two rows lie inside the sleeve and follow the arm.
  const sleeve_=[[-.034,.0255,.0270],[-.014,.0250,.0268]] as const,palm=[[.004,.0215,.0275,.001],[-.016,.0205,.0290,.002],[-.036,.0208,.0375,.004],[-.062,.0184,.0415,.002],[-.082,.0152,.0412,.0],[-.096,.0075,.0370,-.001]] as const,into=new THREE.Vector3(d*.051,.008,-.045).normalize(),side=new THREE.Vector3(),deep=new THREE.Vector3();
- s.net({nu:Math.round(13*fine),nv:sleeve_.length+palm.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff,shade:(_p,u,v)=>worn(u)*mix(.82,1,smooth(.20,.55,v)),bind:(p,_u,v)=>{const j=Math.round(v*(sleeve_.length+palm.length-1));if(j<2)return 'cuff'+k;const t=smooth(knuckle+.018,knuckle-.008,along(p));return [[name,1-t],[name+'-fingers',t]];},at:(u,v,out)=>{
+ s.net({nu:Math.round(13*fine),nv:sleeve_.length+palm.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff,shade:(_p,u,v)=>bare?1:worn(u)*mix(.82,1,smooth(.20,.55,v)),bind:(p,_u,v)=>{const j=Math.round(v*(sleeve_.length+palm.length-1));if(j<2)return 'cuff'+k;const t=smooth(knuckle+.018,knuckle-.008,along(p));return [[name,1-t],[name+'-fingers',t]];},at:(u,v,out)=>{
   const j=Math.round(v*(sleeve_.length+palm.length-1)),a=u*Math.PI*2,sin=Math.sin(a),cos=Math.cos(a);
   if(j<2){const [q,rx,rz]=sleeve_[j];side.set(d,0,0).applyQuaternion(turn);side.addScaledVector(into,-side.dot(into)).normalize();deep.crossVectors(into,side).multiplyScalar(-d);out.copy(wrist).addScaledVector(into,-q).addScaledVector(side,sin*rx*g).addScaledVector(deep,cos*rz*g);return;}
   const [b,rx,rz,c]=palm[j-2],bump=sin>0&&j>5?.0024*Math.cos((cos*rz-.001)/.0197*Math.PI*2)*(j===6?1:.6):0;place((sin*rx+bump-(sin<0&&j>3&&j<7?.0025*sin*sin:0))*g,b,(c+cos*rz)*g,out);}});
  // A finger: root, first joint, a slight thickening at the second, a blunt end. The little one curls furthest.
- const digit=(rows:readonly (readonly [number,number])[],path:(q:number)=>Vec,r:number,bind:Bind)=>s.net({nu:7,nv:rows.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff,bind,shade:(_p,u,v)=>mix(.78,1,smooth(0,.35,v))*worn(u),at:(u,v,out)=>{
+ const digit=(rows:readonly (readonly [number,number])[],path:(q:number)=>Vec,r:number,bind:Bind)=>s.net({nu:7,nv:rows.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff,bind,shade:(_p,u,v)=>mix(.78,1,smooth(0,.35,v))*(bare?1:worn(u)),at:(u,v,out)=>{
   const [q,w]=rows[Math.round(v*(rows.length-1))],[a0,b0,c0]=path(q),[a1,b1,c1]=path(q+.02),l=Math.hypot(a1-a0,b1-b0,c1-c0),ta=(a1-a0)/l,tb=(b1-b0)/l,a=u*Math.PI*2,sin=Math.sin(a)*r*w,cos=Math.cos(a)*r*w,tc=(c1-c0)/l;
   place(a0-tb*sin,b0+ta*sin+tc*cos,c0+cos,out);}});
  const FINGER=[[-.08,1],[.20,1],[.42,.96],[.50,1.02],[.74,.92],[.91,.84],[.985,.58]] as const;
@@ -78,7 +78,7 @@ const smoother=(x:number)=>x*x*(3-2*x),clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x;
 const awake=(sleep:number)=>1.5*(.5-Math.sin(Math.asin(clamp(2*sleep-1,-1,1))/3));
 const plant=(r:Rig,shoes:readonly Shoe[])=>shoes.forEach((s,i)=>{const d=i?1:-1,p=s.pitch,back=p>0?.12:-.045;target.set(s.x,s.y+ANKLE*Math.cos(p)+back*Math.sin(p),s.z+back-back*Math.cos(p)+ANKLE*Math.sin(p));r.reach(i?'legL':'legR',target,pole.set(0,0,1),hold.setFromEuler(euler.set(p,d*.10,0)));});
 const BOW=63*Math.PI/180,LOW=82*Math.PI/180;
-const hold=new THREE.Quaternion(),lean=new THREE.Quaternion(),target=new THREE.Vector3(),spot=new THREE.Vector3(),strung=new THREE.Vector3(),pole=new THREE.Vector3(),euler=new THREE.Euler();
+const hold=new THREE.Quaternion(),lean=new THREE.Quaternion(),target=new THREE.Vector3(),spot=new THREE.Vector3(),slack=new THREE.Vector3(),pole=new THREE.Vector3(),euler=new THREE.Euler();
 
 export const hotelStaff:Design={
  variants:2,
@@ -137,7 +137,8 @@ export const hotelStaff:Design={
    // Clasped before the belly, left on right, resting on each other; the place rides with the jacket.
    r.at('spine',target,[d*WRIST[0],WRIST[1],WRIST[2]+OVER[k]]);hold.copy(lean).multiply(CLASP[k]);pole.set(d*.9,-.5,-.75);
    const go=(at:THREE.Vector3,how:THREE.Quaternion,weight:number)=>{if(weight<=0)return;target.lerp(at,weight);hold.slerp(how,weight);};
-   if(fold>0){r.at('thigh'+k,spot,[d*.078,.715,.108]);if(stun>0){r.at('arm'+k,strung);spot.lerp(strung.set(strung.x-d*.030,strung.y-.475,strung.z-.03),stun);}go(spot,THIGHS[k],smooth(.05,.95,Math.min(1,fold)));pole.lerp(spot.set(d*.30,.45,-1),Math.min(1,fold));}
+   // Bowing he lays his hands on his thighs; struck, his arms hang straight down from the shoulders to the knees.
+   if(fold>0){r.at('thigh'+k,spot,[d*.078,.715,.108]);if(stun>0){r.at('arm'+k,slack);spot.lerp(slack.set(slack.x-d*.030,slack.y-.475,slack.z-.03),stun);}go(spot,THIGHS[k],smooth(.05,.95,Math.min(1,fold)));pole.lerp(spot.set(d*.30,.45,-1),Math.min(1,fold));}
    if(clasp<1){const s=1-clasp;go(spot.set(d*.232,.842,.020),SIDES[k],s);pole.lerp(spot.set(d*.25,0,-1),s);if(tug>0){const pull=smooth(.40,.62,wake)*(1-smooth(.62,.74,wake));go(spot.set(d*.115,.925-.022*pull,.150),TUG[k],tug);}}
    // The nearer hand goes out as if to take a coat; in the last metre the right one: this way, please.
    const reachOut=m.felt*(d===(f.quarry?Math.sign(f.quarry.x)||1:1)?1:0);if(reachOut>.001)go(spot.set(d*.16,.98,.38),OFFER[k],reachOut);

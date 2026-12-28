@@ -71,9 +71,10 @@ const Use=memo(({at,press,store}:KeyProps)=>{
  </button>;
 });
 Use.displayName='Use';
+/** Bare until the wheel opens for the first time: only then is anything counted. */
 const Petals=memo(({at,press,counts}:{at:Record<PetalId,Circle>;press:(id:PetalId)=>void;counts:string})=>{
  const have=counts.split(',');
- return <>{PETALS.map((id,i)=><button key={id} type="button" tabIndex={-1} className="seal spot petal" data-slot={id} data-state={have[i]==='0'?'empty':'ready'} style={place(at[id])} aria-label={PETAL_NAME[id]+(have[i]?`、${have[i]}つ`:'')} onClick={e=>{if(e.detail===0)press(id);}}><i className="plate"/><Thing name={id}/>{Number(have[i])>0&&<small className="seal-count">{have[i]}</small>}</button>)}</>;
+ return <>{PETALS.map((id,i)=><button key={id} type="button" tabIndex={-1} className="seal spot petal" data-slot={id} data-state={have[i]==='0'?'empty':'ready'} style={place(at[id])} aria-label={PETAL_NAME[id]+(have[i]?`、${have[i]}つ`:'')} onClick={e=>{if(e.detail===0)press(id);}}>{counts&&<><i className="plate"/><Thing name={id}/></>}{Number(have[i])>0&&<small className="seal-count">{have[i]}</small>}</button>)}</>;
 });
 Petals.displayName='Petals';
 /** What the fingers may do now. During the first words of a night only the menu is a key: any touch begins it.

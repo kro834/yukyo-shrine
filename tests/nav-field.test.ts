@@ -5,7 +5,7 @@ import {createSectorLayout} from '../app/sector-layout.ts';
 import {Enemies} from '../app/shrine-gameplay.ts';
 import {STAIRS} from '../app/annex.ts';
 for(const stage of ['shrine','mountain','ultrareal'] as const)test(stage+': path metres equal a flood over the public graph',()=>{
- const l=createSectorLayout(17,stage),e=new Enemies(l.cells,[...l.obstacles,...STAIRS]),field=new NavField(e.nodes,e.graph);
+ const l=createSectorLayout(17,stage),e=new Enemies(l.walked,[...l.obstacles,...STAIRS]),field=new NavField(e.nodes,e.graph);
  assert.equal(field.keys.length,e.nodes.size);let buffer:Int32Array|undefined;
  for(let n=0;n<20;n++){
   const start=field.keys[(n*7919)%field.keys.length],expected=new Map([[start,0]]),queue=[start];

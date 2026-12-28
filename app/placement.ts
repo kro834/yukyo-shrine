@@ -39,7 +39,7 @@ export function* placeEverything({stage,seed,layout,doors,obstacles,goal,random}
   yield 'enemies';
   const beads=placeMagatama(layout.rooms,obstacles,upperFixed);
   yield 'blue beads';
-  beads.push(...placeRedMagatama(layout.cells,halls,obstacles,seededRandom(seed^0x5231)));
+  beads.push(...placeRedMagatama(layout.cells.filter(c=>!shuts.has(c.x+','+c.z)),halls,obstacles,seededRandom(seed^0x5231)));
   yield 'red beads';
   const goldPoints=halls.filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!gated(p)&&!pointHits(obstacles,p.x,p.z,1));
   if(!goldPoints.length)throw new Error('No accessible gold location');

@@ -11,7 +11,7 @@ const across=(x:number)=>`translate3d(${x.toFixed(2)}%,0,0)`;
 type MarkKey='torii'|'bundle'|'stairs'|'station'|'toll';
 /** Later ones lie on top and stand where they belong: where the bell will ring matters more than where the gate is.
  * `room`: what a mark takes of the band, in percent, on the narrowest strip and in large letters; `word`: what its name takes besides. */
-const MARKS:readonly {key:MarkKey;icon:InkName;room:number;word?:number}[]=[{key:'station',icon:'cart',room:11,word:26},{key:'stairs',icon:'stairUp',room:11},{key:'bundle',icon:'bundle',room:17},{key:'torii',icon:'torii',room:28},{key:'toll',icon:'toll',room:10}];
+const MARKS:readonly {key:MarkKey;icon:InkName;room:number;word?:number}[]=[{key:'station',icon:'cart',room:11,word:26},{key:'stairs',icon:'stairUp',room:11},{key:'bundle',icon:'bundle',room:17},{key:'torii',icon:'torii',room:11,word:26},{key:'toll',icon:'toll',room:10}];
 /** All marks in one hand, the important ones first. What lies behind waits at the end of the band, one after the other; a name steps back
  * before it runs into a neighbour, and of two signs on one spot only the first is drawn. */
 const places=(root:HTMLElement)=>{

@@ -2,15 +2,16 @@
    Nothing here blurs, and only transform and opacity ever change, so the picture behind is never painted again. */
 @layer reset,tokens,parts,hud,touch,screens,state;
 @layer touch{
- .ring{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;contain:strict;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;visibility:hidden;opacity:0;transition:opacity .22s,visibility 0s .22s;color:var(--washi);--word:.37}
+ .ring{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;contain:strict;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;visibility:hidden;opacity:0;transition:opacity .22s,visibility 0s .22s;color:var(--washi);--word:.37;--ground:#0c14248c;--edge:0 0 0 1.5px var(--under)}
+ .ring *{box-sizing:border-box}.ring .ring-probe{box-sizing:content-box}
  .ring[data-shown]{visibility:visible;opacity:1;transition:opacity .22s}
- .ring-probe{position:absolute;left:0;top:0;width:0;height:0;box-sizing:content-box;visibility:hidden;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)}
- .ring .spot{position:absolute;display:grid;place-items:center;box-sizing:border-box;width:var(--d);height:var(--d);min-width:0;min-height:0;margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);padding:0;border:0;border-radius:50%;background:none;color:inherit;font:inherit;letter-spacing:0;pointer-events:none;appearance:none;-webkit-appearance:none;outline:0;transition:opacity .16s,visibility 0s}
+ .ring-probe{position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)}
+ .ring .spot{position:absolute;display:grid;place-items:center;width:var(--d);height:var(--d);min-width:0;min-height:0;margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);padding:0;border:0;border-radius:50%;background:none;color:inherit;font:inherit;letter-spacing:0;pointer-events:none;appearance:none;-webkit-appearance:none;outline:0;transition:opacity .16s,visibility 0s}
  .ring .spot[data-off],.ring[data-shown=ready] .spot:not([data-slot=menu]),.ring[data-shown=ready] .stick,.ring:not([data-wheel]) .petal{opacity:0;visibility:hidden;transition:opacity .16s,visibility 0s .16s}
 
  /* A thin flat ground lets the night through; the dark line outside the gold and under the words is what holds on snow and on lamplight. */
- .ring .plate{position:absolute;inset:0;border-radius:50%;background:#0c14248c;border:1.4px solid var(--gilt);box-shadow:0 0 0 1.5px var(--under);transition:transform var(--t-answer)}
- .ring .seal-word{position:relative;display:flex;align-items:baseline;justify-content:center;font:600 calc(var(--d)*var(--word))/1 var(--serif);white-space:nowrap;-webkit-text-stroke:3px var(--under);paint-order:stroke}
+ .ring .plate{position:absolute;inset:0;border-radius:50%;background:var(--ground);border:1.4px solid var(--gilt);box-shadow:var(--edge);transition:transform var(--t-answer)}
+ .ring .seal-word{position:relative;display:flex;align-items:baseline;justify-content:center;font:600 calc(var(--d)*var(--word))/1 var(--serif);white-space:nowrap}.ring :is(.seal-word,.seal-left){-webkit-text-stroke:3px var(--under);paint-order:stroke}
  .ring .seal-word small{font-size:max(12px,.56em);font-weight:600}
  .ring .seal-word[data-four]{display:grid;justify-items:center;font-size:calc(var(--d)*.26);line-height:1.14;letter-spacing:.04em}
  .ring[data-text=large]{--word:.43}.ring[data-text=large] .seal-word[data-n='3']{font-size:calc(var(--d)*.39)}.ring[data-text=large] .seal-word[data-four]{font-size:calc(var(--d)*.3)}
@@ -23,55 +24,56 @@
  /* While something recovers the word gives its place to the seconds, over a level that sinks. */
  .ring .seal-well{position:absolute;inset:3px;overflow:hidden;border-radius:50%}
  .ring .seal-fill{position:absolute;inset:0;background:var(--gilt-veil);transform-origin:50% 100%;transform:scaleY(0)}
- .ring .seal-left{position:absolute;inset:0;display:grid;place-items:center;padding-top:.36em;font:600 calc(var(--d)*.42)/1 var(--sans);font-variant-numeric:tabular-nums;-webkit-text-stroke:3px var(--under);paint-order:stroke}
+ .ring .seal-left{position:absolute;inset:0;display:grid;place-items:center;padding-top:.36em;font:600 calc(var(--d)*.42)/1 var(--sans);font-variant-numeric:tabular-nums}
  .ring :is([data-state=cooling],[data-state=active]) .seal-word{position:absolute;top:13%;left:0;right:0;font-size:max(12px,calc(var(--d)*.21))}
  .ring :is([data-state=cooling],[data-state=struck],[data-state=empty]) .plate{border-color:var(--gilt-2)}
  .ring [data-state=cooling] :is(.seal-word,.seal-left){color:var(--washi-2)}
  .ring [data-state=active]{color:var(--frost)}.ring [data-state=active] .plate{border-color:currentColor}.ring [data-state=active] .seal-fill{background:var(--frost-veil)}
  .ring [data-state=struck] .seal-word{opacity:.4}
  .ring .seal-strike{position:absolute;inset:8%;border-radius:50%;background:linear-gradient(to top right,transparent 47.5%,var(--shu) 48% 52%,transparent 52.5%)}
- .ring [data-state=empty] :is(.relic,.seal-word){opacity:.4}
- .ring [data-state=lit]{color:var(--gilt-hi)}.ring [data-state=lit] .plate{border-color:var(--gilt-hi);background:linear-gradient(var(--gilt-veil) 0 0),#0c14248c}
+ .ring [data-state=empty] .relic,.ring:not([data-pictures]) [data-state=empty] .seal-word{opacity:.4}
+ .ring [data-state=lit]{color:var(--gilt-hi)}.ring [data-state=lit] .plate{border-color:var(--gilt-hi);background:linear-gradient(var(--gilt-veil) 0 0),var(--ground)}
  .ring [data-state=low] .plate{border-color:var(--frost)}
  /* The one gold leaf of the night lies on 使う, and only while there is something to use. The worn rim of the sheet stays outside: on a disc it reads as dirt. */
- .ring [data-state=call]{color:var(--on-leaf)}.ring [data-state=call] .plate{border-color:var(--leaf);background:var(--tex-leaf,none) 50%/auto 140%,var(--leaf);box-shadow:0 0 0 1.5px var(--under),inset 0 0 0 2.6px var(--leaf),inset 0 0 0 3.8px var(--on-leaf-line)}.ring [data-state=call] .seal-word{-webkit-text-stroke:0}
+ .ring [data-state=call]{color:var(--on-leaf)}.ring [data-state=call] .plate{border-color:var(--leaf);background:var(--tex-leaf,none) 50%/auto 140%,var(--leaf);box-shadow:var(--edge),inset 0 0 0 2.6px var(--leaf),inset 0 0 0 3.8px var(--on-leaf-line)}.ring [data-state=call] .seal-word{-webkit-text-stroke:0}
 
  /* The thing itself, not a sign for it. Its word stands in until the pictures are there. */
  .ring .relic{position:relative;display:none;width:calc(var(--d)*.86);height:calc(var(--d)*.86);background:var(--tex-relics) 0 0/400% 300% no-repeat}
- .ring[data-pictures] .relic{display:block}.ring[data-pictures] .relic+.seal-word{display:none}
+ .ring[data-pictures] .relic{display:block}.ring[data-pictures] :not(.petal)>.relic+.seal-word{display:none}
+ /* On the open wheel three things lie side by side under a moving finger: there the word stays, on the upper rim. */
+ .ring[data-pictures] .petal .seal-word{position:absolute;top:-.55em;font-size:max(13px,calc(var(--d)*var(--word)*.66))}.ring[data-pictures] .petal .seal-word small{font-size:1em}
  .ring .relic[data-relic=mirror]{background-position:100% 0}.ring .relic[data-relic=bell]{background-position:0 50%}.ring .relic[data-relic=ward]{background-position:33.333% 50%}
- .ring .seal-count{position:absolute;right:0;bottom:0;display:grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;box-sizing:border-box;border-radius:.75em;background:var(--konshi-0);font:600 12px/1 var(--sans);font-variant-numeric:tabular-nums}
+ .ring .seal-count{position:absolute;right:0;bottom:0;display:grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.75em;background:var(--konshi-0);font:600 12px/1 var(--sans);font-variant-numeric:tabular-nums}
  .ring[data-text=large] .seal-count{font-size:14px}
  .ring-menu{position:relative;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}.ring-menu [data-fill]{fill:currentColor;stroke:none}
 
  /* A finger is answered before anything is decided; a hint lights the key it names. */
  .ring [data-lit] .plate,.ring [data-hint] .plate{border-width:2.6px;border-color:var(--gilt-hi)}
- .ring [data-down] .plate{transform:scale(.94);border-color:var(--gilt-hi);background:linear-gradient(var(--gilt-veil) 0 0),linear-gradient(var(--gilt-veil) 0 0),#0c14248c;transition:none}
- .ring [data-state=call][data-down] .plate{background:linear-gradient(rgb(255 255 255/.24) 0 0),var(--leaf)}
+ .ring [data-down] .plate{transform:scale(.94);border-color:var(--gilt-hi);background:linear-gradient(var(--gilt-veil) 0 0),linear-gradient(var(--gilt-veil) 0 0),var(--ground);transition:none}
+ .ring [data-state=call][data-down] .plate{background:linear-gradient(#fff3cf3d 0 0),var(--leaf)}
  .ring .petal[data-down] .plate{transform:scale(1.1);border-width:2.6px}
 
  /* 使う held: a gold ring closes, from two half discs that only turn. */
  .ring .use-ring{position:absolute;inset:-7px;border-radius:50%;visibility:hidden}.ring [data-busy] .use-ring{visibility:inherit}
  .ring .use-ring>i{position:absolute;top:0;bottom:0;width:50%;overflow:hidden}.ring .use-ring>i:first-child{right:0}.ring .use-ring>i:last-child{left:0}
- .ring .use-ring>i>i{position:absolute;top:0;width:200%;height:100%;box-sizing:border-box;border-radius:50%;border:4px solid transparent;transform:rotate(-180deg)}
- .ring .use-ring>i:first-child>i{right:0;border-top-color:var(--gilt-hi);border-right-color:var(--gilt-hi);rotate:45deg}
- .ring .use-ring>i:last-child>i{left:0;border-bottom-color:var(--gilt-hi);border-left-color:var(--gilt-hi);rotate:45deg}
+ .ring .use-ring>i>i{position:absolute;top:0;width:200%;height:100%;border-radius:50%;border:4px solid transparent;border-top-color:var(--gilt-hi);border-right-color:var(--gilt-hi);transform:rotate(-180deg)}
+ .ring .use-ring>i:first-child>i{right:0;rotate:45deg}.ring .use-ring>i:last-child>i{left:0;rotate:225deg}
 
  .ring[data-wheel] .spot:not(.petal,[data-slot=kit],[data-slot=menu]){opacity:.15}
  .ring[data-wheel] .spot[data-off]{opacity:0}
 
  /* The stick: where the thumb landed, how far it is, and at 76 points the arc that means running. */
  .stick{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;transition:opacity .16s}
- .stick-base{position:absolute;left:-48px;top:-48px;width:96px;height:96px;box-sizing:border-box;border-radius:50%;border:1.4px solid var(--washi);box-shadow:0 0 0 1.5px #060a138c,inset 0 0 0 1.5px #060a1366;opacity:.5}
- .stick-knob{position:absolute;left:-26px;top:-26px;width:52px;height:52px;box-sizing:border-box;border-radius:50%;background:#0c14248c;border:1.4px solid var(--washi);box-shadow:0 0 0 1.5px #060a138c;will-change:transform}
+ .stick-base{position:absolute;inset:-48px auto auto -48px;width:96px;height:96px;border-radius:50%;border:1.4px solid var(--washi);box-shadow:var(--edge),inset 0 0 0 1.5px var(--under);opacity:.5}
+ .stick-knob{position:absolute;inset:-26px auto auto -26px;width:52px;height:52px;border-radius:50%;background:var(--ground);border:1.4px solid var(--washi);box-shadow:var(--edge);will-change:transform}
  .stick[data-live] .stick-base{opacity:.7}.stick[data-live] .stick-knob{border-color:var(--gilt-hi)}
  /* The arc of 120 degrees is the breath as well: it turns out of its window as the breath runs out. */
- .stick-run{position:absolute;left:-77px;top:-77px;width:154px;height:154px;border-radius:50%;clip-path:polygon(50% 50%,-10% 15.4%,-10% -10%,110% -10%,110% 15.4%);opacity:.5;transition:opacity .12s}
- .stick-run>i{position:absolute;inset:0;box-sizing:border-box;border-radius:50%;border:3px solid transparent;border-top-color:var(--washi);will-change:transform}
- .stick-run>i::after{content:'';position:absolute;inset:-3px;box-sizing:border-box;border-radius:50%;border:3px solid transparent;border-top-color:var(--washi);transform:rotate(30deg)}
- .stick-run>i::before{content:'';position:absolute;inset:-3px;box-sizing:border-box;border-radius:50%;border:3px solid transparent;border-top-color:var(--washi);transform:rotate(-30deg)}
+ .stick-run{position:absolute;inset:-77px auto auto -77px;width:154px;height:154px;border-radius:50%;clip-path:polygon(50% 50%,-10% 15.4%,-10% -10%,110% -10%,110% 15.4%);opacity:.5;transition:opacity .12s}
+ .stick-run>i{position:absolute;inset:0;will-change:transform}
+ .stick-run>i,.stick-run>i::before,.stick-run>i::after{box-sizing:border-box;border-radius:50%;border:3px solid transparent;border-top-color:var(--washi)}
+ .stick-run>i::before,.stick-run>i::after{content:'';position:absolute;inset:-3px;transform:rotate(30deg)}.stick-run>i::before{transform:rotate(-30deg)}
  .stick[data-near] .stick-run{opacity:.8}.stick[data-run] .stick-run{opacity:1}.stick[data-run] .stick-run>i,.stick[data-run] .stick-run>i::before,.stick[data-run] .stick-run>i::after{border-top-color:var(--gilt-hi)}
- .stick[data-run] .stick-knob{background:linear-gradient(var(--gilt-veil) 0 0),#0c14248c}
+ .stick[data-run] .stick-knob{background:linear-gradient(var(--gilt-veil) 0 0),var(--ground)}
 
  /* Two places where words of the hud and keys want the same spot. On a large screen the name of the place makes room for ≡, as it does on a low one;
     held low and left-handed, the goal steps back while 使う stands on it. */

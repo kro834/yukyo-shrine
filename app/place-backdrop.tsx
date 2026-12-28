@@ -51,6 +51,27 @@ function Painted({className,ratio,paint,id,style}:{className:string;/** Height o
 /** 印: `solid` leaves the characters white in red ground, otherwise red lines on the paper. */
 export const Print=memo(({text,solid,round,className='',style}:{text:string;solid?:boolean;round?:boolean;className?:string;style?:CSSProperties})=><Painted className={'print '+className} style={style} ratio={1} id={text+(solid?1:0)+(round?1:0)} paint={w=>seal(text,w,{solid,round,seed:text.charCodeAt(0)})}/>);
 Print.displayName='Print';
+/** One small picture per frame: nine at once would hold up the hand that is already on the first. */
+const waiting=new Set<()=>void>();let turn=0;
+const inTurn=()=>{const [job]=waiting;if(job){waiting.delete(job);job();}turn=waiting.size?requestAnimationFrame(inTurn):0;};
+const SMALL={slip:{vx:.5,vy:.46,near:.80},leaf:{vx:.5,vy:.54,near:1.2}} as const;
+/** A place as small as a stamp, by the same brush. A slip carries letters above it, so its sky runs out into the paper. */
+export const Miniature=memo(({stage,kind}:{stage:StageId;kind:keyof typeof SMALL})=>{
+ const ref=useRef<HTMLCanvasElement>(null);
+ useEffect(()=>{
+  const el=ref.current;if(!el)return;
+  const draw=()=>{
+   const k=Math.min(devicePixelRatio,2),w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k),x=el.getContext('2d');if(!w||!h||!x||(el.width===w&&el.height===h))return;el.width=w;el.height=h;
+   placePainter(x,stage,{...SMALL[kind],w,h,seed:PLACE_SEED})(STEPS);
+   if(kind==='slip'){const g=x.createLinearGradient(0,0,0,h*.5);g.addColorStop(0,'#000');g.addColorStop(1,'#0000');x.globalCompositeOperation='destination-out';x.fillStyle=g;x.fillRect(0,0,w,h*.5);x.globalCompositeOperation='source-over';}
+   el.dataset.done='';
+  };
+  const o=new ResizeObserver(()=>{waiting.add(draw);turn||=requestAnimationFrame(inTurn);});o.observe(el);
+  return()=>{o.disconnect();waiting.delete(draw);el.width=el.height=0;};
+ },[stage,kind]);
+ return <canvas ref={ref} className="mini" data-kind={kind} aria-hidden="true"/>;
+});
+Miniature.displayName='Miniature';
 /** The seal of a rank; a place that was only walked through has none and gets 済. */
 export const RankSeal=({rank,className}:{rank:Rank|null;className?:string})=>{const r=rank?RANK[rank]:{sign:'済'} as (typeof RANK)[Rank];return <Print key={r.sign} text={r.sign} solid={r.solid} round={r.round} className={className}/>;};
 /** The name of the game in gold, written with nine and fourteen strokes. */

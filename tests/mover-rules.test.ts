@@ -71,7 +71,7 @@ test('a hanging blind hides a face from him and him from the face, never from on
 test('three bells change white and black over, the knock is heard once each time, and the first is explained once to whoever saw it',()=>{
  begin();const g=movers.gates.find(q=>q.gate.colour==='white')!.gate;let news=0;
  for(let n=1;n<=3;n++){
-  alone();stand({x:g.x+g.out[0]*5,z:g.z+g.out[1]*5},Math.atan2(g.out[0],g.out[1]));toll();const sounds:string[]=[];let seen=false;
+  alone();stand({x:g.x+g.out[0]*2.4,z:g.z+g.out[1]*2.4},Math.atan2(g.out[0],g.out[1]));toll();const sounds:string[]=[];let seen=false;
   // The wave of the blinds needs most of half a minute to the far end of the house.
   wait(32,()=>{alone();sounds.push(...heard());seen||=!!(w.hintFacts() as {swapped?:boolean}).swapped;});if(seen)news++;
   assert.equal(movers.open,n%2?'black':'white');assert.equal(sounds.filter(s=>s==='swap').length,1,'one knock, not '+sounds.join());assert.ok(sounds.includes('gate'),'the near one is heard');

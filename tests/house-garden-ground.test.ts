@@ -1,10 +1,12 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
-import {DIR,type Motif} from '../app/corridor-plans.ts';
+import type {StaticBatch} from '../app/static-batch.ts';
+import {DIR,type Dir,type Motif} from '../app/corridor-plans.ts';
 import {raiseGardenGround} from '../app/house/garden-ground.ts';
 import {CEILING,DECK} from '../app/house/ground-above.ts';
 import {castWells} from '../app/house/ground-light.ts';
 import {FLAME,lanternPlace,stoneLantern} from '../app/house/ground-lantern.ts';
+import {steppingPlace} from '../app/house/ground-water.ts';
 import {QUIET,WATER,WET,joined,squaresOf,survey} from '../app/house/ground-plan.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import {layoutOf,perCell,raised,STAGES,type Piece} from './house-bench.ts';
@@ -84,6 +86,41 @@ test('five stones lead into a pond and end in its water, in one pond of a buildi
     assert.ok(rows.size>0,stage);const houses=new Set<number>();
     for(const [id,row] of rows){const g=layout.plan.gardens[id];assert.equal(g.motif,'pond');assert.equal(row.length,5);assert.ok(!houses.has(g.building));houses.add(g.building);}
   }
+});
+test('the stones start at a rail, in the pond of the building that lies most open',()=>{
+  for(const stage of ['shrine','abyss','orchestra','circus'] as const)for(const seed of [1,2]){
+    const {pieces,layout}=world(stage,seed),map=survey(layout),{edges,gardens,buildings}=layout.plan,rail=(x:number,z:number,d:Dir)=>edges.some(e=>e.bay==='rail'&&e.x===x&&e.z===z&&e.dir===d);let rows=0;
+    for(const b of buildings){
+      const place=steppingPlace({layout},b.index),ponds=gardens.filter(g=>g.motif==='pond'&&g.building===b.index);if(!place)continue;rows++;const {garden,p,d}=place;
+      assert.ok(rail(p.x-DIR[d][0],p.z-DIR[d][1],d),`${stage} ${seed} building ${b.index}`);
+      const flags=pieces.filter(q=>q.garden&&Math.abs(q.min[1]-WATER+.12)<.002&&Math.abs(q.max[1]-WATER-.08)<.002&&ponds.some(g=>g.id===map.at(...middle(q))?.garden.id));assert.equal(flags.length,5);
+      for(const q of flags)assert.equal(map.at(...middle(q)),p);
+      // Nowhere in the building do two cells in a row, open to both hands, begin at a rail if they do not here.
+      const wide=(q:{x:number;z:number},e:Dir)=>map.side(map.at(q.x,q.z)!,(2^e&2) as Dir)==='same'&&map.side(map.at(q.x,q.z)!,(3^e&2) as Dir)==='same';
+      if(!wide(p,d))for(const g of ponds)for(const q of map.of.get(g.id)??[])for(const e of [0,1,2,3] as const){const n=map.at(q.x+DIR[e][0],q.z+DIR[e][1]);if(!q.bridge&&n&&!n.bridge&&n.garden===g&&rail(q.x-DIR[e][0],q.z-DIR[e][1],e)&&wide(q,e))assert.ok(g===garden||g.lamp||layout.plan.pool,`${stage} ${seed} pond ${g.id}`);}
+    }
+    assert.ok(rows>1,stage);
+  }
+});
+/** Square metres in which two faces that look the same way up or down lie in one plane. */
+function flicker(batch:StaticBatch){
+  type P2=readonly [number,number];const tiles=new Map<string,P2[][]>();let sum=0;
+  const area=(q:readonly P2[])=>q.reduce((n,p,i)=>{const r=q[(i+1)%q.length];return n+p[0]*r[1]-p[1]*r[0];},0)/2;
+  const shared=(a:readonly P2[],b:readonly P2[])=>{let out=[...a];for(let i=0;i<3&&out.length;i++){const p=b[i],q=b[(i+1)%3],side=(r:P2)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);out=out.flatMap((r,j)=>{const s=out[(j+1)%out.length],x=side(r),y=side(s),t=x/(x-y);return [...(x>=0?[r]:[]),...(x*y<0?[[r[0]+(s[0]-r[0])*t,r[1]+(s[1]-r[1])*t] as P2]:[])];});}return out.length>2?area(out):0;};
+  for(const {geometry} of batch.build()){
+    const p=geometry.getAttribute('position'),index=geometry.index!;
+    for(let i=0;i<index.count;i+=3){
+      const [a,b,c]=[0,1,2].map(k=>index.getX(i+k)),y=p.getY(a);if(Math.abs(p.getY(b)-y)+Math.abs(p.getY(c)-y)>1e-4)continue;
+      let t:P2[]=[a,b,c].map(v=>[p.getX(v),p.getZ(v)] as const);const s=Math.sign(area(t));if(!s)continue;if(s<0)t=t.reverse();
+      const xs=t.map(v=>v[0]),zs=t.map(v=>v[1]);for(let x=Math.floor(Math.min(...xs)/2);x*2<Math.max(...xs);x++)for(let z=Math.floor(Math.min(...zs)/2);z*2<Math.max(...zs);z++){
+        const k=[s,Math.round(y*500),x,z].join(),old=tiles.get(k);if(!old){tiles.set(k,[t]);continue;}for(const o of old)sum+=shared(t,o);old.push(t);
+      }
+    }
+  }
+  return sum;
+}
+test('no two level faces lie in one plane, neither where walls cross nor where ribs do',()=>{
+  for(const stage of ['shrine','abyss','orchestra','ultrareal'] as const){const area=flicker(raised(stage,2,raiseGardenGround).kit.batch);assert.ok(area<.5,`${stage} ${area.toFixed(2)} square metres`);}
 });
 test('a mooring post is no taller than a child, and no two stand in a line',()=>{
   for(const stage of GARDENED){

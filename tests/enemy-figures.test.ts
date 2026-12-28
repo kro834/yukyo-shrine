@@ -99,3 +99,8 @@ test('every body in sight darkens the floor under itself and under each loaded f
  for(let i=0;i<3;i++){w.shade.getMatrixAt(i,m);for(const p of [[0,0],[.9,0],[0,.9],[-.6,-.6]]){v.set(p[0],0,p[1]).applyMatrix4(m);assert.ok(Math.abs(v.y-slope(v.x,v.z)-.012)<.002,`${v.y-slope(v.x,v.z)}`);}}
  w.bodies.withoutActors(()=>assert.equal(w.shade.visible,false));assert.equal(w.shade.visible,true);w.bodies.setEnabled(false);assert.equal(w.shade.visible,false);w.bodies.dispose();
 });
+test('the beam of the torch is the only light that is held back for beings, and never twice',()=>{
+ const w=raise([enemy(0,'normal')]),material=(w.figures()[0].getObjectByName('figure') as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial,lib=THREE.ShaderLib.standard;
+ const shader={uniforms:THREE.UniformsUtils.clone(lib.uniforms),vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader};material.onBeforeCompile(shader as never,null as never);
+ assert.equal(shader.fragmentShader.split('spotLight.position,spotLight.position').length,2);assert.match(shader.fragmentShader,/shyPeak/);assert.ok(shader.fragmentShader.includes('#include <opaque_fragment>'));w.bodies.dispose();
+});

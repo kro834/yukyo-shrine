@@ -10,19 +10,19 @@ import {rayHits,segmentHits} from './spatial.ts';
 /** 立ち姿, played: an ordinary mask is where one sees it and does not meet it. It walks there by the order that every patrol
  * obeys, waits out of sight until the visitor is about to look that way, takes one step and stands; once it has been seen it
  * takes its step back and walks its round. Its eyes and ears are open all the while, and nobody is told anything. */
-export const STAGING={night:3,first:180,/** Seconds between two of them. */rest:45,/** Seconds before another try, when nobody got to stand. */again:5,seen:1.2,stay:8,/** For so long it waits out of sight beyond the hour it expected. */wait:30,/** Metres of way within which a visitor is on the way there. */from:8,to:260,/** Cells of way by which a visitor may wander off again before the mask gives them up. */detour:8} as const;
+export const STAGING={night:3,first:180,/** Seconds between two of them. */rest:45,/** Seconds before another try, when nobody got to stand. */again:5,seen:1.2,stay:8,/** For so long it waits out of sight beyond the hour it expected. */wait:45,/** Metres of way within which a visitor is on the way there. */from:8,to:260,/** Cells of way by which a visitor may wander off again before the mask gives them up. */detour:8} as const;
 /** Half the view as a cosine, as everywhere in the rules; heights of the visitor's eyes and of a masked face; metres to which a face is made out. */
 const VIEW=Math.cos(.75),EYES=1.68,FACE=1.5,SIGHT=36;
 /** A held mask looks at a point so far ahead of it; within .45 m it would have arrived. */
 const AHEAD=.6,THERE=.5;
 /** Radians by which a figure keeps the visitor out of the corner of its eye. */
 const ASIDE=.22;
-/** Seconds of the trail behind the visitor, how many cells nearer they have come in that time if they are on the way, and metres that nobody runs in one of them. */
-const TRAIL=4,NEARER=1,LEAP=12;
+/** Seconds of the trail behind the visitor (longer than a halt to look about), how many cells nearer they have come in that time if they are on the way, and metres that nobody runs in one of them. */
+const TRAIL=9,NEARER=0,LEAP=12;
 /** Metres between the mask's way and the visitor's, so that they do not meet before. */
 const CLEAR_OF=12;
 /** Whoever walks through the house also looks about: they come later than the way is long. A mask that is late all the same is called off unseen. */
-const LOITER=1.5;
+const LOITER=2;
 /** Pace of an order, pace near its end, and seconds for the one step into view. The hotel is walked through at half of it. */
 const PACE={far:SWEEP_PACE,own:2.6,step:2.4},HOTEL={far:1.45,own:.85,step:5.6};
 type Act={scene:Scene;mask:Enemy;leave:Position;/** Where the visitor is expected to come into view, and a few steps later. */first:Position;then:Position;phase:'walk'|'wait'|'step'|'stand'|'leave';left:number;seen:number;/** The fewest cells of way so far: whoever goes away again is not awaited. */far:number};
@@ -129,13 +129,13 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
   const eta=(far:number)=>far*4/Math.max(speed,2);
   const cast=()=>{
     const at=trail[head],past=trail[(head+1)%TRAIL];if(at<0||past<0)return;
-    let best:Act|null=null,most=0;
+    let best:Act|null=null;
     for(const scene of scenes){
       if(used.has(scene.beat.building))continue;const far=scene.view[at],before=scene.view[past];
-      if(far*4<STAGING.from||far*4>STAGING.to||before-far<NEARER)continue;
-      const n=expect(scene,at);if(!n||plot.worth<=most)continue;
+      if(far*4<STAGING.from||far*4>STAGING.to||before-far<NEARER||best&&far>=best.far)continue;
+      const n=expect(scene,at);if(!n)continue;
       const time=eta(far)*LOITER,mask=choose(scene,n,time),leave=mask&&wayOut(scene);if(!mask||!leave)continue;
-      most=plot.worth;best={scene,mask,leave,first:middle(plot.first),then:middle(plot.then),phase:'walk',left:time+STAGING.wait,seen:0,far};
+      best={scene,mask,leave,first:middle(plot.first),then:middle(plot.then),phase:'walk',left:time+STAGING.wait,seen:0,far};
     }
     if(best){act=best;send(best.mask,best.leave,pace.far);}
   };

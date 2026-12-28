@@ -51,6 +51,9 @@ export const SAG=`float lampVoltage(vec3 at){float s=abs(floor((at.x+2.)/16.)+fl
 const MOON={garden:'2.0',boards:'vec3(15.0,22.0,34.0)'};
 /** Metres that a ray towards the moon climbs and drifts west for every metre it goes north. */
 const CLIMB=N.y/-N.z,DRIFT=N.x/N.z,HIGH=(lip:number,eaves:number)=>(lip-eaves*CLIMB).toFixed(3);
+/** Between a garden and a roof the map would mix two grounds, up to three metres apart, and the first hand of boards behind
+ * a rail would lie in moonlight. Where a reading is such a mixture it is taken again from within the surface's own cell. */
+const OWN_CELL=(lift:number)=>`if(lampEarth.a>${(N.inner+.01).toFixed(2)}&&lampEarth.a<.99){vec2 cells=.25/lampGrid.zw,cell=(lampFrom.xz-lampGrid.xy)*.25,rim=.5*cells/vec2(textureSize(lampField,0).xy);lampEarth=textureLod(lampField,vec3((floor(cell)+clamp(fract(cell),rim,1.0-rim))/cells,${lift.toFixed(1)}),0.0);}`;
 /** Moon and open sky at a surface, from what `LampField.light` says about the ground below it: over the rail, under the
  * eaves and between the posts, at the height where the surface is. What faces the sky from the top of a roof lies outside. */
 const NIGHT=`
@@ -71,7 +74,7 @@ function lightLoop(sag:boolean,lift:number|null){
  must('IncidentLight directLight;',`IncidentLight directLight;
  vec3 lampAt=cameraPosition+(vec4(geometryPosition,0.0)*viewMatrix).xyz,lampFace=(vec4(nonPerturbedNormal,0.0)*viewMatrix).xyz,lampFrom=lampAt+lampFace*.36;
  // Read on the lit side of the surface, never inside the wall it belongs to.
- ${lift===null?'float lampLow=0.0;':`vec4 lampEarth=textureLod(lampField,vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0);float lampLow=lampEarth.r;`}vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
+ ${lift===null?'float lampLow=0.0;':`vec4 lampEarth=textureLod(lampField,vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0);${OWN_CELL(lift)}float lampLow=lampEarth.r;`}vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
  vec4 lampSample=textureLod(lampField,lampUv,0.0),lampHue=textureLod(lampTint,lampUv,0.0);
  float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x,lampMoon=lampOpen,lampAir=lampOpen;vec3 lampBounce=vec3(0.0),lampSilver=vec3(1.0);${lift===null?'':NIGHT}
  if(lampLit>.0005){

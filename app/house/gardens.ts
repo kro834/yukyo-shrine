@@ -81,11 +81,11 @@ function buildParapet(kit:Kit,bay:Bay){
   const {frame:f,skin,edge}=bay,lacquer=LACQUERED.has(kit.stage),key:MaterialKey=lacquer?'candyRed':skin.post;
   kit.stand(f.cx,f.cz);if(edge.bay==='lattice'){buildLattice(kit,bay,2.75);return;}
   buildRail(kit,bay,lacquer);
-  for(const t of postsOf(bay)){if(t===-1||t===0)continue;const [x,z]=f.point(t,2);post(kit,f,t,2,RAIL-.02,KNOBBED,skin,key,.085);kit.add(knob(kit.mobile).translate(x,KNOBBED,z),skin.knob);}
+  for(const t of postsOf(bay)){if(t===-1||t===0)continue;const [x,z]=f.point(t,2);post(kit,f,t,2,RAIL-.02,KNOBBED,skin,key,.085,5);kit.add(knob(kit.mobile).translate(x,KNOBBED,z),skin.knob);}
 }
 /** 擬宝珠, the onion of bronze on the posts of a bridge. */
 function knob(plain:boolean){
-  return new THREE.LatheGeometry((plain?[[.085,.02],[.075,.09],[.006,.19]]:[[.095,0],[.05,.03],[.08,.075],[.062,.135],[.006,.2]]).map(([r,y])=>new THREE.Vector2(r,y)),plain?4:6);
+  return new THREE.LatheGeometry((plain?[[.085,.02],[.075,.09],[.006,.19]]:[[.095,0],[.05,.03],[.08,.075],[.062,.135],[.006,.2]]).map(([r,y])=>new THREE.Vector2(r,y)),plain?4:5);
 }
 /** Underside of the lintel. Halls look out higher than galleries, so that the moon stands free under their eaves. */
 const lintelOf=(kit:Kit,cell:Cell,edge:OpenEdge)=>Math.min(cell.section==='hall'&&edge.bay!=='lattice'?4.2:SKIN(kit.stage).hood?3.27:9,(openSides(kit.layout).covers.get(cell.x+','+cell.z)?.h??cell.h)-LINTEL);
@@ -145,8 +145,8 @@ function buildLattice(kit:Kit,bay:Bay,top:number){
   f.box(a.t,(top+low)/2,2.075,a.w,top-low,.03,'black',IN);f.box(a.t,(top+low)/2,2.045,a.w,top-low,.03,skin.outside,OUT);
   kit.air='garden';
   for(let i=0;i<n;i++)f.box(-2+(i+.5)*4/n,top/2,1.985,.045,top,.045,skin.cap,IN|LEFT|RIGHT);
-  for(const y of kit.mobile?[.9]:[.5,1.4,2.3])f.box(0,y,1.955,4,.05,.03,skin.cap,IN|PY|NY);
-  if(!kit.mobile)for(const y of [.8,2])f.box(a.t,y,2.075,a.w,.07,.03,skin.lintel,OUT|PY|NY);
+  for(const y of kit.mobile?[.9]:[.5,1.4,2.3])f.box(0,y,1.955,4,.05,.03,skin.cap,IN|(y>1.6?NY:PY));
+  if(!kit.mobile)for(const y of [.8,2])f.box(a.t,y,2.075,a.w,.07,.03,skin.lintel,OUT);
   kit.air=air;
   // Beside a rail or a way through one sees the lattice from its end: a jamb closes it there.
   for(const [i,s] of [-1,1].entries()){
@@ -162,7 +162,7 @@ function buildFoot(kit:Kit,bay:Bay){
   kit.level(ground);
   if(cell.section==='bridge'){
     for(const t of mobile?[0]:[-1,1])post(kit,f,t,1.8,-.3,height(t)-.05,skin,skin.stilt,.09,5);
-    if(!mobile&&least>1.1)f.box(0,least*.55,1.8,4,.12,.07,skin.stilt,f.IN|f.OUT|PY|NY);
+    if(!mobile&&least>1.1)f.box(0,least*.55,1.8,4,.12,.07,skin.stilt,f.IN|f.OUT);
     return;
   }
   // A high foot leans out like the wall of a castle, on both sides of a corner alike.

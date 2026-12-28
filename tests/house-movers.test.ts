@@ -6,7 +6,6 @@ import {createHouseMovers,gatePlates,knock,lifted,raiseGateFrames,slide,type Lea
 import {BLIND,LEAF,MoverRuntime} from '../app/mover-motion.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import type {WorldMaterials} from '../app/world-materials.ts';
-import type {Kit} from '../app/build-kit.ts';
 import {STAGES,layoutOf,raised} from './house-bench.ts';
 /** The moving leaves in a scene without a picture. */
 function house(stage:StageId='shrine',seed=17,{mobile=false,frames=true}={}){
@@ -34,7 +33,7 @@ test('every face of a leaf looks the way its normal says',()=>{
 });
 for(const stage of STAGES)test(`${stage}: what stands still leaves the way free`,()=>{
   for(const [seed,mobile] of [[17,false],[2,true]] as const){
-    let kit!:Kit;const {layout,pieces,lamps}=raised(stage,seed,k=>raiseGateFrames(kit=k),{mobile}),planes=[...layout.movers.moons,...layout.movers.gates,...layout.movers.blinds];
+    const {kit,layout,pieces,lamps}=raised(stage,seed,raiseGateFrames,{mobile}),planes=[...layout.movers.moons,...layout.movers.gates,...layout.movers.blinds];
     assert.ok(pieces.length||!planes.length);
     for(const p of pieces){
       const long=Math.max(p.max[0]-p.min[0],p.max[2]-p.min[2]);assert.ok(long<=4.4,`${p.material} ${long}`);

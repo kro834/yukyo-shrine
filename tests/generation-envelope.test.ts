@@ -9,7 +9,13 @@ test('shared straight and corner wall joints produce a single full height post',
  c.add({x:0,z:2,alongX:true,h:3.8});c.add({x:4,z:2,alongX:true,h:4.2});
  c.add({x:2,z:4,alongX:false,h:3.6});
  assert.equal(c.values().length,4);
- assert.deepEqual(c.values().find(p=>p.x===2&&p.z===2),{x:2,z:2,h:4.2});
+ assert.deepEqual(c.values().find(p=>p.x===2&&p.z===2),{x:2,z:2,from:0,to:4.2});
+ // Bays of two terraces share one post: from the foot of the lower one to the head of the higher one, whichever came first.
+ for(const lowFirst of [true,false]){
+  const t=createWallPostCollector(),low=()=>t.add({x:0,z:2,alongX:true,h:3.8},()=>-.6),high=()=>t.add({x:4,z:2,alongX:true,h:3},()=>1);
+  if(lowFirst){low();high();}else{high();low();}
+  assert.equal(t.values().length,3);assert.deepEqual(t.values().find(p=>p.x===2),{x:2,z:2,from:-.6,to:4});
+ }
 });
 
 test('outer buildings have continuous indoor floors and room-height ceilings; other stages have no stray paddies',()=>{

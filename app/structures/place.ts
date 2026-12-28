@@ -1,3 +1,4 @@
+import {atOnce} from '../build-progress.ts';
 import type {Position} from '../movement.ts';
 import {seededRandom} from '../seeded-random.ts';
 import type {Cell,Room} from '../shrine-layout.ts';
@@ -21,6 +22,8 @@ const PLACE_STREAM=0x5c0e7a,REACH=49;
 export const LONGEST_RUN=13,APART=13,FARTHEST=40;
 /** A world never has fewer structures than this when it can be helped, and none gives up its site for the budget below it. */
 export const FEWEST=6;
+/** Draws between two frames. */
+const AT_A_TIME=24;
 const DRAWS=120,GREETING_DRAWS=240,CHOICE=5,CROWN=13,EYE=1.68,ROOFS=4.6;
 const STEP=[SPAN,1,-SPAN,-1] as const,xOf=(i:number)=>(i>>7)-64,zOf=(i:number)=>(i&127)-64;
 /** Below and between the upper decks there is no height for a crown. */
@@ -188,9 +191,11 @@ function firstCourt(stage:StageId):{kind:Pick<Kind,'id'|'name'|'top'|'tris'>;pla
   return stage==='ultrareal'?{kind:{...revolvingDoor,id:'rinzo',name:()=>revolvingDoor.name},plans:revolvingDoor.plans}:null;
 }
 
-/** All structures of one world. Every family draws from a stream of its own, so switching one off moves no other draw. */
-export function placeStructures(input:PlaceInput,kinds:readonly Kind[]):StructurePlan{
-  const {stage,seed,salt,budget}=input,ground=new Ground(input),of=new Map(kinds.map(k=>[k.id,k])),spawn={x:Math.round(input.spawn.x/SIZE),z:Math.round(input.spawn.z/SIZE)};
+/** All structures of one world. Every family draws from a stream of its own, so switching one off moves no other draw.
+ * Every `yield` is a point where the browser may draw a frame. */
+export function* raisePlaces(input:PlaceInput,kinds:readonly Kind[]):Generator<void,StructurePlan>{
+  const {stage,seed,salt,budget}=input,ground=new Ground(input);yield;
+  const of=new Map(kinds.map(k=>[k.id,k])),spawn={x:Math.round(input.spawn.x/SIZE),z:Math.round(input.spawn.z/SIZE)};
   const sub=(f:string)=>seededRandom((seed^salt^PLACE_STREAM^hash(f))>>>0),mix=sub('mix');
   const [tower,water,second,crawl,mill,nest,room]=Array.from({length:7},mix),placed:Placed[]=[],family=new Set<KindId>();
   const add=(kind:Pick<Kind,'id'|'name'|'top'|'tris'>,plan:Plan,at:{x:number;z:number;turn:number;met:readonly Met[];way:number;name?:string})=>{
@@ -216,18 +221,20 @@ export function placeStructures(input:PlaceInput,kinds:readonly Kind[]):Structur
     if(stage==='mountain')family.add('butai');if(stage==='ultrareal')family.add('rinzo');
   };
   const pools=new Map<string,{lay:Lay;bases:Int32Array}[]>();
-  const pool=(kind:Kind,plans:readonly Plan[])=>{
-    const k=kind.id+plans.map(p=>kind.plans.indexOf(p)).join();let list=pools.get(k);
-    if(!list)pools.set(k,list=plans.flatMap(p=>laysOf(p)).map(lay=>({lay,bases:ground.broad(lay,!kind.underDeck)})).filter(p=>p.bases.length));return list;
+  const pool=function*(kind:Kind,plans:readonly Plan[]){
+    const k=kind.id+plans.map(p=>kind.plans.indexOf(p)).join();let list=pools.get(k);if(list)return list;
+    pools.set(k,list=[]);let n=0;for(const p of plans)for(const lay of laysOf(p)){const bases=ground.broad(lay,!kind.underDeck);if(bases.length)list.push({lay,bases});if(++n%4===0)yield;}
+    yield;return list;
   };
   /** Draws sites for one family and keeps the one that is seen best. */
-  const put=(id:KindId,o:{plans?:readonly number[];within?:number;seen?:boolean}={}):boolean=>{
+  const put=function*(id:KindId,o:{plans?:readonly number[];within?:number;seen?:boolean}={}):Generator<void,boolean>{
     const kind=of.get(id);if(!kind||kind.max<1||family.has(id)&&placed.filter(p=>p.kind===id).length>=(id==='taiko'?kind.max:1))return false;
     const random=sub(id+placed.filter(p=>p.kind===id).length+(o.plans?.join()??'')+(o.within??'')),reach=(o.within??0)**2;
     const close=(base:number)=>(xOf(base)-spawn.x)**2+(zOf(base)-spawn.z)**2<=reach;
-    const list=pool(kind,o.plans?o.plans.map(n=>kind.plans[n]).filter(Boolean):kind.plans).map(p=>o.within?{...p,bases:p.bases.filter(close)}:p).filter(p=>p.bases.length);if(!list.length)return false;
+    const list=(yield* pool(kind,o.plans?o.plans.map(n=>kind.plans[n]).filter(Boolean):kind.plans)).map(p=>o.within?{...p,bases:p.bases.filter(close)}:p).filter(p=>p.bases.length);if(!list.length)return false;
     const lanes=o.seen?walkable(ground,cellCode(spawn.x,spawn.z),14):[];let best:Site|null=null,most=-1,met=0;
     for(let n=0;n<(o.seen?GREETING_DRAWS:DRAWS)&&met<(o.seen?1:CHOICE);n++){
+      if(n%AT_A_TIME===AT_A_TIME-1)yield;
       const {lay,bases}=list[Math.floor(random()*list.length)],base=bases[Math.floor(random()*bases.length)],x=xOf(base)+lay.mx,z=zOf(base)+lay.mz;
       if(Math.hypot(x-spawn.x,z-spawn.z)<5||!clear(x,z))continue;
       const site=ground.detail(lay,base);if(!site||o.seen&&!lanes.some(l=>ground.sees(l,site.x,site.z,kind.top,2.5)))continue;
@@ -235,31 +242,35 @@ export function placeStructures(input:PlaceInput,kinds:readonly Kind[]):Structur
     }
     if(!best)return false;family.add(id);return add(kind,best.lay.plan,{x:xOf(best.base),z:zOf(best.base),turn:best.lay.turn,met:best.met,way:best.way});
   };
-  const either=(first:KindId,then:KindId)=>put(first)||put(then);
-  court();
-  if(!((stage==='outer'||stage==='circus')&&(put('shoro',{within:24,seen:true})||put('shoro',{within:30}))))put('shoro');
-  if(stage==='mountain'){put('narabi',{plans:[1]})||put('narabi',{plans:[2]});put('yane');put('taiko');}
+  /** The first of these that finds a site. */
+  const either=function*(...wishes:readonly (readonly [KindId,Parameters<typeof put>[1]?])[]){for(const w of wishes){const found=yield* put(...w);yield;if(found)return;}};
+  court();yield;
+  if(stage==='outer'||stage==='circus')yield* either(['shoro',{within:24,seen:true}],['shoro',{within:30}],['shoro']);else yield* either(['shoro']);
+  if(stage==='mountain'){yield* either(['narabi',{plans:[1]}],['narabi',{plans:[2]}]);yield* either(['yane']);yield* either(['taiko']);}
   else{
-    either(tower<.62?'sazae':'yane',tower<.62?'yane':'sazae');
-    const [a,b]:KindId[]=water<.5?['taiko','butai']:['butai','taiko'];either(a,b);
+    yield* either([tower<.62?'sazae':'yane'],[tower<.62?'yane':'sazae']);
+    const [a,b]:KindId[]=water<.5?['taiko','butai']:['butai','taiko'];yield* either([a],[b]);
   }
-  const drum=stage!=='ultrareal'&&!family.has('rinzo')&&crawl<.5;either(drum?'rinzo':'azekura',drum?'azekura':family.has('rinzo')?'azekura':'rinzo');
-  const optional:Placed[]=[],extra=(id:KindId,o:{plans?:readonly number[]}={})=>{if(put(id,o)){optional.push(placed[placed.length-1]);return true;}return false;};
-  const again=()=>stage!=='mountain'&&extra(family.has('butai')?'taiko':'butai');
-  if(second<.5)again();
-  const wheel=mill<.7&&extra('suisha');
-  if((stage==='shrine'||stage==='outer')&&nest<.4)extra('narabi',{plans:[0]});
+  const drum=stage!=='ultrareal'&&!family.has('rinzo')&&crawl<.5;yield* either([drum?'rinzo':'azekura'],[drum?'azekura':family.has('rinzo')?'azekura':'rinzo']);
+  const optional:Placed[]=[],extra=function*(id:KindId,o:{plans?:readonly number[]}={}){const found=yield* put(id,o);yield;if(found)optional.push(placed[placed.length-1]);return found;};
+  const again=function*(){if(stage!=='mountain')yield* extra(family.has('butai')?'taiko':'butai');};
+  if(second<.5)yield* again();
+  const wheel=mill<.7&&(yield* extra('suisha'));
+  if((stage==='shrine'||stage==='outer')&&nest<.4)yield* extra('narabi',{plans:[0]});
   if(stage!=='circus'&&stage!=='mountain'&&(stage==='outer'||room<.5))findRoom(ground,of.get('grand'),sub('grand'),clear,add);
   if(!wheel&&stage!=='mountain'&&stage!=='ultrareal')findDeckEdge(ground,of.get('hoist'),sub('hoist'),clear,add);
   // A poor draw is made good: a second bridge or stage, then the mill.
-  if(placed.length<FEWEST&&second>=.5)again();
-  if(placed.length<FEWEST&&!family.has('suisha'))extra('suisha');
+  if(placed.length<FEWEST&&second>=.5)yield* again();
+  if(placed.length<FEWEST&&!family.has('suisha'))yield* extra('suisha');
+  yield;
 
   const cost=(p:Placed)=>{const t=p.kind==='court'?COURTS[stage]!.tris:of.get(p.kind)!.tris;return p.fine===false?t.phone:t.high;},total=()=>placed.reduce((n,p)=>n+cost(p),0);
   while(total()>budget&&placed.length>FEWEST&&optional.length)placed.splice(placed.indexOf(optional.pop()!),1);
   for(let n=placed.length-1;n>0&&total()>budget;n--)placed[n]={...placed[n],fine:false};
   return assemble(placed.map((p,index)=>({...p,index})),{stage,seed,tris:total()});
 }
+/** The same at once. */
+export const placeStructures=(input:PlaceInput,kinds:readonly Kind[])=>atOnce(raisePlaces(input,kinds));
 function longestWay(ground:Ground,lay:Lay,base:number,met:readonly Met[]){
   let far=0;const at=met.map(m=>base+lay.ports[m.mouth].at+lay.ports[m.mouth].step*(m.stub+1));
   met.forEach((m,i)=>{const steps=ground.spread(at[i],FARTHEST);for(let j=i+1;j<met.length;j++)far=Math.max(far,(steps[at[j]]<0?FARTHEST:steps[at[j]])+m.stub+met[j].stub);});return far;

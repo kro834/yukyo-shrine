@@ -55,6 +55,6 @@ void test('the search line speaks in one order',()=>{
  assert.deepEqual(COUNT_WORDS,['一','二','三','四','五','六']);
 });
 void test('the lanes are walked by the navigation the lanterns stand on',()=>{
- const layout=createSectorLayout(17,'shrine'),nodes=new Enemies(layout.cells,[...layout.obstacles,...STAIRS]).nodes,list=districts(layout.sectors);
+ const layout=createSectorLayout(17,'shrine'),nodes=new Enemies(layout.walked,[...layout.obstacles,...STAIRS]).nodes,list=districts(layout.sectors);
  for(const d of list)assert.ok([...nodes.values()].some(p=>districtAt(list,p)===d));
 });

@@ -1,5 +1,3 @@
-// Copy into tests/circus-navigation.test.ts.  Imports deliberately resolve from
-// that final location; this external proposal never modifies the Site.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSectorLayout} from '../app/sector-layout.ts';
@@ -24,7 +22,7 @@ function navigation(layout:ReturnType<typeof createSectorLayout>,items:Obstacle[
  // Build the expanded spatial index once: segmentBlocked reuses it for every
  // graph edge instead of allocating a new expanded obstacle array per edge.
  const walls=expanded(items),clear=(a:Point,b:Point)=>!segmentBlocked(a,b,walls);
- const nodes=new Map(layout.cells.map(c=>[c.x+','+c.z,{x:c.x*4,z:c.z*4}]));
+ const nodes=new Map(layout.walked.map(c=>[c.x+','+c.z,{x:c.x*4,z:c.z*4}]));
  for(const [key,p] of nodes)if(blocked(p,items))nodes.delete(key);
  const queue=[...nodes].filter(([,p])=>Math.hypot(p.x-SPAWN.x,p.z-SPAWN.z)<6&&clear(SPAWN,p)).map(([key])=>key),seen=new Set(queue);
  assert.ok(queue.length,'spawn needs at least one clear layout node');

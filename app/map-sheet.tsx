@@ -8,7 +8,7 @@ type Floor=0|1|2;
 /** Signs that only the key has as icons: on the sheet they are drawn at once. */
 type KeySign='opening'|'gate'|'shut';
 /** What the sheet explains, in the order of its use; only what is on it. */
-export const MAP_KEY:readonly {id:string;icon:MapIcon|KeySign;word:string}[]=[{id:'opening',icon:'opening',word:'まだ見ぬ口'},{id:'altar',icon:'altar',word:'祭壇'},{id:'bead',icon:'blue',word:'勾玉'},{id:'bundle',icon:'bundle',word:'落とした勾玉'},{id:'clue',icon:'gold',word:'手記の一字'},{id:'toll',icon:'toll',word:'鐘の場所'},{id:'stairs',icon:'up',word:'階段'},{id:'station',icon:'station',word:'乗り場'},{id:'tool',icon:'tool',word:'道具'},{id:'mirror',icon:'mirror',word:'鏡'},{id:'note',icon:'note',word:'手記'},{id:'shut',icon:'shut',word:'閉じた鐘戸'},{id:'gate',icon:'gate',word:'開いた鐘戸'}];
+export const MAP_KEY:readonly {id:string;icon:MapIcon|KeySign;word:string}[]=[{id:'opening',icon:'opening',word:'まだ見ぬ口'},{id:'altar',icon:'altar',word:'祭壇'},{id:'bead',icon:'blue',word:'勾玉'},{id:'bundle',icon:'bundle',word:'落とした勾玉'},{id:'clue',icon:'gold',word:'手記の一字'},{id:'toll',icon:'toll',word:'鐘の場所'},{id:'stairs',icon:'up',word:'階段'},{id:'station',icon:'station',word:'乗り場'},{id:'tool',icon:'tool',word:'道具'},{id:'mirror',icon:'mirror',word:'鏡'},{id:'note',icon:'note',word:'手記'},{id:'shut',icon:'shut',word:'閉じた戸'},{id:'gate',icon:'gate',word:'開いた戸'}];
 export const mapKey=(marks:readonly MapMark[],ink:Ink)=>{const has=new Set<string>(marks.map(m=>m.kind));if(ink.frontier().length)has.add('opening');if(ink.glows.size)has.add('bead');if(ink.plan.sketch?.marks.some(m=>m.kind==='gate'&&shown(ink,m)))has.add('gate').add('shut');return MAP_KEY.filter(k=>has.has(k.id));};
 const FLOORS=['一層','二層','三層'] as const;
 function Sign({icon}:{icon:MapIcon|KeySign}){

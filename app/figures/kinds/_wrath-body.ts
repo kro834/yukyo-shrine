@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {dice,mix,noise,smooth,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
 import {HOLE} from '../palette.ts';
 import {line,mound,pit} from '../relief.ts';
-import {ASH,BURNT,CHAR,COAL,along,block,burnt,core,facets,scorched,type Level} from './_wrath-wood.ts';
+import {ASH,BURNT,CHAR,COAL,TONGUE,along,block,burnt,core,facets,scorched,type Level} from './_wrath-wood.ts';
 
 const STONE:Stuff={color:'#4a463f',rough:.9,grain:.5,mottle:.5};
 /** Nothing that was dragged down a flight of steps is true any more: the left shoulder hangs, the joints run in slight waves. */
@@ -33,13 +33,13 @@ export function trunk(s:Sculpt){
   block(s,{levels:TRUNK.belly,...half,nu:20,nv:8,lean:1.22,bind:'belly'+k,seed:21+d,square:1.1,relief:muscle,warp:askew,ash:.45,chip:.008,splits:1});
   block(s,{levels:TRUNK.pelvis,...half,nu:15,nv:6,bind:'pelvis'+k,seed:31+d,square:1.1,warp:askew,ash:.6,chip:.012,relief:(x,y,z)=>-.016*Math.abs(Math.sin(Math.atan2(x,z)*7+y*16))*smooth(1.03,1.05,y)});
  }
- core(s,[...TRUNK.chest.slice(3)],'chest',{thin:.100,seed:3,heat:1,around:14,warp:askew});core(s,[[1.40,.302,.198],...TRUNK.belly.slice(1),[1.02,.29,.2]],'spine',{thin:.095,seed:5,around:14,warp:askew});
+ core(s,[...TRUNK.chest.slice(3)],'chest',{thin:.125,seed:3,heat:.8,around:14,warp:askew});core(s,[[1.40,.302,.198],...TRUNK.belly.slice(1),[1.02,.29,.2]],'spine',{thin:.120,seed:5,heat:.8,around:14,warp:askew});
  // Neck as thick as the jaw, sunk between the shoulders.
  block(s,{levels:[[2.12,.108,.108,0,.026],[2.04,.120,.118,0,.016],[1.985,.150,.134,0,.006],[1.93,.205,.150,0,0]],from:-Math.PI,to:Math.PI,nu:13,nv:4,bind:'neck',seed:41,cuts:[false,false],ash:.2,relief:(x,y,_z,f)=>f>0?.022*line(Math.abs(x),y,[[.030,1.95],[.080,2.10]],.022)-.012*line(x,y,[[0,1.95],[0,2.1]],.02):0});
 }
 /** Skirt of carved cloth: drawn tight over the thighs, blown to its right, where it still reaches half way to the knee; on its
  * left the fire has eaten it up to the belt. */
-export const PLATES:readonly (readonly [name:string,bearing:number,half:number])[]=[['frontR',-.52,.58],['frontL',.52,.58],['sideL',1.52,.56],['backL',2.60,.60],['backR',-2.60,.60],['sideR',-1.52,.56]];
+export const PLATES:readonly (readonly [name:string,bearing:number,half:number])[]=[['frontR',-.52,.58],['frontL',.52,.58],['sideL',1.52,.70],['backL',2.60,.60],['backR',-2.60,.70],['sideR',-1.52,.56]];
 /** Section of a carved fold: a broad back that ends in an edge, and behind the edge a steep, undercut flank. */
 const FOLD=[[0,0],[.24,.62],[.52,.94],[.74,1],[.84,.05]] as const;
 /** Where the folds of each board begin. No two are alike: broad where a thigh stands behind the cloth, crowded where it was gathered. */
@@ -49,16 +49,19 @@ export function skirt(s:Sculpt){
  PLATES.forEach(([name,at,half],k)=>{
   const cut=GATHERED[name],n=section.length*(cut.length-1),out=k%2?.014:0,
    column=(u:number)=>{const i=Math.round(u*n),j=Math.min(cut.length-2,Math.floor(i/section.length)),[t,f]=i===n?[1,0]:section[i%section.length],w=cut[j+1]-cut[j];return {q:mix(cut[j],cut[j+1],t),f,w};},
-   // Long on its right, gone on its left; teeth of unequal length, because fire climbs in tongues.
-   low=(q:number)=>{const b=at+half*(2*q-1),gone=smooth(-.35,.75,Math.sin(b+.25));return mix(.575,.895,gone)+.08*(noise(b*2.3+4,2.3)-.5)+.16*smooth(.50,.78,noise(b*4.3+1.7,7.7))-.07*smooth(.55,.8,noise(b*3.1,3.1))*gone+.10*smooth(.86,1,-Math.cos(b));},
-   row=(v:number)=>{const j=Math.round(v*(m+3));return j<=m?{v:j/m,inner:0}:{v:[1,.55,0][j-m-1],inner:1};};
-  s.net({nu:n,nv:m+3,exact:true,stuff:CHAR,bind:'skirt-'+name,shade:(p,u,v)=>{const c=column(u),w=row(v);return w.inner?.4:scorched(p)*mix(.45,1.1,c.f)*mix(1,.42,smooth(.62,1,w.v));},
-   blend:[[COAL,(p,_u,v)=>Math.max(burnt(p.x,p.y,p.z),smooth(.62,.98,row(v).v+.35*(noise(p.x*19,p.y*15,p.z*19)-.5)))],[ASH,(p,u,v)=>{const c=column(u),w=row(v);return w.inner?0:.36*c.f*smooth(.42,.72,noise(p.x*12,p.y*7,p.z*12+5))*(1-w.v*.6);}],[HOLE,(_p,_u,v)=>row(v).inner&&row(v).v<1?1:0]],
+   // Long on its right, gone on its left; teeth of unequal length, because fire climbs in tongues,
+   // but never up to the belt: a strip narrower than the cloth is thick would fold through itself.
+   low=(q:number)=>{const b=at+half*(2*q-1),gone=smooth(-.35,.75,Math.sin(b+.25));return Math.min(.955+.03*noise(b*6,1.9),mix(.615,.895,gone)+.08*(noise(b*2.3+4,2.3)-.5)+.16*smooth(.50,.78,noise(b*4.3+1.7,7.7))-.07*smooth(.55,.8,noise(b*3.1,3.1))*gone+.10*smooth(.86,1,-Math.cos(b)));},
+   row=(v:number)=>{const j=Math.round(v*(m+3));return j<=m?{v:j/m,inner:0}:{v:[1,.62,.20][j-m-1],inner:1};};
+  s.net({nu:n,nv:m+3,exact:true,stuff:CHAR,bind:'skirt-'+name,shade:(p,u,v)=>{const c=column(u),w=row(v);return w.inner?.45:scorched(p)*mix(.45,1.1,c.f)*mix(1,.42,smooth(.62,1,w.v));},
+   blend:[[COAL,(p,_u,v)=>Math.max(burnt(p.x,p.y,p.z),smooth(.62,.98,row(v).v+.35*(noise(p.x*19,p.y*15,p.z*19)-.5)))],[ASH,(p,u,v)=>{const c=column(u),w=row(v);return w.inner?0:.36*c.f*smooth(.42,.72,noise(p.x*12,p.y*7,p.z*12+5))*(1-w.v*.6);}],[TONGUE,(_p,_u,v)=>row(v).inner]],
    at:(u,J,p)=>{
     const {q,f,w:broad}=column(u),{v,inner}=row(J),a=at+half*(2*q-1),w=a-.32*v*v,edge=u<=0||u>=1,
      // A narrow fold stands high, a broad one lies flat and is crossed by two creases that hang from the hip.
      lift=(.030+.030*smooth(.55,.15,broad))*f*smooth(0,.25,v),crease=broad>.4?.013*Math.sin(v*9.5+q*7+k)*Math.sin(Math.PI*q)*smooth(.1,.35,v):0;
-    const thigh=.020*Math.exp(-(((Math.abs(a)-.50)/.34)**2)),push=out+lift+crease+thigh-(inner&&!edge?.032:0),wide=mix(.300,.352,v**.8)+push,depth=mix(.216,.262,v**.8)+push;
+    const thigh=.020*Math.exp(-(((Math.abs(a)-.50)/.34)**2)),
+     // Every second board lies underneath: its folds sink before they reach the neighbour, or the two would saw through each other.
+     under=k%2?1:smooth(0,.32,Math.min(q,1-q)),push=out+(lift+crease)*under-.026*(1-under)+thigh-(inner&&!edge?.044:0),wide=mix(.300,.352,v**.8)+push,depth=mix(.216,.262,v**.8)+push*(Math.cos(a)<0?.72:1);
     p.set(Math.sin(w)*wide-.035*v**2.2*(.5-.5*Math.sin(w)),mix(1.085,low(q+.06*v),v)+(inner?.008:0),Math.cos(w)*depth);askew(p);}});
  });
 }
@@ -103,8 +106,9 @@ export function arms(s:Sculpt){
  block(s,{levels:[[1.895,.034,.034,.350],[1.870,.078,.082,.352],[1.80,.102,.108,.360],[1.68,.092,.096,.402],[1.59,.084,.088,.434]],from:-Math.PI,to:Math.PI,nu:12,nv:6,bind:'armL',seed:121,square:1.1,relief:swell,cuts:[false,true],ash:.7,chip:.016,wall:.05});
  block(s,{levels:[[1.582,.080,.084,.437],[1.53,.074,.078,.456],[1.485,.066,.070,.466]],from:-Math.PI,to:Math.PI,nu:11,nv:3,bind:'stump',seed:123,cuts:[true,true],ash:.5,chip:.045,wall:.030});
  core(s,[[1.66,.09,.09,.41],[1.52,.074,.074,.458]],'armL',{thin:.034,around:7,heat:.3});
- // Torn wood: broad slivers that still lie against each other, one of them long, most of them short.
- const r=dice(17);for(let i=0;i<9;i++){const a=i/9*Math.PI*2+r()*.3,l=[.030,.105,.045,.020,.070,.035,.125,.050,.025][i],x=.463+Math.sin(a)*.044,z=Math.cos(a)*.046,far=.6+.5*r();s.strand([[x-.004,1.55,z],[x+.002,1.50,z],[.470+(x-.463)*far+.010*(r()-.5),1.485-l,z*far]],.036+.010*r(),.004+.006*r(),{steps:2,flat:.85,stuff:CHAR,bind:'stump',shade:()=>.7+.5*r()});}
+ // What it broke off in: the wall of the hollow limb itself, torn into teeth that are nowhere alike, one long, most short.
+ const TORN=[.125,.030,.060,.012,.095,.022,.045,.012,.110,.036,.070,.020],rim=TORN.length;
+ facets(s,{nu:rim,nv:3,bind:'stump',seed:127,ash:0,deep:(_i,j)=>j===3?1:0,shade:()=>.75,at:(i,j,p)=>{const a=i%rim/rim*Math.PI*2,l=TORN[i%rim],r=[.070,.068,.060-.10*l,.040][j];p.set(.463+.14*Math.max(0,1.50-[1.53,1.495,1.485-l,1.52][j])+Math.sin(a)*r,[1.53,1.495,1.485-l,1.52][j],Math.cos(a)*r);}});
 }
 /** The carved scarf: once it flew behind its head, now it lies across the shoulders. Four pieces, front and back, white with
  * ash and burnt gesso wherever nothing has struck it. This is the line one reads at forty metres. */
@@ -119,7 +123,7 @@ const between=(t:Edge,x:number,c:1|2|3|4)=>{let i=0;while(i<t.length-2&&x>t[i+1]
 const RIDGE:readonly (readonly [at:number,high:number])[]=[[0,.05],[.40,.62],[.74,1],[.74,1],[1,.04]],FOLDS=3;
 /** What has been struck off the scarf, in front and behind: where along it, how far across, and how large. Few and large, at the joints
  * and on the edges, so that the line stays a line. */
-const STRUCK:readonly (readonly (readonly [x:number,w:number,rx:number,rw:number])[])[]=[[[-.455,.95,.085,.50],[-.235,.0,.070,.26],[-.015,.98,.085,.34],[.262,.92,.090,.52],[.445,.10,.070,.40]],[[-.40,.98,.105,.46],[-.10,.0,.080,.28],[.06,1.0,.090,.40],[.29,.45,.075,.36],[.46,1.0,.070,.50]]];
+const STRUCK:readonly (readonly (readonly [x:number,w:number,rx:number,rw:number])[])[]=[[[-.455,.98,.080,.38],[-.235,.0,.070,.26],[-.015,.98,.085,.34],[.262,.96,.085,.36],[.445,.10,.070,.40]],[[-.40,.98,.105,.46],[-.10,.0,.080,.28],[.06,1.0,.090,.40],[.29,.45,.075,.36],[.46,1.0,.070,.50]]];
 export function scarf(s:Sculpt){
  const inner=new THREE.Vector3(),outer=new THREE.Vector3(),over=new THREE.Vector3(),ridge=s.detail<1?[RIDGE[0],[.40,.70],[.74,1],RIDGE[4]] as const:RIDGE,nv=along(s,8);
  for(const front of [true,false])SCARF.forEach(([a,b],k)=>{
@@ -134,8 +138,8 @@ export function scarf(s:Sculpt){
   // Every fold is a net of its own: a chisel leaves the crease between two of them sharp.
   for(let i=0;i<FOLDS;i++){const row=(u:number)=>ridge[Math.round(u*(ridge.length-1))],across=(u:number,x:number)=>mix(crease(i,x),crease(i+1,x),row(u)[0]);
    s.net({nu:ridge.length-1,nv,exact:true,flip:front,stuff:BURNT,bind,at:(u,v,p)=>at(across(u,mix(a,b,v)),row(u)[1],0,v,p),
-    blend:[[ASH,(p,u)=>.5*(1-row(u)[1])+.35*smooth(.45,.8,noise(p.x*9,p.y*13,p.z*13+3))],
-     [COAL,(_p,u,v)=>Math.max(.80*smooth(.45,0,row(u)[1]),chip(across(u,mix(a,b,v)),v,mix(a,b,v)))]],shade:(_p,u,v)=>1-.45*chip(across(u,mix(a,b,v)),v,mix(a,b,v))});}
+    blend:[[{...ASH,grain:.45},(p,u)=>.30*(1-row(u)[1])+.30*smooth(.45,.8,noise(p.x*9,p.y*13,p.z*13+3))],
+     [{...COAL,grain:.45},(_p,u,v)=>Math.max(.42*smooth(.3,0,row(u)[1]),chip(across(u,mix(a,b,v)),v,mix(a,b,v)))]],shade:(_p,u,v)=>1-.45*chip(across(u,mix(a,b,v)),v,mix(a,b,v))});}
   s.net({nu:2,nv,exact:true,flip:!front,stuff:CHAR,bind,at:(u,v,p)=>at(u,0,u>0&&u<1?1:0,v,p)});
   // The faces of the joints, and of the breaks.
   const rows=Array.from({length:FOLDS},(_,i)=>ridge.slice(i?1:0).map(([q,h])=>[i,q,h] as const)).flat();

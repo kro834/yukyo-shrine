@@ -1,11 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {RING,RING_MARGIN,breathOf,candlesLit,ringClear,ringPoint,ringSpots} from '../app/altar-ring.ts';
-import {createSectorLayout} from '../app/sector-layout.ts';import {seededRandom} from '../app/seeded-random.ts';import {ShrineGoal} from '../app/shrine-goal.ts';import {STAGES,type StageId} from '../app/stage-profile.ts';import type {Position} from '../app/movement.ts';
+import {STAGES,type StageId} from '../app/stage-profile.ts';import type {Position} from '../app/movement.ts';
+import {evening} from './corridor-bench.ts';
 /** The altar room exactly as the world chooses it. */
-function place(stage:StageId,seed:number){
- const layout=createSectorLayout(seed,stage),random=seededRandom(seed^0x918237),rooms=layout.expansionAreas.filter(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2),room=rooms[Math.floor(random()*rooms.length)];
- const goal=new ShrineGoal({x:(room.x1+room.x2)*2,z:(room.z1+room.z2)*2-15.5},.7);return {room,goal,walls:[...layout.obstacles,...goal.walls]};
-}
+const place=(stage:StageId,seed:number)=>{const {room,goal,obstacles:walls}=evening(stage,seed);return {room,goal,walls};};
 const distance=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z);
 for(const stage of Object.keys(STAGES) as StageId[])test(`${stage}: nine candles stand free inside the altar room, on five seeds`,()=>{
  for(const seed of [1,2,3,17,99]){

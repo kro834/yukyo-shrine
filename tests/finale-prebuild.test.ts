@@ -15,6 +15,9 @@ test('both final pursuers are built hidden at load, so the finale frame construc
   for(const kind of ['hatred','wrath'])assert.equal(w.scene.children.filter(o=>o.name==='horror-'+kind&&!o.visible).length,1,kind);
   const gold=w.scene.children.find(o=>o.name==='magatama-gold-yokocho')!;w.camera.position.set(gold.position.x,1.68,gold.position.z);assert.equal(w.press(),'gold');w.step(.05);
   assert.ok(w.finale);w.render(16);assert.equal(rigs(),before,'no rig is added when the finale begins');
+  // It takes shape during the last four seconds before it moves; until then nothing is drawn, not even in the mirror.
+  const boss=w.figures.enemies.actors[0];assert.ok((boss.wakeIn??0)>4);for(let i=0;i<60;i++)w.step(.05);assert.ok((boss.wakeIn??0)<4);
+  boss.position={x:w.camera.position.x+30,z:w.camera.position.z};
   // Walls hide figures from the renderer as well; the mirror shows them through walls.
   assert.ok(w.useMirror());w.render(32);
   assert.equal(w.scene.children.filter(o=>o.name==='horror-'+w.finale&&o.visible).length,1);

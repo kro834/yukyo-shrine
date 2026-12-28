@@ -34,8 +34,9 @@ function beams(kit:Kit,p:Plot){
 function mullions(kit:Kit,p:Plot,y:number){
   const x=p.x*4,z=p.z*4;for(const s of kit.mobile?[-2]:[-2,0]){kit.box(x,y-.06,z+s,4,.12,.07,'steel',NY|PZ|NZ);if(s===-2)kit.box(x+s,y-.05,z,.07,.1,4,'steel',NY|PX|NX);}
 }
-/** The ceiling of the opera is laid in fields; one sees their edges when somebody lights a match, and not before. */
-function coffer(kit:Kit,p:Plot,y:number){const x=p.x*4,z=p.z*4;kit.box(x,y-.09,z-2,4,.18,.2,'wood',NY|PZ|NZ);if(!kit.mobile)kit.box(x-2,y-.09,z,.2,.18,4,'wood',NY|PX|NX);}
+/** The ceiling of the opera is laid in fields; one sees their edges when somebody lights a match, and not before. The
+ * cross ribs are a finger thinner: two undersides in one plane would flicker wherever they cross. */
+function coffer(kit:Kit,p:Plot,y:number){const x=p.x*4,z=p.z*4;kit.box(x,y-.09,z-2,4,.18,.2,'wood',NY|PZ|NZ);if(!kit.mobile)kit.box(x-2,y-.08,z,.2,.16,4,'wood',NY|PX|NX);}
 /** Rock comes down in lumps; its corners are the same from every cell, so that no light falls between them. */
 function rocks(kit:Kit,p:Plot,y:number){
   const n=kit.mobile?1:2,s=new Sheet(),w=4/n,x0=p.x*4-2,z0=p.z*4-2,e=.5,h=(x:number,z:number)=>y-lump(x,z),at:number[]=[];

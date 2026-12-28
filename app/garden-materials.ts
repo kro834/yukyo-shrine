@@ -50,7 +50,7 @@ const AT='cameraPosition+(vec4(-vViewPosition,0.0)*viewMatrix).xyz';
 
 /** Moss and raked gravel are one program with two halves: a switch costs less than a shader more to build. */
 function soilFinish(material:THREE.MeshStandardMaterial,kind:0|1,noise:{value:THREE.Texture}){
-  composeFinish(material,'garden-soil-v10',shader=>{
+  composeFinish(material,'garden-soil-v1',shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenSoil:{value:kind}});
     put(shader,'fragmentShader',PARS_END,PARS_END+'\nuniform sampler2D gardenNoise;uniform float gardenSoil;');
     put(shader,'fragmentShader','#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+SOIL);
@@ -94,7 +94,7 @@ const SOIL=`{
  * knows where the sky is open: both are asked at the spot over which the mirrored ray passes at the height of a lamp and
  * at the height of a ridge. */
 function pondFinish(material:THREE.MeshStandardMaterial,clock:{value:number},noise:{value:THREE.Texture},plain:boolean){
-  composeFinish(material,'garden-pond-v10'+(plain?'-plain':''),shader=>{
+  composeFinish(material,'garden-pond-v1'+(plain?'-plain':''),shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenTime:clock});
     put(shader,'fragmentShader',PARS_END,PARS_END+'\n'+(plain?'#define POND_PLAIN\n':'')+POND_PARS);
     // The common light model must not add its own gloss: it only knows one lamp per spot, and not the right one.
@@ -131,7 +131,7 @@ vec3 pondShore(vec2 q,vec3 at,vec3 eye,vec2 slope,float far,float open,inout vec
  // Rooms behind their walls have lamps too, but whatever opens onto a garden has a little of its sky; under a roof
  // nothing tells the two apart, and all of it is fainter. Only close to a lamp may the map tell: farther off, the
  // shadows of posts and corners would lie on the water like oil.
- vec3 off=s.xyz/s.w;float near=1.0/(1.0+dot(off.xy,off.xy)*.12),seen=near*near*(open>0.0?min(1.0,hue.a*4.0):.45);vec3 light=hue.rgb*hue.rgb*lampTone*(power*seen);
+ vec3 off=s.xyz/s.w;float near=1.0/(1.0+dot(off.xy,off.xy)*.18),seen=near*near*(open>0.0?min(1.0,hue.a*4.0):.45);vec3 light=hue.rgb*hue.rgb*lampTone*(power*seen);
  wall=max(wall,light*(.06/(dot(off,off)+1.0)));return light*pondGlint(vec3(q.x+off.x,at.y+.6+off.z,q.y+off.y)-at,eye,slope*.5,.040,.13,.6,far);
 }
 #endif
@@ -166,9 +166,9 @@ vec3 pondMirror(float open){
   vec2 away=-eye.xz/eye.y;float reach=min(1.0,34.0/(3.1*length(away)+.01));
   away+=slope*6.0;
   #ifdef POND_PLAIN
-   lamps=.62*pondShore(at.xz+away*(2.4*reach),at,eye,slope,far,open,house);
+   lamps=.48*pondShore(at.xz+away*(2.4*reach),at,eye,slope,far,open,house);
   #else
-   lamps=.38*(pondShore(at.xz+away*(3.2*reach),at,eye,slope,far,open,house)+pondShore(at.xz+away*(1.7*reach),at,eye,slope,far,open,house));
+   lamps=.29*(pondShore(at.xz+away*(3.2*reach),at,eye,slope,far,open,house)+pondShore(at.xz+away*(1.7*reach),at,eye,slope,far,open,house));
   #endif
   // The lamps in sight that stand nearest have an image of their own, in the very place where it belongs.
   for(int i=0;i<streakCount;i++)if(streakLamp[i].w>0.0)lamps+=streakColor[i]*lampTone*(lampMix.x*streakLamp[i].w*pondGlint(streakLamp[i].xyz-at,eye,slope,rough,.0085,.45,far));
@@ -189,7 +189,7 @@ vec3 pondMirror(float open){
 
 /** Leaves are too thin to have a shaded side. The tops of bamboo swing slowly, each a little later than its neighbour. */
 function foliageFinish(material:THREE.MeshStandardMaterial,clock:{value:number}){
-  composeFinish(material,'garden-foliage-v10',shader=>{
+  composeFinish(material,'garden-foliage-v1',shader=>{
     shader.uniforms.gardenTime=clock;
     put(shader,'vertexShader','#include <common>','#include <common>\nuniform float gardenTime;varying vec2 leafAt;');
     put(shader,'vertexShader','#include <begin_vertex>',`#include <begin_vertex>

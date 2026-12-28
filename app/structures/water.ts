@@ -157,7 +157,7 @@ void main(){
  c+=moonColor*moon*(pow(glint,24000.0)*.9+pow(glint,400.0)*.0025);
  for(int i=0;i<streakCount;i++){vec3 to=streakLamp[i].xyz-at;float r2=dot(to,to);to*=inversesqrt(r2);if(to.y<=0.0)continue;vec3 h=normalize(eye+to);
   // Drawn out toward the eye, as every lamp over water is.
-  float d=max(dot(up,h),0.0);c+=streakColor[i]*lampTone*lampMix.x*streakLamp[i].w*(.03+.97*pow(1.0-max(dot(eye,h),0.0),5.0))*(pow(d,1400.0)*9.0+pow(d,180.0)*.5)*to.y/(r2+2.0);}
+  float d=max(dot(up,h),0.0);c+=streakColor[i]*lampTone*lampMix.x*streakLamp[i].w*(.03+.97*pow(1.0-clamp(dot(eye,h),0.0,1.0),5.0))*(pow(d,1400.0)*9.0+pow(d,180.0)*.5)*to.y/(r2+2.0);}
  ${mirror?`// A picture taken from an upper storey shows other things, ten metres off.
  if(floorPlane.y>0.0&&abs(floorPlane.x-at.y)<1.0){
   // The picture was taken from the storey's floor, a little above this water: shift the ray by the difference of the two mirrored eyes.

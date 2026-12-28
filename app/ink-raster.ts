@@ -145,16 +145,18 @@ const lay=(v:MapView)=>{view_=v;cos=Math.cos(v.turn);sin=Math.sin(v.turn);taken.
 const at=(x:number,z:number)=>{const a=(x-view_.x)*view_.cell,b=(z-view_.z)*view_.cell;spot.x=view_.cx+a*cos-b*sin;spot.y=view_.cy+a*sin+b*cos;return spot;};
 const inside=(margin:number)=>spot.x>-margin&&spot.y>-margin&&spot.x<view_.width+margin&&spot.y<view_.height+margin;
 /** Away from one mark may be onto the next, so it looks again, three times at most. Every push turns with the sheet, otherwise a turn of the head would make things jump. */
-function aside(){
- for(let tries=0,moved=true;moved&&tries<3;tries++){moved=false;for(let i=0;i<fixed.n;i++){const a=fixed.x[i],b=fixed.y[i],far=fixed.r[i],dx=spot.x-a,dy=spot.y-b,d=Math.hypot(dx,dy);if(d>=far-.01)continue;moved=true;if(d<1){spot.x=a+(cos+sin)*far*.7072;spot.y=b+(sin-cos)*far*.7072;}else{spot.x=a+dx/d*far;spot.y=b+dy/d*far;}}}
+function aside(/** Pixels by which it is wider than a thing. */own=0){
+ for(let tries=0,moved=true;moved&&tries<3;tries++){moved=false;for(let i=0;i<fixed.n;i++){const a=fixed.x[i],b=fixed.y[i],far=fixed.r[i]+own,dx=spot.x-a,dy=spot.y-b,d=Math.hypot(dx,dy);if(d>=far-.01)continue;moved=true;if(d<1){spot.x=a+(cos+sin)*far*.7072;spot.y=b+(sin-cos)*far*.7072;}else{spot.x=a+dx/d*far;spot.y=b+dy/d*far;}}}
 }
 /** Free pixels round an upright box; negative where something lies on it. */
 function room(x:number,y:number,w:number,h:number,me:MapSay['me']){
  const {width,height,pin}=view_,gap=(a:number,b:number,r:number)=>Math.hypot(Math.max(0,Math.abs(a-x)-w),Math.max(0,Math.abs(b-y)-h))-r;
- let free=Math.min(x-w,y-h,width-x-w,height-y-h)-pin*.4;for(let i=0;i<taken.n&&free>-9;i++)free=Math.min(free,gap(taken.x[i],taken.y[i],taken.r[i]));return me?Math.min(free,gap(me.x,me.y,pin*.6)):free;
+ let free=Math.min(x-w,y-h,width-x-w,height-y-h)-pin*.4;for(let i=0;i<taken.n&&free>-9;i++)free=Math.min(free,gap(taken.x[i],taken.y[i],taken.r[i]));for(let i=0;i<holes.n&&free>-9;i++)free=Math.min(free,gap(holes.x[i],holes.y[i],holes.r[i]));return me?Math.min(free,gap(me.x,me.y,pin*.6)):free;
 }
 /** Words give way: they fade as something comes near, so that nothing flickers while the sheet turns. */
 const faint=(free:number)=>Math.max(0,Math.min(1,(free+2)/5));
+/** Words that stand keep others away, and as much as they can be read themselves: what gives way does so without a jump. */
+const written=(x:number,y:number,w:number,h:number,alpha:number)=>{const r=Math.min(w,h),n=Math.max(1,Math.ceil(Math.max(w,h)/r)),px=w>h?w-r:0,py=h>w?h-r:0;for(let i=0;i<n;i++){const t=n>1?i/(n-1)*2-1:0;taken.add(x+px*t,y+py*t,r*alpha);}};
 const beadOf=(skin:Readonly<MapSkin>,colour:'blue'|'red'|'gold')=>colour==='blue'?skin.blueBead:colour==='red'?skin.redBead:skin.goldBead;
 const plateBox=(v:MapView)=>Math.max(v.cell*1.2,v.pin*1.3,20);
 const gateSize=(v:MapView)=>Math.max(2.9,Math.min(v.pin*.24,v.cell*.6));
@@ -171,7 +173,7 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
  // Plates are the largest marks: they go before the things, which then step aside from them too.
  for(const m of marks){
   spots.add(NaN,NaN,0);if(m.kind!=='plate')continue;at(m.x/4,m.z/4);if(!inside(whole))continue;
-  aside();spots.x[spots.n-1]=spot.x;spots.y[spots.n-1]=spot.y;fixed.add(spot.x,spot.y,box*.6+pin*.6);taken.add(spot.x,spot.y,box*.6);
+  aside(box*.6-pin*.5);spots.x[spots.n-1]=spot.x;spots.y[spots.n-1]=spot.y;fixed.add(spot.x,spot.y,box*.6+pin*.6);taken.add(spot.x,spot.y,box*.6);
  }
  for(let i=0;i<marks.length;i++){
   const m=marks[i];if(m.kind==='toll'||m.kind==='plate')continue;at(m.x/4,m.z/4);if(!inside(whole))continue;
@@ -186,9 +188,17 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
   if(marks.some(m=>m.kind==='bead'&&(m.colour??'blue')===colour&&m.x/4>=r.x1-.5&&m.x/4<=r.x2+.5&&m.z/4>=r.z1-.5&&m.z/4<=r.z2+.5))continue;
   aside();fixed.add(spot.x,spot.y,pin*.7);taken.add(spot.x,spot.y,pin*.4);spots.x[spots.n-1]=spot.x;spots.y[spots.n-1]=spot.y;
  }
+ // The stones of the bell gates lie on their doorsteps and step aside for nothing: where they lie is what they say.
+ const gates=taken.n;if(sketch)for(const m of sketch.marks){if(m.kind!=='gate'||!shown(ink,m))continue;at(m.x,m.z);if(inside(0))taken.add(spot.x,spot.y,stone*1.3);}
+ // On a small sheet neighbouring openings run together: then one of them speaks for both.
+ const r=Math.max(3.2,Math.min(pin*.26,view.cell*.44));
+ next:for(const o of postsOf(ink)){
+  const {x,y}=at(o.x,o.z);if(!inside(-r*2))continue;for(let i=0;i<taken.n;i++)if(Math.abs(taken.x[i]-x)<taken.r[i]+r&&Math.abs(taken.y[i]-y)<taken.r[i]+r)continue next;for(let i=0;i<holes.n;i++)if(Math.hypot(holes.x[i]-x,holes.y[i]-y)<r*2.1)continue next;
+  holes.add(x,y,r);
+ }
+ // Words come last of all that looks for a place: a way that is open is worth more than a name.
+ marks.forEach((m,i)=>{if(m.kind==='plate'&&m.name&&!Number.isNaN(spots.x[i]))caption(ctx,spots.x[i],spots.y[i],m.name,box,skin,say);});
  if(sketch){
-  // The stones of the bell gates lie on their doorsteps and step aside for nothing: where they lie is what they say.
-  const gates=taken.n;for(const m of sketch.marks){if(m.kind!=='gate'||!shown(ink,m))continue;at(m.x,m.z);if(!inside(0))continue;taken.add(spot.x,spot.y,stone*1.3);}
   for(const n of sketch.names)if(ink.level[n.by])house(ctx,n,skin,say);
   let k=gates;const bled=say.bled??1,now=say.open??'white',was=say.was??now;
   for(const m of sketch.marks){
@@ -196,16 +206,11 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
    if(open!==before&&bled<1)paintGate(ctx,x,y,stone,black,before,across,1,skin);paintGate(ctx,x,y,stone,black,open,across,open===before?1:bled,skin);
   }
  }
- // On a small sheet neighbouring openings run together: then one of them speaks for both.
- const r=Math.max(3.2,Math.min(pin*.26,view.cell*.44));ctx.beginPath();
- next:for(const o of postsOf(ink)){
-  const {x,y}=at(o.x,o.z);if(!inside(-r*2))continue;for(let i=0;i<taken.n;i++)if(Math.abs(taken.x[i]-x)<taken.r[i]+r&&Math.abs(taken.y[i]-y)<taken.r[i]+r)continue next;for(let i=0;i<holes.n;i++)if(Math.hypot(holes.x[i]-x,holes.y[i]-y)<r*2.1)continue next;
-  holes.add(x,y,r);ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();
- }
+ ctx.beginPath();for(let i=0;i<holes.n;i++){const x=holes.x[i],y=holes.y[i];ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();}
  ctx.lineJoin='miter';ctx.strokeStyle=skin.ground;ctx.lineWidth=Math.max(1.5,r*.8);ctx.stroke();ctx.fillStyle=skin.opening;ctx.fill();
  marks.forEach((m,i)=>{
   const x=spots.x[i],y=spots.y[i];if(Number.isNaN(x)||m.kind==='lantern'||m.kind==='clue')return;
-  if(m.kind==='plate'){plate(ctx,x,y,m,box,view.turn,skin);if(m.name)caption(ctx,x,y,m.name,box,skin,say);return;}
+  if(m.kind==='plate'){plate(ctx,x,y,m,box,view.turn,skin);return;}
   const icon:MapIcon=m.kind==='stairs'?m.up?'up':'down':m.kind==='bead'?m.colour??'blue':m.kind as MapIcon,colour=m.kind==='bead'?beadOf(skin,m.colour??'blue'):m.kind==='altar'?skin.way:skin.mark;
   paintIcon(ctx,icon,x,y,m.kind==='altar'?pin*1.15:m.kind==='bead'?pin*.86:pin,colour,skin.ground);
  });
@@ -220,11 +225,11 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
 const columns=new Map<string,ReturnType<typeof nameColumns>>(),columnsOf=(text:string)=>{let c=columns.get(text);if(!c)columns.set(text,c=nameColumns(text));return c;};
 /** The name of a house, upright as on the boards of its bridges. */
 function house(ctx:CanvasRenderingContext2D,n:SketchName,skin:Readonly<MapSkin>,say:MapSay){
- const {place,what}=columnsOf(n.text),{pin,cell}=view_,px=Math.max(9.5,Math.min(pin*.62,cell*1.9)),small=Math.max(8.5,px*.74),w=(px+(place?small:0))/2,h=what.length*px*.53;
+ const {place,what}=columnsOf(n.text),{pin,cell}=view_,px=Math.max(11,Math.min(pin*.66,cell*1.9)),small=Math.max(9,px*.74),w=(px+(place?small:0))/2,h=what.length*px*.53;
  at(n.x,n.z);let {x,y}=spot,free=room(x,y,w,h,say.me);
  if(say.still)for(const [a,b] of n.also){if(free>1)break;at(a,b);const f=room(spot.x,spot.y,w,h,say.me);if(f>free){free=f;x=spot.x;y=spot.y;}}
  const alpha=faint(free);if(alpha<=.05)return;
- ctx.globalAlpha=alpha*.92;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.fillStyle=skin.water;
+ written(x,y,w,h,alpha);ctx.globalAlpha=alpha;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.fillStyle=skin.water;
  const write=(text:string,x:number,top:number,px:number)=>{ctx.font=`600 ${px.toFixed(1)}px ${skin.serif}`;ctx.lineWidth=px*.34;for(const pass of [0,1])for(let i=0;i<text.length;i++){const y=top+(i+.5)*px*1.06;if(pass)ctx.fillText(text[i],x,y);else ctx.strokeText(text[i],x,y);}};
  write(what,x-(place?small/2:0),y-h,px);if(place)write(place,x+px/2,y-h,small);ctx.globalAlpha=1;
 }
@@ -233,7 +238,7 @@ function caption(ctx:CanvasRenderingContext2D,x:number,y:number,text:string,box:
  const px=Math.max(9.5,view_.pin*.56),w=text.length*px/2,h=px*.55,down=box*.5+px*.8;let b=y+down,free=room(x,b,w,h,say.me);
  if(say.still&&free<0){const f=room(x,y-down,w,h,say.me);if(f>free){free=f;b=y-down;}}
  const alpha=faint(free+3);if(alpha<=.05)return;
- ctx.globalAlpha=alpha;ctx.font=`600 ${px.toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=px*.34;ctx.strokeText(text,x,b);ctx.fillStyle=skin.gold;ctx.fillText(text,x,b);ctx.globalAlpha=1;
+ written(x,b,w,h,alpha);ctx.globalAlpha=alpha;ctx.font=`600 ${px.toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=px*.34;ctx.strokeText(text,x,b);ctx.fillStyle=skin.gold;ctx.fillText(text,x,b);ctx.globalAlpha=1;
 }
 function name(ctx:CanvasRenderingContext2D,x:number,y:number,kana:string,pin:number,colour:string,skin:Readonly<MapSkin>){
  ctx.font=`600 ${(pin*.92).toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=pin*.3;ctx.strokeText(kana,x,y);ctx.fillStyle=colour;ctx.fillText(kana,x,y);

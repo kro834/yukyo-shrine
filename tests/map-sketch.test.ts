@@ -42,7 +42,7 @@ void test('without ink there is nothing, and a garden comes with the first floor
  for(const stage of ['shrine','ultrareal','outer'] as const){
   const {sketch,plan}=house(stage),ink=new Ink(plan);
   for(let i=0;i<sketch.gardens.length;i++)assert.equal(seen(ink,i),0);for(const m of sketch.marks)assert.equal(shown(ink,m),false);
-  const {calls,ctx}=recorder();paintCells(ctx,ink,allCells());assert.ok(!calls.some(c=>['moveTo','lineTo','arc','ellipse','quadraticCurveTo','fillText'].includes(c[0])||c[0]==='fill'),'a blank sheet is blank');
+  const {calls,ctx}=recorder();paintCells(ctx,ink,allCells());assert.deepEqual(calls.filter(c=>['moveTo','lineTo','arc','ellipse','quadraticCurveTo','fillText'].includes(c[0])),[],'a blank sheet is blank');const at=calls.findIndex(c=>c[0]==='clip');assert.ok(!calls.slice(at).some(c=>c[0]==='rect'));
   assert.ok(!(()=>{const {calls,ctx}=recorder();paintMarks(ctx,[],ink,view);return calls;})().some(c=>c[0]==='fillText'||c[0]==='arc'),'no name and no gate on it either');
   for(const [k,rim] of sketch.rim.entries()){
    if(!rim.length)continue;const one=new Ink(plan);one.copy([rim[0]]);const own=[...sketch.gardens.keys()].filter(i=>sketch.gardens[i]===k+1),known=own.map(i=>seen(one,i));

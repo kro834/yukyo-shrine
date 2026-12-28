@@ -2,7 +2,7 @@ import type {Kit} from '../build-kit.ts';
 import type {Cell,Room,Wall} from '../shrine-layout.ts';
 import {seededRandom} from '../seeded-random.ts';
 import {bench} from './joinery.ts';
-import {placeStructures,type PlaceInput} from './place.ts';
+import {placeStructures,raisePlaces,type PlaceInput} from './place.ts';
 import {turned} from './lift.ts';
 import {SIZE} from './plan.ts';
 import {StructureRuntime} from './runtime.ts';
@@ -27,6 +27,9 @@ const BY=new Map(KINDS.map(k=>[k.id,k])),SKIN_STREAM=0x5b1d2f;
 
 /** Chooses kinds and sites. Pure and quick: before the walls are raised, because `joined` tells them where to stay away. */
 export const planStructures=(input:PlaceInput,kinds:readonly Kind[]=KINDS):StructurePlan=>placeStructures(input,kinds);
+
+/** The same, a few milliseconds at a time. */
+export const raiseStructurePlan=(input:PlaceInput):Generator<void,StructurePlan>=>raisePlaces(input,KINDS);
 
 /** Builds all of them, a few milliseconds at a time. */
 export function* buildStructures(kit:Kit,plan:StructurePlan):Generator<void>{

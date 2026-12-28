@@ -8,7 +8,7 @@ import {boulder,limb,set} from './court-shapes.ts';
 import {edgeFrame,type EdgeFrame} from './frame.ts';
 import {Sheet,WATER,chance,dealt,joined,squaresOf,survey,type Plot,type Survey} from './ground-plan.ts';
 /** Black water: the moat between the houses and the ponds under the planks, held by stone on every side. */
-const BANKS=0x51ab07,POSTS=0x2f60c3,PONDS=0x4ad91e;
+const BANKS=0x51ab07,POSTS=0x2f60c3,PONDS=0x4ad91e,REEDS=0x6b3f27;
 /** How far the foot of a stone goes below the ground: deeper than anybody can see through black water. */
 const FOOT=-.42;
 const stoneOf=(kit:Kit):MaterialKey=>kit.stage==='abyss'?'rock':kit.hotel?'parallelTiles':'stone';
@@ -24,18 +24,19 @@ export function* raiseWater(kit:Kit):Generator<void>{
 /** A wall of dressed stone from `low` to `high`, laid in courses where it is higher than a man's knee, between `u0` and `u1`.
  * `look` are the faces that somebody can see, `crown` those that only its last course shows. */
 function masonry(kit:Kit,f:EdgeFrame,u0:number,u1:number,low:number,high:number,look:number,key:MaterialKey,crown=0){
-  const plain=kit.mobile,rows=high-low<.95?1:Math.max(2,Math.round((high-low)/(plain?1.2:.62))),h=(high-low)/rows,shared=look&f.IN&&look&f.OUT;
+  // Where two walls cross at a corner, one of them ends a finger lower: their crowns may not lie in one plane.
+  if(f.dx)high-=.012;const plain=kit.mobile,rows=high-low<.95?1:Math.max(2,Math.round((high-low)/(plain?1.2:.62))),h=(high-low)/rows,shared=look&f.IN&&look&f.OUT;
   for(let r=0;r<rows;r++){
     // Every course stands back a finger's breadth from the one below it, and its joint is never above theirs.
     const last=r===rows-1,d=u1-u0+(plain?0:(rows-1-r)*.03),joint=plain||rows===1?0:(chance(f.cx,f.cz,f.dir+r*7)-.5)*2.2,cuts=joint?[-2,joint,2]:[-2,2];
     for(let i=1;i<cuts.length;i++){const thick=d+(joint?chance(f.cx+i,f.cz,r)*.025:0);f.box((cuts[i]+cuts[i-1])/2,low+(r+.5)*h,shared?(u0+u1)/2:look&f.OUT?u0+thick/2:u1-thick/2,cuts[i]-cuts[i-1],h,thick,key,look|(last?PY|crown:plain?0:PY));}
   }
 }
-/** Three stones, none like the other, at the foot of a wall: `rise` is what they reach up to, above the ground of the water. */
+/** Three stones, none like the other and never as high as those they meet round a corner, at the foot of a wall: `rise` is what they reach up to, above the ground of the water. */
 function stones(kit:Kit,f:EdgeFrame,inner:number,outer:number,rise:number,random:()=>number,key:MaterialKey,ends:readonly [boolean,boolean],back=false){
   const n=kit.mobile?1:3,a=n===1?4:1.05+random()*.6,b=n===1?0:1.05+random()*.6,cut=n===1?[-2,2]:[-2,-2+a,2-b,2],high=Math.max(rise,WATER);
   for(let i=0;i<n;i++){
-    const middle=n===1||i===1,depth=outer-inner+(middle?.05:-.05)+random()*.07,top=high+(middle?.065:.035)+random()*.025;
+    const middle=n===1||i===1,depth=outer-inner+(middle?.05:-.05)+random()*.07,top=high+(middle?.065:.035)+(f.dx?0:.013)+random()*.011;
     f.box((cut[i]+cut[i+1])/2,(FOOT+top)/2,outer-depth/2,cut[i+1]-cut[i],top-FOOT,depth,key,f.IN|PY|(back?f.OUT:0)|(n>1&&middle||i===0&&ends[0]?f.LEFT:0)|(n>1&&middle||i===n-1&&ends[1]?f.RIGHT:0));
   }
 }
@@ -112,22 +113,31 @@ export function* raisePosts(kit:Kit):Generator<void>{
   }
 }
 const FLAGS=5,STRIDE=.74;
+/** Where the stones of a building begin: at a rail, so that whoever leans on it sees the row start at his own feet, and
+ * in the pond that lies most open. `d` is the way they go. */
+export function steppingPlace({layout}:Pick<Kit,'layout'>,building:number):{garden:Garden;p:Plot;d:Dir}|null{
+  const map=survey(layout),{plan}=layout,{pool}=plan,rails=new Set(plan.edges.filter(e=>e.bay==='rail').map(e=>[e.x,e.z,e.dir].join()));let best:{garden:Garden;p:Plot;d:Dir}|null=null,most=-1;
+  for(const garden of plan.gardens){
+    if(garden.motif!=='pond'||garden.building!==building)continue;
+    for(const p of map.of.get(garden.id)??[])for(const d of [0,1,2,3] as const){
+      if(p.bridge||map.side(p,(d^1) as Dir)!=='house')continue;let run=0;for(let q:Plot|undefined=p;q&&!q.bridge&&q.garden===garden;q=map.at(q.x+DIR[d][0],q.z+DIR[d][1]))run++;
+      if(run<2||pool&&Math.abs(p.x*4-pool.x)<9&&Math.abs(p.z*4-pool.z)<9||garden.lamp&&garden.lamp[0]===p.x&&garden.lamp[1]===p.z)continue;
+      // Out in the open rather than along a wall.
+      const open=Math.min(run,4)+2*[2,3].filter(k=>map.side(p,(k^d&2) as Dir)==='same').length+(rails.has([p.x-DIR[d][0],p.z-DIR[d][1],d].join())?20:0);if(open>most){most=open;best={garden,p,d};}
+    }
+  }
+  return best;
+}
 /** Five stones lead from the rim into the pond and stop in its middle. One pond in every building at most has them. */
+function* stepping(kit:Kit,building:number):Generator<void>{
+  const place=steppingPlace(kit,building);yield;if(!place)return;const {garden,p,d}=place,f=edgeFrame(kit,p.x,p.z,(d^1) as Dir),random=dealt(kit,PONDS,garden.id),stone=stoneOf(kit);kit.level(p.level);kit.air='garden';
+  for(let i=0;i<FLAGS;i++){const [x,z]=f.point((i%2?.13:-.13)+(random()-.5)*.1,1.35-i*STRIDE),w=.5+random()*.1;kit.add(set(flag(w,w*(.78+random()*.12),.2,random,kit.mobile?6:9),x,WATER-.12,z,random()*6),stone==='parallelTiles'?'stone':stone);}
+  kit.air=null;yield;
+}
+/** What grows in a pond, and what the circus hung over it. The first pond of a building also brings the stones, wherever they lie. */
 export function* raisePond(kit:Kit,garden:Garden,used:Set<number>):Generator<void>{
-  const map=survey(kit.layout),plots=(map.of.get(garden.id)??[]).filter(p=>!p.bridge),random=dealt(kit,PONDS,garden.id),{pool}=kit.layout.plan;kit.level(kit.layout.relief.gardens[garden.id].ground);
-  let best:{p:Plot;d:Dir;open:number}|null=null;
-  if(!used.has(garden.building))for(const p of plots)for(const d of [0,1,2,3] as const){
-    // From a rail one sees the row begin at one's own feet.
-    const from=map.side(p,(d^1) as Dir);if(from!=='house')continue;let run=0;for(let q:Plot|undefined=p;q&&!q.bridge&&q.garden===garden;q=map.at(q.x+DIR[d][0],q.z+DIR[d][1]))run++;
-    if(run<2||pool&&Math.abs(p.x*4-pool.x)<9&&Math.abs(p.z*4-pool.z)<9||garden.lamp&&garden.lamp[0]===p.x&&garden.lamp[1]===p.z)continue;
-    // Out in the open rather than along a wall.
-    const open=Math.min(run,4)+2*[2,3].filter(k=>map.side(p,(k^d&2) as Dir)==='same').length;if(!best||open>best.open)best={p,d,open};
-  }
-  if(best){
-    used.add(garden.building);const {p,d}=best,f=edgeFrame(kit,p.x,p.z,(d^1) as Dir);kit.air='garden';
-    for(let i=0;i<FLAGS;i++){const [x,z]=f.point((i%2?.13:-.13)+(random()-.5)*.1,1.35-i*STRIDE),w=.5+random()*.1;kit.add(set(flag(w,w*(.78+random()*.12),.2,random,kit.mobile?6:9),x,WATER-.12,z,random()*6),stoneOf(kit)==='parallelTiles'?'stone':stoneOf(kit));}
-    kit.air=null;yield;
-  }
+  if(!used.has(garden.building)){used.add(garden.building);yield* stepping(kit,garden.building);}
+  const map=survey(kit.layout),plots=(map.of.get(garden.id)??[]).filter(p=>!p.bridge),random=dealt(kit,REEDS,garden.id);kit.level(kit.layout.relief.gardens[garden.id].ground);
   for(const p of plots)if(!kit.hotel&&!kit.gothic&&kit.stage!=='abyss'&&!p.deck&&random()<(kit.mobile?.15:.4)){const d=([0,1,2,3] as const).find(e=>map.side(p,e)==='mass'||map.side(p,e)==='house');if(d!==undefined)reeds(kit,...edgeFrame(kit,p.x,p.z,d).point(-1.5+random()*3,1.35),random);}
   if(kit.circus&&plots.length>=3)yield* net(kit,plots,random);yield;
 }

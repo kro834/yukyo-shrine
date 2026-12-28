@@ -46,18 +46,20 @@ export function treadHeight(x:number,z:number,floor:number){
 }
 /** Height at which a body goes up: midway between the ramp and the edges, so that neither foot has to reach far. */
 export function bodyHeight(x:number,z:number,floor:number){const f=flightAt(x,z,floor);return f?floor+f.rise/2*Math.min(1,(z-f.minZ)/f.depth,(f.maxZ-z)/f.depth):floor;}
-/** Nothing about a being shines by itself. Mirrors, gilding and white paper right in front of the torch would outdo the
- * lanterns and be given a halo. It is the light that is held back, not the finished colour: above FULL only a small power of it
- * counts, so that sockets, cracks and ink keep their distance from the white around them. What still glints above SHY never
- * reaches WHITE. Where a triangle is seen exactly on edge its relief has no direction, and a single such point would be smeared
- * into a hole in the whole picture. */
-const FULL='.50',LESS='-.68',SHY='.72',WHITE='.92';
-const tame=(material:THREE.MeshStandardMaterial)=>composeFinish(material,'enemy-tame-v2',shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+/** The torch falls off with the square of the distance: whoever stands an arm away would be a white hole without a face. For
+ * beings its beam grows more gently from ALIKE metres inwards, as if the eye got used to it. It is held back before it falls
+ * on them, so that folds, sockets and shadows keep their full depth. The torch is the one cone that starts at the eye. */
+const ALIKE='7.0',GENTLE='1.35',BEAM='getSpotLightInfo( spotLight, geometryPosition, directLight );';
+/** Mirrors, gilding and white paper must not outdo the lanterns and be given a halo: above SHY light is pressed together and
+ * never reaches WHITE. Where a triangle is seen exactly on edge its relief has no direction, and a single such point would be
+ * smeared into a hole in the whole picture. */
+const SHY='.55',WHITE='.95';
+const tame=(material:THREE.MeshStandardMaterial)=>composeFinish(material,'enemy-tame-v3',shader=>{shader.fragmentShader=shader.fragmentShader
+ .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin)
+ .replace(BEAM,BEAM+`if(dot(spotLight.position,spotLight.position)<1.0)directLight.color*=pow(min(1.0,length(geometryPosition)/${ALIKE}),${GENTLE});`)
+ .replace('#include <opaque_fragment>',`
  outgoingLight=max(outgoingLight,vec3(0.0));float shyPeak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
- if(!(shyPeak<1e4))outgoingLight=vec3(0.0);else{
-  float shyLight=shyPeak/max(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),.12)/${FULL};
-  if(shyLight>1.0){float shyShare=pow(shyLight,${LESS});outgoingLight*=shyShare;shyPeak*=shyShare;}
-  if(shyPeak>${SHY})outgoingLight*=(${SHY}+(${WHITE}-${SHY})*(1.0-exp((${SHY}-shyPeak)/(${WHITE}-${SHY}))))/shyPeak;}
+ if(!(shyPeak<1e4))outgoingLight=vec3(0.0);else if(shyPeak>${SHY})outgoingLight*=(${SHY}+(${WHITE}-${SHY})*(1.0-exp((${SHY}-shyPeak)/(${WHITE}-${SHY}))))/shyPeak;
  #include <opaque_fragment>`);});
 /** Shapes outlive a world and are looked up by name, but a name does not say whose body it is: the two of the finale are others
  * in the hotel, and a page may see both houses in one evening. So every body gets a name nobody had before. */

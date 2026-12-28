@@ -1,5 +1,12 @@
+import {stairRails,upperDoors} from '../app/annex.ts';
 import {DIR,key,stairSide,type PlanCell} from '../app/corridor-plans.ts';
+import {START,chooseAltar} from '../app/finale-room.ts';
+import {hotelLiftBlockers} from '../app/hotel-layout.ts';
+import {placeEverything} from '../app/placement.ts';
 import {createSectorLayout,type SectorLayout} from '../app/sector-layout.ts';
+import {seededRandom} from '../app/seeded-random.ts';
+import {Doors} from '../app/shrine-gameplay.ts';
+import {ShrineGoal} from '../app/shrine-goal.ts';
 import type {StageId} from '../app/stage-profile.ts';
 /** Shared by the tests that measure the corridors: worlds that are raised once, and questions to a net of ways. Not a test by itself. */
 export const STAGES:readonly StageId[]=['shrine','abyss','outer','orchestra','circus','error','parallel','mountain','ultrareal'];
@@ -31,3 +38,12 @@ export function onlyWays(net:Net,from:string):[string,string][]{
  }
  return out;
 }
+/** An evening the way the world sets it up (`raisePlace`), without a picture and without furniture: the same stream chooses the altar, then the gold and all the rest. */
+export function evening(stage:StageId,seed:number){
+ const hotel=stage==='ultrareal',layout=createSectorLayout(seed,stage),doors=new Doors([...layout.doors,...upperDoors].map(d=>hotel?{...d,opening:1.35}:d)),random=seededRandom(seed^0x918237);
+ const rooms=layout.expansionAreas.filter(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2),{room}=chooseAltar(layout.plan,rooms,layout.doors,random(),START,layout.structures.joined);
+ const goal=new ShrineGoal({x:(room.x1+room.x2)*2,z:(room.z1+room.z2)*2-15.5},.7),obstacles=[...layout.obstacles,...doors.frames,...stairRails,...goal.walls,...hotel?hotelLiftBlockers():[]];
+ return {stage,seed,layout,doors,random,room,goal,obstacles};
+}
+/** Who walks the house and what lies in it. */
+export function furnished(e:ReturnType<typeof evening>){const work=placeEverything(e);for(;;){const step=work.next();if(step.done)return {...e,...step.value};}}

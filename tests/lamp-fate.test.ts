@@ -11,7 +11,7 @@ import type {StageId} from '../app/stage-profile.ts';
 const stages=Object.keys(LAMP_FATE) as StageId[];
 /** Lamps hung the way the stages hang them: every few cells of a run, two in a room, some upstairs. */
 const plan=(stage:StageId,seed=17)=>{
- const layout=createSectorLayout(seed,stage),doors=new Doors(layout.doors),nav=new Enemies(layout.cells,[...layout.obstacles,...doors.frames,...STAIRS,...stairRails]);
+ const layout=createSectorLayout(seed,stage),doors=new Doors(layout.doors),nav=new Enemies(layout.walked,[...layout.obstacles,...doors.frames,...STAIRS,...stairRails]);
  const spots=[...layout.cells.filter(c=>c.kind==='passage'?(c.x+c.z)%3===0:(c.x+c.z)%5===0).map(c=>({x:c.x*4+.9,z:c.z*4,floor:0})),...layout.rooms.flatMap(r=>[-1,1].map(s=>({x:(r.x1+r.x2)*2+s*1.5,z:(r.z1+r.z2)*2,floor:0}))),{x:40,z:80,floor:4.8},{x:40,z:80,floor:9.6}];
  const lamps:FateLamp[]=spots.map((s,id)=>({id,...s,keep:Math.hypot(s.x-SPAWN.x,s.z-SPAWN.z)<10||STAIRS.some(t=>s.x>t.minX-10&&s.x<t.maxX+10&&s.z>t.minZ-10&&s.z<t.maxZ+10)}));
  return {layout,nav,lamps,order:fateOrder(lamps,nav.nodes,nav.graph,seededRandom(seed^0x1a4b7))};
