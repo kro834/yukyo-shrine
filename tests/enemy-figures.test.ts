@@ -13,16 +13,17 @@ const designs=new Map<string,Design>(),design=(kind:string)=>{let d=designs.get(
 const enemy=(id:number,kind:string,x=0,z=5):Enemy=>({id,kind,position:{x,z},home:{x,z},homeFloor:0,facing:0,floor:0,destinationFloor:0,lastSeenFloor:0,brain:{mode:'patrol',lastSeen:null,lostFor:0,stunRemaining:0},alert:0,suspect:null,investigate:null,searchTime:0,hunting:0,dormant:false,traitTime:0,riftWindup:0,route:[],visits:new Map(),wakeIn:0} as unknown as Enemy);
 const raise=(actors:Enemy[],finish:(m:THREE.MeshStandardMaterial)=>void=()=>{},more:Partial<EnemyLook>={})=>{
  const scene=new THREE.Scene(),enemies={actors} as unknown as Enemies,steps=raiseEnemies(scene,enemies,{design,finish,detail:1,later:['hatred','wrath'],...more});let n=0,r=steps.next();while(!r.done){n++;r=steps.next();}
- return {scene,enemies,bodies:r.value as EnemyBodies,steps:n,root:(kind:string,nth=0)=>scene.children.filter(o=>o.name==='horror-'+kind)[nth]};
+ const figures=()=>scene.children.filter(o=>o.name.startsWith('horror-'));
+ return {scene,figures,shade:scene.getObjectByName('enemy-shade') as THREE.InstancedMesh,enemies,bodies:r.value as EnemyBodies,steps:n,root:(kind:string,nth=0)=>scene.children.filter(o=>o.name==='horror-'+kind)[nth]};
 };
 
 test('every hunter has a body, the two of the finale are complete and hidden before they enter, and modelling pauses at least once for each',()=>{
  built.length=0;const w=raise([enemy(0,'normal'),enemy(1,'listener'),enemy(2,'normal'),enemy(3,'normal')]);
- assert.ok(w.steps>=6);assert.equal(w.scene.children.length,6);assert.ok(w.scene.children.every(o=>!o.visible));
+ assert.ok(w.steps>=6);assert.equal(w.figures().length,6);assert.ok(w.scene.children.every(o=>!o.visible));
  assert.deepEqual(built.sort(),['hatred0','listener0','normal0','normal1','wrath0'],'the third of a kind shares the shape of the first');
  const sizes=[0,1,2].map(i=>w.root('normal',i).scale.x);assert.equal(new Set(sizes).size,3,'nobody is a twin');assert.ok(sizes.every(s=>s<=1));
  w.bodies.update(16);assert.equal(w.root('hatred').visible,false);
- w.enemies.actors=[enemy(12,'hatred',2,3)];w.bodies.update(32);assert.equal(w.scene.children.length,6,'nothing is built when the finale begins');
+ w.enemies.actors=[enemy(12,'hatred',2,3)];w.bodies.update(32);assert.equal(w.figures().length,6,'nothing is built when the finale begins');
  assert.equal(w.root('hatred').visible,true);assert.deepEqual([w.root('hatred').position.x,w.root('hatred').position.z],[2,3]);assert.equal(w.root('normal').visible,false);w.bodies.dispose();
 });
 test('a wall hides a distant body, a near one stays for its shadow, and the mirror shows everybody in reach',()=>{
@@ -52,14 +53,14 @@ test('a pursuer knows when it pushes against the ring round the altar',()=>{
 test('the rehearsal stands everybody before the camera and leaves nobody behind',()=>{
  const w=raise([enemy(0,'normal',0,300),enemy(1,'listener',0,300)]),camera=new THREE.PerspectiveCamera(70,1.7,.1,100);camera.position.set(40,1.7,-20);camera.rotation.y=1;camera.updateMatrixWorld(true);camera.updateProjectionMatrix();
  const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));let count=0;
- w.bodies.rehearse(camera,()=>{w.bodies.update(16);for(const o of w.scene.children){assert.ok(o.visible&&frustum.containsPoint(o.position.clone().add(new THREE.Vector3(0,1,0))),o.name);count++;}});
+ w.bodies.rehearse(camera,()=>{w.bodies.update(16);for(const o of w.figures()){assert.ok(o.visible&&frustum.containsPoint(o.position.clone().add(new THREE.Vector3(0,1,0))),o.name);count++;}});
  assert.equal(count,4);assert.ok(w.scene.children.every(o=>!o.visible));w.bodies.dispose();
 });
 test('all bodies share one program, none of them counts as a lamp, and nothing is left after the end',()=>{
  const lit:THREE.Material[]=[],w=raise([enemy(0,'normal'),enemy(1,'listener')],m=>{if(!lit.includes(m))lit.push(m);});w.bodies.setQuality('high');
- const mats=w.scene.children.map(o=>(o.getObjectByName('figure') as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial);
+ const mats=w.figures().map(o=>(o.getObjectByName('figure') as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial);
  assert.equal(new Set(mats).size,4);assert.equal(new Set(mats.map(m=>m.customProgramCacheKey())).size,1);assert.equal(lit.length,4);assert.ok(mats.every(m=>(m.userData.surface as {lampGain:number}).lampGain===0&&m.normalMap&&m.roughnessMap));
- let gone=0;for(const m of mats)m.addEventListener('dispose',()=>gone++);const shapes=new Set(w.scene.children.map(o=>(o.getObjectByName('figure') as THREE.SkinnedMesh).geometry));let freed=0;for(const g of shapes)g.addEventListener('dispose',()=>freed++);
+ let gone=0;for(const m of mats)m.addEventListener('dispose',()=>gone++);const shapes=new Set(w.figures().map(o=>(o.getObjectByName('figure') as THREE.SkinnedMesh).geometry));let freed=0;for(const g of shapes)g.addEventListener('dispose',()=>freed++);
  w.bodies.dispose();assert.equal(gone,4);assert.ok(freed>=shapes.size);assert.equal(w.scene.children.length,0);
 });
 test('soles find the floor the picture shows: slopes, steps and upper storeys, while the rules keep their flat floor',()=>{
@@ -91,4 +92,10 @@ test('two houses in one page may dress the same kind differently, and the same h
  const other=post('hatred'),own=raise([enemy(0,'normal')]),shape=(w:typeof own)=>(w.root('hatred').getObjectByName('figure') as THREE.SkinnedMesh).geometry,first=shape(own);own.bodies.dispose();built.length=0;
  const second=raise([enemy(0,'normal')],()=>{},{design:kind=>kind==='hatred'?other:design(kind)});assert.notEqual(shape(second),first);assert.deepEqual(built,['hatred0']);second.bodies.dispose();
  const third=raise([enemy(0,'normal')]);assert.equal(shape(third),first);assert.deepEqual(built,['hatred0']);third.bodies.dispose();
+});
+test('every body in sight darkens the floor under itself and under each loaded foot, on slopes along the slope, in one call',()=>{
+ const slope=(x:number,z:number)=>z*.2,w=raise([enemy(0,'normal',0,5),enemy(1,'listener',0,90)],()=>{},{ground:slope}),m=new THREE.Matrix4(),v=new THREE.Vector3(),wall=()=>false;w.bodies.update(16,{x:0,z:0},125,false,wall);
+ assert.equal(w.shade.count,3,'nobody behind the wall');assert.equal(w.shade.castShadow,false);
+ for(let i=0;i<3;i++){w.shade.getMatrixAt(i,m);for(const p of [[0,0],[.9,0],[0,.9],[-.6,-.6]]){v.set(p[0],0,p[1]).applyMatrix4(m);assert.ok(Math.abs(v.y-slope(v.x,v.z)-.012)<.002,`${v.y-slope(v.x,v.z)}`);}}
+ w.bodies.withoutActors(()=>assert.equal(w.shade.visible,false));assert.equal(w.shade.visible,true);w.bodies.setEnabled(false);assert.equal(w.shade.visible,false);w.bodies.dispose();
 });

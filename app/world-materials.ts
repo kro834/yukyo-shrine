@@ -16,7 +16,7 @@ import {lampFinish} from './lamp-finish.ts';
 import {createGardenMaterials,finishGardenMaterials} from './garden-materials.ts';
 
 /** Every shared surface of a place with its own finish. Photographs are added later by the surface library. */
-export function createWorldMaterials(reflections:boolean){
+export function createWorldMaterials(reflections:boolean,plain=false){
   const mats={
     ...Object.fromEntries(Object.entries(HOTEL_MATERIALS).map(([key,p])=>[key,new THREE.MeshStandardMaterial(p)])) as Record<keyof typeof HOTEL_MATERIALS,THREE.MeshStandardMaterial>,
     parallelPaint:new THREE.MeshStandardMaterial(PARALLEL_MATERIALS.parallelPaint),
@@ -61,6 +61,7 @@ export function createWorldMaterials(reflections:boolean){
     tile:new THREE.MeshStandardMaterial({color:'#829791',roughness:.32,metalness:0}),
     water:new THREE.MeshStandardMaterial({color:'#0b2224',roughness:.16,metalness:0}),
     coolLight:new THREE.MeshStandardMaterial({color:'#a1b3af',emissive:'#d7e6df',emissiveIntensity:1.2,roughness:.64}),
+    vermilion:new THREE.MeshStandardMaterial({color:'#8e2a1a',roughness:.46}),
     candyRed:new THREE.MeshStandardMaterial({color:'#b83b38',roughness:.42}),
     candyYellow:new THREE.MeshStandardMaterial({color:'#d8af49',roughness:.48}),
     candyBlue:new THREE.MeshStandardMaterial({color:'#438eac',roughness:.38}),
@@ -83,7 +84,7 @@ export function createWorldMaterials(reflections:boolean){
   agedFinish(mats.red,'lacquer');agedFinish(mats.tile,'tile');agedFinish(mats.planks,'wood');agedFinish(mats.pavement,'stone');
   terrainFinish(mats.earth);terrainFinish(mats.rock);terrainFinish(mats.bank);bankShoreFinish(mats.bank);
   const syncBankPath=installBankPathFinish(mats.bank,mats.earth);
-  const waterClock={value:0};waterFinish(mats.water,waterClock);finishGardenMaterials(mats,waterClock);
+  const waterClock={value:0};waterFinish(mats.water,waterClock);finishGardenMaterials(mats,waterClock,{plain});
   const waterReflection=waterReflectionUniforms();
   if(reflections)reflectedWaterFinish(mats.water,waterReflection);
   lampFinish(mats.light,'paper');lampFinish(mats.washiLit,'paper');lampFinish(mats.coolLight,'diffuser');

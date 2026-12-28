@@ -71,7 +71,7 @@ function blank(s:Sculpt){
 }
 /** Old slips hang beside new ones, but not evenly: people come to paste where others have pasted before. The oldest are at the bottom,
  * soaked and trodden on; whoever came later had to reach higher. */
-const TINTS=['#cfc6b0','#b0a78f','#55513f'] as const,tint=(a:number,y:number,r:number)=>{const q=noise(Math.sin(a)*2.2+4,y*3.1,Math.cos(a)*2.2+7)*1.1-.05+(r-.5)*.8+.27*(1.05-y);return TINTS[q<.60?0:q<.87?1:2];};
+const TINTS=['#cfc6b0','#b0a78f','#55513f'] as const,tint=(a:number,y:number,r:number)=>{const q=noise(Math.sin(a)*2.2+4,y*3.1,Math.cos(a)*2.2+7)*1.1-.05+(r-.5)*.8+.24*(1.05-y);return TINTS[q<.64?0:q<.87?1:2];};
 /** The share of its shedding at which a slip goes: `m` is 0…7 within its band. A share of one never comes: that name is stuck for good. */
 const goes=(band:number,m:number)=>(band*9+m)/63,STUCK=1;
 type Slip={color:string;go:number;bind:Bind;shade:number;wide:number;long:number;torn?:number};
@@ -96,11 +96,11 @@ function paper(s:Sculpt){
    const y=Math.min(2.64,mix(Math.max(.17,from-.02),to+.10,(i*.7548777+.09*r())%1));let a=wrap(TAU*(i*.5698403%1)+band*1.3+.25*(r()-.5));const face=band<6?f.turned*2:0,off=wrap(a-face);
    // Over a face there are only the ones that are pasted to it.
    if(Math.abs(off)<.40&&(band===6?y>2.475&&y<2.66:Math.abs(y-.07-f.person.y)<.12))a=face+Math.sign(off||1)*(.40+.36*r());
-   const base=column(a,y),stick=r(),layer=r()*Math.max(0,between(SHELL,y,1)-base-.05)*smooth(2.45,2.25,y),slope=clamp((skull(a,y-.02)-skull(a,Math.min(2.69,y+.02)))/.04,0,2.6);
+   const base=column(a,y),stick=r(),layer=r()*Math.max(0,between(SHELL,y,1)-base-.05)*smooth(2.45,2.25,y)*mix(.2,1,smooth(.18,.55,y)),slope=clamp((skull(a,y-.02)-skull(a,Math.min(2.69,y+.02)))/.04,0,2.6);
    at.set(Math.sin(a)*(base+layer+.004),y,Math.cos(a)*(base+layer+.004)+ahead(y));out.set(Math.sin(a),slope,Math.cos(a)).normalize();
-   // None stands out beyond the outline of the whole.
-   const paper=size(),room=Math.asin(clamp((between(SHELL,y-paper.long,1)+.010-base-layer)/paper.long,.05,1));
-   const over=smooth(2.36,2.50,y);hanging(s,at,out,{...paper,long:paper.long*mix(1,s.detail<.8?.55:.72,over),roll:.17*(r()+r()-1)+(r()<.10?.8*(r()-.5):0),stand:Math.min(room,(stick<.14?mix(.40,.62,r()):mix(.06,.30,stick))*smooth(2.50,2.20,y))-.10*over,/* On the crown they bend over the head; stiff ones made a hat of it. */fold:s.detail<.8?0:over>.1?-.75*Math.atan(slope)*over:i%4?0:mix(-.55,.30,r()),twist:1.1*(r()+r()-1),torn:r()<.22?mix(.2,.55,r()):0,color:tint(a,y,r()),go:goes(band,clamp(Math.floor(5*((y-from)/(to-from))+3.5*(1-layer/.09)*r()),0,7)),bind:trunk,shade:mix(.82,1.06,r()**.7)*mix(.90,1,layer/.07)*mix(.62,1,smooth(.05,.40,y))});}
+   // None stands out beyond the outline of the whole, least of all at the hem, which swings out behind it.
+   const paper=size(),room=Math.asin(clamp((between(SHELL,y-paper.long,1)+mix(-.022,.010,smooth(.15,.60,y))-base-layer)/paper.long,.05,1));
+   const over=smooth(2.36,2.50,y);hanging(s,at,out,{...paper,long:paper.long*mix(1,s.detail<.8?.55:.72,over),roll:.17*(r()+r()-1)+(r()<.10?.8*(r()-.5):0),stand:Math.min(room,(stick<.14?mix(.40,.62,r()):mix(.06,.30,stick))*smooth(2.50,2.20,y))-.10*over,/* On the crown they bend over the head; stiff ones made a hat of it. */fold:s.detail<.8?0:over>.1?-.75*Math.atan(slope)*over:i%4?0:mix(-.55,y<.5?-.05:.30,r()),twist:1.1*(r()+r()-1),torn:r()<.22?mix(.2,.55,r()):0,color:tint(a,y,r()),go:goes(band,clamp(Math.floor(5*((y-from)/(to-from))+3.5*(1-layer/.09)*r()),0,7)),bind:trunk,shade:mix(.82,1.06,r()**.7)*mix(.90,1,layer/.07)*mix(.72,1,smooth(.05,.40,y))});}
   // From the chin of the topmost some hang like a beard, or the dark under it would be a mouth on the one who has none.
   if(band===6)for(let i=0;i<4;i++){const paper=size();onBlank(-4.8+3.2*i+.8*r(),-6.6+(i%2?.9:0)-.5*Math.abs(i-1.5),1.1+.4*(i%2),at);hanging(s,at,out.set(.10*(i-1.5),0,1).normalize(),{...paper,long:.155,torn:.3*r(),roll:.16*(r()-.5),stand:-.14,fold:0,twist:.5*(r()-.5),color:TINTS[i===2?1:0],go:goes(6,5),bind:'f7',shade:mix(.86,1,r())});}
   // Flat over the face, brow first, the last one across the chin. They lap over each other like shingles, so the face under them can be made out.

@@ -21,7 +21,8 @@ export function* raiseCeilings(kit:Kit):Generator<void>{
     kit.level(0);
     if(rock&&!deck){for(const p of list){rocks(kit,p,y);yield;}continue;}
     let n=0;for(const r of joined(list.flatMap(p=>[...squaresOf(p,2)]),2)){const s=new Sheet();s.level(r,y,false);s.into(kit,deck?'dark':key,deck?undefined:key==='parallelWindow'?.5:.38);if(++n%10===0)yield;}
-    for(const p of list){if(p.bridge)continue;if(deck)beams(kit,p);else if(stage==='ultrareal')mullions(kit,p,y);else coffer(kit,p,y);yield;}
+    // The roof of a bridge reaches up to where the beams of a deck would hang.
+    for(const p of list){if(p.bridge&&deck)continue;if(deck)beams(kit,p);else if(stage==='ultrareal')mullions(kit,p,y);else coffer(kit,p,y);yield;}
   }
   for(const p of plots){kit.level(0);steps(kit,map,p,rock);yield;}
   kit.level(0);if(!rock)yield* paleLamps(kit);
@@ -57,7 +58,9 @@ function steps(kit:Kit,map:ReturnType<typeof survey>,p:Plot,rock:boolean){
     const f=edgeFrame(kit,p.x,p.z,d),s=new Sheet(),drop=(x:number,z:number)=>rock&&q&&!q.deck&&!q.sky?lump(x,z):0;
     // It stands a finger inside the edge: the slab of a deck may end exactly on it.
     for(let i=0;i<n;i++){const [x1,z1]=f.point(-2+4*i/n,1.985),[x2,z2]=f.point(-2+4*(i+1)/n,1.985),[a1,b1]=f.point(-2+4*i/n,2),[a2,b2]=f.point(-2+4*(i+1)/n,2),nx=-f.dx||0,nz=-f.dz||0;
-      s.face(s.point(x1,low-drop(a1,b1),z1,nx,0,nz),s.point(x2,low-drop(a2,b2),z2,nx,0,nz),s.point(x2,y,z2,nx,0,nz),s.point(x1,y,z1,nx,0,nz));}
+      s.face(s.point(x1,low-drop(a1,b1),z1,nx,0,nz),s.point(x2,low-drop(a2,b2),z2,nx,0,nz),s.point(x2,y,z2,nx,0,nz),s.point(x1,y,z1,nx,0,nz));
+      // Past the eaves of a building one sees the curtain on its far side from behind.
+      if(side==='structure')s.face(s.point(x2,low,z2,-nx,0,-nz),s.point(x1,low,z1,-nx,0,-nz),s.point(x1,y,z1,-nx,0,-nz),s.point(x2,y,z2,-nx,0,-nz));}
     s.into(kit,wall,kit.gothic?1/.6:kit.hotel?.5:undefined);
   }
 }

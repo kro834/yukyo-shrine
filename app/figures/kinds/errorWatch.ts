@@ -67,9 +67,12 @@ export const errorWatch:Design={
   r.solve();
   // The hair hangs by its own weight, a little ahead of the way it goes: like everything here it moves before the body does.
   turn.setFromAxisAngle(ASIDE,-(.08*w.moving+.10*run));yaw.setFromAxisAngle(UP,round+f.lead);plumb(r,'crown','head',hold.copy(turn).multiply(yaw));r.bone('crown').position.z-=.045*roll;r.solve();
-  m.hair.keep=mix(.93,.62,still)*(f.sleep>.5?0:1);m.hair.stiff=f.sleep>.5?90:mix(5,60,roll);m.hem.keep=f.sleep>.5?0:mix(.87,.70,still);m.hem.stiff=f.sleep>.5?90:12;m.hem.legs=sit>.34?-9:mix(.025,-.20,smooth(0,.34,sit));m.fall.legs=m.hem.legs;m.fall.keep=f.sleep>.5?0:mix(.82,.50,still);m.fall.stiff=f.sleep>.5?90:mix(mix(2,12,still),30,smooth(0,.34,sit));m.hair.clear=mix(.17,.12,roll);
+  // Rising it turns half round in a third of a second: a skirt left to itself would be thrown over the hip,
+  // and one that minds the legs would hang itself up behind them.
+  const rising=smooth(0,.12,f.sleep);
+  m.hair.keep=mix(.93,.62,still)*(f.sleep>.5?0:1);m.hair.stiff=f.sleep>.5?90:mix(5,60,roll);m.hem.keep=f.sleep>.5?0:mix(.87,.70,still);m.hem.stiff=f.sleep>.5?90:mix(12,60,rising);m.hem.legs=sit>.34||rising===1?-9:mix(.025,-.20,Math.max(rising,smooth(0,.34,sit)));m.fall.legs=m.hem.legs;m.fall.keep=f.sleep>.5?0:mix(.82,.50,still);m.fall.stiff=f.sleep>.5?90:mix(mix(mix(2,12,still),30,smooth(0,.34,sit)),60,rising);m.hair.clear=mix(.17,.12,roll);
   // Sitting, the skirt gathers on the floor and its far side lies over the knees.
-  if(sit>0)for(const [i,h] of HEM.entries()){const b=r.bone(h.bone),over=i===2||i===3?sit:0;b.scale.set(1+.10*sit,mix(1,over?.60:.46,sit),1+.10*sit);b.position.z-=.25*over;b.position.y+=.11*over;}
+  if(sit>0)for(const [i,h] of HEM.entries()){const b=r.bone(h.bone),over=i===2||i===3?sit:0;b.scale.set(1+.10*sit,mix(1,over?.60:.46,sit),1+.10*sit);b.position.z-=.25*over+.06*Math.sin(Math.PI*over);b.position.y+=.11*over;}
   // Getting up it has its feet under itself before the knees carry.
   const folded=f.read==='stunned'?sit:smooth(.60,.98,sit);w.feet.forEach((foot,i)=>{
    const [k,d]=SIDES[1-i],far=(1-foot.bear)*smooth(-.13,-.43,foot.z),p=foot.pitch+.85*far,toe=foot.pitch>0?.155*(1-far):-.045*(1-far),c=Math.cos(p),n=Math.sin(p);
@@ -80,8 +83,9 @@ export const errorWatch:Design={
    at.lerp(other.set(d*.080,.055,.035),folded);at.y+=.15*Math.sin(Math.PI*folded);at.applyAxisAngle(UP,round);
    pole.set(d*mix(.10,.12,sit),.12*sit,-1).applyAxisAngle(UP,round);hold.setFromEuler(euler.set(-p,-d*.06,0)).slerp(turn.setFromEuler(euler.set(-2.78,d*.18,0)),folded).premultiply(yaw.setFromAxisAngle(UP,round));r.reach('leg'+k,at,pole,hold);
   });
-  // Under the hands the mask draws back between the sheets of hair, so that no edge of it shows beside a finger.
-  const pressing=(1-smooth(0,.10,m.gap))*(1-lap),face=r.bone('mask');face.position.z-=.045*pressing;face.scale.set(1-.17*pressing,1-.14*pressing,1);
+  // Under the hands the mask draws back between the sheets of hair, so that no edge of it shows beside a finger;
+  // not before they are there: rising, it still has its whole face.
+  const pressing=(1-smooth(0,.10,m.gap))*(1-smooth(0,.06,lap)),face=r.bone('mask');face.position.z-=.045*pressing;face.scale.set(1-.22*pressing,1-.16*pressing,1);
   const g=m.gap,wide=smooth(.02,1,g)**.84,first=smooth(0,.35,g)*(1-smooth(.45,1,g)),swift=run*wide,beat=w.phase+.12*w.walk.cadence(w.speed);
   for(const [k,d] of SIDES){
    const low=d<0?1:0;

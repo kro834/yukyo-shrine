@@ -9,6 +9,7 @@ import {hotelDoors} from '../hotel-doors.ts';
 import type {House} from '../house/raise.ts';
 import {materialTone} from '../material-tone.ts';
 import type {Obstacle} from '../movement.ts';
+import type {Relics} from '../relics/relics.ts';
 import type {createSectorLayout} from '../sector-layout.ts';
 import type {Doors} from '../shrine-gameplay.ts';
 import {GOAL,type ShrineGoal} from '../shrine-goal.ts';
@@ -30,10 +31,10 @@ export function createDoors({scene,stage,lit,lift}:Stage,doors:Doors,{mats}:Hous
   return createDoorLeaves(scene,doors.states,look,m=>{if(look!=='modern')materialTone(m,stage,m.name);lit(m);surfaceTag(m);},lift);
 }
 /** The room of the rite: altar, gate and the nine candles around them. */
-export function createRite({open,layout,goal,now,signals,walls}:{open:Stage;layout:Layout;goal:ShrineGoal;now:RulesView;signals:Signals;walls:readonly Obstacle[]}){
+export function createRite({open,layout,goal,now,signals,walls,relics}:{/** The real beads for the altar; plain ones hang there without it. */relics?:Relics;open:Stage;layout:Layout;goal:ShrineGoal;now:RulesView;signals:Signals;walls:readonly Obstacle[]}){
   const {scene,look,lit,lift,camera}=open,{altar}=goal,room=layout.expansionAreas.find(r=>altar.x>r.x1*4-2&&altar.x<r.x2*4+2&&altar.z>r.z1*4-2&&altar.z<r.z2*4+2)!;
   let still=false;const spots=ringSpots(altar,room,ringClear(walls)),hand=new THREE.Vector3();
-  const meshes=createGoalMeshes(scene,goal,{spots,look,lessMotion:()=>still,finish:lit,height:room.h,ground:lift});
+  const meshes=createGoalMeshes(scene,goal,{spots,look,lessMotion:()=>still,finish:lit,height:room.h,ground:lift,bead:relics?.offered});
   signals.offered=(had,used)=>{
     let n=0;hand.copy(HAND).applyQuaternion(camera.quaternion).add(camera.position);
     for(const colour of ['blue','red','gold'] as const)for(let i=0;i<used[colour];i++)meshes.offer(colour,had[colour]+i,hand,now.environmentTime/1000+ONE_BY_ONE*n++);

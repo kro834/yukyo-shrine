@@ -132,3 +132,25 @@ for(const [index,stage] of STAGE_IDS.entries())test(`${stage}: three nights and 
  // A step has to fit many times into one picture, on a phone as well. A crowded machine adds outliers, never a slow median.
  assert.ok(at(.5)<1,`a step costs ${at(.5).toFixed(2)} ms`);
 });
+test('a clock that jumps, stops or has no value leaves the run whole',()=>{
+ const {w,camera}=raisedRun('shrine',5),start={...w.nightStatus()};
+ const forward=(dt:number)=>{const p=w.travel({x:0,z:-WALK_SPEED},0,true,dt),q=w.move(0,-1,0,true,dt);sound([p,q],'the body after '+dt);camera.position.set(p.x,p.y,p.z);};
+ w.setMode('nightmare');w.setMode('normal');
+ for(const dt of [NaN,-1,0,Infinity,1e9]){
+  w.stopTime();w.burst();w.step(dt);forward(dt);w.step(DT);
+  for(const k of ANSWERS)sound(w[k](),k+' after '+dt);
+ }
+ const {stop,burst}=w.abilities();assert.ok(stop.left>25&&burst.left>10,'nothing has been recharged for free');
+ assert.equal(w.stopTime(),false,'time cannot be stopped twice');assert.ok(w.nightStatus().tolls===start.tolls&&w.nightStatus().fraction<.01,'a jump of the clock is not a night');
+});
+test('a new night on the same ground lays the same masks to sleep, also when the last one ended in a finale',()=>{
+ const {w,camera,enemies,stops}=raisedRun('shrine',5),gold=stops.find(s=>s.id==='room:gold-yokocho')!.point;
+ w.setMode('normal');const asleep=[...enemies.dormantIds];assert.ok(asleep.length>0);
+ camera.position.set(gold.x,EYE,gold.z);w.step(DT);assert.equal(w.press(),'gold');w.step(DT);assert.ok(w.finale);
+ w.setMode('normal');assert.equal(w.finale,null);assert.deepEqual([...enemies.dormantIds],asleep);assert.equal(w.nightStatus().sleeping,asleep.length);
+});
+test('the picture may only grow finer while nobody hunts, not even at the call of the bell',()=>{
+ const {w,view,torch}=raisedRun('shrine',5);torch.visible=false;w.setMode('normal');w.step(DT);assert.equal(view.calm,true);
+ let hunts=0;for(let i=0;i<20*600&&hunts<20;i++){w.step(DT);if(w.nightStatus().state==='hunt'){hunts++;assert.equal(view.calm,false);}}
+ assert.ok(hunts>0,'the bell has sent somebody out');
+});

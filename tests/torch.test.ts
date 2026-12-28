@@ -10,20 +10,21 @@ const rig=()=>{const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(
 const lag=(t:Torch,c:THREE.Camera)=>{const way=t.beam.target.position.clone().sub(c.position).normalize(),view=new THREE.Vector3(0,0,-1).applyQuaternion(c.quaternion);return THREE.MathUtils.radToDeg(way.angleTo(view));};
 
 test('close to a wall the lamp gives way',()=>{
- assert.equal(torchPower(.3),16);assert.equal(torchPower(0),16);assert.equal(torchPower(2.6),126);assert.equal(torchPower(30),126);assert.equal(torchPower(NaN),126);
+ assert.equal(torchPower(.3),16);assert.equal(torchPower(0),16);assert.ok(Math.abs(torchPower(2.6)-125)<1,'paper two steps away');assert.equal(torchPower(5.2),330);assert.equal(torchPower(30),330);assert.equal(torchPower(NaN),330);
  let last=0;for(let d=0;d<5;d+=.01){const p=torchPower(d);assert.ok(p>=last-1e-9);last=p;}
- const {camera,torch}=rig();torch.update(camera,.016,{free:20});assert.equal(torch.beam.intensity,126);torch.update(camera,.016,{free:.3});assert.ok(torch.beam.intensity>100,'the hold takes a moment');for(let i=0;i<120;i++)torch.update(camera,.016,{free:.3});assert.ok(Math.abs(torch.beam.intensity-16)<.1);
+ const {camera,torch}=rig();torch.update(camera,.016,{free:20});assert.equal(torch.beam.intensity,330);torch.update(camera,.016,{free:.3});assert.ok(torch.beam.intensity>100,'the hold takes a moment');for(let i=0;i<120;i++)torch.update(camera,.016,{free:.3});assert.ok(Math.abs(torch.beam.intensity-16)<.1);
  torch.update(camera,.016,{free:.3,dim:.6});assert.ok(Math.abs(torch.beam.intensity-9.6)<.1);torch.update(camera,NaN,{free:NaN,dim:NaN,sway:NaN,stride:NaN});assert.ok(Number.isFinite(torch.beam.intensity)&&Number.isFinite(torch.beam.position.x));torch.dispose();
 });
 
 test('the burst is a flash of the lamp over the very cone that stuns',()=>{
- const first=flashAt(0,false);assert.equal(first.candela,520);assert.ok(first.exposure>1.5&&first.exposure<=2**.6);
+ const first=flashAt(0,false);assert.equal(first.candela,900);assert.ok(first.exposure>1.5&&first.exposure<=2**.6);
  const at=(a:number)=>({x:Math.sin(a)*10,z:-Math.cos(a)*10});assert.ok(inFlashCone({x:0,z:0},at(first.angle-.001),0));assert.ok(!inFlashCone({x:0,z:0},at(first.angle+.001),0));
- for(let t=0;t<1;t+=.01)assert.ok(flashAt(t,true).candela<=240&&flashAt(t,true).exposure===1);
- assert.equal(flashAt(.081,false).exposure,1);const late=flashAt(.5,false);assert.ok(late.candela<132&&Math.abs(late.angle-.72)<.01);assert.deepEqual(flashAt(.6,false),{candela:126,angle:.72,exposure:1});assert.equal(flashAt(NaN,false).candela,126);
+ for(let t=0;t<1;t+=.01)assert.ok(flashAt(t,true).candela<=330*1.35&&flashAt(t,true).exposure===1);
+ assert.equal(flashAt(.081,false).exposure,1);const late=flashAt(.5,false);assert.ok(late.candela<340&&Math.abs(late.angle-.72)<.01);assert.deepEqual(flashAt(.6,false),{candela:330,angle:.72,exposure:1});assert.equal(flashAt(NaN,false).candela,330);
  const {camera,torch}=rig();torch.visible=false;torch.configure('high',4096);torch.update(camera,.016);torch.update(camera,.016);assert.equal(torch.beam.intensity,0);assert.equal(torch.beam.shadow.needsUpdate,false);
- torch.flash(false);assert.equal(torch.flashing,true);torch.update(camera,.016);assert.equal(torch.beam.intensity,520);assert.equal(torch.beam.shadow.needsUpdate,true);assert.ok(Math.abs(torch.beam.angle-Math.PI/3)<1e-9);
- for(let i=0;i<60;i++)torch.update(camera,.016);assert.equal(torch.beam.intensity,0);assert.equal(torch.flashing,false);assert.ok(Math.abs(torch.beam.angle-.72)<1e-9);torch.dispose();
+ torch.flash(false);assert.equal(torch.flashing,true);torch.update(camera,.016);assert.equal(torch.beam.intensity,900);assert.equal(torch.beam.shadow.needsUpdate,true);assert.ok(Math.abs(torch.beam.angle-Math.PI/3)<1e-9);
+ for(let i=0;i<60;i++)torch.update(camera,.016);assert.equal(torch.beam.intensity,0);assert.equal(torch.flashing,false);assert.ok(Math.abs(torch.beam.angle-.72)<1e-9);
+ for(let i=0;i<120;i++)torch.update(camera,.016,{free:1});const near=torchPower(1);torch.flash(true);torch.update(camera,.016,{free:1});assert.ok(torch.beam.intensity<=near*1.36,'soft on a near wall as well');torch.dispose();
 });
 
 test('the hand lags a little, more with the walking body, never without sway',()=>{

@@ -27,7 +27,7 @@ export function SettingsPanel({prefs,onPrefs,devices,staminaForced,onHintsReset,
    {slide('brightness','明るさ',[.7,1.8,.05],times)}
    {slide('fov','視野角',[55,95,1],v=>v+'°')}
    {pick('quality','描画品質',(Object.entries(QUALITY_LABELS) as [GraphicsQuality,string][]))}
-   {flag('grain','フィルムグレイン')}{flag('softFlash','閃光を弱める')}{flag('lessMotion','動きを減らす')}{flag('motion','歩行時の揺れ')}
+   {flag('grain','フィルム\u200bグレイン')}{flag('softFlash','閃光を弱める')}{flag('lessMotion','動きを減らす')}{flag('motion','歩行時の揺れ')}
   </section>
   <section><h3>音</h3>{slide('masterVolume','全体',SHARE,percent)}{slide('ambienceVolume','環境音',SHARE,percent)}{slide('effectsVolume','効果音',SHARE,percent)}</section>
   <section><h3>操作</h3>

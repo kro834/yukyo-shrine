@@ -55,15 +55,15 @@ export function* raiseTurf(yard:Yard):Generator<void>{
   for(const r of joined(level,1)){flat.level(r,0);flat.into(kit,turf);}yield;
   yield* edging(yard,gravel,soft);
 }
-/** The stones between moss and gravel, every one a little higher or lower than the last. A phone gets the top and the side toward the gravel: from over a rail nobody sees more. */
+/** The stones between moss and gravel, every one a little higher or lower than the last. On a phone they lie flush and are one face each. */
 function* edging({kit,edging:key,plots}:Yard,gravel:ReadonlyMap<string,unknown>,soft:ReadonlyMap<string,readonly [number,number]>):Generator<void>{
   const plain=kit.mobile,runs=new Map<string,number[]>();for(const [i,j] of soft.values())for(const [dx,dz] of DIR)if(gravel.has((i+dx)+','+(j+dz))){const k=[dx?'z':'x',dx?i+(dx+1)/2:j+(dz+1)/2,dx+dz].join(),l=runs.get(k);if(l)l.push(dx?j:i);else runs.set(k,[dx?j:i]);}
   kit.air='garden';let n=0;
   for(const [k,list] of runs){
-    const [axis,line,way]=k.split(','),c=+line,alongX=axis==='x',v=list.sort((a,b)=>a-b),outer=alongX?(+way>0?PZ:NZ):+way>0?PX:NX;
+    const [axis,line]=k.split(','),c=+line,alongX=axis==='x',v=list.sort((a,b)=>a-b);
     for(let i=0;i<v.length;){
-      const most=plain?6:4+Math.floor(chance(c,v[i])*2.4);let m=1;while(m<most&&v[i+m]===v[i]+m)m++;const a=v[i],mid=a+m/2,h=.05+chance(c,a,2)*.035,first=v[i-1]!==a-1,last=v[i+m]!==a+m,more=alongX?.06:-.06,x1=a-(first?more:0),x2=a+m+(last?more:0),w=x2-x1;
-      const faces=plain?PY|outer:PY|(alongX?PZ|NZ:PX|NX)|(first?alongX?NX:NZ:0)|(last?alongX?PX:PZ:0);
+      const most=plain?6:4+Math.floor(chance(c,v[i])*2.4);let m=1;while(m<most&&v[i+m]===v[i]+m)m++;const a=v[i],mid=a+m/2,h=plain?.02:.05+chance(c,a,2)*.035,first=v[i-1]!==a-1,last=v[i+m]!==a+m,more=alongX?.06:-.06,x1=a-(first?more:0),x2=a+m+(last?more:0),w=x2-x1;
+      const faces=plain?PY:PY|(alongX?PZ|NZ:PX|NX)|(first?alongX?NX:NZ:0)|(last?alongX?PX:PZ:0);
       kit.box(alongX?(x1+x2)/2:c,h/2-.04,alongX?c:(x1+x2)/2,alongX?w:.12,h+.08,alongX?.12:w,key,faces);i+=m;
     }
     if(++n%6===0)yield;
@@ -79,10 +79,10 @@ const leaf=({kit,rise}:Yard,kind:'fern'|'grass',x:number,z:number,w:number,h:num
 export function* raiseWeeds(yard:Yard,share:number):Generator<void>{
   const {kit,plots,clear,green,random}=yard,map=survey(kit.layout),outer=kit.stage==='outer';if(outer)share*=.57;kit.level(plots[0].level);
   for(const p of plots)for(let i=0;i<(outer?3:2);i++){
-    const a=random(),b=random(),c=random(),d=random(),x=p.x*4-1.9+a*3.8,z=p.z*4-1.9+b*3.8,rim=clear(x,z);if(c>share*(kit.mobile?.5:1))continue;
+    const a=random(),b=random(),c=random(),d=random(),x=p.x*4-1.9+a*3.8,z=p.z*4-1.9+b*3.8,rim=clear(x,z);if(c>share*(kit.mobile?.25:1))continue;
     const near=[0,1,2,3].some(e=>{const s=map.side(p,e as 0|1|2|3);return (s==='mass'||s==='grove')&&(x-p.x*4)*DIR[e][0]+(z-p.z*4)*DIR[e][1]>.4;});if(!near&&rim<1.25||rim<.25)continue;
     kit.air='garden';
-    if(green&&d<.78){const h=outer?.35+d*.45:.3+d*.35;leaf(yard,outer||d<.2?'grass':'fern',x,z,outer?h*1.1:.26+d*.2,h*1.2,a*6,outer||d<.2?kit.mobile?1:2:kit.mobile?2:4);}
+    if(green&&d<.78){const h=outer?.35+d*.45:.3+d*.35;leaf(yard,outer||d<.2?'grass':'fern',x,z,outer?h*1.1:.26+d*.2,outer||d<.2?h:h*1.2,a*6,outer||d<.2?kit.mobile?1:2:kit.mobile?2:4);}
     else{const w=.22+a*.3;kit.add(set(boulder(w,.08+b*.14,w*.8,random,kit.mobile?5:6,2),x,yard.rise(x,z)-.02,z,d*6),'stone');}
     kit.air=null;
   }

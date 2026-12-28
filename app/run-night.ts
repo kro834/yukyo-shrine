@@ -16,17 +16,20 @@ const WAKE_PATIENCE=60;
 export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
   const {seed,camera,layout,enemies,pursuer,cues,search,works}=place;
   // Own seeded streams, so that beads, mirrors and the finale keep their places whatever the bell does.
-  let random=seededRandom(seed^0x7a11),clock=new NightClock(nightConfig('normal')),waking=0,patience=0,sealed=0;
+  let random=seededRandom(seed^0x7a11),clock=new NightClock(nightConfig('normal')),waking=0,patience=0;
+  /** Whom the flash has laid to sleep since the last bell. Noise or a touch may have woken them again by then. */
+  const sealed=new Set<number>();
   /** `deserted`: the visitor was caught during a hunt, so nobody goes to the spot any more. */
   let reward:ItemKind|null=null,finalePhase:0|1|2|null=null,deserted=false;
   // Every bell of the night hangs in the tower, if there is one: he hears from where, and how far away.
   const tower=layout.structures.placed.find(p=>p.kind==='shoro')?.centre;
   const from=()=>{if(!tower)return {};const d=enemyDirection(camera.position,tower,camera.rotation.y);return {distance:d.distance,angle:d.angle};};
   const asleep=()=>{let n=0;for(const e of enemies.actors)if(e.dormant)n++;return n;};
+  const stillSealed=()=>{let n=0;for(const id of sealed)if(enemies.dormantIds.has(id))n++;return n;};
   const toll=(ev:Extract<NightEvent,{kind:'toll'}>)=>{
     enemies.modifiers.blueBalance=clock.blueBalance;
     // Whoever fell asleep under the flash rises with the next bell, beside those whose turn it is.
-    waking+=Number.isFinite(ev.wake)?ev.wake+sealed:asleep();sealed=0;patience=WAKE_PATIENCE;
+    waking+=Number.isFinite(ev.wake)?ev.wake+stillSealed():asleep();sealed.clear();patience=WAKE_PATIENCE;
     enemies.hunt(ev.origin,ev.floor,clock.config.hunters,clock.config.huntSeconds,random);search.tolled(ev.origin);
     cues.push({kind:'bell',beat:'toll',count:ev.phase+1,...from()});works?.toll(Math.min(3,ev.tolls) as 1|2|3);
   };
@@ -65,8 +68,8 @@ export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
     pickup(color:'blue'|'red'|'gold'){clock.pickup(color);},
     /** What was offered buys time; true when it bought any. */
     purify(used:Beads){return clock.purify(used)>0;},
-    /** So many masks were laid to sleep by the flash. */
-    seal(count:number){sealed+=count;},
+    /** The flash has laid masks to sleep. `before`: who slept already; their turn is counted by the bell itself. */
+    seal(before:ReadonlySet<number>){for(const id of enemies.dormantIds)if(!before.has(id))sealed.add(id);},
     /** The last pursuer has the night to itself. */
     finaleBegins(){finalePhase=clock.phase;if(clock.state==='hunt')search.tolled(null);clock.stop();},
     /** `resumes`: the capture has cleared a finale although the gate is still shut. */
@@ -77,7 +80,7 @@ export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
     /** Dusk. Omens that let the night begin late have already woken the first of the sleepers. */
     reset(firstNight:boolean){
       const {omen}=now;clock=new NightClock(nightConfig(now.mode,{...omen,firstWarningAfter:firstNight?FIRST_NIGHT:undefined}));
-      random=seededRandom(seed^0x7a11);waking=patience=sealed=0;reward=finalePhase=null;deserted=false;
+      random=seededRandom(seed^0x7a11);waking=patience=0;sealed.clear();reward=finalePhase=null;deserted=false;
       enemies.modifiers={blueBalance:clock.blueBalance,sense:omen.sense,hearing:omen.hearing};
       const batches=clock.config.sleepers,all=batches[0]+batches[1],still=batches.slice(clock.config.startTolls).reduce((a,b)=>a+b,0);
       const chosen=all>0?chooseSleepers(enemies.actors,pursuer.id,all,seededRandom(seed^0x51ee9)):[];

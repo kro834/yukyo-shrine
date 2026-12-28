@@ -10,7 +10,7 @@ import {rayHits,segmentHits} from './spatial.ts';
 /** 立ち姿, played: an ordinary mask is where one sees it and does not meet it. It walks there by the order that every patrol
  * obeys, waits out of sight until the visitor is about to look that way, takes one step and stands; once it has been seen it
  * takes its step back and walks its round. Its eyes and ears are open all the while, and nobody is told anything. */
-export const STAGING={night:3,first:180,/** Seconds between two of them. */rest:45,/** Seconds before another try, when nobody got to stand. */again:5,seen:1.2,stay:8,/** For so long it waits out of sight. */wait:22,/** Metres of way within which a visitor is on the way there. */from:8,to:120} as const;
+export const STAGING={night:3,first:180,/** Seconds between two of them. */rest:45,/** Seconds before another try, when nobody got to stand. */again:5,seen:1.2,stay:8,/** For so long it waits out of sight beyond the hour it expected. */wait:30,/** Metres of way within which a visitor is on the way there. */from:8,to:260,/** Cells of way by which a visitor may wander off again before the mask gives them up. */detour:8} as const;
 /** Half the view as a cosine, as everywhere in the rules; heights of the visitor's eyes and of a masked face; metres to which a face is made out. */
 const VIEW=Math.cos(.75),EYES=1.68,FACE=1.5,SIGHT=36;
 /** A held mask looks at a point so far ahead of it; within .45 m it would have arrived. */
@@ -18,9 +18,11 @@ const AHEAD=.6,THERE=.5;
 /** Radians by which a figure keeps the visitor out of the corner of its eye. */
 const ASIDE=.22;
 /** Seconds of the trail behind the visitor, how many cells nearer they have come in that time if they are on the way, and metres that nobody runs in one of them. */
-const TRAIL=4,NEARER=2,LEAP=12;
+const TRAIL=4,NEARER=1,LEAP=12;
 /** Metres between the mask's way and the visitor's, so that they do not meet before. */
 const CLEAR_OF=12;
+/** Whoever walks through the house also looks about: they come later than the way is long. A mask that is late all the same is called off unseen. */
+const LOITER=1.5;
 /** Pace of an order, pace near its end, and seconds for the one step into view. The hotel is walked through at half of it. */
 const PACE={far:SWEEP_PACE,own:2.6,step:2.4},HOTEL={far:1.45,own:.85,step:5.6};
 type Act={scene:Scene;mask:Enemy;leave:Position;/** Where the visitor is expected to come into view, and a few steps later. */first:Position;then:Position;phase:'walk'|'wait'|'step'|'stand'|'leave';left:number;seen:number;/** The fewest cells of way so far: whoever goes away again is not awaited. */far:number};
@@ -30,7 +32,7 @@ type House=Pick<Place,'stage'|'camera'|'layout'|'enemies'|'pursuer'|'obstacles'|
 const middle=(cell:number):Position=>({x:((cell>>7)-64)*4,z:((cell&127)-64)*4});
 export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'walls'|'hunted'>,night:{readonly clock:Pick<NightClock,'state'>},tension:Tension){
   const {camera,layout,enemies,pursuer,obstacles}=place,{plan,hill}=layout,here=camera.position,pace=place.stage==='ultrareal'?HOTEL:PACE;
-  const scenes:Scene[]=[],used=new Set<number>(),trail=new Int32Array(TRAIL).fill(-1),way=new Int32Array(64);
+  const scenes:Scene[]=[],used=new Set<number>(),trail=new Int32Array(TRAIL).fill(-1),way=new Int32Array(80);
   let links=new Uint8Array(0),red:(p:Position)=>boolean=()=>true,act:Act|null=null,held:Enemy|null=null,head=0,second=0,speed=0,lastX=NaN,lastZ=NaN,clock=0,rest=0,count=0,from=0,ended='';
 
   // ---- The places, found little by little while the night goes on --------------------------------------------------------
@@ -95,6 +97,8 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
     }
     return plot.worth>=1;
   };
+  /** The same from the cell they are in; the cells of their way, 0 if nothing would come of it. */
+  const expect=(scene:Scene,cell:number)=>{const n=follow(scene.view,cell);return n>1&&foresee(scene,n)?n:0;};
   /** The one step that takes it out of sight of whoever comes this way. */
   const wayOut=({beat,stand}:Scene):Position|null=>{
     const at=cellAt(stand),planned={x:beat.leave[0]*4,z:beat.leave[1]*4},a=middle(plot.first),b=middle(plot.then),hidden=(p:Position)=>!line(obstacles,a,p)&&!line(obstacles,b,p);
@@ -102,13 +106,14 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
     for(let d=0;d<4;d++)if(links[at]&1<<d){const p=middle(at+HOP[d]);if(hidden(p))return p;}
     return null;
   };
-  const seconds=(cells:number)=>{const m=cells*4,last=Math.min(m,SWEEP_NEAR);return 1+1.15*((m-last)/pace.far+last/pace.own);};
+  /** How long it walks: hurried while it is far, by its own pace where it could be met, and with something to spare for doors. */
+  const seconds=(e:Enemy,cells:number)=>{const m=cells*4,last=Math.min(m,SWEEP_NEAR),own=Math.max(pace.own,enemies.humanMotion?0:ENEMY_PROFILES[e.kind].patrol*.9*enemies.difficulty.speed);return 1+1.1*((m-last)/Math.max(pace.far,own)+last/own);};
   /** Who can be there in time, unseen and without crossing the visitor's way. */
   const choose=({home}:Scene,n:number,time:number)=>{
     let best:Enemy|null=null,least=Infinity;
     for(const e of enemies.actors){
       if(!atEase(e,pursuer.id)||e.leash||e.floor>.3||e.order&&!e.order.arrived||enemies.flights.has(e.id))continue;
-      const d=home[cellAt(e.position)];if(!(d>=0&&d<least)||seconds(d)>time||apart(e.position,here)<SIGHT&&line(now.walls,here,e.position)||meets(home,cellAt(e.position),n))continue;
+      const d=home[cellAt(e.position)];if(!(d>=0&&d<least)||seconds(e,d)>time||apart(e.position,here)<SIGHT&&line(now.walls,here,e.position)||meets(home,cellAt(e.position),n))continue;
       best=e;least=d;
     }
     return best;
@@ -120,14 +125,16 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
     }
     return false;
   };
+  /** Seconds until a visitor so many cells of way off comes into view. */
+  const eta=(far:number)=>far*4/Math.max(speed,2);
   const cast=()=>{
     const at=trail[head],past=trail[(head+1)%TRAIL];if(at<0||past<0)return;
     let best:Act|null=null,most=0;
     for(const scene of scenes){
       if(used.has(scene.beat.building))continue;const far=scene.view[at],before=scene.view[past];
       if(far*4<STAGING.from||far*4>STAGING.to||before-far<NEARER)continue;
-      const n=follow(scene.view,at);if(n<2||!foresee(scene,n)||plot.worth<=most)continue;
-      const time=far*4/Math.max(speed,2)-pace.step,mask=choose(scene,n,time),leave=mask&&wayOut(scene);if(!mask||!leave)continue;
+      const n=expect(scene,at);if(!n||plot.worth<=most)continue;
+      const time=eta(far)*LOITER,mask=choose(scene,n,time),leave=mask&&wayOut(scene);if(!mask||!leave)continue;
       most=plot.worth;best={scene,mask,leave,first:middle(plot.first),then:middle(plot.then),phase:'walk',left:time+STAGING.wait,seen:0,far};
     }
     if(best){act=best;send(best.mask,best.leave,pace.far);}
@@ -156,16 +163,20 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
       return;
     }
     if(a.phase==='leave'){if(arrived(e,leave)||a.left<=0)walkOff(a);return;}
-    if(tension.tempo!=='quiet')return release('tempo');
     if(a.left<=0)return release('late');
     if(a.phase==='step'){
       if(arrived(e,scene.stand)){hold(e,pose(a));a.phase='stand';a.left=STAGING.stay;used.add(scene.beat.building);count++;}
       return;
     }
-    // Until it stands, nobody may see it: then it is a patrol like any other.
-    if(shown(e))return release('seen');if(far===0)return release('early');if(far<0||far>a.far+3)return release('gone');a.far=Math.min(a.far,far);
-    if(a.phase==='walk'){if(arrived(e,leave)){hold(e,bearing(e.position,scene.stand));a.phase='wait';a.left=STAGING.wait;}}
-    else if(speed>.5&&far*4<=speed*pace.step+2){send(e,scene.stand);a.phase='step';a.left=pace.step*3;}
+    // Until it stands, nobody may see it: then it is a patrol like any other. It may set out and wait while somebody else was met;
+    // it shows itself in the quiet only.
+    if(shown(e))return release('seen');if(far===0)return release('early');if(far<0||far>a.far+STAGING.detour)return release('gone');a.far=Math.min(a.far,far);
+    if(a.phase==='walk'){if(arrived(e,leave)){hold(e,bearing(e.position,scene.stand));a.phase='wait';a.left=eta(far)+STAGING.wait;}}
+    else if(speed>.5&&far*4<=speed*pace.step+2&&tension.tempo==='quiet'){
+      // They need not come the way they were expected, so where it looks and where it goes is decided only now.
+      if(!expect(scene,cellAt(here)))return release('gone');const out=wayOut(scene);if(!out)return release('gone');
+      a.leave=out;a.first=middle(plot.first);a.then=middle(plot.then);send(e,scene.stand);a.phase='step';a.left=pace.step*3;
+    }
   };
   return {
     get scenes(){return scenes as readonly Scene[];},get act(){return act;},/** How many there were tonight. */get count(){return count;},get ended(){return ended;},

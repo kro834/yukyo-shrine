@@ -76,21 +76,23 @@ function endAt({layout:{grid}}:Kit,sides:Sides,o:Side,s:-1|1):End{
 const dealer=(kit:Kit)=>(a:number,b:number)=>Math.floor(seededRandom((kit.seed^STREAM)+Math.imul(a+977,73856093)+Math.imul(b+331,19349663))()*4096);
 /** How far the lowest edge of the floor lies under the level that the wall is built on. */
 const fall=(kit:Kit,o:Side)=>{const [dx,dz]=DIR[o.dir],floor=kit.layout.relief.plane(o.x,o.z),x=o.x*4+dx*1.9,z=o.z*4+dz*1.9;return o.what==='back'?0:Math.max(0,o.level-Math.min(floor(x-dz*2,z+dx*2),floor(x+dz*2,z-dx*2)));};
+/** The ground a side stands on; open country lies at the level of the storey. */
+const groundOf=(kit:Kit,o:Side)=>o.garden<0?0:kit.layout.relief.gardens[o.garden].ground;
 const nearDeck=(o:Side)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(cellUnderDeck(o.x+i,o.z+j))return true;return false;};
 
 function front(kit:Kit,sides:Sides,o:Side){
   const {layout,stage}=kit,{wall}=o,skin=facadeSkin(stage,wall?layout.grid.get(cellKey(o.x,o.z))?.kind:undefined),deal=dealer(kit),lit=!!wall&&litWall(layout,wall);
-  const made:Front={f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-layout.relief.gardens[o.garden].ground,low:fall(kit,o),top:o.top,lid:o.lid===null?null:o.lid-o.level,ends:[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],skin,
+  const made:Front={f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-groundOf(kit,o),low:fall(kit,o),top:o.top,lid:o.lid===null?null:o.lid-o.level,ends:[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],skin,
     roof:o.roof,tight:nearDeck(o),hood:!!skin.hood&&o.what==='wall'&&o.top>=HOODED,lit:lit?firstFront(layout,wall)?'first':'lit':null,bay:bayOf(kit,skin,o.x,o.z,o.dir,deal),house:!!wall};
   const kind=wall?.kind;if(wall&&kind==='field'&&!kit.circus&&!kit.gothic&&!kit.hotel)buildPrecinctFront(kit,made,roofedStage(stage));else buildFront(kit,made);
 }
 /** Open country ends at a low fence; what is left to do is the bank under it. */
 function fence(kit:Kit,sides:Sides,o:Side){
-  buildFoot(kit,{f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-kit.layout.relief.gardens[o.garden].ground,low:fall(kit,o),ends:[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],skin:facadeSkin(kit.stage,'field')});
+  buildFoot(kit,{f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-groundOf(kit,o),low:fall(kit,o),ends:[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],skin:facadeSkin(kit.stage,'field')});
 }
 /** Rock from the ground of the garden up to the roof of the cave behind it, or in 深淵 up to the rock overhead. One noise for the whole world: neighbours meet without a seam, and so do two sides at a corner. */
 function cliff(kit:Kit,sides:Sides,o:Side){
-  const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),{ground}=layout.relief.gardens[o.garden],roofed=openSides(layout).covers.has(cellKey(o.x,o.z));
+  const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),ground=groundOf(kit,o),roofed=openSides(layout).covers.has(cellKey(o.x,o.z));
   const crown=o.lid!==null?o.lid:o.level+(roofed?o.top+.05:o.top+.55),high=crown-ground+.3,cols=mobile?2:4,rows=Math.max(2,Math.round(high/(mobile?2.2:1.5)));
   const ends=[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],rough=(e:End,s:-1|1)=>{const [dx,dz]=DIR[o.dir],rx=(-dz||0)*s,rz=dx*s,n=sides.get(e.turn==='out'?sideKey(o.x,o.z,dirOf(rx,rz)):e.turn==='on'?sideKey(o.x+rx,o.z+rz,o.dir):'');return n?.what==='cliff'&&!e.way;},joined=ends.map((e,i)=>rough(e,i?1:-1));
   const position:number[]=[],index:number[]=[],open=o.lid===null&&!roofed;
@@ -111,7 +113,7 @@ function cliff(kit:Kit,sides:Sides,o:Side){
 const facing=(g:THREE.BufferGeometry,dx:number,dz:number)=>{const n=g.getAttribute('normal');let sum=0;for(let i=0;i<n.count;i++)sum+=n.getX(i)*dx+n.getZ(i)*dz;return sum;};
 /** Where the moat ends in the dark between four houses: two cedars a side on a bank, and behind them the wood as one black shape against the night. */
 function grove(kit:Kit,sides:Sides,o:Side){
-  const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),deal=dealer(kit),roll=(n:number)=>deal(o.x*31+o.dir*7+n,o.z*17+n*5)/4096,ground=o.garden<0?0:layout.relief.gardens[o.garden].ground;
+  const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),deal=dealer(kit),roll=(n:number)=>deal(o.x*31+o.dir*7+n,o.z*17+n*5)/4096,ground=groundOf(kit,o);
   const out=sheets(kit),P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},look:Point=[f.dx,0,f.dz],HILL=.5,DEEP=-1.9;
   kit.level(ground);
   out.face('earth',[P(-2,-.3,2.05),P(2,-.3,2.05),P(2,HILL,1.35),P(-2,HILL,1.35)],look);out.face('earth',[P(-2,HILL,1.35),P(2,HILL,1.35),P(2,HILL+.3,DEEP),P(-2,HILL+.3,DEEP)],[0,1,0]);
@@ -143,7 +145,7 @@ function hiddenLamps(kit:Kit){
     if(!litWall(layout,w))continue;const along=w.alongX?w.x:w.z,line=[w.alongX?'x':'z',w.alongX?w.z:w.x,w.insideX,w.insideZ].join('|');const list=runs.get(line);if(list)list.push(along);else runs.set(line,[along]);
   }
   for(const [line,at] of runs){
-    const [axis,across,ix,iz]=line.split('|'),out=2+(FACE-2)+.35-2;at.sort((a,b)=>a-b);
+    const [axis,across,ix,iz]=line.split('|'),out=FACE-2+.35;at.sort((a,b)=>a-b);
     for(let i=0;i<at.length;i++){
       const from=i;while(at[i+1]-at[i]===4)i++;const t=(at[from]+at[i])/2,x=axis==='x'?t:+across-(+ix)*out,z=axis==='x'?+across-(+iz)*out:t;
       kit.level(crestAt(kit,x,z,+ix,+iz));kit.fixture(x,1.4,z,undefined,0,0,2.5);

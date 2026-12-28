@@ -6,7 +6,7 @@ import type {PactAsk,PactId} from './pacts';
 import {Print} from './place-backdrop';
 /** The one character that stands large at the foot of a card. */
 const MARK:Readonly<Record<PactId,string>>={bolt:'閂',doll:'形',seal:'閃',net:'札'};
-/** Milliseconds in which the seal is seen on the paper before the night goes on. */
+/** The seal is seen on the paper before the cards go; short enough that the press still counts as one when the pointer is asked back. */
 const STAMP=420;
 /** 契り: two cards of paper and a strip to refuse. A pact lasts the night, so it takes a held press or a second one. */
 export function PactCards({ask,hold,nav,onAnswer}:{ask:PactAsk;/** Seconds a press is held. */hold:number;nav:MenuNav;onAnswer:(id:PactId|null)=>void}):ReactElement{
@@ -19,7 +19,7 @@ export function PactCards({ask,hold,nav,onAnswer}:{ask:PactAsk;/** Seconds a pre
   else if(m!=='prev'&&m!=='next')box.pick=neighbour(items.current.map(e=>e?.getBoundingClientRect()??{left:0,top:0,width:0,height:0}),box.pick??box.now,m);
   return true;}});
  useEffect(()=>{
-  const input=new CardInput(ask.cards.length+1,hold),box=inbox.current;let frame=0,stamp=0,last=performance.now(),shown=-1;Object.assign(box,{pick:null,down:false,up:false,back:false,pointer:false,tap:false,now:0});
+  const input=new CardInput(ask.cards.length+1,hold),box=inbox.current;let frame=0,leave:ReturnType<typeof setTimeout>|undefined,last=performance.now(),shown=-1;Object.assign(box,{pick:null,down:false,up:false,back:false,pointer:false,tap:false,now:0});
   const lift=()=>{box.pointer=false;box.up=true;};addEventListener('pointerup',lift);addEventListener('pointercancel',lift);addEventListener('blur',lift);
   const step=(now:number)=>{
    const dt=(now-last)/1000;last=now;
@@ -29,11 +29,11 @@ export function PactCards({ask,hold,nav,onAnswer}:{ask:PactAsk;/** Seconds a pre
    if(r.moved){setIndex(input.index);items.current[input.index]?.focus({preventScroll:true});}
    setPrimed(input.primed);
    if(input.progress!==shown){shown=input.progress;items.current.forEach((e,i)=>e?.style.setProperty('--held',String(i===input.index?Math.round(shown*100)/100:0)));}
-   if(r.confirmed!==null){const id=ask.cards[r.confirmed]?.id??null;setBound(r.confirmed);if(id)stamp=window.setTimeout(()=>answer.current(id),STAMP);else answer.current(null);return;}
+   if(r.confirmed!==null){const id=ask.cards[r.confirmed]?.id??null;setBound(r.confirmed);if(id)leave=setTimeout(()=>answer.current(id),STAMP);else answer.current(null);return;}
    frame=requestAnimationFrame(step);
   };
   frame=requestAnimationFrame(step);
-  return()=>{cancelAnimationFrame(frame);clearTimeout(stamp);removeEventListener('pointerup',lift);removeEventListener('pointercancel',lift);removeEventListener('blur',lift);};
+  return()=>{cancelAnimationFrame(frame);clearTimeout(leave);removeEventListener('pointerup',lift);removeEventListener('pointercancel',lift);removeEventListener('blur',lift);};
  },[ask,hold,nav]);
  const part=(i:number)=>({ref:(e:HTMLButtonElement|null)=>{items.current[i]=e;},'data-on':index===i||undefined,'data-primed':primed===i||undefined,'data-bound':bound===i||undefined,'data-first':i===0?'':undefined,
   onPointerEnter:(e:PointerEvent)=>{if(e.pointerType==='mouse')inbox.current.pick=i;},onFocus:()=>{if(inbox.current.now!==i)inbox.current.pick=i;},

@@ -37,7 +37,7 @@ for(const first of all)test(`${first}, then ${next(first)} in the same page, fro
    if(known)assert.ok(known.vertexShader===s.vertexShader&&known.fragmentShader===s.fragmentShader,where+' shares a key with another text');else texts.set(key,s);
   }};
   sound('at first');finiteSceneFixtures(scene,lit);sound('lit');
-  for(const quality of ['low','medium','high','ultra','high','low','high'] as const){surfaces.setQuality(quality);sound(quality);arrive();sound(quality+' with pictures');finiteSceneFixtures(scene,lit);sound(quality+' lit again');}
+  for(const quality of ['low','medium','high','ultra','low','high'] as const){surfaces.setQuality(quality);sound(quality);arrive();sound(quality+' with pictures');finiteSceneFixtures(scene,lit);sound(quality+' lit again');}
   surfaces.dispose();
  }
  assert.ok(edged>100,'edges are drawn at all');

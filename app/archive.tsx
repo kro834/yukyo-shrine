@@ -7,7 +7,7 @@ import {Print,RankSeal,Sign} from './place-backdrop';
 import {PLAY_MODES} from './play-mode';
 import {recordKey,stageSummary,type Records} from './records';
 import {formatRunTime} from './run-progress';
-import {cover,RANK,signature} from './seals';
+import {cover,RANK,signature,soft} from './seals';
 import {STAGES,STAGE_ORDER,type StageId} from './stage-profile';
 type Sound=(k:'move'|'open'|'close'|'confirm')=>void;
 export type Page={id:string;title:string;author:string;body:string;clue?:string|null};
@@ -33,7 +33,7 @@ export function Archive({records,found,first,nav,sound,onClose}:{records:Records
  return <><div data-ui="" className="screen screen-over" inert={page!==null}><div ref={ref} className="view book" role="dialog" aria-modal="true" aria-labelledby="book-title">
   <header className="book-head"><button type="button" className="plain" aria-label="戻る" onClick={onClose}><Sign name="back"/></button><h2 id="book-title">記録帳</h2><p>踏破 <b>{cleared}</b> / 9　手記 <b>{found.length}</b> / {NOTES}</p></header>
   <div className="book-leaves" role="tablist" aria-label="場所">{STAGE_ORDER.map(s=>{const {rank,clears}=stageSummary(records,s),notes=LORE[s].notes;return <button type="button" key={s} role="tab" className="book-leaf paper" data-stage={s} data-done={clears>0||undefined} data-first={s===stage?'':undefined} aria-selected={s===stage} aria-controls="book-page" onClick={()=>{if(s!==stage){setStage(s);sound('move');}}}>
-   <span className="book-name">{STAGES[s].name}</span>{clears>0&&<RankSeal className="book-rank" rank={rank}/>}<span className="sr">{clears?rank?'最高 '+rank:'踏破':'まだ踏み入れていない'}</span>
+   <span className="book-name">{soft(STAGES[s].name)}</span>{clears>0&&<RankSeal className="book-rank" rank={rank}/>}<span className="sr">{clears?rank?'最高 '+rank:'踏破':'まだ踏み入れていない'}</span>
    <span className="book-notes" aria-hidden="true">{notes.map(n=><i key={n.id} data-found={found.includes(n.id)||undefined}/>)}</span></button>;})}</div>
   <section id="book-page" role="tabpanel" className="book-page" data-scroll="" aria-label={STAGES[stage].name}>
    <div className="book-place"><h3>{STAGES[stage].name}</h3><p>{STAGES[stage].subtitle}</p></div>

@@ -254,7 +254,7 @@ void main(){
   vec3 deep=vColour.rgb*vColour.rgb;c=(deep*.85*rim+mix(vColour.rgb,deep,.45)*1.05*body)*(1.0-.75*root)+vColour.rgb*halo*.11+mix(vColour.rgb,vec3(1.0),.80)*heart*vColour.a;cover=min(1.0,rim*(1.0-.6*root)+halo*.55);
  }else{
   float s=vAt.y*2.55-.35,flow=noise(vec2(vAt.x*3.2+seed*7.0,s*1.6-flameTime*1.15)),near=smoothstep(-.35,.02,s);
-  float w=mix(.66,.16,smoothstep(-.1,2.1,s))+.10*(flow-.5),edge=exp(-pow(vAt.x/w,2.0)*2.6)*(1.0-smoothstep(.72,1.0,abs(vAt.x)));
+  float w=mix(.66,.16,smoothstep(-.1,2.1,s))+.10*(flow-.5),edge=exp(-pow(abs(vAt.x)/w,2.0)*2.6)*(1.0-smoothstep(.72,1.0,abs(vAt.x)));
   c=vColour.rgb*(.5*exp(-max(s,0.0)/.8)*near*edge*(.62+.76*flow)*(1.0-smoothstep(1.75,2.2,s)));
  }
  #ifdef USE_FOG

@@ -34,6 +34,8 @@ export function sacredRope(kit:Kit,x:number,z:number,y:number,k:number){
 }
 export function* firstCourt(court:Court):Generator<void>{
   const {kit,garden,cells}=court,k=kit.stage==='abyss'?.8:1,built=cells.length<garden.cells.length,ground=kit.layout.relief.gardens[garden.id].ground;
+  // In エラー 遠見の橋 lies here: its roof would run into the gate, and one thing of true size would give its false depth away.
+  if(built&&kit.stage==='error')return;
   // Where the building without a tower stands, the pond is its own and reaches to a hand below the boards.
   if(cells.length){floor(court,'pond',-.15);kerb(court,.36,-.6,.03,'stone');yield;}
   kit.air='garden';greatGate(kit,0,GATE.z,-ground,built?-ground-3.2:-.5,k);yield;

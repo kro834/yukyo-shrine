@@ -96,6 +96,8 @@ function checkGlyphs(family:string){
  const missing=[...new Set('奉幽境祭殿之印宮司覚書ひより日記民俗調査')].filter(t=>draw(family,t)===draw('serif',t));if(missing.length)throw new Error('The font lacks '+missing.join(''));
 }
 const light=(color:string,power:number,...at:[number,number,number])=>{const l=new THREE.DirectionalLight(color,power);l.position.set(...at);return l;};
+/** Just under 1: the lamps of a portrait shine as they are, without the shade a torch gets close by. */
+const STUDIO=.999;
 export async function bakeRelics(font:string){
  document.fonts.add(await new FontFace('Relic Serif',`url(${font})`,{weight:'200 900'}).load());checkGlyphs("'Relic Serif'");
  const sheet=canvasOf(1024),half=canvasOf(512);paintRelics(sheet.getContext('2d')!,"'Relic Serif'");brushOf(half).drawImage(sheet,0,0,512,512);
@@ -111,10 +113,10 @@ export async function bakeRelics(font:string){
   renderer.render(scene,camera);page.drawImage(renderer.domElement,cell%4*CELL,Math.floor(cell/4)*CELL,CELL,CELL);
  };
  PORTRAITS.forEach(({relic,pose,burn},cell)=>{
-  const thing=new THREE.Mesh(RELICS[relic]('near',pose==='scroll'?'none':'loop').geometry(),relicMaterial(shared,{burn}));
+  const thing=new THREE.Mesh(RELICS[relic]('near',pose==='scroll'?'none':'loop').geometry(),relicMaterial(shared,{burn,held:STUDIO}));
   thing.rotation.set(...SHOW_POSE[pose],'YXZ');take(cell,thing,...PICTURE[pose]);
  });
- const heap=new THREE.Group(),plain=relicMaterial(shared),cloth=RELICS.bundle('near').geometry();
+ const heap=new THREE.Group(),plain=relicMaterial(shared,{held:STUDIO}),cloth=RELICS.bundle('near').geometry();
  // Only the cloth, both faces of it: without its torn cord and the tall line.
  cloth.setDrawRange(0,26*26*6*2);heap.add(new THREE.Mesh(cloth,plain));
  HEAP.forEach(([color,x,z,turn],i)=>{const m=new THREE.Mesh((color==='blue'?blueBead:redBead)('near','none',HEAPED).geometry(),plain);m.position.set(x,.055+.02*i,z);m.rotation.set(-Math.PI/2+.14,.06,turn,'YXZ');heap.add(m);});

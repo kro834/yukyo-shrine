@@ -1,3 +1,4 @@
+import type {MapSketch,OpenGates} from './map-sketch.ts';
 import type {Obstacle} from './movement.ts';
 import {segmentHits} from './spatial.ts';
 /** 絵図: what the visitor remembers of the house. A storey is a sheet of 4 m cells; a cell is blank, thin (seen, read or copied) or dark (walked). Whoever draws the sheet
@@ -9,7 +10,7 @@ export const SPAN=97,HALF=48;
 export const cellIndex=(x:number,z:number)=>x>=-HALF&&x<=HALF&&z>=-HALF&&z<=HALF?(z+HALF)*SPAN+x+HALF:-1;
 /** The same for a point in metres. */
 export const cellAt=(x:number,z:number)=>cellIndex(Math.round(x/4),Math.round(z/4));
-export type MapPlan={floor:Floor;/** 0 none, 1 blue, 2 red */cell:Uint8Array;/** walls N1 E2 S4 W8, doors N16 E32 S64 W128 */edge:Uint8Array;/** 0 none, otherwise place in `rooms` + 1 */room:Uint8Array;rooms:readonly Rect[]};
+export type MapPlan={floor:Floor;/** 0 none, 1 blue, 2 red */cell:Uint8Array;/** walls N1 E2 S4 W8, doors N16 E32 S64 W128 */edge:Uint8Array;/** 0 none, otherwise place in `rooms` + 1 */room:Uint8Array;rooms:readonly Rect[];/** Water, trees, gates and names between the walls. Without it the sheet is drawn as walls alone. */sketch?:MapSketch};
 /** N E S W, as the bits of `edge` and the `dir` of a frontier. */
 export const STEPS=[[0,-1],[1,0],[0,1],[-1,0]] as const;
 /** `cells`, `rooms` in cells, `doors` in metres, `graph` keyed 'x,z' in cells: two neighbours it does not join have a wall between them. A cell the graph does not know (a stair) is open to its
@@ -30,9 +31,15 @@ export function buildPlan(floor:Floor,cells:readonly {x:number;z:number;kind:str
  return {floor,cell,edge,room,rooms};
 }
 /** Which neighbouring cells of a storey a body can walk between, given its walls in metres. For the sheet, so without furniture and without the masks' detours round stairs. */
-export function walkGraph(cells:readonly {x:number;z:number}[],walls:Obstacle[]):Map<string,string[]>{
- const known=new Set(cells.map(c=>c.x+','+c.z));
- return new Map(cells.map(c=>[c.x+','+c.z,STEPS.map(([dx,dz])=>(c.x+dx)+','+(c.z+dz)).filter((to,d)=>known.has(to)&&!segmentHits(walls,c.x*4,c.z*4,(c.x+STEPS[d][0])*4,(c.z+STEPS[d][1])*4))]));
+export function walkGraph(cells:readonly {x:number;z:number}[],walls:Obstacle[]):Map<string,string[]>{const work=walkWays(cells,walls);for(;;){const s=work.next();if(s.done)return s.value;}}
+/** The same a few milliseconds at a time, for a world that is raised behind a picture. A wall between two cells is asked for once: it stands there from both sides. */
+export function* walkWays(cells:readonly {x:number;z:number}[],walls:Obstacle[],slice=400):Generator<void,Map<string,string[]>>{
+ const ways=new Map<string,string[]>(cells.map(c=>[c.x+','+c.z,[]]));let n=0;
+ for(const {x,z} of cells){
+  const here=x+','+z,own=ways.get(here)!;for(const [dx,dz] of [STEPS[1],STEPS[2]]){const there=(x+dx)+','+(z+dz),other=ways.get(there);if(other&&!segmentHits(walls,x*4,z*4,(x+dx)*4,(z+dz)*4)){own.push(there);other.push(here);}}
+  if(++n%slice===0)yield;
+ }
+ return ways;
 }
 /** What a lantern copies onto the sheet: the corridors of its district and every way out of it as far as the next district. `own` names the district whose ground a cell is, −1 for the ground in
  * between. Works for any plan: only cells, walls and that question count. */
@@ -133,16 +140,16 @@ export function signposts(ink:Ink):{x:number;z:number}[]{
 export type MapMark={kind:'lantern';x:number;z:number;kana:string;colour:Hue;/** null: its name is known, but it was not lit or is dark again */count:number|null;lean:number|null}
  |{kind:'stairs'|'altar'|'bead'|'tool'|'mirror'|'note'|'bundle'|'station';x:number;z:number;colour?:Hue;up?:boolean}
  |{kind:'toll';x:number;z:number;radius:number}
- /** A building or machine that moves or can be climbed: one kanji. `way`: a leap with no way back, in eighths of the compass. */|{kind:'plate';x:number;z:number;sign:string;used:boolean;way?:number;/** 12 rows of 12 signs, # is ink */mark?:readonly string[];name?:string}
+ /** A building or machine that moves or can be climbed: one kanji. `way`: a leap with no way back, in eighths of the compass. */|{kind:'plate';x:number;z:number;sign:string;/** Somebody has stood on it; until then it is only known of. */used:boolean;way?:number;/** It carries one a storey up (1) or down (−1). */rise?:1|-1;/** 12 rows of 12 signs, # is ink */mark?:readonly string[];name?:string}
  |{kind:'clue';x:number;z:number;kana:string;colour:'red'|'gold'};
 /** The sheet asks four times a second and mostly hears the same: then nothing has to be drawn. */
 export function sameMarks(a:readonly MapMark[],b:readonly MapMark[]):boolean{
  return a.length===b.length&&a.every((m,i)=>{const p=m as Record<string,unknown>,q=b[i] as Record<string,unknown>;for(const k in p)if(!Object.is(p[k],q[k]))return false;for(const k in q)if(!(k in p))return false;return true;});
 }
 /** `inks` by storey; `marks` gives a new list every time; `rooms` is the number of rooms of the ground floor; `legible` false: no light falls on the sheet. */
-export type MapSource={inks:readonly [Ink,Ink,Ink];marks(floor:Floor):readonly MapMark[];player():{x:number;z:number;yaw:number;floor:Floor};place:string;rooms:number;legible:boolean};
+export type MapSource={inks:readonly [Ink,Ink,Ink];marks(floor:Floor):readonly MapMark[];player():{x:number;z:number;yaw:number;floor:Floor};place:string;rooms:number;legible:boolean;/** Which bell gates stand open, as `MoverRuntime.open` says; white on the first evening. */open?:OpenGates};
 
-export type MapThing={id:string;kind:'altar'|'bead'|'tool'|'mirror'|'note'|'station'|'plate';x:number;z:number;floor:number;colour?:Hue;/** plates only */sign?:string;used?:boolean;way?:number;mark?:readonly string[];name?:string};
+export type MapThing={id:string;kind:'altar'|'bead'|'tool'|'mirror'|'note'|'station'|'plate';x:number;z:number;floor:number;colour?:Hue;/** plates only */sign?:string;used?:boolean;way?:number;rise?:1|-1;mark?:readonly string[];name?:string;/** Its floor: a house hides its own middle, but not all of itself. */cells?:readonly {x:number;z:number}[]};
 export type MapLantern={x:number;z:number;kana:string;colour:Hue};
 type Said={count:number|null;lean:number|null};type Point={x:number;z:number};
 /** How far a thing is recognised, in metres, and how far off the middle of the view. */
@@ -157,7 +164,10 @@ export class MapMemory{
  /** One glance, a few times a second. `burning` tells of each lantern whether it burns now; one that was put out is only noticed here. */
  look(view:Point&{yaw:number;floor:number},things:Iterable<MapThing>,burning:(index:number)=>boolean,clear:(a:Point,b:Point)=>boolean){
   const ax=-Math.sin(view.yaw),az=-Math.cos(view.yaw),sees=(p:Point,reach:number)=>{const dx=p.x-view.x,dz=p.z-view.z,d=Math.hypot(dx,dz);return d<=reach&&(d<NOTICED.feel||(ax*dx+az*dz)>=NOTICED.view*d)&&clear(view,p);};
-  for(const t of things)if(t.kind!=='plate'&&!this.seen.has(t.id)&&Math.abs(t.floor-view.floor)<1&&sees(t,t.kind==='altar'||t.kind==='station'?NOTICED[t.kind]:NOTICED.thing))this.seen.add(t.id);
+  for(const t of things){
+   if(this.seen.has(t.id)||Math.abs(t.floor-view.floor)>=1)continue;const far=t.kind==='altar'||t.kind==='station'||t.kind==='plate'?NOTICED[t.kind]:NOTICED.thing;
+   if(sees(t,far)||t.cells&&Math.hypot(t.x-view.x,t.z-view.z)<far+12&&t.cells.some(c=>sees({x:c.x*4,z:c.z*4},far)))this.seen.add(t.id);
+  }
   if(view.floor<1)this.lanterns.forEach((l,i)=>{const old=this.said.get(i);if(old&&(old.count===null||burning(i))||!sees(l,NOTICED.lantern))return;this.said.set(i,{count:null,lean:null});});
  }
  /** A torn note named this district. */
@@ -174,7 +184,7 @@ export class MapMemory{
   if(!floor&&this.warned)out.push(this.warned);
   for(const s of this.stairs)if(s.floor===floor&&ink.level[cellAt(s.x,s.z)]>0)out.push({kind:'stairs',x:s.x,z:s.z,up:s.up});
   if(!floor){this.lanterns.forEach((l,i)=>{const s=this.said.get(i);if(s)out.push({kind:'lantern',x:l.x,z:l.z,kana:l.kana,colour:l.colour,count:s.count,lean:s.lean});});for(const c of this.clues.values())out.push(c);}
-  for(const t of things)if(storey(t.floor)===floor&&this.seen.has(t.id))out.push(t.kind==='plate'?{kind:'plate',x:t.x,z:t.z,sign:t.sign??'台',used:!!t.used,way:t.way,mark:t.mark,name:t.name}:t.kind==='bead'?{kind:'bead',x:t.x,z:t.z,colour:t.colour}:{kind:t.kind,x:t.x,z:t.z});
+  for(const t of things)if(storey(t.floor)===floor&&this.seen.has(t.id))out.push(t.kind==='plate'?{kind:'plate',x:t.x,z:t.z,sign:t.sign??'台',used:!!t.used,...t.way===undefined?{}:{way:t.way},...t.rise?{rise:t.rise}:{},...t.mark?{mark:t.mark}:{},...t.name?{name:t.name}:{}}:t.kind==='bead'?{kind:'bead',x:t.x,z:t.z,colour:t.colour}:{kind:t.kind,x:t.x,z:t.z});
   if(bundle&&storey(bundle.floor)===floor)out.push({kind:'bundle',x:bundle.x,z:bundle.z});
   return out;
  }

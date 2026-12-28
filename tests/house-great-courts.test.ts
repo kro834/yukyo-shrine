@@ -66,13 +66,15 @@ test('ground and water are seen from afar, everything on them only from near by'
   const r=world('shrine',2);for(const p of r.pieces){const flat=p.material!=='outdoorTimber'&&p.max[1]<.5&&p.max[0]-p.min[0]>3.9&&p.max[2]-p.min[2]>3.9;if(flat&&p.min[1]>-1)assert.equal(p.garden,false);else if(p.material!=='stone')assert.equal(p.garden,true,p.material+p.min);}
 });
 test('the first frame: a gate of seven metres over the axis, eighteen metres from the first step',()=>{
-  for(const [stage,seed] of [['shrine',1],['outer',1],['error',1],['abyss',1]] as const){
+  for(const [stage,seed] of [['shrine',1],['outer',1],['abyss',1]] as const){
     const r=world(stage,seed),k=stage==='abyss'?.8:1,gate=r.pieces.filter(p=>p.material==='outdoorTimber'&&Math.abs(p.min[2]+p.max[2]-2*GATE.z)<1&&Math.abs(p.min[0]+p.max[0])<6.5);
     const top=Math.max(...gate.map(p=>p.max[1]+p.lift)),span=Math.max(...gate.map(p=>p.max[0]));assert.ok(Math.abs(top-7.06*k)<.1,`${stage} ${top}`);assert.ok(Math.abs(span-GATE.length/2*k)<.01);
     // Whoever walks the way through the pond passes under rope and beam, between posts that stand clear of the base of the building.
     for(const p of r.pieces.filter(q=>Math.abs(q.min[2]+q.max[2]-2*GATE.z)<1.2&&q.min[0]<1.2&&q.max[0]>-1.2&&Math.abs(q.min[0]+q.max[0])<4))if(p.max[1]>.5)assert.ok(p.min[1]+p.lift>2.8,`${stage} ${p.material} ${p.min[1]+p.lift}`);
     assert.ok(GATE.z+.45*k<-2.2);
   }
+  // The bridge of エラー has a roof where the gate would stand.
+  assert.ok(!world('error',1).pieces.some(p=>Math.abs(p.min[2]+p.max[2]-2*GATE.z)<1&&Math.abs(p.min[0]+p.max[0])<9));
 });
 test('five gates in a file, each deeper than the last, the fifth on the ground',()=>{
   assert.ok(SUNK.every((v,i)=>v<=1.15&&(!i||v<SUNK[i-1])));

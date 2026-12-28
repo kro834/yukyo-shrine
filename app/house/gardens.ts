@@ -58,7 +58,7 @@ const span=(a:number,b:number)=>({t:(a+b)/2,w:b-a}),turns=(t:Turn)=>t==='out'||t
 /** A beam over the edge, `inner` metres to the room and `outer` to the garden. Where two meet at a corner the one with its right end there covers it, the other one stops at its side. */
 const beamOf=({ends:[l,r]}:Bay,inner:number,outer=inner)=>span(l==='out'?-2+inner:l==='in'?-2+outer:-2,r==='out'?2+outer:r==='in'?2+inner:2);
 /** The ends of such a beam that show. */
-const tipsOf=({ends:[l,r],frame}:Bay)=>(turns(r)||r==='gap'?frame.RIGHT:0)|(l==='gap'?frame.LEFT:0);
+const stops=(t:Turn)=>t==='gap'||t==='end',tipsOf=({ends:[l,r],frame}:Bay)=>(turns(r)||stops(r)?frame.RIGHT:0)|(stops(l)?frame.LEFT:0);
 /** Longer by this much at each end, a face `off` metres outside the edge (inside, if negative) meets the next one exactly in the line of the corner. */
 const mitre=(t:Turn,off:number)=>t==='out'?off:t==='in'?-off:0;
 const faceOf=({ends:[l,r]}:Bay,off:number)=>span(-2-mitre(l,off),2+mitre(r,off));
@@ -73,7 +73,7 @@ function buildRail(kit:Kit,bay:Bay,lacquer:boolean){
   const {frame:f,skin}=bay,{IN,OUT}=f,cap=beamOf(bay,.08),face=faceOf(bay,.03),plank=faceOf(bay,-.03),pitch=kit.mobile?skin.pitch*2:skin.pitch,key=lacquer?'candyRed':skin.cap;
   if(skin.boards.length>1){const n=Math.round(4/pitch),w=plank.w/n;for(let i=0;i<n;i++)f.boards(plank.t-plank.w/2+(i+.5)*w,1.97,w,0,1.02,w,i+f.cx*3+f.cz,skin.boards[i%skin.boards.length]);}
   else f.boards(plank.t,1.97,plank.w,0,1.02,pitch,f.cx*3+f.cz*5+f.dir,skin.boards[0]);
-  f.box(face.t,(1.02-SILL)/2,2.01,face.w,1.02+SILL,.04,skin.outside,OUT);
+  f.box(face.t,(1.02-SILL)/2,2.01,face.w,1.02+SILL,.04,skin.outside,OUT|(stops(bay.ends[0])?f.LEFT:0)|(stops(bay.ends[1])?f.RIGHT:0));
   f.box(cap.t,RAIL-.045,2,cap.w,.09,.16,key,IN|OUT|PY|tipsOf(bay));
 }
 /** A side under the open sky: the rail alone, and every four metres and at each turn a short post with its knob. */
@@ -131,7 +131,7 @@ function buildBay(kit:Kit,bay:Bay){
   buildUpper(kit,bay,level,crown);
 }
 /** A cornice instead of a hood, where no rain ever falls. */
-function ledge(bay:Bay,y:number){const {frame:f,skin}=bay,a=faceOf(bay,.16),open=(t:Turn)=>t==='gap'||t==='end';f.box(a.t,y-.06,2.08,a.w,.12,.16,skin.lintel,f.OUT|PY|NY|(open(bay.ends[0])?f.LEFT:0)|(open(bay.ends[1])?f.RIGHT:0));}
+function ledge(bay:Bay,y:number){const {frame:f,skin}=bay,a=faceOf(bay,.16);f.box(a.t,y-.06,2.08,a.w,.12,.16,skin.lintel,f.OUT|PY|NY|(stops(bay.ends[0])?f.LEFT:0)|(stops(bay.ends[1])?f.RIGHT:0));}
 /** In a stage without a sky the side of the house goes up to the roof over the garden, under a deck up to the deck. */
 function buildUpper(kit:Kit,bay:Bay,level:number,crown:number){
   const {layout,stage}=kit,{frame:f,edge,cell,skin}=bay,deck=cellUnderDeck(cell.x,cell.z);if(cell.section==='bridge'||!deck&&!roofedStage(stage))return;

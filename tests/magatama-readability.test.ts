@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {chooseReadableMagatama,collectMagatama,placeRedMagatama,type Bead} from '../app/magatama.ts';
 import {createMagatamaMeshes} from '../app/magatama-mesh.ts';
+import {BEAD} from '../app/relics/geometry.ts';
+import {createRelics} from '../app/relics/relics.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {RED_AREAS} from '../app/area-rules.ts';
 import type {Cell} from '../app/shrine-layout.ts';
@@ -38,22 +40,16 @@ void test('red placements retain one randomized candidate inside every existing 
  for(const [i,bead] of first.entries()){assert.equal(bead.id,'red-'+RED_AREAS[i]);assert.equal(bead.color,'red');assert.equal(bead.floor,0);assert.ok(cells.some(c=>c.kind===RED_AREAS[i]&&c.x*4===bead.position.x&&c.z*4===bead.position.z));}
 });
 
-const beads=():Bead[]=>['blue','red','gold'].map((color,i)=>({id:color,position:{x:i*3,z:0},floor:0,collected:false,color:color as Bead['color'],offered:false,home:{x:i*3,z:0,floor:0}}));
-
-void test('red is modestly larger and brighter while gold halo stays depth-tested, local and cheap',()=>{
- const scene=new THREE.Scene(),items=beads(),visuals=createMagatamaMeshes(scene,items);
- const [blue,red,gold]=items.map(b=>scene.getObjectByName('magatama-'+b.id) as THREE.Mesh<THREE.BufferGeometry,THREE.MeshPhysicalMaterial>);
- assert.equal(blue.scale.x,1);assert.equal(blue.material.emissiveIntensity,.55);assert.equal(blue.material.color.getHexString(),'367bb8');
- assert.equal(red.scale.x,1.2);assert.equal(red.material.emissiveIntensity,.72);assert.equal(gold.scale.x,2.4);
- const halo=gold.getObjectByName('magatama-gold-halo') as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>;
- assert.equal(halo.geometry.index!.count/3,2);assert.equal(halo.material.depthTest,true);assert.equal(halo.material.depthWrite,false);assert.equal(halo.castShadow,false);assert.equal(halo.receiveShadow,false);assert.equal(halo.layers.mask,1);assert.equal(halo.renderOrder,0);
- assert.match(halo.material.fragmentShader,/exp\(-fogDensity\*fogDensity\*vFogDepth\*vFogDepth\)/);
- assert.equal(blue.children.length,0);assert.equal(red.children.length,0);
+void test('from afar every bead is drawn larger than it is, and gold is the largest thing that hangs',()=>{
+ const scene=new THREE.Scene(),relics=createRelics({stage:'shrine',phone:false,lit(){},offline:true}),camera=new THREE.PerspectiveCamera(70,16/9,.08,180);camera.position.set(0,1.68,0);
+ const items=(['blue','red','gold'] as const).map((color,i):Bead=>({id:color,position:{x:i*3-3,z:-12},floor:0,collected:false,color,offered:false,home:{x:i*3-3,z:-12,floor:0}})),visuals=createMagatamaMeshes(scene,items,relics);
+ relics.step(1,{camera,sees:()=>true,eyes:1,torch:0,lessMotion:false,height:720});visuals.update();
+ const tall=items.map(b=>{const m=scene.getObjectByName('magatama-'+b.id) as THREE.Mesh;return {scale:m.scale.y,height:BEAD[b.color].size*m.scale.y,children:m.children.length};});
+ for(const t of tall){assert.ok(t.scale>=2);assert.equal(t.children,0,'one draw');}
+ assert.ok(tall[2].height>tall[1].height&&tall[2].height>tall[0].height);assert.ok(tall[0].height>.5&&tall[2].height<.7);
  scene.traverse(o=>assert.ok(!(o instanceof THREE.Light),'readability adds no scene illumination or shadow pass'));
- visuals.update(0);const initial=gold.material.emissiveIntensity;visuals.update(Math.PI/2/.00125);assert.ok(gold.material.emissiveIntensity>initial);assert.ok(halo.material.uniforms.haloOpacity.value<=.125);
- visuals.update(Math.PI*1.5/.00125);assert.ok(gold.material.emissiveIntensity>=.61);assert.ok(halo.material.uniforms.haloOpacity.value>=.075);
- items[2].collected=true;visuals.update(2000);assert.equal(gold.visible,false);assert.equal(blue.material.emissiveIntensity,.55);
- visuals.dispose();assert.equal(scene.children.length,0);
+ items[2].collected=true;relics.step(1.1,relics.eye!);assert.equal(scene.getObjectByName('magatama-gold')!.visible,false);
+ visuals.dispose();relics.dispose();assert.equal(scene.children.length,0);
 });
 
 void test('visual changes keep collection radius and wall blocking intact for red and gold',()=>{

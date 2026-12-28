@@ -15,11 +15,13 @@ const DT=.05,EYE=1.68;
 const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z);
 type Options={courts?:number;firstNight?:boolean;/** Where the mask of each court lives, in cells from its middle. */from?:readonly [number,number]};
 /** One mask for every court, a visitor who is moved by hand, and an hour that a test may change. */
-function night({courts=1,firstNight=false,from=[6,-12]}:Options={}){
+function night({courts=1,firstNight=false,from=[6,-10]}:Options={}){
  const {plan,walls,enemies}=courtHouse(courts),camera=new THREE.PerspectiveCamera(),now=createMoment(),clock={state:'calm'},tension={tempo:'quiet' as 'quiet'|'contact'|'relief',glimpses:0,glimpsed(){this.glimpses++;}};
  camera.rotation.order='YXZ';camera.position.set(0,EYE,88);now.walls=walls;
  enemies.actors=enemies.actors.filter(e=>e.homeFloor===0).slice(0,courts);enemies.notice=noticeRules('normal');enemies.manner=mannerRules('normal');enemies.playerExposure=0;
- enemies.actors.forEach((e,i)=>{e.kind='normal';e.home={x:(courtX(i,courts)+from[0])*4,z:from[1]*4};});enemies.addPatrolTargets([]);enemies.reset();
+ enemies.actors.forEach((e,i)=>{e.kind='normal';e.home={x:(courtX(i,courts)+from[0])*4,z:from[1]*4};});enemies.addPatrolTargets(enemies.actors.map(e=>({id:'home'+e.id,position:e.home,floor:0})));
+ // Their round is their own doorstep: where a round would have led them is not the question here.
+ enemies.patrolTargets=enemies.patrolTargets.filter(t=>t.id.startsWith('home'));enemies.reset();
  const place={stage:'shrine',camera,layout:{plan,relief:FLAT,hill:null,walked:plan.cells},enemies,pursuer:{id:-1},obstacles:walls} as unknown as Parameters<typeof createRunBeats>[0];
  const beats=createRunBeats(place,now,{clock} as Parameters<typeof createRunBeats>[2],tension);beats.reset(firstNight);
  let t=0;const stood:{t:number;mask:Enemy;distance:number;inLine:boolean}[]=[];let last:unknown=null;
@@ -38,9 +40,7 @@ function night({courts=1,firstNight=false,from=[6,-12]}:Options={}){
 }
 type Night=ReturnType<typeof night>;
 /** Long enough for the places to be found; the visitor stands far down the corridor meanwhile. */
-const settle=(n:Night,court=0)=>{n.camera.position.set(courtX(court,n.courts)*4,EYE,88);n.wait(25);home(n);};
-/** Everybody at home and about to begin their round, so that a test does not depend on where the last one led. */
-const home=(n:Night)=>{for(const e of n.enemies.actors){e.position={...e.home};e.route=[];e.patrol=e.order=e.waypoint=null;}};
+const settle=(n:Night,court=0)=>{n.camera.position.set(courtX(court,n.courts)*4,EYE,88);n.wait(25);};
 const approach=(n:Night,court=0,o?:Parameters<Night['walk']>[1])=>n.walk({x:courtX(court,n.courts)*4,z:12},o);
 
 test('it stands there before one comes into view, is seen, takes one step and is gone',()=>{
@@ -77,7 +77,7 @@ test('once in a building and three times in a night; a new night begins anew',()
 
 test('not in the first three minutes of the first night',()=>{
  const n=night({firstNight:true});settle(n);approach(n);assert.equal(n.stood.length,0);
- n.camera.position.set(0,EYE,88);n.wait(STAGING.first-n.t+1);home(n);approach(n);assert.equal(n.stood.length,1);
+ n.camera.position.set(0,EYE,88);n.wait(STAGING.first-n.t+1);approach(n);assert.equal(n.stood.length,1);
 });
 
 test('not during a chase, a toll, a search or a calm that was earned, and called off by all of them',()=>{
@@ -86,7 +86,10 @@ test('not during a chase, a toll, a search or a calm that was earned, and called
   search:(n,on)=>{n.tension.tempo=on?'contact':'quiet';},relief:(n,on)=>{n.tension.tempo=on?'relief':'quiet';},upstairs:(n,on)=>{n.now.elevation=on?4.8:0;}};
  for(const [name,set] of Object.entries(spoil)){
   const n=night();set(n,true);settle(n);approach(n);assert.equal(n.stood.length,0,name);assert.ok(!n.beats.act,name);
-  const m=night();settle(m);approach(m,0,{until:()=>!!m.beats.act});assert.ok(m.beats.act,name);set(m,true);m.step();assert.ok(!m.beats.act,name);assert.ok(!m.enemies.actors[0].order,name+' leaves no order behind');
+  const m=night();settle(m);approach(m,0,{until:()=>!!m.beats.act});assert.ok(m.beats.act,name);set(m,true);m.step();
+  // While somebody else is met, one that is already on its way may go on and wait, but it does not show itself.
+  if(name==='search'||name==='relief'){approach(m);assert.equal(m.stood.length,0,name);}
+  assert.ok(!m.beats.act,name);assert.ok(!m.enemies.actors[0].order,name+' leaves no order behind');
  }
  // What counts as the encounter is this very figure: that does not send it away.
  const n=night();settle(n);approach(n,0,{until:()=>n.beats.act?.phase==='stand'});n.tension.tempo='contact';n.step();assert.equal(n.beats.act?.phase,'stand');
@@ -110,12 +113,12 @@ test('its eyes are open while it stands: whoever comes close with a light is hun
 });
 
 test('whoever turns back finds nobody, and the place is not used up',()=>{
- const n=night();settle(n);approach(n,0,{until:()=>!!n.beats.act});n.walk({x:0,z:88});assert.ok(!n.beats.act);assert.equal(n.stood.length,0);assert.equal(n.beats.count,0);
+ const n=night();settle(n);approach(n,0,{until:()=>n.beats.act?.phase==='wait'});n.walk({x:0,z:88});assert.ok(!n.beats.act);assert.equal(n.stood.length,0);assert.equal(n.beats.count,0);
  n.wait(10);approach(n);assert.equal(n.stood.length,1);
 });
 
 test('nobody is taken who sleeps, keeps the gold, lives upstairs or obeys the director already',()=>{
- const not:Record<string,(n:Night,e:Enemy)=>void>={sleep:(_,e)=>{e.dormant=true;},leash:(_,e)=>{e.leash={home:e.home,metres:44};},order:(n,e)=>{n.enemies.command({mask:e.id,stop:n.enemies.patrolTargets[0].id,pace:0});}};
+ const not:Record<string,(n:Night,e:Enemy)=>void>={sleep:(_,e)=>{e.dormant=true;},leash:(_,e)=>{e.leash={home:e.home,metres:44};},order:(n,e)=>{const {patrolTargets}=n.enemies;if(patrolTargets.length<2)patrolTargets.push({id:'far',point:{x:-12,z:-12},floor:0,visits:0});n.enemies.command({mask:e.id,stop:'far',pace:0});}};
  for(const [name,occupy] of Object.entries(not)){const n=night();settle(n);const e=n.enemies.actors[0];occupy(n,e);approach(n,0,{until:()=>{if(name==='order'&&(!e.order||e.order.arrived))occupy(n,e);return !!n.beats.act;}});assert.ok(!n.beats.act,name);}
 });
 

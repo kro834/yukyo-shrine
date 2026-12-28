@@ -15,7 +15,7 @@ export type Land={
 const CELL=4;
 /** The house thinks flat, the picture does not: `raise` puts everything that stands somewhere onto its ground for one
  * picture, `lower` puts it back to the last bit, so no height ever adds up and nothing the rules read has moved. Whatever
- * carries its heights already says so in `userData`; instanced things, points and the sky are placed by their owners. */
+ * carries its heights already says so in `userData`, and what is held before the eye goes with it; instanced things, points and the sky are placed by their owners. */
 export function createGroundRender(scene:THREE.Scene,camera:THREE.Camera,beam:THREE.SpotLight,{relief,land,ground,raised}:Land,grid:{has(key:string):boolean}){
   const moved:THREE.Object3D[]=[],from:number[]=[];
   const put=(o:THREE.Object3D,by:number)=>{moved.push(o);from.push(o.position.y);o.position.y+=by;o.updateMatrix();o.updateMatrixWorld(true);};
@@ -26,14 +26,15 @@ export function createGroundRender(scene:THREE.Scene,camera:THREE.Camera,beam:TH
   /** `upstairs`: the visitor belongs to an upper storey, or something carries him there. His height alone does not tell: who
    * is thrown over the end of a bridge flies high, and is still of the ground storey. */
   return {lower,eye,raise(upstairs=false){
-    if(moved.length)lower();
+    if(moved.length)lower();let held:THREE.Object3D|null=null;
     for(const o of scene.children){
       const kind=o as THREE.Object3D&{isLight?:boolean;isInstancedMesh?:boolean;isPoints?:boolean;isHemisphereLight?:boolean;isDirectionalLight?:boolean};
       if(!o.visible||!o.matrixAutoUpdate||o===camera||o===beam||o===beam.target||o.userData.mountainTerrain||o.userData.mountainLifted||kind.isInstancedMesh||kind.isPoints||kind.isHemisphereLight||kind.isDirectionalLight)continue;
+      if(o.userData.held){held=o;continue;}
       // A lamp hangs from its building; only bodies and things stand on the floors in it. A bare object is where a lamp points.
       const {x,y,z}=o.position,by=(o.userData.lift as number|undefined)??(kind.isLight||o.type==='Object3D'?land:ground)(x,z,y);if(by)put(o,by);
     }
-    const {x,z}=camera.position,by=upstairs?ground(x,z,UPSTAIRS):eye(x,z);if(by){put(camera,by);put(beam,by);put(beam.target,by);}
+    const {x,z}=camera.position,by=upstairs?ground(x,z,UPSTAIRS):eye(x,z);if(by){put(camera,by);put(beam,by);put(beam.target,by);if(held)put(held,by);}
   }};
 }
 export type GroundRender=ReturnType<typeof createGroundRender>;

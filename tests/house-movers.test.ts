@@ -6,6 +6,7 @@ import {createHouseMovers,gatePlates,knock,lifted,raiseGateFrames,slide,type Lea
 import {BLIND,LEAF,MoverRuntime} from '../app/mover-motion.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import type {WorldMaterials} from '../app/world-materials.ts';
+import type {Kit} from '../app/build-kit.ts';
 import {STAGES,layoutOf,raised} from './house-bench.ts';
 /** The moving leaves in a scene without a picture. */
 function house(stage:StageId='shrine',seed=17,{mobile=false,frames=true}={}){
@@ -33,7 +34,7 @@ test('every face of a leaf looks the way its normal says',()=>{
 });
 for(const stage of STAGES)test(`${stage}: what stands still leaves the way free`,()=>{
   for(const [seed,mobile] of [[17,false],[2,true]] as const){
-    const {layout,pieces,lamps}=raised(stage,seed,raiseGateFrames,{mobile}),planes=[...layout.movers.moons,...layout.movers.gates,...layout.movers.blinds];
+    let kit!:Kit;const {layout,pieces,lamps}=raised(stage,seed,k=>raiseGateFrames(kit=k),{mobile}),planes=[...layout.movers.moons,...layout.movers.gates,...layout.movers.blinds];
     assert.ok(pieces.length||!planes.length);
     for(const p of pieces){
       const long=Math.max(p.max[0]-p.min[0],p.max[2]-p.min[2]);assert.ok(long<=4.4,`${p.material} ${long}`);
@@ -43,7 +44,15 @@ for(const stage of STAGES)test(`${stage}: what stands still leaves the way free`
       if(over&&at>.03)assert.ok(at>=LEAF.height-.03*+(stage==='mountain')-1e-6,`${stage} ${seed} ${p.material} hangs at ${at}`);
     }
     assert.ok(lamps.length<=layout.movers.gates.length,`${lamps.length} lights`);
-    for(const g of layout.movers.gates)for(const s of gatePlates({layout,stage,circus:stage==='circus',mountain:stage==='mountain',parallel:stage==='parallel'},g))assert.ok(s.y-s.scale*.17>=LEAF.height);
+    for(const g of layout.movers.gates)for(const s of gatePlates(kit,g))assert.ok(s.y-s.scale*.17>=LEAF.height);
+  }
+});
+test('on the mountain the boards beside a gate climb the slope with its posts',()=>{
+  // Whatever goes past the finish of the kit stays at sea level there, and the pockets gape.
+  const {layout,pieces}=raised('mountain',17,raiseGateFrames);
+  for(const g of layout.movers.gates){
+    const ground=layout.ground(g.x,g.z,0),boards=pieces.filter(p=>Math.hypot((p.min[0]+p.max[0])/2-g.x,(p.min[2]+p.max[2])/2-g.z)<3.4&&Math.min(p.max[0]-p.min[0],p.max[2]-p.min[2])<.002&&p.max[1]-p.min[1]>.5);
+    assert.ok(boards.length>=4,`${boards.length}`);for(const b of boards)assert.ok(b.min[1]+b.lift-ground>-.35&&b.min[1]+b.lift-ground<3.6,`${b.min[1]} over ${ground}`);
   }
 });
 test('the same night raises the same joinery',()=>{const [a,b]=[0,1].map(()=>raised('outer',5,raiseGateFrames).pieces);assert.deepEqual(a,b);});

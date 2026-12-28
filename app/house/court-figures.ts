@@ -22,7 +22,7 @@ export function rowsOf(court:Court):Placed[]{
 }
 /** Robe and head, turned and flattened, with folded hands: the face looks along +z. */
 function child(fine:boolean){
-  const body=turned([[.185,.10],[.150,.36],[.158,.50],[.110,.60],[.045,.645]],fine?8:5,.82),head=turned(fine?[[.045,.62],[.098,.69],[.103,.79],[0,.885]]:[[.09,.63],[.108,.76],[0,.885]],fine?8:5,.96).translate(0,0,.012),hands=new THREE.BoxGeometry(.13,.085,.07).translate(0,.44,.125);
+  const body=turned(fine?[[.185,.10],[.150,.36],[.158,.50],[.110,.60],[.045,.645]]:[[.185,.10],[.152,.44],[.125,.58],[.045,.645]],fine?7:5,.82),head=turned(fine?[[.045,.62],[.098,.69],[.103,.78],[.066,.86],[0,.885]]:[[.08,.63],[.108,.74],[.074,.855],[0,.885]],fine?7:5,.96).translate(0,0,.012),hands=new THREE.BoxGeometry(.13,.085,.07).translate(0,.44,.125);
   // Taken off a plinth of its own, so that nobody has to look for its feet in the moss.
   return {stone:fine?[body,head,hands]:[body,head],base:new THREE.BoxGeometry(.44,.14,.38).translate(0,.04,0)};
 }

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera} from 'three';
+import {DataUtils,PerspectiveCamera} from 'three';
 import {upperDoors,stairRails,STAIRS} from '../app/annex.ts';
 import {DIR,type GardenEdge} from '../app/corridor-plans.ts';
 import {flashHits,lightBlocked} from '../app/flash-visibility.ts';
+import {LampField} from '../app/lamp-field.ts';
 import {RAIL} from '../app/layout-envelope.ts';
 import {movePlayer,RADIUS,type Obstacle,type Position} from '../app/movement.ts';
 import {railNear} from '../app/open-air.ts';
@@ -14,7 +15,7 @@ import {createSectorLayout} from '../app/sector-layout.ts';
 import {Doors,Enemies,EnemyBrain,type HearOptions} from '../app/shrine-gameplay.ts';
 import {rayHits} from '../app/spatial.ts';
 import type {StageId} from '../app/stage-profile.ts';
-import {createSight} from '../app/world-sight.ts';
+import {createLampSight,createSight} from '../app/world-sight.ts';
 
 const key=(x:number,z:number)=>x+','+z,seeded=(seed:number)=>()=>((seed=Math.imul(seed^seed>>>15,2246822507)+0x9e3779b9|0)>>>0)/2**32;
 /** The house with its real walls and its real masks. */
@@ -67,6 +68,22 @@ test('lattices and the far walls of a garden stop eyes, torch and flash; an open
   assert.equal(flashHits({...me,y:STAND_EYE},it,0,0,yaw,0,walls,undefined,lift,layout.hill),true,`${me.x},${me.z}`);rails++;
  }
  assert.ok(lattices>3&&backs>100&&rails>3,`${lattices} ${backs} ${rails}`);
+});
+
+test('a lamp in a gallery lights the garden before it and the boards across, at their own heights, and nothing behind a far wall or a lattice',()=>{
+ const lampSight=()=>createLampSight('shrine',layout,layout.doors.map(spec=>({spec,progress:0}))),over=[...facing()].filter(o=>o.cells===1&&!plan.grid.get(key(o.near.x,o.near.z))?.sky),pick=over.filter((_,i)=>i%Math.ceil(over.length/12)===0);assert.ok(pick.length>5);let sunk=0;
+ for(const {near,over:far} of pick){
+  const [dx,dz]=DIR[near.dir],at=beside(near,.8),field=new LampField(lampSight(),[{x:at.x,y:2.7,z:at.z,floor:0,color:[1,1,1],power:7}],[],4,0,undefined,layout.ground),mid={x:near.x*4+dx*4,z:near.z*4+dz*4},level=(p:Position)=>field.levelAt(p.x,p.z,0);
+  assert.ok(level(mid)>.01,`the garden at ${mid.x},${mid.z}`);assert.ok(level(beside(far,1))>.001,'the boards across');
+  // The map gives the height of the lamp over the ground it shines on: more over a sunken garden than over its own gallery.
+  const p=(Math.floor(mid.z-field.minZ)*field.width+Math.floor(mid.x-field.minX))*4,h=DataUtils.fromHalfFloat(field.light[p+2])/DataUtils.fromHalfFloat(field.light[p+3]),drop=layout.ground(at.x,at.z)-layout.ground(mid.x,mid.z);if(drop>.4)sunk++;
+  assert.ok(Math.abs(h-2.7-drop)<.15,`${h} m over the ground, ${drop} m below the gallery`);
+ }
+ assert.ok(sunk>1,`${sunk} sunken gardens`);let walls=0,lattices=0;
+ const garden=new Set(plan.gardens.flatMap(g=>g.cells.map(([x,z])=>key(x,z)))),dark=(from:Position,to:Position)=>new LampField(lampSight(),[{x:from.x,y:2.7,z:from.z,floor:0,color:[1,1,1],power:7}],[],4,0,undefined,layout.ground).levelAt(to.x,to.z,0);
+ for(const w of layout.backs.filter((_,i)=>i%Math.ceil(layout.backs.length/8)===0)){const from={x:w.x+w.insideX*1.2,z:w.z+w.insideZ*1.2},to={x:w.x-w.insideX*1.2,z:w.z-w.insideZ*1.2};if(!garden.has(key(Math.round(from.x/4),Math.round(from.z/4))))continue;assert.ok(dark(from,{x:w.x+w.insideX*.6,z:w.z+w.insideZ*.6})>.1,'the wall itself is lit');assert.equal(dark(from,to),0,'behind it is not');walls++;}
+ for(const e of plan.edges.filter(e=>e.bay==='lattice').filter((_,i)=>i%9===0).slice(0,8)){const [dx,dz]=DIR[e.dir];assert.ok(dark(beside(e,1.2),{x:e.x*4+dx*2.6,z:e.z*4+dz*2.6})<dark(beside(e,1.2),beside(e,.6))*.25,`${e.x},${e.z}`);lattices++;}
+ assert.ok(walls>4&&lattices>4);
 });
 
 test('nobody is caught across a rail, and nobody walks in a garden',()=>{

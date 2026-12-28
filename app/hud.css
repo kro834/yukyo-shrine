@@ -22,8 +22,9 @@
   --tex-relics:url(/ui/relics.webp);
   /* 入隅: the line round what can be pressed, 40 px cut at 10 */
   --iri-line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M8.6.7H31.4A7.9 7.9 0 0 0 39.3 8.6V31.4A7.9 7.9 0 0 0 31.4 39.3H8.6A7.9 7.9 0 0 0 .7 31.4V8.6A7.9 7.9 0 0 0 8.6.7Z' fill='%230c1424' fill-opacity='.84' stroke='%23e0bc72' stroke-opacity='.55' stroke-width='1.2'/%3E%3C/svg%3E");--iri-lift:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M8.6.7H31.4A7.9 7.9 0 0 0 39.3 8.6V31.4A7.9 7.9 0 0 0 31.4 39.3H8.6A7.9 7.9 0 0 0 .7 31.4V8.6A7.9 7.9 0 0 0 8.6.7Z' fill='%2322304e' stroke='%23e0bc72' stroke-width='1.2'/%3E%3C/svg%3E");--iri-leaf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M8.6.7H31.4A7.9 7.9 0 0 0 39.3 8.6V31.4A7.9 7.9 0 0 0 31.4 39.3H8.6A7.9 7.9 0 0 0 .7 31.4V8.6A7.9 7.9 0 0 0 8.6.7Z' fill='none' stroke='%234a3513' stroke-opacity='.8' stroke-width='1.2'/%3E%3C/svg%3E");
-  /* 墨だまり: a pool of ink with an uneven edge, cut in nine, drawn once by the browser */
-  --tex-stain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='a' x='-20%25' y='-20%25' width='140%25' height='140%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05' numOctaves='2' seed='8'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='16'/%3E%3CfeGaussianBlur stdDeviation='8'/%3E%3C/filter%3E%3Crect x='21' y='21' width='86' height='86' rx='14' fill='%23060a13' fill-opacity='.8' filter='url(%23a)'/%3E%3C/svg%3E");
+  /* 墨だまり: one stroke of a wide dry brush in a pool of wash, cut in nine, drawn once by the browser; -v for words that run downward */
+  --tex-stain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='a' x='-20%25' y='-20%25' width='140%25' height='140%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .11' numOctaves='3' seed='3'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='26' xChannelSelector='R' yChannelSelector='G'/%3E%3CfeGaussianBlur stdDeviation='2'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3Cg fill='%23060a13'%3E%3Crect x='24' y='24' width='80' height='80' rx='14' fill-opacity='.5' filter='url(%23b)'/%3E%3Crect x='21' y='21' width='86' height='86' rx='8' fill-opacity='.62' filter='url(%23a)'/%3E%3C/g%3E%3C/svg%3E");
+  --tex-stain-v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='a' x='-20%25' y='-20%25' width='140%25' height='140%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.11 .02' numOctaves='3' seed='3'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='26' xChannelSelector='R' yChannelSelector='G'/%3E%3CfeGaussianBlur stdDeviation='2'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3Cg fill='%23060a13'%3E%3Crect x='24' y='24' width='80' height='80' rx='14' fill-opacity='.5' filter='url(%23b)'/%3E%3Crect x='21' y='21' width='86' height='86' rx='8' fill-opacity='.62' filter='url(%23a)'/%3E%3C/g%3E%3C/svg%3E");
  }
  .stage{position:fixed;inset:0;overflow:hidden;container:stage/size;background:var(--konshi-0);color:var(--washi);font-family:var(--sans);-webkit-text-size-adjust:100%;text-size-adjust:100%;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
  /* Distances grow with the picture (--u), letters also with the reader's setting (--ts). Nothing is ever smaller than 12 px. */
@@ -70,16 +71,16 @@
  .strip-mark{position:absolute;left:0;top:calc(31*var(--u));width:100%;height:calc(20*var(--u));opacity:0}
  .strip-mark>span{position:absolute;left:0;transform:translateX(-50%);display:flex;align-items:center;gap:.2em;font:600 var(--fs-small)/1.5 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--gilt-hi)}
  .strip-mark>span::before{content:'';position:absolute;inset:-1px -6px;z-index:-1;border:0 solid transparent;border-image:var(--tex-stain) 40 fill/8px}
- .strip-mark .icon{font-size:calc(18*var(--u))}.strip-mark b{font-weight:600}
+ .strip-mark .icon{font-size:calc(18*var(--u))}.strip-mark b{font-weight:600}.strip-mark:is([data-near=word],[data-near=all]) b{display:none}
  .strip-mark[data-edge='-1']>span{transform:none}.strip-mark[data-edge='1']>span{transform:translateX(-100%)}
  .strip-mark[data-edge='-1']>span::after,.strip-mark[data-edge='1']>span::after{content:'';width:.42em;height:.7em;background:currentColor;clip-path:polygon(100% 0,0 50%,100% 100%);order:-1}.strip-mark[data-edge='1']>span::after{order:3;transform:scaleX(-1)}
  .strip-mark[data-mark=bundle]>span{color:var(--drop)}.strip-mark[data-mark=stairs]>span,.strip-mark[data-mark=station]>span{color:var(--washi)}.strip-mark[data-mark=toll]>span{color:var(--shu-text)}
  /* 影 in the glass: a drop of ink with a frosted rim. A tail says which way it leaves this floor, an empty rim that it sleeps */
- .strip-blots{position:absolute;inset:0;contain:layout style}.strip-blots>span{position:absolute;left:0;top:calc(17*var(--u));width:100%;height:calc(20*var(--u));opacity:0;transform-origin:0 50%}
- .strip-blots i{position:absolute;left:calc(-10*var(--u));top:0;width:calc(20*var(--u));height:calc(20*var(--u));background:radial-gradient(var(--frost) 22%,var(--konshi-0) 30%);border:max(1.8px,calc(2.2*var(--u))) solid var(--frost);border-radius:52% 48% 56% 44%/46% 58% 42% 54%}
- .strip-blots [data-asleep] i{background:none;border-width:max(1px,calc(1.1*var(--u)));opacity:.7}
- .strip-blots [data-level='1'] i::after,.strip-blots [data-level='-1'] i::after{content:'';position:absolute;left:50%;width:calc(7*var(--u));height:calc(4*var(--u));margin-left:calc(-3.5*var(--u));background:var(--frost)}
- .strip-blots [data-level='1'] i::after{bottom:calc(100% + 3*var(--u));clip-path:polygon(50% 0,100% 100%,0 100%)}.strip-blots [data-level='-1'] i::after{top:calc(100% + 3*var(--u));clip-path:polygon(0 0,100% 0,50% 100%)}
+ .strip-blots{position:absolute;inset:0;contain:layout style}.strip-blots i{position:absolute;left:0;top:calc(17*var(--u));width:100%;height:calc(20*var(--u));opacity:0;transform-origin:0 50%}
+ .strip-blots i::before{content:'';position:absolute;left:calc(-10*var(--u));top:0;width:calc(20*var(--u));height:calc(20*var(--u));background:radial-gradient(var(--frost) 22%,var(--konshi-0) 30%);border:max(1.8px,calc(2.2*var(--u))) solid var(--frost);border-radius:52% 48% 56% 44%/46% 58% 42% 54%}
+ .strip-blots [data-asleep]::before{background:none;border-width:max(1px,calc(1.1*var(--u)));opacity:.7}
+ .strip-blots :is([data-level='1'],[data-level='-1'])::after{content:'';position:absolute;left:calc(-3.5*var(--u));width:calc(7*var(--u));height:calc(4*var(--u));background:var(--frost)}
+ .strip-blots [data-level='1']::after{bottom:calc(100% + 3*var(--u));clip-path:polygon(50% 0,100% 100%,0 100%)}.strip-blots [data-level='-1']::after{top:calc(100% + 3*var(--u));clip-path:polygon(0 0,100% 0,50% 100%)}
 
  /* 勾玉の緒 */
  .tray{--pitch:calc(26*var(--u));--bead:calc(34*var(--u));top:calc(var(--safe-t) + 22*var(--u));left:calc(var(--safe-l) + 24*var(--u));display:flex;gap:calc(10*var(--u));height:calc(40*var(--u));padding:calc(5*var(--u)) calc(4*var(--u)) 0}
@@ -87,12 +88,13 @@
  .cord{position:absolute;left:calc(-10*var(--u));top:0;width:calc(100% + 18*var(--u));height:calc(12*var(--u));fill:none;overflow:visible;stroke:var(--hemp);stroke-width:max(2px,calc(2.2*var(--u)));stroke-linecap:round}.cord path{vector-effect:non-scaling-stroke}.cord path:first-child{stroke:var(--under);stroke-width:max(4px,calc(5*var(--u)))}
  .tray-group{display:flex;position:relative}.tray:not([data-level=bright]) .tray-group[data-none]:not([data-c=blue]){display:none}
  .bead{position:relative;width:var(--pitch);height:var(--bead);font-size:var(--bead)}.bead>*{position:absolute;left:50%;top:0;margin-left:-.5em;width:1em;height:1em}
- .bead svg{fill:#060a1380;fill-rule:evenodd;stroke:var(--washi);stroke-width:1.15;overflow:visible}.bead[data-s=empty] svg{opacity:.8}
- .bead .relic{animation:hang 420ms var(--ease) .26s both;transform-origin:50% 0}
+ .bead svg{fill:#060a1380;fill-rule:evenodd;stroke:var(--washi);stroke-width:1.15;overflow:visible}.bead[data-s=empty] svg{opacity:.5}
+ /* What one has is the brightest thing on the cord: the dark glass is printed twice, light upon light. */
+ .bead .relic{background-image:var(--tex-relics),var(--tex-relics);background-blend-mode:screen;animation:hang 420ms var(--ease) .26s both;transform-origin:50% 0}
  .bead[data-s=offered]::after{content:'';position:absolute;left:18%;right:18%;bottom:calc(-1*var(--u));height:max(2px,calc(2*var(--u)));background:var(--gilt);box-shadow:0 0 0 1px var(--under)}
 
- .goal{top:calc(var(--safe-t) + 74*var(--u));left:calc(var(--safe-l) + 12*var(--u));max-width:calc(330*var(--u)*var(--ts))}.goal b{display:block;font:600 var(--fs-body)/1.4 var(--serif);letter-spacing:.12em;color:var(--gilt-hi)}.goal small{display:block;text-wrap:balance;font-size:var(--fs-small);line-height:1.5;font-variant-numeric:tabular-nums}
- .place{top:calc(var(--safe-t) + 20*var(--u));right:calc(var(--safe-r) + 20*var(--u));display:flex;flex-direction:column;gap:.1em;font-family:var(--serif);white-space:nowrap}.place{padding:.9em .35em}
+ .goal{top:calc(var(--safe-t) + 74*var(--u));left:calc(var(--safe-l) + 12*var(--u));max-width:calc(330*var(--u)*var(--ts))}.goal b{display:block;font:600 var(--fs-body)/1.4 var(--serif);letter-spacing:.12em;color:var(--gilt-hi)}.goal small{display:block;text-wrap:balance;word-break:auto-phrase;font-size:var(--fs-small);line-height:1.5;font-variant-numeric:tabular-nums}
+ .place{top:calc(var(--safe-t) + 20*var(--u));right:calc(var(--safe-r) + 20*var(--u));display:flex;flex-direction:column;gap:.1em;font-family:var(--serif);white-space:nowrap}.place{padding:.9em .35em;border-image-source:var(--tex-stain-v)}
  .place b{font-size:calc(24*var(--u)*var(--ts-big));font-weight:600;line-height:1.25;letter-spacing:.16em}.place small{font:600 var(--fs-small)/1.5 var(--serif);letter-spacing:.14em;color:var(--washi-2)}.place small[data-tone=red]{color:var(--shu-text)}
 
  /* 告げ */
@@ -100,10 +102,10 @@
  .tell p{max-width:calc(100% - 48px);font-size:var(--fs-tell);letter-spacing:.14em;line-height:1.5}
  .tell-line[data-rank='3'] p{font-size:var(--fs-danger);letter-spacing:.18em}.slash{width:calc(230*var(--u));height:calc(23*var(--u));margin-top:calc(-7*var(--u));fill:var(--shu);transform-origin:0 50%;animation:draw var(--t-draw) var(--ease-in) both}
  /* 手元 */
- .hand{left:0;right:0;bottom:calc(var(--safe-b) + 72*var(--u));display:grid;justify-items:center}.hand p{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 .5em;max-width:calc(100% - 48px);font-size:var(--fs-label);line-height:1.75;animation:bleed var(--t-in) var(--ease) both}
+ .hand{left:0;right:0;bottom:calc(var(--safe-b) + 72*var(--u));display:grid;justify-items:center}.hand p{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 .5em;max-width:calc(100% - 48px);font-size:var(--fs-label);line-height:1.75;word-break:auto-phrase;animation:bleed var(--t-in) var(--ease) both}
  .hand [data-kind=reply]{font-family:var(--serif);font-weight:600;letter-spacing:.1em}.hand [data-done]{color:var(--gilt)}
  .prompt{left:50%;top:calc(50% + 64*var(--u));transform:translateX(-50%);display:grid;justify-items:center;gap:.1em;width:max-content;max-width:calc(100% - 48px);text-align:center}
- .prompt>span{display:flex;align-items:center;gap:.6em;font:600 var(--fs-body)/1.5 var(--serif);letter-spacing:.12em}.prompt b{position:relative;font-weight:600}.prompt small{font-size:var(--fs-small)}
+ .prompt>span{display:flex;align-items:center;gap:.6em;font:600 var(--fs-body)/1.5 var(--serif);letter-spacing:.12em}.prompt b{position:relative;font-weight:600}.prompt small{font-size:var(--fs-small);text-wrap:balance;word-break:auto-phrase}
  .prompt-work{position:absolute;left:0;right:.12em;bottom:-.08em;height:max(3px,calc(3*var(--u)));background:var(--gilt-hi);transform:scaleX(0);transform-origin:0 50%}
 
  /* 目 */
@@ -115,19 +117,20 @@
 
  /* 力と道具 */
  .dock{right:calc(var(--safe-r) + 24*var(--u));bottom:calc(var(--safe-b) + 24*var(--u));display:flex;gap:calc(9*var(--u));padding-bottom:calc(27*var(--u))}
- .dock .glyph-word{position:absolute;top:calc(100% + 5*var(--u));font-size:var(--fs-small)}.dock .glyph{position:absolute;top:calc(100% + 5*var(--u));height:1.6em;min-width:1.6em;font-size:var(--fs-small)}.dock .glyph svg{width:1.6em;height:1.6em}.dock .glyph[data-shape=wide]{padding:0 .35em}
+ .dock .glyph-word{position:absolute;top:calc(100% + 5*var(--u));font-size:var(--fs-small)}.dock .glyph{position:absolute;top:calc(100% + 5*var(--u));height:1.6em;min-width:1.6em;font-size:var(--fs-small)}.dock .glyph svg{width:1.6em;height:1.6em}.dock .glyph[data-shape=wide]{padding:0 .35em}.dock .glyph:is([data-shape=key],[data-shape=wide]){border-color:var(--gilt-2)}
  /* A power is a character, a thing is its picture. Gold line: it can be used. */
  .dock .seal{--d:calc(48*var(--u));border:0;background:none;font:inherit;position:relative;display:grid;place-items:center;width:var(--d);height:var(--d);color:var(--washi);flex:none}
- .dock .plate{position:absolute;inset:0;background:var(--plate);border:max(1.2px,calc(1.2*var(--u))) solid var(--gilt);border-radius:calc(2*var(--u));box-shadow:0 0 0 1.5px var(--under)}
+ /* 入隅 like every frame of the book, but its line takes the colour of the state: four arcs, and a cut along them */
+ .dock .plate{--line:var(--gilt);--w:max(1.2px,calc(1.2*var(--u)));--r:calc(7*var(--u));--arc:#0000 calc(100% - var(--w) - .4px),var(--line) calc(100% - var(--w)) calc(100% - .4px),#0000;position:absolute;inset:0;border:var(--w) solid var(--line);background:radial-gradient(circle var(--r) at 0 0,var(--arc)) 0 0/var(--r) var(--r),radial-gradient(circle var(--r) at 100% 0,var(--arc)) 100% 0/var(--r) var(--r),radial-gradient(circle var(--r) at 0 100%,var(--arc)) 0 100%/var(--r) var(--r),radial-gradient(circle var(--r) at 100% 100%,var(--arc)) 100% 100%/var(--r) var(--r),linear-gradient(var(--plate) 0 0);background-origin:border-box;background-repeat:no-repeat;-webkit-mask:radial-gradient(circle calc(var(--r) - var(--w)) at 0 0,#0000 97%,#000) 0 0/50.5% 50.5%,radial-gradient(circle calc(var(--r) - var(--w)) at 100% 0,#0000 97%,#000) 100% 0/50.5% 50.5%,radial-gradient(circle calc(var(--r) - var(--w)) at 0 100%,#0000 97%,#000) 0 100%/50.5% 50.5%,radial-gradient(circle calc(var(--r) - var(--w)) at 100% 100%,#0000 97%,#000) 100% 100%/50.5% 50.5%;mask:radial-gradient(circle calc(var(--r) - var(--w)) at 0 0,#0000 97%,#000) 0 0/50.5% 50.5%,radial-gradient(circle calc(var(--r) - var(--w)) at 100% 0,#0000 97%,#000) 100% 0/50.5% 50.5%,radial-gradient(circle calc(var(--r) - var(--w)) at 0 100%,#0000 97%,#000) 0 100%/50.5% 50.5%,radial-gradient(circle calc(var(--r) - var(--w)) at 100% 100%,#0000 97%,#000) 100% 100%/50.5% 50.5%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
  .dock .seal-well{position:absolute;inset:2px;overflow:hidden;border-radius:1px}.dock .seal-fill{position:absolute;inset:0;background:var(--gilt-veil);transform-origin:50% 100%;transform:scaleY(0)}
  .dock .seal-glyph{position:relative;font:600 calc(var(--d)*.56)/1 var(--serif)}.dock .relic.seal-glyph{font-size:calc(var(--d)*.86)}
  .dock .seal-left{position:absolute;inset:0;display:grid;place-items:center;padding-top:.12em;font:600 calc(var(--d)*.46)/1 var(--sans);font-variant-numeric:tabular-nums}
  .dock .seal-count{position:absolute;right:calc(-3*var(--u));bottom:calc(-3*var(--u));min-width:1.5em;height:1.5em;display:grid;place-items:center;font:600 max(12px,calc(12*var(--u)*var(--ts-big)))/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--washi);background:var(--konshi-0);border-radius:.75em}
  .dock .seal-strike{position:absolute;inset:0;background:linear-gradient(to top right,transparent 47%,var(--shu) 47.5% 53%,transparent 53.5%)}
- .dock .seal[data-state=cooling] .plate,.dock .seal[data-state=struck] .plate,.dock .seal[data-state=empty] .plate{border-color:var(--gilt-2)}
+ .dock .seal[data-state=cooling] .plate,.dock .seal[data-state=struck] .plate,.dock .seal[data-state=empty] .plate{--line:var(--gilt-2)}
  .dock .seal[data-state=cooling] b.seal-glyph,.dock .seal[data-state=active] b.seal-glyph{position:absolute;left:7%;top:6%;font-size:max(12px,calc(var(--d)*.27));color:var(--washi-2)}
  .dock .seal[data-state=cooling] .relic,.dock .seal[data-state=active] .relic{opacity:.25}.dock .seal[data-state=empty] .seal-glyph,.dock .seal[data-state=struck] .seal-glyph{opacity:.4}
- .dock .seal[data-state=active]{color:var(--frost)}.dock .seal[data-state=active] .plate{border-color:var(--frost)}.dock .seal[data-state=active] .seal-fill{background:var(--frost-veil)}
+ .dock .seal[data-state=active]{color:var(--frost)}.dock .seal[data-state=active] .plate{--line:var(--frost)}.dock .seal[data-state=active] .seal-fill{background:var(--frost-veil)}
  .dock .seal-word{position:absolute;bottom:calc(100% + 4*var(--u));font:600 max(12px,calc(13*var(--u)*var(--ts-big)))/1.3 var(--serif);letter-spacing:.06em;white-space:nowrap;-webkit-text-stroke:3px var(--under);paint-order:stroke}
 
  /* 囚 */
@@ -139,7 +142,7 @@
  .note-card{--slip:var(--cover-priest);top:calc(var(--safe-t) + 190*var(--u));right:calc(var(--safe-r) + 24*var(--u));height:calc(330*var(--u));display:flex;flex-direction:column;gap:calc(3*var(--u));writing-mode:vertical-rl;font-family:var(--serif);color:var(--on-paper);background:linear-gradient(#060a1330,#060a1330),var(--tex-washi,none) 0 0/256px,var(--paper);box-shadow:0 0 0 1px var(--under);animation:bleed var(--t-in) var(--ease) both;padding:calc(32*var(--u)) calc(10*var(--u)) calc(52*var(--u))}
  .note-card[data-hand=girl]{--slip:var(--cover-girl)}.note-card[data-hand=scholar]{--slip:var(--cover-scholar)}.note-card::before{content:'';position:absolute;inset:0 0 auto;height:calc(20*var(--u));background:var(--slip);border-bottom:var(--hair) solid var(--gilt)}
  .note-card b{font-size:calc(19*var(--u)*var(--ts-big));font-weight:600;letter-spacing:.12em;line-height:1.5}.note-card small{align-self:flex-end;font-size:var(--fs-small);font-weight:600;letter-spacing:.12em;color:var(--on-paper-2-night)}.note-card em{text-wrap:balance;font-weight:600;font-size:var(--fs-label);letter-spacing:.08em;color:var(--on-paper-shu-night)}.note-card .print{position:absolute;left:calc(9*var(--u));bottom:calc(10*var(--u));width:calc(30*var(--u));height:auto}
- .intro{left:0;right:0;top:30%;display:grid;justify-items:center;font-family:var(--serif);text-align:center}.intro h2{font-size:calc(40*var(--u)*var(--ts-big));font-weight:600;letter-spacing:.3em;text-indent:.3em;line-height:1.5}.intro p{font-size:var(--fs-label);font-weight:600;letter-spacing:.14em;color:var(--washi-2)}
+ .intro{left:0;right:0;top:30%;display:grid;justify-items:center;font-family:var(--serif);text-align:center}.intro h2{word-break:keep-all;font-size:calc(40*var(--u)*var(--ts-big));font-weight:600;letter-spacing:.3em;text-indent:.3em;line-height:1.5}.intro p{font-size:var(--fs-label);font-weight:600;letter-spacing:.14em;color:var(--washi-2)}
  .intro{border:0 solid transparent}.intro>div{display:grid;justify-items:center;padding:calc(30*var(--u)) calc(80*var(--u));border:0 solid transparent;border-image:var(--tex-stain) 40 fill/calc(44*var(--u)) calc(90*var(--u))}.intro h2,.intro p{animation:bleed 700ms var(--ease) both}.intro p{animation-delay:260ms}.hud:has(.intro) .place{opacity:0}
 
  @keyframes bleed{from{opacity:0;transform:translate3d(0,4px,0)}}
@@ -154,30 +157,34 @@
   .tray{--pitch:22px;--bead:28px;top:calc(var(--safe-t) + 66px);left:20px;height:34px;gap:8px}.place{top:calc(var(--safe-t) + 66px);right:10px}.place b{font-size:calc(18px*var(--ts-big))}
   .goal{top:calc(var(--safe-t) + 106px);left:8px;max-width:calc(100% - 100px)}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
   .tell{top:calc(var(--safe-t) + 100px)}.tell p{max-width:min(100% - 44px,16.6em)}.hand{top:calc(var(--safe-t) + 176px);bottom:auto}.hud:has([data-rank='3']) .hand{top:calc(var(--safe-t) + 126px + 3.7*var(--fs-danger))}.hud:has(.note-card) .hand p{margin-right:110px}
-  .eye{top:min(50% + 38px,100% - var(--safe-b) - 350px)}.prompt{top:min(50% + 64px,100% - var(--safe-b) - 324px)}.captive{width:200px}.caught p{font-size:min(var(--fs-body),4.6cqw)}.note-card{top:calc(var(--safe-t) + 128px);right:14px;height:326px}.intro{top:30%}.intro h2{font-size:min(calc(32px*var(--ts-big)),8cqw);letter-spacing:.18em;text-indent:.18em}
+  .eye{top:min(50% + 38px,100% - var(--safe-b) - 350px)}.prompt{top:min(50% + 64px,100% - var(--safe-b) - 324px)}.captive{width:200px}.caught p{font-size:min(var(--fs-body),4.6cqw)}.note-card{top:calc(var(--safe-t) + 128px);right:14px;height:326px}.intro{top:30%}.intro>div{padding:30px 44px;border-width:0;border-image-width:44px 60px}.intro h2{font-size:min(calc(32px*var(--ts-big)),8cqw);letter-spacing:.18em;text-indent:.18em}
  }
  @container stage (height<480px) and (aspect-ratio>=3/4){
   .strip{top:10px;width:260px;margin-left:-130px}.tray{--pitch:22px;--bead:28px;top:14px;left:calc(max(var(--safe-l),12px) + 8px);height:34px;gap:8px}.place{top:4px;right:calc(max(var(--safe-r),12px) + 60px);align-items:flex-end;padding:.5em .7em}.hud .place{writing-mode:horizontal-tb}.place b{font-size:min(calc(18px*var(--ts-big)),20px);letter-spacing:.06em}
   .goal{top:56px;left:calc(max(var(--safe-l),12px) - 2px);max-width:calc(50cqw - 176px)}.tell{top:60px;left:176px;right:176px}.tell p{max-width:100%}.slash{width:190px;height:19px}
-  .hand{bottom:calc(var(--safe-b) + 14px)}.hand p,.prompt{max-width:calc(100% - 400px)}.captive{width:150px}.caught{gap:3px}.intro{top:28%}.intro h2{font-size:calc(28px*var(--ts-big))}
+  .hand{bottom:calc(var(--safe-b) + 14px)}.hand p,.prompt{max-width:calc(100% - 400px)}.captive{width:150px}.caught{gap:3px}.intro{top:60px}.intro>div{padding:2px 44px;border-image-width:16px 44px}.intro h2{font-size:calc(24px*min(var(--ts-big),1.15));line-height:1.3;letter-spacing:.18em;text-indent:.18em}.intro p{display:none}.hud:has(.tell-line) .intro{visibility:hidden}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
  }
- @container stage (width<360px) and (aspect-ratio<3/4){.place{top:calc(var(--safe-t) + 102px)}.goal{max-width:calc(100% - 112px)}}
+ /* 320 by 568: a line at the top stays one line, and what the hand is told ends above the eye */
+ @container stage (height<600px) and (aspect-ratio<3/4){.tell p{max-width:calc(100% - 16px);padding-inline:.5em;letter-spacing:.03em}.hud .hand{top:calc(var(--safe-t) + 143px)}.hand p{font-size:min(var(--fs-label),16px);line-height:1.5}}
+ @container stage (width<360px) and (aspect-ratio<3/4){.place{top:calc(var(--safe-t) + 102px)}.place b{font-size:min(calc(18px*var(--ts-big)),20px);letter-spacing:.06em}.goal{max-width:calc(100% - 122px)}}
  /* 667 by 375 and smaller: a line at the top needs the room of the goal and of the place */
  @container stage (height<480px) and (aspect-ratio>=3/4) and (width<740px){
-  .strip{width:220px;margin-left:-110px}.tray{--pitch:17px;--bead:24px;gap:5px}.goal{max-width:calc(50cqw - 122px)}.place b{font-size:15px}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
-  .tell{left:120px;right:192px}.tell p{font-size:calc(17px*var(--ts-big));letter-spacing:.06em}.tell-line[data-rank='3'] p{font-size:calc(19px*var(--ts-big));letter-spacing:.08em}.hand p,.prompt{max-width:calc(100% - 340px)}.prompt{left:calc(50% - 16px)}
+  .intro h2{font-size:21px;letter-spacing:.06em;text-indent:.06em}
+  .strip{width:220px;margin-left:-110px}.tray{--pitch:17px;--bead:24px;gap:5px}.goal{max-width:calc(50cqw - 122px)}.place b{font-size:15px}
+  .tell{left:120px;right:192px}.tell p{font-size:calc(17px*var(--ts-big));letter-spacing:.06em}.tell-line[data-rank='3'] p{font-size:calc(19px*var(--ts-big));letter-spacing:.08em}.hand p{max-width:calc(100% - 340px);font-size:min(var(--fs-label),17px);line-height:1.5}.prompt{max-width:calc(100% - 420px);left:calc(50% - 20px)}
  }
  /* Where height is short the slip lies on its side */
- @container stage (height<720px) and (aspect-ratio<3/4){.hand{top:calc(var(--safe-t) + 164px)}.hud:has(.note-card) .hand{top:calc(var(--safe-t) + 200px)}.hud:has(.note-card) .hand p{margin-right:0}.note-card{top:calc(var(--safe-t) + 104px)}}
- @container stage (height<480px) and (aspect-ratio>=3/4){.note-card{top:62px;right:auto;left:calc(max(var(--safe-l),12px) + 8px)}}
+ @container stage (height<720px) and (aspect-ratio<3/4){.intro{top:auto;bottom:calc(var(--safe-b) + 276px)}.intro>div{padding:2px 44px;border-image-width:16px 44px}.intro h2{line-height:1.25}.intro p{display:none}.hand{top:calc(var(--safe-t) + 164px)}.hud:has(.note-card) .hand{top:calc(var(--safe-t) + 200px)}.hud:has(.note-card) .hand p{margin-right:0}.note-card{top:calc(var(--safe-t) + 104px)}}
  @container stage ((height<720px) and (aspect-ratio<3/4)) or ((height<480px) and (aspect-ratio>=3/4)){
-  .note-card{writing-mode:horizontal-tb;height:auto;width:262px;gap:0;padding:8px 56px 8px 24px}.note-card b{font-size:calc(16px*var(--ts-big))}.note-card small{align-self:auto}.note-card em{margin-right:-34px}.note-card::before{inset:0 auto 0 0;width:14px;height:auto;border:0;border-right:1px solid var(--gilt)}.note-card .print{left:auto;right:12px;bottom:auto;top:12px;width:30px}
+  .hud:has(.note-card) .goal{opacity:0}.note-card{writing-mode:horizontal-tb;height:auto;width:262px;gap:0;padding:8px 56px 8px 24px}.note-card b{font-size:calc(16px*var(--ts-big))}.note-card small{align-self:auto}.note-card em{margin-right:-34px}.note-card::before{inset:0 auto 0 0;width:14px;height:auto;border:0;border-right:1px solid var(--gilt)}.note-card .print{left:auto;right:12px;bottom:auto;top:12px;width:30px}
  }
  /* A tablet lying: the menu stands in the corner of the place, the thumb where the slip would hang */
  @container stage (height>=480px) and (aspect-ratio>=3/4){
   .hud[data-device=touch] .place{right:calc(var(--safe-r) + 68px)}.hud[data-device=touch] .note-card{top:calc(var(--safe-t) + 150*var(--u));right:auto;left:calc(var(--safe-l) + 12*var(--u))}
   .hud[data-device=touch] .note-card{writing-mode:horizontal-tb;height:auto;width:262px;gap:0;padding:8px 56px 8px 24px}.hud[data-device=touch] .note-card b{font-size:calc(16px*var(--ts-big))}.hud[data-device=touch] .note-card small{align-self:auto}.hud[data-device=touch] .note-card em{margin-right:-34px}.hud[data-device=touch] .note-card::before{inset:0 auto 0 0;width:14px;height:auto;border:0;border-right:1px solid var(--gilt)}.hud[data-device=touch] .note-card .print{left:auto;right:12px;bottom:auto;top:12px;width:30px}
  }
+ /* On a low screen it ends above the ring of the thumb, also in large letters: the seal alone names the author */
+ @container stage (height<480px) and (aspect-ratio>=3/4){.note-card{top:62px;right:auto;left:calc(max(var(--safe-l),12px) + 8px)}.note-card b{font-size:min(calc(16px*var(--ts-big)),17px);letter-spacing:.04em}.note-card small{position:absolute;opacity:0}.note-card em{line-height:1.35}}
 }
 @layer state{
  .stage:has(.caught) :is(.ring,.map-carried){visibility:hidden}

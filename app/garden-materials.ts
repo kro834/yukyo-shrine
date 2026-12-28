@@ -50,7 +50,7 @@ const AT='cameraPosition+(vec4(-vViewPosition,0.0)*viewMatrix).xyz';
 
 /** Moss and raked gravel are one program with two halves: a switch costs less than a shader more to build. */
 function soilFinish(material:THREE.MeshStandardMaterial,kind:0|1,noise:{value:THREE.Texture}){
-  composeFinish(material,'garden-soil-v8',shader=>{
+  composeFinish(material,'garden-soil-v10',shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenSoil:{value:kind}});
     put(shader,'fragmentShader',PARS_END,PARS_END+'\nuniform sampler2D gardenNoise;uniform float gardenSoil;');
     put(shader,'fragmentShader','#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+SOIL);
@@ -94,7 +94,7 @@ const SOIL=`{
  * knows where the sky is open: both are asked at the spot over which the mirrored ray passes at the height of a lamp and
  * at the height of a ridge. */
 function pondFinish(material:THREE.MeshStandardMaterial,clock:{value:number},noise:{value:THREE.Texture},plain:boolean){
-  composeFinish(material,'garden-pond-v8'+(plain?'-plain':''),shader=>{
+  composeFinish(material,'garden-pond-v10'+(plain?'-plain':''),shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenTime:clock});
     put(shader,'fragmentShader',PARS_END,PARS_END+'\n'+(plain?'#define POND_PLAIN\n':'')+POND_PARS);
     // The common light model must not add its own gloss: it only knows one lamp per spot, and not the right one.
@@ -146,12 +146,15 @@ vec3 pondMirror(float open){
  #endif
  vec3 up=normalize(vec3(-slope.x,1.0,-slope.y)),ray=reflect(-eye,up);ray.y=max(ray.y,.02);
  float facing=1.0-clamp(dot(eye,up),0.0,1.0),bounce=.11+.80*facing*facing*facing*facing;
+ // Every ripple shows the eye a paler and a darker side, where there is no lamp to draw it too.
+ bounce*=1.0+clamp(12.0*dot(slope,eye.xz),-.4,.4);
  // The dark has more light than the sky one sees: what lies about would be told apart by nobody without it.
  vec3 dusk=fogColor;
  #if NUM_HEMI_LIGHTS>0
   dusk+=mix(hemisphereLights[0].skyColor,vec3(dot(hemisphereLights[0].skyColor,vec3(.3333))),.7)*.045;
  #endif
- vec3 night=dusk*(1.35-.8*sqrt(ray.y)),moon=vec3(0.0),house=dusk*.38,lamps=vec3(0.0);float sky=open>0.0?1.0:0.0;
+ // Under a roof there is no pale sky to stand out against, and the walls are all there is to be seen in the water.
+ vec3 night=dusk*(1.35-.8*sqrt(ray.y)),moon=vec3(0.0),house=dusk*(open>0.0?.38:1.1),lamps=vec3(0.0);float sky=open>0.0?1.0:0.0;
  #ifdef LAMP_STREAK_KEEP
   // Over the ridges stands the sky, below them the dark of the houses.
   float across=min(4.4/ray.y,70.0);vec2 ridge=at.xz+ray.xz*across;
@@ -186,7 +189,7 @@ vec3 pondMirror(float open){
 
 /** Leaves are too thin to have a shaded side. The tops of bamboo swing slowly, each a little later than its neighbour. */
 function foliageFinish(material:THREE.MeshStandardMaterial,clock:{value:number}){
-  composeFinish(material,'garden-foliage-v8',shader=>{
+  composeFinish(material,'garden-foliage-v10',shader=>{
     shader.uniforms.gardenTime=clock;
     put(shader,'vertexShader','#include <common>','#include <common>\nuniform float gardenTime;varying vec2 leafAt;');
     put(shader,'vertexShader','#include <begin_vertex>',`#include <begin_vertex>

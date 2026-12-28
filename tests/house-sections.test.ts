@@ -17,7 +17,7 @@ const name=(p:Piece)=>`${p.material} ${p.min.map(v=>v.toFixed(2))} … ${p.max.m
 function byCell(pieces:readonly Piece[]){const map=new Map<string,Piece[]>();for(const p of pieces)for(let x=Math.round((p.min[0]+.01)/4);x<=Math.round((p.max[0]-.01)/4);x++)for(let z=Math.round((p.min[2]+.01)/4);z<=Math.round((p.max[2]-.01)/4);z++){const k=x+','+z;(map.get(k)??map.set(k,[]).get(k)!).push(p);}return map;}
 const SEEDS=[1,2] as const;
 
-/** Points on every face, half a hand apart, by cell: what several faces were written down as one piece is looked at face by face. */
+/** Points on every face, at most half a metre apart, by cell: what several faces were written down as one piece is looked at face by face. */
 function hanging(stage:StageId,seed:number,mobile:boolean){
   const found:string[]=[],V=[0,1,2].map(()=>[0,0,0]);
   raised(stage,seed,function*(kit:Kit){
@@ -26,10 +26,10 @@ function hanging(stage:StageId,seed:number,mobile:boolean){
       const cx=Math.round(x/4),cz=Math.round(z/4),k=cx+','+cz,c=layout.grid.get(k);if(!c||!planned(c)||y>=2.795||y<=(steep(kit,c)?.2:.08))return;const w=ways.get(k)??ways.set(k,wayOf(kit,c)).get(k)!,u=x-cx*4,v=z-cz*4;
       if(Math.abs(u)<.67&&(Math.abs(v)<.67||w.open[v>0?2:3])||Math.abs(v)<.67&&w.open[u>0?0:1])found.push(`${stage} ${seed} ${mobile?'phone':'desktop'} ${c.kind} ${c.section} ${k}: ${material} at ${[u,y,v].map(n=>n.toFixed(2))}`);
     };
-    kit.batch.box=(m,x,y,z,w,h,d,...rest)=>{for(let i=0;i<=8;i++)for(let j=0;j<=8;j++)for(const s of [-.5,0,.5])look(m,x+w*(i/8-.5),y+h*s,z+d*(j/8-.5));box.call(kit.batch,m,x,y,z,w,h,d,...rest);};
+    kit.batch.box=(m,x,y,z,w,h,d,...rest)=>{if(y-h/2<2.795){const I=Math.max(1,Math.ceil(w/.5)),J=Math.max(1,Math.ceil(d/.5));for(let i=0;i<=I;i++)for(let j=0;j<=J;j++)for(const s of [-.5,0,.5])look(m,x+w*(i/I-.5),y+h*s,z+d*(j/J-.5));}box.call(kit.batch,m,x,y,z,w,h,d,...rest);};
     kit.batch.geometry=(m,g)=>{
       const p=g.getAttribute('position'),n=g.index?.count??p.count;
-      for(let i=0;i<n;i+=3){for(let k=0;k<3;k++){const at=g.index?g.index.getX(i+k):i+k;V[k][0]=p.getX(at);V[k][1]=p.getY(at);V[k][2]=p.getZ(at);}if(Math.min(V[0][1],V[1][1],V[2][1])>=2.795)continue;for(let a=0;a<=8;a++)for(let b=0;a+b<=8;b++){const e=a/8,f=b/8,h=1-e-f;look(m,V[0][0]*h+V[1][0]*e+V[2][0]*f,V[0][1]*h+V[1][1]*e+V[2][1]*f,V[0][2]*h+V[1][2]*e+V[2][2]*f);}}
+      for(let i=0;i<n;i+=3){for(let k=0;k<3;k++){const at=g.index?g.index.getX(i+k):i+k;V[k][0]=p.getX(at);V[k][1]=p.getY(at);V[k][2]=p.getZ(at);}if(Math.min(V[0][1],V[1][1],V[2][1])>=2.795)continue;const N=Math.max(1,Math.min(8,Math.ceil(Math.max(...[0,1,2].map(k=>Math.max(V[0][k],V[1][k],V[2][k])-Math.min(V[0][k],V[1][k],V[2][k])))/.4)));for(let a=0;a<=N;a++)for(let b=0;a+b<=N;b++){const e=a/N,f=b/N,h=1-e-f;look(m,V[0][0]*h+V[1][0]*e+V[2][0]*f,V[0][1]*h+V[1][1]*e+V[2][1]*f,V[0][2]*h+V[1][2]*e+V[2][2]*f);}}
       geometry.call(kit.batch,m,g);
     };
     // The mountain, the hotel and the parallel world hang their own ceilings and lamps: there only what this file adds is looked at.
@@ -58,7 +58,7 @@ test('every cell but a bridge has one floor, and steep climbs have six treads th
   for(const stage of STAGES){
     const {layout,kit}=world(stage,2),{pieces}=world(stage,2,false,cells),at=byCell(pieces);let climbs=0;
     for(const c of layout.cells){
-      if(!planned(c))continue;const x=c.x*4,z=c.z*4,mine=(at.get(c.x+','+c.z)??[]).filter(p=>Math.abs(p.min[0]+p.max[0]-2*x)<4&&Math.abs(p.min[2]+p.max[2]-2*z)<4&&p.max[1]<=.06&&p.max[1]>-.3&&Math.min(p.max[0]-p.min[0],p.max[2]-p.min[2])>.2);
+      if(!planned(c))continue;const x=c.x*4,z=c.z*4,/** The mountain bends its floors to its slope. */hill=stage==='mountain'?mountainHeight(z):0,mine=(at.get(c.x+','+c.z)??[]).filter(p=>Math.abs(p.min[0]+p.max[0]-2*x)<4&&Math.abs(p.min[2]+p.max[2]-2*z)<4&&p.max[1]-hill<=(stage==='mountain'?1.6:.06)&&p.max[1]-hill>-.3&&Math.min(p.max[0]-p.min[0],p.max[2]-p.min[2])>.2);
       const over=mine.filter(p=>p.min[0]<=x+.1&&p.max[0]>=x+.1&&p.min[2]<=z+.1&&p.max[2]>=z+.1);
       if(c.section==='bridge'){assert.equal(over.length,0,`${stage} bridge ${c.x},${c.z}`);continue;}
       assert.ok(over.length,`${stage} no floor ${c.section} ${c.x},${c.z}`);

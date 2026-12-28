@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type {Cell} from '../shrine-layout.ts';
 import {RAIL} from '../layout-envelope.ts';
 import {DIR} from '../corridor-plans.ts';
-import {mountainOutdoor} from '../mountain-plan.ts';
+import {mountainArea,mountainOutdoor} from '../mountain-plan.ts';
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../static-batch.ts';
 import {bench,type Bench,type P3} from '../structures/joinery.ts';
 import {circusCeiling,circusCentral} from '../circus-scenery.ts';
@@ -69,12 +69,9 @@ function buildHall(kit:Kit,c:Cell,red:boolean){
 }
 function buildColumn(kit:Kit,b:Bench,c:Cell,o:Column,h:number){
   const fine=!kit.mobile,[x,,z]=b.at([2,0,2]);kit.block(x,z,.5,.5,c.h);
+  if(kit.mountain){buildProp(kit,b,c,o,h);return;}
   if(o.square){
-    const w=kit.mountain?.30:.46,top=kit.mountain?h-.02:h;
-    b.box(2,top/2,2,w,top,w,o.shaft,SIDES);b.box(2,.07,2,w+.06,.14,w+.06,o.foot,ALL&~NY);
-    if(kit.hotel||kit.parallel)b.box(2,h-.07,2,w+.06,.14,w+.06,o.foot,ALL&~PY);
-    // The cap log of a mine prop lies across the drift.
-    else{b.box(2,2.95,2,1.5,.24,.24,'wood',ALL);if(fine)for(const s of [-1,1])b.beam([2+s*.15,2.2,2],[2+s*.62,2.84,2],.12,.12,'wood',false);}
+    b.box(2,h/2,2,.46,h,.46,o.shaft,SIDES);b.box(2,.07,2,.52,.14,.52,o.foot,ALL&~NY);b.box(2,h-.07,2,.52,.14,.52,o.foot,ALL&~PY);
     return;
   }
   const beam=kit.gothic||kit.circus||o.shaft==='rock'?0:.32,top=o.shaft==='rock'?h+.7:h-beam;
@@ -92,6 +89,14 @@ function buildColumn(kit:Kit,b:Bench,c:Cell,o:Column,h:number){
   }
   b.post(2,2,.12,top,.22,o.shaft,false,fine?12:8);
   if(o.arms){bracketArm(b,top,false,o.arms);bracketArm(b,top-.01,true,o.arms);}
+}
+/** A mine prop ends below its cap log: a shaft that ran on past it would stand on the open terraces like a grave cross. There
+ * the logs of a row meet end to end, in a drift they lie in the valley between two vaults, elsewhere right under the ceiling. */
+function buildProp(kit:Kit,b:Bench,c:Cell,o:Column,h:number){
+  const area=mountainArea(c),open=mountainOutdoor(c),vault=area==='mine'||area==='reservoir',{grid}=kit.layout,alongX=!vault||grid.has((c.x+1)+','+c.z)&&grid.has((c.x-1)+','+c.z);
+  const y=open?2.95:vault?2.44:h-.14,half=open?2:vault?.75:.95,at=(t:number,yy:number):P3=>alongX?[2+t,yy,2]:[2,yy,2+t];
+  b.box(2,(y-.12)/2,2,.30,y-.12,.30,o.shaft,SIDES);b.box(2,.07,2,.36,.14,.36,o.foot,ALL&~NY);b.box(2,y,2,alongX?half*2:.24,.24,alongX?.24:half*2,o.shaft,ALL);
+  if(!kit.mobile)for(const s of [-1,1])b.beam(at(s*.15,y-.68),at(s*.58,y-.12),.11,.11,o.shaft,false);
 }
 /** A bracket arm that is drawn in towards its underside, across the head of a column. */
 function bracketArm(b:Bench,y:number,alongZ:boolean,key:MaterialKey){
@@ -162,7 +167,7 @@ const boatSkin=(kit:Kit,c:Cell):Skin=>kit.circus?{boards:(c.x+c.z)&1?'circusRed'
 function buildBoat(kit:Kit,c:Cell){
   const w=wayOf(kit,c),b=bench(kit,c.x*4,c.z*4),fine=!kit.mobile,skin=boatSkin(kit,c),{flat,rib:deep}=BOAT,reach=w.lined?BOAT.reach:BOAT.corner,low=kit.circus?circusCeiling(c):c.h,top=low+deep,slope=BOAT.drop/(reach-flat),far=w.lined?reach+.10:2;
   // Ends of the level board: at a closed side the slope begins, at an open one it runs on to the next cell.
-  const [e,west,s,n]=w.open.map((o,d)=>o?2:flat)as [number,number,number,number],x0=-west,x1=e,z0=-n,z1=s,y=(u:number)=>top-Math.max(0,u-flat)*slope;
+  const [e,west,s,n]=w.open.map(o=>o?2:flat) as [number,number,number,number],x0=-west,x1=e,z0=-n,z1=s,y=(u:number)=>top-Math.max(0,u-flat)*slope;
   const long=w.run===1,mid=long?(z0+z1)/2:(x0+x1)/2;
   if(long){b.quad(skin.boards,[x0,top,z0],[x1,top,z0],[x1,top,mid],[x0,top,mid]);b.quad(skin.boards,[x0,top,mid],[x1,top,mid],[x1,top,z1],[x0,top,z1]);}
   else for(const [a,d] of [[x0,mid],[mid,x1]])b.quad(skin.boards,[a,top,z0],[d,top,z0],[d,top,z1],[a,top,z1],[[a,top,z0],[a,top,z1]]);
@@ -178,12 +183,12 @@ function buildBoat(kit:Kit,c:Cell){
     else{const [a0,a1]=ends(flat);b.beam(at(a0,flat,top-deep/2),at(a1,flat,top-deep/2),.06,deep,skin.ribs,true,false);if(fine)ribAt(0,0,flat,far);if(!w.open[r])ribAt(flat,far,flat,far);}
   });
   if(w.run>=0)for(const t of [-4/3,0,4/3])long?b.box(t,top-deep/2,0,.05,deep,flat*2,skin.ribs,fine?DOWN_X:NY):b.box(0,top-deep/2,t,flat*2,deep,.05,skin.ribs,fine?DOWN_Z:NY);
-  DIR.forEach(([dx,dz],d)=>{if(w.open[d]&&!sameBoat(kit,c,w,kit.layout.grid.get((c.x+dx)+','+(c.z+dz))!))endPlate(b,kit,c,w,d,reach,low,skin);});
+  DIR.forEach(([dx,dz],d)=>{if(w.open[d]&&!sameBoat(kit,w,kit.layout.grid.get((c.x+dx)+','+(c.z+dz))!))endPlate(b,kit,w,d,reach,low,skin);});
   b.done();
 }
-const sameBoat=(kit:Kit,c:Cell,w:Way,n:Cell)=>w.lined&&boatCeiling(kit,n)&&wayOf(kit,n).lined;
+const sameBoat=(kit:Kit,w:Way,n:Cell)=>w.lined&&boatCeiling(kit,n)&&wayOf(kit,n).lined;
 /** The board that ends a low ceiling: cut to its profile below, and reaching up behind the ceiling of whatever comes next. */
-function endPlate(b:Bench,kit:Kit,c:Cell,w:Way,d:number,reach:number,low:number,skin:Skin){
+function endPlate(b:Bench,kit:Kit,w:Way,d:number,reach:number,low:number,skin:Skin){
   const top=low+BOAT.plate,[right,left]=[[2,3],[3,2],[1,0],[0,1]][d],at=[(t:number,u:number,y:number):P3=>[u,y,t],(t:number,u:number,y:number):P3=>[-u,y,-t],(t:number,u:number,y:number):P3=>[-t,y,u],(t:number,u:number,y:number):P3=>[t,y,-u]][d];
   const foot=low-BOAT.drop,line:P2[]=[...(w.open[left]?[[-2,low]]:[[-2,foot],[-reach,foot],[-BOAT.flat,low]]) as P2[],...(w.open[right]?[[2,low]]:[[BOAT.flat,low],[reach,foot],[2,foot]]) as P2[]];
   for(let i=0;i+1<line.length;i++){

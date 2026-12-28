@@ -68,12 +68,14 @@ export function sampleHud(w:HudWorld,s:{device:Device;ages:Ages;mapOpen:boolean;
  ages.touch('dock',[seals.burst.busy,seals.burst.struck,seals.stop.busy,seals.mirror.active,a.mirror.count,a.bell,a.ward].join(),true);
  // Two names in quick succession at a border read as a flicker: the second waits until it has earned its place.
  if(ages.age('place')>=SHOW.placeGap)ages.touch('place',at.kana+at.floor);
+ // Nor may a name turn into the next one while it is being read.
+ const place:HudState['place']={kana:at.kana,colour:at.colour,area:areaTitle(c.areaName),floor:at.floor,tone:c.area};
  const view=hudView({full,device:s.device,mode:w.playMode,threat,finale,rite:rite!==null,unlocked:c.unlocked,mapOpen:s.mapOpen,altar:m.torii?.distance??Infinity,
   ages:{goal:ages.age('goal'),beads:ages.age('beads'),place:ages.age('place'),incense:ages.age('incense'),dock:ages.age('dock')},
   night:n.state,warningIn:n.warningIn,stamina,notice,stairs:m.stairs?.distance,station:m.station?.distance});
  return {
   device:s.device,stage:w.stage,mode:w.playMode,full,beads,goal:{step:goal.step,title:goal.title,detail:goal.detail},
-  place:{kana:at.kana,colour:at.colour,area:areaTitle(c.areaName),floor:at.floor,tone:c.area},
+  place:full?place:ages.told('place',place,SHOW.place),
   focus:focus&&{kind:focus.kind,id:focus.id,verb:focus.verb,detail:focus.detail,progress:focus.progress>0?1:0},
   seals,light:w.lit,crouching:w.crouching,running:w.running,threat,
   night:{state:n.state,phase:n.phase,incense:Math.round(incenseLeft(n)*24)},
@@ -86,12 +88,14 @@ export function sampleHud(w:HudWorld,s:{device:Device;ages:Ages;mapOpen:boolean;
 const bearing=(b:Bearing|null)=>b?b.angle:NaN;
 const LEVEL={above:1,below:-1,same:0} as const;
 /** Every frame, into the one preallocated object. */
+/** Whatever the world says, a level stays a level. */
+const level=(v:number)=>v>0?Math.min(1,v):0;
 export function fillMotion(f:MotionFrame,w:HudWorld,view:{yaw:number;x:number;z:number}):void{
  const m=w.marks(),a=w.abilities(),known=w.known(),body=w.staminaStatus();
  f.yaw=view.yaw;f.x=view.x;f.z=view.z;f.floor=w.place().floor;
  f.torii=bearing(homeward(w,m.torii));f.bundle=bearing(m.bundle);f.stairs=bearing(m.stairs);f.station=bearing(m.station);f.toll=bearing(m.toll);
- f.notice=Math.max(0,Math.min(1,w.noticeLevel()));f.search=known.state==='search'?Math.max(known.remembered,known.distance===null?0:1):0;
- f.stamina=body.enabled?body.value:1;f.incense=incenseLeft(w.nightStatus());f.focus=w.focus()?.progress??0;
+ f.notice=level(w.noticeLevel());f.search=known.state==='search'?known.distance===null?level(known.remembered):1:0;
+ f.stamina=body.enabled?level(body.value):1;f.incense=incenseLeft(w.nightStatus());f.focus=w.focus()?.progress??0;
  f.burst=a.burst.struck?0:share(a.burst.left,a.burst.total);f.stop=a.stop.active>0?0:share(a.stop.left,a.stop.total);f.stopLeft=share(a.stop.active,STOPPED);f.mirrorLeft=share(a.mirror.active,MIRRORED);
  let n=0;
  if(a.mirror.active>0)for(const e of w.enemyDirections()){

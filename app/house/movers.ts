@@ -9,6 +9,7 @@ import type {GroundHeight} from '../relief.ts';
 import type {StageId} from '../stage-profile.ts';
 import {ALL,NY,PY} from '../static-batch.ts';
 import type {MaterialKey,WorldMaterials} from '../world-materials.ts';
+import {seam} from './cells.ts';
 import {edgeFrame,type EdgeFrame} from './frame.ts';
 import {PLATE,blindShadow,blindSheet,gateLeaf,leafSurface,moonLeaf,platePane} from './mover-leaves.ts';
 
@@ -28,12 +29,21 @@ function roofless(kit:Kit,c:PlanCell){
   if(kit.mountain)return mountainOutdoor(c);if(kit.parallel)return parallelOpen(c.kind);
   return (kit.stage==='shrine'||kit.stage==='outer'||kit.stage==='error')&&(c.kind==='field'||c.kind==='yokocho');
 }
-/** Underside of what really hangs over a cell: the canvas of the circus sags lower than its plan. */
-const ceiling=(kit:Kit,c:PlanCell)=>kit.circus?Math.min(c.h,4.25):c.h;
+/** Underside of what really hangs over a cell beside its walls: canvas sags lower than the plan, and so does the rim of a coffer. */
+const ceiling=(kit:Kit,c:PlanCell)=>Math.min(c.h,seam(kit,c));
 /** Whether the wall beside a mouth is thick enough to swallow a leaf. Rock and canvas are not: there the pocket is seen. */
 const swallows=(kit:Kit,kind:string|undefined)=>!kit.circus&&!kit.mountain&&(kit.gothic||kit.hotel||kit.parallel||kind!=='cave'&&kind!=='field');
 /** Boards are written past the finish of the kit: here they take the cloth of the place themselves, or two more materials are drawn. */
 const planks=(kit:Kit,key:MaterialKey):MaterialKey=>kit.hotel?'hotelOak':kit.parallel||kit.mountain&&key==='dark'?'steel':key;
+/** Upright boards beside and above a mouth. On the mountain the ground carries everything that goes through the finish of the kit
+ * up its slope, and single boards do not: there it is one sheet with battens over the joints, as sheds are clad outdoors. */
+function cladding(f:EdgeFrame,t:number,u:number,width:number,bottom:number,top:number,pitch:number,variation:number,key:MaterialKey,outside=false){
+  if(!f.kit.mountain){f.boards(t,u,width,bottom,top,pitch,variation,key,outside);return;}
+  // Modelled as seen from the room, where outwards is −z.
+  const high=top-bottom,y=(top+bottom)/2,way=outside?-1:1,sheet=new THREE.PlaneGeometry(width,high);if(outside)sheet.rotateY(Math.PI);
+  f.put(sheet.translate(t,y,-u),key);if(f.kit.mobile)return;
+  const n=Math.max(1,Math.round(width/(pitch*1.4)));for(let i=1;i<n;i++)f.put(new THREE.BoxGeometry(.045,high,.014).translate(t-width/2+width*i/n,y,-u+way*.006),key);
+}
 type Mouth={near:PlanCell;far:PlanCell;/** Where the leaves stand in a lining, on either side of the plane. */lined:readonly [boolean,boolean];posts:MaterialKey};
 /** A small roof of boards over the far side, the near side or both. */
 function hood(f:EdgeFrame,far:boolean,near:boolean,skin:MaterialKey){
@@ -56,14 +66,14 @@ function mouth(f:EdgeFrame,{near,far,lined,posts}:Mouth){
     const inner=LEAF.half-.008;f.box(s*(inner+POST/2),LINTEL.under/2,2,POST,LINTEL.under,LINTEL.half*2,posts,ALL&~PY&~NY);
     if(wide<2)continue;
     const from=inner+POST,width=wide-from;
-    for(const out of [false,true])if(!lined[out?1:0])f.boards(s*(from+width/2),2+(out?1:-1)*.078,width,0,LINTEL.under,.23,s+(out?5:0),boards,out);
+    for(const out of [false,true])if(!lined[out?1:0])cladding(f,s*(from+width/2),2+(out?1:-1)*.078,width,0,LINTEL.under,.23,s+(out?5:0),boards,out);
     if(!lined[0])f.box(s*(from+width/2),.09,1.915,width,.18,.05,posts,f.IN|PY);if(!lined[1])f.box(s*(from+width/2),.09,2.085,width,.18,.05,posts,f.OUT|PY);
   }
   const high=Math.min(LINTEL.high,Math.max(.06,top-LINTEL.under));f.box(0,LINTEL.under+high/2,2,wide*2,high,LINTEL.half*2,posts,ALL&~ends);
   // A groove of worn wood for the feet of the leaves, flush enough to walk over.
   f.box(0,.007,2,LEAF.half*2,.014,.13,posts,PY|f.IN|f.OUT);
   const from=LINTEL.under+high;if(top>from+.05){
-    f.boards(0,1.948,wide*2,from,top,.31,1,boards);f.boards(0,2.052,wide*2,from,top,.31,4,boards,true);
+    cladding(f,0,1.948,wide*2,from,top,.31,1,boards);cladding(f,0,2.052,wide*2,from,top,.31,4,boards,true);
     if(top>from+.7)f.box(0,(from+top)/2+.1,2,wide*2,.10,.15,posts,ALL&~ends);
   }
   if(open[0]||open[1])hood(f,open[1],open[0],'dark');
@@ -71,7 +81,7 @@ function mouth(f:EdgeFrame,{near,far,lined,posts}:Mouth){
 /** The box into which a leaf slides where no wall can hide it. */
 function pocket(f:EdgeFrame,s:1|-1,posts:MaterialKey){
   const {from,to,half,high}=POCKET,mid=(from+to)/2,wide=to-from,outer=s>0?f.RIGHT:f.LEFT;
-  for(const out of [false,true])f.boards(s*(mid-.03),2+(out?1:-1)*.082,wide-.06,.10,high-.08,.23,s*3+(out?7:0),planks(f.kit,posts),out);
+  for(const out of [false,true])cladding(f,s*(mid-.03),2+(out?1:-1)*.082,wide-.06,.10,high-.08,.23,s*3+(out?7:0),planks(f.kit,posts),out);
   f.box(s*(to-.045),high/2,2,.09,high,half*2,posts,ALL&~PY&~NY);
   f.box(s*mid,high,2,wide+.06,.07,half*2+.08,posts);f.box(s*mid,.04,2,wide,.12,half*2+.02,posts,f.IN|f.OUT|outer|PY|NY);
 }
@@ -81,7 +91,7 @@ type Side={/** Middle of the pane. */x:number;y:number;z:number;yaw:number;scale
 /** Whoever raised the frames knows the ceilings; the leaves only ask where the plates came to hang. */
 const plates=new WeakMap<Movers,readonly (readonly Side[])[]>();
 /** Where the plates of a gate hang: one for whoever comes from the building, one for whoever comes over the bridge. */
-export function gatePlates(kit:Pick<Kit,'layout'|'stage'|'circus'|'mountain'|'parallel'>,gate:Movers['gates'][number]):Side[]{
+export function gatePlates(kit:Pick<Kit,'layout'|'stage'|'circus'|'mountain'|'parallel'|'hotel'|'gothic'>,gate:Movers['gates'][number]):Side[]{
   const {near,far}=banks(kit.layout.plan!.grid,gate),[dx,dz]=gate.out,k=kit as Kit;
   return [near,far].flatMap((c,i)=>{
     const free=roofless(k,c),top=free?HOOD.lip-.10:ceiling(k,c)-.03,scale=plateScale(top-LINTEL.under-.005);if(!scale)return [];
@@ -98,10 +108,11 @@ const dirOf=(dx:number,dz:number)=>DIR.findIndex(d=>d[0]===dx&&d[1]===dz) as Dir
 export function* raiseGateFrames(kit:Kit):Generator<void>{
   const {layout}=kit,{plan,movers}=layout;if(!plan)return;
   const hung:Side[][]=[],lining=new Set(layout.narrows.map(n=>Math.round(n.x/4)+','+Math.round(n.z/4))),walls=new Map(layout.walls.filter(w=>!w.open).map(w=>[w.x+','+w.z,w.kind]));
-  const lined=(c:PlanCell)=>lining.has(key(c.x,c.z));
+  // On the mountain a lining is two rails: whoever stands between them would look into the box behind the post.
+  const lined=(c:PlanCell)=>lining.has(key(c.x,c.z)),covered=(c:PlanCell)=>lined(c)&&!kit.mountain;
   for(const g of movers.gates){
     const {near,far}=banks(plan.grid,g),f=edgeFrame(kit,near.x,near.z,dirOf(-g.out[0],-g.out[1])),posts:MaterialKey=g.colour==='white'?'wood':'dark',sides=gatePlates(kit,g);
-    kit.stand(near.x,near.z);mouth(f,{near,far,lined:[lined(near),lined(far)],posts});hung.push(sides);
+    kit.stand(near.x,near.z);mouth(f,{near,far,lined:[covered(near),covered(far)],posts});hung.push(sides);
     for(const s of [-1,1] as const){
       const [x,z]=f.point(s*4,2),at=Math.round(x)+','+Math.round(z);
       // Behind the corner of two closed walls there is nothing but mass.
@@ -122,7 +133,7 @@ export function* raiseGateFrames(kit:Kit):Generator<void>{
   // The hall of moons: slim black joinery every four metres.
   for(const m of movers.moons){
     const x=Math.round(m.x/4),z=Math.round((m.z+2)/4),near=plan.grid.get(key(x,z))!,far=plan.grid.get(key(x,z-1))!,f=edgeFrame(kit,x,z,3),sides=[lined(near),lined(far)] as const;
-    kit.stand(x,z);mouth(f,{near,far,lined:sides,posts:'dark'});
+    kit.stand(x,z);mouth(f,{near,far,lined:[covered(near),covered(far)],posts:'dark'});
     // Beside a wall the boards reach half a metre into the way; the layout knows only those of the gates.
     if(!(sides[0]&&sides[1]))for(const s of [-1,1])f.block(s*1.68,2,.64,FRAME.half*2,LEAF.height);
     yield;

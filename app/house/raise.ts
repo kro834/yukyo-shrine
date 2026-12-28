@@ -45,7 +45,7 @@ import {raiseBoards,signPicture} from './boards.ts';
 import {raiseEaves} from './eaves.ts';
 import {raiseEnds} from './ends.ts';
 import {raiseGardenGround} from './garden-ground.ts';
-import {raiseRails} from './gardens.ts';
+import {raiseRails,roofedCells} from './gardens.ts';
 import {raiseGreatCourts} from './great-courts.ts';
 import {raiseGateFrames} from './movers.ts';
 import {raiseSections} from './sections.ts';
@@ -76,7 +76,7 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   yield;const civicSites=createCivicSites(layout);
   // How far a surface is worth drawing depends on the air and on what the visitor's machine can carry: the view fills this in.
   const seen={quality:null as Preferences['quality']|null,density:0};
-  const {mats,waterClock,waterReflection,syncBankPath}=createWorldMaterials(stage==='outer'&&!mobile&&!offline);
+  const {mats,waterClock,waterReflection,syncBankPath}=createWorldMaterials(stage==='outer'&&!mobile&&!offline,mobile);
   const kit=createBuildKit({stage,seed,layout,mobile,obstacles,site:{cave,landforms,civic:civicSites}}),{add,box,fixture,circusFixture,batch}=kit,isFieldCell=fieldCells(kit);
   const names=signPicture(layout.plan.buildings.map(b=>b.name));if(names){mats.sign.map=names;mats.sign.color.set('#ffffff');}
   if(stage==='outer')box(0,-2.75,0,440,.3,440,'earth');
@@ -122,7 +122,7 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   for(const deck of DECKS){kit.floor=deck[1];for(const c of deck[0].cells){yield;buildDeckCell(kit,deck,c);}buildDeckWalls(kit,deck,hoist);}
   buildDeckFurniture(kit);buildHighStairs(kit);
   if(structures){kit.ground=true;kit.floor=0;yield* buildStructures(kit,structures);kit.ground=false;}
-  const roofed=new Set(stage==='outer'?exteriorRoofSites(layout.rooms,layout.cells).flatMap(r=>{const out:string[]=[];for(let x=r.x1;x<=r.x2;x++)for(let z=r.z1;z<=r.z2;z++)out.push(x+','+z);return out;}):[]);
+  const roofed=new Set(stage==='outer'?exteriorRoofSites(layout.rooms,layout.cells).flatMap(r=>{const out:string[]=[];for(let x=r.x1;x<=r.x2;x++)for(let z=r.z1;z<=r.z2;z++)out.push(x+','+z);return out;}):[]);for(const k of roofedCells(layout))roofed.add(k);
   const lookouts=structures?lookoutSets(structures,layout,ROOF):[];
   if(lookouts.length)for(const _ of buildRoofscape(kit,layout,(x,z)=>!roofed.has(x+','+z)&&lookouts.some(l=>inSet(l.cells,x,z))))yield;
   yield 'batch';const field=new StaticField(batch.regions);if(mobile)field.gardens=GARDENS_ON_PHONES;

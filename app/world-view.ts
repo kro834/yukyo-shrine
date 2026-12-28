@@ -17,6 +17,8 @@ import {mountainGrade} from './mountain-terrain.ts';
 import {createNoteMeshes} from './note-mesh.ts';
 import type {Placement} from './placement.ts';
 import type {GraphicsQuality,Preferences} from './preferences.ts';
+import {createHand,type HandView} from './relics/hand.ts';
+import {createRelics,relicNames,type RelicEye} from './relics/relics.ts';
 import {ScreenMood} from './screen-mood.ts';
 import type {createSectorLayout} from './sector-layout.ts';
 import {ShadowCasters} from './shadow-casters.ts';
@@ -76,16 +78,17 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   yield 'figures';const outlook=createOutlook({open,layout,house,doors,structures,gates}),{sees}=outlook,air=createAir(open),hour=createHour(look,lampUniforms.lampTone.value);
   yield 'air';const lamps=yield* createLamps({open,layout,house,doors,goal,now,search,signals,gates});torch.bind(lampUniforms);
   hideFromLampShadow(renderer,lamps.shadow.light,figures.withoutActors);
-  yield 'lamps';const rite=createRite({open,layout,goal,now,signals,walls:now.collision()});
+  yield 'lamps';const relics=createRelics({stage,phone:budget.mobile,lit,offline});yield* relics.prepare(relicNames(beads,itemPickups,mirrorPickups,notes));
+  const rite=createRite({relics,open,layout,goal,now,signals,walls:now.collision()});
   yield 'rite';const signs=createSigns({open,now,search});
-  const glow=lampGlow(),beadMeshes=createMagatamaMeshes(scene,beads,glow);
-  yield 'beads';const mirrorMeshes=createMirrorMeshes(scene,mirrorPickups),noteMeshes=createNoteMeshes(scene,notes),itemMeshes=createItemMeshes(scene,itemPickups,glow,ground);
+  const glow=lampGlow(),beadMeshes=createMagatamaMeshes(scene,beads,relics,ground);
+  yield 'beads';const mirrorMeshes=createMirrorMeshes(scene,mirrorPickups,relics),noteMeshes=createNoteMeshes(scene,notes,relics),itemMeshes=createItemMeshes(scene,itemPickups,relics,ground),hand=createHand(scene,relics,ground);
   yield 'things';const machines=createMovers(scene,layout.structures,KINDS,rules.works.pose,{finish:lit,mobile:budget.mobile,lift}),court=yield* courtView(layout.structures,{scene,fine:!budget.mobile,finish:lit,mirror:budget.mobile?undefined:floorUniforms,lamps:lampUniforms,beam:torch.beam});
   const leaves=createHouseMovers(scene,{plan:layout.movers,runtime:houseMovers,stage,mats,finish:lit,mobile:budget.mobile,ground});
   const courtFrame={eye:camera.position,seconds:0,sees,still:false,moon:1};signals.seen=(x,z)=>sees(x,z,0);
   yield 'machines';const surfaces=dressSurfaces({stage,mats,anisotropy:renderer.capabilities.getMaxAnisotropy(),mobile:budget.mobile,lit,lampUniforms,floorUniforms});
   lit(water.material);floorSheen(water.material,floorUniforms,!budget.mobile);finiteSceneFixtures(scene,lit);
-  yield 'surfaces';const scanLighting=pendingFixtureFinish(scannedProps.ready,scene,lit),passes=createPasses({open,relief:layout.relief,house,outlook,lamps,court});
+  yield 'surfaces';const scanLighting=pendingFixtureFinish(scannedProps.ready,scene,lit),passes=createPasses({open,relief:layout.relief,house,outlook,lamps,court,hand:hand.root});
   field.sighted.add(torch.beam.shadow.camera);
   const effects=!offline&&highRange(renderer)?createEffects(renderer,scene,camera,lampUniforms,budget.mobile,groundLayer):undefined;
   if(effects){Object.assign(effects.pipeline.look,look);effects.pipeline.torch=torch.beam;}
@@ -93,8 +96,8 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   const halos=effects||offline?undefined:lampHalos(scene,house.shaded,glow,lampUniforms,groundLayer);
   water.visible=stage!=='circus'&&!mountain&&stage!=='ultrareal';
 
-  const mood=new ScreenMood(),casters=new ShadowCasters(),guard=developing?programGuard(renderer):undefined,way=new THREE.Vector3(),pictured=Promise.all([surfaces.arrived,scanLighting.ready,shrubs.ready,hotelBeds.ready]);
-  let chosen:GraphicsQuality='medium',quality:GraphicsQuality|null=null,last=0,lastClock=-1,sinceFlash=Infinity,soft=false,afresh=true,echoed=false,disposed=false;
+  const mood=new ScreenMood(),casters=new ShadowCasters(),guard=developing?programGuard(renderer):undefined,way=new THREE.Vector3(),pictured=Promise.all([relics.arrived,surfaces.arrived,scanLighting.ready,shrubs.ready,hotelBeds.ready]);
+  let chosen:GraphicsQuality='medium',quality:GraphicsQuality|null=null,last=0,sinceFlash=Infinity,soft=false,afresh=true,echoed=false,disposed=false;
   signals.burst=()=>{sinceFlash=0;torch.flash(soft);signs.flash(soft);};
   signals.mode=mode=>{afresh=true;figures.setEnabled(mode!=='gallery');};
   const resizeTargets=()=>{renderer.setPixelRatio(budget.pixelRatio(chosen,innerWidth,innerHeight,devicePixelRatio)*(effects?1:budget.scale));renderer.setSize(innerWidth,innerHeight);effects?.resize();passes.resize();};
@@ -102,7 +105,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   /** One picture with everything in it, then the same as the hand mirror shows it, which has shaders of its own. */
   const rehearse=()=>{
     torch.rehearse();const draw=()=>{surface.render(last+16);echoed=true;try{surface.render(last+16);}finally{echoed=false;}};
-    const still=()=>field.rehearse(()=>figures.rehearse(camera,draw)),turning=()=>machines.rehearse(()=>leaves.rehearse(still));
+    const still=()=>field.rehearse(()=>figures.rehearse(camera,()=>relics.rehearse(scene,camera,()=>itemMeshes.rehearse(camera,draw)))),turning=()=>machines.rehearse(()=>leaves.rehearse(still));
     casters.rehearse(scene,()=>doorLeaves.rehearse(()=>court?court.rehearse(turning):turning()));
   };
 
@@ -113,9 +116,17 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   };
   /** Whether something moves in the light of the lamp at `from`: only then its shadows have to be drawn again. */
   const stirring=(from:THREE.Vector3)=>{
-    const near=(x:number,z:number)=>Math.hypot(x-from.x,z-from.z)<LAMP_SHADOW,ran=now.environmentTime!==lastClock,machine=circus?.snapshot();
+    const near=(x:number,z:number)=>Math.hypot(x-from.x,z-from.z)<LAMP_SHADOW,machine=circus?.snapshot();
     return machines.moving(near)||leaves.moving(near)||!!machine&&(machine.moving||machine.devices.some(d=>d.progress!==d.target))||doors.states.some(d=>d.progress>0&&d.progress<1&&near(d.spec.x,d.spec.z))
-      ||ran&&beads.some(b=>!b.collected&&Math.abs(b.floor-from.y)<5&&near(b.position.x,b.position.z))||goal.progress>0&&goal.progress<1&&near(goal.offset.x,GOAL.z+goal.offset.z);
+      ||goal.progress>0&&goal.progress<1&&near(goal.offset.x,GOAL.z+goal.offset.z);
+  };
+  // Filled anew in every frame, never made anew.
+  const eye:RelicEye={camera,sees,eyes:1,torch:0,lessMotion:false,height:0},holding:HandView={camera,w:0,h:0,danger:false,lessMotion:false,torch:0};
+  /** Everything that can be owned: on its cord, on the floor, in the hand. */
+  const showThings=(time:number,view:ViewNow)=>{
+    const seconds=now.environmentTime/1000,lessMotion=!!view.reducedMotion;eye.eyes=search.eyes;eye.torch=holding.torch=torch.visible?torch.beam.intensity:0;eye.lessMotion=holding.lessMotion=lessMotion;
+    eye.height=effects?effects.pipeline.main.height:canvas.height;relics.step(seconds,eye);beadMeshes.update();itemMeshes.update(seconds,bells,wards);
+    holding.w=innerWidth;holding.h=innerHeight;holding.slots=view.slots;holding.danger=now.danger.state!=='none'||now.hour.finale;hand.update(time/1000,holding);
   };
   /** A lamp held close to a wall or to the floor must not burn it out. */
   const carryTorch=(dt:number,view:ViewNow)=>{
@@ -123,7 +134,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
     torch.update(camera,dt,{sway:view.sway,stride:view.stride,still:view.reducedMotion,free:Math.min(fall,rayDistance(now.collision(),x,y,z,way.x,way.y,way.z,TORCH_FEELS)),lift:heights.eye(x,z,y)});
   };
   const feel=(dt:number,view:ViewNow)=>{
-    const {danger}=now,felt=mood.step(dt,{state:view.menu||goal.completed?'none':danger.state,gaze:danger.gaze,distance:danger.distance,timeStop:timeStop.remaining,gallery:now.mode==='gallery',
+    const {danger}=now,felt=mood.step(dt,{state:view.menu||goal.completed?'none':danger.state,gaze:goal.completed?0:danger.gaze,distance:danger.distance,timeStop:goal.completed?0:timeStop.remaining,gallery:now.mode==='gallery',
       lessMotion:!!view.reducedMotion,softFlash:!!view.softFlash,eyes:search.eyes,menu:!!view.menu,beatAge:view.beatAge??null});
     felt.exposure*=flashAt(sinceFlash,soft).exposure;sinceFlash+=dt;return felt;
   };
@@ -137,7 +148,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
     lampField:lampUniforms,get frame(){return effects?.pipeline;},floorUniforms,flashlight:torch,
     scannedReady:Promise.all([scanLighting.ready,shrubs.ready,hotelBeds.ready]),
     /** The picture is never made finer in the middle of a hunt: the change could cost the frame that matters. */
-    observeFrame(ms:number,active:boolean){if(!budget.observe(ms,active,now.danger.state==='none'&&!now.hour.finale))return;if(effects)effects.pipeline.adapt(budget.scale,budget.tier);else resizeTargets();},
+    observeFrame(ms:number,active:boolean){if(!budget.observe(ms,active,now.calm))return;if(effects)effects.pipeline.adapt(budget.scale,budget.tier);else resizeTargets();},
     configure(p:Preferences){
       rules.setStamina(p.stamina);renderer.toneMappingExposure=p.brightness*EXPOSURE;camera.fov=p.fov;camera.updateProjectionMatrix();
       if(effects)effects.pipeline.film=p.grain!==false;
@@ -161,11 +172,11 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
       syncBankPath();anomalies?.update(clock);ride(clock/1000);
       outlook.look(elevation);hour.step(dt,now.hour,afresh);
       air.step(dt,{area,share:hour.fill,scale:gallery?1:now.fogScale,seconds:clock/1000,omens:now.omens,skyOpen:outlook.skyOpen,atOnce:afresh});afresh=false;
-      lamps.step(time,dt,sees,stirring);lastClock=clock;carryTorch(dt,view);
+      lamps.step(time,dt,sees,stirring);carryTorch(dt,view);
       machines.update(camera.position,house.reach('wood'),sees,outlook.skyOpen,waterClock.value);leaves.update({eye:camera.position,seconds:clock/1000,reach:house.reach('wood'),sees,still:!!view.reducedMotion,chased:now.danger.state==='chase'});courtFrame.seconds=clock/1000;courtFrame.still=!!view.reducedMotion;courtFrame.moon=now.omens.includes('newmoon')?0:1;court?.update(courtFrame);
       doorLeaves.update(camera.position,house.reach('wood'),sees);scannedProps.update(camera.position);shrubs.update(camera.position);hotelBeds.update(camera.position,!far);elevatorMeshes?.update(camera.position,!gallery);
       figures.update(clock,camera.position,FIGURES_TO[far],echoing(),sees);
-      mirrorMeshes.update(clock);itemMeshes.update(clock,bells,wards);beadMeshes.update(clock);noteMeshes.update(clock);
+      showThings(time,view);
       rite.step(sees,!!view.reducedMotion);signs.step(time,sees);
       passes.allot(time,elevation);lamps.own();
       heights.raise(elevation>=.5);
@@ -179,7 +190,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
     resize(){resizeTargets();camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();},
     dispose(){
       disposed=true;scanLighting.cancel();circusMeshes?.group.removeFromParent();circusMeshes?.cart.removeFromParent();
-      for(const part of [machines,leaves,court,hotelBeds,elevatorMeshes,anomalies,circusMeshes,scannedProps,shrubs,lamps,passes,air,rite,signs,halos,mirrorMeshes,noteMeshes,itemMeshes,beadMeshes,effects,environment,surfaces,doorLeaves,figures,casters,torch])part?.dispose();
+      for(const part of [machines,leaves,court,hotelBeds,elevatorMeshes,anomalies,circusMeshes,scannedProps,shrubs,lamps,passes,air,rite,signs,halos,mirrorMeshes,noteMeshes,itemMeshes,beadMeshes,hand,relics,effects,environment,surfaces,doorLeaves,figures,casters,torch])part?.dispose();
       const geometries=new Set<THREE.BufferGeometry>();scene.traverse(o=>{if(o instanceof THREE.Mesh)geometries.add(o.geometry);});for(const g of geometries)g.dispose();
       for(const m of [...Object.values(mats),water.material]){if('map'in m)m.map?.dispose();m.dispose();}
       glow.dispose();renderer.dispose();

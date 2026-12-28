@@ -1,5 +1,6 @@
 /** What the parts of one world promise each other. The rules decide, the search remembers what the visitor has found out,
  * the view draws, the page shows. Types only: nothing here runs. */
+import type {TakeSlots} from './relics/hand.ts';
 import type {CaptureCause} from './capture-cause.ts';
 import type {CrossingLanterns,Reading,Site} from './crossing-lanterns.ts';
 import type {GlowDoor} from './dark-sight.ts';
@@ -108,6 +109,8 @@ export type RulesView={
   /** How much thicker the night has made the air. */
   readonly fogScale:number;
   readonly hour:{readonly phase:0|1|2;readonly finale:boolean};
+  /** Nobody hunts, not even at the call of the bell: the picture may take time for itself. */
+  readonly calm:boolean;
   /** The danger as the visitor knows it. Never the true distance of a mask behind a wall: the edge of the picture would tell. */
   readonly danger:{readonly state:MoodInput['state'];readonly gaze:number;readonly distance:number|null};
   /** One reused object. */
@@ -116,6 +119,7 @@ export type RulesView={
 };
 /** What the page knows and the picture needs. */
 export type ViewNow={
+  /** Where the interface keeps what is picked up; without it a thing fades where it hung. */slots?:TakeSlots;
   menu?:boolean;reducedMotion?:boolean;softFlash?:boolean;
   /** Seconds since the heart was last heard; null while it is silent. */
   beatAge?:number|null;

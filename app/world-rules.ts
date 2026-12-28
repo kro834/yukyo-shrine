@@ -29,6 +29,8 @@ import {rayHits} from './spatial.ts';
 import {stageRules} from './stage-profile.ts';
 import type {MoodInput} from './screen-mood.ts';
 import type {Run,RulesView,SearchStep} from './world-contract.ts';
+/** Longest moment that is played in one piece. The page never asks for more; whatever else does gets a short one, not a broken run. */
+const LONGEST=.15;
 /** 契り: the altar asks for more than beads. */
 const PACTS_ON=true;
 /** Height of the eyes over a floor. */
@@ -116,6 +118,7 @@ export function createRules(site:Site){
    * still with the time. True when the visitor was caught. */
   const step=(dt:number)=>{
     if(goal.completed)return false;
+    dt=dt>0?Math.min(dt,LONGEST):0;
     const live=tools.step(dt),gallery=now.mode==='gallery';clock+=live*1000;
     stepRides(live);stepHouse(dt,live);ground.refresh();lookRound(dt,live);
     const seen=enemies.playerExposure=search.expose(s);
@@ -140,7 +143,8 @@ export function createRules(site:Site){
       now.mode=mode;omens=mode==='gallery'?[]:[...opts?.omens??[]];now.omen=omenParams(omens);clock=0;
       circus?.reset();elevator?.reset();works.reset(firstNight&&mode!=='gallery');if(mode==='gallery')goal.offer({blue:0,red:0,gold:1});
       enemies.difficulty=stageRules(stage,mode);enemies.notice=noticeRules(mode);
-      run.settle();body.reset();syncStamina();hands.reset();tools.reset();finds.reset();finale.reset();capture.reset();night.reset(firstNight);enemies.reset();altar.reset();threat.reset(firstNight);
+      // The masks first: while the last pursuer walks, those of the house are away, and nobody could be laid to sleep among them.
+      enemies.reset();run.settle();body.reset();syncStamina();hands.reset();tools.reset();finds.reset();finale.reset();capture.reset();night.reset(firstNight);altar.reset();threat.reset(firstNight);
       movers.reset(firstNight&&mode!=='gallery');enemies.veils=movers.veils() as Obstacle[];openWays();news=0;
       ground.refresh();search.reset(mode,omens);reach.renew();signals.mode?.(mode);
     },
@@ -150,7 +154,7 @@ export function createRules(site:Site){
     useItem:tools.use,stopTime:tools.stopTime,useMirror:tools.useMirror,
     /** The same facts, and whether a gate has just changed over before his eyes. */
     hintFacts(){const h:ReturnType<typeof status.hintFacts>&{swapped?:boolean}=status.hintFacts();h.swapped=clock<news;return h;},
-    burst(){const hits=tools.burst();if(hits&&now.fx.burstSleeps)night.seal(hits);return hits;},
+    burst(){const before=now.fx.burstSleeps?new Set(enemies.dormantIds):null,hits=tools.burst();if(hits&&before)night.seal(before);return hits;},
     drainCues:()=>cues.drain(),mapSource:()=>search.map(),pact:()=>altar.card,captureReport:()=>capture.report,
   };
   const more={
@@ -177,6 +181,7 @@ export function createRules(site:Site){
   const view:RulesView={
     get elevation(){return now.elevation;},collision:()=>now.walls,get environmentTime(){return clock;},get mode(){return now.mode;},hour,get omens(){return omens;},
     get fogScale(){return (enemies.finalKind?1.6:night.clock.fogScale)*now.omen.fogScale;},
+    get calm(){return MOOD[run.state]==='none'&&!enemies.finalKind&&night.clock.state!=='hunt';},
     get danger(){danger.state=goal.completed?'none':MOOD[run.state];danger.gaze=threat.notice;danger.distance=threat.known.distance;return danger;},
     altar(){
       const a=stand;a.blue=goal.blueOffered;a.red=goal.redOffered;a.gold=goal.goldOffered;a.incense=1-night.clock.fraction;a.rite=goal.riteActive?goal.rite:null;a.riteSeconds=goal.riteSeconds;

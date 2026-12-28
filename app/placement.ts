@@ -7,7 +7,7 @@ import {LORE,placeNotes} from './lore.ts';
 import {chooseReadableMagatama,placeMagatama,placeRedMagatama} from './magatama.ts';
 import type {MirrorPickup} from './mirror-inventory.ts';
 import type {Obstacle,Position} from './movement.ts';
-import {gatedCells} from './movers.ts';
+import {gatedCells,landingOf} from './movers.ts';
 import type {NotePickup} from './note-mesh.ts';
 import type {createSectorLayout} from './sector-layout.ts';
 import {seededRandom} from './seeded-random.ts';
@@ -33,7 +33,7 @@ export function* placeEverything({stage,seed,layout,doors,obstacles,goal,random}
   const shuts=gatedCells(layout.movers,layout.plan),gated=(p:Position)=>shuts.has(Math.round(p.x/4)+','+Math.round(p.z/4));
   /** Water, low passages, gates and landings: nobody lives there, nothing lies there. */
   const barred=(p:Position)=>gated(p)||layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4)),house=(p:Position)=>layout.structures.at(Math.round(p.x/4),Math.round(p.z/4))<0;
-  const enemies=new Enemies(layout.walked,enemyWalls,COMPANY[stage],barred),halls=[...enemies.nodes.values()].filter(house);enemies.humanMotion=hotel;enemies.hill=layout.hill;
+  const enemies=new Enemies(layout.walked,enemyWalls,COMPANY[stage],barred),halls=[...enemies.nodes.values()].filter(house);enemies.humanMotion=hotel;enemies.hill=layout.hill;enemies.aside=p=>{const bank=landingOf(layout.movers,layout.plan,p.x,p.z);return bank&&{x:bank[0]*4,z:bank[1]*4};};
   const upperFixed=[...lift,...SECOND_DECK.walls,...deckFurnitureWalls(4.8),...highRails,...upperPartitions,...upperBarriers,...stairRails,...doors.framesFor(UPPER_HEIGHT)];
   const thirdFixed=[...lift,...THIRD_DECK.walls,...deckFurnitureWalls(9.6),...highRails,...highCaps];
   yield 'enemies';

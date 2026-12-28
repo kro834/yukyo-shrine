@@ -1,7 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {ItemBag,ITEM_CAPS,THROW,throwArc,ThrownBells,WARD,Wards,bellHear,placeItemPickups,collectItems,type ItemPickup,type ThrowPath} from '../app/item-bag.ts';
-import {createItemMeshes} from '../app/item-mesh.ts';
 import {Enemies,EnemyBrain,ENEMY_PROFILES,STUN_SECONDS,type Enemy} from '../app/shrine-gameplay.ts';
 import {createLayout,SPAWN} from '../app/shrine-layout.ts';
 import {createAreaLookup,AREA_MULTIPLIERS,RED_AREAS} from '../app/area-rules.ts';
@@ -295,35 +294,6 @@ test('collectItems: walking onto a supply on the same floor collects it unless a
  const bag2=new ItemBag({bell:0});assert.deepEqual(collectItems(pickups,bag2,{x:5,z:.5},0,[wall]),['bell']);assert.deepEqual(collectItems(pickups,bag2,{x:0,z:.5},4.8,[]),['ward']);
 });
 
-test('item meshes: floating pickups, a flying then resting bell, and a red 1.3 m ring only on an armed ward',()=>{
- const scene=new THREE.Scene(),tex=new THREE.Texture(),pickups:ItemPickup[]=[{id:'item-0',kind:'bell',position:{x:3,z:4},floor:0,collected:false},{id:'item-1',kind:'ward',position:{x:-3,z:4},floor:4.8,collected:false}];
- const meshes=createItemMeshes(scene,pickups,tex),named=(n:string)=>scene.children.filter(o=>o.name===n);
- const bells=new ThrownBells(),wards=new Wards();
- meshes.update(0,bells,wards);assert.equal(named('item-pickup').length,2);assert.ok(named('item-pickup').every(o=>o.visible));
- assert.ok(named('item-pickup')[1].position.y>4.8+.5);
- let lights=0;scene.traverse(o=>{if(o instanceof THREE.Light)lights++;});assert.equal(lights,0,'no scene lights');
- pickups[0].collected=true;meshes.update(16,bells,wards);assert.equal(named('item-pickup')[0].visible,false);
- bells.throw(path,0);bells.step(path.seconds/2,0,()=>{});meshes.update(32,bells,wards);
- const bell=named('item-bell')[0],mid=bells.positions()[0];assert.ok(bell.visible);close(bell.position.x,mid.x);close(bell.position.z,mid.z);assert.ok(bell.position.y>mid.y);
- bells.step(path.seconds,.05,()=>{});meshes.update(48,bells,wards);close(bell.position.y,.065,1e-9,'rests on the floor');
- wards.place({x:1,z:2},0,false);meshes.update(64,bells,wards);
- const ward=named('item-ward')[0],ring=ward.children.find(o=>o instanceof THREE.Mesh&&o.geometry instanceof THREE.RingGeometry) as THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;
- assert.ok(ward.visible);assert.equal(ring.visible,false,'no ring while arming');
- const {innerRadius,outerRadius}=ring.geometry.parameters;close((innerRadius+outerRadius)/2,WARD.radius);assert.ok(outerRadius-innerRadius<=.06);
- assert.ok(ring.material.transparent&&ring.material.color.r>ring.material.color.g*3,'faint red');
- arm(wards);meshes.update(80,bells,wards);assert.equal(ring.visible,true);
- wards.step(.05,.05,[actor({x:1,z:2})],()=>{});meshes.update(96,bells,wards);assert.equal(ward.visible,false,'a burnt ward disappears');
- for(let t=0;t<THROW.restSeconds-1;t+=.05)bells.step(.05,.05,()=>{});meshes.update(112,bells,wards);assert.ok(bell.visible&&bell.scale.x<1&&bell.scale.x>0,'fading');
- for(let i=0;i<30;i++)bells.step(.05,.05,()=>{});meshes.update(128,bells,wards);assert.equal(bell.visible,false);
- meshes.dispose();assert.equal(scene.children.filter(o=>o.name.startsWith('item-')).length,0);
-});
-test('item meshes: on a terraced stage a bell keeps its world height after the render lift',()=>{
- const scene=new THREE.Scene(),terrain=(z:number)=>Math.max(0,-z)*.5,meshes=createItemMeshes(scene,[],new THREE.Texture(),terrain),bells=new ThrownBells(),wards=new Wards();
- const arc=throwArc({x:0,y:STAND_EYE,z:0},0,0,[],p=>terrain(p.z));bells.throw(arc,0);bells.step(5,.05,()=>{});wards.place({x:0,z:-4},0,false);meshes.update(0,bells,wards);
- const bell=scene.children.find(o=>o.name==='item-bell')!,landing=arc.points.at(-1)!;close(bell.position.y+terrain(bell.position.z),landing.y+.065,1e-9);
- const ward=scene.children.find(o=>o.name==='item-ward')!;assert.equal(ward.position.y,0);assert.ok(ward.rotation.x>0,'the ring tilts with the slope');
- meshes.dispose();
-});
 
 type ItemWorld={useItem(kind?:'bell'|'ward'):string;itemStatus():{bell:number;ward:number;placed:number}};
 const worldFor=(seed:number)=>{

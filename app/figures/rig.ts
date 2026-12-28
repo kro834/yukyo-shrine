@@ -8,24 +8,30 @@ const shoulder=new THREE.Vector3(),elbow=new THREE.Vector3(),hinge=new THREE.Vec
 /** A limb of two bones and an end, solved so that the end reaches a point. */
 type Limb={upper:number;lower:number;end:number;a:number;b:number;dirA:THREE.Vector3;dirB:THREE.Vector3;hinge:THREE.Vector3};
 export type SpringTuning={/** Pull back to the pose, per second. */stiff:number;/** Share of the speed kept each 1/60 s. */keep:number;gravity:number;/** Widest swing from the pose, radians. */limit:number;/** Lowest height the tip may reach. */floor?:number;/** Keeps the tip this far from the figure's axis. */clear?:number;/** Cloth over legs: hangs at least this far in front of (or behind) knees, shins and feet. */legs?:number};
-type Chain={bones:number[];offsets:THREE.Vector3[];lengths:number[];points:THREE.Vector3[];before:THREE.Vector3[];tune:SpringTuning;/** 1 hangs in front of the legs, -1 behind, 0 beside. */side:number;/** Which legs it covers. */covers:Limb[]};
+type Chain={bones:number[];offsets:THREE.Vector3[];lengths:number[];points:THREE.Vector3[];before:THREE.Vector3[];tune:SpringTuning;/** 1 hangs in front of the legs, -1 behind, 0 beside. */side:number;/** Bearing of its resting tip from the axis. */east:number;south:number;/** Which legs it covers. */covers:Limb[]};
 const basis=(d:THREE.Vector3,h:THREE.Vector3,out:THREE.Matrix4)=>out.makeBasis(d,h,v4.crossVectors(d,h).normalize());
 
 /** The skeleton of one figure plus its solvers. A frame runs: `rest()`, turn bones, `solve()`, `reach(...)`, `settle(...)`. */
 export class Rig{
  readonly bones:THREE.Bone[]=[];readonly skeleton:THREE.Skeleton;readonly names:readonly string[];
- private parents:readonly number[];private index=new Map<string,number>();private origin:THREE.Vector3[]=[];private joints:THREE.Vector3[];
+/** Number of each bone's parent, -1 for one that stands by itself. */ readonly parentage:readonly number[];private get parents(){return this.parentage;}private index=new Map<string,number>();private origin:THREE.Vector3[]=[];private joints:THREE.Vector3[];
  /** Bone matrices relative to the figure, kept beside three's own so solvers can read them mid-frame. */
  readonly frames:THREE.Matrix4[]=[];
  private limbs=new Map<string,Limb>();private chains:Chain[]=[];private world={x:0,y:0,z:0,sin:0,cos:1};private sprung=new Set<number>();private cold=true;private place=new THREE.Vector3();private heading=0;
  constructor(s:Sculpt){
-  this.names=s.names;this.parents=s.parents;this.joints=s.joints;
+  this.names=s.names;this.parentage=s.parents;this.joints=s.joints;
   s.names.forEach((name,i)=>{const b=new THREE.Bone(),p=s.parents[i];b.name=name;b.position.copy(s.joints[i]);if(p>=0){b.position.sub(s.joints[p]);this.bones[p].add(b);}this.bones.push(b);this.origin.push(b.position.clone());this.index.set(name,i);this.frames.push(new THREE.Matrix4());});
   this.skeleton=new THREE.Skeleton(this.bones,s.joints.map(j=>new THREE.Matrix4().makeTranslation(-j.x,-j.y,-j.z)));
  }
  get roots(){return this.bones.filter((_,i)=>this.parents[i]<0);}
  has(name:string){return this.index.has(name);}
  bone(name:string){const i=this.index.get(name);if(i===undefined)throw new Error('No bone '+name);return this.bones[i];}
+ /** Whether a bone hangs in a chain that settles by itself. */
+ loose(i:number){return this.sprung.has(i);}
+ /** Resting place of a bone's joint, by number. */
+ rested(i:number):THREE.Vector3{return this.joints[i];}
+ /** The limbs that `reach` can bend, by the numbers of their bones. */
+ joined(){return [...this.limbs].map(([name,{upper,lower,end}])=>({name,upper,lower,end}));}
  /** Resting place of a joint in the figure. */
  joint(name:string){return this.joints[this.index.get(name)!];}
  /** Puts every bone that is not simulated back to its modelled position and size. Only bones without children may be scaled: the solvers do not see it. */
@@ -48,11 +54,19 @@ export class Rig{
  reach(name:string,target:THREE.Vector3,pole:THREE.Vector3,hold?:THREE.Quaternion){
   const l=this.limbs.get(name)!,s=shoulder.setFromMatrixPosition(this.frames[l.upper]),n=v2.copy(target).sub(s),far=Math.max(Math.abs(l.a-l.b)+1e-4,Math.min(l.a+l.b-1e-4,n.length()));n.normalize();
   const cos=(l.a*l.a+far*far-l.b*l.b)/(2*l.a*far),sin=Math.sqrt(Math.max(0,1-cos*cos)),p=v3.copy(pole).addScaledVector(n,-pole.dot(n));if(p.lengthSq()<1e-8)p.set(0,0,1).addScaledVector(n,-n.z);p.normalize();
+  this.above(p,n,s.y+n.y*l.a*cos,l.a*sin,Math.min(.05,target.y),s.x>0);
   elbow.copy(s).addScaledVector(n,l.a*cos).addScaledVector(p,l.a*sin);wrist.copy(s).addScaledVector(n,far).sub(elbow).normalize();hinge.crossVectors(p,n).normalize();elbow.sub(s).normalize();
   this.align(l.dirA,l.hinge,elbow,whole);this.align(l.dirB,l.hinge,wrist,lowerTurn);
   const parent=this.parents[l.upper];if(parent>=0)q1.setFromRotationMatrix(this.frames[parent]).invert();else q1.identity();
   this.bones[l.upper].quaternion.copy(q1).multiply(whole);this.bones[l.lower].quaternion.copy(q2.copy(whole).invert()).multiply(lowerTurn);if(hold)this.bones[l.end].quaternion.copy(q2.copy(lowerTurn).invert()).multiply(hold);
   this.frame(l.upper);this.below(l.upper);
+ }
+ /** Turns the way `p` in which a middle joint bends round the line `n` of its limb until the joint is no lower than `floor`: whoever
+  * squats with a foot behind him would else put his knee through the boards. It gives way to its own side. `y` is the
+  * height of the line there, `out` how far the joint stands off it. */
+ private above(p:THREE.Vector3,n:THREE.Vector3,y:number,out:number,floor:number,left:boolean){
+  const most=Math.sqrt(Math.max(0,1-n.y*n.y)),need=out>1e-4?Math.min(most,(floor-y)/out):0;if(p.y>=need||most<1e-3||need<=-most)return;
+  const up=v1.set(0,1,0).addScaledVector(n,-n.y).normalize(),c=need/most,side=v4.set(left?1:-1,0,0);side.x*=c-p.y/most;side.add(p).addScaledVector(up,-side.dot(up));if(side.lengthSq()<1e-8)side.crossVectors(n,up);p.copy(up).multiplyScalar(c).addScaledVector(side.normalize(),Math.sqrt(1-c*c));
  }
  /** Rotation that takes a bone's resting direction to `now` with its bending axis on the limb's current hinge. */
  private align(rest:THREE.Vector3,restHinge:THREE.Vector3,now:THREE.Vector3,out:THREE.Quaternion){
@@ -63,7 +77,7 @@ export class Rig{
   const ids=bones.map(b=>this.index.get(b)!),offsets=ids.map((id,i)=>(i+1<ids.length?this.joints[ids[i+1]].clone():new THREE.Vector3(...tip)).sub(this.joints[id]));ids.forEach(i=>this.sprung.add(i));
   const bearing=Math.hypot(tip[0],tip[2])||1,front=tip[2]/bearing,aside=tip[0]/bearing,covers:Limb[]=[];
   if(tune.legs!==undefined)for(const [name,x] of [['legL',1],['legR',-1]] as const){const l=this.limbs.get(name);if(!l)throw new Error('Declare the legs before the cloth that covers them');if(aside*x>-.25)covers.push(l);}
-  this.chains.push({bones:ids,offsets,lengths:offsets.map(o=>o.length()),points:ids.map(()=>new THREE.Vector3()),before:ids.map(()=>new THREE.Vector3()),tune,side:Math.abs(front)<.2?0:Math.sign(front),covers});
+  this.chains.push({bones:ids,offsets,lengths:offsets.map(o=>o.length()),points:ids.map(()=>new THREE.Vector3()),before:ids.map(()=>new THREE.Vector3()),tune,side:Math.abs(front)<.2?0:Math.sign(front),east:aside,south:front,covers});
  }
  /** Forgets all motion, for a figure that was moved or not drawn for a while. */
  still(){this.cold=true;}
@@ -81,6 +95,13 @@ export class Rig{
   }
   // Being pushed is not being thrown: only a little of the push turns into speed.
   if(need>now){const reach=Math.hypot(zt-za,ya-yt),d=(za+Math.sin(need)*reach-zt)*s,up=anchor.y-Math.cos(need)*reach-x.y;x.x+=w.sin*d;x.z+=w.cos*d;x.y+=up;old.x+=w.sin*d*.85;old.z+=w.cos*d*.85;old.y+=up*.85;}
+ }
+ /** A tip that meets the floor keeps its distance: what is left of the link lies down along it, away from the body rather than
+  * under it, and more so the deeper it would have gone. */
+ private lay(c:Chain,anchor:THREE.Vector3,x:THREE.Vector3,floor:number,length:number){
+  const w=this.world,deep=Math.min(1,(floor-x.y)/length),drop=anchor.y-floor,flat=Math.sqrt(Math.max(0,length*length-drop*drop)),ex=c.east*w.cos+c.south*w.sin,ez=c.south*w.cos-c.east*w.sin;
+  let dx=x.x-anchor.x+ex*deep*length,dz=x.z-anchor.z+ez*deep*length;const far=Math.hypot(dx,dz);if(far<1e-4){dx=ex;dz=ez;}else{dx/=far;dz/=far;}
+  x.set(anchor.x+dx*flat,floor,anchor.z+dz*flat);
  }
  /** Advances every chain in world space, so walking, turning and stopping swing cloth and hair by themselves.
   * `wind` is an extra acceleration. Call last. */
@@ -103,7 +124,7 @@ export class Rig{
      x.copy(anchor).addScaledVector(dir,len);
      if(t.clear){const rx=x.x-wx,rz=x.z-wz,r=Math.hypot(rx,rz);if(r<t.clear){v2.set(anchor.x-wx,0,anchor.z-wz);if(r>.01)v2.set(rx,0,rz);v2.normalize();x.x=wx+v2.x*t.clear;x.z=wz+v2.z*t.clear;}}
      if(c.side&&c.covers.length)this.clearLegs(c,anchor,x,old,len);
-     if(t.floor!==undefined&&x.y<wy+t.floor)x.y=wy+t.floor;
+     if(t.floor!==undefined&&x.y<wy+t.floor)this.lay(c,anchor,x,wy+t.floor,len);
      v1.copy(x).sub(anchor).normalize().applyQuaternion(turn.invert());this.bones[id].quaternion.setFromUnitVectors(v3.copy(c.offsets[i]).normalize(),v1);this.frame(id);
     }
    }

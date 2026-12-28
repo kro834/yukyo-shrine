@@ -7,7 +7,7 @@ export type RelicShared={relicPaint:{value:THREE.Texture|null};/** colour of the
 export const relicShared=():RelicShared=>({relicPaint:{value:null},relicTint:{value:new THREE.Color(1,.79,.53)},relicGain:{value:new THREE.Vector4(.42,1,2.5,14)},relicPixel:{value:.0019},relicTime:{value:0},relicEyes:{value:1}});
 export const RELIC_TINT={shrine:[1,.79,.53],abyss:[1,.79,.53],orchestra:[1,.79,.53],circus:[1,.79,.53],error:[1,.79,.53],parallel:[1,.79,.53],ultrareal:[1,.79,.53],outer:[.62,.74,1],mountain:[.62,.74,1]} as const;
 export const relicPixel=(fovDegrees:number,bufferHeight:number)=>2*Math.tan(fovDegrees*Math.PI/360)/bufferHeight;
-/** Own numbers of one material: burn 0-1 (ward), call 0|1 (a drop of light runs down the cord), held (direct light scale: .06 in the hand = what the same thing would receive 1.4 m away). */
+/** Own numbers of one material: burn 0-1 (ward), call 0|1 (a drop of light runs down the cord), held (direct light scale, 1 = the torch as it is, but less of it within 4 m, where white paper would lose its writing: .06 in the hand = what the same thing would receive 1.4 m away). */
 export type RelicOwn={relicBurn:{value:number};relicCall:{value:number};relicHeld:{value:number};/** xyz + size: position * w + xyz = metres of the standard object. (0,0,0,1) except on the altar (offeredBead) */relicRest:{value:THREE.Vector4}};
 /** Direct light on a thing 34 cm from the lens, as a share of the torch's own: always what 1.4 m away would receive from 42 cd. */
 export const heldLight=(torchCandela:number)=>2.52/Math.max(16,torchCandela);
@@ -100,11 +100,14 @@ vec3 relicCorridor(vec3 p,vec3 d){bool alongX=abs(d.x)>abs(d.z);vec3 q=alongX?p.
  if(kind==1||kind==2){float pit=smoothstep(.78,.92,rn(vRest*150.0))*near;rough=mix(rough,.5,pit);if(kind==2)rough+=.10*smoothstep(.70,.86,FINE(vec3(dot(vRest,vec3(700.0,260.0,90.0)),dot(vRest,vec3(-30.0,95.0,40.0)),3.0)))*near;roughnessFactor=clamp(rough+.10*rn(vRest*24.0)+.34*bore,.05,1.0);}
  normal=rdent(-vViewPosition,normal,dent);if(slope!=vec2(0.0))normal=rdent2(-vViewPosition,normal,slope);diffuseColor.rgb*=ao;`)
  .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n float shut=smoothstep(0.0,.75,ao)*(kind==2?.55:1.0);material.specularColor*=shut;material.specularColorBlended*=shut;')
- .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.directDiffuse*=relicHeld;reflectedLight.directSpecular*=relicHeld;')
+ .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n float beam=relicHeld<1.0?relicHeld:mix(.42,1.0,smoothstep(.7,4.0,far_));reflectedLight.directDiffuse*=beam;reflectedLight.directSpecular*=beam;')
  .replace('#include <emissivemap_fragment>',`
- vec3 wn=inverseTransformDirection(normal,viewMatrix),seen=relicNight(reflect(-toEye,wn));float cosine=clamp(dot(wn,toEye),0.0,1.0),fres=pow(1.0-cosine,5.0),gain=mix(relicGain.x,relicGain.y,smoothstep(relicGain.z,relicGain.w,far_));if(kind>0&&kind<4)gain*=mix(.62,1.0,relicEyes);
+ // The rim never mirrors more than half of a lamp: far away it is one pixel wide and would glitter.
+ vec3 wn=inverseTransformDirection(normal,viewMatrix),seen=relicNight(reflect(-toEye,wn));float cosine=clamp(dot(wn,toEye),0.0,1.0),fres=min(.55,pow(1.0-cosine,5.0)),gain=mix(relicGain.x,relicGain.y,smoothstep(relicGain.z,relicGain.w,far_));if(kind>0&&kind<4)gain*=mix(.62,1.0,relicEyes);
  if(kind==1||kind==2){
-  mat3 turn=mat3(modelMatrix)*relicOwn();vec3 rw=refract(-toEye,wn,.66),ro=normalize(rw*turn),no=normalize(wn*turn);float len=2.0*vAux.y*(.35+.65*abs(dot(ro,no)))*1.15;vec3 through=relicNight(normalize(rw+vec3(0.0,.12,0.0)))*1.25+vec3(.105,.11,.12);
+  mat3 turn=mat3(modelMatrix)*relicOwn();vec3 rw=refract(-toEye,wn,.66),ro=normalize(rw*turn),no=normalize(wn*turn);
+  // On the outline a sample can lie beside its triangle; a negative thickness there would flare up as a white dot.
+  float len=2.0*max(0.0,vAux.y)*(.35+.65*abs(dot(ro,no)))*1.15;vec3 through=relicNight(normalize(rw+vec3(0.0,.12,0.0)))*1.25+vec3(.105,.11,.12);
   if(kind==1){float swirl=rn(vRest*vec3(26.0,26.0,60.0)+ro*len*22.0),fine=FINE((vRest+ro*len*.4)*vec3(95.0,40.0,95.0));vec3 T=exp(-vec3(118.0,44.0,10.0)*len*(.55+.72*swirl+.24*fine));float bubbles=0.0;
 #ifndef RELIC_PHONE
    if(near>.01)bubbles=relicBubbles(vRest,ro,len)*near;
@@ -113,7 +116,7 @@ vec3 relicCorridor(vec3 p,vec3 d){bool alongX=abs(d.x)>abs(d.z);vec3 q=alongX?p.
   else{
    // Three tight packs of unequal hairlines round a centre outside the stone: they cross the outline and die away.
    vec3 q=vRest+ro*len*.16;float f=length((q-vec3(-.074,.052,.010))*vec3(1.0,.86,1.25))+rn(q*21.0)*.013+rn(q*64.0)*.0034;
-   float pack=max(exp(-pow((f-.070)/.0050,2.0)),max(exp(-pow((f-.104)/.0034,2.0)),.8*exp(-pow((f-.139)/.0060,2.0)))),hair=smoothstep(.50,.66,rn(vec3(f*1150.0,1.5,2.5)))*.7+smoothstep(.56,.70,rn(vec3(f*2300.0,7.5,4.5)))*.4,mask=smoothstep(.36,.62,rn(vRest*17.0+8.0));
+   float pack=max(exp(-pow(abs(f-.070)/.0050,2.0)),max(exp(-pow(abs(f-.104)/.0034,2.0)),.8*exp(-pow(abs(f-.139)/.0060,2.0)))),hair=smoothstep(.50,.66,rn(vec3(f*1150.0,1.5,2.5)))*.7+smoothstep(.56,.70,rn(vec3(f*2300.0,7.5,4.5)))*.4,mask=smoothstep(.36,.62,rn(vRest*17.0+8.0));
    float milk=clamp(pack*(.62+1.15*hair),0.0,1.0)*mix(.34,1.0,mask)*.70,core=smoothstep(.0045,.017,vAux.y);vec3 T=exp(-vec3(15.0,120.0,215.0)*len*(.85+.75*core));
    vec3 inner=T*through*.62*(1.0-.5*milk)+mix(vec3(.052,.0038,.0018),vec3(.17,.075,.042),milk)*(.55+.45*rn(vRest*38.0));totalEmissiveRadiance+=inner*gain*ao*(1.0-.4*bore);diffuseColor.rgb=mix(mix(vec3(.20,.020,.007),vec3(.105,.0065,.0035),core),vec3(.46,.23,.13),milk)*ao*.55+vec3(.07,.045,.035)*bore*ao;}
   totalEmissiveRadiance+=seen*(.043+.957*fres)*gain*1.5*(1.0-roughnessFactor)*ao;
@@ -124,7 +127,7 @@ vec3 relicCorridor(vec3 p,vec3 d){bool alongX=abs(d.x)>abs(d.z);vec3 q=alongX?p.
   float line=smoothstep(.86,.9,FINE(vec3(vRest.x*900.0+vRest.y*140.0,vRest.y*18.0,1.0)))*near;totalEmissiveRadiance+=image*vec3(.98,.95,.82)*(1.0-.86*worn)*(1.0-.25*line)*gain*2.6;diffuseColor.rgb*=.35;
  }else if(kind==3||kind==4||kind==8||kind==9)totalEmissiveRadiance+=seen*mix(diffuseColor.rgb,vec3(1.0),fres*.5)*metalnessFactor*(1.0-roughnessFactor*.75)*gain*(kind==3?1.3:2.6)*ao*ao+(kind==3?base*.070*gain*ao:vec3(0.0));
  else if(kind==5||kind==6)totalEmissiveRadiance+=diffuseColor.rgb*(relicNight(-wn)*.20+relicNight(wn)*.16+.055*ao)*gain*(kind==6?.55:1.0)*(1.0-char_)+vec3(1.0,.27,.045)*ember*3.2;
- else if(kind==11){float drop=0.0;if(relicCall>0.0&&vAux.z<99.0){float q=1.0-fract(relicTime/6.5+modelMatrix[3].x*.37)*5.909;if(q>0.0)drop=3.0*relicCall*exp(-pow((vPaint.y-q)*16.0,2.0));}totalEmissiveRadiance+=diffuseColor.rgb*(relicNight(wn)*.14+.050)*gain*(1.0+drop)+relicTint*drop*.035*fade;}
+ else if(kind==11){float drop=0.0;if(relicCall>0.0&&vAux.z<99.0){float q=1.0-fract(relicTime/6.5+modelMatrix[3].x*.37)*5.909;if(q>0.0)drop=3.0*relicCall*exp(-pow(abs(vPaint.y-q)*16.0,2.0));}totalEmissiveRadiance+=diffuseColor.rgb*(relicNight(wn)*.14+.050)*gain*(1.0+drop)+relicTint*drop*.035*fade;}
  else totalEmissiveRadiance+=diffuseColor.rgb*(relicNight(wn)*.12+.035)*gain+seen*(.04+.96*fres)*(1.0-roughnessFactor)*(1.0-roughnessFactor)*gain*.8*ao;`);
  });
 }

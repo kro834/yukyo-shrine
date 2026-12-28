@@ -9,7 +9,7 @@ import {raisedPlace} from './raised-place.ts';
 export function raisedRun(stage:StageId,seed:number){
   const place=raisedPlace(stage,seed),{circusPlan,enemies,mirrorPickups}=place,camera=new THREE.PerspectiveCamera(),torch={visible:true};camera.rotation.order='YXZ';
   const circus=circusPlan&&new CircusRuntime(circusPlan,stage==='mountain'?{maxSpeed:MINE_SPEED,acceleration:8,braking:10}:undefined);
-  const {surface}=createRules({...place,camera,mirrors:new MirrorInventory(mirrorPickups),torch,circus});
-  return {w:surface,camera,torch,enemies,stops:enemies.patrolTargets};
+  const {surface,view}=createRules({...place,camera,mirrors:new MirrorInventory(mirrorPickups),torch,circus});
+  return {place,w:surface,view,camera,torch,enemies,stops:enemies.patrolTargets};
 }
 export type RaisedRun=ReturnType<typeof raisedRun>;

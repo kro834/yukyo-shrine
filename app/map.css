@@ -1,7 +1,7 @@
 /* 絵図. Every colour is a token of the interface (hud.css); ink-raster.ts reads the --map-* names.
    Not in a layer: it has to stand against the plain button rules of globals.css. Needs a size container round it (the root of the game). */
 .map{--map-ground:var(--konshi-0);--map-gold:var(--gilt);--map-door:var(--washi);--map-hatch:var(--shu-text);--map-opening:var(--gilt-hi);--map-mark:var(--washi);--map-name:var(--gilt-hi);--map-quiet:var(--washi-2);--map-way:var(--gilt-hi);--map-danger:var(--shu);
- --map-bead-blue:var(--bead-blue);--map-bead-red:var(--bead-red);--map-bead-gold:var(--bead-gold);--map-serif:var(--serif);
+ --map-bead-blue:var(--bead-blue);--map-bead-red:var(--bead-red);--map-bead-gold:var(--bead-gold);--map-water:#8fa9c9;--map-serif:var(--serif);
  --map-paper:var(--konshi-1);--map-rule:var(--gilt);--map-rule-2:var(--gilt-2);
  --map-u:clamp(1px,min(100cqw/1280,100cqh/720),2.25px);--map-letter:calc(max(12px,14*var(--map-u))*min(var(--ts,1),1.25));
  box-sizing:border-box;color:var(--map-mark);font-size:var(--map-letter);line-height:1.5}

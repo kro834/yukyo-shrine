@@ -198,6 +198,6 @@ export function head(s:Sculpt){
    [GRIME,(_q,u,v)=>{const {x,h,f}=spotAt(u,v);return (.30+.70*noise(x*52,h*36,3.3))*(.85*smooth(.036,.050,f)*smooth(.066,.056,f)*smooth(.075,.045,h)+.45*smooth(.054,.064,f)*(mound(x,h,.027,.001,.020,.014)+mound(x,h,-.026,.004,.020,.014)+.7*mound(x,h,.002,-.056,.030,.010)));}],
    [BEADED,q=>.8*beads(q)],[STUBBLE,(_q,u,v)=>.96*shaved(u,v)]]});
  // Ears rubbed down to stubs: a broken rim, a shut hollow. Neither is like the other.
- for(const [,d] of SIDES){const y0=SKULL.y+.008,z0=SKULL.z-.012-.003*d;s.ball([d*.0705,y0,z0],[.0075,.0100,.0165+.002*d],{around:9,steps:5,stuff:SKIN,bind:'head',turn:[d*.05+.24,d*.42,0],blend:[HADA_K,q=>smooth(.9,.3,Math.hypot((q.y-y0)/.0100,(q.z-z0)/.0165))],shade:q=>mix(.38,1.05,smooth(.35,.85,Math.hypot((q.y-y0)/.0100,(q.z-z0)/.0165))),
+ for(const [,d] of SIDES){const y0=SKULL.y+.008,z0=SKULL.z-.012-.003*d;s.ball([d*.0705,y0,z0],[.0075,.0100,.0165+.002*d],{around:9,steps:5,stuff:SKIN,bind:'head',turn:[d*.05+.24,d*.42,0],blend:[HADA_K,q=>smooth(.9,.3,Math.hypot((q.y-y0)/.0100,(q.z-z0)/.0165))],shade:q=>mix(.42,.74,smooth(.35,.85,Math.hypot((q.y-y0)/.0100,(q.z-z0)/.0165))),
   push:q=>{if((q.x-d*.0705)*d<=0)return;const e=Math.hypot((q.y-y0)/.0100,(q.z-z0)/.0165),broken=smooth(.004,.014,q.z-z0+.4*(q.y-y0))*(d>0?.9:.45);q.x+=d*(.0062*smooth(.30,.75,e)*(1-broken)-.0052*smooth(.55,.05,e));}});}
 }

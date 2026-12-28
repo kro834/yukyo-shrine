@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DIR,LONGEST,POOL,UNDER,turned} from '../app/corridor-plans.ts';
+import {DIR,POOL,UNDER,turned} from '../app/corridor-plans.ts';
 import {FORMATIONS,type Formation} from '../app/formations.ts';
 /** The drawings by themselves, before any bridge is laid: whatever is wrong here is wrong in every world that uses them. */
 const SIGNS=' o~.,=T^bABCD',WAY='.,=T^b',EDGE=8,/** They keep the shape they had in the lattice, and bridges, stairs and rails are fitted to it: corridor on the outermost line, longer lines, wider floor. */FIXED=new Set(['annex','ring']);
@@ -50,8 +50,8 @@ test('only halls are wider than one cell, and the shores of 洲浜',()=>{
   assert.ok(square.every(c=>c==='=')||d.id.startsWith('suhama')&&square.every(c=>c==='='||c==='.'),d.id+' '+x+','+z);
  }
 });
-test('no straight line is longer than the longest of a plan',()=>{
- for(const d of OPEN)for(const [x,z] of d.cells)for(const [a,b] of [[1,0],[0,1]]){let n=1;while(d.way(x+a*n,z+b*n))n++;assert.ok(n<=LONGEST,d.id+' '+x+','+z+' runs '+n);}
+test('no straight line is longer than thirteen cells',()=>{
+ for(const d of OPEN)for(const [x,z] of d.cells)for(const [a,b] of [[1,0],[0,1]]){let n=1;while(d.way(x+a*n,z+b*n))n++;assert.ok(n<=13,d.id+' '+x+','+z+' runs '+n);}
 });
 test('every building has a crossing for its lantern',()=>{
  for(const d of DRAWINGS)assert.ok(d.cells.some(c=>d.next(c).length>=3),d.id);

@@ -27,9 +27,9 @@ export function workHand(s:Sculpt,at:Vec,side:number,parent:string,clean:number)
    blend:[...skin(()=>1,(_p,u,v)=>inner(u)<-.2?.6*Math.max(0,1-((v-.50)/.055)**2)+.4*Math.max(0,1-((v-.78)/.04)**2):.12),[CUT,(_p,u,v)=>inner(u)>.1?.7*Math.max(1-smooth(.004,.022,Math.abs(v-.49)),1-smooth(.004,.020,Math.abs(v-.77)),1-smooth(.004,.02,Math.abs(v-.07))):0]]});
   // The nail lies on the back of the last joint; its rim is what stays black longest.
   const turn=angles[2],nx=Math.cos(turn),ny=-Math.sin(turn),dx=Math.sin(turn),dy=-Math.cos(turn),w=wide*thick*.80,tip=.0125;
-  s.net({nu:3,nv:2,flip:side<0,stuff:NAIL,bind:bones.tips,occlusion:.3,blend:[COAL,(_p,u,v)=>Math.max(smooth(.62,.95,Math.abs(u-.5)*2),smooth(.72,1,v),.5*smooth(.2,0,v))],at:(u,v,out)=>{const q=(u-.5)*2,h=wide*thick*(.90-.16*q*q-.22*v)*1.0,l=-.0165+tip*v*1.15;out.set(X-side*(a+dx*l-nx*h)*k,Y+(b+dy*l-ny*h)*k,Z+(c+q*w*(1-.12*v))*k);}});
+  s.net({nu:3,nv:2,flip:side>0,stuff:NAIL,bind:bones.tips,occlusion:.3,blend:[COAL,(_p,u,v)=>Math.max(smooth(.62,.95,Math.abs(u-.5)*2),smooth(.72,1,v),.5*smooth(.2,0,v))],at:(u,v,out)=>{const q=(u-.5)*2,h=wide*thick*(.90-.16*q*q-.22*v)*1.0,l=-.0165+tip*v*1.15;out.set(X-side*(a+dx*l-nx*h)*k,Y+(b+dy*l-ny*h)*k,Z+(c+q*w*(1-.12*v))*k);}});
  });
  s.limb([spot(.004,-.018,.018),spot(.008,-.036,.034),spot(.013,-.056,.050),spot(.017,-.071,.057),spot(.021,-.086,.062),spot(.024,-.100,.064)],[.0160,.0150,.0122,.0128,.0112,.0055].map(r=>r*k*1.08),{around:8,steps:7,stuff:COAL,bind:p=>{const t=smooth(.026,.044,(p.z-Z)/k);return [[parent,1-t],[bones.thumb,t]];},blend:skin(()=>.9,(_p,_u,v)=>.45*Math.max(0,1-((v-.62)/.07)**2))});
- s.net({nu:3,nv:2,flip:side<0,stuff:NAIL,bind:bones.thumb,occlusion:.3,blend:[COAL,(_p,u,v)=>Math.max(smooth(.6,.95,Math.abs(u-.5)*2),smooth(.72,1,v))],at:(u,v,out)=>{const q=(u-.5)*2,o=spot(.0205+.004*v-.0128*(1-.18*q*q-.10*v),-.0845-.0145*v,.0615+.0030*v+q*.0088);out.set(...o);}});
+ s.net({nu:3,nv:2,flip:side>0,stuff:NAIL,bind:bones.thumb,occlusion:.3,blend:[COAL,(_p,u,v)=>Math.max(smooth(.6,.95,Math.abs(u-.5)*2),smooth(.72,1,v))],at:(u,v,out)=>{const q=(u-.5)*2,o=spot(.0205+.004*v-.0128*(1-.18*q*q-.10*v),-.0845-.0145*v,.0615+.0030*v+q*.0088);out.set(...o);}});
  return bones;
 }

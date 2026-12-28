@@ -34,8 +34,9 @@ const outline=(a:number,z:number)=>{const s=Math.abs(a),x=Math.sin(a),c=Math.cos
 /** He crawls forward, so everything that lies on the floor beside him trails back. */
 const sweep=(x:number)=>1.15*Math.max(0,Math.abs(x)-.20)**2;
 type Spot={a:number;z:number;t:number};
-/** Where the skirt begins: under the edge of the back, all the way round. */
-const rim=(a:number,z:number)=>{const x=Math.max(.01,Math.abs(Math.sin(a))),c=Math.cos(a);if(z!==FRONT&&z!==BACK)return trunk(z)*.86;const r=(z===FRONT?.090:.040)/Math.max(.01,Math.abs(c));return Math.min(r,.84*trunk(z+c*Math.min(r,.10))/x);};
+/** Where the skirt begins: under the edge of the back, all the way round. Around its ends the edge is round like a shoulder;
+ * with a corner there it would stick out beyond the shoulder and hang down in a point like a lapel. */
+const rim=(a:number,z:number)=>{const wide=trunk(z===FRONT?z+.03:z)*.86;return z!==FRONT&&z!==BACK?wide:1/Math.hypot(Math.cos(a)/(z===FRONT?.090:.040),Math.sin(a)/wide);};
 /** Mud does not drape. It slides, piles up in rolls and hangs over its own edge: 0 just below such an edge, 1 on the brink of the next. */
 const pile=({a,z,t}:Spot)=>{const x=Math.sin(a),c=Math.cos(a);return (t*2.7+1.8*noise(x*2.3+z*6+3,c*2.3,1)+.45*noise(x*9,c*9+z*30,4))%1;},piled=({z,t}:Spot)=>(z===BACK?smooth(.30,.58,t):smooth(.12,.30,t))*(1-smooth(.82,.95,t));
 /** How far out the skirt has fallen when it has lost the share `t` of its height: a slope at the sides; in front a man's
@@ -44,7 +45,7 @@ const reach=({a,z,t}:Spot)=>{const front=z===FRONT?mix(.45,1,smooth(.02,.85,Math
   slope=t**2.1,breast=mix(.46*smooth(0,.34,t),1,smooth(.52,1,t)**1.6),f=furrow(a,z),fall=smooth(.12,.5,t)*(1-smooth(.80,1,t));
  // Collarbones, and the pit between them: he is thin.
  const bones=front*(.022*bump(t-.13-.05*Math.abs(Math.sin(a)),.045)-.022*bump(t-.25,.06)*(1-.5*bump(a,.5))-.014*bump(a,.16)*bump(t-.20,.10));
- const x=Math.sin(a),c=Math.cos(a),slump=mix(.042,.024,front)*(pile({a,z,t})**1.6-.35)*piled({a,z,t})*mix(.5,1.25,noise(x*3+7,c*3+z*12,9)),
+ const x=Math.sin(a),c=Math.cos(a),slump=mix(.042,.034,front)*(pile({a,z,t})**1.6-.35)*piled({a,z,t})*mix(.5,1.25,noise(x*3+7,c*3+z*12,9)),
   // Clods and what else came up out of the well with him.
   clod=.020*Math.max(0,noise(a*5+z*26,t*6,12)-.42)*smooth(.1,.3,t)*(1-smooth(.86,1,t));
  return slump+clod+inner+(outline(a,z)-inner)*mix(slope,breast,front)-mix(.016,.003,front)*f*fall+bones+.017*(noise(a*8+z*36,t*9,3)-.5)*smooth(.05,.3,t)*(1-smooth(.85,1,t))+.010*(noise(a*21+z*90,t*23,8)-.5)*(1-smooth(.85,1,t));};
@@ -56,7 +57,7 @@ export const height=(x:number,z:number)=>{const {a,z:c,r}=bearing(x,z+sweep(x));
  return Math.max(Math.abs(x)<trunk(z)?back(x,z):0,lo<=0?0:drop({a,z:c,t:lo}));};
 /** Height moves with the trunk, the edge stays on the floor: sinking, he spreads; rising, he pulls the mud up with him. */
 export const cling=(p:THREE.Vector3):[string,number][]=>{
- const up=clamp((p.y-.012)/.155),z=p.z,a=Math.abs(p.x),k=p.x>0?'L':'R',front=smooth(-.19,-.03,z),limb=up*.60*smooth(.15,.26,a)*bump(z-.09,.10),bladed=up*.8*smooth(.03,.08,a)*(1-smooth(.15,.21,a))*bump(z-.01,.09)*smooth(.22,.30,p.y);
+ const up=clamp((p.y-.012)/.155),z=p.z,a=Math.abs(p.x),k=p.x>0?'L':'R',front=smooth(-.19,-.03,z),limb=up*.25*smooth(.15,.26,a)*bump(z-.09,.10),bladed=up*.8*smooth(.03,.08,a)*(1-smooth(.15,.21,a))*bump(z-.01,.09)*smooth(.22,.30,p.y);
  const rest=up-limb-bladed,low=1-up,out:[string,number][]=[['chest',rest*front],['pelvis',rest*(1-front)],['arm'+k,limb],['blade'+k,bladed]];
  if(z>-.25)out.push(['mud',low]);else{const t=clamp((-.25-z)/.10,0,3.001),i=Math.min(3,Math.floor(t)),f=smooth(0,1,t-i);out.push(['train'+Math.max(0,i-1),low*(1-f)],['train'+i,low*f]);}
  return out;};

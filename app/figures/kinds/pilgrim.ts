@@ -185,7 +185,7 @@ export const pilgrim:Design={
    r.at('armL',v1);v2.copy(tip).addScaledVector(along,a.holds[1]);v3.copy(v2).sub(v1);v3.addScaledVector(along,-v3.dot(along)).normalize();const out=axis.crossVectors(along,v3);q3.setFromRotationMatrix(m1.makeBasis(out,v3.negate(),along));v2.sub(v1.set(-.030,-.078,.004).applyQuaternion(q3));wrist.lerp(v2,holds);
   }
   r.reach('armL',wrist,pole.set(.45,-.5,-.75).lerp(v2.set(.95,-.45,-.10),holds).lerp(v2.set(.70,1,.10),kneel));if(holds>0||kneel>0){if(kneel>0)q3.copy(FLAT);frameTurn(r,'foreL',q1);b('handL').quaternion.slerp(q1.invert().multiply(q3),Math.max(holds,kneel));}
-  const close=a.fist[0];if(close<0)b('handL').rotation.x-=close*-.5;b('handL-fingers').rotation.z=-close*1.25;b('handL-tips').rotation.z=-.08-Math.max(0,close)*1.35;b('handL-thumb').rotation.set(-close*.20,0,-Math.max(0,close)*.6);
+  const close=a.fist[0];if(close<0)b('handL').rotation.x-=close*-.5;b('handL-fingers').rotation.z=-close*1.40;b('handL-tips').rotation.z=-.08-Math.max(0,close)*1.35;b('handL-thumb').rotation.set(-close*.20,0,-Math.max(0,close)*.6);
   // When he goes still his clothes do too.
   const calm=Math.max(1-f.idle,kneel,f.beat==='windup'?smooth(.12,.28,f.into):0);for(const tune of hems.get(r)!){tune.stiff=9+26*calm;tune.floor=mix(.08,.02,kneel);}
   legs(f,m,a,kneel);

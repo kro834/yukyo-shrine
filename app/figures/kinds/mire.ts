@@ -69,7 +69,7 @@ function pose(f:Frame){
  const woke=1-f.sleep,rope=smooth(.0,.06,woke),mass=Math.max(1-smooth(.03,.80,woke),f.stun),up=1-flat,rear=m.rear*(1-run)*up,face=m.face*up,palm=m.palm*up;
  // One haul: he braces and pulls through six tenths of it and stops for the rest, so the body surges against its own mean.
  const step=(w.phase*2+.30)%1,surge=(step<.6?mix(-1,1,smooth(0,.6,step)):mix(1,-1,smooth(.6,1,step)))*w.moving,heave=Math.sin(step*Math.PI*2)*w.moving,thrown=run*bump((m.launch-.10)/.06);
- const tall=mix(.25,.36,run)+(.39-.25)*rear-.065*m.pat-.045*m.sag-.09*thrown+mix(.012,.035,run)*heave,y=mix(tall,mix(.062,.105,struck),mass),side=w.wave(1,.02);
+ const tall=mix(.25,.36,run)+(.39-.25)*rear-.105*m.pat-.045*m.sag-.09*thrown+mix(.012,.035,run)*heave,y=mix(tall,mix(.062,.105,struck),mass),side=w.wave(1,.02);
  const far=clamp(w.turning*.10,-.3,.3),sees=f.quarry&&face>0?f.quarry:null,nod=sees?clamp(Math.atan2(sees.y-.5,Math.max(.4,Math.hypot(sees.x,sees.z))),-.1,.62):.12,yaw=sees?clamp(Math.atan2(sees.x,Math.max(.05,sees.z)),-.8,.8)*face:0;
  b('chest').position.set(0,y,.08+mix(.05,.03,run)*surge-.035*rear);turn('chest').set((-.20*rear-.10*run+.05*heave)*up+.05*mass,(.10+.06*run)*w.wave(1,.12)+far+.10*palm,(.08*side+.13*palm*(1-run))*up);
  b('pelvis').position.set(.02*w.wave(1,.35),mix(.15,.055,mass)+.015*heave*run,-.18+.035*surge);turn('pelvis').y=-.10*w.wave();
@@ -93,8 +93,8 @@ function pose(f:Frame){
   if(m.halt>.002){// Suspecting, one arm stays out in the middle of its haul, as far as it goes.
    const q=smooth(0,.20,m.stood<0?1:m.stood),p=m.rest[i],out=d===m.lead?(raises(r,K)?.35:1):0;goal.set(mix(p.x,d*mix(clamp(Math.abs(p.x),.14,.26),.31,out),q),mix(p.y,WRIST,q),mix(p.z,mix(clamp(p.z,-.02,.30),.44,out),q));at.lerp(goal,m.halt);}
   m.hands[i].copy(at);
-  if(m.pat>.002){// Both palms search the floor where the light was, three strokes a second.
-   const beat=f.t*3+f.own*7,n=Math.floor(beat),mine=(n+i)%2===0?n:n-1,p=Math.min(1,(beat-mine)/2*2.4),q=smooth(0,.8,p),x=(k:number)=>d*(.10+.24*dice(k*3.1+i)),z=(k:number)=>.14+.24*dice(k*5.7+i+.4);
+  if(m.pat>.002){// Both palms search the floor where the light was, three strokes a second, beyond the rim of his own mud.
+   const beat=f.t*3+f.own*7,n=Math.floor(beat),mine=(n+i)%2===0?n:n-1,p=Math.min(1,(beat-mine)/2*2.4),q=smooth(0,.8,p),x=(k:number)=>d*(.14+.26*dice(k*3.1+i)),z=(k:number)=>.35+.13*dice(k*5.7+i+.4);
    goal.set(mix(x(mine-2),x(mine),q),WRIST+.07*Math.sin(Math.PI*Math.min(1,p/.85))**1.4,mix(z(mine-2),z(mine),q));at.lerp(goal,m.pat);spread=mix(spread,.16,m.pat);}
   if(m.feel>.002&&f.quarry&&(f.quarry.x>=0)===(d>0)){goal.set(d*.36,WRIST,.40);at.lerp(goal,m.feel);at.y+=.06*Math.sin(Math.PI*m.feel);other.setFromEuler(euler.set(0,d*.35,0));hold.slerp(other,m.feel);spread=mix(spread,.26,m.feel);knuckle*=1-m.feel;tip*=1-m.feel;}
   if(reach>.001){// Out to the side and up, then open towards the light, one finger after the other.

@@ -4,12 +4,15 @@ import type {Placed} from './structures/types.ts';
 /** What the night reaches: moonlight over water and boards, and the rail from which one looks at something in a garden. */
 const SPAN=128,EDGE=46,at=(x:number,z:number)=>(x+64)*SPAN+z+64,STEP=[SPAN,-SPAN,1,-1] as const;
 /** Where masks stop when something falls into a garden: the nearest cell behind an open rail of the same garden. The open
- * country of 外縁 has only a low fence: its cells count as well, for gardens and for lowered land. Null everywhere else. */
+ * country of 外縁 has only a low fence: where it borders on the garden its cells count as well. Any cell of it does for lowered
+ * land, and for a garden without either. Null everywhere else. */
 export function railNear(plan:Pick<CorridorPlan,'gardens'|'edges'>&Partial<Pick<CorridorPlan,'lowered'|'cells'>>,x:number,z:number):At|null{
  const cx=Math.round(x/4),cz=Math.round(z/4),garden=plan.gardens.find(g=>g.cells.some(([u,v])=>u===cx&&v===cz));if(!garden&&!plan.lowered?.some(c=>c.x===cx&&c.z===cz))return null;
  let best:At|null=null,least=Infinity;const near=(u:number,v:number)=>{const d=Math.hypot(u*4-x,v*4-z);if(d<least){least=d;best=[u,v];}};
  if(garden)for(const e of plan.edges)if(e.garden===garden.id&&e.bay==='rail')near(e.x,e.z);
- if(plan.lowered?.length)for(const c of plan.cells??[])if(c.section==='land')near(c.x,c.z);return best;
+ if(!plan.lowered?.length)return best;
+ const beside=(c:PlanCell)=>!!garden?.cells.some(([u,v])=>Math.abs(u-c.x)+Math.abs(v-c.z)===1),land=(plan.cells??[]).filter(c=>c.section==='land');
+ for(const c of land)if(beside(c))near(c.x,c.z);if(!best)for(const c of land)near(c.x,c.z);return best;
 }
 /** `x`,`y`,`z` point to the moon of open-sky.ts. A garden keeps `sky` of its light in shadow; under a roof the sky alone falls off over one cell from `inner`.
  * `lip` and `eaves` are the height and the reach of the hood over a gallery's rail, `hallLip` and `hallEaves` those of a hall. */

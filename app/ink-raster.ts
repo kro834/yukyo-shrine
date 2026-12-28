@@ -1,10 +1,11 @@
 import {HALF,SPAN,STEPS,signposts,type Ink,type MapMark} from './ink-map.ts';
+import {brushPath,nameColumns,paintGate,paintSigns,paintWater,shown,spread,type OpenGates,type SketchName} from './map-sketch.ts';
 /** 紺紙金泥: draws the sheet of `ink-map.ts`. Two layers, because only one of them may turn: the ink is a picture that is moved and turned as a whole, names and marks stay upright. */
 export const CELL_PX=12;
 /** Every colour is one CSS value; `map.css` gives those that are tokens of the interface as --map-*. The red of the red districts and the white of one's own place exist nowhere else and stand only here. */
-export type MapSkin={ground:string;gold:string;door:string;red:string;hatch:string;opening:string;mark:string;name:string;quiet:string;way:string;danger:string;here:string;blueBead:string;redBead:string;goldBead:string;serif:string};
-export const MAP_SKIN:Readonly<MapSkin>={ground:'#0a1120',gold:'#e0bc72',door:'#f0e6d0',red:'#cd5c4c',hatch:'#f0866c',opening:'#f6e3b0',mark:'#f0e6d0',name:'#f6e3b0',quiet:'#aeb7c2',way:'#f6e3b0',danger:'#c23a26',here:'#ffffff',blueBead:'#7fc0ee',redBead:'#ef8089',goldBead:'#efc86a',serif:"'Yukyo Mincho',serif"};
-const TOKENS=Object.entries({ground:'ground',gold:'gold',door:'door',red:'red',hatch:'hatch',opening:'opening',mark:'mark',name:'name',quiet:'quiet',way:'way',danger:'danger',here:'here',blueBead:'bead-blue',redBead:'bead-red',goldBead:'bead-gold',serif:'serif'}) as [keyof MapSkin,string][];
+export type MapSkin={ground:string;gold:string;door:string;red:string;hatch:string;opening:string;mark:string;name:string;quiet:string;way:string;danger:string;here:string;blueBead:string;redBead:string;goldBead:string;/** Silver: water, trees and the names of the houses. */water:string;serif:string};
+export const MAP_SKIN:Readonly<MapSkin>={ground:'#0a1120',gold:'#e0bc72',door:'#f0e6d0',red:'#cd5c4c',hatch:'#f0866c',opening:'#f6e3b0',mark:'#f0e6d0',name:'#f6e3b0',quiet:'#aeb7c2',way:'#f6e3b0',danger:'#c23a26',here:'#ffffff',blueBead:'#7fc0ee',redBead:'#ef8089',goldBead:'#efc86a',water:'#8fa9c9',serif:"'Yukyo Mincho',serif"};
+const TOKENS=Object.entries({ground:'ground',gold:'gold',door:'door',red:'red',hatch:'hatch',opening:'opening',mark:'mark',name:'name',quiet:'quiet',way:'way',danger:'danger',here:'here',blueBead:'bead-blue',redBead:'bead-red',goldBead:'bead-gold',water:'water',serif:'serif'}) as [keyof MapSkin,string][];
 /** Reads the skin a style sheet gives an element; what it leaves out keeps its default. */
 export function readSkin(style:{getPropertyValue(name:string):string}):MapSkin{const skin={...MAP_SKIN};for(const [key,name] of TOKENS){const v=style.getPropertyValue('--map-'+name).trim();if(v)skin[key]=v;}return skin;}
 
@@ -36,11 +37,13 @@ const near=(i:number,seen:Uint8Array,list:number[])=>{const x=i%SPAN,z=i/SPAN|0;
 const rects=(ctx:CanvasRenderingContext2D,list:readonly number[],is:(i:number)=>boolean)=>{let any=false;for(let n=0;n<list.length;){const i=list[n++];if(!is(i))continue;let k=1;while(list[n]===i+k&&list[n]%SPAN&&is(list[n])){k++;n++;}ctx.rect((i%SPAN)*CELL_PX,(i/SPAN|0)*CELL_PX,k*CELL_PX,CELL_PX);any=true;}return any;};
 /** Paints the given cells anew, with a ring of neighbours because lines are shared. The result does not depend on the order in which cells were inked. Every cell: the whole sheet. */
 export function paintCells(ctx:CanvasRenderingContext2D,ink:Ink,cells:Iterable<number>,skin:Readonly<MapSkin>=MAP_SKIN):void{
- const {level,plan:{cell,edge,room}}=ink,S=CELL_PX,mine=new Uint8Array(cell.length),area:number[]=[];
- for(const i of cells)if(i>=0&&i<cell.length)near(i,mine,area);if(!area.length)return;area.sort((a,b)=>a-b);
+ const {level,plan:{cell,edge,room,sketch}}=ink,S=CELL_PX,mine=new Uint8Array(cell.length),area:number[]=[],fresh:number[]=[];
+ for(const i of cells)if(i>=0&&i<cell.length){fresh.push(i);near(i,mine,area);}if(!area.length)return;
+ // New ink also brings out what is seen from there: a court, a stretch of moat, the trees behind it.
+ if(sketch&&fresh.length<cell.length)spread(sketch,fresh,i=>near(i,mine,area));area.sort((a,b)=>a-b);
  const around=mine.slice(),lines=[...area];for(const i of area)near(i,around,lines);
  const inks=inksOf(ctx,skin);
- ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();rects(ctx,area,()=>true);ctx.clip();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();rects(ctx,area,()=>true);ctx.clip();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);paintWater(ctx,ink,area,skin,S);
  const wash=(is:(i:number)=>boolean,style:string|CanvasPattern,alpha:number)=>{ctx.beginPath();if(!rects(ctx,area,i=>level[i]>0&&is(i)))return;ctx.globalAlpha=alpha;ctx.fillStyle=style;ctx.fill();};
  for(const red of [false,true]){
   const w=red?WASH.red:WASH.gold,style=red?skin.red:inks.gold,own=(i:number)=>(cell[i]===2)===red;
@@ -62,7 +65,7 @@ export function paintCells(ctx:CanvasRenderingContext2D,ink:Ink,cells:Iterable<n
  };
  ctx.lineCap='butt';ctx.strokeStyle=skin.door;ctx.lineWidth=S*LINE.door;ctx.globalAlpha=LINE.thinDoor;strokes(240,1,.2);ctx.globalAlpha=LINE.doorAlpha;strokes(240,2,.2);
  ctx.lineCap='round';ctx.strokeStyle=inks.gold;ctx.globalAlpha=LINE.thinAlpha;ctx.lineWidth=S*LINE.thin;strokes(15,1,0);ctx.globalAlpha=1;ctx.lineWidth=S*LINE.dark;strokes(15,2,0);
- ctx.restore();
+ paintSigns(ctx,ink,i=>mine[i]>0,skin,S);ctx.restore();
 }
 /** Every cell of a storey, for a picture nobody waits for. */
 export function*allCells():Iterable<number>{for(let i=0;i<SPAN*SPAN;i++)yield i;}
@@ -106,9 +109,8 @@ const PLAIN:MapView={x:0,z:0,cx:(HALF+.5)*CELL_PX,cy:(HALF+.5)*CELL_PX,turn:0,ce
 /** 37 cells across, and the visitor below the middle: what lies ahead is worth more than what was walked. */
 export const CARRIED={cells:37,ahead:.6} as const;
 /** The sheet that is carried: the way one looks is up. `yaw` is that of the camera, positive to the left. */
-export function carriedView(f:{x:number;z:number;yaw:number},size:number,pin:number):MapView{
- const fine=(v:number)=>Math.round(v*5)/20,step=Math.PI/720;
- return {x:fine(f.x),z:fine(f.z),cx:size/2,cy:size*CARRIED.ahead,turn:Math.round(f.yaw/step)*step,cell:size/CARRIED.cells,pin,width:size,height:size};
+export function carriedView(f:{x:number;z:number;yaw:number},size:number,pin:number,/** Written over instead of a new one: this is asked for in every frame. */into:MapView={...PLAIN}):MapView{
+ const step=Math.PI/720;into.x=Math.round(f.x*5)/20;into.z=Math.round(f.z*5)/20;into.cx=size/2;into.cy=size*CARRIED.ahead;into.turn=Math.round(f.yaw/step)*step;into.cell=size/CARRIED.cells;into.pin=pin;into.width=into.height=size;return into;
 }
 /** The sheet laid on the table: north up, the whole storey, no more margin than the letter of the north needs. */
 export function wholeView(cells:Uint8Array,size:number,pin:number):MapView{
@@ -123,64 +125,134 @@ export function northOf(view:MapView,inset:number):{x:number;y:number}{
 }
 /** The CSS transform that lays the ink canvas under the marks of the same view. */
 export const inkTransform=(v:MapView)=>{const k=v.cell/CELL_PX,at=(c:number)=>-(c+HALF+.5)*CELL_PX;return `translate(${v.cx.toFixed(2)}px,${v.cy.toFixed(2)}px) rotate(${v.turn.toFixed(4)}rad) scale(${k.toFixed(4)}) translate(${at(v.x).toFixed(2)}px,${at(v.z).toFixed(2)}px)`;};
-type Placed={x:number;y:number;r:number};
+/** What only the holder of the sheet knows. */
+export type MapSay={/** Which bell gates stand open, how it was before the last bell, and how far the change has come through the paper, 0 to 1. */open?:OpenGates;was?:OpenGates;bled?:number;
+ /** Where on the canvas the visitor's own mark lies; names keep clear of it. */me?:{x:number;y:number}|null;/** The sheet lies still: a name may take its second place. */still?:boolean};
+const QUIET:MapSay={};
 /** The list of openings is the same object until the ink changes; walking on known ground needs no new thought. */
 const posts=new WeakMap<object,ReturnType<typeof signposts>>(),postsOf=(ink:Ink)=>{const list=ink.frontier();let p=posts.get(list);if(!p)posts.set(list,p=signposts(ink));return p;};
+
+// While somebody walks the marks are laid out anew in every frame: these lists are filled again and never made again.
+class Discs{
+ x=new Float64Array(64);y=new Float64Array(64);r=new Float64Array(64);n=0;
+ add(x:number,y:number,r:number){if(this.n===this.x.length){const more=(a:Float64Array)=>{const b=new Float64Array(a.length*2);b.set(a);return b;};this.x=more(this.x);this.y=more(this.y);this.r=more(this.r);}this.x[this.n]=x;this.y[this.n]=y;this.r[this.n++]=r;}
+}
+/** What is covered already; from where things step aside; where each mark, and after them each glow, came to lie; the openings. */
+const taken=new Discs(),fixed=new Discs(),spots=new Discs(),holes=new Discs(),spot={x:0,y:0};
+let view_=PLAIN,cos=1,sin=0;
+const lay=(v:MapView)=>{view_=v;cos=Math.cos(v.turn);sin=Math.sin(v.turn);taken.n=fixed.n=spots.n=holes.n=0;};
+/** From cells to the canvas, into `spot`. */
+const at=(x:number,z:number)=>{const a=(x-view_.x)*view_.cell,b=(z-view_.z)*view_.cell;spot.x=view_.cx+a*cos-b*sin;spot.y=view_.cy+a*sin+b*cos;return spot;};
+const inside=(margin:number)=>spot.x>-margin&&spot.y>-margin&&spot.x<view_.width+margin&&spot.y<view_.height+margin;
+/** Away from one mark may be onto the next, so it looks again, three times at most. Every push turns with the sheet, otherwise a turn of the head would make things jump. */
+function aside(){
+ for(let tries=0,moved=true;moved&&tries<3;tries++){moved=false;for(let i=0;i<fixed.n;i++){const a=fixed.x[i],b=fixed.y[i],far=fixed.r[i],dx=spot.x-a,dy=spot.y-b,d=Math.hypot(dx,dy);if(d>=far-.01)continue;moved=true;if(d<1){spot.x=a+(cos+sin)*far*.7072;spot.y=b+(sin-cos)*far*.7072;}else{spot.x=a+dx/d*far;spot.y=b+dy/d*far;}}}
+}
+/** Free pixels round an upright box; negative where something lies on it. */
+function room(x:number,y:number,w:number,h:number,me:MapSay['me']){
+ const {width,height,pin}=view_,gap=(a:number,b:number,r:number)=>Math.hypot(Math.max(0,Math.abs(a-x)-w),Math.max(0,Math.abs(b-y)-h))-r;
+ let free=Math.min(x-w,y-h,width-x-w,height-y-h)-pin*.4;for(let i=0;i<taken.n&&free>-9;i++)free=Math.min(free,gap(taken.x[i],taken.y[i],taken.r[i]));return me?Math.min(free,gap(me.x,me.y,pin*.6)):free;
+}
+/** Words give way: they fade as something comes near, so that nothing flickers while the sheet turns. */
+const faint=(free:number)=>Math.max(0,Math.min(1,(free+2)/5));
+const beadOf=(skin:Readonly<MapSkin>,colour:'blue'|'red'|'gold')=>colour==='blue'?skin.blueBead:colour==='red'?skin.redBead:skin.goldBead;
+const plateBox=(v:MapView)=>Math.max(v.cell*1.2,v.pin*1.3,20);
+const gateSize=(v:MapView)=>Math.max(2.9,Math.min(v.pin*.24,v.cell*.6));
+
 /** Openings, names and things, all upright and of the same size at any zoom. */
-export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[],ink:Ink,view:MapView=PLAIN,skin:Readonly<MapSkin>=MAP_SKIN):void{
- const c=Math.cos(view.turn),s=Math.sin(view.turn),pin=view.pin,at=(x:number,z:number):[number,number]=>{const a=(x-view.x)*view.cell,b=(z-view.z)*view.cell;return [view.cx+a*c-b*s,view.cy+a*s+b*c];},inside=(x:number,y:number,m=pin)=>x>-m&&y>-m&&x<view.width+m&&y<view.height+m;
- const bead={blue:skin.blueBead,red:skin.redBead,gold:skin.goldBead},taken:Placed[]=[],named=new Map<string,[number,number]>();
+export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[],ink:Ink,view:MapView=PLAIN,skin:Readonly<MapSkin>=MAP_SKIN,say:MapSay=QUIET):void{
+ lay(view);const {pin}=view,whole=-pin*.75,box=plateBox(view),stone=gateSize(view),sketch=ink.plan.sketch;
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
  for(const m of marks)if(m.kind==='toll'){
-  const [x,y]=at(m.x/4,m.z/4),r=m.radius/4*view.cell;if(!inside(x,y,r))continue;
+  const {x,y}=at(m.x/4,m.z/4),r=m.radius/4*view.cell;if(!inside(r))continue;
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.globalAlpha=.16;ctx.fillStyle=skin.danger;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=skin.danger;ctx.lineWidth=Math.max(1.5,pin*.1);ctx.setLineDash([pin*.42,pin*.22]);ctx.stroke();ctx.setLineDash([]);
- }
- // Names keep their place and lie on top. A thing under a name moves aside, an opening under either is left out; nothing is cut in half by the frame.
- const draw:(()=>void)[]=[],names:(()=>void)[]=[],whole=-pin*.75,fixed:Placed[]=marks.flatMap(m=>{if(m.kind!=='lantern'&&m.kind!=='clue')return [];const [x,y]=at(m.x/4,m.z/4);return [{x,y,r:pin*1.25}];});
- // Away from one mark may be onto the next, so it looks again, three times at most. Every push turns with the sheet, otherwise a turn of the head would make things jump.
- const aside=(x:number,y:number):[number,number]=>{for(let tries=0,moved=true;moved&&tries<3;tries++){moved=false;for(const {x:a,y:b,r:far} of fixed){const dx=x-a,dy=y-b,d=Math.hypot(dx,dy);if(d>=far-.01)continue;moved=true;[x,y]=d<1?[a+(c+s)*far*.7072,b+(s-c)*far*.7072]:[a+dx/d*far,b+dy/d*far];}}return [x,y];};
- // Plates are the largest marks: they find their place before the things, which then step aside from them too.
- for(const m of marks)if(m.kind==='plate'){
-  const box=Math.max(view.cell*1.2,pin*1.1,18),[px,py]=at(m.x/4,m.z/4);if(!inside(px,py,whole))continue;
-  const [x,y]=aside(px,py);fixed.push({x,y,r:box*.6+pin*.6});taken.push({x,y,r:box*.5});draw.push(()=>plate(ctx,x,y,m,box,view.turn,skin));
- }
+ }else if(m.kind==='lantern'||m.kind==='clue'){at(m.x/4,m.z/4);fixed.add(spot.x,spot.y,pin*1.25);}
+ // First everything finds its place, then it is drawn. Kana keep theirs and lie on top. A thing under one moves aside, an opening under either is left out; nothing is cut in half by the frame.
+ // Plates are the largest marks: they go before the things, which then step aside from them too.
  for(const m of marks){
-  if(m.kind==='toll'||m.kind==='plate')continue;let [x,y]=at(m.x/4,m.z/4);if(!inside(x,y,whole))continue;
-  if(m.kind==='lantern'){named.set(m.kana,[x,y]);taken.push({x,y,r:pin*.72});names.push(()=>lantern(ctx,x,y,m,pin,view.turn,skin,bead[m.colour]));}
-  else if(m.kind==='clue'){const known=named.get(m.kana);if(!known){taken.push({x,y,r:pin*.72});names.push(()=>name(ctx,x,y,m.kana,pin,skin.quiet,skin));}names.push(()=>paintIcon(ctx,m.colour,x+pin*.62,y-pin*.52,pin*.62,bead[m.colour],skin.ground,{hollow:true}));}
-  else {const icon:MapIcon=m.kind==='stairs'?m.up?'up':'down':m.kind==='bead'?m.colour??'blue':m.kind,colour=m.kind==='bead'?bead[m.colour??'blue']:m.kind==='altar'?skin.way:skin.mark,size=m.kind==='altar'?pin*1.15:m.kind==='bead'?pin*.86:pin;[x,y]=aside(x,y);fixed.push({x,y,r:pin*.7});taken.push({x,y,r:size*.5});draw.push(()=>paintIcon(ctx,icon,x,y,size,colour,skin.ground));}
+  spots.add(NaN,NaN,0);if(m.kind!=='plate')continue;at(m.x/4,m.z/4);if(!inside(whole))continue;
+  aside();spots.x[spots.n-1]=spot.x;spots.y[spots.n-1]=spot.y;fixed.add(spot.x,spot.y,box*.6+pin*.6);taken.add(spot.x,spot.y,box*.6);
  }
- for(const [room,colour] of ink.glows){
-  const r=ink.plan.rooms[room],[px,py]=at((r.x1+r.x2)/2,(r.z1+r.z2)/2);if(!inside(px,py,whole))continue;
+ for(let i=0;i<marks.length;i++){
+  const m=marks[i];if(m.kind==='toll'||m.kind==='plate')continue;at(m.x/4,m.z/4);if(!inside(whole))continue;
+  if(m.kind==='lantern')taken.add(spot.x,spot.y,pin*.72);
+  else if(m.kind==='clue'){if(!marks.some(l=>l.kind==='lantern'&&l.kana===m.kana))taken.add(spot.x,spot.y,pin*.72);}
+  else{aside();fixed.add(spot.x,spot.y,pin*.7);taken.add(spot.x,spot.y,(m.kind==='altar'?1.15:m.kind==='bead'?.86:1)*pin*.5);}
+  spots.x[i]=spot.x;spots.y[i]=spot.y;
+ }
+ for(const [k,colour] of ink.glows){
+  const r=ink.plan.rooms[k];spots.add(NaN,NaN,0);at((r.x1+r.x2)/2,(r.z1+r.z2)/2);if(!inside(whole))continue;
   // The bead that shone through the paper has been seen itself since: one bead, one mark.
   if(marks.some(m=>m.kind==='bead'&&(m.colour??'blue')===colour&&m.x/4>=r.x1-.5&&m.x/4<=r.x2+.5&&m.z/4>=r.z1-.5&&m.z/4<=r.z2+.5))continue;
-  const [x,y]=aside(px,py);fixed.push({x,y,r:pin*.7});taken.push({x,y,r:pin*.4});draw.push(()=>paintIcon(ctx,colour,x,y,pin*.86,bead[colour],skin.ground,{hollow:true}));
+  aside();fixed.add(spot.x,spot.y,pin*.7);taken.add(spot.x,spot.y,pin*.4);spots.x[spots.n-1]=spot.x;spots.y[spots.n-1]=spot.y;
+ }
+ if(sketch){
+  // The stones of the bell gates lie on their doorsteps and step aside for nothing: where they lie is what they say.
+  const gates=taken.n;for(const m of sketch.marks){if(m.kind!=='gate'||!shown(ink,m))continue;at(m.x,m.z);if(!inside(0))continue;taken.add(spot.x,spot.y,stone*1.3);}
+  for(const n of sketch.names)if(ink.level[n.by])house(ctx,n,skin,say);
+  let k=gates;const bled=say.bled??1,now=say.open??'white',was=say.was??now;
+  for(const m of sketch.marks){
+   if(m.kind!=='gate'||!shown(ink,m))continue;at(m.x,m.z);if(!inside(0))continue;const x=taken.x[k],y=taken.y[k++],black=m.n===1,colour=black?'black':'white',open=now==='both'||now===colour,before=was==='both'||was===colour,across=view.turn+(m.along?0:Math.PI/2);
+   if(open!==before&&bled<1)paintGate(ctx,x,y,stone,black,before,across,1,skin);paintGate(ctx,x,y,stone,black,open,across,open===before?1:bled,skin);
+  }
  }
  // On a small sheet neighbouring openings run together: then one of them speaks for both.
- const r=Math.max(3.2,Math.min(pin*.26,view.cell*.44)),shown:[number,number][]=[];ctx.beginPath();
- for(const o of postsOf(ink)){
-  const [x,y]=at(o.x,o.z);if(!inside(x,y,-r*2)||taken.some(t=>Math.abs(t.x-x)<t.r+r&&Math.abs(t.y-y)<t.r+r)||shown.some(([a,b])=>Math.hypot(a-x,b-y)<r*2.1))continue;shown.push([x,y]);
-  ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();
+ const r=Math.max(3.2,Math.min(pin*.26,view.cell*.44));ctx.beginPath();
+ next:for(const o of postsOf(ink)){
+  const {x,y}=at(o.x,o.z);if(!inside(-r*2))continue;for(let i=0;i<taken.n;i++)if(Math.abs(taken.x[i]-x)<taken.r[i]+r&&Math.abs(taken.y[i]-y)<taken.r[i]+r)continue next;for(let i=0;i<holes.n;i++)if(Math.hypot(holes.x[i]-x,holes.y[i]-y)<r*2.1)continue next;
+  holes.add(x,y,r);ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();
  }
  ctx.lineJoin='miter';ctx.strokeStyle=skin.ground;ctx.lineWidth=Math.max(1.5,r*.8);ctx.stroke();ctx.fillStyle=skin.opening;ctx.fill();
- for(const d of [...draw,...names])d();ctx.restore();
+ marks.forEach((m,i)=>{
+  const x=spots.x[i],y=spots.y[i];if(Number.isNaN(x)||m.kind==='lantern'||m.kind==='clue')return;
+  if(m.kind==='plate'){plate(ctx,x,y,m,box,view.turn,skin);if(m.name)caption(ctx,x,y,m.name,box,skin,say);return;}
+  const icon:MapIcon=m.kind==='stairs'?m.up?'up':'down':m.kind==='bead'?m.colour??'blue':m.kind as MapIcon,colour=m.kind==='bead'?beadOf(skin,m.colour??'blue'):m.kind==='altar'?skin.way:skin.mark;
+  paintIcon(ctx,icon,x,y,m.kind==='altar'?pin*1.15:m.kind==='bead'?pin*.86:pin,colour,skin.ground);
+ });
+ let g=marks.length;for(const colour of ink.glows.values()){const x=spots.x[g],y=spots.y[g++];if(!Number.isNaN(x))paintIcon(ctx,colour,x,y,pin*.86,beadOf(skin,colour),skin.ground,{hollow:true});}
+ marks.forEach((m,i)=>{
+  const x=spots.x[i],y=spots.y[i];if(Number.isNaN(x))return;
+  if(m.kind==='lantern')lantern(ctx,x,y,m,pin,view.turn,skin,beadOf(skin,m.colour));
+  else if(m.kind==='clue'){if(!marks.some(l=>l.kind==='lantern'&&l.kana===m.kana))name(ctx,x,y,m.kana,pin,skin.quiet,skin);paintIcon(ctx,m.colour,x+pin*.62,y-pin*.52,pin*.62,beadOf(skin,m.colour),skin.ground,{hollow:true});}
+ });
+ ctx.restore();
+}
+const columns=new Map<string,ReturnType<typeof nameColumns>>(),columnsOf=(text:string)=>{let c=columns.get(text);if(!c)columns.set(text,c=nameColumns(text));return c;};
+/** The name of a house, upright as on the boards of its bridges. */
+function house(ctx:CanvasRenderingContext2D,n:SketchName,skin:Readonly<MapSkin>,say:MapSay){
+ const {place,what}=columnsOf(n.text),{pin,cell}=view_,px=Math.max(9.5,Math.min(pin*.62,cell*1.9)),small=Math.max(8.5,px*.74),w=(px+(place?small:0))/2,h=what.length*px*.53;
+ at(n.x,n.z);let {x,y}=spot,free=room(x,y,w,h,say.me);
+ if(say.still)for(const [a,b] of n.also){if(free>1)break;at(a,b);const f=room(spot.x,spot.y,w,h,say.me);if(f>free){free=f;x=spot.x;y=spot.y;}}
+ const alpha=faint(free);if(alpha<=.05)return;
+ ctx.globalAlpha=alpha*.92;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.fillStyle=skin.water;
+ const write=(text:string,x:number,top:number,px:number)=>{ctx.font=`600 ${px.toFixed(1)}px ${skin.serif}`;ctx.lineWidth=px*.34;for(const pass of [0,1])for(let i=0;i<text.length;i++){const y=top+(i+.5)*px*1.06;if(pass)ctx.fillText(text[i],x,y);else ctx.strokeText(text[i],x,y);}};
+ write(what,x-(place?small/2:0),y-h,px);if(place)write(place,x+px/2,y-h,small);ctx.globalAlpha=1;
+}
+/** The name of a structure under its plate, above it where something lies below, and not at all where both are taken. */
+function caption(ctx:CanvasRenderingContext2D,x:number,y:number,text:string,box:number,skin:Readonly<MapSkin>,say:MapSay){
+ const px=Math.max(9.5,view_.pin*.56),w=text.length*px/2,h=px*.55,down=box*.5+px*.8;let b=y+down,free=room(x,b,w,h,say.me);
+ if(say.still&&free<0){const f=room(x,y-down,w,h,say.me);if(f>free){free=f;b=y-down;}}
+ const alpha=faint(free+3);if(alpha<=.05)return;
+ ctx.globalAlpha=alpha;ctx.font=`600 ${px.toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=px*.34;ctx.strokeText(text,x,b);ctx.fillStyle=skin.gold;ctx.fillText(text,x,b);ctx.globalAlpha=1;
 }
 function name(ctx:CanvasRenderingContext2D,x:number,y:number,kana:string,pin:number,colour:string,skin:Readonly<MapSkin>){
  ctx.font=`600 ${(pin*.92).toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=pin*.3;ctx.strokeText(kana,x,y);ctx.fillStyle=colour;ctx.fillText(kana,x,y);
 }
-/** A structure: one sign on a flat board, pale until it was used. */
+const brushed=new WeakMap<object,Path2D>(),brushOf=(mark:readonly string[])=>{let p=brushed.get(mark);if(!p)brushed.set(mark,p=new Path2D(brushPath(mark)));return p;};
+/** A structure is a seal with its picture. Known of: the picture in line on dark paper. Stood on: the seal has been pressed, dark on gold. */
 function plate(ctx:CanvasRenderingContext2D,x:number,y:number,m:Extract<MapMark,{kind:'plate'}>,box:number,turn:number,skin:Readonly<MapSkin>){
- const a=x-box/2,b=y-box/2;ctx.globalAlpha=.9;ctx.fillStyle=skin.ground;ctx.fillRect(a,b,box,box);ctx.globalAlpha=m.used?1:.5;ctx.strokeStyle=skin.gold;ctx.lineWidth=Math.max(1,box*.06);ctx.strokeRect(a,b,box,box);
- ctx.fillStyle=skin.name;
- if(m.mark){// A brush mark of twelve by twelve dabs, a row at a time.
-  const d=box*.84/12;ctx.beginPath();m.mark.forEach((row,j)=>{for(let i=0;i<row.length;){if(row[i]!=='#'){i++;continue;}let n=i;while(row[n]==='#')n++;ctx.rect(x+(i-6)*d,y+(j-6)*d,(n-i)*d,d*1.06);i=n;}});ctx.fill();
- }else{ctx.font=`600 ${(box*.68).toFixed(1)}px ${skin.serif}`;ctx.fillText(m.sign,x,y+box*.03);}
- if(m.way!==undefined){// One way only: a point on the side one leaps from.
-  const a=m.way*Math.PI/4+turn,dx=Math.sin(a),dy=-Math.cos(a),r=box*.62,w=box*.2;ctx.beginPath();ctx.moveTo(x+dx*(r+w*1.5),y+dy*(r+w*1.5));ctx.lineTo(x+dx*r-dy*w,y+dy*r+dx*w);ctx.lineTo(x+dx*r+dy*w,y+dy*r-dx*w);ctx.closePath();ctx.fillStyle=skin.gold;ctx.fill();
- }
- // Its name only where the sheet is large enough to be read.
- if(m.name&&box>=22){ctx.font=`600 ${Math.max(10,box*.4).toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=box*.12;ctx.strokeText(m.name,x,y+box*.82);ctx.fillStyle=skin.name;ctx.fillText(m.name,x,y+box*.82);}
- ctx.globalAlpha=1;
+ const a=box/2,n=box*.13,line=Math.max(1,box*.05),seal=(a:number)=>{ctx.beginPath();for(const [i,[u,v]] of [[-1,-1],[1,-1],[1,1],[-1,1]].entries()){const p:[number,number]=[x+u*a,y+v*(a-n)],q:[number,number]=[x+u*(a-n),y+v*a],[f,t]=i%2?[q,p]:[p,q];if(i)ctx.lineTo(...f);else ctx.moveTo(...f);ctx.lineTo(...t);}ctx.closePath();};
+ if(m.way!==undefined)arrow(ctx,x,y,m.way*Math.PI/4+turn,box,skin);else if(m.rise)arrow(ctx,x+a*.72,y,m.rise>0?0:Math.PI,box,skin);
+ seal(a+line*1.2);ctx.fillStyle=skin.ground;ctx.fill();seal(a);ctx.fillStyle=m.used?skin.gold:skin.ground;ctx.fill();ctx.strokeStyle=skin.gold;ctx.lineWidth=line;ctx.stroke();
+ ctx.fillStyle=m.used?skin.ground:skin.name;
+ if(m.mark){const d=box*.8/12,p=brushOf(m.mark);ctx.save();ctx.translate(x-6*d,y-6*d);ctx.scale(d,d);if(m.used)ctx.fill(p);else{ctx.globalAlpha=.3;ctx.fill(p);ctx.globalAlpha=1;ctx.strokeStyle=skin.name;ctx.lineWidth=.75;ctx.stroke(p);}ctx.restore();}
+ else{ctx.font=`600 ${(box*.68).toFixed(1)}px ${skin.serif}`;ctx.fillText(m.sign,x,y+box*.03);}
+}
+/** One way only: out of the seal, and nothing comes back. */
+function arrow(ctx:CanvasRenderingContext2D,x:number,y:number,a:number,box:number,skin:Readonly<MapSkin>){
+ const dx=Math.sin(a),dy=-Math.cos(a),r=box*.6,tip=box*1.14,w=box*.2,put=(along:number,side:number,first=false)=>{const u=x+dx*along-dy*side,v=y+dy*along+dx*side;if(first)ctx.moveTo(u,v);else ctx.lineTo(u,v);};
+ ctx.beginPath();put(r*.7,-w*.32,true);put(tip-w*1.5,-w*.32);put(tip-w*1.7,-w*1.05);put(tip,0);put(tip-w*1.7,w*1.05);put(tip-w*1.5,w*.32);put(r*.7,w*.32);ctx.closePath();
+ ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=box*.16;ctx.stroke();ctx.fillStyle=skin.name;ctx.fill();
 }
 /** A lit lantern is its name on a paper disc, its flames below it and one stroke toward the next place; a dark one is only a name. */
 function lantern(ctx:CanvasRenderingContext2D,x:number,y:number,m:Extract<MapMark,{kind:'lantern'}>,pin:number,turn:number,skin:Readonly<MapSkin>,flame:string){

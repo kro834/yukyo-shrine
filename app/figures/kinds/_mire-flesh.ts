@@ -8,7 +8,7 @@ const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x;
 const table=(rows:readonly (readonly [number,number])[])=>(y:number)=>{let i=0;while(i<rows.length-2&&y>rows[i+1][0])i++;const [a,p]=rows[i],[b,q]=rows[i+1],t=clamp((y-a)/(b-a));return mix(p,q,t);};
 /** Middle of the skull. The face is his own, not a mask: it wraps around the bone and ends in mud and hair. */
 const SKULL:Vec=[0,.375,.285];
-const wide=table([[-.128,.026],[-.112,.043],[-.09,.056],[-.06,.067],[-.03,.076],[0,.082],[.03,.0835],[.06,.081],[.09,.070],[.118,.046]]),deep=table([[-.128,.070],[-.112,.090],[-.09,.098],[-.06,.099],[-.03,.100],[0,.100],[.03,.102],[.06,.099],[.09,.084],[.118,.055]]);
+const wide=table([[-.128,.026],[-.112,.043],[-.09,.056],[-.06,.067],[-.03,.076],[0,.082],[.03,.0835],[.06,.081],[.09,.070],[.118,.046]]),deep=table([[-.128,.070],[-.112,.090],[-.09,.098],[-.06,.099],[-.03,.100],[0,.100],[.03,.102],[.06,.099],[.09,.084],[.118,.055]]),rear=table([[-.128,.070],[-.06,.090],[.02,.096],[.06,.088],[.09,.070],[.118,.040]]);
 const CLAY:Stuff={color:'#a89e8a',rough:.55,wet:.10,mottle:.25,grain:.56};
 /** A hollow with a hard upper and a soft lower rim: 1 in the middle, 0 outside. `out` is the side towards the temple, where it droops. */
 const hollow=(x:number,y:number,cx:number,cy:number,rx:number,up:number,down:number,out:number,droop:number)=>{const X=(x-cx)*out,Y=y-cy+droop*X;return 1-Math.hypot(X/(X>0?rx*1.14:rx*.92),Y/(Y>0?up:down));};
@@ -42,7 +42,7 @@ export function head(s:Sculpt,k:number,m:number){
   [DORO_DRY,cover((x,y)=>.90*tears(x,y)*smooth(.15,.45,noise(x*150,y*60))+.80*tide(x,y)*smooth(.25,.5,noise(x*40,y*20,4)))],
   // Between the two tide lines he is washed; under the lower one he lay in the water, over the upper one it only rose at times.
   // Silt has stayed wherever it stood still: towards the edge, beside the nose, in the folds and under the cheekbones.
-  [DORO_DRY,cover((x,y)=>{const n=.012*(noise(x*50,y*30,6)-.5);return clamp((.74*smooth(-.028,-.038,y+n)+.55*smooth(.041,.052,y+n))*mix(.45,1.3,noise(x*48,y*36,3))+.85*smooth(.046,.086,Math.hypot(x*1.12,y+.008)+.028*(noise(x*30,y*30,8)-.5))+.55*(mound(x,y,.052,-.058,.022,.036)+mound(x,y,-.050,-.056,.024,.038))+.75*folds(x,y)+.45*smooth(.48,.70,noise(x*70,y*52,3)));})],
+  [DORO_DRY,cover((x,y)=>{const n=.012*(noise(x*50,y*30,6)-.5);return clamp((.50*smooth(-.028,-.038,y+n)+.34*smooth(.041,.052,y+n))*mix(.45,1.3,noise(x*48,y*36,3))+.70*smooth(.060,.092,Math.hypot(x*1.12,y+.008)+.028*(noise(x*30,y*30,8)-.5))+.55*(mound(x,y,.052,-.058,.022,.036)+mound(x,y,-.050,-.056,.024,.038))+.75*folds(x,y)+.26*smooth(.50,.70,noise(x*70,y*52,3)));})],
   // Matt and dead: they do not even answer the lamp he asks for.
   [{...SUSU,color:'#120f0d',rough:1,cavity:.12},cover((x,y)=>Math.max(.98*smooth(.10,.62,socket(x,y)),.8*nostril(x,y)))],
   [SOAKED,(p,u,v)=>{const [a,y,x]=spot(u,v);return Math.max(mud(a,y),Math.abs(a)<1.5?Math.max(runs(x,y),spill(x,y),cake(x,y)):0);}],
@@ -50,7 +50,7 @@ export function head(s:Sculpt,k:number,m:number){
  const dark=(_p:THREE.Vector3,u:number,v:number)=>{const [a,y,x]=spot(u,v);return Math.abs(a)<1.5?sink(socket(x,y),4.2)*sink(mouth(x,y),3.6)*(1-.28*folds(x,y)):1;};
  s.net({nu:Math.round(33*k),nv:Math.round(42*k),flip:true,stuff:CLAY,blend,shade:dark,
   bind:(_p,u,v)=>{const [a,y,x]=spot(u,v),low=smooth(-.050,-.074,y+.16*m*x)*smooth(1.7,1.0,Math.abs(a));return [['head',1-low],['jaw',low]];},
-  at:(u,v,out)=>{const [a,y,x]=spot(u,v),c=Math.cos(a),front=smooth(0,.35,c),out0=front?relief(x,y)*front:0,z=c>0?deep(y)*c**.92:.095*c;out.set(SKULL[0]+x+Math.sin(a)*out0*.55,SKULL[1]+y,SKULL[2]+z+out0*(.35+.65*c));}});
+  at:(u,v,out)=>{const [a,y,x]=spot(u,v),c=Math.cos(a),front=smooth(0,.35,c),out0=front?relief(x,y)*front:0,z=c>0?deep(y)*c**.92:rear(y)*c;out.set(SKULL[0]+x+Math.sin(a)*out0*.55,SKULL[1]+y,SKULL[2]+z+out0*(.35+.65*c));}});
 }
 const HAIR:Stuff={...KAMI_NO_KE,wet:.20,rough:.64,grain:.45,cavity:.62};
 /** One clump of wet hair along `path`: flat underneath, a ridge on top, narrow where it leaves the parting, torn thin at its end.
@@ -67,7 +67,7 @@ export function scalp(s:Sculpt,k:number,seed:number,on:(x:number,z:number,above?
  const [cx,cy,cz]=SKULL,r=dice(seed),wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a)),PART=.62;
  // It lies on his skull and not inside it: the brow is squarer than the egg the hair is combed over.
  const lay=(out:THREE.Vector3,lift:number)=>{out.set(cx+out.x*(.089+lift),cy+out.y*(.118+lift),cz-.004+out.z*(.103+lift));const X=out.x-cx,Y=out.y-cy,Z=out.z-cz;
-  if(Y>-.128&&Y<.118){const full=((Math.abs(X)/(wide(Y)+.006))**2.17+(Math.abs(Z)/((Z>0?deep(Y):.095)+.006))**2.17)**(-1/2.17),push=full*(1+lift*6);if(push>1){out.x=cx+X*push;out.z=cz+Z*push;}}return out;};
+  if(Y>-.128&&Y<.118){const full=((Math.abs(X)/(wide(Y)+.006))**2.17+(Math.abs(Z)/((Z>0?deep(Y):rear(Y))+.006))**2.17)**(-1/2.17),push=full*(1+lift*6);if(push>1){out.x=cx+X*push;out.z=cz+Z*push;}}return out;};
  const edge=(b:number)=>{const s0=Math.abs(wrap(b));return mix(mix(.80,1.30,smooth(.35,1.05,s0)),1.75,smooth(1.05,2.6,s0));};
  /** `b` is the bearing, 0 over the face; `q` runs from the crown (0) to the hairline (1) and on to the ends (2). */
  const spot=(b:number,q:number,off:number,out:THREE.Vector3)=>{
@@ -78,20 +78,20 @@ export function scalp(s:Sculpt,k:number,seed:number,on:(x:number,z:number,above?
   const w=Math.sin(Math.PI*fall)*.014*smooth(2.6,1.2,s0);out.set(mix(out.x,x,h**1.3)+side*w,mix(out.y,y,mix(fall,h,.5)),mix(out.z,z,h));return out;};
  const v=new THREE.Vector3(),glue:Bind=p=>{const far=smooth(.02,.17,Math.hypot(p.x-cx,p.y-cy,p.z-cz)-.105);return far<.001?'head':[['head',1-far],['neck',far*(1-far)*1.6],['chest',far*far]];};
  const N=Math.round(30*k),end=(b:number)=>Math.abs(wrap(b))<PART?1:mix(1.02,1.14,noise(b*4,seed+4)),under:Stuff={...HAIR,rough:.9,wet:0,cavity:.22};
- s.net({nu:N,nv:Math.round(11*k),closed:true,stuff:under,shade:(_p,u,w)=>mix(.35,.8,noise(u*N*.7,w*2)),bind:(p,u,w)=>w*end(u*Math.PI*2)>1?glue(p,u,w):'head',at:(u,w,out)=>{const b=u*Math.PI*2;spot(b,w*end(b),.003*noise(b*6,w*3),out);},
+ s.net({nu:N,nv:Math.round(11*k),closed:true,stuff:under,shade:(_p,u,w)=>mix(.35,.8,noise(u*N*.7,w*2)),bind:(p,u,w)=>w*end(u*Math.PI*2)>1?glue(p,u,w):'head',at:(u,w,out)=>{const b=u*Math.PI*2;spot(b,w*end(b),.002*noise(b*6,w*3)-.004,out);},
   cut:(u,w)=>Math.abs(Math.abs(wrap(u*Math.PI*2))-PART)<Math.PI/N&&w>.52});
  // The parting: elevation 0 is the top of the skull, positive towards the brow. Clumps leave it on both sides, front ones first,
  // and further down two or three of them have stuck together to one tuft.
  const seam=(e:number)=>.05*Math.sin(e*4+seed)+.03,count=s.many(30),a=new THREE.Vector3(),b2=new THREE.Vector3();
  for(let i=0;i<count;i++){
-  const d=i%2?1:-1,g=(i>>1)/(count/2-1),e=mix(.70,-1.15,g)+.10*(r()-.5),b=d*(mix(.74,3.0,g**.72)+.16*(r()-.5)),t=edge(b),lift=.004+.0035*r(),stop=mix(1.72,2,r()),path:THREE.Vector3[]=[];
+  const d=i%2?1:-1,g=(i>>1)/(count/2-1),e=mix(.70,-1.15,g)+.10*(r()-.5),b=d*(mix(.74,3.0,g**.72)+.16*(r()-.5)),t=edge(b),lift=.0065+.0035*r(),stop=mix(1.72,2,r()),path:THREE.Vector3[]=[];
   a.set(seam(e)-d*.025,Math.cos(e),Math.sin(e));b2.set(Math.sin(b)*Math.sin(t),Math.cos(t),Math.cos(b)*Math.sin(t));
   for(const q of [0,.22,.45,.70,.92])path.push(lay(new THREE.Vector3().copy(a).lerp(b2,q**.85).normalize(),lift+.003*Math.sin(Math.PI*q)));
   for(const q of [1.2,1.5,1.8,2])if(q<=stop+.15)path.push(spot(mix(b,Math.round(b*2.6)/2.6,smooth(1,1.8,q))+.05*(r()-.5),Math.min(q,stop),lift,new THREE.Vector3()));
   clump(s,path,mix(.0088,.0155,r()),glue,6);}
  // From the parting forward it lies side by side over the front of the skull, a wet curtain whose ends stick to the brow at unequal heights.
- for(let i=0,m=s.many(12);i<m;i++){const g=(i+.5)/m*2-1,b=.78*g+.05*(r()-.5),t=mix(.92,1.20,r())+.12*g*g,path:THREE.Vector3[]=[];a.set(.62*g,1,-.12-.10*r());b2.set(Math.sin(b)*Math.sin(t),Math.cos(t),Math.cos(b)*Math.sin(t));
-  for(const q of [0,.3,.6,.85,1])path.push(lay(new THREE.Vector3().copy(a).normalize().lerp(b2,q).normalize(),.0045+.003*(i%2)));clump(s,path,mix(.0125,.0165,r()),'head',4);}
+ for(let i=0,m=s.many(12);i<m;i++){const g=(i+.5)/m*2-1,b=.78*g+.05*(r()-.5),t=mix(.92,1.20,r())+.12*g*g,path:THREE.Vector3[]=[];a.set(.60*g,1,-.30-.25*r());b2.set(Math.sin(b)*Math.sin(t),Math.cos(t),Math.cos(b)*Math.sin(t));
+  for(const q of [0,.3,.6,.85,1])path.push(lay(new THREE.Vector3().copy(a).normalize().lerp(b2,q).normalize(),.0085+.002*(i%2)));clump(s,path,mix(.0125,.0165,r()),'head',4);}
  // Skin shows along it. It is the one thing one sees of him when he crawls towards you.
  const line0:THREE.Vector3[]=[];for(const e of [.74,.45,.1,-.3,-.7])line0.push(lay(new THREE.Vector3(seam(e),Math.cos(e),Math.sin(e)).normalize(),.0062));clump(s,line0,.0042,'head',6,{...HADA,color:'#4b443b',rough:.8});
  // Ends that cling to the brow and the temples, some of them across the face.
@@ -153,12 +153,11 @@ export function arm(s:Sculpt,k:number,K:string,d:number){
  const bone=new THREE.Vector3(d*.55,-.15,-.55).normalize(),n=new THREE.Vector3(),axis=new THREE.CatmullRomCurve3(path.map(([p])=>new THREE.Vector3(d*p[0],p[1],p[2])),false,'centripetal'),centre=new THREE.Vector3();
  s.loft(path.map(([[x,y,z],r])=>({at:[d*x,y,z] as Vec,rx:r,rz:r})),{around:Math.round(12*k),steps:Math.round(19*k),stuff:SOAKED,blend:wetness,shade:blotch,bind:(_p,_u,v)=>weights(v),ends:[false,false],
   push:(p,_u,v)=>{axis.getPointAt(v,centre);n.copy(p).sub(centre);const R=n.length()||1;n.divideScalar(R);const out=n.dot(bone),fore=smooth(elbow-.02,elbow+.06,v)*smooth(1.02,.90,v),upper=smooth(shoulder,shoulder+.10,v)*smooth(elbow,elbow-.08,v),knob=bump(v-elbow,.030);
-   const g=.019*knob*Math.max(0,out)**1.5-.004*knob+fore*(.0120*bump(out-1,.15)-.0105*bump(out-.45,.22)+.0045*Math.cos(out*9))+upper*(.0070*Math.cos(Math.acos(clamp(out,-1,1))*2+.6)-.0060*bump(out-.1,.22))+.007*bump(v-shoulder,.05)*Math.max(0,n.y)+.010*(noise(p.x*26,p.y*26,p.z*26)-.5)+.007*(noise(p.x*62,p.y*62,p.z*62)-.5);p.addScaledVector(n,g);}});
- // The web between arm and flank. It closes the space under the elbow while he crawls and hangs in rags when the arm goes up.
+   const g=.019*knob*Math.max(0,out)**1.5-.004*knob+fore*(.0120*bump(out-1,.15)-.0105*bump(out-.45,.22)+.0045*Math.cos(out*9))+upper*(.0070*Math.cos(Math.acos(clamp(out,-1,1))*2+.6)-.0060*bump(out-.1,.22))+bump(v-shoulder,.075)*(.013+.007*Math.max(0,n.y))+.010*(noise(p.x*26,p.y*26,p.z*26)-.5)+.007*(noise(p.x*62,p.y*62,p.z*62)-.5);p.addScaledVector(n,g);}});
+ // The web between arm and flank. At the armpit it is a short fold that stays with the chest; under the elbow it hangs in strings.
  const rim=path.slice(2,8).map(([p])=>new THREE.Vector3(d*p[0],p[1],p[2])),curve=new THREE.CatmullRomCurve3(rim,false,'centripetal'),q=new THREE.Vector3(),from=stop(2),to=stop(7),wing='wing'+K;
  s.bone(wing,'arm'+K,[d*.43,.200,.080]);
- // Beside the flank it is a sheet that reaches the floor; out at the elbow only strings of mud hang down.
- const rag=(u:number,x:number)=>{const out=smooth(.30,.40,x);return mix(1-.30*Math.abs(Math.sin(u*7.5+d+1.8*noise(u*4,d+3)))**1.8,.07+.75*noise(u*61+d*3,d+5)**3,out);};
+ const rag=(u:number,x:number)=>{const out=smooth(.30,.40,x);return mix(.52-.26*Math.abs(Math.sin(u*7.5+d+1.8*noise(u*4,d+3)))**1.8,.07+.75*noise(u*61+d*3,d+5)**3,out);};
  s.net({nu:Math.round(20*k),nv:Math.round(4*k),stuff:SOAKED,blend:wetness,at:(u,v,out)=>{curve.getPointAt(u*.82,q);const y=mix(q.y-.010,mix(q.y,.005,rag(u,Math.abs(q.x))),v);out.set(q.x+d*(.012*v+.010*Math.sin(u*21+v*2)*v),y,q.z+.013*Math.sin(u*19+1)*v-.02*v);},
   bind:(p,u,v)=>{const t=smooth(.02,.45,v),far=smooth(.30,.38,Math.abs(p.x)),out=weights(mix(from,to,u*.82)).map(([n,x])=>[n,x*(1-t)] as [string,number]);if(far<1)for(const [n,x] of cling(p))out.push([n,x*t*(1-far)]);out.push([wing,t*far]);return out;}});
 }

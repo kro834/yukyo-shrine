@@ -15,7 +15,8 @@ const euler=new THREE.Euler(),quat=new THREE.Quaternion();
 /** Turned by x, after a turn by y and z. At rest the hand hangs with its palm to the front. */
 const palm=(x:number,y:number,z:number)=>{quat.setFromEuler(euler.set(x,y,z,'XYZ'));return {q0:quat.x,q1:quat.y,q2:quat.z,q3:quat.w};};
 const FEET={stance:0,rx:-.23,ry:.09,rz:0,rp:0,lx:.23,ly:.09,lz:0,lp:0},SHUT={open:0,gap:0,skew:0,heat:0};
-const STAND:Pose={hip:.985,back:0,lean:.02,bend:.03,twist:0,tip:0,look:0,nod:.06,turn:0,cant:0,hx:-.45,hy:1.0,hz:.07,ex:-1,ey:0,ez:-.5,...palm(-.1,1.35,-.08),curl:.55,...FEET,...SHUT,shut:.45};
+/** Its weight hangs on the right leg, the good one; the shoulders have turned after the hand that is left. */
+const STAND:Pose={hip:.985,back:-.02,lean:.05,bend:.08,twist:.10,tip:.035,look:0,nod:.12,turn:-.06,cant:-.06,hx:-.45,hy:1.0,hz:.12,ex:-1,ey:0,ez:-.5,...palm(-.1,1.35,-.08),curl:.55,...FEET,...SHUT,shut:.12};
 const POSES={
  stand:STAND,
  /** Somebody leaned it against nothing and went away. */

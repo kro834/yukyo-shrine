@@ -10,7 +10,7 @@ import {hudBit,type HudPart} from './hud-rules.ts';
 import type {BeadCount,Phase} from './hud-store.ts';
 import {noteById} from './lore.ts';
 import {Print} from './place-backdrop.tsx';
-import {cover,signature} from './seals.ts';
+import {cover,signature,soft} from './seals.ts';
 import {STAGES} from './stage-profile.ts';
 import {useHud,useMotion} from './use-hud.ts';
 export {GlyphMark} from './glyph.tsx';
@@ -54,11 +54,14 @@ export const Hand=memo(function Hand(){
 });
 const draw=(el:HTMLElement)=>{const put=slot(el,'transform');return(f:MotionFrame)=>put(`scaleX(${stepLevel(f.focus).toFixed(3)})`);};
 function Work(){const ref=useRef<HTMLElement>(null);useMotion(ref,draw);return <i className="prompt-work" ref={ref}/>;}
-/** Under a thumb the button itself carries the verb, so only the sentence is left here. */
+/** What a press sets going, where nobody could guess it. */
+const FOLLOWS:Readonly<Record<string,string>>={'鐘を撞く':'影は、鐘のもとへ集まる'};
+/** Under a thumb the button itself carries the verb, so only the sentence is left here. With a key beside it 紐を引く is said once, not 引く and then again. */
 export const Prompt=memo(function Prompt(){
  const f=useHud(s=>s.focus),touch=useHud(s=>s.device==='touch');
  if(!f||touch&&!f.detail)return null;
- return <p className="prompt afloat">{!touch&&<span><GlyphMark action="use"/><b>{f.verb}<Work/></b></span>}{f.detail&&<small>{f.detail}</small>}</p>;
+ const whole=!touch&&f.detail.endsWith(f.verb),after=FOLLOWS[f.detail]??(whole?'':f.detail);
+ return <p className="prompt afloat">{!touch&&<span><GlyphMark action="use"/><b>{whole?f.detail:f.verb}<Work/></b></span>}{after&&<small>{after}</small>}</p>;
 });
 const spend=(el:HTMLElement)=>{const put=slot(el,'transform');return(f:MotionFrame)=>put(`scaleX(${stepLevel(f.stamina).toFixed(3)})`);};
 export const Stamina=memo(function Stamina(){
@@ -80,7 +83,7 @@ export const NoteCard=memo(function NoteCard(){
 /** The name of the place, once, over the first steps. */
 export const Intro=memo(function Intro(){
  const on=useHud(s=>s.intro),stage=useHud(s=>s.stage);if(!on)return null;
- return <div className="intro"><div><h2>{STAGES[stage].name}</h2><p>{STAGES[stage].subtitle}</p></div></div>;
+ return <div className="intro"><div><h2>{soft(STAGES[stage].name)}</h2><p>{STAGES[stage].subtitle}</p></div></div>;
 });
 const SHOWN:ReadonlySet<Phase>=new Set<Phase>(['ready','play']);
 /** The frame of all parts. It renders when the phase or the device changes, never in play; every part listens for itself. */

@@ -74,7 +74,7 @@ export function ear(s:Sculpt,d:1|-1){
 /** The cloth: cut straight, hung inside the hood, its lower edge free before the throat. */
 const BASE=.3000,HALF=.0850,TOP=1.869,LOW=1.614,wide=(y:number)=>Math.min(HALF*jaw(y),Math.max(.045,across(1.7/LAST,y)-.003)),
  /** It leans with the hood and hangs from the two corners of the brow: slack swags between them, pipes that open downwards. */
- plane=(x:number,y:number)=>BASE+stoop(y,.3)+.0075*(1-(x/HALF)**2)*smooth(1.60,1.66,y)+.0030*Math.sin(x*mix(58,40,smooth(1.60,1.80,y))+.9+.8*Math.sin(y*9))*smooth(1.82,1.61,y)+.0022*Math.sin((y+3.2*x*x)*66)*smooth(1.75,1.86,y);
+ plane=(x:number,y:number)=>BASE+stoop(y,.3)+.0075*(1-(x/HALF)**2)*smooth(1.60,1.66,y)+.0016*Math.sin(x*mix(58,40,smooth(1.60,1.80,y))+.9+.8*Math.sin(y*9))*smooth(1.82,1.61,y)+.0012*Math.sin((y+3.2*x*x)*66)*smooth(1.75,1.86,y);
 /** Hollow of cloth drawn into an opening: a taut rim and a bag behind it. */
 const drawn=(x:number,y:number,cx:number,cy:number,rx:number,ry:number,turn:number)=>{const c=Math.cos(turn),n=Math.sin(turn),a=((x-cx)*c+(y-cy)*n)/rx,b=((y-cy)*c-(x-cx)*n)/ry,deep=1-Math.hypot(a,b)*(1+.22*(noise(x*48+cx*90,y*48,2)-.5));return .38*smooth(-.45,.50,deep)+.62*smooth(.02,.78,deep);};
 const LEFT=(x:number,y:number)=>drawn(x,y,.0335,.032,.033,.0245,-.10),RIGHT=(x:number,y:number)=>drawn(x,y,-.0345,.0245,.031,.0268,.14),MOUTH=(x:number,y:number)=>drawn(x,y,-.003,-.056,.0265,.0395,.05);

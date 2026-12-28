@@ -4,6 +4,7 @@ import type * as THREE from 'three';
 import {createWorld} from '../app/shrine-world.ts';
 import {Doors,Enemies} from '../app/shrine-gameplay.ts';
 import {MirrorInventory} from '../app/mirror-inventory.ts';
+import {nightConfig} from '../app/night-clock.ts';
 import type {PactId} from '../app/pacts.ts';
 import type {WorldCue} from '../app/world-cues.ts';
 
@@ -65,6 +66,20 @@ test('封じの閃: the flash puts a mask to sleep where it stands, and needs fo
   const asleep=enemies.actors.filter(a=>a.dormant).length;assert.equal(w.burst(),1);
   assert.equal(e.dormant,true);assert.equal(e.brain.mode,'patrol');assert.equal(e.brain.stunRemaining,0);assert.equal(enemies.actors.filter(a=>a.dormant).length,asleep+1);
   assert.equal(w.burst(),null);assert.ok(w.abilities().burst.left>39&&w.abilities().burst.total===40);
+ }finally{w.dispose();}
+});
+for(const woken of [false,true])test('封じの閃: the next bell wakes its own number of sleepers and those the flash laid down, '+(woken?'but nobody who has risen since':'no matter how many were hit'),t=>{
+ const {w,enemies,stand,step,bind}=shrine(t);
+ try{
+  bind(true,'seal');
+  const e=enemies.actors.find(a=>!a.dormant&&a.floor<1)!,sleeper=enemies.actors.find(a=>a.dormant)!,before=w.nightStatus().sleeping;
+  const spot=[...enemies.nodes].find(([k,n])=>{const [x,z]=k.split(',').map(Number);return enemies.graph.get(k)?.includes(x+','+(z-1))&&enemies.actors.every(a=>a===e||a===sleeper||flat(a.position,n)>30);});
+  assert.ok(spot);const [x,z]=spot[0].split(',').map(Number),ahead=enemies.nodes.get(x+','+(z-1))!;stand(spot[1]);e.position={...ahead};sleeper.position={...ahead};sleeper.floor=0;w.camera.rotation.set(0,0,0);step();
+  assert.equal(w.burst(),2,'one who walked and one who slept already');assert.equal(w.nightStatus().sleeping,before+1);
+  if(woken)enemies.wake(e);
+  for(let i=0;i<20*900&&w.nightStatus().tolls<1;i++)step();assert.equal(w.nightStatus().tolls,1,'the bell has tolled');
+  for(let i=0;i<20*62;i++)step();
+  assert.equal(w.nightStatus().tolls,1);assert.equal(w.nightStatus().sleeping,before-nightConfig('normal').sleepers[0]);
  }finally{w.dispose();}
 });
 test('札の結界: the flash is given up for two wards, and four may hang at once',t=>{

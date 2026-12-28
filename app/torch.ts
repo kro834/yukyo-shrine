@@ -3,7 +3,14 @@ import {createFlashlightOptics} from './flashlight-optics.ts';
 import type {LampFieldUniforms} from './lamp-field-finish.ts';
 import type {GraphicsQuality} from './preferences.ts';
 
-const POWER=126,CONE=.72,REACH=36,HOLD=.18,FLASH=.11,FLASH_END=.6;
+/** Candela along the axis. Beside lanterns of some 13 cd anything less is lost in a lit corridor and barely found in a cave. */
+const POWER=330;
+/** Metres to the wall ahead from which on the lamp burns in full. */
+const EASE=5.2;
+/** Candela of the burst out of a lamp that burns with `power`. Eyes that do not bear a flash get a third more light than
+ * they already see, whether a wall is near or far. */
+const burstPower=(soft:boolean,power:number)=>soft?power*1.35:900;
+const CONE=.72,REACH=36,HOLD=.18,FLASH=.11,FLASH_END=.6;
 /** The burst blinds what stands within 60° of the view, see `flash-cone.ts`; the light reaches just as far. */
 const BURST=Math.acos(.5);
 /** Share of the beam that a wall of ordinary paint throws back into the room, as candela of one soft lamp. */
@@ -11,12 +18,12 @@ const SPILL=.025;
 /** Lag without the body's sway, as a share of the full 6°: enough to feel a hand, too little to notice. */
 const STEADY=.4,LAG=6*Math.PI/180;
 /** Close to a wall the eye would adapt; the lamp gives way instead, so paper at arm's length is not burnt out. */
-export function torchPower(free:number){return Number.isFinite(free)?Math.min(POWER,Math.max(16,POWER*(Math.max(0,free)/2.6)**1.4)):POWER;}
+export function torchPower(free:number){return Number.isFinite(free)?Math.min(POWER,Math.max(16,POWER*(Math.max(0,free)/EASE)**1.4)):POWER;}
 /** A share between 0 and 1, or what holds when nobody knows. */
 const share=(v:number|undefined,otherwise:number)=>v===undefined||!Number.isFinite(v)?otherwise:Math.min(1,Math.max(0,v));
 const spent=(t:number)=>t>=0&&t<FLASH_END?Math.exp(-t/FLASH):0;
 /** The burst `t` seconds after it fired, with the flashlight on. `exposure` is a factor for the whole picture. */
-export function flashAt(t:number,soft:boolean){const k=spent(t);return {candela:POWER+((soft?240:520)-POWER)*k,angle:CONE+(BURST-CONE)*k,exposure:soft||!(t>=0&&t<.08)?1:2**(.6*(1-t/.08))};}
+export function flashAt(t:number,soft:boolean){const k=spent(t);return {candela:POWER+(burstPower(soft,POWER)-POWER)*k,angle:CONE+(BURST-CONE)*k,exposure:soft||!(t>=0&&t<.08)?1:2**(.6*(1-t/.08))};}
 
 const right=new THREE.Vector3(),want=new THREE.Quaternion(),ahead=new THREE.Vector3(),late=new THREE.Quaternion();
 /** The visitor's flashlight. The lamp itself stays in the scene for good: adding or removing a light would rebuild every
@@ -58,7 +65,7 @@ export class Torch{
   if(jump||Number.isNaN(this.hold))this.hold=power;else this.hold+=(power-this.hold)*(1-Math.exp(-step/HOLD));
   if(jump||Number.isNaN(this.land)||Number.isNaN(free))this.land=free;else this.land+=(free-this.land)*(1-Math.exp(-step/.06));
   const burst=spent(this.fired),steady=this.hold*this.level*share(o.dim,1);this.fired+=step;
-  beam.intensity=steady+(Math.max(steady,this.soft?240:520)-steady)*burst;beam.angle=CONE+(BURST-CONE)*burst;
+  beam.intensity=steady+(Math.max(steady,burstPower(this.soft,this.hold))-steady)*burst;beam.angle=CONE+(BURST-CONE)*burst;
   right.set(1,0,0).applyQuaternion(camera.quaternion);beam.position.copy(camera.position).addScaledVector(right,.16+.012*body*Math.sin(stride));beam.position.y-=.20+.010*body*Math.cos(stride*2);
   ahead.set(0,0,-1).applyQuaternion(this.aim);
   beam.target.position.copy(camera.position).addScaledVector(ahead,8).addScaledVector(right,.05*body*Math.sin(stride));beam.target.position.y+=.045*body*Math.cos(stride*2);

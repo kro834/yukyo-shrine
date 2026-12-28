@@ -57,7 +57,7 @@ test('both people of the house are human-sized and have no glowing face',()=>{
  const v=new THREE.Vector3();for(const kind of ['hotelStaff','hotelGuest'])for(let n=0;n<(bodyOf(true)(kind).variants??1);n++){
   const design=bodyOf(true)(kind),figure=new Figure(kind,design,cast(kind,design,1,n),n),e={id:n,kind,position:{x:0,z:0},facing:0,floor:0,brain:{mode:'patrol',lastSeen:null},alert:0,searchTime:0,investigate:null,suspect:null} as unknown as Being;
   for(let i=1;i<=30;i++)figure.animate(e,1000+i*16);figure.root.updateMatrixWorld(true);const bounds=new THREE.Box3(),count=figure.mesh.geometry.getAttribute('position').count;for(let i=0;i<count;i++)bounds.expandByPoint(figure.mesh.getVertexPosition(i,v).applyMatrix4(figure.mesh.matrixWorld));
-  const size=bounds.getSize(new THREE.Vector3());assert.ok(size.y>1.6&&size.y<1.9,`${kind} ${n}: ${size.y} m high`);assert.ok(size.x<.8,`${kind} ${n}: ${size.x} m wide`);assert.ok(bounds.min.y>=-.02);
+  const size=bounds.getSize(new THREE.Vector3());/* One of the guests is a small woman. */assert.ok(size.y>(kind==='hotelStaff'?1.6:1.5)&&size.y<1.9,`${kind} ${n}: ${size.y} m high`);assert.ok(size.x<.8,`${kind} ${n}: ${size.x} m wide`);assert.ok(bounds.min.y>=-.02);
   assert.equal(figure.uniforms.ember.value,0);assert.equal(figure.material.emissive.getHex(),0);assert.equal(figure.root.getObjectsByProperty('isLight',true).length,0);figure.dispose();
  }
 });

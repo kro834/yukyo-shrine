@@ -190,6 +190,8 @@ export const watcher:Design={
   r.reach('armLong',wrist,bent,grip(fingers,palm,d));
   // The other hand stays on the breast whatever the legs do. Asleep it lies in the lap, struck it hangs.
   const limp=smooth(-.12,-.165,pose.bx),trunkTurn=turn.setFromRotationMatrix(frame(r,'spine')),laid=(chest:Vec,lap:Vec,loose:Vec)=>new THREE.Vector3(chest[0]*d,chest[1],chest[2]).applyQuaternion(trunkTurn).lerp(a5.set(lap[0]*d,lap[1],lap[2]),down).lerp(a5.set(loose[0]*d,loose[1],loose[2]),limp).normalize();
-  r.reach('armShort',r.at('spine',new THREE.Vector3(),[pose.bx*d,pose.by,pose.bz]),a1.set(-d*.65,mix(-.50,-.1,down),mix(-.56,-1,down)),grip(laid([.80,.58,-.10],[.86,-.50,.06],[.05,-1,.1]),laid([-.10,.06,-1],[.05,0,-1],[1,0,0]),-d));
+  // Between the breast and hanging down lies the belly: the falling hand goes round it.
+  const fallen=clamp((STAND.by-pose.by)/(STAND.by-STANCES.stunned.by)),round=4*fallen*(1-fallen);
+  r.reach('armShort',r.at('spine',new THREE.Vector3(),[(pose.bx-.045*round)*d,pose.by,pose.bz+.075*round]),a1.set(-d*.65,mix(-.50,-.1,down),mix(-.56,-1,down)),grip(laid([.80,.58,-.10],[.86,-.50,.06],[.05,-1,.1]),laid([-.10,.06,-1],[.05,0,-1],[1,0,0]),-d));
  },
 };

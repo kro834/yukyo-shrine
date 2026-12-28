@@ -72,7 +72,8 @@ test('three bells change white and black over, the knock is heard once each time
  begin();const g=movers.gates.find(q=>q.gate.colour==='white')!.gate;let news=0;
  for(let n=1;n<=3;n++){
   alone();stand({x:g.x+g.out[0]*5,z:g.z+g.out[1]*5},Math.atan2(g.out[0],g.out[1]));toll();const sounds:string[]=[];let seen=false;
-  wait(20,()=>{alone();sounds.push(...heard());seen||=!!(w.hintFacts() as {swapped?:boolean}).swapped;});if(seen)news++;
+  // The wave of the blinds needs most of half a minute to the far end of the house.
+  wait(32,()=>{alone();sounds.push(...heard());seen||=!!(w.hintFacts() as {swapped?:boolean}).swapped;});if(seen)news++;
   assert.equal(movers.open,n%2?'black':'white');assert.equal(sounds.filter(s=>s==='swap').length,1,'one knock, not '+sounds.join());assert.ok(sounds.includes('gate'),'the near one is heard');
   for(const q of movers.gates)assert.equal(q.pair.p,q.gate.colour===movers.open?1:0,q.gate.id);
   assert.equal(movers.blinds.filter(b=>b.roll>0).length,movers.blinds.filter(b=>b.blind.lot<n&&b.blind.lot<2).length,'lots after bell '+n);

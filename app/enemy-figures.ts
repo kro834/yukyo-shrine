@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {STAIRS} from './annex.ts';
 import {castInSlices,Figure,type Being,type Design} from './figures/figure.ts';
 import {composeFinish} from './material-finish.ts';
+import {FloorShade} from './enemy-shade.ts';
 import type {Preferences} from './preferences.ts';
 import type {GroundHeight} from './relief.ts';
 import type {Enemies} from './shrine-gameplay.ts';
@@ -46,17 +47,22 @@ export function treadHeight(x:number,z:number,floor:number){
 /** Height at which a body goes up: midway between the ramp and the edges, so that neither foot has to reach far. */
 export function bodyHeight(x:number,z:number,floor:number){const f=flightAt(x,z,floor);return f?floor+f.rise/2*Math.min(1,(z-f.minZ)/f.depth,(f.maxZ-z)/f.depth):floor;}
 /** Nothing about a being shines by itself. Mirrors, gilding and white paper right in front of the torch would outdo the
- * lanterns and be given a halo: above SHY light is pressed together and never reaches WHITE. Where a triangle is seen
- * exactly on edge its relief has no direction, and a single such point would be smeared into a hole in the whole picture. */
-const SHY='.55',WHITE='.95';
-const tame=(material:THREE.MeshStandardMaterial)=>composeFinish(material,'enemy-tame-v1',shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+ * lanterns and be given a halo. It is the light that is held back, not the finished colour: above FULL only a small power of it
+ * counts, so that sockets, cracks and ink keep their distance from the white around them. What still glints above SHY never
+ * reaches WHITE. Where a triangle is seen exactly on edge its relief has no direction, and a single such point would be smeared
+ * into a hole in the whole picture. */
+const FULL='.50',LESS='-.68',SHY='.72',WHITE='.92';
+const tame=(material:THREE.MeshStandardMaterial)=>composeFinish(material,'enemy-tame-v2',shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
  outgoingLight=max(outgoingLight,vec3(0.0));float shyPeak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
- if(!(shyPeak<1e4))outgoingLight=vec3(0.0);else if(shyPeak>${SHY})outgoingLight*=(${SHY}+(${WHITE}-${SHY})*(1.0-exp((${SHY}-shyPeak)/(${WHITE}-${SHY}))))/shyPeak;
+ if(!(shyPeak<1e4))outgoingLight=vec3(0.0);else{
+  float shyLight=shyPeak/max(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),.12)/${FULL};
+  if(shyLight>1.0){float shyShare=pow(shyLight,${LESS});outgoingLight*=shyShare;shyPeak*=shyShare;}
+  if(shyPeak>${SHY})outgoingLight*=(${SHY}+(${WHITE}-${SHY})*(1.0-exp((${SHY}-shyPeak)/(${WHITE}-${SHY}))))/shyPeak;}
  #include <opaque_fragment>`);});
-/** Shapes outlive a world and are looked up by name. The two of the finale are others in the hotel than anywhere else, and a
- * page may see both houses in one evening: whoever comes second under the same name gets a name of his own. */
-const dressed=new Map<string,Design[]>();
-const nameOf=(kind:string,design:Design)=>{let all=dressed.get(kind);if(!all)dressed.set(kind,all=[]);let i=all.indexOf(design);if(i<0)i=all.push(design)-1;return i?kind+'-'+i:kind;};
+/** Shapes outlive a world and are looked up by name, but a name does not say whose body it is: the two of the finale are others
+ * in the hotel, and a page may see both houses in one evening. So every body gets a name nobody had before. */
+const names=new WeakMap<Design,string>(),born=Date.now();let named=0;
+const nameOf=(kind:string,design:Design)=>{let name=names.get(design);if(!name)names.set(design,name=`${kind} ${born}.${++named}`);return name;};
 /** Bodies of everything that hunts. Yields after each shape, because modelling one takes a noticeable moment. */
 export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
  const aura=new THREE.MeshBasicMaterial({name:'enemy-echo',color:'#a7c4c0',transparent:true,opacity:.23,depthWrite:false,depthTest:false,fog:false});
@@ -70,12 +76,13 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
  };
  for(const e of enemies.actors){yield* add(e.id,e.kind);yield 'figure';}
  for(const kind of look.later??[]){yield* add(12,kind);yield 'figure';}
+ const shade=new FloorShade(all.length);scene.add(shade.mesh);
  const materials=all.map(b=>b.figure.material),kept:boolean[]=all.map(()=>false);
  // Every body has a material of its own for its own presence; all of them share one program.
  const surfaces=new SurfaceLibrary(materials,4);surfaces.preserveBaseFinish(...materials);
  surfaces.setLightingFinish(material=>{look.finish(material);tame(material);surfaceTag(material,0);});
  surfaces.add('/materials/textile/rough_linen_diff_1k.jpg',materials,{normal:'/materials/textile/rough_linen_nor_gl_1k.jpg',roughness:'/materials/textile/rough_linen_rough_1k.jpg',normalStrength:.5,preserveFinish:true,lowSize:256});
- const hide=()=>{for(let i=0;i<all.length;i++)all[i].figure.root.visible=false;};
+ const hide=()=>{shade.mesh.visible=false;for(let i=0;i<all.length;i++)all[i].figure.root.visible=false;};
  /** Actors and bodies come in the same order all night; only the pair of the finale stands apart. */
  const bodyOf=(e:Being,i:number)=>{const b=all[i];if(b&&b.id===e.id&&b.kind===e.kind)return b;for(let k=0;k<all.length;k++)if(all[k].id===e.id&&all[k].kind===e.kind)return all[k];return null;};
  const land=(x:number,z:number)=>lift(x,z,0),underfoot=(x:number,z:number)=>treadHeight(x,z,standing)+lift(x,z,standing);
@@ -89,8 +96,11 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
  const stoop=(e:Being)=>e.floor>=.5||crawls(e.kind)?0:enemies.den?.bent(e.id,e.position)?1:look.low?.(e.position.x,e.position.z,e.facing)??0;
  /** The rules know one flat floor. For the length of one call the being is lent the height it is drawn at, so that body,
   * feet and cloth reckon in one measure; nobody else can look meanwhile. */
- const move=(b:Body,e:Being,time:number,drawn:boolean)=>{const flat=standing=e.floor,goal=stoop(e),seconds=(time-b.at)/1000;b.bend=seconds>=0&&seconds<.5?goal+(b.bend-goal)*Math.exp(-seconds*BOW):goal;e.floor=height(e);try{b.figure.animate(e,time,drawn,underfoot,b.bend<.002?0:b.bend);}finally{e.floor=flat;}b.at=time;b.drawn=drawn;};
- const pose=()=>{all.forEach((b,i)=>{const r=b.figure.root;r.visible=b.echo.visible=true;b.figure.uniforms.presence.value=1;r.position.set((i%5-2)*.5,-1.4,-3-(i/5|0)).applyMatrix4(stage!.matrixWorld);});};
+ const move=(b:Body,e:Being,time:number,drawn:boolean)=>{const flat=standing=e.floor,goal=stoop(e),seconds=(time-b.at)/1000;b.bend=seconds>=0&&seconds<.5?goal+(b.bend-goal)*Math.exp(-seconds*BOW):goal;e.floor=height(e);try{b.figure.animate(e,time,drawn,underfoot,b.bend<.002?0:b.bend);}finally{e.floor=flat;}b.at=time;b.drawn=drawn;
+  if(!drawn)return;const {root,stride,uniforms}=b.figure;at.x=root.position.x;at.y=root.position.y;at.z=root.position.z;at.yaw=root.rotation.y;at.feet=stride.feet;at.presence=uniforms.presence.value;shade.add(at,underfoot);
+ };
+ const at={feet:[] as readonly unknown[],x:0,y:0,z:0,yaw:0,presence:1};
+ const pose=()=>{shade.begin();all.forEach((b,i)=>{const r=b.figure.root;r.visible=b.echo.visible=true;b.figure.uniforms.presence.value=1;r.position.set((i%5-2)*.5,-1.4,-3-(i/5|0)).applyMatrix4(stage!.matrixWorld);at.x=r.position.x;at.y=r.position.y;at.z=r.position.z;shade.add(at,()=>at.y);});shade.end();};
  const culled=(value:boolean)=>{for(const b of all)b.figure.mesh.frustumCulled=b.echo.frustumCulled=value;};
  return {
   /** Who moves them, for whoever has to look at one of them. */
@@ -105,14 +115,15 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
   rehearse(camera:THREE.Camera,draw:()=>void){stage=camera;culled(false);try{draw();}finally{stage=undefined;culled(true);hide();for(const b of all){b.echo.visible=b.drawn=false;}}},
   /** Runs `draw` with every actor hidden, for passes that must not capture a moving figure. */
   withoutActors(draw:()=>void){
+   const shaded=shade.mesh.visible;shade.mesh.visible=false;
    for(let i=0;i<all.length;i++){const r=all[i].figure.root;kept[i]=r.visible;r.visible=false;}
-   try{draw();}finally{for(let i=0;i<all.length;i++)all[i].figure.root.visible=kept[i];}
+   try{draw();}finally{shade.mesh.visible=shaded;for(let i=0;i<all.length;i++)all[i].figure.root.visible=kept[i];}
   },
   setEnabled(value:boolean){enabled=value;if(!value)hide();},
   update(time:number,viewer?:{x:number;z:number},range=125,reveal=false,sees:Sees=()=>true){
    if(stage){pose();return;}
    hide();if(!enabled)return;
-   const actors=enemies.actors as Being[],{ring}=enemies;
+   const actors=enemies.actors as Being[],{ring}=enemies;shade.begin();
    for(let i=0;i<actors.length;i++){
     const e=actors[i],b=bodyOf(e,i);if(!b)continue;const {x,z}=e.position,away=viewer?Math.hypot(x-viewer.x,z-viewer.z):0;
     const drawn=(e.wakeIn??0)<ARRIVE&&away<range&&(reveal||away<SHADE||sees(x,z,e.floor));
@@ -122,8 +133,9 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
     // Hidden ones keep their footsteps and clocks, so that nobody replays a whole journey on coming back into view.
     move(b,e,time,drawn);
    }
+   shade.end();
   },
-  dispose(){surfaces.dispose();aura.dispose();for(const b of all){b.figure.root.removeFromParent();b.figure.mesh.geometry.dispose();b.figure.dispose();}},
+  dispose(){surfaces.dispose();shade.dispose();aura.dispose();for(const b of all){b.figure.root.removeFromParent();b.figure.mesh.geometry.dispose();b.figure.dispose();}},
  };
 }
 export type EnemyBodies=ReturnType<typeof raiseEnemies> extends Generator<unknown,infer R>?R:never;

@@ -241,6 +241,8 @@ export class Enemies {
   leaves:Obstacle[]=NO_WALLS;
   /** Hanging blinds: for eyes only, and none for a mask that is already close behind him. */
   veils:Obstacle[]=NO_WALLS;
+  /** Where a round leads instead of to a cell that a bell can shut off: the bank before it, null for every other cell. */
+  aside:((p:Position)=>Position|null)|null=null;
   /** null = a chase without shape, as the class alone has always run it. */
   manner:MannerRules|null=null;
   /** Graded noticing; NOTICE_OFF keeps the historical sees-then-chases rule. */
@@ -326,9 +328,10 @@ export class Enemies {
     if(!this.patrolTargets.length){
       const sectors=new Map<string,{point:Position;floor:number;distance:number}>();
       for(const [nodes,floor] of [[this.nodes,0],[this.upperNodes,UPPER_HEIGHT],[this.thirdNodes,9.6]] as const)for(const p of nodes.values()){
-        if(!floor&&this.barred(p))continue;
-        const x=Math.floor(p.x/24),z=Math.floor(p.z/24),id=floor+':'+x+','+z,distance=Math.hypot(p.x-x*24-12,p.z-z*24-12);
-        if(!sectors.has(id)||distance<sectors.get(id)!.distance)sectors.set(id,{point:p,floor,distance});
+        // A part of the house that consists of such a bridge alone keeps its stop: everything drawn after the rounds counts them.
+        const bank=floor?null:this.aside?.(p)??null;if(!floor&&(bank?this.barred(bank):this.barred(p)))continue;
+        const x=Math.floor(p.x/24),z=Math.floor(p.z/24),id=floor+':'+x+','+z,distance=Math.hypot(p.x-x*24-12,p.z-z*24-12)+(bank?1000:0);
+        if(!sectors.has(id)||distance<sectors.get(id)!.distance)sectors.set(id,{point:bank??p,floor,distance});
       }
       for(const [id,t] of sectors)this.patrolTargets.push({id,point:t.point,floor:t.floor,visits:0,lastVisited:0});
     }

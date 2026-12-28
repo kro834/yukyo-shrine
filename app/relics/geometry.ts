@@ -123,9 +123,9 @@ function hang(r:Relic,y:number,d:Detail,tie:Tie,len:number=CORD.length){
  r.part=BODY;
 }
 /** 紙垂: one strip of washi cut from alternate sides and folded three times. Every panel hangs behind the lower third of the one above. */
-function shide(r:Relic,x:number,y:number,z:number,s:number,side:1|-1,d:Detail){
+function shide(r:Relic,x:number,y:number,z:number,s:number,side:1|-1,d:Detail,/** Turned a quarter, to be seen along the other corridor. */across=false){
  const w=.021*s,h=.029*s,n=d==='near'?2:1;for(let k=0;k<4;k++){const cx=x+side*(k*.50+.5)*w,top=y-k*h*.70,back=k%2?-.0016*s:0,curl=(k===3?.22:.09)*h;
-  r.sheet(n,n,(u,v,out)=>out.set(cx+(u-.5)*w+side*.05*w*v,top-v*h+(u-.5)*side*.07*h,z+back+(k%2?-.07:.10)*v*h+curl*v*v+.05*w*(u-.5)*side),(p:THREE.Vector3)=>({...WASHI,ao:k?.62+.38*smooth(0,.36,(top-p.y)/h):1}),{...WASHI,ao:.74},()=>[.99,.01],()=>[.99,.01],.0004*s);}
+  r.sheet(n,n,(u,v,out)=>{const a=cx+(u-.5)*w+side*.05*w*v,b=z+back+(k%2?-.07:.10)*v*h+curl*v*v+.05*w*(u-.5)*side;out.set(across?b:a,top-v*h+(u-.5)*side*.07*h,across?-a:b);},(p:THREE.Vector3)=>({...WASHI,ao:k?.62+.38*smooth(0,.36,(top-p.y)/h):1}),{...WASHI,ao:.74},()=>[.99,.01],()=>[.99,.01],.0004*s);}
 }
 function tube(r:Relic,h:V3,half:number,color:string,d:Detail){r.net({nu:d==='near'?16:8,nv:2,closed:true,flip:true,at:(u,v,out)=>out.set(h[0]+Math.cos(u*6.2832)*h[2],h[1]+Math.sin(u*6.2832)*h[2],(v-.5)*1.92*half),coat:(_p,_u,v)=>({color,rough:.45,ao:.25+.75*Math.abs(v-.5)*1.4})});}
 /** Two turns of hemp through the string hole, meeting in the knot. */
@@ -206,7 +206,8 @@ export function bundle(d:Detail='near'){
  r.sheet(near?26:10,near?26:10,(u,v,out)=>{const x=(u-.5)*.86*(1+.05*Math.sin(v*9)),z=(v-.5)*.86*(1+.04*Math.sin(u*11));out.set(x*.94-z*.30,h(x,z),z*.94+x*.30);},{color:'#5c2a3c',rough:.55,fibre:.6,ao:.7},{color:'#c9c2b4',rough:.7,fibre:.6},undefined,undefined,.0009);
  r.cord([[-.30,.02,.10],[-.15,.03,.24],[.08,.028,.18],[.20,.03,-.02],[.06,.03,-.20],[-.14,.03,-.12],[-.05,.032,.06],[.02,.06,.02],[0,.30,0]],.0045,{step:near?.018:.05,nu:near?6:3});
  r.cord([[0,.28,0],[.004,.7,0],[-.004,1.2,.003],[0,1.75,0]],.005,{step:near?.024:.12,nu:near?6:3,fade:true,knot:.28});r.knot=.28;r.line=1.47;
- for(const y of [1.30,.96])for(const s of [-1,1] as const)shide(r,s*.008,y,s*.004,2.6,s,d);
+ // The cloth does not turn towards whoever comes, so one pair of streamers faces each way a corridor can run.
+ for(const y of [1.30,.96])for(const s of [-1,1] as const)shide(r,s*.008,y,s*.004,2.6,s,d,y<1);
  return r;
 }
 // ---------------------------------------------------------------- outlines and the altar

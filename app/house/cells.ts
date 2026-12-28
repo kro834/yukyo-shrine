@@ -168,7 +168,7 @@ function buildOpen(kit:Kit,b:Bench,c:Cell,w:Way){
 /** Every cell of a drawn plan: floor, the ceilings that end at their own cell, the lamp of its stretch. What spans cells or
  * makes a hall, a gate, a coffer or a low passage follows in sections.ts. */
 function buildPlanned(kit:Kit,c:Cell){
-  const x=c.x*4,z=c.z*4,{stage,layout,site,gothic,add}=kit,{kind,h}=c,s=c.section,w=wayOf(kit,c),b=bench(kit,x,z,w.turn),own=s==='hall'||s==='crossing'||boatCeiling(kit,c),lamp=!!c.lamp&&s!=='hall'&&s!=='torii';
+  const x=c.x*4,z=c.z*4,{layout,site,gothic,add}=kit,{kind,h}=c,s=c.section,w=wayOf(kit,c),b=bench(kit,x,z,w.turn),own=s==='hall'||s==='crossing'||boatCeiling(kit,c),lamp=!!c.lamp&&s!=='hall'&&s!=='torii';
   if(s!=='bridge')buildFloor(kit,c,w);
   if(!covered(kit,c))buildOpen(kit,b,c,w);
   else if(gothic){
@@ -206,7 +206,7 @@ function buildPlanned(kit:Kit,c:Cell){
 
 /** Floor, ceiling, beams and lamp of one ground cell. */
 export function buildCell(kit:Kit,c:Cell){
-  const {stage,seed,layout,hotel,mountain,parallel,circus,gothic,add,box,cylinder,rock,fixture,circusFixture,lantern,site}=kit;
+  const {stage,seed,layout,hotel,mountain,parallel,circus,gothic,add,box,cylinder,fixture,circusFixture,lantern,site}=kit;
   const {cave,landforms,civic:civicSites}=site,narrow=narrowCells(kit),isFieldCell=fieldCells(kit);
   const drawn=planned(c),way=drawn?wayOf(kit,c):null;
   // What ends at floor level in the cells of these two places is their floor: a bridge has its own, and a steep climb gets treads of the same stuff.

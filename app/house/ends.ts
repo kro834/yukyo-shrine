@@ -215,7 +215,7 @@ function cabinet(f:Wall,e:End,look:EndLook){
 /** An offering stand on a cloth, and something lies on it. */
 function stand(f:Wall,e:End,look:EndLook){
   const {IN,LEFT,RIGHT,plain}=f,u=1.53,low=.67,n=plain?8:12,red:MaterialKey=f.kit.circus?'circusRed':'candyRed';
-  f.box(0,low/2,1.56,.84,low,.36,red,side(f)|PY);if(!plain)for(let i=-3;i<=3;i++)f.box(i*.115,low/2-.02,1.372,.035,low-.04,.022,red,side(f));
+  f.box(0,low/2,1.56,.84,low,.36,red,side(f)|PY);for(let i=plain?-1:-3;i<=(plain?1:3);i++)f.box(i*(plain?.25:.115),low/2-.02,1.372,.035,low-.04,.022,red,side(f));
   f.box(0,low+.15,u,.32,.30,.32,look.shelf,side(f));f.box(0,low+.325,u,.40,.05,.40,look.shelf,ALL_BUT_BACK(f));
   // The jewel-shaped openings of a real one are cut through on three sides.
   for(const a of [-1,0,1]){const g=new THREE.CircleGeometry(.062,plain?6:10).scale(1,.92,1).translate(0,0,.1615).rotateY(a*Math.PI/2);f.put(flat(g,0,low+.155,u),'black');if(!plain)f.put(flat(new THREE.CircleGeometry(.036,3,Math.PI/2).scale(1,1.2,1).translate(0,.052,.1612).rotateY(a*Math.PI/2),0,low+.155,u),'black');}

@@ -45,7 +45,7 @@ export function buildParallelCell(c:Cell,grid:Map<string,Cell>,add:ParallelAdd,f
  }else if(a==='service'){
   for(const side of [-1,1]){rod(add,new THREE.Vector3(x+(ew?-2:side*.95),floor+2.70,z+(ew?side*.95:-2)),new THREE.Vector3(x+(ew?2:side*.95),floor+2.70,z+(ew?side*.95:2)),.10,side<0?'steel':'parallelBlue');}
   p(0,2.90,0,ew?4:.65,.24,ew?.65:4,'steel');
-  if(lamp(c,4)){p(0,2.48,0,.3,.12,.3,'light');fixture(x,floor+2.39,z,'#d0b280');}
+  if(lamp(c,4)){const s=ew?0:.8,t=ew?.8:0;p(s,2.48,t,.3,.12,.3,'light');fixture(x+s,floor+2.39,z+t,'#d0b280');}
  }else if(lamp(c,4)){
   p(0,h-.22,0,a==='home'?.5:1.45,.12,.24,'steel');p(0,h-.31,0,a==='home'?.44:1.34,.03,.18,a==='hotel'?'light':'coolLight');fixture(x,floor+h-.40,z,a==='hotel'||a==='home'?'#e0bea0':a==='pool'?'#a6d4ce':'#b6c6ce');
  }

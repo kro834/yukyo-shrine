@@ -32,6 +32,8 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
   const slowed=()=>works?.pace(camera.position,now.elevation)??1;
   const footing=()=>layout.structures.at(Math.round(camera.position.x/4),Math.round(camera.position.z/4))<0?kindHere():'passage';
   const stay=(p:Placed)=>({x:p.x,y:p.y,z:p.z,running:false});
+  /** A clock that has lost its way moves nobody; let through, it would leave the eyes and the breath without a value for good. */
+  const passed=(dt:number)=>dt>0?dt:0;
   /** Where somebody is who does not walk: through the gate, on the lift, on the cart. */
   const carried=(dt:number)=>{
     if(goal.completed)return stay(camera.position);
@@ -48,7 +50,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
     stamina,legs,gait,kindHere,halt,
     /** By input −1…1. The hotel walks through here, and so does whoever has no use for a body with mass. */
     move(x:number,z:number,yaw:number,sprint:boolean,dt:number){
-      const ride=carried(dt);if(ride)return ride;
+      dt=passed(dt);const ride=carried(dt);if(ride)return ride;
       ground.refresh();if(hands.waiting)hands.walk({x:0,z:0},dt);
       if(low.forced)sprint=false;const wish=Math.hypot(x,z),allowed=posture.resolve(sprint,wish>.05)&&stamina.canSprint,way=worldVelocity({x,z},yaw);let pace=(posture.crouching?CROUCH_PACE:1)*uphill(way)*slowed();
       if(hotel){const blend=1-Math.exp(-dt*STROLL.glide);glide.x+=(x-glide.x)*blend;glide.z+=(z-glide.z)*blend;x=glide.x;z=glide.z;pace*=allowed?STROLL.run:STROLL.walk;}
@@ -57,7 +59,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
     },
     /** By velocity: `v` in m/s, seen from the view. Doors answer this body. */
     travel(v:Position,heading:number,running:boolean,dt:number){
-      const ride=carried(dt);if(ride)return ride;
+      dt=passed(dt);const ride=carried(dt);if(ride)return ride;
       ground.refresh();
       if(low.forced)running=false;const speed=Math.hypot(v.x,v.z),allowed=posture.resolve(running,speed>MOVING)&&stamina.canSprint,slow=(posture.crouching?CROUCH_PACE:1)*uphill(worldVelocity(v,heading))*slowed(),wish=worldVelocity({x:v.x*slow,z:v.z*slow},heading);
       hands.walk(wish,dt);headed(wish,1);

@@ -5,7 +5,8 @@ import type {Reading,Site} from './crossing-lanterns.ts';
 import {UPPER_ROOMS} from './dark-sight.ts';
 import type {Colour,District} from './districts.ts';
 import {areaTitle} from './hud-sample.ts';
-import {Ink,MapMemory,buildPlan,cellAt,cellIndex,districtCells,walkGraph,type MapPlan,type MapSource,type MapThing} from './ink-map.ts';
+import {Ink,MapMemory,buildPlan,cellAt,cellIndex,districtCells,STEPS,walkGraph,walkWays,type MapPlan,type MapSource,type MapThing} from './ink-map.ts';
+import {createSketch} from './map-sketch.ts';
 import type {Position} from './movement.ts';
 import type {Placement} from './placement.ts';
 import type {createSectorLayout} from './sector-layout.ts';
@@ -38,15 +39,20 @@ const SECOND=[...SECOND_DECK.cells,...Array.from({length:108},(_,i)=>({x:12+i%12
 
 /** The sheets of the three storeys, still blank. Only walls count: a cupboard is no wall on a map. */
 function* drawPlans({layout}:MapSite):Generator<string,readonly [MapPlan,MapPlan,MapPlan]>{
-  const ways=walkGraph(layout.walked,[...layout.obstacles,...stairRails]);
+  const work=walkWays(layout.walked,[...layout.obstacles,...stairRails]);let step=work.next();while(!step.done){yield 'ways';step=work.next();}
   yield 'ways';
-  const ground=buildPlan(0,layout.walked,ways,layout.doors,layout.rooms,isRed);
+  const ground=buildPlan(0,layout.walked,step.value,layout.doors,layout.rooms,isRed);
   yield 'sheet';
+  ground.sketch=createSketch(layout);
+  yield 'sketch';
   const second=buildPlan(1,SECOND,walkGraph(SECOND,[...SECOND_DECK.walls,...upperPartitions,...stairRails,...highRails]),upperDoors,UPPER_ROOMS,never);
   const third=buildPlan(2,THIRD_DECK.cells,walkGraph(THIRD_DECK.cells,[...THIRD_DECK.walls,...highRails]),[],[],never);
   yield 'sheets';
   return [ground,second,third];
 }
+type Plate=MapPlate&Pick<MapThing,'rise'>;
+/** The plates of the structures. The hoist lifts a body a storey, so right after its own plate follows a second one for the sheet above, known from the gallery it comes out on. */
+const platesOf=({structures}:MapSite['layout']):Plate[]=>mapPlates(structures).flatMap((p,i):Plate[]=>structures.placed[i].kind!=='hoist'?[p]:[{...p,rise:1},{...p,id:p.id+'-above',floor:1,rise:-1,cells:p.cells.flatMap(c=>STEPS.map(([dx,dz])=>({x:c.x+dx,z:c.z+dz}))).filter(c=>SECOND_DECK.grid.has(c.x+','+c.z))}]);
 /** Which district the ground of a cell belongs to, −1 for the ways between two districts. */
 function owners({layout,districts}:MapSite){
   const plots=layout.sectors.map(s=>({s,index:districts.findIndex(d=>d.centre.x===(s.x1+s.x2)*2&&d.centre.z===(s.z1+s.z2)*2)}));
@@ -68,16 +74,16 @@ export class CarriedMap{
   /** What each lantern last said, by district. */
   private readonly told=new Map<number,Reading>();
   private readonly here={x:0,z:0,yaw:0,floor:0 as Storey};private readonly eye={x:0,z:0,yaw:0,floor:0};
-  private readonly plates:readonly MapPlate[];
+  private readonly plates:readonly Plate[];
   private spot=-1;private wait=0;private needsLight=false;
 
   constructor(site:MapSite,plans:readonly [MapPlan,MapPlan,MapPlan]){
     const {layout,doors,districts,sites,beads,placeName}=site;
-    this.beads=beads;this.placeName=placeName;this.ownerOf=owners(site);this.centres=districts.map(d=>d.centre);this.plates=mapPlates(layout.structures);this.things=[...thingsOf(site),...this.plates.map(thing=>({thing,there:()=>true}))];
+    this.beads=beads;this.placeName=placeName;this.ownerOf=owners(site);this.centres=districts.map(d=>d.centre);this.plates=platesOf(layout);this.things=[...thingsOf(site),...this.plates.map(thing=>({thing,there:()=>true}))];
     this.memory=new MapMemory(districts.map(d=>({...(sites.find(s=>s.index===d.index)?.position??d.centre),kana:d.kana,colour:d.colour})),FLIGHTS);
     this.leaves=[0,1,2].map(floor=>new Map(doors.states.filter(d=>storeyOf(d.spec.floor??0)===floor).map(d=>[d.spec.x+','+d.spec.z,d])));
     this.inks=[new Ink(plans[0]),new Ink(plans[1]),new Ink(plans[2])];
-    this.source={inks:this.inks,marks:floor=>this.memory.marks(floor,this.inks[floor],this.found(),this.bundle()),player:()=>this.here,place:'',rooms:layout.rooms.length,legible:true};
+    this.source={inks:this.inks,marks:floor=>this.memory.marks(floor,this.inks[floor],this.found(),this.bundle()),player:()=>this.here,place:'',rooms:layout.rooms.length,legible:true,open:'white'};
   }
   /** Things that still lie where they were seen. What fell with a captured visitor has its own mark. */
   private found(){this.present.length=0;for(const t of this.things)if(t.there())this.present.push(t.thing);return this.present;}
@@ -99,14 +105,18 @@ export class CarriedMap{
   }
   /** A structure is known from the first of its floor on the sheet, and used by whoever has stood on it. */
   private recognise(){
-    const {level}=this.inks[0];
-    for(const p of this.plates)if(!p.used)for(const {x,z} of p.cells){const ink=level[cellIndex(x,z)];if(ink)this.memory.notice(p.id);if(ink>1){p.used=true;break;}}
+    this.plates.forEach((p,i)=>{
+      if(p.used)return;const {level}=this.inks[p.floor as Storey];
+      // Whoever only passes the upper end has not been lifted.
+      for(const {x,z} of p.cells){const ink=level[cellIndex(x,z)];if(ink)this.memory.notice(p.id);if(ink>1&&!p.floor){p.used=true;break;}}
+      if(p.floor)p.used=this.plates[i-1].used;
+    });
   }
   /** From a high place: the two districts next to it, thin, and every structure as far as one sees. */
   survey(at:Position){
     const near=this.centres.map((c,index)=>({index,far:Math.hypot(c.x-at.x,c.z-at.z)})).sort((a,b)=>a.far-b.far).slice(0,2);
     for(const {index} of near)this.inks[0].copy(districtCells(this.inks[0].plan,index,this.ownerOf).cells);
-    for(const p of this.plates)if(Math.hypot(p.x-at.x,p.z-at.z)<=FAR_VIEW)this.memory.notice(p.id);
+    for(const p of this.plates)if(!p.floor&&Math.hypot(p.x-at.x,p.z-at.z)<=FAR_VIEW)this.memory.notice(p.id);
   }
   /** A flame hands its district over: the ways through it, and the names of those they lead to. */
   lit(site:Site,reading:Reading){const own=districtCells(this.inks[0].plan,site.index,this.ownerOf);this.inks[0].copy(own.cells);this.told.set(site.index,reading);this.memory.lit(site.index,reading,own.linked);}

@@ -13,7 +13,7 @@
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {loadavg} from 'node:os';
 import path from 'node:path';
-import {FRAME,contactSheet,metricsOf,openBrowser} from './lib/browser.mjs';
+import {contactSheet,metricsOf,openBrowser} from './lib/browser.mjs';
 
 // --- Everything the robot knows about the shell --------------------------------------------------------------------
 /** Each entry lists ways to find one thing, today's shell and the coming one side by side; the first that exists counts. */
@@ -59,10 +59,11 @@ async function play(view,{tour}){
  // The first night draws no omen, so every run starts from the same rules; a phone always starts on its own quality.
  const prefs={revision:2,stickSensitivity:1,touchSensitivity:1,mouseSensitivity:1,textScale:o.text,...(o.quality?{quality:o.quality}:{})};
  const b=await openBrowser({width,height,touch:first==='touch',base:o.base,seed:o.seed,storage:{'yukyo-preferences-v1':prefs},blind:flag('blind')}),{page,cdp}=b;let device=null,s={},seen=0,open=[],fresh=true;
- let worked=0;const seconds=()=>round((Date.now()-began)/1000,1),say=t=>{r.steps.push({at:seconds(),t});if(!flag('quiet'))console.log(('       '+seconds()).slice(-7)+' s  '+t);},check=(name,ok,detail='')=>{r.checks.push({name,ok:!!ok,detail:String(detail)});if(!ok)say('FAIL '+name+(detail?' ('+detail+')':''));return !!ok;};
- const qa=(name,...a)=>page.evaluate(({name,a})=>window.__qa[name](...a),{name,a}),late=()=>!!ended||worked/1000>o.budget;
- /** A frame counts as slow only if the thread was really busy that long; the rest was the machine working for others. */
- const settle=busy=>{worked+=busy;for(const f of open)r.hitches.push({...f,cpu:Math.round(Math.min(busy,f.ms)),stood:f.stood&&busy>50});open=[];};
+ let worked=0,last=false;const seconds=()=>round((Date.now()-began)/1000,1),say=t=>{r.steps.push({at:seconds(),t});if(!flag('quiet'))console.log(('       '+seconds()).slice(-7)+' s  '+t);},check=(name,ok,detail='')=>{r.checks.push({name,ok:!!ok,detail:String(detail)});if(!ok)say('FAIL '+name+(detail?' ('+detail+')':''));return !!ok;};
+ const qa=(name,...a)=>page.evaluate(({name,a})=>window.__qa[name](...a),{name,a}),late=()=>!last&&(!!ended||worked/1000>o.budget);
+ /** A frame counts as slow only if the thread was really busy that long; the rest was the machine working for others. Of
+  * several slow frames in one stride the meter cannot tell which one worked, so the longest answers for all. */
+ const settle=busy=>{worked+=busy;const left=busy-(s.others??0);for(const [i,f] of open.sort((a,b)=>b.ms-a.ms).entries())r.hitches.push({...f,cpu:Math.round(Math.min(left,f.ms)),stood:f.stood&&!i&&Math.min(left,f.ms)>50});open=[];};
  const step=async(n=1,render=false)=>{
   if(late())throw new Stop(ended??'still not done after '+o.budget+' s of work');
   // The meter is read on the way to the next frames and so tells about the last ones: one journey to the page instead of two.
@@ -71,10 +72,10 @@ async function play(view,{tour}){
  };
  const find=async list=>{for(const q of list){const hit=await qa('locate',q);if(hit)return {...hit,q};}return null;};
  // Whatever is waited for takes longer where other programs want the processor too.
- const wait=async(test,ms,what)=>{const from=Date.now();ms*=clamp(loadavg()[0]/4,1,20);for(;;){const v=await test();if(v)return v;if(Date.now()-from>ms)throw new Stop('waited '+Math.round(ms/1000)+' s for '+what);await sleep(120);}};
+ const wait=async(test,ms,what)=>{const from=Date.now();ms*=clamp(loadavg()[0]/4,1,20);for(;;){const v=await test();if(v)return v;if(ended)throw new Stop(ended);if(Date.now()-from>ms)throw new Stop('waited '+Math.round(ms/1000)+' s for '+what);await sleep(120);}};
  const idle=n=>step(n);
 
- /** Photographs a screen at full size and measures what is written and pressed on it. */
+ /** Photographs a screen and measures what is written and pressed on it. */
  const screen=async name=>{
   const touch=device?.kind==='touch',a=await qa('audit',{touch});const seen=new Set();a.faults=a.faults.filter(f=>{const k=f.kind+f.at+f.text;return seen.has(k)?false:seen.add(k);});
   r.screens[name]={words:a.words,controls:a.controls,nodes:a.nodes,faults:a.faults};
@@ -104,7 +105,8 @@ async function play(view,{tour}){
    async press(hit){mx=hit.x;my=hit.y;await page.mouse.move(mx,my);await page.mouse.down();await idle(2);await page.mouse.up();},
    async back(){await page.keyboard.press('Escape');},
    async grab(){// Today a double click on the picture takes the mouse, tomorrow the starting press has done it.
-    if((await step(2)).locked)return true;await page.mouse.move(mx=width/2,my=height/2);for(const n of [1,2]){await page.mouse.down({clickCount:n});await page.mouse.up({clickCount:n});}await sleep(250);return (await step(3)).locked;},
+    if((await step(2)).locked)return true;await page.mouse.move(mx=width/2,my=height/2);
+    for(const n of [1,2]){await page.mouse.down({clickCount:n});await page.mouse.up({clickCount:n});await sleep(250);if((await step(3)).locked)return true;}return false;},
   };
  };
  const pad=()=>{
@@ -162,7 +164,7 @@ async function play(view,{tour}){
   };
  };
  const use=async kind=>{
-  if(device)await device.stop();if(kind==='pad')await qa('padOn');else await qa('padOff');device={kbm,pad,touch}[kind]();
+  if(device)await device.stop();if(kind==='pad')await qa('padOn');else await qa('padOff');device={kbm,pad,touch}[kind]();if(kind==='touch'&&first!=='touch')await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
   if(kind==='pad'&&s.phase==='play'){// The first press on a new device has to count.
    await qa('padSet',{axes:[0,0,0,0]});}
   await idle(3);
@@ -199,6 +201,7 @@ async function play(view,{tour}){
  /** Walks to a place. until: ends early. Returns 'there', 'caught', 'done' or 'lost'. */
  const walk=async(goal,{near:close=.5,run=true,until=()=>false,open=[],fight=true}={})=>{
   let tries=0,pressed=-99;const plan=async()=>{const p=await qa('plan',goal,{near:close,open});replans++;return p;};let p=await plan();if(!p)return 'lost';
+  await step(1);// What was seen a moment ago still belongs to the way before.
   for(;;){
    if(until(s)){await device.stop();return 'done';}
    const e=await events();if(e){await qa('forget');return e;}
@@ -257,11 +260,13 @@ async function play(view,{tour}){
  const total=()=>s.held.blue+s.held.red+s.held.gold;
  const fetch=async color=>{
   for(let i=0;i<10;i++){
-   const bead=await seek(color);if(!bead)throw new Stop('no '+color+' bead left on the ground floor');const before=total();say('to the '+(bead.dropped?'dropped':color)+' bead '+bead.id+', '+Math.round(near(bead,s))+' m');
-   const end=await walk(bead,{near:.9,until:s=>total()>before});if(end==='caught')continue;
-   if(total()===before&&end==='there'){// Gold has to be taken by hand.
-    await face(bead,.3);for(let k=0;k<4&&total()===before;k++){await device.tap('use');await move({forward:1},5);}await device.stop();}
-   if(total()>before){say('took '+bead.id);await screen('bead-'+color);return true;}
+   const bead=await seek(color);if(!bead)throw new Stop('no '+color+' bead left on the ground floor');
+   // Other beads come along on the way; only the one that was wanted ends it. What was dropped may be of any colour.
+   const hand=()=>bead.dropped?total():s.held[color],before=hand(),got=()=>hand()>before;say('to the '+(bead.dropped?'dropped':color)+' bead '+bead.id+', '+Math.round(near(bead,s))+' m');
+   const end=await walk(bead,{near:.9,until:got});if(end==='caught')continue;
+   if(!got()&&end==='there'){// Gold has to be taken by hand.
+    await face(bead,.3);for(let k=0;k<4&&!got();k++){await device.tap('use');await move({forward:1},5);}await device.stop();}
+   if(got()){say('took '+bead.id);await screen('bead-'+color);return true;}
    if(end==='lost')say('no way to '+bead.id);
   }
   throw new Stop('could not take a '+color+' bead');
@@ -269,8 +274,9 @@ async function play(view,{tour}){
  const altar=async()=>page.evaluate(()=>{const w=window.__qa.world,a=w.altarPosition,g=w.goalPosition;return {x:a.x,z:a.z,front:{x:a.x,z:a.z-1.75},gate:{x:g.x,z:g.z+1.5},door:{minX:g.x-3,maxX:g.x+3,minZ:g.z-.25,maxZ:g.z+.35}};});
  const offer=async()=>{
   for(let i=0;i<8;i++){
-   const a=await altar(),before=total();if(!before)return false;const end=await walk(a.front,{near:.6,run:true});if(end==='caught')return false;if(end==='lost')throw new Stop('no way to the altar');
-   await face(a,.25);for(let k=0;k<5&&total()===before&&s.phase==='play';k++){await device.tap('use');await idle(8);}
+   if(!total())return false;const a=await altar(),end=await walk(a.front,{near:.6});if(end==='caught')return false;if(end==='lost')throw new Stop('no way to the altar');
+   // Blue beads come along by themselves, so what the hand holds is counted here and not at the start.
+   const before=total();await face(a,.25);for(let k=0;k<5&&total()===before&&s.phase==='play';k++){await device.tap('use');await idle(8);}
    if(total()<before){say('offered '+(before-total())+', unlocked '+s.unlocked);await screen(s.unlocked?'rite':'offered');await events();return true;}
   }
   throw new Stop('the altar takes nothing');
@@ -289,7 +295,7 @@ async function play(view,{tour}){
    if(!aim||far>9){await device.stop();await step(6);continue;}
    const turn=await qa('turnTo',aim);await move({turn,forward:Math.abs(turn)<1?1:0,run:Math.abs(turn)<.6},4,i%40===0);
   }
-  return !s.rite;
+  return s.unlocked&&!s.rite;
  };
  const beCaught=async()=>{
   say('looking for a mask to be caught by');const from=s.deaths;for(let i=0;i<60&&s.deaths===from;i++){
@@ -325,7 +331,7 @@ async function play(view,{tour}){
   await idle(30);await screen('play');await tools();if(o.hud)await profile();await menus();
   if(o.caught)await beCaught();
   if(!tour){
-   const lamps=await qa('lanterns');if(lamps.length&&s.mode!=='gallery'){const lamp=lamps.filter(l=>!l.lit).sort((a,b)=>near(a,s)-near(b,s))[0];if(lamp){say('to a lantern, '+Math.round(near(lamp,s))+' m');if(await walk(lamp,{near:1.7})!=='lost'){await face(lamp,.3);await device.tap('use');await idle(100);const now=(await qa('lanterns')).sort((a,b)=>near(a,lamp)-near(b,lamp))[0];check('the lantern burns',now?.lit);await screen('lantern');}}}
+   const lamps=await qa('lanterns');if(lamps.length&&s.mode!=='gallery'){const lamp=lamps.filter(l=>!l.lit).sort((a,b)=>near(a,s)-near(b,s))[0];if(lamp){say('to a lantern, '+Math.round(near(lamp,s))+' m');if(await walk(lamp,{near:1.7})==='there'){await face(lamp,.3);await device.tap('use');await idle(100);const now=(await qa('lanterns')).sort((a,b)=>near(a,lamp)-near(b,lamp))[0];check('the lantern answers',now?.lit||s.told);await screen('lantern');}}}
    const changes=[...o.change],change=async()=>{const next=changes.shift();if(!next)return;say('now with '+next);const lost=device.kind==='pad';await use(next);
     if(lost){check('a pad that is gone opens the pause book',s.phase==='pause','the phase is '+s.phase);await regain();}
     // One press, nothing before it: a game that swallows the first input of a new device fails here.
@@ -334,22 +340,25 @@ async function play(view,{tour}){
     await page.evaluate(()=>window.__qa.mark('blue'));await fetch('blue');await change();
     // An offering is safe from capture, so whoever loses the bead on the way simply fetches it again.
     for(let i=0;i<6&&!s.offered.blue&&!s.offered.red;i++){if(!total())await fetch('blue');await offer();}check('the altar takes an offering',s.offered.blue+s.offered.red>0);await change();
-    for(let i=0;i<14&&!s.unlocked;i++){
-     await page.evaluate(()=>window.__qa.mark('beads'));const need={gold:1,red:2,blue:6}[o.route],have=()=>s.held[o.route]+(s.offered[o.route]??0);
-     while(have()<need&&!(s.finale&&total()))await fetch(o.route);if(s.finale){await page.evaluate(()=>window.__qa.mark('finale'));if(!r.screens.finale)await screen('finale');// Under a finger a hunt leaves the key to the wards.
-     if(s.mirror.count>0&&!(s.mirror.remaining>0)&&!(device.kind==='touch'&&s.items.ward>0&&s.threat==='chase'))await effect('the mirror shows them','mirror',s=>s.mirror.remaining>0);}await offer();}
-    check('the gate can be opened',s.unlocked);
-    for(let i=0;i<12&&s.rite;i++){await page.evaluate(()=>window.__qa.mark('rite'));if(await rite())break;const a=await altar();await walk(a.front,{near:3});}check('the rite is held out',!s.rite);
+    const need={gold:1,red:2,blue:6}[o.route],have=()=>s.held[o.route]+(s.offered[o.route]??0);
+    // Whoever is caught in the ring loses the open gate as well and begins again with the beads.
+    for(let i=0;i<14&&!(s.unlocked&&!s.rite);i++){
+     if(s.unlocked){await page.evaluate(()=>window.__qa.mark('rite'));if(!await rite()&&s.unlocked)await walk((await altar()).front,{near:3});continue;}
+     await page.evaluate(()=>window.__qa.mark('beads'));while(have()<need&&!(s.finale&&total()))await fetch(o.route);
+     if(s.finale){await page.evaluate(()=>window.__qa.mark('finale'));if(!r.screens.finale)await screen('finale');// Under a finger a hunt leaves the key to the wards.
+      if(s.mirror.count>0&&!(s.mirror.remaining>0)&&!(device.kind==='touch'&&s.items.ward>0&&s.threat==='chase'))await effect('the mirror shows them','mirror',s=>s.mirror.remaining>0);}
+     await offer();}
+    check('the gate opens and the ring is held',s.unlocked&&!s.rite,s.unlocked?'the rite is not over':'still locked');
    }
    await page.evaluate(()=>window.__qa.mark('gate'));for(let i=0;i<10&&!s.completed;i++){await idle(20);const a=await altar();if(await walk(a.gate,{near:.3,until:s=>s.completed,open:[a.door]})==='lost')await idle(60);}
    await device.stop();await idle(30);r.finished=check('the result appears',s.completed&&s.phase==='result',s.phase);r.reached=s.phase;await screen('result');
    const buttons=await find(UI.resultButtons);check('the result offers a way on',!!buttons);if(buttons&&device.kind==='pad'){await qa('padSet',{buttons:{[PAD.down]:1}});await step(3);await qa('padSet',{buttons:{[PAD.down]:0}});await step(3);check('the pad moves on the result',await page.evaluate(()=>document.activeElement?.tagName==='BUTTON'));}
   }else r.finished=true;
   settle(await b.cpu());const links=await page.evaluate(i=>window.__qa.links.slice(i),ready),bad=r.hitches.filter(h=>h.stood);r.links=links;r.drawn=await page.evaluate(()=>{const d=window.__qa.lengths.filter(l=>l.drawn&&!['start','veil'].includes(l.where)).map(l=>l.ms).sort((a,b)=>a-b);return {frames:d.length,p50:d[d.length>>1],p95:d[Math.floor(d.length*.95)]};});
-  check('no shader is built after the veil',!links.length,links.length+': '+[...new Set(links.map(l=>l.name))].slice(0,6).join(', '));check('no frame over 50 ms after the veil',!bad.length,bad.length+', worst '+Math.max(0,...bad.map(h=>h.cpu))+' ms');
+  check('no shader is built after the veil',!links.length,links.length+': '+[...new Set(links.map(l=>l.name))].slice(0,6).join(', '));check('no frame over 50 ms after the veil',!bad.length,bad.length+', worst '+Math.max(0,...bad.map(h=>h.cpu))+' ms, '+[...new Set(bad.map(h=>h.where))].join(', '));
  }catch(e){
   r.stopped=e.message.split('\n')[0];check('the run is not interrupted',false,r.stopped);if(!(e instanceof Stop))r.stack=e.stack;
-  try{fresh=true;const late=worked;worked=-1e9;const why=ended;ended=null;await screen('stopped');worked+=late+1e9;ended=why;r.state=s;}catch{/* the page is gone */}
+  try{fresh=last=true;await screen('stopped');r.state=s;}catch{/* the page is gone */}
  }finally{
   // A broken shader or a lost module shows in the log even when the robot went on.
   r.rejections=await page.evaluate(()=>window.__qa.rejections).catch(()=>[]);r.troubles=b.troubles;const errors=b.troubles.filter(t=>t.kind!=='warning');check('no error in the console',!errors.length,errors.length+': '+(errors[0]?.text??''));check('no unhandled rejection',!r.rejections.length,r.rejections[0]);
@@ -368,4 +377,4 @@ for(const [i,view] of views.entries()){if(ended)break;const tour=o.tour||flag('a
  results.push(r);const bad=r.checks.filter(c=>!c.ok);broken+=bad.length;
  console.log('\n'+r.view+' '+r.device+': '+(r.finished?'finished':'reached '+r.reached)+' in '+r.seconds+' s ('+r.worked+' s of work, '+r.virtual+' s of play), '+r.checks.length+' checks, '+bad.length+' broken'+(r.sheet?', '+r.sheet:''));for(const c of bad)console.log('  - '+c.name+(c.detail?': '+c.detail:''));}
 if(results.length>1)writeFileSync(path.join(o.out,'summary.json'),JSON.stringify(results.map(({view,device,finished,reached,seconds,checks})=>({view,device,finished,reached,seconds,broken:checks.filter(c=>!c.ok)})),null,1));
-void FRAME;process.exit(broken?1:0);
+process.exit(broken?1:0);

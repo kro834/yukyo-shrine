@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSectorLayout} from '../app/sector-layout.ts';
+import {STAGES,type StageId} from '../app/stage-profile.ts';
+import {HALF,Ink,SPAN,buildPlan,cellIndex} from '../app/ink-map.ts';
+import {CELL_PX,MAP_SKIN,allCells,paintCells,paintMarks,type MapView} from '../app/ink-raster.ts';
+import {brushPath,createSketch,nameColumns,paintGate,seen,shown,spread,type MapSketch} from '../app/map-sketch.ts';
+import {KINDS} from '../app/structures/index.ts';
+
+type Call=[string,...unknown[]];
+/** A canvas that only remembers. */
+const recorder=()=>{const calls:Call[]=[],bag:Record<string,unknown>={canvas:{width:SPAN*CELL_PX,height:SPAN*CELL_PX},createPattern:()=>'ink',getImageData:(_x:number,_y:number,w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})};
+ const ctx=new Proxy(bag,{get:(t,k)=>k in t?t[k as string]:(...a:unknown[])=>{calls.push([k as string,...a]);},set:(t,k,v)=>{t[k as string]=v;calls.push(['='+String(k),v]);return true;}}) as unknown as CanvasRenderingContext2D;return {calls,ctx};};
+const world=globalThis as {Path2D?:unknown;document?:unknown};
+world.Path2D??=class{d:string;constructor(d=''){this.d=d;}moveTo(){}lineTo(){}arc(){}};
+world.document??={createElement:()=>({width:0,height:0,getContext:()=>recorder().ctx})};
+
+const houses=new Map<string,ReturnType<typeof raise>>();
+function raise(stage:StageId,seed:number){const layout=createSectorLayout(seed,stage),sketch=createSketch(layout),plan={...buildPlan(0,layout.walked,new Map(),[],[],()=>false),sketch};return {layout,sketch,plan};}
+/** One house at a time is large enough to be raised once. */
+const house=(stage:StageId,seed=1)=>{const key=stage+seed;let h=houses.get(key);if(!h)houses.set(key,h=raise(stage,seed));return h;};
+const stages=Object.keys(STAGES) as StageId[],of=(s:MapSketch,kind:string)=>s.marks.filter(m=>m.kind===kind),view:MapView={x:0,z:0,cx:400,cy:400,turn:0,cell:8,pin:17,width:800,height:800};
+
+void test('every house has its name, and every lane its moons and its gates',()=>{
+ for(const stage of stages){
+  const {layout,sketch}=house(stage),{plan,movers}=layout;
+  assert.equal(sketch.names.length,25,stage);assert.deepEqual(sketch.names.map(n=>n.text),plan.buildings.map(b=>b.name));
+  for(const n of sketch.names){const [x,z]=plan.lanterns[n.building];assert.equal(n.by,cellIndex(x,z));assert.ok(layout.walked.some(c=>c.x===x&&c.z===z),'a name waits for ground that can be walked');const b=plan.buildings[n.building];for(const [a,c] of [[n.x,n.z],...n.also])assert.ok(Math.abs(a-b.cx)<=8&&Math.abs(c-b.cz)<=9,stage+' '+n.text+' lies in its own house');}
+  assert.equal(of(sketch,'moon').length,movers.moons.length);assert.equal(movers.moons.length,12,stage);assert.deepEqual(of(sketch,'moon').map(m=>m.n).sort((a,b)=>a-b),[...Array(12).keys()]);
+  const gates=of(sketch,'gate');assert.equal(gates.length,movers.gates.length);assert.equal(new Set(gates.map(g=>g.x+','+g.z)).size,gates.length,'one sign at each mouth');
+  for(const [i,g] of gates.entries()){const m=movers.gates[i];assert.deepEqual([g.x*4,g.z*4,g.n],[m.x,m.z,m.colour==='white'?0:1]);assert.ok(g.by.length===2&&g.by.every(j=>j>=0));}
+ }
+});
+void test('water lies in moats and ponds only, and never under a floor',()=>{
+ for(const stage of stages){
+  const {layout,sketch,plan}=house(stage),water=new Set(layout.plan.gardens.filter(g=>['moat','pond','torii'].includes(g.motif)).flatMap(g=>g.cells.map(([x,z])=>cellIndex(x,z))));
+  for(let i=0;i<sketch.ground.length;i++){assert.equal(sketch.ground[i]===1,water.has(i));assert.equal(sketch.ground[i]>0,sketch.gardens[i]>0);}
+  for(const [k,g] of layout.plan.gardens.entries()){assert.equal(sketch.long[k],g.type==='moat'?1:0);for(const i of sketch.rim[k])assert.ok(plan.cell[i],'a rim is floor');}
+ }
+});
+void test('without ink there is nothing, and a garden comes with the first floor beside it',()=>{
+ for(const stage of ['shrine','ultrareal','outer'] as const){
+  const {sketch,plan}=house(stage),ink=new Ink(plan);
+  for(let i=0;i<sketch.gardens.length;i++)assert.equal(seen(ink,i),0);for(const m of sketch.marks)assert.equal(shown(ink,m),false);
+  const {calls,ctx}=recorder();paintCells(ctx,ink,allCells());assert.ok(!calls.some(c=>['moveTo','lineTo','arc','ellipse','quadraticCurveTo','fillText'].includes(c[0])||c[0]==='fill'),'a blank sheet is blank');
+  assert.ok(!(()=>{const {calls,ctx}=recorder();paintMarks(ctx,[],ink,view);return calls;})().some(c=>c[0]==='fillText'||c[0]==='arc'),'no name and no gate on it either');
+  for(const [k,rim] of sketch.rim.entries()){
+   if(!rim.length)continue;const one=new Ink(plan);one.copy([rim[0]]);const own=[...sketch.gardens.keys()].filter(i=>sketch.gardens[i]===k+1),known=own.map(i=>seen(one,i));
+   if(sketch.long[k])assert.ok(known.some(v=>v===1)&&known.every((v,n)=>v===0||Math.hypot(own[n]%SPAN-rim[0]%SPAN,(own[n]/SPAN|0)-(rim[0]/SPAN|0))<8),'a moat only as far as one sees');else assert.ok(known.every(v=>v===1));
+  }
+ }
+});
+void test('whatever new ink brings out is painted at once, in any order the same',()=>{
+ const {sketch,plan}=house('shrine');
+ // What a cell changes on the sheet lies inside what is painted when it gets ink.
+ for(let i=0;i<plan.cell.length;i+=7){
+  if(!plan.cell[i])continue;const before=new Ink(plan),after=new Ink(plan);after.copy([i]);const told=new Set([i]);spread(sketch,[i],j=>told.add(j));
+  for(let j=0;j<sketch.gardens.length;j++)if(sketch.gardens[j]&&seen(after,j)!==seen(before,j))assert.ok(told.has(j),'garden '+j);
+  for(const m of sketch.marks)if((m.kind==='grove'||m.kind==='court')&&shown(after,m))assert.ok(told.has(cellIndex(Math.round(m.x),Math.round(m.z))),m.kind);
+ }
+});
+void test('the picture of a house is the same every time',()=>{
+ const plain=(s:MapSketch)=>JSON.stringify([[...s.ground],s.rim,s.marks,s.names]);
+ const again=createSketch(createSectorLayout(1,'shrine'));assert.equal(plain(again),plain(house('shrine').sketch));
+});
+void test('an open gate and a shut one differ in shape, not only in colour',()=>{
+ const draw=(black:boolean,open:boolean,across=0)=>{const {calls,ctx}=recorder();paintGate(ctx,50,50,4,black,open,across,1,MAP_SKIN);return calls;},rings=(c:Call[])=>c.filter(l=>l[0]==='arc').length,bars=(c:Call[])=>c.filter(l=>l[0]==='lineTo').length;
+ for(const black of [false,true]){assert.ok(rings(draw(black,true))>rings(draw(black,false)));assert.equal(bars(draw(black,true)),0);assert.ok(bars(draw(black,false))>0);}
+ const [,x,y]=draw(false,false,Math.PI/2).findLast(l=>l[0]==='lineTo')! as [string,number,number];assert.ok(Math.abs(x-50)<.01&&y>56,'the bar lies across the way');
+ // The open white one is filled with light, the open black one is a hole.
+ const fills=(black:boolean)=>draw(black,true).filter(l=>l[0]==='=fillStyle').at(-1)![1];assert.notEqual(fills(false),fills(true));
+});
+void test('at the bell the old signs stay under the new ones until these have come through',()=>{
+ const {plan,sketch}=house('shrine'),ink=new Ink(plan);ink.all();const arcs=(say:Parameters<typeof paintMarks>[5])=>{const {calls,ctx}=recorder();paintMarks(ctx,[],ink,view,MAP_SKIN,say);return calls.filter(c=>c[0]==='arc').length;};
+ const still=arcs({open:'black',was:'black',bled:1}),half=arcs({open:'black',was:'white',bled:.5});assert.ok(of(sketch,'gate').length>0&&half>still);assert.equal(arcs({open:'black',was:'white',bled:1}),still);
+});
+void test('names stand in columns as on the boards, and give way to things',()=>{
+ assert.deepEqual(nameColumns('縁の下・一の渦'),{place:'縁の下',what:'一の渦'});assert.deepEqual(nameColumns('拝殿'),{place:'',what:'拝殿'});
+ const {plan,sketch}=house('shrine'),n=sketch.names[12],ink=new Ink(plan);ink.copy([n.by]);
+ const words=(o:{marks?:Parameters<typeof paintMarks>[1];me?:{x:number;y:number}}={})=>{const {calls,ctx}=recorder();paintMarks(ctx,o.marks??[],ink,view,MAP_SKIN,{me:o.me??null});return calls.filter(c=>c[0]==='fillText').map(c=>c[1]).join('');},{place,what}=nameColumns(n.text);
+ assert.equal(words(),what+place);
+ const x=400+n.x*8,y=400+n.z*8;assert.equal(words({me:{x,y}}),'','the visitor is never written over');
+ assert.equal(words({marks:[{kind:'note',x:n.x*4,z:n.z*4}]}),'','nor is a thing');
+});
+void test('a brushed mark keeps its picture',()=>{
+ // A square with a hole: two outlines, the inner one the other way round.
+ const d=brushPath(['####','#..#','#..#','####']);assert.equal(d.split('Z').length-1,2);assert.equal((d.match(/Q/g)??[]).length,8);
+ for(const kind of KINDS){const own=stages.filter(stage=>kind.mark(stage).some(r=>r.includes('#')));assert.ok(own.length,kind.id);for(const stage of own){
+  const rows=kind.mark(stage),d=brushPath(rows),numbers=d.match(/-?[\d.]+/g)!.map(Number);assert.ok(rows.length===12&&rows.every(r=>r.length===12),kind.id);assert.ok(numbers.every(v=>v>=-.2&&v<=12.2),kind.id);assert.ok(d.startsWith('M')&&d.endsWith('Z'));
+  // The area of the outline by its corners is the number of dabs, up to the tremble of the hand.
+  let area=0;for(const loop of d.split('Z').filter(Boolean)){const p=[...loop.matchAll(/Q(-?[\d.]+) (-?[\d.]+)/g)].map(m=>[+m[1],+m[2]]);p.forEach(([x,y],i)=>{const [a,b]=p[(i+1)%p.length];area+=(x*b-a*y)/2;});}
+  const dabs=rows.join('').split('#').length-1;assert.ok(Math.abs(area-dabs)<dabs*.12+2,kind.id+' '+area+' '+dabs);
+ }}
+});
+void test('HALF of the raster holds every house',()=>{for(const stage of stages){const {sketch}=house(stage);for(const m of sketch.marks)assert.ok(Math.abs(m.x)<=HALF&&Math.abs(m.z)<=HALF);}});

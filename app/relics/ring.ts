@@ -21,7 +21,7 @@ void main(){float r=length(q);
   float cut=burn*1.06,edge=smoothstep(cut,cut+.02,a+.02*n(vec2(a*90.0,3.0)));ink*=mix(1.0,edge,step(.0001,burn));
   float ember=step(.0001,burn)*smoothstep(cut+.030,cut+.004,a)*edge;
   // Vermilion ink: a seal on the floor, one of the few honest uses of the colour.
-  float k=ink*mix(.80,.46,rest);if(k<.01)discard;gl_FragColor=vec4(mix(vec3(.300,.036,.020),vec3(1.9,.52,.09),ember),max(k,ember*ink));}
+  float k=ink*mix(.80,.56,rest);if(k<.01)discard;gl_FragColor=vec4(mix(vec3(.300,.036,.020),vec3(1.9,.52,.09),ember),max(k,ember*ink));}
  // Ink on the floor sinks into the fog together with the floor.
  gl_FragColor.a*=exp(-fogDensity*fogDensity*far_*far_);
  #include <tonemapping_fragment>

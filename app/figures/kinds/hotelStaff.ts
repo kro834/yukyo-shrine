@@ -17,6 +17,9 @@ const held=(side:number,fingers:Vec,back:Vec)=>{YY.set(...fingers).normalize().n
 const clasped={L:held(1,[-.90,-.42,.05],[0,.08,1]),R:held(-1,[.90,-.42,.05],[0,.08,1])},both=(fingers:Vec,back:Vec)=>({L:held(1,fingers,back).multiply(clasped.L.clone().invert()),R:held(-1,[-fingers[0],fingers[1],fingers[2]],[-back[0],back[1],back[2]]).multiply(clasped.R.clone().invert())});
 const CLASP=both([-.90,-.42,.05],[0,.08,1]),THIGHS=both([-.10,-.97,.12],[.12,.10,1]),SIDES=both([0,-1,.04],[1,0,.12]),TUG=both([-.10,-.98,-.05],[.35,0,1]),OFFER=both([.22,.10,1],[0,-1,.1]),CURL={L:new THREE.Vector3(0,0,1).applyQuaternion(clasped.L),R:new THREE.Vector3(0,0,-1).applyQuaternion(clasped.R)};
 
+/** Only the backs of the gloves are clean. Palms, edges and wrists are grey from the brass he polishes, so that from behind nothing
+ * on them is white. `u` runs round a hand or a finger, .25 is its back. */
+const worn=(u:number)=>1-.26*smooth(.70,-.10,Math.sin(u*Math.PI*2));
 /** A hand in a cotton glove a little too large. `bare` is the hand without it: thinner, with nails. The fingers lie side by
  * side; nobody ever taught him to spread them. Described as if it hung down: a out of its back, b up the arm, c to the thumb. */
 function glove(s:Sculpt,k:'L'|'R',d:number,bare:boolean,fine:number){
@@ -25,12 +28,12 @@ function glove(s:Sculpt,k:'L'|'R',d:number,bare:boolean,fine:number){
  s.bone(name+'-fingers',name,at(0,knuckle,.002));s.bone(name+'-tips',name+'-fingers',at(-.004,mid,.002));s.bone(name+'-thumb',name,at(-.004,-.030,.030));
  // One skin from the wrist down to the roots of the fingers; the first two rows lie inside the sleeve and follow the arm.
  const sleeve_=[[-.034,.0255,.0270],[-.014,.0250,.0268]] as const,palm=[[.004,.0215,.0275,.001],[-.016,.0205,.0290,.002],[-.036,.0208,.0375,.004],[-.062,.0184,.0415,.002],[-.082,.0152,.0412,.0],[-.096,.0075,.0370,-.001]] as const,into=new THREE.Vector3(d*.051,.008,-.045).normalize(),side=new THREE.Vector3(),deep=new THREE.Vector3();
- s.net({nu:Math.round(13*fine),nv:sleeve_.length+palm.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff,bind:(p,_u,v)=>{const j=Math.round(v*(sleeve_.length+palm.length-1));if(j<2)return 'fore'+k;const t=smooth(knuckle+.018,knuckle-.008,along(p));return [[name,1-t],[name+'-fingers',t]];},at:(u,v,out)=>{
+ s.net({nu:Math.round(13*fine),nv:sleeve_.length+palm.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff,shade:(_p,u,v)=>worn(u)*mix(.82,1,smooth(.20,.55,v)),bind:(p,_u,v)=>{const j=Math.round(v*(sleeve_.length+palm.length-1));if(j<2)return 'cuff'+k;const t=smooth(knuckle+.018,knuckle-.008,along(p));return [[name,1-t],[name+'-fingers',t]];},at:(u,v,out)=>{
   const j=Math.round(v*(sleeve_.length+palm.length-1)),a=u*Math.PI*2,sin=Math.sin(a),cos=Math.cos(a);
   if(j<2){const [q,rx,rz]=sleeve_[j];side.set(d,0,0).applyQuaternion(turn);side.addScaledVector(into,-side.dot(into)).normalize();deep.crossVectors(into,side).multiplyScalar(-d);out.copy(wrist).addScaledVector(into,-q).addScaledVector(side,sin*rx*g).addScaledVector(deep,cos*rz*g);return;}
   const [b,rx,rz,c]=palm[j-2],bump=sin>0&&j>5?.0024*Math.cos((cos*rz-.001)/.0197*Math.PI*2)*(j===6?1:.6):0;place((sin*rx+bump-(sin<0&&j>3&&j<7?.0025*sin*sin:0))*g,b,(c+cos*rz)*g,out);}});
  // A finger: root, first joint, a slight thickening at the second, a blunt end. The little one curls furthest.
- const digit=(rows:readonly (readonly [number,number])[],path:(q:number)=>Vec,r:number,bind:Bind)=>s.net({nu:7,nv:rows.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff,bind,shade:(_p,_u,v)=>mix(.78,1,smooth(0,.35,v)),at:(u,v,out)=>{
+ const digit=(rows:readonly (readonly [number,number])[],path:(q:number)=>Vec,r:number,bind:Bind)=>s.net({nu:7,nv:rows.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff,bind,shade:(_p,u,v)=>mix(.78,1,smooth(0,.35,v))*worn(u),at:(u,v,out)=>{
   const [q,w]=rows[Math.round(v*(rows.length-1))],[a0,b0,c0]=path(q),[a1,b1,c1]=path(q+.02),l=Math.hypot(a1-a0,b1-b0,c1-c0),ta=(a1-a0)/l,tb=(b1-b0)/l,a=u*Math.PI*2,sin=Math.sin(a)*r*w,cos=Math.cos(a)*r*w,tc=(c1-c0)/l;
   place(a0-tb*sin,b0+ta*sin+tc*cos,c0+cos,out);}});
  const FINGER=[[-.08,1],[.20,1],[.42,.96],[.50,1.02],[.74,.92],[.91,.84],[.985,.58]] as const;
@@ -43,6 +46,7 @@ function glove(s:Sculpt,k:'L'|'R',d:number,bare:boolean,fine:number){
  // Three seams on the back; the wrist is closed with one button.
  if(!bare){for(const c of [.0165,0,-.0165])s.strand([at(.0212,-.030,c*.8),at(.0192,-.056,c),at(.0166,-.080,c*1.10)],.0012,.0010,{steps:2,flat:.7,stuff:COTTON,bind:name,occlusion:.3});s.ball(at(-.0215,-.012,.004),[.0055,.0055,.0055],{around:7,steps:4,stuff:COTTON,bind:name});}
 }
+const FOREARM={L:new THREE.Vector3(WRIST[0]-ELBOW[0],WRIST[1]-ELBOW[1],WRIST[2]-ELBOW[2]).normalize(),R:new THREE.Vector3(ELBOW[0]-WRIST[0],WRIST[1]-ELBOW[1],WRIST[2]-ELBOW[2]).normalize()};
 const DOWN={L:new THREE.Vector3(0,1,0).applyQuaternion(clasped.L),R:new THREE.Vector3(0,1,0).applyQuaternion(clasped.R)};
 
 type Shoe={x:number;y:number;z:number;pitch:number;bear:number;/** How far the drawn foot stands from its footfall. */ox:number;oz:number;/** Where it was when he halted. */fx:number;fz:number;/** The footfall in the last picture, and whether it bore him. */lz:number;down:boolean};
@@ -81,7 +85,7 @@ export const hotelStaff:Design={
  build(s,variant){
   const fine=s.detail<1?.80:1,mirrored=([x,y,z]:Vec,d:number):Vec=>[x*d,y,z];
   s.bone('hips',null,[0,PELVIS,0]);s.bone('spine','hips',[0,1.02,0]);s.bone('chest','spine',[0,1.20,-.005]);s.bone('neck','chest',[0,1.452,-.012]);s.bone('head','neck',[0,1.530,.002]);
-  for(const [k,d] of [['L',1],['R',-1]] as const){s.bone('eye'+k,'head',[d*EYE[0],EYE[1],EYE[2]]);s.bone('arm'+k,'chest',mirrored(SHOULDER,d));s.bone('fore'+k,'arm'+k,mirrored(ELBOW,d));s.bone('hand'+k,'fore'+k,[d*WRIST[0],WRIST[1],WRIST[2]+OVER[k]]);s.bone('thigh'+k,'hips',[d*FOOT,HIP,0]);s.bone('shin'+k,'thigh'+k,[d*FOOT,KNEE,.012]);s.bone('foot'+k,'shin'+k,[d*FOOT,ANKLE,0]);}
+  for(const [k,d] of [['L',1],['R',-1]] as const){s.bone('eye'+k,'head',[d*EYE[0],EYE[1],EYE[2]]);s.bone('arm'+k,'chest',mirrored(SHOULDER,d));s.bone('fore'+k,'arm'+k,mirrored(ELBOW,d));s.bone('cuff'+k,'fore'+k,mirrored(WRIST,d));s.bone('hand'+k,'fore'+k,[d*WRIST[0],WRIST[1],WRIST[2]+OVER[k]]);s.bone('thigh'+k,'hips',[d*FOOT,HIP,0]);s.bone('shin'+k,'thigh'+k,[d*FOOT,KNEE,.012]);s.bone('foot'+k,'shin'+k,[d*FOOT,ANKLE,0]);}
   s.bone('flapF','spine',[0,.945,.06]);s.bone('flapB','spine',[0,.945,-.06]);
   jacket(s,variant?4:5,fine);
   for(const [k,d] of [['L',1],['R',-1]] as const){
@@ -133,13 +137,15 @@ export const hotelStaff:Design={
    // Clasped before the belly, left on right, resting on each other; the place rides with the jacket.
    r.at('spine',target,[d*WRIST[0],WRIST[1],WRIST[2]+OVER[k]]);hold.copy(lean).multiply(CLASP[k]);pole.set(d*.9,-.5,-.75);
    const go=(at:THREE.Vector3,how:THREE.Quaternion,weight:number)=>{if(weight<=0)return;target.lerp(at,weight);hold.slerp(how,weight);};
-   if(fold>0){r.at('thigh'+k,spot,[d*.078,.715,.108]);if(stun>0){r.at('arm'+k,strung);spot.lerp(strung.set(strung.x-d*.012,strung.y-.475,strung.z-.03),stun);}go(spot,THIGHS[k],smooth(.05,.95,Math.min(1,fold)));pole.lerp(spot.set(d*.30,.45,-1),Math.min(1,fold));}
+   if(fold>0){r.at('thigh'+k,spot,[d*.078,.715,.108]);if(stun>0){r.at('arm'+k,strung);spot.lerp(strung.set(strung.x-d*.030,strung.y-.475,strung.z-.03),stun);}go(spot,THIGHS[k],smooth(.05,.95,Math.min(1,fold)));pole.lerp(spot.set(d*.30,.45,-1),Math.min(1,fold));}
    if(clasp<1){const s=1-clasp;go(spot.set(d*.232,.842,.020),SIDES[k],s);pole.lerp(spot.set(d*.25,0,-1),s);if(tug>0){const pull=smooth(.40,.62,wake)*(1-smooth(.62,.74,wake));go(spot.set(d*.115,.925-.022*pull,.150),TUG[k],tug);}}
    // The nearer hand goes out as if to take a coat; in the last metre the right one: this way, please.
    const reachOut=m.felt*(d===(f.quarry?Math.sign(f.quarry.x)||1:1)?1:0);if(reachOut>.001)go(spot.set(d*.16,.98,.38),OFFER[k],reachOut);
    if(d<0&&m.near>.001)go(spot.set(-.12,1.12,.385),OFFER[k],m.near*free);
    if(reachOut>.001||d<0&&m.near>.001)pole.lerp(spot.set(d*.35,-1,-.45),d<0?Math.max(reachOut,m.near*free):reachOut);
    r.reach('arm'+k,target,pole,hold);
+   // The wrist inside the sleeve takes half of the hand's turning, or the glove would be wrung where it comes out.
+   const q=r.bone('hand'+k).quaternion,n=FOREARM[k],turned=2*Math.atan2(q.x*n.x+q.y*n.y+q.z*n.z,q.w);r.bone('cuff'+k).quaternion.setFromAxisAngle(n,.55*Math.atan2(Math.sin(turned),Math.cos(turned)));
    const ease=Math.min(1,fold),flat=Math.max(reachOut,d<0?m.near:0);const curl=(part:string,angle:number)=>r.bone('hand'+k+part).quaternion.setFromAxisAngle(CURL[k],angle);curl('-fingers',mix(.04+.12*ease,-.06,flat));curl('-tips',mix(.05+.16*ease,.0,flat));
   }
  },

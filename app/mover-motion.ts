@@ -132,7 +132,7 @@ export class MoverRuntime{
   const {pairs,placed,walls}=this;let moved=false;
   for(let i=0;i<pairs.length;i++){
    const pair=pairs[i];if(pair.p===placed[i])continue;placed[i]=pair.p;moved=true;
-   for(let k=0;k<2;k++){const box=walls[i*2+k];if(pair.p>=1)box.minX=box.maxX=AWAY;else pair.place(k*2-1,box);}
+   for(let k=0;k<2;k++){const box=pair.place(k*2-1,walls[i*2+k]);if(pair.p>=1)box.minX=box.maxX=AWAY;}
   }
   if(moved)this.boxList=null;return moved;
  }

@@ -78,7 +78,7 @@ export function createThreat(place:Place,now:Moment,run:RunProgress,night:RunNig
       now.hearers=director.hearers;
     },
     /** `extra`: seconds of calm on top, for captures in quick succession. */
-    captured(extra:number){director?.captured(extra);known.reset();now.hunted=false;now.hearers=director?.hearers??0;},
+    captured(extra:number){director?.captured(extra);known.reset();notice=0;now.hunted=false;now.hearers=director?.hearers??0;},
     reset(firstNight:boolean){
       const {mode}=now;enemies.manner=mode==='gallery'?null:mannerRules(mode);
       director=mode==='gallery'?null:new EncounterDirector(TEMPO[mode],{...firstNight?{firstBeat:FIRST_BEAT}:{},...stage==='ultrareal'?HOTEL:{}});

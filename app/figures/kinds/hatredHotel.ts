@@ -57,7 +57,7 @@ function step(f:Frame,away:number,turned:number){
  for(const [k,side] of SIDES){
   const foot=g.feet[k==='L'?1:0],s=soles[k],still=struck?1-f.stun:1,heel=foot.pitch<.01?.32*slow*g.moving*smooth(.10,.36,foot.z):0,p=s.pitch=(foot.pitch-heel)*still,back=p>0?TOE:-.052;let x=mix(side*APART,foot.x,still),z=mix(HOME,foot.z,still),y=foot.y*still,yaw=side*.09;
   // Beyond the longest step the shin folds under him: nothing of him may trail through the wall of a corridor.
-  const far=Math.hypot(x,z),most=mix(.35,z>0?.355:.51,slow),give=z>0?.02:mix(.12,.03,slow);let fold=1;if(far>most)fold=mix(1,(most+give*(1-Math.exp((most-far)/give)))/far,foot.load?Math.max(smooth(.01,.25,foot.pitch),smooth(mix(.555,.57,slow),mix(.64,.68,slow),far)):1);
+  const far=Math.hypot(x,z),most=mix(.35,z>0?.355:.51,slow),give=z>0?.02:mix(.12,.03,slow);let fold=1;if(far>most)fold=mix(1,(most+give*(1-Math.exp((most-far)/give)))/far,foot.load?Math.max(smooth(.01,.25,foot.pitch),smooth(mix(.555,.525,slow),mix(.64,.62,slow),far)):1);
   // A shoe still flat on the floor is drawn after him so little from one picture to the next that nobody sees it slide.
   if(foot.load)fold=Math.min(fold,1-(1-slow)*.022*clamp((far-.37)/.17)/far);x*=fold;z*=fold;
   if(away){let a=Math.PI,up=0;for(const [from,to,share] of STEPS[k]){const t=clamp((turned-from)/(to-from));a-=Math.PI*share*smooth(0,1,t);up+=Math.sin(t*Math.PI);}yaw+=a;y+=.022*up;const c=Math.cos(a),n=Math.sin(a);[x,z]=[x*c+z*n,z*c-x*n];}

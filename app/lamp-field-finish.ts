@@ -103,6 +103,9 @@ function lightLoop(sag:boolean,lift:number|null){
 }
 /** The reflection table has one level, and lights are now evaluated behind branches where derivatives are undefined. */
 const table=()=>{const from=/texture2D\( dfgLUT, (vec2\( [\w.]+, \w+ \)) \)/g,chunk=THREE.ShaderChunk.lights_physical_pars_fragment,next=chunk.replace(from,'textureLod( dfgLUT, $1, 0.0 )');if(next.includes('texture2D( dfgLUT')||next===chunk)throw new Error('three light chunk changed: dfgLUT');return next;};
+/** Three's bump map ends in nothing divided by nothing where a face is seen exactly edge-on. One such pixel is enough: the
+ * floor's picture and the glow around lamps are blurred step by step, and it spreads over half the screen. */
+const relief=()=>{const chunk=THREE.ShaderChunk.bumpmap_pars_fragment,next=chunk.replace('return normalize( abs( fDet ) * surf_norm - vGrad );','vec3 bent = abs( fDet ) * surf_norm - vGrad;return dot( bent, bent ) > 0.0 ? normalize( bent ) : surf_norm;');if(next===chunk)throw new Error('three bump chunk changed: perturbNormalArb');return next;};
 /** Finishes are stacked in no fixed order, so what builds on `lampLevel` is declared behind everybody's uniforms. */
 export const PARS_END='#include <clipping_planes_pars_fragment>';
 /** Reads `LampField.notes` where a surface stands; for materials that carry the lamp field as well. */
@@ -112,7 +115,7 @@ uniform sampler2DArray lampNotes;
 vec2 lampNote(vec3 p){return textureLod(lampNotes,vec3((p.xz-lampGrid.xy)*lampGrid.zw,lampLevel(p)),0.0).rg;}
 #endif
 `;
-const patched=new Map<string,string>();let physical:string|undefined;
+const patched=new Map<string,string>();let physical:string|undefined,bump:string|undefined;
 export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/** `LampField.liftLayer`. */lift?:number|null};
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
@@ -141,6 +144,7 @@ uniform int streakCount;
 ${lampLevelGLSL(lift)}${sag?'uniform vec2 lampSag;\n'+SAG:''}`)
    .replace(PARS_END,shade?PARS_END+'\n'+LAMP_NOTES+'#define LAMP_SHADE (lampNote((vec4(-vViewPosition,0.0)*viewMatrix).xyz+cameraPosition).g*lampMix.w)\n':PARS_END)
    .replace('#include <lights_physical_pars_fragment>',physical??=table())
+   .replace('#include <bumpmap_pars_fragment>',bump??=relief())
    .replace('#include <lights_fragment_begin>',loop);
  });
 }

@@ -1,8 +1,8 @@
 import {ShaderChunk,type MeshStandardMaterial} from 'three';
 /** Translate all PBR maps by the same triangular-lattice offsets, keeping their detail registered. */
 export function terrainFinish(material:MeshStandardMaterial){
- const previous=material.onBeforeCompile;
- material.customProgramCacheKey=()=> 'terrain-offset-blend-v1';
+ const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
+ material.customProgramCacheKey=()=>'terrain-offset-blend-v1-'+key;
  material.onBeforeCompile=(shader,renderer)=>{
   previous.call(material,shader,renderer);
   shader.fragmentShader=`

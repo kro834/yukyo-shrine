@@ -21,7 +21,7 @@ export function lampFinish(material:MeshStandardMaterial,kind:'paper'|'diffuser'
    float lampGrain=lampFiltered(lampPosition*vec3(${kind==='paper'?'175.0,24.0,175.0':'110.0'}));
    float lampV=clamp(lampUv.y,0.0,1.0);
    float lampEnds=smoothstep(0.0,.16,lampV)*smoothstep(0.0,.16,1.0-lampV);
-   float lampCore=exp(-pow((lampV-.54)/.27,2.0));
+   float lampCore=exp(-pow(abs(lampV-.54)/.27,2.0));
    float lampDensity=${kind==='paper'?'.20+.52*(1.0-lampCloud)+.16*(1.0-lampGrain)':'.16+.22*(1.0-lampCloud)+.06*(1.0-lampGrain)'};
    float lampTransmission=exp(-lampDensity)*${kind==='paper'?'mix(.48,.80,lampEnds)*(1.0+.52*lampCore)':'mix(.66,1.0,lampEnds)'};
    totalEmissiveRadiance*=lampTransmission;

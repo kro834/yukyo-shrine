@@ -6,7 +6,7 @@ import {RED_AREAS} from '../app/area-rules.ts';
 import {stairRails,upperDoors,upperPartitions} from '../app/annex.ts';
 import {SECOND_DECK,THIRD_DECK} from '../app/vertical-layout.ts';
 import {HALF,Ink,MapMemory,NOTICED,SPAN,STEPS,buildPlan,cellAt,cellIndex,districtCells,openings,sameMarks,signposts,walkGraph,type MapMark,type MapPlan,type MapSource} from '../app/ink-map.ts';
-import {CELL_PX,MAP_SKIN,allCells,carriedView,inkTransform,northOf,paintCells,paintMarks,readSkin,bands,wholeView,type MapView} from '../app/ink-raster.ts';
+import {CELL_PX,ICONS,MAP_SKIN,allCells,carriedView,inkTransform,northOf,paintCells,paintMarks,readSkin,bands,wholeView,type MapView} from '../app/ink-raster.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 
 const stages=Object.keys(STAGES) as StageId[],red=(k:string)=>k==='yokocho'||(RED_AREAS as readonly string[]).includes(k),shut=()=>false,ajar=()=>true;
@@ -178,7 +178,10 @@ void test('a sheet without a style still has its colours',()=>{
 });
 void test('the first picture comes in strips, the visitor\'s own first, and leaves nothing out',()=>{
  const ink=new Ink(house('shrine').plan);ink.all();
- for(const z of [-46,0,31,NaN]){const list=bands(ink,z),all=list.flat();assert.ok(list.length>3);assert.equal(new Set(all).size,all.length);assert.equal(all.length,ink.plan.cell.filter(Boolean).length);assert.ok(list[0].some(i=>xz(i)[1]===(z||0)));}
+ // A visitor stands on ground, never on a row the house does not reach: the outermost rows depend on the plan.
+ const rows=[...new Set([...ink.plan.cell.keys()].filter(i=>ink.plan.cell[i]).map(i=>xz(i)[1]))],first=Math.min(...rows),last=Math.max(...rows);assert.ok(first<-40&&last>40&&rows.includes(0));
+ for(const z of [first,0,31,last,NaN]){const list=bands(ink,z),all=list.flat();assert.ok(list.length>3);assert.equal(new Set(all).size,all.length);assert.equal(all.length,ink.plan.cell.filter(Boolean).length);assert.ok(list[0].some(i=>xz(i)[1]===(z||0)));}
+ for(const z of [-HALF,HALF])assert.ok(bands(ink,z)[0].some(i=>Math.abs(xz(i)[1]-z)<12),'and beyond the last wall the nearest one');
 });
 void test('where sight ended there is one mark, on walked ground one for every way',()=>{
  const ink=new Ink(sketch(['  .  ','.....','  .  ']));ink.visit(0,1,2,shut);assert.equal(ink.frontier().length,3);assert.deepEqual(signposts(ink).map(p=>[Math.round(p.x*100),Math.round(p.z*100)]),[[226,100]]);
@@ -190,7 +193,7 @@ void test('a structure is a plate with one sign, seen from afar and pale until i
  assert.deepEqual(memory.marks(0,ink,[{...bell,used:true}]),[{kind:'plate',x:0,z:-38,sign:'鐘',used:true}]);assert.deepEqual(memory.marks(1,ink,[bell]),[]);
 });
 void test('a thing beside a plate or a name steps aside and stays readable',()=>{
- const at:[number,number][]=[];(globalThis as {Path2D?:unknown}).Path2D??=class{};
+ const at:[number,number][]=[];(globalThis as {Path2D?:unknown}).Path2D??=class{d:string;constructor(d:string){this.d=d;}};
  const ctx=new Proxy({} as Record<string,unknown>,{get:(o,k)=>k in o?o[k as string]:k==='translate'?(x:number,y:number)=>{at.push([x,y]);}:()=>undefined}) as unknown as CanvasRenderingContext2D;
  const ink=new Ink(sketch(['....'])),view:MapView={width:300,height:300,cx:150,cy:150,x:0,z:0,cell:8,turn:0,pin:20};
  const beside=(m:MapMark)=>{at.length=0;paintMarks(ctx,[{kind:'note',x:1,z:0},m],ink,view);return Math.hypot(at[0][0]-150,at[0][1]-150);};
@@ -214,7 +217,7 @@ void test('painting touches the given cells and their neighbours, nothing else, 
  assert.deepEqual(clipped([-1,NaN,1e9]).n,0);
 });
 /** Where the icons of these marks end up on the sheet, in the order they are drawn. */
-const placed=(marks:readonly MapMark[],ink:Ink,view:MapView)=>{(globalThis as {Path2D?:unknown}).Path2D??=class{};const {calls,ctx}=recorder();paintMarks(ctx,marks,ink,view);return calls.flatMap((c,i)=>c[0]==='translate'&&calls[i+1]?.[0]==='scale'?[c[1] as [number,number]]:[]);};
+const placed=(marks:readonly MapMark[],ink:Ink,view:MapView)=>{(globalThis as {Path2D?:unknown}).Path2D??=class{d:string;constructor(d:string){this.d=d;}};const {calls,ctx}=recorder();paintMarks(ctx,marks,ink,view);return calls.flatMap((c,i)=>c[0]==='translate'&&calls[i+1]?.[0]==='scale'?[c[1] as [number,number]]:[]);};
 const flat:MapView={width:300,height:300,cx:150,cy:150,x:0,z:0,cell:8,turn:0,pin:20};
 void test('things in one place are told apart, and turning the sheet does not make them jump',()=>{
  const ink=new Ink(sketch(['....'])),pair:MapMark[]=[{kind:'bead',x:0,z:0,colour:'blue'},{kind:'bead',x:3,z:0,colour:'red'},{kind:'note',x:0,z:0}];
@@ -238,4 +241,24 @@ void test('the same news is not news',()=>{
  const m=new MapMemory(lanterns),ink=new Ink(sketch(['.'])),read=()=>m.marks(0,ink,[]);m.lit(0,{count:2,lean:3});
  const first=read();assert.ok(first!==read()&&sameMarks(first,read()));m.lit(0,{count:1,lean:3});assert.ok(!sameMarks(first,read()));m.lit(0,{count:2,lean:3});assert.ok(sameMarks(first,read()));m.toll({x:1,z:1});assert.ok(!sameMarks(first,read()));
  assert.ok(!sameMarks([{kind:'bead',x:0,z:0}],[{kind:'bead',x:0,z:0,colour:'red'}]));assert.ok(!sameMarks([{kind:'bead',x:0,z:0,colour:'red'}],[{kind:'bead',x:0,z:0}]));assert.ok(sameMarks([],[]));
+});
+void test('every wall is one line, on whichever side the sheet knows more',()=>{
+ (globalThis as {document?:unknown}).document??={createElement:()=>({width:0,height:0,getContext:()=>recorder().ctx})};
+ // Two rows with a wall between them, in the upper left corner of the sheet, where a neighbour is easily looked up outside it.
+ const cells=[0,1,2].flatMap(x=>[0,1].map(z=>({x:x-HALF,z:z-HALF,kind:'h'}))),graph=new Map(cells.map(c=>[c.x+','+c.z,cells.filter(o=>o.z===c.z&&Math.abs(o.x-c.x)===1).map(o=>o.x+','+o.z)] as const)),plan=buildPlan(0,cells,graph,[],[],()=>false);
+ const lines=(ink:Ink)=>{const {calls,ctx}=recorder();paintCells(ctx,ink,allCells());const from=calls.findIndex(c=>c[0]==='clip');return calls.slice(from).filter(c=>c[0]==='moveTo').map((c,i)=>[c[1],calls.slice(from).filter(l=>l[0]==='lineTo')[i][1]].flat().map(v=>Math.round((v as number)/CELL_PX)).join());};
+ const full=['0,0,1,0','1,0,2,0','2,0,3,0','0,1,1,1','1,1,2,1','2,1,3,1','0,2,1,2','1,2,2,2','2,2,3,2','0,0,0,1','0,1,0,2','3,0,3,1','3,1,3,2'].sort();
+ const ink=new Ink(plan);ink.all();assert.deepEqual(lines(ink).sort(),full);
+ const half=new Ink(plan);half.visit(-HALF,-HALF,2,shut);half.copy([SPAN,SPAN+1,SPAN+2]);assert.deepEqual(lines(half).sort(),full,'between ink of two kinds, too, a wall is drawn once');
+});
+void test('a lantern shows its flames and leans the right way, however the sheet lies',()=>{
+ (globalThis as {Path2D?:unknown}).Path2D??=class{d:string;constructor(d:string){this.d=d;}};
+ const ink=new Ink(sketch(['.'])),draw=(m:MapMark,turn=0)=>{const {calls,ctx}=recorder();paintMarks(ctx,[m],ink,{...flat,turn});return calls;},curves=(m:MapMark,turn=0)=>draw(m,turn).filter(c=>c[0]==='quadraticCurveTo').map(c=>c[1] as number[]);
+ const lamp=(count:number|null,lean:number|null):MapMark=>({kind:'lantern',x:0,z:0,kana:'わ',colour:'blue',count,lean});
+ for(const n of [0,1,3])assert.equal(curves(lamp(n,null)).length,n*2);assert.equal(curves(lamp(null,3)).length,0);
+ // Eighths of the compass, clockwise from north; the third number is the tip.
+ for(const [lean,turn,x,y] of [[0,0,0,-1],[2,0,1,0],[5,0,-.707,.707],[2,Math.PI/2,0,1],[0,-Math.PI/2,-1,0]]){const [,,tx,ty]=curves(lamp(0,lean),turn)[0],far=Math.hypot(tx-150,ty-150);near((tx-150)/far,x);near((ty-150)/far,y);}
+ const ring=draw({kind:'toll',x:40,z:0,radius:24}).find(c=>c[0]==='arc')![1] as number[];assert.deepEqual(ring.slice(0,3),[150+40/4*8,150,24/4*8]);
+ const icon=(m:MapMark)=>(draw(m).findLast(c=>c[0]==='fill')![1] as {d:string}[])[0].d;
+ assert.equal(icon({kind:'stairs',x:0,z:0,up:true}),ICONS.up.f);assert.equal(icon({kind:'stairs',x:0,z:0,up:false}),ICONS.down.f);for(const colour of ['blue','red','gold'] as const)assert.equal(icon({kind:'bead',x:0,z:0,colour}),ICONS[colour].f);
 });

@@ -297,11 +297,11 @@ function surfaceFinish(material:THREE.MeshStandardMaterial,uniforms:SurfaceUnifo
      vec2 square=floor(g/.108),in1=abs(fract(g/.108)-.5);float tone=goalHash(square+7.0),bare=smoothstep(.56,.70,broad*.58+fine*.42+.10*smoothstep(.44,.5,max(in1.x,in1.y)));
      diffuseColor.rgb*=.55+.55*tone;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.028,.014,.010),bare);metalnessFactor*=1.0-bare;roughnessFactor=mix(roughnessFactor+.18*fine,.5,bare);
     }else if(kind<7.5){ // paper with light behind it
-     float cloud=goalNoise(g*vec2(5.0,3.0)+3.0),fibre=mix(.5,goalNoise(g*vec2(90.0,22.0)),near),middle=exp(-pow((g.y-.42)/.34,2.0));goalShine=goalFire*vGlow*mix(vec3(1.0,.66,.34),vec3(1.0,.90,.74),middle)*(.45+.55*middle)*(.72+.34*cloud+.16*fibre);
+     float cloud=goalNoise(g*vec2(5.0,3.0)+3.0),fibre=mix(.5,goalNoise(g*vec2(90.0,22.0)),near),middle=exp(-pow(abs(g.y-.42)/.34,2.0));goalShine=goalFire*vGlow*mix(vec3(1.0,.66,.34),vec3(1.0,.90,.74),middle)*(.45+.55*middle)*(.72+.34*cloud+.16*fibre);
     }else if(kind<8.5){diffuseColor.rgb*=.78+.40*broad+.16*(fine-.5);
     }else if(kind<9.5){goalShine=vec3(1.0,.16,.05)*vGlow*(.7+.6*broad);
     }else if(kind>10.5){ // the morning on the far side: paper, a low bright band, blue above
-     float cloud=goalNoise(g*vec2(1.7,1.1)+5.0),fibre=mix(.5,goalNoise(g*vec2(90.0,22.0)),near),low=exp(-pow((g.y-.12)/.42,2.0));goalShine=vGlow*mix(vec3(.17,.25,.40),vec3(1.0,.80,.56),low)*(.35+.85*low)*(.74+.34*cloud+.14*fibre);
+     float cloud=goalNoise(g*vec2(1.7,1.1)+5.0),fibre=mix(.5,goalNoise(g*vec2(90.0,22.0)),near),low=exp(-pow(abs(g.y-.12)/.42,2.0));goalShine=vGlow*mix(vec3(.17,.25,.40),vec3(1.0,.80,.56),low)*(.35+.85*low)*(.74+.34*cloud+.14*fibre);
     }else diffuseColor.rgb*=.8;
     if(relief>0.0){vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2)*near);}
     roughnessFactor=clamp(roughnessFactor,.12,1.0);
@@ -333,13 +333,13 @@ const FLAME_FRAG=`varying vec2 at;varying vec4 lit;uniform float clock,still;uni
    float y=(at.y-.165)/.62,sway=(goalNoise(vec2(seed,t*2.3)-vec2(0.0,max(y,0.0)*1.4))-.5)*(.16+.55*lit.w)*max(y,0.0),x=(at.x+sway)*1.30;
    // A drop: round at the wick, drawn out to a thread.
    float half1=.215*sqrt(max(y,0.0))*pow(max(1.0-y,0.0),.72)*2.05,body=y>0.0&&y<1.0?smoothstep(1.0,.52,abs(x)/(half1+.004)):0.0;
-   vec3 hue=mix(vec3(1.0,.40,.10),vec3(1.0,.80,.46),smoothstep(.0,.42,y));hue=mix(vec3(.16,.26,.75)*.55,hue,smoothstep(-.02,.20,y));float dark=1.0-.45*exp(-pow(x/.10,2.0)-pow((y-.16)/.13,2.0));
+   vec3 hue=mix(vec3(1.0,.40,.10),vec3(1.0,.80,.46),smoothstep(.0,.42,y));hue=mix(vec3(.16,.26,.75)*.55,hue,smoothstep(-.02,.20,y));float dark=1.0-.45*exp(-pow(abs(x)/.10,2.0)-pow(abs(y-.16)/.13,2.0));
    float r=length(vec2(at.x,(at.y-.40)*1.15)),halo=pow(max(1.0-r,0.0),3.0);
    light=hue*body*dark*3.1+fireColor*halo*.20;a=clamp(body+halo*.10,0.0,1.0)*min(power*1.3,1.0);light*=min(power,1.6);
   }else if(lit.z<1.5){float r=length(vec2(at.x,(at.y-.22)*1.6));a=smoothstep(.30,.10,r);light=vec3(1.0,.24,.05)*(a*2.4+.25*pow(max(1.0-r,0.0),4.0))*power;
   }else{
    float y=at.y,rise=smoothstep(.04,.5,y),bend=(goalNoise(vec2(seed,y*3.2-t*.45))-.5)*1.5*rise+(goalNoise(vec2(seed+9.0,y*8.0-t*.9))-.5)*.5*rise,x=at.x+bend,w=.045+.26*y*y;
-   a=exp(-x*x/(w*w))*smoothstep(0.0,.03,y)*pow(1.0-y,1.6)*smoothstep(1.0,.7,abs(at.x))*(.045/(w+.02))*power*.040;light=vec3(.62,.66,.74)*a;a*=.0;
+   a=exp(-x*x/(w*w))*smoothstep(0.0,.03,y)*pow(max(1.0-y,0.0),1.6)*smoothstep(1.0,.7,abs(at.x))*(.045/(w+.02))*power*.040;light=vec3(.62,.66,.74)*a;a*=.0;
   }
   #ifdef USE_FOG
    light*=exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);a*=exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);

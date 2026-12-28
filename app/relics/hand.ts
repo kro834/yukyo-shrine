@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type {GroundHeight} from '../relief.ts';
 import {heldLight} from './finish.ts';
 import {PICTURE,SHOW_POSE,TAKE,restingPose,takePose,type RelicKind,type TakeMode} from './motion.ts';
 import {relicShape,type RelicName,type Relics,type Taken} from './relics.ts';
@@ -29,16 +30,16 @@ export function takeSlots({touch,safe,kit,dock=DOCK}:SlotSite):TakeSlots{
 /** A wall can stand closer to the eye than the hand. In steps of a 24-bit depth buffer: enough to pass before one at 15 cm. */
 const BEFORE_WALLS=-4e6;
 /** In the picture of a thing there is air around it, and the show spot is meant for the thing. */
-const AIR=1.2,FADE=.15,NEAREST=-.35,/** Between a walk of 3.4 and a run of 9.2 m/s. */RUNS=6;
+const AIR=1.2,FADE=.15,NEAREST=-.35,/** Between a walk of 3.4 and a run of 9.2 m/s. */RUNS=6,/** From the floor to the eye, only to tell the storeys apart. */EYE=1.6;
 type Waiting={relic:RelicName;kind:RelicKind;index:number;readonly from:THREE.Vector3;size:number;readonly turned:THREE.Quaternion};
 const note=():Waiting=>({relic:'blue',kind:'blue',index:0,from:new THREE.Vector3(),size:0,turned:new THREE.Quaternion()});
 export type HandView={camera:THREE.PerspectiveCamera;/** CSS pixels. */w:number;h:number;/** Without it a thing fades where it hung. */slots?:TakeSlots;/** Seen or hunted: keep it short. Who runs is shown it shortly in any case. */danger:boolean;lessMotion:boolean;/** Candela of the beam now. */torch:number};
 /** A thing that was picked up comes to the hand, is looked at, and goes to its place in the interface. It only follows what
- * the rules have already decided: `update` reads `relics.taken`, so call it after `relics.step`. `terrain`: height of the land
- * at a place, for stages whose pass lifts every root object by it. */
-export function createHand(scene:THREE.Scene,relics:Relics,terrain?:(z:number)=>number){
+ * the rules have already decided: `update` reads `relics.taken`, so call it after `relics.step`. `ground`: height of the floor
+ * at a place, by which the picture lifts every root object; the eye itself carries the hand (`userData.held`). */
+export function createHand(scene:THREE.Scene,relics:Relics,ground?:GroundHeight){
  const root=new THREE.Group(),material=relics.material({held:.06}),mesh=new THREE.Mesh(relicShape('blue','far').ties.loop,material),pose=restingPose();
- material.polygonOffset=true;material.polygonOffsetUnits=BEFORE_WALLS;root.name='relic-hand';root.visible=false;root.add(mesh);scene.add(root);
+ material.polygonOffset=true;material.polygonOffsetUnits=BEFORE_WALLS;root.name='relic-hand';root.userData.held=true;root.visible=false;root.add(mesh);scene.add(root);
  const now=note(),next=note(),from:[number,number,number]=[0,0,-1],slot:[number,number]=[0,0],plan={mode:'calm' as TakeMode,from,slot,icon:0,size0:0,room:AIR,w:1,h:1,fov:70};
  const hung=new THREE.Quaternion(),shown=new THREE.Quaternion(),back=new THREE.Quaternion(),turn=new THREE.Euler(),seen=new THREE.Vector3();
  let since=-1,last=NaN,waits=false,fades=false;const stood=new THREE.Vector3();
@@ -51,7 +52,7 @@ export function createHand(scene:THREE.Scene,relics:Relics,terrain?:(z:number)=>
  /** The place where it hung, as the eye sees it now: whoever walks on while taking it sees it stay on its cord. */
  const look=(camera:THREE.Camera)=>{
   back.copy(camera.quaternion).invert();seen.copy(now.from).sub(camera.position);
-  if(terrain)seen.y+=terrain(now.from.z)-terrain(camera.position.z);seen.applyQuaternion(back);
+  if(ground){const e=camera.position;seen.y+=ground(now.from.x,now.from.z,now.from.y)-ground(e.x,e.z,e.y-EYE);}seen.applyQuaternion(back);
   from[0]=seen.x;from[1]=seen.y;from[2]=Math.min(NEAREST,seen.z);hung.copy(now.turned).premultiply(back);
  };
  return {
