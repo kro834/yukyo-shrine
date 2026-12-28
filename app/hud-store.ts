@@ -12,7 +12,7 @@ export type SealState={ready:boolean;busy:number;active:number;count:number|null
 export type BeadCount={held:number;offered:number;need:number};
 export type HandPart={glyph:ActionId|'move'|'look'}|{text:string};
 export type HudState={
- phase:Phase;device:Device;stage:StageId;mode:PlayMode;textScale:1|1.25|1.5;full:boolean;
+ phase:Phase;device:Device;stage:StageId;mode:PlayMode;full:boolean;
  beads:{blue:BeadCount;red:BeadCount;gold:BeadCount;unlocked:boolean};
  goal:{step:'explore'|'collect'|'offer'|'gate';title:string;detail:string};
  place:{kana:string;colour:'blue'|'red'|'gold';area:string;floor:0|1|2;tone:'blue'|'red'};
@@ -36,7 +36,7 @@ export type HudState={
 };
 const seal=(count:number|null=null):SealState=>({ready:count===null||count>0,busy:0,active:0,count,struck:false});
 export const INITIAL_HUD:HudState={
- phase:'title',device:'kbm',stage:'shrine',mode:'normal',textScale:1,full:false,
+ phase:'title',device:'kbm',stage:'shrine',mode:'normal',full:false,
  beads:{blue:{held:0,offered:0,need:6},red:{held:0,offered:0,need:2},gold:{held:0,offered:0,need:1},unlocked:false},
  goal:{step:'collect',title:'',detail:''},
  place:{kana:'わ',colour:'blue',area:'',floor:0,tone:'blue'},focus:null,

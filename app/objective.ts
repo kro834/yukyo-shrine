@@ -16,8 +16,3 @@ export function objective(mode:PlayMode,c:ObjectiveInput):{step:'explore'|'colle
  if(collectionReady({blue:c.blue+c.blueOffered,red:c.red+c.redOffered,gold:c.gold}))return {step:'offer',title:'祭壇へ捧げろ',detail:foe?foe+'が追ってくる':'勾玉は揃った'};
  return {step:'collect',title:'勾玉を探せ',detail:c.search||`青は${kanji(BEAD_REQUIREMENTS.blue)}つ、赤は${kanji(BEAD_REQUIREMENTS.red)}つ、金は${kanji(BEAD_REQUIREMENTS.gold)}つ`};
 }
-/** Pip states for each offering route: offered, held, then empty. */
-export function routePips(held:number,offered:number,required:number):('offered'|'held'|'empty')[]{
- const o=Math.min(required,Math.max(0,offered)),h=Math.min(required-o,Math.max(0,held));
- return Array.from({length:required},(_,i)=>i<o?'offered':i<o+h?'held':'empty');
-}

@@ -39,12 +39,14 @@ const woken=(sleep:number)=>sleep<=0?9:1.5*(.5-Math.sin(Math.asin(1-2*clamp(1-sl
 
 function pose(f:Frame){
  const r=f.rig,w=f.stride,snap=f.dt===0,dt=f.dt;let pile=piles.get(r);if(!pile)piles.set(r,pile=fresh(r));
- const windup=f.beat==='windup',rush=f.beat==='rush',recover=f.beat==='recover',into=f.into,struck=f.read==='stunned',awake=woken(f.sleep),looking=f.read==='look';
+ const windup=f.beat==='windup',rush=f.beat==='rush',recover=f.beat==='recover',into=f.into,struck=f.read==='stunned',awake=woken(f.sleep),looking=f.read==='look',
+  // Struck, it remembers how it stood: the fall alone moves it, and what was under way goes on when it climbs back.
+  flow=struck?0:dt;
  // One blow per footfall runs up the stack, over long before the next foot lands.
  const beat=(w.phase*2)%1,since=beat/(2*w.walk.cadence(Math.max(.6,w.speed))),lands=w.phase<.5?-1:1,stirred=f.idle*smooth(.25,.7,w.moving)*(windup||rush?0:recover?smooth(2.2,2.4,into):1),blow=(late:number)=>{const t=since-late;return stirred*smooth(0,.028,t)*(1-smooth(.040,.115,t));};
  // Squared up: a storey turns when the opening passes its mark, and stays while it hunts, follows or looks round. Touched in the dark it does not know where to turn.
  const held=f.read==='startle'||f.read==='trace'||looking||f.read==='chase';
- for(let i=0;i<6;i++){const goal=held||f.open>TURNS[i]&&!f.felt&&f.read!=='giveup'?1:0;pile.turn[i]=snap?goal:toward(pile.turn[i],goal,dt/(goal?held&&f.open<TURNS[i]?.5:.06:.45));}
+ for(let i=0;i<6;i++){const goal=held||f.open>TURNS[i]&&!f.felt&&f.read!=='giveup'?1:0;pile.turn[i]=snap?goal:toward(pile.turn[i],goal,flow/(goal?held&&f.open<TURNS[i]?.5:.06:.45));}
  const square=pile.turn.map(t=>t*(.45+.55*t));
  // Gaps. In the windup the legs brace a little under every blow and give way under the last.
  const slam=f.near>.5&&!rush&&f.read==='chase',stuck=(1-f.idle)*smooth(0,.3,f.alert)*(1-f.chase);
@@ -57,10 +59,10 @@ function pose(f:Frame){
   if(f.read==='giveup')to-=.018*smooth(0,.8,f.since);
   return slam?0:to;
  });
- gaps.forEach((to,i)=>{pile.gap[i]=snap?to:toward(pile.gap[i],to,dt*(slam?2.2:3.7));});
+ gaps.forEach((to,i)=>{pile.gap[i]=snap?to:toward(pile.gap[i],to,flow*(slam?2.2:3.7));});
  const shut=pile.gap.map((g,i)=>clamp(g/GAPS[i])),sprung=recover?(1-(1-clamp(into/.15))**2)*(1-smooth(.55,.75,into)):0,strewn=recover?clamp(into/.15):0,tremor=windup?.003*Math.sin(into*Math.PI*10)*smooth(0,.06,into)*(1-smooth(1.04,1.10,into)):0;
- const ease=(key:'lean'|'back'|'slide'|'sink',to:number,rate:number)=>{pile[key]=snap?to:toward(pile[key],to,dt*rate);return pile[key];};
- const tipped=rush?f.near:0,lean=ease('lean',rush?mix(10,22,tipped)*DEG*smooth(0,.10,into):0,4),back=ease('back',.22*tipped,2.4),slide=ease('slide',rush?smooth(0,.08,into):0,recover?9:14),sink=ease('sink',windup?.06*clamp((into-SHUTS[3])/.05)**1.5-.015*[0,1,2,4].reduce((sum,i)=>sum+clamp((into-SHUTS[i])/.05),0):f.read==='giveup'?.04*smooth(0,.8,f.since):0,1.4);
+ const ease=(key:'lean'|'back'|'slide'|'sink',to:number,rate:number)=>{pile[key]=snap?to:toward(pile[key],to,flow*rate);return pile[key];};
+ const tipped=rush?f.near:0,lean=ease('lean',rush?mix(10,22,tipped)*DEG*smooth(0,.10,into):0,4),back=ease('back',.22*tipped,4.4),slide=ease('slide',rush?smooth(0,.08,into):0,recover?9:14),sink=ease('sink',windup?.06*clamp((into-SHUTS[3])/.05)**1.5-.015*[0,1,2,4].reduce((sum,i)=>sum+clamp((into-SHUTS[i])/.05),0):f.read==='giveup'?.04*smooth(0,.8,f.since):0,1.4);
  // Asleep it is a plinth: everything in line on the floor. The storeys lift from the top, then turn out of line, the legs come last.
  const lifted=(i:number)=>smooth(.12*(4-i),.12*(4-i)+.16,awake),strayed=(i:number)=>smooth(.62+.07*(5-i),.80+.07*(5-i),awake),stood=smooth(1.0,1.48,awake);
  // Struck, all of it falls within a sixth of a second; afterwards it climbs back from the lowest storey up, and the plaster last.

@@ -1,5 +1,6 @@
-import {RADIUS,type Obstacle} from '../movement.ts';
+import {RADIUS,type Obstacle,type Position} from '../movement.ts';
 import type {Posture} from '../posture.ts';
+import {paceAhead} from './lift.ts';
 import type {Placed,StructurePlan} from './types.ts';
 
 /** How fast a mask gets on under a floor it does not fit under, m/s, and by how much its figure is drawn lower there. */
@@ -71,4 +72,10 @@ export function lowBend(plan:Pick<StructurePlan,'placed'>):(x:number,z:number,fa
     for(let i=0;i<rects.length;i++){const o=rects[i];if(x>o.x1-LOW_BEND&&x<o.x2+LOW_BEND&&z>o.z1-LOW_BEND&&z<o.z2+LOW_BEND)near=Math.min(near,ahead(o,x,z,Math.sin(facing),Math.cos(facing)));}
     const t=1-near/LOW_BEND;return t*t*(3-2*t);
   };
+}
+/** Factor on the pace of a mask that is about to go towards (`dx`,`dz`) at `speed` m/s: uphill as slow as anybody, and
+ * never faster than on its knees under a floor. */
+export function maskPace(plan:Pick<StructurePlan,'placed'>,lift:(x:number,z:number)=>number|null):(at:Position,dx:number,dz:number,speed:number)=>number{
+  const low=lowAt(plan);
+  return (at,dx,dz,speed)=>{const slope=paceAhead(lift,at.x,at.z,dx,dz);return low(at.x,at.z)&&speed*slope>LOW_MASK_PACE?LOW_MASK_PACE/speed:slope;};
 }

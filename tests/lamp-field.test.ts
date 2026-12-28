@@ -6,6 +6,7 @@ import {LAMP_NOTES,lampFieldFinish,lampFieldTextures,lampFieldUniforms,lampLevel
 import {lampFinish,lampHaloFinish} from '../app/lamp-finish.ts';
 import {wornFloor} from '../app/worn-floor.ts';
 import {floorSheen,floorMirrorUniforms,mirrorWanted} from '../app/floor-mirror.ts';
+import {LampStreaks} from '../app/lamp-streaks.ts';
 import {FixtureLighting} from '../app/fixture-lighting.ts';
 import {FixtureShadow,handover} from '../app/fixture-shadow.ts';
 import {PassSlot,type SlotUser} from '../app/pass-slot.ts';
@@ -188,4 +189,11 @@ test('a lamp without a shadow of its own stays with the map until a pass is free
  assert.ok(shadow.share>.7);assert.ok(lamps>20&&mirrors>40,`${lamps} ${mirrors}`);
  // Turned down by a colleague pass from the start: dark and with the map.
  const late=new FixtureShadow(new THREE.Scene());late.configure('high',false);late.update([],viewer,.016,0,false);for(let i=1;i<9;i++){late.update(slots,viewer,.016,i*16,false);if(late.want){assert.equal(late.want,'lamp-new');late.defer();assert.equal(late.light.intensity,0);assert.equal(late.share,0);assert.equal(late.light.shadow.needsUpdate,false);}}
+});
+
+test('map, real light and streak agree on the colour and strength of a dull lamp',()=>{
+ const hex='#c09b81',c=new THREE.Color(hex),dull:FieldLamp={...lamp(8),color:[c.r,c.g,c.b]},pale=.25,f=new LampField(corridor(8).sight,[dull],[],8,pale),p=(Math.floor(-f.minZ*2)*f.width+Math.floor((8-f.minX)*2))*4,map=[0,1,2].map(k=>(f.tint[p+k]/255)**2);
+ const shadow=new FixtureShadow(new THREE.Scene());shadow.configure('high',false);shadow.pale=pale;const one={id:1,position:{x:8,y:2.7,z:0},floor:0,color:hex,shadowPosition:{x:8,y:2.4,z:0}};for(let i=0;i<9;i++)shadow.update([{current:one,target:one,gain:1}],new THREE.Vector3(8,1.68,2),.05,i*50,false);
+ shadow.light.color.toArray().forEach((v,k)=>assert.ok(Math.abs(v-map[k])<.01,`light ${v} ${map[k]}`));
+ const u=lampFieldUniforms(),s=new LampStreaks(u,{pale});s.select({x:0,y:1.68,z:0},0,[dull],()=>true,()=>true);for(let i=0;i<9;i++)s.step(.05);u.streakColor.value[0].toArray().forEach((v,k)=>assert.ok(Math.abs(v/7-map[k])<.01,`streak ${v/7} ${map[k]}`));
 });

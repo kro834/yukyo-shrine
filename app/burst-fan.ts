@@ -5,7 +5,7 @@ export const FAN={half:Math.PI/3,reach:10,seconds:.35,opacity:.35,soft:.46};
 const RINGS=12,SPOKES=20;
 /** The flash as the floor receives it: the visitor sees exactly the ground on which a mask is struck. The mesh stays in the
  * scene, so its shader is ready before the first flash. `ground` gives heights of sloping land. */
-export function createBurstFan(scene:THREE.Scene,ground?:(x:number,z:number)=>number):{fire(origin:THREE.Vector3,yaw:number,floor:number,seconds:number,soft:boolean):void;update(seconds:number):void;dispose():void}{
+export function createBurstFan(scene:THREE.Scene,ground?:(x:number,z:number,floor?:number)=>number):{fire(origin:THREE.Vector3,yaw:number,floor:number,seconds:number,soft:boolean):void;update(seconds:number):void;dispose():void}{
  const place=new Float32Array((RINGS+1)*(SPOKES+1)*3),uv=new Float32Array((RINGS+1)*(SPOKES+1)*2),index:number[]=[];
  for(let i=0,k=0;i<=RINGS;i++)for(let j=0;j<=SPOKES;j++,k++){
   uv[k*2]=j/SPOKES*2-1;uv[k*2+1]=i/RINGS;const r=FAN.reach*(i/RINGS)**1.4,a=uv[k*2]*FAN.half;place[k*3]=Math.sin(a)*r;place[k*3+2]=-Math.cos(a)*r;
@@ -33,7 +33,7 @@ export function createBurstFan(scene:THREE.Scene,ground?:(x:number,z:number)=>nu
  return {
   fire(origin,yaw,floor,seconds,soft){
    mesh.position.set(origin.x,floor+.035,origin.z);mesh.rotation.y=yaw;fired=seconds;power=FAN.opacity*(soft?FAN.soft:1);
-   if(ground){const base=ground(origin.x,origin.z),c=Math.cos(yaw),s=Math.sin(yaw);for(let k=0;k<position.count;k++){const x=place[k*3],z=place[k*3+2];place[k*3+1]=ground(origin.x+x*c+z*s,origin.z-x*s+z*c)-base;}position.needsUpdate=true;geometry.computeBoundingSphere();}
+   if(ground){const base=ground(origin.x,origin.z,floor),c=Math.cos(yaw),s=Math.sin(yaw);for(let k=0;k<position.count;k++){const x=place[k*3],z=place[k*3+2];place[k*3+1]=ground(origin.x+x*c+z*s,origin.z-x*s+z*c,floor)-base;}position.needsUpdate=true;geometry.computeBoundingSphere();}
    material.uniforms.light.value=power;mesh.visible=true;
   },
   update(seconds){if(!mesh.visible)return;const age=(seconds-fired)/FAN.seconds;/* A clock a frame behind the shutter is no reason to skip the flash. */if(!(age>-1&&age<1)){mesh.visible=false;return;}material.uniforms.light.value=power*(1-Math.max(0,age))**2;},

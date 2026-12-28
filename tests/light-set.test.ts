@@ -14,7 +14,7 @@ for(const stage of ['shrine','ultrareal'] as const)test('no lamp joins or leaves
  Object.assign(globalThis,{innerWidth:1280,innerHeight:720,devicePixelRatio:1});
  const canvas={getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),fillRect(){}})};
  Object.assign(globalThis,{document:{addEventListener(){},removeEventListener(){},createElement:()=>canvas,createElementNS:()=>({addEventListener(){},removeEventListener(){},set src(_v:string){}})}});
- let drawn='';const renderer={setPixelRatio(){},setSize(){},clearDepth(){},shadowMap:{},capabilities:{getMaxAnisotropy:()=>1},dispose(){},render(scene:THREE.Scene){if(scene.children.length>100)drawn=census(scene);}} as unknown as THREE.WebGLRenderer;
+ let drawn='';const renderer={setPixelRatio(){},setSize(){},clearDepth(){},shadowMap:{},capabilities:{getMaxAnisotropy:()=>1},dispose(){},render(scene:THREE.Scene){if(scene.fog)drawn=census(scene);}} as unknown as THREE.WebGLRenderer;
  let targets:Parameters<Enemies['addPatrolTargets']>[0]=[];const add=Enemies.prototype.addPatrolTargets;t.mock.method(Enemies.prototype,'addPatrolTargets',function(this:Enemies,p:typeof targets){targets=p;return add.call(this,p);});
  t.mock.method(Enemies.prototype,'update',()=>false);
  // A mirror is always at hand.
@@ -33,6 +33,6 @@ for(const stage of ['shrine','ultrareal'] as const)test('no lamp joins or leaves
    if(quality==='low'){assert.equal(world.stopTime(),true);same('time stands still',30);same('time runs again',220);}
   }
   const gold=targets.find(p=>p.id.startsWith('room:gold'));assert.ok(gold);const calm=drawn;world.camera.position.set(gold.position.x,gold.floor+1.68,gold.position.z);
-  for(let i=0;i<60;i++){world.step(.05);world.render(time+=50);assert.equal(drawn,calm,'finale');}assert.ok(world.finale,'the finale has begun');
+  world.step(.05);world.interact();for(let i=0;i<60;i++){world.step(.05);world.render(time+=50);assert.equal(drawn,calm,'finale');}assert.ok(world.finale,'the finale has begun');
  }finally{w?.dispose();}
 });

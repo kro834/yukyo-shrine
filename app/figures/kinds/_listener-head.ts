@@ -23,12 +23,12 @@ export function hood(s:Sculpt){
  const point=(u:number,v:number,out:THREE.Vector3)=>{
   const a=u*TAU,si=Math.sin(a),co=Math.cos(a),top=ring(v,2),low=ring(v,3),half=(top-low)/2,p=co>0?ring(v,4):ring(v,5),x=signed(si,p),y=signed(co,p);out.set(ring(v,1)*x,(top+low)/2+half*y,ring(v,0));
   // Two cheeks like blinkers, but no edge under the chin: there the opening runs back to the throat and the cloth hangs free before it.
-  const throat=smooth(-.72,-.97,y)*(1-smooth(.80,.97,Math.abs(x)))*(1-smooth(.46,.62,v));out.z-=.064*throat;out.y+=.012*throat;
+  const throat=smooth(-.72,-.97,y)*(1-smooth(.80,.97,Math.abs(x)));if(out.z>.2)out.z=mix(out.z,.2+(out.z-.2)*.18,throat);out.y=mix(out.y,Math.max(out.y,v<.25?1.603:1.597),throat);
   // The edge was cut by eye and has been held by many hands.
   const edge=smooth(.10,.24,v)*(1-smooth(.36,.55,v));out.z+=edge*(.012*(noise(x*2.2+4,y*2.6+2,1)-.62)-.006*bell((y-.1)/.35));out.x*=1+edge*.05*(noise(y*2.4+7,x>0?3:8)-.5);
   return v<.3?out:pulled(out,si,bell(((a>Math.PI?a-TAU:a)-.09-.05*Math.sin(v*9))/.12));};
  s.net({nu:lean(s,30),nv:lean(s,17),closed:true,flip:true,stuff:KURO,bind:'head',at:point,
-  shade:(_p,_u,v)=>v<.2?.5:1,blend:[{...KURO,color:'#2e2927'},(p,_u,v)=>.8*bell((v-.29)/.05)*noise(p.x*40,p.y*40,3)],cut:(u,v)=>{point(u,v,probe);return v>.5&&Math.abs(probe.x)>.03&&Math.hypot(probe.z-EAR[2],probe.y-EAR[1])<.064;}});
+  shade:(_p,_u,v)=>v<.2?.5:1,blend:[{...KURO,color:'#2e2927'},(p,_u,v)=>.8*bell((v-.29)/.05)*noise(p.x*40,p.y*40,3)],cut:(u,v)=>{point(u,v,probe);return v>.5&&Math.abs(probe.x)>.03&&Math.hypot(probe.z-EAR[2],probe.y-EAR[1])<.070;}});
  // Below the jaw it is gathered around the neck and tied.
  s.loft([{at:[0,1.700,.160],rx:.068,rz:.068},{at:[0,1.662,.140],rx:.058,rz:.060},{at:[0,1.642,.127],rx:.0490,rz:.0500},{at:[0,1.630,.120],rx:.0530,rz:.0545},{at:[0,1.616,.113],rx:.0555,rz:.0565},{at:[0,1.622,.116],rx:.048,rz:.049}],{around:15,steps:6,level:true,folds:{depth:.12,count:12,seed:4},stuff:KURO,bind:'head',push:(p,u)=>{if(p.y<1.634)p.y-=.012*noise(u*19,5.1);}});
  s.limb(Array.from({length:12},(_,i):Vec=>{const a=i/11*TAU*1.04;return [Math.sin(a)*.0525,1.643+.004*Math.cos(a*2),.127+Math.cos(a)*.0535];}),[.0046],{around:4,steps:13,stuff:{...CHA,color:'#4c4136'},bind:'head'});
@@ -67,7 +67,9 @@ export function sheet(s:Sculpt,burnt:boolean){
  // The second one's lower left corner was held too near a candle once.
  const char=(x:number,y:number)=>burnt?Math.hypot((x-.094)/.036,(y-LOW+.004)/.046)+.34*(noise(x*90,y*90,4)-.5):9,cut=(u:number,v:number)=>{const y=mix(LOW,TOP,v);return char((u*2-1)*wide(y),y)<1;},
   brown=[{color:'#2a1b12',rough:.95,weave:.6},(p:THREE.Vector3)=>1-smooth(1.02,1.30,char(p.x,p.y))] as const,yellowed=(p:THREE.Vector3)=>1-.08*smooth(.078,.092,Math.abs(p.x))-.05*noise(p.x*14,p.y*9,2);
- const point=(u:number,v:number,out:THREE.Vector3)=>{const y=mix(LOW,TOP,v),x=(u*2-1)*wide(y);out.set(x,y,plane(x,y));},sag=(p:THREE.Vector3)=>{p.y+=(.0055+.05*p.x-.005*noise(p.x*70,3))*smooth(1.66,1.60,p.y);};
+ const point=(u:number,v:number,out:THREE.Vector3)=>{const y=mix(LOW,TOP,v),x=(u*2-1)*wide(y);out.set(x,y,plane(x,y));
+  // The net is drawn to the edge of the burn, or the hole would have the steps of its cells.
+  if(burnt){const q=char(x,y);if(q>.6&&q<1.35){out.x=Math.min(HALF,.094+(x-.094)/q);out.y=Math.max(LOW,LOW-.004+(y-LOW+.004)/q);}}},sag=(p:THREE.Vector3)=>{p.y+=(.0055+.05*p.x-.005*noise(p.x*70,3))*smooth(1.66,1.60,p.y);};
  // Blank, folded once across the middle. It hangs from its edges, so its middle has the longest way to go.
  s.net({nu:lean(s,10),nv:lean(s,18),flip:true,stuff:MOMEN,occlusion:.35,cut,blend:[brown],shade:p=>yellowed(p)*(1-.10*bell((p.y-1.7525)/.004)),at:(u,v,out)=>{point(u,v,out);out.z+=.0022*bell((out.y-1.7525)/.007);sag(out);},
   bind:(p,u)=>{const t=mix(.40,1,smooth(0,.16,.5-Math.abs(u-.5))*smooth(0,.05,TOP-p.y)*smooth(-.012,.04,p.y-LOW));return [['sheet',t],['head',1-t]];}});

@@ -40,8 +40,8 @@ function hairdress(s:Sculpt){
  s.net({nu:n*2,nv:rows.length-1,exact:true,closed:true,flip:true,stuff:HAIR,bind:trunk,occlusion:.35,
   at:(u,w,out)=>{const y=rows[Math.round(w*(rows.length-1))],i=Math.round(u*n*2),a=u*TAU+.30*Math.sin(y*2.1)+.10*Math.sin(u*TAU*3+y*3.4),r=column(a,y)-groove(i,y)*smooth(2.70,2.655,y)+(y<.05?.02*(noise(a*4,1.1)-.5):0);out.set(Math.sin(a)*r,y,Math.cos(a)*r+ahead(y));},
   shade:(p,u)=>{const a=Math.atan2(p.x,p.z),i=Math.round(u*n*2);return (.50+.75*tress(a,p.y)**2)*(i%2?.62:1.12);},
-  // Only what hangs is wet; the crown has dried and is dull.
-  blend:[{...HAIR,color:'#120e0c',rough:.80,wet:0},p=>smooth(2.44,2.60,p.y)]});
+  // The crown has dried and is dull, and so is every other tress: one gloss over the whole width would be lacquer, not hair.
+  blend:[{...HAIR,color:'#120e0c',rough:.80,wet:0,cavity:.42},(p,u)=>{const i=Math.round(u*n*2)%(n*2);return Math.max(smooth(2.44,2.60,p.y),i%2?.92:smooth(.30,.62,noise(i*1.37,p.y*1.1,4.6)));}]});
  s.net({nu:22,nv:1,closed:true,stuff:HOLE,bind:trunk,occlusion:0,at:(u,w,out)=>{const a=u*TAU,r=w*column(a,.04)*.985;out.set(Math.sin(a)*r,.04,Math.cos(a)*r);}});
  // Tresses that cross over the body, loose locks, and at the floor the ends, which spread. The way round is measured as a bearing.
  const on=(lift:number)=>(x:number,y:number,l:number,out:THREE.Vector3)=>{const a=x*4.6,q=column(a,y)+Math.max(-.004,l)+lift;out.set(Math.sin(a)*q,Math.max(.012,y),Math.cos(a)*q+ahead(y));},r=dice(41);
@@ -69,7 +69,7 @@ function blank(s:Sculpt){
  for(let i=0;i<5;i++){const d=i%2?1:-1,n=(k:number)=>noise(i*3.3,k*1.7,2.6)-.5,a=d*mix(.50,1.15,(i>>1)/3),y=2.36-.06*i,long=mix(.75,1.25,n(1)+.5);wisp(s,[[a,y+.16,.012],[a+.10*n(2),y,.035],[a+.22*n(3),y-long*.4,.085],[a+.35*n(4),y-long*.75,.098],[a+.5*n(5),y-long,.080]].map(([x,b,l])=>[x*.2,b,l] as const),mix(.006,.012,n(6)+.5),{at:(x,b,l,out)=>{const q=skull(x/.2,b)+l;out.set(Math.sin(x/.2)*q,b,Math.cos(x/.2)*q+ahead(b));},bind:held,steps:9,seed:i*4.1,stuff:SLICK});}
 }
 /** Old slips hang beside new ones, but not evenly: people come to paste where others have pasted before. */
-const TINTS=['#cfc6b0','#b0a78f','#55513f'] as const,tint=(a:number,y:number,r:number)=>{const q=noise(Math.sin(a)*2.2+4,y*3.1,Math.cos(a)*2.2+7)*1.1-.05+(r-.5)*.9;return TINTS[q<.50?0:q<.84?1:2];};
+const TINTS=['#cfc6b0','#b0a78f','#55513f'] as const,tint=(a:number,y:number,r:number)=>{const q=noise(Math.sin(a)*2.2+4,y*3.1,Math.cos(a)*2.2+7)*1.1-.05+(r-.5)*.9;return TINTS[q<.56?0:q<.87?1:2];};
 /** `m` is the moment at which a slip goes, 0…7 within its band. */
 type Slip={color:string;band:number;m:number;bind:Bind;shade:number;wide:number;long:number};
 const written=(o:Slip):Stuff=>({color:o.color,rough:.95,slip:(o.band*9+o.m)/63,mottle:.3});
@@ -102,7 +102,7 @@ function paper(s:Sculpt){
   const top=band===6,w=top?7:f.person.w,h=top?9.5:f.person.h,hollow=(a:number,b:number)=>mound(a,b,w*.40,h*.19,2.6,2.0)+mound(a,b,-w*.40,h*.19,2.6,2.0),across=s.detail<.8?2:3,rows=s.detail<.8?4:5;
   for(let row=0;row<rows;row++)for(let k=0;k<across;k++){
    const last=!row&&k===across-1,t=row/(rows-1),x=last?1.2:((k+(row%2?.72:.28))/across*2-1)*w*.92+1.2*(r()-.5),y=mix(-h*.18,h*1.10,t)+2.2*(r()-.5);
-   pressed(s,top?onBlank:f.at,x,y,last?-.55:.16*(r()+r()-1)-x*.012,1.15+.80*t+.18*r(),{wide:.055*mix(.85,1.15,r()),long:.16*mix(.85,1.15,r()),color:TINTS[r()<.70?0:1],band,m:last?7:clamp(Math.floor(5.2*(1-t)+1.8*r()),0,6),bind:'f7',hold:top?()=>'f7':(a,b)=>{const g=f.weights(a,b);return ()=>g;},shade:mix(.86,1.05,r()),edge:(a,b)=>(1-.62*smooth(.62,1.08,Math.max(Math.abs(a)/w,Math.abs(b)/h)))*(1-(top?.10:.50)*hollow(a,b))*(1-(top?0:.35)*mound(a,b,0,-h*.46,3.2,1.5))});}
+   pressed(s,top?onBlank:f.at,x,y,last?-.55:.16*(r()+r()-1)-x*.012,1.15+.80*t+.18*r(),{wide:.055*mix(.85,1.15,r()),long:.16*mix(.85,1.15,r()),color:TINTS[r()<.85?0:1],band,m:last?7:clamp(Math.floor(5.2*(1-t)+1.8*r()),0,6),bind:'f7',hold:top?()=>'f7':(a,b)=>{const g=f.weights(a,b);return ()=>g;},shade:mix(.86,1.05,r()),edge:(a,b)=>(1-.42*smooth(.70,1.08,Math.max(Math.abs(a)/w,Math.abs(b)/h)))*(1-(top?.10:.40)*hollow(a,b))*(1-(top?0:.35)*mound(a,b,0,-h*.46,3.2,1.5))});}
  }
 }
 
@@ -127,6 +127,8 @@ function remember(f:Frame,m:Memory){
 }
 
 export const hatred:Design={
+ // There is only one, and it has one height.
+ heights:[1],
  build(s){
   s.bone('root',null,[0,0,0]);[0,.45,.95,1.45,1.90,2.30].forEach((y,i)=>s.bone('c'+i,i?'c'+(i-1):'root',[0,y,0]));
   PEOPLE.forEach((p,i)=>{s.bone('f'+(i+1),SEGMENT[i],[0,p.y,0]);s.bone('j'+(i+1),'f'+(i+1),[p.x*.9,p.y+.005,.17]);});s.bone('f7','c5',[0,BLANK.y,BLANK.z]);
@@ -140,7 +142,7 @@ export const hatred:Design={
   s.rope([[.010,2.47,-.060],[.03,2.25,-.150],[.02,2.08,-.185],[.012,1.96,-.196]],.027,{strands:3,lay:.13,around:8,steps:12,stuff:HAIR,occlusion:.4,bind:handOver(['tail0','tail1','tail2'],[2.24,2.07],.05)});
   s.limb([[.014,1.972,-.195],[.012,1.944,-.196]],[.021,.019],{around:9,steps:2,stuff:{color:'#55513f',rough:.9},bind:'tail2'});
   for(let i=0;i<3;i++)s.strand([[.012+.008*(i-1),1.952,-.196],[.012+.014*(i-1),1.87,-.198+.006*i],[.02+.020*(i-1),1.77-.02*i,-.194]],.017,.002,{steps:4,stuff:{...HAIR,grain:0},bind:'tail2',occlusion:.3});
-  for(const [k,d] of [['L',1],['R',-1]] as const)for(let i=0;i<3;i++){const z=-.06+.055*i;s.strand([[d*.17,2.06-.03*i,z*.7],[d*.215,1.90,z],[d*(.236+.008*i),1.62,z*.9],[d*(.232-.006*i),1.36-.06*i,z*.7+.01]],.009,.0015,{steps:7,flat:.4,stuff:{...HAIR,grain:0},occlusion:.3,bind:handOver(['c4','loose'+k,'loose'+k+'b'],[1.93,1.60],.06)});}
+  for(const [k,d] of [['L',1],['R',-1]] as const)for(let i=0;i<3;i++){const z=-.06+.055*i;s.strand([[d*.17,2.06-.03*i,z*.7],[d*.215,1.90,z],[d*(.236+.008*i),1.62,z*.9],[d*(.232-.006*i),1.44-.06*i,z*.7+.01]],.009,.0015,{steps:7,flat:.4,stuff:{...HAIR,grain:0},occlusion:.3,bind:handOver(['c4','loose'+k,'loose'+k+'b'],[1.93,1.60],.06)});}
   locks(s);paper(s);
  },
  joints(r){
@@ -152,12 +154,14 @@ export const hatred:Design={
  beat:e=>({beat:'rush',into:e.traitTime}),
  pose(f){
   const r=f.rig,m=memories.get(r)!;remember(f,m);const quiet=f.stun>0?0:1-f.idle;for(const k of ['stiff','keep','gravity'] as const)m.tune[k]=mix(LOOSE[k],HELD[k],quiet);
+  // When it bends down to you the loose hair has to hang from it, not to stand out behind.
+  m.tune.limit=mix(.36,.75,f.near);m.tune.gravity+=9*f.near;
   const dt=f.dt,stun=f.stun,near=f.near*(1-stun),fold=Math.max(f.sleep,f.read==='giveup'?1-f.open:0)*(1-stun),ring=f.ring*(1-near)*(1-stun);
   // The column: it bows to where it goes. Angles are those of each piece against the plumb line.
   for(let i=0;i<6;i++){const hunting=mix(mix(CALM[i],RUN[i],m.bow)+1.5*ring,BOW[i],near);lean[i]=mix(mix(hunting,FOLD[i],fold),HANG[i],stun)*DEG;const b=r.bone('c'+i).rotation;b.x=lean[i]-(i?lean[i-1]:0);b.z=.013*Math.sin(f.t*.55+f.own*6-i*.8)*f.idle*(1-stun);}
-  r.bone('root').position.z=-mix(mix(mix(.04,.24,m.bow),.275,ring),mix(.20,.10,stun),Math.max(near,stun));
+  r.bone('root').position.z=-mix(mix(mix(.04,.24,m.bow),.275,ring),mix(.18,.10,stun),Math.max(near,stun));
   // The hem lies on the floor whatever the column does. One ripple runs through it from front to back for every step nobody hears.
-  HEM.forEach((a,i)=>{const at=m.ripple-.4*mix(2,2.4,m.clock/18)*(1-Math.cos(a))/2,wave=Math.max(0,Math.sin(at*TAU))**1.6*7*DEG*f.stride.moving*(1-stun),trail=(.08+.08*m.bow+.06*ring)*f.stride.moving*(1-stun)*(a===0?.35:1),b=r.bone('hem'+i).rotation,c=r.bone('hem'+i+'b').rotation;b.set(-lean[0]+trail*.5-Math.cos(a)*wave,0,Math.sin(a)*wave);c.set(trail*.6-Math.cos(a)*wave*.6,0,Math.sin(a)*wave*.6);if(f.arrive>0)r.bone('hem'+i).position.y+=.10*smooth(0,.2,f.arrive);});
+  HEM.forEach((a,i)=>{const at=m.ripple-.4*mix(2,2.4,m.clock/18)*(1-Math.cos(a))/2,wave=Math.max(0,Math.sin(at*TAU))**1.6*7*DEG*f.stride.moving*(1-stun),trail=(.08+.08*m.bow+.06*ring)*f.stride.moving*(1-stun)*(1-.7*near)*(a===0?.35:1),b=r.bone('hem'+i).rotation,c=r.bone('hem'+i+'b').rotation;b.set(-lean[0]+trail*.5-Math.cos(a)*wave,0,Math.sin(a)*wave);c.set(trail*.6-Math.cos(a)*wave*.6,0,Math.sin(a)*wave*.6);if(f.arrive>0)r.bone('hem'+i).position.y+=.10*smooth(0,.2,f.arrive);});
   r.solve();
   // The bow points where it goes, the faces look at you. Each turns round the column at its own pace, the lowest first.
   const quarry=f.quarry,sees=quarry&&f.read!=='giveup';
@@ -168,10 +172,12 @@ export const hatred:Design={
    if(k===6){yaw*=.35;nod=mix(0,clamp(nod-BLANK.pitch,-1.9,.3),near);}
    if(f.read!=='stunned'){const most=(14-1.2*(k+1))*dt;m.turn[k]+=clamp(wrap(yaw-m.turn[k])*(1-Math.exp(-dt*14)),-most,most);m.nod[k]+=clamp((nod-m.nod[k])*(1-Math.exp(-dt*14)),-most,most);if(!dt){m.turn[k]=yaw;m.nod[k]=nod;}
     m.back[k]=f.since>.08*k?Math.max(0,m.back[k]-dt/.16):m.back[k];}
-   const back=f.read==='stunned'?stun:m.back[k];if(f.read==='stunned')m.back[k]=stun;
+   if(f.read==='stunned')m.back[k]=stun;
+   // A face that still has its paper cannot draw back far: the slips on it would leave holes.
+   const shut=m.back[k],back=shut*mix(.15,1,clamp(m.shed*7-k));
    const turn=m.turn[k],chin=mix(mix(m.nod[k],.35,fold),.62-a*.3,back),y=k<6?PEOPLE[k].y:BLANK.y,rx=between(HAIR_AT,y,1),rz=between(HAIR_AT,y,2),bearing=turn+built*2,out=oval(rx,rz,bearing)-oval(rx,rz,built*2)-.09*back-.03*fold;
    b.rotation.set(chin,turn,0);b.position.x+=Math.sin(turn)*out;b.position.z+=Math.cos(turn)*out;
-   if(k<6){const open=m.mouth[k]*(1-stun)*(1-back),j=r.bone('j'+(k+1));const [drop,narrow,aside]=PEOPLE[k].mouth.cry;j.rotation.x=.075*drop*open;j.position.y-=drop*open/100;j.position.x+=aside*open/100;j.scale.x=1-narrow*open;}
+   if(k<6){const open=m.mouth[k]*(1-stun)*(1-shut),j=r.bone('j'+(k+1));const [drop,narrow,aside]=PEOPLE[k].mouth.cry;j.rotation.x=.075*drop*open;j.position.y-=drop*open/100;j.position.x+=aside*open/100;j.scale.x=1-narrow*open;}
    if(f.arrive>0){const come=smooth(0,.30,4-.36*k-f.arrive);b.scale.setScalar(Math.max(.001,come));b.rotation.y+=(1-come)*(k%2?1.3:-1.3);b.rotation.x+=.22*smooth(.02,.2,f.arrive);}
   }
   // It comes together before you: first the faces, then the hair behind them, then the paper from the top down.
@@ -186,8 +192,8 @@ function locks(s:Sculpt){
  curtain(s,one,-1.2,[.50,.16],5);curtain(s,two,.8,[.16,.40],5);curtain(s,three,2.2,[.12,.30],5);curtain(s,four,-1.6,[.28,.14],6);curtain(s,five,0,[.18,.20],5);curtain(s,six,1.4,[.36,.12],5);
  // Single wet hairs and locks that cross a face: over the gap in the first, over the shut lid of the third, down one cheek of the fourth.
  lock(s,one,[[1.5,9.4,.4],[1.9,5.0,.5],[2.0,1.6,.5],[2.5,-2.0,.5],[3.4,-6.4,.4]],.7);lock(s,one,[[3.0,9.4,.4],[3.7,5.0,.5],[3.9,1.4,.5],[4.6,-2.6,.5],[5.2,-8,.4]],.9);
- lock(s,two,[[-2.6,11.2,.5],[-2.9,6.5,.35],[-2.3,1.6,.45],[-2.5,-3.6,.4],[-3.4,-10,.4]],.28,11);
+ lock(s,two,[[-2.6,11.2,.5],[-2.9,6.5,.35],[-2.3,1.6,.45],[-2.5,-3.6,.4],[-3.4,-10,.4]],.32,11);
  lock(s,three,[[3.0,10.8,.5],[3.9,6.4,.4],[4.1,1.8,.5],[3.9,-3.2,.4],[3.0,-9.6,.4]],.72,11);lock(s,three,[[2.4,10.6,.5],[2.7,6.0,.4],[3.5,1.4,.5],[3.7,-2.4,.4]],.20,9);
- lock(s,four,[[-4.4,10,.4],[-4.0,5.6,.3],[-4.5,1.0,.4],[-3.9,-3.8,.4],[-2.6,-8.4,.3]],.22,11);
+ lock(s,four,[[-4.4,10,.4],[-4.0,5.6,.3],[-4.5,1.0,.4],[-3.9,-3.8,.4],[-2.6,-8.4,.3]],.36,11);
  lock(s,six,[[3.4,10,.4],[3.2,6.2,.4],[4.0,1.6,.5],[4.2,-3.4,.4],[5.0,-9.4,.4]],.60,10);
 }

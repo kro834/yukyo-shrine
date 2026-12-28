@@ -50,7 +50,7 @@ export class FixtureShadow {
   this.blend=THREE.MathUtils.clamp(this.blend+(same&&next?fade:-fade),0,1);
   if(!same&&this.blend===0){
    this.owner=next;this.lastUpdate=-Infinity;
-   if(next?.shadowPosition){this.light.position.set(next.shadowPosition.x,next.shadowPosition.y,next.shadowPosition.z);this.light.target.position.set(next.shadowPosition.x,next.floor+.05,next.shadowPosition.z);}
+   if(next?.shadowPosition){this.light.position.set(next.shadowPosition.x,next.shadowPosition.y,next.shadowPosition.z);this.light.target.position.set(next.shadowPosition.x,next.floor+.05,next.shadowPosition.z);this.light.userData.lift=this.light.target.userData.lift=next.lift;}
   }
   const gain=(same?ownerSlot?.gain:slots.find(s=>s.current?.id===this.owner?.id)?.gain)??0;
   this.held=this.owner?this.blend*gain:0;

@@ -1,10 +1,11 @@
 import type {MeshStandardMaterial} from 'three';
 
 /** World-space capillary ripples: continuous across batched tiles, with no extra
- * geometry, textures or reflection pass. The shared clock freezes with L2. */
+ * geometry, textures or reflection pass. The shared clock freezes with L2. Seen flat, water shows the haze over the
+ * horizon; without it a pond at night is a hole in the ground. */
 export function waterFinish(material:MeshStandardMaterial,clock:{value:number}){
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
- material.customProgramCacheKey=()=>`water-ripples-v2-${key}`;
+ material.customProgramCacheKey=()=>`water-ripples-v3-${key}`;
  material.onBeforeCompile=(shader,renderer)=>{
   previous.call(material,shader,renderer);shader.uniforms.waterTime=clock;
   shader.vertexShader='varying vec3 waterWorld;\n'+shader.vertexShader;
@@ -39,6 +40,11 @@ export function waterFinish(material:MeshStandardMaterial,clock:{value:number}){
    normal=normalize(normal+(viewMatrix*vec4(-slope.x,0.0,-slope.y,0.0)).xyz*waterHorizontal);
    // Unresolved ripples become surface roughness instead of sparkling pixels.
    roughnessFactor=min(1.0,roughnessFactor+.035*(1.0-fineVisibility)*waterHorizontal);
+  `).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   #ifdef USE_FOG
+    float waterSky=.02+.98*pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),5.0);
+    reflectedLight.indirectSpecular+=fogColor*waterSky*waterHorizontal;
+   #endif
   `);
  };
 }

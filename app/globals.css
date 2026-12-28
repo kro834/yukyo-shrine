@@ -13,3 +13,4 @@ body{background:#060a13;color:#f0e6d0;font:400 16px/1.6 var(--sans)}
 .stage[data-grab]{cursor:pointer}
 /* What the page has to say about hands and cursor, never about the night. */
 .page-word{position:absolute;z-index:80;left:0;right:0;bottom:24cqh;margin:0;padding:0 6cqw;text-align:center;pointer-events:none;font:600 calc(clamp(16px,2.6cqh,28px)*min(var(--ts,1),1.25))/1.5 var(--serif);letter-spacing:.12em;color:var(--washi);text-shadow:0 0 .2em #060a13,0 0 .7em #060a13,0 0 1.4em #060a13}
+.page-pace{position:fixed;z-index:90;right:6px;bottom:4px;padding:2px 6px;font:500 12px/1.4 var(--sans);font-variant-numeric:tabular-nums;color:#f0e6d0;background:#060a13cc;pointer-events:none}

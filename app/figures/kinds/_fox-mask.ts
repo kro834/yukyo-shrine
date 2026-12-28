@@ -15,8 +15,8 @@ const OUTLINE:Table=[[-.114,.0140],[-.109,.0215],[-.098,.0265],[-.080,.0335],[-.
 const SNOUT:Table=[[-.114,.0040],[-.107,.0150],[-.098,.0225],[-.091,.0255],[-.084,.0320],[-.074,.0365],[-.062,.0420],[-.053,.0480],[-.046,.0545],[-.040,.0590],[-.034,.0605],[-.028,.0590],[-.020,.0525],[-.010,.0425],[0,.0315],[.010,.0200],[.020,.0100],[.032,.0035],[.050,0]];
 const ROOT:Table=[[-.114,.0170],[-.100,.0220],[-.085,.0255],[-.065,.0262],[-.050,.0245],[-.034,.0212],[-.018,.0220],[0,.0240],[.014,.0245],[.030,.0210],[.050,.0180]];
 const slit=(X:number)=>.0225+.325*(X-.04)-.0016*Math.sin((X-.040)*110),lid=(X:number)=>{const q=(X-.0145)/.0505;return q<=0||q>=1?.0003:.0003+.0066*Math.sin(Math.PI*q**.86)**.72;};
-/** The lip climbs along the muzzle and gives way at the corner: shut for good, and not a smile. */
-const lip=(X:number)=>-.0828+.0052*smooth(0,.026,X)-.0110*smooth(.020,.050,X);
+/** The lip falls away from the middle: round a muzzle seen from above, as one sees him asleep, a level line would smile. */
+const lip=(X:number)=>-.0802-.0072*smooth(.004,.050,X);
 /** Lines the rows of the net follow, from the chin to the crown, by distance from the middle. */
 const COURSE:readonly ((X:number)=>number)[]=[X=>-.114+.006*(X/.024)**2,X=>lip(X)-.0028,lip,X=>lip(X)+.0028,X=>-.049+.40*X,X=>-.031+.33*X,X=>slit(X)-lid(X),X=>slit(X)+lid(X),X=>slit(X)+.0165-.05*X,X=>.1085-.0088*(X/.03)**2];
 /** Rows between two of those lines; a phone keeps those that are not marked by a minus sign. */
@@ -34,7 +34,7 @@ export function foxMask(s:Sculpt,o:MaskOptions){
  const back=(x:number,y:number)=>-.034*Math.abs(x/.085)**2.3-.017*(Math.max(0,y-.03)/.08)**2-.007*(Math.max(0,-y-.03)/.08)**2;
  const flaked=(x:number,y:number)=>{const a=(x-f*.052)/.0185,b=(y+.026)/.0145,r=Math.hypot(a,b)+.75*(noise(x*190+seed,y*190)-.5);return 1-smooth(.80,.94,r);};
  const relief=(x:number,y:number)=>{const X=Math.abs(x),q=X/along(ROOT,y),nose=along(SNOUT,y),wall=q<1?(1-q**3)**.80:0,eye=slit(X);
-  return nose*wall-.0035*line(x,y,[[0,-.046],[.0004,-.086]],.0045)*wall+.0022*mound(X,y,.021,.004,.020,.040)
+  return nose*wall-.0035*line(x,y,[[0,-.046],[.0004,-.078]],.0045)*wall+.0022*mound(X,y,.021,.004,.020,.040)
    // Brows: a hard fold just above the slit that rakes up and out, soft towards the forehead.
    +.0085*smooth(.012,.026,X)*smooth(.088,.060,X)*(y>eye+.013?1-smooth(.013,.046,y-eye):smooth(.004,.013,y-eye))
    -.0055*mound(X,y,.041,.0215,.036,.017,.32)
@@ -43,7 +43,7 @@ export function foxMask(s:Sculpt,o:MaskOptions){
    +.0045*mound(X,y,.031,.070,.030,.030)-.0032*line(x,y,[[0,.105],[.001,.050],[0,.030]],.013)
    // Three strokes of the gouge at the jaw stand for fur.
    -.0014*(line(X,y,[[.050,-.012],[.069,-.023]],.0045,true)+line(X,y,[[.047,-.025],[.063,-.036]],.0045,true))
-   +.0024*line(X,y,[[.004,-.0785],[.022,-.0690],[.042,-.0775]],.0075)
+   +.0024*line(X,y,[[.004,-.0695],[.022,-.0715],[.042,-.0805]],.0075)
    -.0011*flaked(x,y)+.0010*(noise(x*85+seed,y*70,3)-.5)+.0012*(noise(x*34,y*30,seed)-.5);};
  const inside=(v:number)=>{const [i,q]=rows[Math.round(v*(rows.length-1))];return i===6&&q>.05&&q<.95?1:0;};
  const cutLip=(v:number,X:number)=>rows[Math.round(v*(rows.length-1))][0]===2?smooth(.0485,.041,X):0;
@@ -54,7 +54,7 @@ export function foxMask(s:Sculpt,o:MaskOptions){
   at:(u,v,out)=>{const [x,y]=spot(u,v),X=Math.abs(x),open=X>.0145&&X<.065?inside(v):0;out.set(ax+x,ay+y,az+front(x,y)-.018*open-.0050*cutLip(v,X));},
   blend:[
    // Smoke of the stage in every hollow, sweat of hands along the jaw, and the nose rubbed through to the lacquer below.
-   [GRIME,(_p,u,v)=>{const [x,y]=spot(u,v),X=Math.abs(x),n=noise(x*60+seed,y*45,2);return Math.max(.72*mound(X,y,.038,.019,.042,.021,.32)*(.55+.5*n),.85*smooth(.0004,.0030,recess(x,y))*(.45+.7*n),.35*smooth(.45,.8,noise(x*22+seed,y*16,7)),.55*smooth(.62,1,X/along(ROOT,y))*smooth(1.55,1.02,X/along(ROOT,y))*smooth(.02,-.01,y)*smooth(-.10,-.05,y)*(.55+.6*n),.7*smooth(.006,.0015,Math.abs(y-lip(X)))*smooth(.052,.044,X),.6*line(x,y,[[0,-.046],[0,-.086]],.004),.5*line(x,y,[[0,.108],[0,.045]],.007)*n,.8*smooth(.88,1.0,X/along(OUTLINE,y))*smooth(.35,.65,n),.6*smooth(.094,.110,y)*n);}],
+   [GRIME,(_p,u,v)=>{const [x,y]=spot(u,v),X=Math.abs(x),n=noise(x*60+seed,y*45,2);return Math.max(.72*mound(X,y,.038,.019,.042,.021,.32)*(.55+.5*n),.85*smooth(.0004,.0030,recess(x,y))*(.45+.7*n),.35*smooth(.45,.8,noise(x*22+seed,y*16,7)),.55*smooth(.62,1,X/along(ROOT,y))*smooth(1.55,1.02,X/along(ROOT,y))*smooth(.02,-.01,y)*smooth(-.10,-.05,y)*(.55+.6*n),.7*smooth(.006,.0015,Math.abs(y-lip(X)))*smooth(.052,.044,X),.6*line(x,y,[[0,-.046],[0,-.078]],.004),.5*line(x,y,[[0,.108],[0,.045]],.007)*n,.8*smooth(.88,1.0,X/along(OUTLINE,y))*smooth(.35,.65,n),.6*smooth(.094,.110,y)*n);}],
    [WOOD,(_p,u,v)=>{const [x,y]=spot(u,v),X=Math.abs(x),n=noise(x*150+seed,y*150,5);return Math.max(flaked(x,y),smooth(.95,.995,X/along(OUTLINE,y))*smooth(.45,.6,noise(x*40,y*55,seed)),smooth(.040,.052,X)*smooth(-.050,-.075,y)*smooth(.50,.62,n));}],
    [SUSU,(_p,u,v)=>{const [x,y]=spot(u,v),X=Math.abs(x);return smooth(.0135,.0108,Math.hypot(X,(y+.0375)*1.30))*(1-.5*smooth(-.036,-.030,y)*smooth(.4,.6,noise(x*200,y*200,1)));}],
    [HOLE,(_p,u,v)=>{const [x]=spot(u,v),X=Math.abs(x);return Math.max(X>.0145&&X<.065?inside(v):0,.92*cutLip(v,X));}]]});

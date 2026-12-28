@@ -27,6 +27,8 @@ const lintel=(z:number)=>3.4-1.55*(START-z)/LENGTH;
 /** The far end seems to lie at this distance from the eye; a thing at apparent distance D stands at z = seen(D). */
 const FAR=(D0+LENGTH)/(1-SHRINK),seen=(D:number)=>EYE-D*(1+RATE*D0)/(1+RATE*D);
 const GRAVEL=-.55,CURTAIN=END+.45;
+/** From here on the curtain hangs aside for whoever comes; the metres count from the edge behind it. */
+const NEAR=1.6;
 const SEGMENTS=8;
 /** Rails as bodies: each piece as wide as its narrower end, so that nobody ever stands in the wood. */
 const rails=(shift:number)=>Array.from({length:SEGMENTS},(_,k)=>{const z=START-(k+.5)*LENGTH/SEGMENTS,near=half(z-LENGTH/SEGMENTS/2),w=2-near;return [-1,1].map(s=>box(s*(near+w/2),z+shift,w,LENGTH/SEGMENTS,Math.max(.5,1.05*scale(z))));}).flat();
@@ -139,6 +141,6 @@ function rule(p:Placed,_ctx:RuleContext):Rule{
 }
 /** A bridge that grows narrow. */
 const MARK=['.....##.....','.....##.....','....#..#....','....#..#....','....####....','...#....#...','...#....#...','...######...','..#......#..','..#......#..','..########..','.#........#.'];
-const stage=(rows:4|5):Plan=>{const at=Array.from({length:rows},()=>'##o##');return plan({rows:at,mouths:[[2,0,3],[2,rows-1,1]],need:2,stub:0,turns:[0],outer:()=>'rail',boxes:rails(off({plan:{rows:at}}))});};
+const stage=(rows:4|5):Plan=>{const at=Array.from({length:rows},()=>'##o##');return plan({rows:at,mouths:[[2,0,3],[2,rows-1,1]],need:2,stub:0,turns:[0],outer:()=>'rail',cloth:[{mouth:0,near:NEAR}],boxes:rails(off({plan:{rows:at}}))});};
 const court:Court={name:'遠見の橋',plan:stage(4),plans:[stage(5),stage(4)],top:4.6,tris:{high:3300,phone:1600,crown:0},mark:MARK,build,movers,rule};
 export default court;

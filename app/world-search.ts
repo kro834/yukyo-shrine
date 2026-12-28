@@ -2,12 +2,13 @@ import {STAIRS} from './annex.ts';
 import {fireHear} from './attention.ts';
 import {raiseMap,storeyOf} from './carried-map.ts';
 import type {CircusPlan} from './circus-types.ts';
-import {CrossingLanterns,lanternBlocker,lanternCue,lanternLight,lanternSites,type LanternEvent,type Reading,type Site} from './crossing-lanterns.ts';
+import {CrossingLanterns,lanternBlocker,lanternCue,lanternLight,lanternSites,readLantern,type LanternEvent,type Site} from './crossing-lanterns.ts';
 import {DARK,DoorReader,NightEyes,UPPER_ROOMS,doorGlow,glowDoors,roomBeads} from './dark-sight.ts';
 import {districtAt,districts,searchLine,type District,type DistrictOf} from './districts.ts';
 import {isFinale} from './enemy-traits.ts';
 import {LAMP_LIT,exposure} from './exposure.ts';
 import {lightBlocked} from './flash-visibility.ts';
+import {UPSTAIRS} from './relief.ts';
 import type {House} from './house/raise.ts';
 import {LAMP_FATE,LampFate,fateOrder,type FateLamp} from './lamp-fate.ts';
 import type {Bead} from './magatama.ts';
@@ -22,11 +23,13 @@ import type {ShrineGoal} from './shrine-goal.ts';
 import type {Doors} from './shrine-gameplay.ts';
 import {SPAWN} from './shrine-layout.ts';
 import {segmentHits} from './spatial.ts';
-import {STAGES,type StageId} from './stage-profile.ts';
+import {stageLook} from './stage-look.ts';
+import type {StageId} from './stage-profile.ts';
 import {HIGH_STAIRS,floorBand} from './vertical-layout.ts';
 import {homeLean,homeTree} from './way-home.ts';
 import type {CueQueue} from './world-cues.ts';
 import type {Search,SearchStep,Signals} from './world-contract.ts';
+import {fogReach} from './world-sight.ts';
 
 export type SearchSite=Pick<Placement,'enemies'|'enemyWalls'|'beads'|'notes'|'mirrorPickups'|'itemPickups'>&{
   stage:StageId;seed:number;layout:ReturnType<typeof createSectorLayout>;doors:Doors;goal:ShrineGoal;circusPlan?:CircusPlan;
@@ -37,7 +40,8 @@ export type SearchSite=Pick<Placement,'enemies'|'enemyWalls'|'beads'|'notes'|'mi
 type Layout=SearchSite['layout'];
 /** No lamp this close to the start, the altar, a flight of stairs or a crossing ever goes out. */
 const KEEP=10;
-/** A new moon takes this share of the lamps on top of what the stage takes. */
+/** A new moon begins with this share of the lamps out on top of what the stage takes; what the tolls may take it to in the
+ * end stays the same. */
 const NEW_MOON=.08;
 const EYES=1.5,LIVE=1e-6;
 /** Lamps on a wall sit a hand deep inside its footprint. A look that comes this close has reached the flame, and no wall is
@@ -48,7 +52,7 @@ const around=(p:Position,half:number):Obstacle=>({minX:p.x-half,maxX:p.x+half,mi
 const swept=(plan?:CircusPlan):Obstacle[]=>plan?[...plan.track.map(p=>around(p,.75)),...plan.devices.flatMap(d=>[around(d.position,1.7),around(d.control,.6)]),...plan.stations.map(s=>around(s.exit,.6))]:[];
 /** One lantern for every district that has a crossing with a free corner. */
 function placeLanterns(list:readonly District[],{layout,enemies,obstacles,enemyWalls,circusPlan}:SearchSite){
-  const inRoom=(x:number,z:number)=>layout.rooms.some(r=>x>=r.x1*4-2&&x<=r.x2*4+2&&z>=r.z1*4-2&&z<=r.z2*4+2);
+  const inRoom=(x:number,z:number)=>layout.structures.at(Math.round(x/4),Math.round(z/4))>=0||layout.rooms.some(r=>x>=r.x1*4-2&&x<=r.x2*4+2&&z>=r.z1*4-2&&z<=r.z2*4+2);
   const sites=lanternSites(list,layout.sectors,enemies.nodes,enemies.graph,inRoom,[...obstacles,...swept(circusPlan)]);
   for(const s of sites){const body=lanternBlocker(s);obstacles.push(body);enemyWalls.push(body);}
   return sites;
@@ -89,18 +93,25 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   const clear=(a:Position,b:Position)=>!segmentHits(walls,a.x,a.z,b.x,b.z);
   const shines=(l:FateLamp)=>{
     const {x,y,z}=lamps[l.id].position,way=Math.max(0,1-GLOBE/Math.hypot(x-eye.x,y-eye.y,z-eye.z));
-    flame.x=eye.x+(x-eye.x)*way;flame.y=eye.y+(y-eye.y)*way;flame.z=eye.z+(z-eye.z)*way;return !lightBlocked(eye,flame,walls);
+    flame.x=eye.x+(x-eye.x)*way;flame.y=eye.y+(y-eye.y)*way;flame.z=eye.z+(z-eye.z)*way;return !lightBlocked(eye,flame,walls)&&!(layout.hill&&!band&&l.floor<UPSTAIRS&&layout.hill(eye.x,eye.z,eye.y,flame.x,flame.z,flame.y-(layout.raised(flame.x,flame.z)??0)));
   };
-  /** How far a lamp is made out through the haze of this stage, and whether its storeys look down on each other. */
-  const reach=Math.min(80,1/STAGES[stage].density),terraced=stage==='mountain'||stage==='parallel';
+  /** The altar's own lamp burns whatever the night takes, and its body is no wall to it. */
+  const altarBody=goal.walls[goal.walls.length-1],atAltar=()=>band===0&&Math.hypot(goal.altar.x-here.x,goal.altar.z-here.z)<=LAMP_LIT.radius&&!segmentHits(walls,here.x,here.z,goal.altar.x,goal.altar.z,altarBody);
+  /** How far a lamp shines through the haze of this stage, and whether its storeys look down on each other. */
+  const reach=fogReach(stage,stageLook(stage).density,'light'),terraced=stage==='mountain'||stage==='parallel';
   const inSight=(l:FateLamp)=>Math.hypot(l.x-here.x,l.z-here.z)<reach&&(floorBand(l.floor)===band?shines(l):terraced);
   const burning=(district:number)=>{const s=lanterns.states[siteAt[district]];return s==='lit'||s==='homeward';};
 
-  function nightOf(omens:readonly OmenId[]){const more=omens.includes('newmoon')?NEW_MOON:0,{dead,cap}=LAMP_FATE[stage],night=new LampFate(gallery?{lamps:mortal,order:[],dead:0,cap:0}:{lamps:mortal,order,dead:dead+more,cap:cap+more});night.start();return night;}
+  function nightOf(omens:readonly OmenId[]){const more=omens.includes('newmoon')?NEW_MOON:0,{dead,cap}=LAMP_FATE[stage],night=new LampFate(gallery?{lamps:mortal,order:[],dead:0,cap:0}:{lamps:mortal,order,dead:dead+more,cap});night.start();return night;}
   const shine=(i:number,seconds:number)=>signals.lantern?.(i,lanternLight(lanterns.states[i],lanterns.readings[i]),seconds);
   const shineAll=()=>{for(let i=0;i<sites.length;i++)shine(i,0);};
-  /** Which rooms hold a bead changes when one is taken, falls or goes home. */
-  const countRooms=()=>{let key=0;for(const b of beads)key=Math.imul(key,5)+(b.collected||b.offered?1:0)+(b.dropped?2:0)|0;if(key!==beadKey){beadKey=key;lit=roomBeads(beads,rooms);}};
+  /** Which rooms hold a bead changes when one is taken, falls or goes home. A flame that was put out unseen goes on counting
+   * in the visitor's mind: a number that stood still would give it away. */
+  const recount=()=>{
+    let key=0;for(const b of beads)key=Math.imul(key,5)+(b.collected||b.offered?1:0)+(b.dropped?2:0)|0;
+    if(key===beadKey)return;beadKey=key;lit=roomBeads(beads,rooms);
+    sites.forEach((s,i)=>{if(lanterns.states[i]==='snuffed'&&map.reading(s.index))map.changed(s,readLantern(s,beads,districtOf));});
+  };
   const watch=()=>{
     masks.length=enemies.actors.length;
     for(let i=0;i<masks.length;i++){const e=enemies.actors[i],m=masks[i]??={position:e.position,floor:0,awake:false};m.position=e.position;m.floor=e.floor;m.awake=!e.dormant&&!isFinale(e.kind)&&e.brain.mode!=='stunned';}
@@ -115,7 +126,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
     }else if(e.kind==='changed')map.changed(e.site,e.reading);
     else if(e.kind==='home')map.changed(e.site,lanterns.readings[i]!);
   };
-  const reading=(p:Position):Reading|null=>lanterns.readings[siteAt[districtOf(p).index]]??null;
+  const reading=(p:Position)=>map.reading(districtOf(p).index);
 
   return {
     sites,lanterns,glow,
@@ -124,13 +135,13 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
       stand(s);
       cover.torch=s.torch;cover.running=s.running;
       // Whoever carries light or runs is seen as it is: only the others have to know which flame they stand beside.
-      cover.lamp=!s.torch&&!s.running&&(!!fate.nearest(here,s.elevation,LAMP_LIT.radius,shines)||!!lanterns.flameNear(here,s.elevation,clear));
-      const seen=exposure(cover);eyes.step(s.dt,seen===0);return seen;
+      cover.lamp=!s.torch&&!s.running&&(!!fate.nearest(here,s.elevation,LAMP_LIT.radius,shines)||!!lanterns.flameNear(here,s.elevation,clear)||atAltar());
+      const seen=exposure(cover);eyes.step(s.liveDt,seen===0);return seen;
     },
     look(s){
-      stand(s);countRooms();
+      stand(s);recount();
       glow.count=doorGlow(openings,lit,here,band,eyes.level,ajar,glow.data);
-      for(const r of reader.step(s.dt,here,s.yaw,band,eyes.level,openings,lit,clear,ajar))map.read(r.room,r.colour);
+      for(const r of reader.step(s.liveDt,here,s.yaw,band,eyes.level,openings,lit,clear,ajar))map.read(r.room,r.colour);
       map.look(s.dt,s,burning,clear);
     },
     burn(s){
@@ -149,6 +160,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
       if(clue){named.add(clue.district);clues.set(n.id,clue);map.clue(clue.district,clue.colour);}
       return clue;
     },
+    survey(at){map.survey(at);},
     tolled(at){if(at){fate.toll();fate.tolled();}map.toll(at);},
     finale(from){map.toll(null);calls.length=0;lanterns.homeward(from,s=>homeLean(wayHome,s.cell));if(lanterns.lit)cues.push({kind:'homeward',count:lanterns.lit});},
     captured(){

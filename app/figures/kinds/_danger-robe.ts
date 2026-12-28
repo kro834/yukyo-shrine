@@ -18,7 +18,7 @@ function shape(y:number,k:1|2|3){let i=0;while(i<SHAPE.length-2&&y>SHAPE[i+1][0]
 /** The fourteen valleys, front first, towards its left: bearing in degrees under the box, at the sash and at the hem; depth
  * under the box and at the hem; the height at which the lower part begins; which lip hangs over. The cloth hangs from the
  * four corners of the box, so the deep ones stand in pairs beside each corner; the hands come out of the two at its sides. */
-const VALLEYS=[[14,8,12,.075,.13,1.30,1],[33,30,41,.13,.27,1.30,-1],[57,50,66,.12,.13,.80,1],[90,90,97,.05,.31,1.30,1],[123,108,120,.12,.15,1.30,-1],[147,133,147,.13,.28,1.02,1],[171,156,176,.06,.17,1.30,-1],[195,183,201,.08,.30,1.30,1],[213,206,221,.12,.12,.72,1],[238,229,246,.14,.26,1.30,-1],[270,267,268,.05,.16,1.30,-1],[303,287,293,.13,.31,1.30,1],[327,312,313,.13,.14,1.05,-1],[347,337,340,.055,.29,1.30,1]] as const,SLITS=[3,10],D=Math.PI/180;
+const VALLEYS=[[14,8,12,.045,.13,1.30,1],[33,30,41,.13,.27,1.30,-1],[57,50,66,.12,.13,.80,1],[90,90,97,.05,.31,1.30,1],[123,108,120,.12,.15,1.30,-1],[147,133,147,.13,.28,1.02,1],[171,156,176,.06,.17,1.30,-1],[195,183,201,.08,.30,1.30,1],[213,206,221,.12,.12,.72,1],[238,229,246,.14,.26,1.30,-1],[270,267,268,.05,.16,1.30,-1],[303,287,293,.13,.31,1.30,1],[327,312,313,.13,.14,1.05,-1],[347,337,340,.035,.29,1.30,1]] as const,SLITS=[3,10],D=Math.PI/180;
 /** Across one fold: where the columns of the net stand, and how far each lies in the valley. The cloth climbs slowly out of
  * a valley and drops back over a sharp lip, to the one side or to the other. */
 const ACROSS=[0,.12,.38,.68,.88],RISING=[1,.80,.40,.02,.30],FALLING=[1,.30,.02,.40,.80],K=ACROSS.length,sinks=(i:number)=>VALLEYS[i][6]>0?RISING:FALLING;
@@ -41,39 +41,44 @@ function drape(col:number,y:number):[number,number,number]{
   cinch=1-.105*bump(y,1.36,.05)+.060*bump(y,1.49,.065)*(1+.8*Math.sin(a*2+.8))+.030*bump(y,1.215,.06),
   // Buckles where the weight is caught: short ridges that run slantwise, above the sash and again where the hem breaks.
   buckle=.0095*Math.sin(y*47+a*3.4+2.4*noise(Math.cos(a)*2,y*4,Math.sin(a)*2))*(bump(y,1.56,.11)+bump(y,.19,.12)+.16)*(1-sink*.6)+.0075*Math.sin(y*23-a*2.7+3*noise(Math.cos(a)*2,y*2,Math.sin(a)*2))*bump(y,1.80,.17),
+  // Under the box the cloth is held by its four corners only: between them it hangs in shallow bows, one under the other.
+  face=Math.round(a/TAU*4),side=(a/TAU*4-face)*2,bow=1-side*side,swag=(face%2?.0045:.0125)*bow*smooth(1.50,1.62,y)*smooth(2.045,1.96,y)*(.35+1.1*noise(y*7+face*3.7,2.2,face))*Math.sin((y+.105*bow+.045*noise(y*5,face*1.7,8)+.012*Math.sin(a*5+face))*TAU/.150+face*1.9),
   slack=.022*(noise(Math.cos(a)*2.4+3,Math.sin(a)*2.4+y*2.6,1.7)-.5)*smooth(2.05,1.8,y),crest=.042*(noise(i*2.7,y*1.6,4)-.42)*wide,
   // Behind, the cloth is longer than it is tall and lies out on the floor.
-  train=.34*smooth(.16,.0,y)*Math.max(0,-co)**1.5,r=cinch*(1-d*sink+crest*(1-sink)*smooth(2.03,1.85,y))+(buckle+slack)/.2+train;
+  train=.34*smooth(.16,.0,y)*Math.max(0,-co)**1.5,r=cinch*(1-d*sink+crest*(1-sink)*smooth(2.03,1.85,y))+(buckle+slack+swag)/.2+train;
  return [shape(y,1)*Math.sign(si)*Math.abs(si)**p*r,shape(y,2)*Math.sign(co)*Math.abs(co)**p*r,sink*clamp(d*8)];
 }
 /** Heights of the net from the hem upward; close together where the soaked edge, the tide line and the buckles are. */
-const LEVELS=[.012,.035,.075,.115,.142,.158,.178,.215,.27,.34,.43,.53,.64,.75,.86,.97,1.07,1.16,1.23,1.29,1.36,1.425,1.46,1.50,1.55,1.61,1.68,1.76,1.84,1.91,1.97,2.02,2.055,2.072],FEW=[.012,.06,.142,.160,.20,.33,.55,.85,1.12,1.25,1.29,1.36,1.425,1.49,1.60,1.76,1.92,2.03,2.072];
+const LEVELS=[.012,.035,.075,.120,.142,.158,.180,.22,.28,.35,.44,.55,.68,.82,.96,1.08,1.17,1.24,1.29,1.36,1.425,1.46,1.50,1.545,1.588,1.630,1.672,1.714,1.756,1.798,1.840,1.882,1.924,1.966,2.008,2.045,2.072],FEW=[.012,.06,.142,.160,.20,.33,.55,.85,1.12,1.25,1.29,1.36,1.425,1.49,1.60,1.76,1.92,2.03,2.072];
 /** Old silk has lost its sheen; `cavity` below 1 keeps a torch from lifting the dark cloth to grey. */
-const RED:Stuff={...BENI,rough:.88,weave:1,mottle:.55,cavity:.66},TANNED:Stuff={...SHIBU,rough:.95,cavity:.38},BLACK_SILK:Stuff={color:'#1d1917',rough:.80,weave:.6,mottle:.3,cavity:.40};
+const RED:Stuff={...BENI,rough:.88,weave:1,mottle:.55,cavity:.63},TANNED:Stuff={...SHIBU,rough:.95,cavity:.38},BLACK_SILK:Stuff={color:'#1d1917',rough:.80,weave:.6,mottle:.3,cavity:.40};
+
+/** Cotton of the sleeves and of whatever lies inside the cloth. */
+export const BLACK:Stuff={...KURO,cavity:.42};
 
 export function robe(s:Sculpt){
  const small=s.detail<.9,ys=small?FEW:LEVELS,step=small?[0,2,4]:[0,1,2,3,4],n=VALLEYS.length*step.length,colAt=(i:number)=>{const j=((i%n)+n)%n;return Math.floor(j/step.length)*K+step[j%step.length];};
  for(const [name,parent,y] of COLUMN)s.bone(name,parent,[0,y,0]);SKIRT.bones(s);s.bone('sole','hips',[0,.12,0]);
  // Below the hem the net turns in and climbs up again: the edge is doubled, a finger thick, and dark inside.
- const inside=[[-.0065,.968],[.004,.935],[.055,.915],[.105,.905]] as const,rows=ys.length+inside.length,row=(v:number)=>Math.round(v*(rows-1))-inside.length,lip=(col:number)=>col%K===(VALLEYS[Math.floor(col/K)%VALLEYS.length][6]>0?4:1);
+ const inside=[[-.0065,.968],[.004,.935],[.050,.925],[.100,.915]] as const,rows=ys.length+inside.length,row=(v:number)=>Math.round(v*(rows-1))-inside.length,lip=(col:number)=>col%K===(VALLEYS[Math.floor(col/K)%VALLEYS.length][6]>0?4:1);
  s.net({nu:n,nv:rows-1,exact:true,closed:true,flip:true,stuff:RED,bind:cling,at:(u,v,out)=>{
    const j=row(v),col=colAt(Math.round(u*n)),y=j<0?ys[0]:ys[j],[x,z,sink]=drape(col,y),a=Math.atan2(x,z),lift=.018*noise(a*2.2+5,3.3)+.008*noise(a*9,1.1);
-   if(j<0){const [h,k]=inside[-1-j];out.set(x*k,ys[0]+h+lift*(1-smooth(.05,.1,h)),z*k);}
+   if(j<0){const [h,k]=inside[-1-j],[ix,iz]=drape(col,ys[0]+Math.max(0,h));out.set(ix*k,ys[0]+h+lift*(1-smooth(.03,.1,h)),iz*k);}
    // Above the sash the cloth is slack and hangs over it, lowest on the crests.
    else out.set(x,y+lift*smooth(.16,.01,y)-.022*bump(y,1.445,.035)*(1-sink)*(1+.6*Math.sin(a*2+.8)),z);},
   shade:(p,u)=>{const col=colAt(Math.round(u*n)),q=drape(col,p.y)[2];return (lip(col)?1:.62)*(1-.6*q)*mix(.55,1,smooth(.02,.75,p.y));},
   // The red has lived on only where the cloth stood out to the light: on the lips of the folds.
   blend:[[TANNED,(p,u)=>{const col=colAt(Math.round(u*n)),q=drape(col,p.y)[2];return Math.max(lip(col)?0:mix(.60,1,smooth(.05,.5,q)),.75*smooth(.38,.66,noise(p.x*8+2,p.y*2.6,p.z*8)),.6*smooth(.75,.2,p.y));}],
    [SUSU,(p,u)=>{const col=colAt(Math.round(u*n));return SLITS.includes(Math.floor(col/K)%VALLEYS.length)&&col%K===0?smooth(1.50,1.62,p.y)*smooth(2.0,1.9,p.y):0;}],
-   ...hem(TANNED,{top:.15,seed:3,wet:.40,rough:.40}),[KURO,(_p,_u,v)=>row(v)<-1?1:0]]});
- s.net({nu:n,nv:1,exact:true,closed:true,stuff:{...KURO,color:'#0d0b0b'},bind:'sole',at:(u,v,out)=>{const [x,z]=drape(colAt(Math.round(u*n)),.012);out.set(x*.905*(1-v),.117+.03*v,z*.905*(1-v));}});
+   ...hem(TANNED,{top:.15,seed:3,wet:.40,rough:.40}),[BLACK,(_p,_u,v)=>row(v)<-1?1:0]]});
+ s.net({nu:n,nv:1,exact:true,closed:true,stuff:{...KURO,color:'#0d0b0b'},bind:'sole',at:(u,v,out)=>{const [x,z]=drape(colAt(Math.round(u*n)),.112);out.set(x*.915*(1-v),.112+.03*v,z*.915*(1-v));}});
  collar(s,small);sash(s,small);
 }
 /** The top of the cloth, seen only when the stand is lifted off: a rolled edge, a flat margin, and nothing in the middle. */
 function collar(s:Sculpt,small:boolean){
  const n=small?14:32,rows=[[.149,2.066],[.1485,2.078],[.142,2.083],[.134,2.078],[.127,2.066],[.104,2.060],[.0995,2.052]] as const,m=rows.length-1,
   ring=(u:number,r:number,y:number,out:{set(x:number,y:number,z:number):unknown})=>{const a=u*TAU,q=r>.12?.62:1,si=Math.sin(a),co=Math.cos(a),k=r*(1+.012*Math.sin(a*7+1)+.01*Math.sin(a*13));out.set(Math.sign(si)*Math.abs(si)**q*k,y,Math.sign(co)*Math.abs(co)**q*k);};
- s.net({nu:n,nv:m,exact:true,closed:true,flip:true,stuff:TANNED,bind:'neck',occlusion:.6,at:(u,v,out)=>{const [r,y]=rows[Math.round(v*m)];ring(u,r,y+.004*Math.sin(u*TAU*5),out);},blend:[KURO,(_p,_u,v)=>smooth(.45,.7,v)]});
+ s.net({nu:n,nv:m,exact:true,closed:true,flip:true,stuff:TANNED,bind:'neck',occlusion:.6,at:(u,v,out)=>{const [r,y]=rows[Math.round(v*m)];ring(u,r,y+.004*Math.sin(u*TAU*5),out);},blend:[BLACK,(_p,_u,v)=>smooth(.45,.7,v)]});
  s.net({nu:n,nv:1,exact:true,closed:true,flip:true,stuff:HOLE,bind:'neck',at:(u,v,out)=>{ring(u,mix(.103,0,v),2.057,out);}});
 }
 /** Black silk wound twice and tied at the back; it cuts into the cloth and sags a little in front. */

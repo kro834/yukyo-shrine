@@ -119,9 +119,10 @@ async function play(view,{tour}){
    learn(){},async stop(){buttons[PAD.sprint]=0;await sticks([0,0,0,0]);},
    /** The cross walks the focus to the control; a control it cannot reach is a fault of the screen. */
    async press(hit){
-    let way='down',last='';for(let i=0;i<48;i++){way=await qa('bearing',hit.q);if(!way)return;if(way==='here')break;
-     // Two rows can send each other's focus back and forth; a sideways step breaks the circle.
-     const now=way+((await find([hit.q]))?.x??0);if(i>30&&now===last)way=['up','right','down','left'][i%4];last=now;await press(PAD[way]);}
+    let way='down',asides=0;const trail=[];for(let i=0;i<48;i++){way=await qa('bearing',hit.q);if(!way)return;if(way==='here')break;
+     // Two rows can send each other's focus back and forth, and a row may end short of the control: a step aside breaks the circle.
+     trail.push(way);if(trail.at(-3)===way&&trail.at(-2)!==way||trail.length>30){way=(way==='up'||way==='down'?['left','right']:['down','up'])[asides++%2];trail.length=0;}
+     await press(PAD[way]);}
     if(way!=='here'){check('the pad reaches '+hit.text,false,hit.label);await page.mouse.click(hit.x,hit.y);await idle(3);return;}
     await press(PAD.confirm);
    },
@@ -130,16 +131,18 @@ async function play(view,{tour}){
   };
  };
  const touch=()=>{
-  const fingers=new Map();let gain=.0045,moved=0,home=null,sprinting=false;const points=()=>[...fingers].map(([id,p])=>({id,x:p.x,y:p.y,radiusX:8,radiusY:8,force:.5})),send=type=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points()});
-  const down=async(id,x,y)=>{fingers.set(id,{x,y});await send('touchStart');},to=async(id,x,y)=>{const p=fingers.get(id);if(p&&Math.hypot(p.x-x,p.y-y)<.5)return;fingers.set(id,{x,y});await send('touchMove');},up=async id=>{if(!fingers.delete(id))return;await send('touchEnd');};
+  const fingers=new Map();let gain=.0045,moved=0,home=null,sprinting=false;const send=(type,list=fingers)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:[...list].map(([id,p])=>({id,x:p.x,y:p.y,radiusX:8,radiusY:8,force:.5}))});
+  // A start and a move name every finger on the glass, an end only those that leave it.
+  const down=async(id,x,y)=>{fingers.set(id,{x,y});await send('touchStart');},to=async(id,x,y)=>{const p=fingers.get(id);if(p&&Math.hypot(p.x-x,p.y-y)<.5)return;fingers.set(id,{x,y});await send('touchMove');},up=async id=>{const p=fingers.get(id);if(!p)return;fingers.delete(id);await send('touchEnd',[[id,p]]);};
   const tapAt=async(x,y)=>{await down(9,x,y);await step(5);await up(9);await step(3);};
   const run=async on=>{const key=await find(UI.touch.sprint);if(!key||on===sprinting)return;sprinting=on;await tapAt(key.x,key.y);};
   return {kind:'touch',
    async tap(a){
     const hit=UI.touch[a]&&await find(UI.touch[a]);if(hit){await tapAt(hit.x,hit.y);return;}
     // Things without a key of their own lie under 道具: press, slide to the petal, let go.
-    const kit=a==='mirror'&&await find(UI.touch.kit),petal=kit&&await find(UI.touch.petal(a));if(!petal){check('a finger finds '+a,false);return;}
-    await down(9,kit.x,kit.y);await step(7);await to(9,(kit.x+petal.x)/2,(kit.y+petal.y)/2);await step(1);await to(9,petal.x,petal.y);await step(2);await up(9);await step(3);
+    const kit=a==='mirror'&&await find(UI.touch.kit);if(!kit){check('a finger finds '+a,a==='use'&&!s.focus);return;}
+    await down(9,kit.x,kit.y);await step(7);const petal=await find(UI.touch.petal(a));if(!petal){await up(9);await step(3);return;}
+    await to(9,(kit.x+petal.x)/2,(kit.y+petal.y)/2);await step(1);await to(9,petal.x,petal.y);await step(2);await up(9);await step(3);
    },
    async drive({turn=0,forward=0,run:fast=false}){
     if(!home){const old=await find(UI.touch.stick),wide=width>height;home=old?{x:old.x,y:old.y,old:true}:wide?{x:width*.174,y:height*.62}:{x:width*.215,y:height*.81};}
@@ -332,7 +335,8 @@ async function play(view,{tour}){
     for(let i=0;i<6&&!s.offered.blue&&!s.offered.red;i++){if(!total())await fetch('blue');await offer();}check('the altar takes an offering',s.offered.blue+s.offered.red>0);await change();
     for(let i=0;i<14&&!s.unlocked;i++){
      await page.evaluate(()=>window.__qa.mark('beads'));const need={gold:1,red:2,blue:6}[o.route],have=()=>s.held[o.route]+(s.offered[o.route]??0);
-     while(have()<need&&!(s.finale&&total()))await fetch(o.route);if(s.finale){await page.evaluate(()=>window.__qa.mark('finale'));if(!r.screens.finale)await screen('finale');if(s.mirror.count>0&&!(s.mirror.remaining>0))await effect('the mirror shows them','mirror',s=>s.mirror.remaining>0);}await offer();}
+     while(have()<need&&!(s.finale&&total()))await fetch(o.route);if(s.finale){await page.evaluate(()=>window.__qa.mark('finale'));if(!r.screens.finale)await screen('finale');// Under a finger a hunt leaves the key to the wards.
+     if(s.mirror.count>0&&!(s.mirror.remaining>0)&&!(device.kind==='touch'&&s.items.ward>0&&s.threat==='chase'))await effect('the mirror shows them','mirror',s=>s.mirror.remaining>0);}await offer();}
     check('the gate can be opened',s.unlocked);
     for(let i=0;i<12&&s.rite;i++){await page.evaluate(()=>window.__qa.mark('rite'));if(await rite())break;const a=await altar();await walk(a.front,{near:3});}check('the rite is held out',!s.rite);
    }

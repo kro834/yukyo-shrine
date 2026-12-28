@@ -14,7 +14,7 @@ const between=(v:number,a:number,b:number)=>v>=a-.01&&v<=b+.01;
 export function createLampSight(stage:StageId,layout:Layout,doors:readonly StoreyDoor[]){
  // The parallel world's rails block no view, but its lamps were tuned on walls alone.
  return stage==='parallel'||stage==='mountain'?new Sightlines([
-  {cells:layout.cells,walls:layout.walls.filter(high),enclosed:false},
+  {cells:layout.walked,walls:[...layout.walls.filter(high),...layout.structures.walls],enclosed:false},
   {cells:SECOND_DECK.cells,walls:[],enclosed:false},{cells:THIRD_DECK.cells,walls:[],enclosed:false}],[],()=>true):grid(stage,layout,doors,high);
 }
 /** The stage's walls, doors and stair wells as an occlusion grid. Null where the view is open in every direction. */
@@ -41,13 +41,15 @@ function grid(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:W
  const parallel=stage==='parallel',covered=stage==='abyss'||stage==='orchestra'||stage==='ultrareal',annex=[];for(let x=12;x<=23;x++)for(let z=0;z<=8;z++)annex.push({x,z});
  const well=(list:readonly {minX:number;maxX:number;minZ:number;maxZ:number}[])=>{const cells=[];for(let x=-50;x<=50;x++)for(let z=-50;z<=50;z++)if(list.some(s=>between(x*4,s.minX,s.maxX)&&between(z*4,s.minZ-2,s.maxZ+2)))cells.push({x,z});return cells;};
  const lower=well(STAIRS),upper=well(HIGH_STAIRS),tall=layout.cells.filter(c=>c.h>5.8&&c.kind!=='field'&&c.kind!=='yokocho');
- const outdoor=({x,z}:{x:number;z:number})=>{const c=layout.grid.get(x+','+z);return !c||(parallel?parallelOpen(c.kind):skyAbove(stage,c));};
+ // Eyes and lamps reach into the gardens over the rails, and end at their far sides.
+ const sky=new Map(layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>[x+','+z,g.sky] as const))),gardens=layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>({x,z})));
+ const outdoor=({x,z}:{x:number;z:number})=>{const k=x+','+z,c=layout.grid.get(k);return c?c.sky===true||(parallel?parallelOpen(c.kind):skyAbove(stage,c)):sky.get(k)??true;};
  // Under a deck a room of 4.5 m and more, or one without a roof, ends at the slab above; beside a deck it shows the edge.
  const beside=(c:{x:number;z:number})=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(SECOND_DECK.grid.has((c.x+dx)+','+(c.z+dz)))return true;return false;};
  const under=layout.cells.filter(c=>c.kind!=='cave'&&(c.h>=4.5||c.kind==='yokocho'||c.kind==='field')&&beside(c));
  return new Sightlines([
   // A circus has no transoms above its doors, so an opening there never blocks the view.
-  {cells:layout.cells,walls:layout.walls.filter(solid),doors:stage==='circus'?[]:doors.filter(d=>!d.spec.floor),enclosed:false},
+  {cells:[...layout.walked,...gardens],walls:[...layout.walls.filter(solid),...layout.backs,...layout.structures.walls],doors:doors.filter(d=>!d.spec.floor&&(stage!=='circus'||!('id' in d.spec))),enclosed:false},
   {cells:[...SECOND_DECK.cells,...annex,...tall],walls:[],enclosed:!parallel},
   {cells:THIRD_DECK.cells,walls:[],enclosed:!parallel},
  ],[{from:0,to:1,cells:[...lower,...tall]},{from:1,to:0,cells:lower},{from:1,to:2,cells:upper},{from:2,to:1,cells:upper},{from:0,to:1,cells:under,slab:true}],

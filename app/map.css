@@ -30,9 +30,10 @@
 .map-place{font:600 1.5em/1.35 var(--map-serif);letter-spacing:.1em;color:var(--map-mark);word-break:keep-all;overflow-wrap:anywhere}
 .map-rooms{color:var(--map-quiet);font-variant-numeric:tabular-nums;white-space:nowrap}.map-rooms b{font-size:1.35em;font-weight:600;color:var(--map-name)}
 .map-floors{display:flex;border:0;min-width:0}
-.map-floor{position:relative;flex:1;min-width:44px;min-height:max(44px,calc(44*var(--map-u)));border:0;background:none;color:var(--map-quiet);font:600 1.1em/1 var(--map-serif);letter-spacing:.12em;cursor:pointer}
+/* two classes: `.screen button` of the pause book would undo one */
+.map .map-floor{position:relative;flex:1;min-width:44px;min-height:max(44px,calc(44*var(--map-u)));border:0;background:none;color:var(--map-quiet);font:600 1.1em/1 var(--map-serif);letter-spacing:.12em;cursor:pointer}
 .map-floor::before{content:'';position:absolute;inset:0 0 auto;height:max(3px,calc(3*var(--map-u)));background:var(--map-rule);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--t-draw) var(--ease)}
-.map-floor:hover{color:var(--map-name)}.map-floor[aria-pressed=true]{color:var(--map-mark);background:var(--konshi-3)}.map-floor[aria-pressed=true]::before{transform:none}
+.map .map-floor:hover{color:var(--map-name)}.map .map-floor[aria-pressed=true]{color:var(--map-mark);background:var(--konshi-3)}.map-floor[aria-pressed=true]::before{transform:none}
 .map-floor:focus-visible{outline:2px solid var(--map-name);outline-offset:2px}
 .map-key{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(8em,1fr));gap:.5em .6em;color:var(--map-quiet)}
 .map-key li{display:flex;align-items:center;gap:.55em;white-space:nowrap}
@@ -42,8 +43,12 @@
 @container (aspect-ratio<3/4){
  .map-carried{--map-carried:clamp(200px,min(300px,100cqw - 24px,100cqh - 438px - env(safe-area-inset-top,0px)),300px);width:var(--map-carried);left:50%;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 112px);margin-left:calc(var(--map-carried)/-2)}
  .map-whole .map-sheet{width:min(100%,var(--map-size,100cqh - 330px))}}
+/* On a tablet that lies the corner belongs to the left thumb. */
+@container (height>=480px) and (aspect-ratio>=3/4){.hud[data-device=touch]~.map-carried{left:50%;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 92*var(--map-u));margin-left:calc(-150*var(--map-u))}}
 @container (height<480px) and (aspect-ratio>=3/4){
- .map-carried{--map-carried:min(256px,100cqh - 60px);width:var(--map-carried);left:50%;bottom:auto;top:52px;margin-left:calc(var(--map-carried)/-2)}
+ /* Beside the ring of thumb keys as long as the screen is wide enough, and never far from the middle. */
+ .map-carried{--map-carried:clamp(180px,100cqw - 575px,min(256px,100cqh - 60px));--map-mid:clamp(50cqw - 36px,100cqw - 319px - var(--map-carried)/2,50cqw);width:var(--map-carried);left:var(--map-mid);bottom:auto;top:52px;margin-left:calc(var(--map-carried)/-2)}
+ .stage:has(.ring[data-mirror]) .map-carried{left:calc(100cqw - var(--map-mid))}
  .map-whole{flex-wrap:nowrap}.map-whole .map-sheet{width:min(56%,var(--map-size,100cqh - 88px))}}
 @media (prefers-reduced-motion:reduce){.map-carried::before,.map-carried::after{animation:none}.map-floor::before{transition:none}}
 @media (forced-colors:active){.map-floor[aria-pressed=true]{outline:2px solid Highlight}}

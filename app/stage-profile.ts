@@ -3,7 +3,6 @@ import {modeRules,type PlayMode} from './play-mode.ts';
 export type StageId='shrine'|'abyss'|'outer'|'orchestra'|'circus'|'error'|'parallel'|'mountain'|'ultrareal';
 /** From the first night to the strangest. Lists show this order; the keys of STAGES keep theirs, because seeds and tests walk over them. */
 export const STAGE_ORDER:readonly StageId[]=['shrine','outer','abyss','circus','orchestra','mountain','parallel','ultrareal','error'];
-export const canTransitionStage=(_mode:PlayMode,completed:boolean,_current:StageId,_next:StageId)=>completed;
 type Profile={name:string;subtitle:string;description:string;challenge:string;links:number;salt:number;fog:string;density:number;moon:number;counts:Partial<Record<Cell['kind'],number>>;sense:number;speed:number;search:number};
 export const STAGES:Record<StageId,Profile>={
  ultrareal:{name:'ウルトラリアル',subtitle:'チェックアウトのないホテル',description:'雨に閉ざされた大型ホテル。客室棟、静かなダイニング、三階まで昇るエレベーター。人のように歩く影が、長い廊下の向こうにいる。',challenge:'三つの階を、エレベーターで行き来する。',links:36,salt:0x407e19,fog:'#141716',density:.013,moon:.035,counts:{hall:3,stone:4,yokocho:3,shop:3,bath:2,factory:2,cistern:2,cave:2,field:2},sense:.8,speed:1,search:.8},
@@ -17,14 +16,14 @@ export const STAGES:Record<StageId,Profile>={
  error:{name:'エラー',subtitle:'面の裏には、誰もいない',description:'繰り返す能舞台、封じられた楽屋、朱に染まる鏡の間。灯りを追う逆面と、足音を追う哭面が、終わらない演目を巡る。',challenge:'消した灯りと、静かな足が鍵になる。',links:28,salt:0xe77062,fog:'#100708',density:.030,moon:.018,counts:{hall:5,stone:4,shop:3,factory:3,bath:2,cistern:3,cave:1,field:1,yokocho:1},sense:1.24,speed:1.04,search:1.3},
 };
 export function stageRules(stage:StageId,mode:PlayMode){const p=STAGES[stage],m=modeRules(mode);return {...m,sense:m.sense*p.sense,speed:m.speed*p.speed,search:m.search*p.search};}
-/** Connected sector graph; the fixed stair bridge must be part of the graph. */
+/** Which of the 25 places are joined: always one connected whole, always with both sides of the great stair and with 月見橋 north of the first court. */
 export function sectorConnections(random:()=>number,count:number){
  const candidates:[number,number][]=[];for(let i=0;i<25;i++){if(i%5<4)candidates.push([i,i+1]);if(i<20)candidates.push([i,i+5]);}
  if(count===40)return new Set(candidates.map(([a,b])=>a+':'+b));
  for(let i=candidates.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
  const parent=Array.from({length:25},(_,i)=>i),root=(i:number):number=>parent[i]===i?i:parent[i]=root(parent[i]);
  const result=new Set<string>(),join=(a:number,b:number)=>{parent[root(a)]=root(b);result.add(a+':'+b);};
- join(12,13);join(13,18);
+ join(12,13);join(13,18);join(7,12);
  for(const [a,b] of candidates)if(root(a)!==root(b))join(a,b);
  for(const [a,b] of candidates){if(result.size>=count)break;result.add(a+':'+b);}
  return result;

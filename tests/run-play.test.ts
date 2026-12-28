@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type {Enemies,Enemy} from '../app/shrine-gameplay.ts';
+import type {Enemies} from '../app/shrine-gameplay.ts';
 import {RADIUS,SPRINT_SPEED,WALK_SPEED,type Position} from '../app/movement.ts';
 import type {PlayMode} from '../app/play-mode.ts';
 import {seededRandom} from '../app/seeded-random.ts';
-import {pointHits} from '../app/spatial.ts';
+import {pointHits,segmentHits} from '../app/spatial.ts';
 import {STAGES,type StageId} from '../app/stage-profile.ts';
+import {floorBand} from '../app/vertical-layout.ts';
 import type {WorldCue} from '../app/world-cues.ts';
 import {raisedRun,type RaisedRun} from './raised-run.ts';
 
@@ -52,9 +53,9 @@ function visitor({w,camera,torch,enemies,stops}:RaisedRun,seed:number){
   if(goal&&apart(p,goal)<1.2)goal=null;
   if(d>.05){const yaw=Math.atan2(-dx,-dz),turn=Math.atan2(Math.sin(yaw-camera.rotation.y),Math.cos(yaw-camera.rotation.y));camera.rotation.y+=turn*.45;}
   const pace=Math.min(running&&w.canRun()?SPRINT_SPEED:WALK_SPEED,d/DT),yaw=camera.rotation.y,sx=dx/(d||1)*pace,sz=dz/(d||1)*pace;
-  // Seen from the view: x to the right, z back.
-  const moved=w.travel({x:sx*Math.cos(yaw)-sz*Math.sin(yaw),z:sx*Math.sin(yaw)+sz*Math.cos(yaw)},yaw,running,DT),gone=apart(moved,p);
-  camera.position.set(moved.x,moved.y,moved.z);stuck=gone<pace*DT*.25&&pace>.5?stuck+1:0;
+  // Seen from the view: x to the right, z back. The guests of the hotel stroll and have hinged doors that answer the key alone.
+  const v={x:sx*Math.cos(yaw)-sz*Math.sin(yaw),z:sx*Math.sin(yaw)+sz*Math.cos(yaw)},moved=w.stage==='ultrareal'?w.move(v.x/pace||0,v.z/pace||0,yaw,running,DT):w.travel(v,yaw,running,DT),gone=apart(moved,p);
+  camera.position.set(moved.x,moved.y,moved.z);stuck=gone<pace*DT*.1&&pace>.5?stuck+1:0;
   if(stuck===4||w.focus()?.kind==='door'&&stuck>1)w.press();
   if(stuck>30)goal=null;
   return step();
@@ -76,10 +77,13 @@ function visitor({w,camera,torch,enemies,stops}:RaisedRun,seed:number){
  };
 }
 
-/** The nearest waking mask steps out in front of the visitor and has seen them. */
-function ambush(enemies:Enemies,at:Position):Enemy{
- const e=enemies.actors.filter(e=>!e.dormant&&e.floor<1).sort((a,b)=>apart(a.position,at)-apart(b.position,at))[0],spot=enemies.nodesNear(at,0,14).filter(n=>apart(n,at)>5).sort((a,b)=>apart(a,at)-apart(b,at))[0]??at;
- e.position={x:spot.x,z:spot.z};e.floor=0;e.brain.mode='chase';e.brain.lastSeen={x:at.x,z:at.z};return e;
+/** The nearest waking mask steps out in front of the visitor, with nothing between them, and has seen them. Not the one that
+ * keeps the gold: this far from its post it would turn round. Out of a nook where nobody can step out, the visitor comes first. */
+function ambush({w,enemies}:RaisedRun,v:ReturnType<typeof visitor>){
+ const floor=floorBand(w.soundState().elevation),from=(p:Position)=>(a:Position,b:Position)=>apart(a,p)-apart(b,p),spotFor=(p:Position)=>enemies.nodesNear(p,floor,14).filter(n=>apart(n,p)>2.5&&!segmentHits(w.obstacles,n.x,n.z,p.x,p.z)).sort(from(p))[0];
+ const here=v.here(),at=[here,...enemies.nodesNear(here,floor,14).sort(from(here))].find(spotFor)!,spot=spotFor(at)!;if(at!==here)v.stand(at);
+ const e=enemies.actors.filter(e=>!e.dormant&&!e.leash).sort((a,b)=>from(at)(a.position,b.position))[0];e.position={x:spot.x,z:spot.z};e.facing=Math.atan2(at.x-spot.x,at.z-spot.z);
+ e.floor=e.destinationFloor=e.lastSeenFloor=floor;e.brain.mode='chase';e.brain.lastSeen={x:at.x,z:at.z};
 }
 /** What may not be left over from the night before. */
 function pristine(w:World,mode:PlayMode){
@@ -106,8 +110,8 @@ for(const [index,stage] of STAGE_IDS.entries())test(`${stage}: three nights and 
  for(const mode of [...NIGHTS.filter(m=>m!==last),last] as const){
   begin(mode);v.roam(35);
   // Somebody comes round the corner; whoever does not get away wakes elsewhere with empty hands.
-  const before=v.caught;while(w.timeStopped)v.step();torch.visible=true;
-  for(let i=0;i<4&&v.caught===before;i++){w.resetHands();ambush(enemies,v.here());for(let k=0;k<160;k++)if(v.step())break;}
+  const before=v.caught;while(w.timeStopped||w.riding)v.step();torch.visible=true;
+  for(let i=0;i<4&&v.caught===before;i++){w.resetHands();ambush(run,v);for(let k=0;k<160;k++)if(v.step())break;}
   assert.ok(v.caught>before,`${mode}: a visitor who stands still before a mask is caught`);
   if(mode!=='nightmare')afterCapture(w,enemies,w.collection().blueOffered+w.collection().redOffered);
   v.roam(10);

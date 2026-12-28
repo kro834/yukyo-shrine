@@ -5,10 +5,11 @@ import type {Reading,Site} from './crossing-lanterns.ts';
 import {UPPER_ROOMS} from './dark-sight.ts';
 import type {Colour,District} from './districts.ts';
 import {areaTitle} from './hud-sample.ts';
-import {Ink,MapMemory,buildPlan,cellAt,districtCells,walkGraph,type MapPlan,type MapSource,type MapThing} from './ink-map.ts';
+import {Ink,MapMemory,buildPlan,cellAt,cellIndex,districtCells,walkGraph,type MapPlan,type MapSource,type MapThing} from './ink-map.ts';
 import type {Position} from './movement.ts';
 import type {Placement} from './placement.ts';
 import type {createSectorLayout} from './sector-layout.ts';
+import {mapPlates,type MapPlate} from './structures/index.ts';
 import type {Doors} from './shrine-gameplay.ts';
 import type {ShrineGoal} from './shrine-goal.ts';
 import {HIGH_STAIRS,SECOND_DECK,THIRD_DECK,highRails} from './vertical-layout.ts';
@@ -22,6 +23,8 @@ export type MapSite=Pick<Placement,'beads'|'notes'|'mirrorPickups'|'itemPickups'
 };
 export type Glance={position:Position;yaw:number;elevation:number;torch:boolean};
 type Leaf={progress:number};
+/** Metres to which structures are made out from a lookout. */
+const FAR_VIEW=96;
 /** How many cells of a corridor get ink with the torch and without, how often one looks round, and how far a door must
  * stand open to be looked through. */
 const SIGHT={torch:6,dark:3},GLANCE=.25,AJAR=.5;
@@ -35,7 +38,9 @@ const SECOND=[...SECOND_DECK.cells,...Array.from({length:108},(_,i)=>({x:12+i%12
 
 /** The sheets of the three storeys, still blank. Only walls count: a cupboard is no wall on a map. */
 function* drawPlans({layout}:MapSite):Generator<string,readonly [MapPlan,MapPlan,MapPlan]>{
-  const ground=buildPlan(0,layout.cells,walkGraph(layout.cells,[...layout.obstacles,...stairRails]),layout.doors,layout.rooms,isRed);
+  const ways=walkGraph(layout.walked,[...layout.obstacles,...stairRails]);
+  yield 'ways';
+  const ground=buildPlan(0,layout.walked,ways,layout.doors,layout.rooms,isRed);
   yield 'sheet';
   const second=buildPlan(1,SECOND,walkGraph(SECOND,[...SECOND_DECK.walls,...upperPartitions,...stairRails,...highRails]),upperDoors,UPPER_ROOMS,never);
   const third=buildPlan(2,THIRD_DECK.cells,walkGraph(THIRD_DECK.cells,[...THIRD_DECK.walls,...highRails]),[],[],never);
@@ -53,19 +58,22 @@ export class CarriedMap{
   /** One reused object. */
   readonly source:MapSource;
   private inks:readonly [Ink,Ink,Ink];
-  private readonly memory:MapMemory;private readonly ownerOf:(x:number,z:number)=>number;
+  private readonly memory:MapMemory;private readonly ownerOf:(x:number,z:number)=>number;private readonly centres:readonly Position[];
   /** Doors by storey and by their place in metres, as the sheet asks for them. */
   private readonly leaves:readonly ReadonlyMap<string,Leaf>[];
   /** Doors that ended the last look down a corridor: when one opens there is more to see from the same spot. */
   private readonly shut:Leaf[]=[];
   private readonly things:readonly {thing:MapThing;there:()=>boolean}[];private readonly present:MapThing[]=[];
   private readonly beads:Placement['beads'];private readonly placeName:MapSite['placeName'];
+  /** What each lantern last said, by district. */
+  private readonly told=new Map<number,Reading>();
   private readonly here={x:0,z:0,yaw:0,floor:0 as Storey};private readonly eye={x:0,z:0,yaw:0,floor:0};
+  private readonly plates:readonly MapPlate[];
   private spot=-1;private wait=0;private needsLight=false;
 
   constructor(site:MapSite,plans:readonly [MapPlan,MapPlan,MapPlan]){
     const {layout,doors,districts,sites,beads,placeName}=site;
-    this.beads=beads;this.placeName=placeName;this.ownerOf=owners(site);this.things=thingsOf(site);
+    this.beads=beads;this.placeName=placeName;this.ownerOf=owners(site);this.centres=districts.map(d=>d.centre);this.plates=mapPlates(layout.structures);this.things=[...thingsOf(site),...this.plates.map(thing=>({thing,there:()=>true}))];
     this.memory=new MapMemory(districts.map(d=>({...(sites.find(s=>s.index===d.index)?.position??d.centre),kana:d.kana,colour:d.colour})),FLIGHTS);
     this.leaves=[0,1,2].map(floor=>new Map(doors.states.filter(d=>storeyOf(d.spec.floor??0)===floor).map(d=>[d.spec.x+','+d.spec.z,d])));
     this.inks=[new Ink(plans[0]),new Ink(plans[1]),new Ink(plans[2])];
@@ -87,19 +95,32 @@ export class CarriedMap{
       this.inks[here.floor].visit(Math.round(here.x/4),Math.round(here.z/4),g.torch?SIGHT.torch:SIGHT.dark,this.through);
     }
     if((this.wait-=dt)>0)return;
-    this.wait=GLANCE;this.memory.look(eye,this.found(),burning,clear);
+    this.wait=GLANCE;this.recognise();this.memory.look(eye,this.found(),burning,clear);
+  }
+  /** A structure is known from the first of its floor on the sheet, and used by whoever has stood on it. */
+  private recognise(){
+    const {level}=this.inks[0];
+    for(const p of this.plates)if(!p.used)for(const {x,z} of p.cells){const ink=level[cellIndex(x,z)];if(ink)this.memory.notice(p.id);if(ink>1){p.used=true;break;}}
+  }
+  /** From a high place: the two districts next to it, thin, and every structure as far as one sees. */
+  survey(at:Position){
+    const near=this.centres.map((c,index)=>({index,far:Math.hypot(c.x-at.x,c.z-at.z)})).sort((a,b)=>a.far-b.far).slice(0,2);
+    for(const {index} of near)this.inks[0].copy(districtCells(this.inks[0].plan,index,this.ownerOf).cells);
+    for(const p of this.plates)if(Math.hypot(p.x-at.x,p.z-at.z)<=FAR_VIEW)this.memory.notice(p.id);
   }
   /** A flame hands its district over: the ways through it, and the names of those they lead to. */
-  lit(site:Site,reading:Reading){const own=districtCells(this.inks[0].plan,site.index,this.ownerOf);this.inks[0].copy(own.cells);this.memory.lit(site.index,reading,own.linked);}
+  lit(site:Site,reading:Reading){const own=districtCells(this.inks[0].plan,site.index,this.ownerOf);this.inks[0].copy(own.cells);this.told.set(site.index,reading);this.memory.lit(site.index,reading,own.linked);}
   /** A flame that says something else than before. A dark one is only noticed by looking. */
-  changed(site:Site,reading:Reading){this.memory.lit(site.index,reading);}
+  changed(site:Site,reading:Reading){this.told.set(site.index,reading);this.memory.lit(site.index,reading);}
+  /** The lantern of a district as the visitor knows it. That a mask put it out must not show anywhere before it is seen. */
+  reading(district:number):Reading|null{return this.memory.speaks(district)?this.told.get(district)??null:null;}
   /** A room was read through its paper. `room` counts the rooms of the ground floor first, then those above. */
   read(room:number,colour:Colour|null){const above=room-this.source.rooms;if(above<0)this.inks[0].readRoom(room,colour);else this.inks[1].readRoom(above,colour);}
   clue(district:number,colour:'red'|'gold'){this.memory.clue(district,colour);}
   toll(at:Position|null){this.memory.toll(at);}
   /** Blank sheets for a new night. `whole`: the gallery's are finished from the start. `needsLight`: unreadable in the dark. */
   reset({whole,needsLight}:{whole:boolean;needsLight:boolean}){
-    this.memory.reset();this.spot=-1;this.wait=0;this.shut.length=0;this.needsLight=needsLight;
+    this.memory.reset();this.told.clear();for(const p of this.plates)p.used=false;this.spot=-1;this.wait=0;this.shut.length=0;this.needsLight=needsLight;
     this.source.inks=this.inks=[new Ink(this.inks[0].plan),new Ink(this.inks[1].plan),new Ink(this.inks[2].plan)];if(whole)for(const ink of this.inks)ink.all();
   }
 }

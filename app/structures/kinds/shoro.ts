@@ -1,5 +1,6 @@
 import {ALL,NX,NY,PX,PY} from '../../static-batch.ts';
 import type {Position} from '../../movement.ts';
+import {stageLook} from '../../stage-look.ts';
 import type {StageId} from '../../stage-profile.ts';
 import type {MaterialKey} from '../../world-materials.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
@@ -32,11 +33,10 @@ export function logSway(t:number){
   if(!(t>=0&&t<REST))return 0;return Math.max(-GAP,OUT*Math.sin(t*2*Math.PI/SWING)*Math.exp(-t/FADE)*(1-t/REST));
 }
 /** The moment wood meets bronze. */
-export const HIT=SWING*.56;
+export const HIT=SWING*.64;
 function rule(p:Placed,ctx:RuleContext):Rule{
   const foot=p.point(0,4),loft=p.point(0,0);
   let struck=false,tied=false,tolls=0,phase:number|null=null,since=Infinity,shut=-1;
-  const swing=()=>{since=0;ctx.cue('rope',loft);};
   const near=(at:Position,floor:number)=>{if(floor>.5)return false;const l=p.local(at.x,at.z);return l.z<ROPE_SIDE&&l.x>2&&Math.hypot(l.x-STRIKER.x,l.z-STRIKER.z)<REACH;};
   const poses:Record<string,(out:Float32Array,pivot:number)=>void>={
     // Bronze hardly moves: a hand's breadth at the rim, a moment after the blow.
@@ -62,12 +62,13 @@ function rule(p:Placed,ctx:RuleContext):Rule{
       if(struck||!near(at,floor))return false;
       // Refused or not, the hand was on the log: nobody slides down a rope because the bell kept silent.
       if(!ctx.strike(foot)){ctx.say('鐘は、まだ鳴り終わらない',true);ctx.cue('creak',loft);return true;}
-      struck=true;shut=0;swing();ctx.power(CROWN_LAMP,0,1.5);return true;
+      struck=true;since=shut=0;ctx.cue('rope',loft);ctx.power(CROWN_LAMP,0,1.5);return true;
     },
     step(dt){
       const before=since;since+=dt;if(struck)shut+=dt;if(before<HIT&&since>=HIT)ctx.cue('log',loft);
-      // Every bell of the night is this one. The phase is what the night shows of its bells.
-      const now=ctx.phase();if(phase!==null&&now>phase)swing();phase=now;return null;
+      // Every bell of the night is this one; the phase is what the night shows of its bells. The note is already in the
+      // air, so the log comes in on its way to the bronze, through the place where it was at rest.
+      const now=ctx.phase();if(phase!==null&&now>phase)since=SWING/2;phase=now;return null;
     },
     toll(count){tolls=Math.max(tolls,count);},
     pose(group,out){let n=named.get(group);if(!n){const [name,pivot]=group.split(':');named.set(group,n=[name,+pivot]);}poses[n[0]]?.(out,n[1]);},
@@ -152,8 +153,8 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   skirt(b,s,fine,[-5.86,-6],[-5.86,-2],[-1,0],.26,[0,0],[LANDING,LANDING],true);
   skirt(b,s,fine,[-5.86,-2],[-5.86,2],[-1,0],.26,[0,0],[LANDING,0]);
   b.done();yield;
-  skirt(b,s,fine,[-1.98,-2],[-1.98,2],[-1,0],.40,[LANDING,0],[DECK,DECK],false,true);
-  skirt(b,s,fine,[2,-1.98],[-2,-1.98],[0,-1],.26,[DECK,LANDING],[DECK,DECK]);
+  skirt(b,s,fine,[-1.98,-2],[-1.98,2],[-1,0],.46,[LANDING,0],[DECK,DECK],true,true);
+  skirt(b,s,fine,[2,-1.98],[-2,-1.98],[0,-1],.46,[DECK,LANDING],[DECK,DECK],false,true);
   b.beam([-2.46,.08,2.44],[6,.08,2.44],.36,.18,'stone');
   // Floors. The loft lies level with the deck, so that from below one bell hangs in one black gap.
   climb(b,s,fine,[-4,0,2],[-4,LANDING,-2]);climb(b,s,fine,[-2,LANDING,-4],[2,DECK,-4]);
@@ -165,15 +166,15 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   const rail=(u:P3,v:P3,high?:number,posts?:number)=>railing(b,s,fine,u,v,high,posts);
   rail([-5.9,0,2],[-5.9,LANDING,-2]);rail([-5.9,LANDING,-2],[-5.9,LANDING,-5.9]);rail([-5.9,LANDING,-5.9],[-2,LANDING,-5.9]);rail([-2,LANDING,-5.9],[2,DECK,-5.9]);rail([2,DECK,-5.9],[5.9,DECK,-5.9]);rail([5.9,DECK,-5.9],[5.9,DECK,-2]);rail([5.9,DECK,-2],[5.9,DECK,1.9]);
   // The gap in the south rail, and round the bell a rail so low that the log passes over it.
-  rail([2,DECK,1.9],[3.35,DECK,1.9],RAIL,2);rail([4.65,DECK,1.9],[5.9,DECK,1.9],RAIL,2);rail([2,DECK,-1.9],[2,DECK,1.9],.75,2);rail([2,DECK,-2],[-1.9,DECK,-2],.75,2);
+  rail([2,DECK,1.9],[3.35,DECK,1.9],RAIL,1);rail([4.65,DECK,1.9],[5.9,DECK,1.9],RAIL,1);rail([2,DECK,-1.9],[2,DECK,1.9],.75,2);rail([2,DECK,-2],[-1.9,DECK,-2],.75,2);
   b.done();yield;
   if(fine)for(const [x,y,z] of [[-5.9,0,2],[-5.9,LANDING,-5.9],[5.9,DECK,-5.9],[5.9,DECK,1.9]] as const){b.box(x,y+.6,z,.15,1.2,.15,s.rail,ALL&~PY&~NY);b.lathe([[.1,0],[.05,.07],[.1,.17],[0,.32]],y+1.2,'gold',6,x,z);}
   for(const x of [3.35,4.65])b.box(x,DECK+.6,1.9,.14,1.2,.14,s.rail,CAP);
   // The way down: a rope with knots, tied to the beam above and swinging free over the forecourt.
-  b.beam([4,HANGING[skin.stage].rope,2.34],[4,.55,2.34],.045,.045,'rope',false);for(let y=1.2;y<DECK;y+=fine?.6:1.2)b.box(4,y,2.34,.1,.11,.1,'rope');
+  b.beam([4,HANGING[skin.stage].rope,2.34],[4,.55,2.34],.045,.045,'rope',false);for(let y=1.2;y<6.6;y+=fine?.9:1.8)b.box(4,y,2.34,.1,.11,.1,'rope',ALL&~PY&~NY);
   // Where the climb begins: two posts, a beam, the lamp of the foot.
   for(const x of [-5.72,-2.62])b.box(x,1.55,2.12,.16,3.1,.16,s.post,ALL&~NY);b.box(-4.17,3.14,2.12,3.9,.16,.2,s.post);b.box(-4.17,2.86,2.12,3.2,.09,.1,s.post,ALL&~PX&~NX);
-  b.box(-4.17,2.45,2.12,.32,.44,.32,skin.stage==='parallel'?'coolLight':'light',ALL&~PY&~NY);for(const y of [2.21,2.69])b.box(-4.17,y,2.12,.4,.05,.4,'dark');b.fixture(-4,2.6,3.2,'#ffb066',4);
+  b.box(-4.17,2.45,2.12,.32,.44,.32,skin.stage==='parallel'?'coolLight':'light',ALL&~PY&~NY);for(const y of [2.21,2.69])b.box(-4.17,y,2.12,.4,.05,.4,'dark');b.fixture(-4,2.6,3.2,stageLook(skin.stage).lamp,4);
   b.done();yield;
   yield* raiseCrown(b,skin.stage,fine,skin.random);b.done();
 }

@@ -10,10 +10,10 @@ import {apart,riding,type Moment,type Place} from './run-state.ts';
 import type {PressResult} from './world-contract.ts';
 /** What lies under the hand: one key, one meaning at a time, and what a press does with it. */
 export function createReach(place:Place,now:Moment,{ground,hands,body,finds,altar}:{ground:Ground;hands:RunDoors;body:Body;finds:Finds;altar:Altar}){
-  const {camera,goal,elevator,circus,circusPlan,enemies,cues,search}=place,eye={position:camera.position,yaw:0,elevation:0,walls:now.walls,finale:false};
+  const {camera,goal,elevator,circus,circusPlan,enemies,cues,search,works}=place,eye={position:camera.position,yaw:0,elevation:0,walls:now.walls,finale:false};
   const controls=circusPlan?[...circusPlan.stations.map(s=>s.position),...circusPlan.devices.map(d=>d.control)]:[],asked:FocusInput={mechanism:'',altar:false,gold:false,lantern:null,front:null,behind:null,sprinting:false},front={id:'',open:false};
   /** The sentence of the lift, cart or device in reach. Most of the time there is none, and nobody has to look closer. */
-  const machine=()=>elevator?elevator.prompt(camera.position,now.elevation):circus&&controls.some(c=>apart(c,camera.position)<=CIRCUS_RUNTIME_DIMENSIONS.interactionRadius)?circus.near(camera.position,camera.rotation.y)?.label??'':'';
+  const machine=()=>works?.prompt()||(elevator?elevator.prompt(camera.position,now.elevation):circus&&controls.some(c=>apart(c,camera.position)<=CIRCUS_RUNTIME_DIMENSIONS.interactionRadius)?circus.near(camera.position,camera.rotation.y)?.label??'':'');
   const aim=()=>{
     if(riding(place)||goal.completed)return null;
     eye.yaw=camera.rotation.y;eye.elevation=now.elevation;eye.walls=now.walls;eye.finale=!!enemies.finalKind;
@@ -24,6 +24,8 @@ export function createReach(place:Place,now:Moment,{ground,hands,body,finds,alta
   // The page asks several times for each picture; the answer only changes with a step or a turn of the head.
   let focus:Focus|null=null,stale=true,x=0,z=0,yaw=0;
   const operate=()=>{
+    // It speaks for itself: no click of a machine on top.
+    if(works?.prompt()){if(!works.interact())return false;body.halt();ground.refresh();return true;}
     if(elevator){if(!elevator.interact(camera.position,now.elevation))return false;body.halt();}
     else{
       const done=circus!.interact(camera.position,camera.rotation.y);if(!done.handled)return false;

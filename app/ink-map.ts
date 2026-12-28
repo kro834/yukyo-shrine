@@ -133,12 +133,12 @@ export function signposts(ink:Ink):{x:number;z:number}[]{
 export type MapMark={kind:'lantern';x:number;z:number;kana:string;colour:Hue;/** null: its name is known, but it was not lit or is dark again */count:number|null;lean:number|null}
  |{kind:'stairs'|'altar'|'bead'|'tool'|'mirror'|'note'|'bundle'|'station';x:number;z:number;colour?:Hue;up?:boolean}
  |{kind:'toll';x:number;z:number;radius:number}
- /** A building or machine that moves or can be climbed: one kanji. */|{kind:'plate';x:number;z:number;sign:string;used:boolean}
+ /** A building or machine that moves or can be climbed: one kanji. `way`: a leap with no way back, in eighths of the compass. */|{kind:'plate';x:number;z:number;sign:string;used:boolean;way?:number;/** 12 rows of 12 signs, # is ink */mark?:readonly string[];name?:string}
  |{kind:'clue';x:number;z:number;kana:string;colour:'red'|'gold'};
 /** `inks` by storey; `rooms` is the number of rooms of the ground floor; `legible` false: no light falls on the sheet. */
 export type MapSource={inks:readonly [Ink,Ink,Ink];marks(floor:Floor):readonly MapMark[];player():{x:number;z:number;yaw:number;floor:Floor};place:string;rooms:number;legible:boolean};
 
-export type MapThing={id:string;kind:'altar'|'bead'|'tool'|'mirror'|'note'|'station'|'plate';x:number;z:number;floor:number;colour?:Hue;/** plates only */sign?:string;used?:boolean};
+export type MapThing={id:string;kind:'altar'|'bead'|'tool'|'mirror'|'note'|'station'|'plate';x:number;z:number;floor:number;colour?:Hue;/** plates only */sign?:string;used?:boolean;way?:number;mark?:readonly string[];name?:string};
 export type MapLantern={x:number;z:number;kana:string;colour:Hue};
 type Said={count:number|null;lean:number|null};type Point={x:number;z:number};
 /** How far a thing is recognised, in metres, and how far off the middle of the view. */
@@ -153,20 +153,24 @@ export class MapMemory{
  /** One glance, a few times a second. `burning` tells of each lantern whether it burns now; one that was put out is only noticed here. */
  look(view:Point&{yaw:number;floor:number},things:Iterable<MapThing>,burning:(index:number)=>boolean,clear:(a:Point,b:Point)=>boolean){
   const ax=-Math.sin(view.yaw),az=-Math.cos(view.yaw),sees=(p:Point,reach:number)=>{const dx=p.x-view.x,dz=p.z-view.z,d=Math.hypot(dx,dz);return d<=reach&&(d<NOTICED.feel||(ax*dx+az*dz)>=NOTICED.view*d)&&clear(view,p);};
-  for(const t of things)if(!this.seen.has(t.id)&&Math.abs(t.floor-view.floor)<1&&sees(t,t.kind==='altar'||t.kind==='station'||t.kind==='plate'?NOTICED[t.kind]:NOTICED.thing))this.seen.add(t.id);
+  for(const t of things)if(t.kind!=='plate'&&!this.seen.has(t.id)&&Math.abs(t.floor-view.floor)<1&&sees(t,t.kind==='altar'||t.kind==='station'?NOTICED[t.kind]:NOTICED.thing))this.seen.add(t.id);
   if(view.floor<1)this.lanterns.forEach((l,i)=>{const old=this.said.get(i);if(old&&(old.count===null||burning(i))||!sees(l,NOTICED.lantern))return;this.said.set(i,{count:null,lean:null});});
  }
  /** A torn note named this district. */
  clue(index:number,colour:'red'|'gold'){const l=this.lanterns[index];if(l)this.clues.set(index+colour,{kind:'clue',x:l.x,z:l.z,kana:l.kana,colour});}
  /** The spot the bell warns of; null when that hunt is over. */
  toll(at:Point|null,radius=24){this.warned=at?{kind:'toll',x:at.x,z:at.z,radius}:null;}
+ /** Found out in another way than by looking at it. */
+ notice(id:string){this.seen.add(id);}
  knows(id:string){return this.seen.has(id);}
+ /** Whether a lantern still speaks here: one that was put out does until it is seen dark. */
+ speaks(index:number){return (this.said.get(index)?.count??null)!==null;}
  marks(floor:Floor,ink:Ink,things:Iterable<MapThing>,bundle:(Point&{floor:number})|null=null):MapMark[]{
   const out:MapMark[]=[],storey=(height:number)=>height>7?2:height>2.4?1:0;
   if(!floor&&this.warned)out.push(this.warned);
   for(const s of this.stairs)if(s.floor===floor&&ink.level[cellAt(s.x,s.z)]>0)out.push({kind:'stairs',x:s.x,z:s.z,up:s.up});
   if(!floor){this.lanterns.forEach((l,i)=>{const s=this.said.get(i);if(s)out.push({kind:'lantern',x:l.x,z:l.z,kana:l.kana,colour:l.colour,count:s.count,lean:s.lean});});for(const c of this.clues.values())out.push(c);}
-  for(const t of things)if(storey(t.floor)===floor&&this.seen.has(t.id))out.push(t.kind==='plate'?{kind:'plate',x:t.x,z:t.z,sign:t.sign??'台',used:!!t.used}:t.kind==='bead'?{kind:'bead',x:t.x,z:t.z,colour:t.colour}:{kind:t.kind,x:t.x,z:t.z});
+  for(const t of things)if(storey(t.floor)===floor&&this.seen.has(t.id))out.push(t.kind==='plate'?{kind:'plate',x:t.x,z:t.z,sign:t.sign??'台',used:!!t.used,way:t.way,mark:t.mark,name:t.name}:t.kind==='bead'?{kind:'bead',x:t.x,z:t.z,colour:t.colour}:{kind:t.kind,x:t.x,z:t.z});
   if(bundle&&storey(bundle.floor)===floor)out.push({kind:'bundle',x:bundle.x,z:bundle.z});
   return out;
  }

@@ -1,4 +1,4 @@
-import {Fragment,memo,useRef,type CSSProperties,type ReactElement} from 'react';
+import {Fragment,memo,useRef,type ReactElement} from 'react';
 import {AbilityDock} from './ability-dock.tsx';
 import {BearingStrip} from './bearing-strip.tsx';
 import type {ActionId} from './bindings.ts';
@@ -18,12 +18,14 @@ export {GlyphMark} from './glyph.tsx';
 const useOff=(part:HudPart)=>useHud(s=>s.view&hudBit(part)?undefined:true);
 /** `｜` allows a line to break there and nowhere else. */
 const Words=({text}:{text:string})=>text.split('｜').map((part,i)=><Fragment key={i}>{i>0&&<wbr/>}{part}</Fragment>);
+/** The bead and the hole it hangs by, in one stroke: nine of them are on the page all night. */
+const drawn=({d,hole:[x,y,r]}:(typeof BEADS)[keyof typeof BEADS])=>`${d}M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`;
 const ROWS=[['blue','青'],['red','赤'],['gold','金']] as const;
 function Beads({colour}:{colour:(typeof ROWS)[number][0]}){
- const b=useHud(s=>s.beads[colour]),{d,hole}=BEADS[colour];
+ const b=useHud(s=>s.beads[colour]);
  return <span className="tray-group" data-c={colour} data-none={b.held+b.offered===0||undefined}>{Array.from({length:b.need},(_,i)=>{
   const state=i<b.offered?'offered':i<b.offered+b.held?'held':'empty';
-  return <span key={i} className="bead" data-s={state}>{state==='empty'?<svg viewBox="0 0 24 24"><path d={d}/><circle cx={hole[0]} cy={hole[1]} r={hole[2]}/></svg>:<Relic name={colour}/>}</span>;
+  return <span key={i} className="bead" data-s={state}>{state==='empty'?<svg viewBox="0 0 24 24"><path d={drawn(BEADS[colour])}/></svg>:<Relic name={colour}/>}</span>;
  })}</span>;
 }
 const told=(name:string,b:BeadCount)=>`${name} ${b.held+b.offered}つ、うち奉納 ${b.offered}`;
@@ -81,11 +83,11 @@ export const Intro=memo(function Intro(){
  return <div className="intro"><div><h2>{STAGES[stage].name}</h2><p>{STAGES[stage].subtitle}</p></div></div>;
 });
 const SHOWN:ReadonlySet<Phase>=new Set<Phase>(['ready','play']);
-/** The frame of all parts. It renders when the phase, the device or the size of the letters changes, never in play; every part listens for itself. */
+/** The frame of all parts. It renders when the phase or the device changes, never in play; every part listens for itself. */
 export function Hud({press}:{press:(a:ActionId)=>void}):ReactElement|null{
- const shown=useHud(s=>SHOWN.has(s.phase)),device=useHud(s=>s.device),scale=useHud(s=>s.textScale);
+ const shown=useHud(s=>SHOWN.has(s.phase)),device=useHud(s=>s.device);
  if(!shown)return null;
- return <div className="hud" data-device={device} style={{'--ts':scale} as CSSProperties}>
+ return <div className="hud" data-device={device}>
   <BeadRow/><BearingStrip/><GoalLine/><PlaceName/><GazeEye/><Prompt/>{device!=='touch'&&<><Stamina/><AbilityDock press={press}/></>}
   <NoteCard/><Hand/><Tell/><Intro/><CaughtOverlay/>
  </div>;

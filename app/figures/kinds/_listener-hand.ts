@@ -12,10 +12,10 @@ const TAU=Math.PI*2;
 /** Index to little finger: place across the palm (towards the thumb), height of the knuckle, lengths of the three links and
  * the bearing of each from the palm. No two bend alike: it has held them there for years. */
 const FINGERS=[
- {a:.0315,b:.086,links:[.078,.052,.040],bend:[.58,1.20,1.62],lean:-.075,wide:.0099},
- {a:.0105,b:.093,links:[.086,.060,.043],bend:[.50,1.12,1.60],lean:-.02,wide:.0103},
- {a:-.0105,b:.089,links:[.080,.056,.042],bend:[.55,1.22,1.74],lean:.04,wide:.0098},
- {a:-.0300,b:.079,links:[.064,.042,.036],bend:[.46,1.02,1.50],lean:.13,wide:.0087},
+ {a:.0315,b:.086,links:[.078,.052,.040],bend:[.58,1.20,1.62],lean:-.100,wide:.0104},
+ {a:.0105,b:.093,links:[.086,.060,.043],bend:[.50,1.12,1.60],lean:-.030,wide:.0108},
+ {a:-.0105,b:.089,links:[.080,.056,.042],bend:[.55,1.22,1.74],lean:.055,wide:.0103},
+ {a:-.0300,b:.079,links:[.064,.042,.036],bend:[.46,1.02,1.50],lean:.165,wide:.0091},
 ] as const;
 /** A hand cupped behind an ear: palm to the front, fingers arching over the ear, thumb below it. Everything is measured
  * from the wrist: `a` towards the thumb, `b` along the hand, `c` out of the palm. */
@@ -28,7 +28,7 @@ export function cuppedHand(s:Sculpt,k:'L'|'R',wrist:Vec,turn:Vec){
  s.bone(b.nearTips,b.near,joint(1,1));s.bone(b.farTips,b.far,joint(2,1));s.bone(b.thumb,parent,at(.030,.018,.010));
  const grime:Stuff={...HADA_K,color:'#3f3831',rough:.7},soiled=(from:number)=>[grime,(p:THREE.Vector3,_u:number,t:number)=>.75*smooth(from,1,t)*(.6+.6*noise(p.x*60,p.y*60,p.z*60))] as const;
  // Palm: heel and ball of the thumb on its inside, on its back four tendons that fan out to the knuckles, webs between the fingers.
- const rows=[[-.020,.0225,.0165],[.006,.0260,.0175],[.034,.0385,.0185],[.062,.0425,.0160],[.084,.0420,.0125],[.099,.0405,.0082]],back=q.clone().invert(),mine=(p:THREE.Vector3)=>v.set(p.x-wrist[0],p.y-wrist[1],p.z-wrist[2]).applyQuaternion(back);
+ const rows=[[-.026,.0150,.0105],[.004,.0250,.0172],[.034,.0385,.0185],[.062,.0425,.0160],[.084,.0420,.0125],[.099,.0405,.0082]],back=q.clone().invert(),mine=(p:THREE.Vector3)=>v.set(p.x-wrist[0],p.y-wrist[1],p.z-wrist[2]).applyQuaternion(back);
  s.net({nu:lean(s,20),nv:lean(s,8),closed:true,flip:d<0,ends:[false,true],stuff:HADA,bind:p=>{const t=smooth(.066,.100,mine(p).y),near=smooth(-.012,.012,-d*v.x);return [[parent,1-t],[b.near,t*near],[b.far,t*(1-near)]];},
   shade:(_p,u,t)=>{const c=Math.cos(u*TAU);return c>0?1-.24*bell((t-.55+.12*Math.sin(u*TAU))/.05)-.18*bell((t-.74)/.05):1;},blend:[DORO_DRY,p=>.35*smooth(.5,.8,noise(p.x*70,p.y*70,p.z*70))],
   at:(u,t,out)=>{const r=t*(rows.length-1),i=Math.min(rows.length-2,Math.floor(r)),f=smooth(0,1,r-i)*.5+(r-i)*.5,[along,wide,deep]=rows[i].map((x,n)=>mix(x,rows[i+1][n],f)),x=u*TAU,si=Math.sin(x),co=Math.cos(x),a=Math.sign(si)*Math.abs(si)**.8*wide+.002*t;let c=Math.sign(co)*Math.abs(co)**.85*deep;

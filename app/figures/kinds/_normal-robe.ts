@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import {KINU,KOBOKU,KURO,SHIRAKI,SUMI,dust,hem} from '../palette.ts';
-import {dice,mix,noise,smooth,type Bind,type Sculpt,type Stuff,type Vec,type Weights} from '../sculpt.ts';
+import {dice,mix,noise,smooth,type Bind,type Sculpt,type Skin,type Stuff,type Vec,type Weights} from '../sculpt.ts';
 
 /** The mourning kimono of 空蝉 as it is really cut: one length of cloth over each shoulder with a seam down the back, a
  * skirt that closes left over right, sleeves like flat bags on a lacquered pole, two collars, a sash and its drum knot. */
-export const POLE={y:1.985,z:-.035,half:.56};
+export const POLE={y:1.985,z:-.035,half:.568};
 /** Where the front corners of the skirt bend, down to the edge the hands take hold of. */
 export const CORNER={x:.06,z:.078,at:[1.12,.70,.54],tip:.03} as const;
 /** The trailing back: height and depth of its joints and of its free end, for one of its two chains. */
 export const TRAIN={x:.155,at:[[1.12,-.068],[.56,-.095],[.22,-.19],[.03,-.43]]} as const;
 const TURN=Math.PI*2,SIDES=[['L',1],['R',-1]] as const;
 /** The mourning hemp has been calendered smooth: its folds are modelled, the shader only roughens it. */
-const CLOTH:Stuff={...SUMI,weave:.5},LINING:Stuff={color:'#1f1b1d',rough:.80,weave:.3,mottle:.3},SASH:Stuff={color:'#221c18',rough:.56,weave:.15,mottle:.25},COLLAR:Stuff={color:'#221c18',rough:.62,weave:.4,mottle:.3},BACK_CREST:Stuff={...SHIRAKI,rough:.8,weave:.5,grain:0,mottle:.55},
+const CLOTH:Stuff={...SUMI,weave:.9,mottle:.6},LINING:Stuff={color:'#1f1b1d',rough:.80,weave:.3,mottle:.3},SASH:Stuff={color:'#221c18',rough:.60,weave:.40,mottle:.5},COLLAR:Stuff={color:'#221c18',rough:.62,weave:.4,mottle:.3},BACK_CREST:Stuff={...SHIRAKI,rough:.8,weave:.5,grain:0,mottle:.55},
  LACQUER:Stuff={color:'#3a1712',rough:.34,grain:.7,mottle:.3};
 /** Half width, half depth and middle of the panel by height. */
 const LEVELS=[[.03,.335,.110,-.02],[.50,.300,.095,-.006],[1.18,.268,.078,0],[1.46,.265,.075,0],[1.78,.270,.070,0],[2.00,.270,.050,0]] as const;
@@ -55,9 +55,9 @@ export function robeBones(s:Sculpt){
 
 const N=new THREE.Vector3(),T1=new THREE.Vector3(),T2=new THREE.Vector3(),P=new THREE.Vector3(),Q=new THREE.Vector3();
 /** A sewn band between two edge lines, doubled over a thickness so that no edge is ever a sheet of paper. */
-function band(s:Sculpt,outer:readonly Vec[],inner:readonly Vec[],thick:number,o:{steps:number;stuff:Stuff;bind:(t:number)=>Bind;shade?:(p:THREE.Vector3,u:number,v:number)=>number}){
+function band(s:Sculpt,outer:readonly Vec[],inner:readonly Vec[],thick:number,o:{steps:number;/** Leaves out the side that lies on the cloth in front, where nobody can look. */lined?:boolean;stuff:Stuff;bind:(t:number)=>Bind;shade?:(p:THREE.Vector3,u:number,v:number)=>number;blend?:Skin['blend']}){
  const line=(p:readonly Vec[])=>new THREE.CatmullRomCurve3(p.map(x=>new THREE.Vector3(...x)),false,'centripetal'),O=line(outer),I=line(inner);
- s.net({nu:6,nv:s.detail<.8?Math.round(o.steps*.7):o.steps,exact:true,closed:true,ends:[true,true],stuff:o.stuff,shade:o.shade,bind:(p,u,v)=>{const b=o.bind(v);return typeof b==='function'?b(p,u,v):b;},at:(u,v,out)=>{
+ s.net({nu:6,nv:s.detail<.8?Math.round(o.steps*.7):o.steps,exact:true,closed:true,ends:[true,true],cut:o.lined?(u,v)=>u>.5&&u<.85&&Math.abs(v-.5)>.20:undefined,stuff:o.stuff,shade:o.shade,blend:o.blend,bind:(p,u,v)=>{const b=o.bind(v);return typeof b==='function'?b(p,u,v):b;},at:(u,v,out)=>{
   const i=Math.round(u*6)%6,w=[0,.5,1,1,.5,0][i],back=i>2?1:-1;O.getPoint(v,P);I.getPoint(v,Q);O.getTangent(v,T1);T2.copy(Q).sub(P);N.crossVectors(T2,T1).normalize();
   out.copy(P).addScaledVector(T2,w).addScaledVector(N,back*thick/2+(w===.5?thick*.30*back:0));}});
 }
@@ -82,7 +82,7 @@ function skirt(s:Sculpt,k:(n:number)=>number){
   const bite=noise(q*31+2,8.3),torn=smooth(.70,.86,bite)*.045+.010*noise(q*90,1.7);out.y+=torn*smooth(.20,.03,y)+.010*back*smooth(.12,.03,y);
   if(edge)out.x+=(u<.5?-1:1)*.024*edge;},stuff:CLOTH,bind:(p,u)=>{const a=bearing(dense(u),p.y);return a>-Math.PI?skirtBind(-1,-a,p.y):skirtBind(1,TURN+a,p.y);},
   shade:(p,u,v)=>v<.08?.8:mix(1.14,.08,fold(dense(u),p.y)*smooth(1.10,.75,p.y))*mix(.80,1,smooth(.02,.5,p.y))*(p.y>1.05&&p.y<1.080?.5:1),
-  blend:[...hem(CLOTH,{top:.30,wet:.4,tide:.55,seed:3}),[LINING,(_p,_u,v)=>v<.07?1:0]]});
+  blend:[...hem({...CLOTH,weave:.3},{top:.30,wet:.4,tide:.55,seed:3}),[LINING,(_p,_u,v)=>v<.07?1:0]]});
  // Under the sash the skirt is closed by a dark floor, so that nobody looks up into an empty tube.
  s.net({nu:k(16),nv:1,closed:true,ends:[false,true],stuff:KURO,bind:'hips',at:(u,v,out)=>{const a=u*TURN,r=v?.6:.97;out.set(Math.sin(a)*.262*r,1.16,Math.cos(a)*.072*r);}});
 }
@@ -94,8 +94,8 @@ function upper(s:Sculpt,k:(n:number)=>number){
    const inner=back?.103*smooth(1.984,2.0,y)**.6:lapelEdge(y),x=mix(inner,w-.006*slit,u),z=shoulder(d*x,y,back);
    out.set(d*x,y-.003*Math.sin(x*23)*smooth(1.94,2,y),z+(back?-1:1)*(slit*.012*smooth(.8,1,u)+(d>0?.004:-.006)*(1-smooth(1.62,1.72,y))*(1-smooth(.4,.9,u)))-(back&&u<.09?.0025:0));
   };
-  s.net({nu:k(10),nv:k(26),flip:d>0,at:spot,stuff:CLOTH,bind:upperBind(d),shade:(p,u,v)=>(v>.5&&u<.02?.45:1)*mix(1.08,.16,gather(p.x,p.y,v>.5)*smooth(1.90,1.58,p.y)),blend:dust((p,_u,v)=>smooth(1.965,1.995,p.y)*(.6+.4*Math.abs(2*v-1)),.5)});
-  s.net({nu:k(12),nv:1,closed:true,ends:[false,true],stuff:KURO,bind:'chest',at:(u,v,out)=>{const a=u*TURN,r=v?.5:.96;out.set(d*(.005+.128*(1+Math.sin(a)*r)),1.545,Math.cos(a)*.068*r);}});
+  s.net({nu:k(10),nv:k(24),flip:d>0,at:spot,stuff:CLOTH,bind:upperBind(d),shade:(p,u,v)=>(v>.5&&u<.02?.45:1)*mix(1.08,.16,gather(p.x,p.y,v>.5)*smooth(1.90,1.58,p.y)),blend:dust((p,_u,v)=>smooth(1.965,1.995,p.y)*(.6+.4*Math.abs(2*v-1)),.5)});
+  s.net({nu:k(12),nv:1,closed:true,ends:[false,true],stuff:KURO,bind:'chest',at:(u,v,out)=>{const a=u*TURN,r=v?.5:.96;out.set(d*(.005+.126*(1+Math.sin(a)*r)),1.472,Math.cos(a)*.066*r);}});
  }
 }
 
@@ -109,21 +109,23 @@ function collars(s:Sculpt){
  const bind=(t:number):Bind=>upperBind(t<.5?1:-1),creased=(p:THREE.Vector3)=>mix(.80,1.05,noise(p.x*31,p.y*13,p.z*31));
  // The black collars go in behind the sash, the white ones behind the black where these cross.
  const under=(y:number)=>.012*smooth(1.478,1.44,y);
- band(s,path(-.056,y=>.006-under(y),[[.128,1.960,.036],[.132,1.988,.006],[.112,1.994,-.032],[.062,1.966,-.062],[0,1.950,-.069]],1.3),path(.004,y=>.010-under(y),[[.092,1.974,.052],[.096,2.006,.026],[.086,2.030,-.006],[.056,2.045,-.040],[0,2.050,-.060]],1.3),.010,{steps:34,stuff:COLLAR,bind,shade:creased});
- band(s,path(-.010,y=>-.002-.024*smooth(1.70,1.60,y),[[.097,1.968,.044],[.100,1.996,.020],[.090,2.014,-.008],[.056,2.024,-.038],[0,2.026,-.056]],1.5),path(.047,y=>.001-.024*smooth(1.70,1.60,y),[[.064,1.986,.056],[.074,2.020,.034],[.070,2.044,.002],[.044,2.060,-.032],[0,2.064,-.050]],1.5),.012,{steps:28,stuff:KINU,bind,shade:p=>creased(p)*mix(.55,1,smooth(1.5,1.66,p.y))});
+ band(s,path(-.056,y=>.006-under(y),[[.128,1.960,.036],[.132,1.988,.006],[.112,1.994,-.032],[.062,1.966,-.062],[0,1.950,-.069]],1.3),path(.004,y=>.010-under(y),[[.092,1.974,.052],[.096,2.006,.026],[.086,2.030,-.006],[.056,2.045,-.040],[0,2.050,-.060]],1.3),.010,{steps:38,lined:true,stuff:COLLAR,bind,shade:creased});
+ band(s,path(-.010,y=>-.002-.024*smooth(1.70,1.60,y),[[.097,1.968,.044],[.100,1.996,.020],[.090,2.014,-.008],[.056,2.024,-.038],[0,2.026,-.056]],1.5),path(.047,y=>.001-.024*smooth(1.70,1.60,y),[[.064,1.986,.056],[.074,2.020,.034],[.070,2.044,.002],[.044,2.060,-.032],[0,2.064,-.050]],1.5),.012,{steps:33,stuff:KINU,bind,shade:p=>creased(p)*mix(.55,1,smooth(1.5,1.66,p.y)),
+  // Where a neck would have rubbed it is brown with age, and nothing pale is left to be seen from behind.
+  blend:[{...KINU,color:'#5d5347',mottle:.6},p=>Math.max(smooth(.022,-.030,p.z)*smooth(1.94,1.98,p.y),.45*smooth(.55,.85,noise(p.x*26,p.y*19,5)))]});
 }
 
-const crest=(s:Sculpt,k:(n:number)=>number,at:readonly [number,number],r:number,z:(x:number,y:number)=>number,out:number,stuff:Stuff,bind:Bind,picked=false)=>s.net({nu:k(18),nv:1,closed:true,ends:[true,false],flip:out>0,stuff,bind,
+const crest=(s:Sculpt,k:(n:number)=>number,at:readonly [number,number],r:number,z:(x:number,y:number)=>number,out:number,stuff:Stuff,bind:Bind,picked=false)=>s.net({nu:k(14),nv:1,closed:true,ends:[true,false],flip:out>0,stuff,bind,
  shade:(p,_u,v)=>picked?.8+.5*Number(v>.8):mix(.62,1.06,noise(p.x*40,p.y*34,3))*(v>.9?.8:1),at:(u,v,p)=>{const a=u*TURN,q=r*mix(.93,1,v)*(1+.02*Math.sin(a*3+at[0]*9)),x=at[0]+Math.sin(a)*q,y=at[1]+Math.cos(a)*q;p.set(x,y,z(x,y)+out*(v>.99?.0015:.0052));}});
 
 function sash(s:Sculpt,k:(n:number)=>number){
  // Wound tight by somebody else's hands: three turns, each lapping over the one above it, higher at one hip than at the other.
  const turns=[[0,-.008],[.02,.013],[.36,.006],[.345,.014],[.69,.007],[.675,.015],[.98,.009],[1,-.008]] as const;
- s.net({nu:s.detail<.8?21:34,nv:7,exact:true,closed:true,flip:true,stuff:SASH,bind:'spine',shade:(p,_u,v)=>[.5,1.05,.45,1.1,.45,1.1,.95,.5][Math.round(v*7)]*mix(.80,1.1,noise(p.x*5,p.y*40,p.z*5)),at:(u,v,out)=>{
+ s.net({nu:s.detail<.8?20:29,nv:7,exact:true,closed:true,flip:true,stuff:SASH,bind:'spine',shade:(p,_u,v)=>[.5,1.05,.45,1.1,.45,1.1,.95,.5][Math.round(v*7)]*mix(.80,1.1,noise(p.x*5,p.y*40,p.z*5)),at:(u,v,out)=>{
   const a=u*TURN,i=Math.round(v*7),y=mix(1.18,1.46,turns[i][0])+.010*Math.sin(a+.6)+.007*Math.sin(a+[0,0,2.4,2.4,4.2,4.2,0,0][i])*Number(i>1&&i<6),[w,d]=level(y);
   const r=turns[i][1]+.003*(noise(u*17,i)-.5);out.set((w+r)*soft(Math.sin(a),.86),y,(d+r)*soft(Math.cos(a),.62));}});
  const cord=Array.from({length:17},(_,i)=>{const a=i/16*TURN+.35,[w,d]=level(1.32);return [(w+.017)*soft(Math.sin(a),.86),1.318+.012*Math.sin(a*1.0+2)-.006*Math.cos(a*3),(d+.017)*soft(Math.cos(a),.62)] as Vec;});
- s.limb(cord,[.0062],{around:4,steps:18,flat:.7,ends:[false,false],stuff:COLLAR,bind:'spine'});
+ s.limb(cord,[.0062],{around:4,steps:15,flat:.7,ends:[false,false],stuff:COLLAR,bind:'spine'});
  s.ball([.079,1.322,.106],[.017,.012,.010],{around:7,steps:4,stuff:COLLAR,bind:'spine'});
  for(const [x,l] of [[.071,.135],[.090,.105]])s.strand([[x,1.316,.107],[x+.002,1.27,.110],[x-.004,1.316-l,.103]],.0052,.0044,{steps:4,flat:.6,stuff:COLLAR,bind:'spine'});
  // The drum: one broad loop over a pad, its tail tucked up and hanging out below.
@@ -137,9 +139,11 @@ function sash(s:Sculpt,k:(n:number)=>number){
 
 /** A sleeve is a flat bag: folded over the pole, sewn below, open towards the body and at the wrist. */
 function sleeve(s:Sculpt,k:(n:number)=>number,d:number,torn:boolean){
- const K=d>0?'L':'R',bottom=torn?1.46:d>0?1.17:1.20,end=.520,seed=d>0?11:23,round=torn?.001:.055;
+ const K=d>0?'L':'R',bottom=torn?1.46:d>0?1.17:1.20,end=.532,seed=d>0?11:23,round=torn?.001:.055;
  const low=(x:number)=>{const c=Math.max(0,x-(end-round))/round;return bottom+round*(1-Math.sqrt(Math.max(0,1-c*c)))-.022*Math.sin(Math.PI*(x-.30)/.24)*(torn?0:1)+(torn?.075*(noise(x*29,seed)-.45)+.05*noise(x*83,seed):.004*noise(x*60,seed));};
- const wave=(x:number,y:number)=>{const h=smooth(1.96,1.30,y),q=(x-.26)/.285*TURN*2+.5*noise(x*8,y*2.4,seed);return (.025*h*Math.sin(q+d*.8+(1.9-y)*1.1)+.009*h*Math.sin(q*1.7+seed)+.0035*Math.sin(x*92+noise(x*30,seed)*4)*smooth(1.62,1.95,y))*smooth(.262,.32,x);};
+ /** Drapery of a flat bag: two or three pipes of unequal width that start as small gathers on the pole, drift sideways and
+  * deepen downwards. None of them sits in the middle, or the bag would look like an arm. The dyed crest is stiffer and stays flat. */
+ const wave=(x:number,y:number)=>{const h=smooth(1.99,1.25,y)*(1-.96*Math.exp(-((x-.425)**2+(y-(torn?1.74:1.70))**2)/.0046)),q=(x-.32)/.22,way=TURN*(1.75*q+.26*Math.sin(TURN*q*.9+seed)+(d>0?.12:.62)+(1.9-y)*.55*(q-.35)+.55*noise(x*6,y*1.7,seed));return (.026*h*Math.sin(way)+.008*h*Math.sin(way*2.3+seed+y*3)+.0035*Math.sin(x*92+noise(x*30,seed)*4)*smooth(1.62,1.95,y))*smooth(.262,.32,x);};
  const half=(x:number,y:number)=>mix(.021,.0135,smooth(1.80,1.98,y))*mix(1,.25,smooth(low(x)+.05,low(x)+.004,y));
  const bind:Bind=p=>{const x=Math.abs(p.x),held=(1-smooth(.265,.325,x))*smooth(1.60,1.76,p.y),pole=smooth(1.90,1.965,p.y),b=1-smooth(1.44,1.68,p.y);return [['chest',held*(1-pole)],['pole',pole],['sleeve'+K,(1-pole)*(1-held)*(1-b)],['sleeve'+K+'b',(1-pole)*(1-held)*b]];};
  /** Inner edge: sewn to the shoulder above, drawn away from the panel by its own weight below. */
@@ -148,10 +152,10 @@ function sleeve(s:Sculpt,k:(n:number)=>number,d:number,torn:boolean){
   const h=1-Math.abs(2*u-1),back=u>.5,turned=Math.max(0,.045-v,v-.955)/.045,q=Math.max(0,Math.min(1,(v-.045)/.91)),top=POLE.y+.0135;let y=mix(bottom,top,1-(1-h)**1.12);
   const x0=mix(inner(y),end,q);const b=low(x0);y=mix(b,top,Math.max(0,(y-bottom)/(top-bottom)));const x=mix(inner(y),end+.004*smooth(1.75,1.97,y),q),s1=Math.max(0,(y-1.9715)/.027);
   // Turned-in edges have a thickness; the wrist is sewn shut below a hand's opening.
-  const shut=smooth(.86,1,q)*(1-smooth(top-.27,top-.23,y)),t=half(x,y)*Math.sqrt(Math.max(0,1-Math.min(1,s1)**2))*mix(1,.3,shut)*mix(1,smooth(.25,.285,x)*.85+.15,smooth(1.72,1.77,y))-.005*turned;
-  out.set(d*(x-(q>.5?1:-1)*.020*turned),y,mix(-.030,POLE.z,smooth(1.7,1.98,y))+wave(x,y)+(back?-1:1)*t);
+  const shut=smooth(.86,1,q)*(1-smooth(top-.27,top-.23,y)),t=half(x,y)*Math.sqrt(Math.max(0,1-Math.min(1,s1)**2))*mix(1,.3,shut)*mix(1,smooth(.25,.285,x)*.85+.15,smooth(1.72,1.77,y))-.0105*turned;
+  const X=x-(q>.5?1:-1)*.014*turned;out.set(d*X,y,mix(-.030,POLE.z,smooth(1.7,1.98,y))+wave(X,y)+(back?-1:1)*t);
  };
- s.net({nu:k(torn?22:30),nv:k(10),closed:true,flip:d<0,at:spot,stuff:CLOTH,bind,shade:(p,u)=>mix(.18,1.12,smooth(-.024,.022,wave(Math.abs(p.x),p.y)*(u>.5?-1:1)))*mix(.9,1.05,noise(p.x*13,p.y*3,p.z*13)),
+ s.net({nu:k(torn?20:28),nv:k(14),closed:true,flip:d<0,at:spot,stuff:CLOTH,bind,shade:(p,u)=>mix(.18,1.12,smooth(-.024,.022,wave(Math.abs(p.x),p.y)*(u>.5?-1:1)))*mix(.9,1.05,noise(p.x*13,p.y*3,p.z*13)),
   blend:[[LINING,(_p,_u,v)=>v<.02||v>.98?1:0],[{...CLOTH,rough:.55,wet:.15},p=>.8*(1-smooth(bottom+.02,bottom+.09+.05*noise(p.x*21,seed),p.y))],dust(p=>smooth(1.975,1.997,p.y),.45)]});
  s.net({nu:1,nv:k(6),stuff:KURO,bind,at:(u,v,out)=>{const x=.352,y=mix(low(x)+.012,1.955,v);out.set(d*(x+(y>1.68?-.05:0)),y,-.030+wave(x,y)+(u-.5)*2*half(x,y)*.78);}});
  crest(s,k,[d*.425,torn?1.74:1.70],.041,(x,y)=>mix(-.030,POLE.z,smooth(1.7,1.98,y))+wave(Math.abs(x),y)-half(Math.abs(x),y),-1,BACK_CREST,bind);

@@ -54,6 +54,14 @@ test('a mask waits its time at a shut door; a bolt lengthens it, never for a fin
  for(const phase of ['startle','look','giveup'] as const)assert.equal(waits({...chasing,manner:{...freshManner(),phase}}),Infinity);
 });
 
+test('a mask before a bolted door stays there until it gives, however long that takes',()=>{
+ // The door stands between two nodes, and the nearer one lies behind the mask.
+ const cells=[-3,-2,-1,0,1,2,3].map(z=>({x:0,z,h:4,kind:'hall' as const})),wall=[{minX:-9,maxX:-1.4,minZ:-2.13,maxZ:-1.87},{minX:1.4,maxX:9,minZ:-2.13,maxZ:-1.87}],d=new Doors([{...only,z:-2}]),es=new Enemies(cells,wall),e=es.actors[0];es.actors=[e];
+ Object.assign(e,{kind:'normal',floor:0,homeFloor:0,destinationFloor:0,position:{x:0,z:-8},home:{x:0,z:-8},investigate:{x:0,z:8},searchTime:60});let opened=NaN,waited=NaN;
+ for(let t=0;t<14&&e.position.z<4;t+=1/60){if(openPursuedDoor(d,e,wall,1/60,4.5))opened=t;if(e.doorWait>0&&Number.isNaN(waited))waited=t;d.update(1/60,{x:900,z:0});es.update(1/60,{x:900,z:0},[...wall,...d.blockers()]);}
+ assert.ok(Math.abs(opened-waited-4.5)<.1,`${opened} ${waited}`);assert.ok(e.position.z>=4);
+});
+
 test('the step written into the point itself is the step of movePlayer to the last bit',()=>{
  const random=seededRandom(21),walls=combineObstacles(layout.obstacles,doors().blockers()),p={x:0,z:0};let blocked=0;
  for(let i=0;i<4000;i++){

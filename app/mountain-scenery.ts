@@ -8,12 +8,14 @@ export type MountainAdd=(g:THREE.BufferGeometry,m:Mat)=>void;
 type Fixture=(x:number,y:number,z:number,color:string)=>void;
 const box=(add:MountainAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:Mat)=>add(new THREE.BoxGeometry(w,h,d,1,1,Math.max(1,Math.ceil(d/2))).translate(x,y,z),m);
 function rod(add:MountainAdd,a:THREE.Vector3,b:THREE.Vector3,r:number,m:Mat){const d=b.clone().sub(a),g=new THREE.CylinderGeometry(r,r,d.length(),8);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate(...a.clone().add(b).multiplyScalar(.5).toArray());add(g,m);}
+/** The plan says which cells carry a lamp; without one every n-th does. */
+const lamp=(c:Cell,every:number)=>c.section?c.lamp===true:(c.x+c.z)%every===0;
 export function buildMountainCell(c:Cell,grid:Map<string,Cell>,add:MountainAdd,fixture:Fixture){
  const x=c.x*4,z=c.z*4,a=mountainArea(c),open=mountainOutdoor(c),ew=grid.has((c.x+1)+','+c.z)&&grid.has((c.x-1)+','+c.z);
  box(add,x,-.19,z,4,.38,4,a==='shelter'?'planks':open?'earth':'concrete');
  if(open){
   box(add,x,-.045,z,ew?4:2.3,.07,ew?2.3:4,'concrete');
-  if((c.x+c.z)%6===0){box(add,x+1.55,.64,z+1.55,.10,1.28,.10,'steel');box(add,x+1.55,1.32,z+1.55,.22,.17,.20,'coolLight');fixture(x+1.55,1.25,z+1.55,'#a7bdc2');}
+  if(lamp(c,6)){box(add,x+1.55,.64,z+1.55,.10,1.28,.10,'steel');box(add,x+1.55,1.32,z+1.55,.22,.17,.20,'coolLight');fixture(x+1.55,1.25,z+1.55,'#a7bdc2');}
   return;
  }
  if(a==='mine'||a==='reservoir'){
@@ -25,10 +27,10 @@ export function buildMountainCell(c:Cell,grid:Map<string,Cell>,add:MountainAdd,f
   for(let row=0;row<2;row++)for(let j=0;j<14;j++){const i=row*15+j;idx.push(i,i+15,i+1,i+1,i+15,i+16);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();add(g,'rock');
   if((c.x+c.z)%2===0){const path=[];for(let j=0;j<=20;j++){const angle=j/20*Math.PI;path.push(new THREE.Vector3(x+(ew?0:Math.cos(angle)*1.84),2.28+Math.sin(angle)*1.40,z+(ew?Math.cos(angle)*1.84:0)));}add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),24,.065,6,false),'rust');for(const side of [-1,1])box(add,x+(ew?0:side*1.84),1.14,z+(ew?side*1.84:0),.10,2.28,.10,'rust');}
-  if((c.x+c.z)%5===0){box(add,x,2.96,z,.36,.13,.26,'steel');box(add,x,2.85,z,.23,.06,.18,'light');fixture(x,2.75,z,'#c6af83');}
+  if(lamp(c,5)){box(add,x,2.96,z,.36,.13,.26,'steel');box(add,x,2.85,z,.23,.06,.18,'light');fixture(x,2.75,z,'#c6af83');}
  }else{
   box(add,x,3.90,z,4,.22,4,'roofMetal');
-  if((c.x+c.z)%4===0){box(add,x,3.35,z,.6,.16,.32,'steel');box(add,x,3.23,z,.48,.04,.24,'light');fixture(x,3.12,z,'#cdbfaa');}
+  if(lamp(c,4)){box(add,x,3.35,z,.6,.16,.32,'steel');box(add,x,3.23,z,.48,.04,.24,'light');fixture(x,3.12,z,'#cdbfaa');}
  }
 }
 export function buildMountainWall(w:Wall,kind:string,add:MountainAdd){

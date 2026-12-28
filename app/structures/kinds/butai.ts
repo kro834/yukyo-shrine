@@ -102,15 +102,17 @@ function treads(b:Bench,s:Shape,cx:number,cz:number,key:MaterialKey,n:number,thi
 function ground(b:Bench,l:Look,p:Placed,fine:boolean){
   // Four sheets, none so large that sight could not hide it.
   for(const x of [-3,3])for(const z of [-4,4])b.box(x,DEEP-.06,z,6,.03,8,l.pool,PY);
-  const at=(p.plan.rows[0].indexOf('v'));treads(b,shapeAt(p.plan,at,0)!,-4,-6,l.kerb,fine?6:4,.1);
+  treads(b,shapeAt(p.plan,p.plan.rows[0].indexOf('v'),0)!,-4,-6,l.kerb,fine?6:4,.1);
   // The basin into which one falls: stone to the knee, black water to the shin, open only to its lane.
   if(l.pool==='water')b.box(-4,WATER-.02,-6,3.7,.03,3.7,l.pool,PY);
   const open=p.plan.mouths[1][2];for(const to of [0,2,3] as const){if(to===open)continue;const [dx,dz]=DIR[to];
     b.box(-4+dx*2,-.2,-6+dz*2,dx?.36:4,.8,dz?.36:4,l.kerb,ALL&~NY);b.box(-4+dx*2,.24,-6+dz*2,dx?.44:4.08,.08,dz?.44:4.08,l.kerb,ALL&~NY);}
+  // Under the stage goes nobody: a lower stone, over which one sees the posts stand.
+  b.box(-4,-.2,-4,3.64,.6,.3,l.kerb,PY|NZ|PZ);
 }
 function crag(kit:Kit,b:Bench,p:Placed,fine:boolean){
   const wide=columns(p.plan)===5,rock=(x:number,y:number,z:number,w:number,h:number,d:number)=>{const c=b.at([x,y,z]),t=p.turn&1;kit.rock(c[0],c[1],c[2],t?d:w,h,t?w:d);};
-  rock(-4.3,.5,6.1,2.9,2.9,3);if(fine||wide)rock(-.7,1.1,6.4,2.9,4.4,2.6);if(fine)rock(3.4,-.1,-6.1,3.2,1.5,2.5);
+  rock(-3.9,.3,6.2,3.7,2.5,2.9);if(fine||wide)rock(-1.5,1.0,6.5,2.3,4.3,2.4);if(fine)rock(3.4,-.1,-6.1,3.2,1.5,2.5);
   if(wide){rock(-8.1,2.2,3.7,3.2,6.6,7.2);rock(8.2,1.2,-3,2.8,4.6,7);if(fine){rock(-8.2,.4,-4.6,2.9,2.8,5);rock(8.3,.3,4.6,2.6,2.4,5);}}
 }
 function stilts(b:Bench,l:Look,fine:boolean){
@@ -120,7 +122,7 @@ function stilts(b:Bench,l:Look,fine:boolean){
   for(const [i,y] of (fine?[.75,2.05]:[1.4]).entries()){for(const z of zs)b.box(-2,y,z,7.8,.17,.09,l.tie,ALL&~NY&~(PX|NX));for(const x of xs)b.box(x,y+(i?-.2:.2),.05,.09,.17,7.8,l.tie,ALL&~(PZ|NZ));}
   // Crossed braces only where somebody looks at them, and never behind the falling body.
   const cross=(p:P3,q:P3)=>{b.beam(p,q,.08,.13,l.tie,false);b.beam([p[0],q[1],p[2]],[q[0],p[1],q[2]],.08,.13,l.tie,false);};
-  const last=xs.length-1;for(let k=0;k<last;k++){if(k||!fine)cross([xs[k+(fine?0:1)>last-1?last-1:k+(fine?0:1)],.1,-3.62],[xs[Math.min(last,k+(fine?1:2))],3.1,-3.62]);if(!fine)break;}
+  const last=xs.length-1;for(let k=1;k<last;k++)cross([xs[k],.1,-3.62],[xs[k+1],3.1,-3.62]);
   for(let k=0;k<zs.length-1;k++)cross([-5.84,.1,zs[k]],[-5.84,3.1,zs[k+1]]);
   // Edge beams with their noses out, joists across them.
   for(const z of [zs[0],zs[zs.length-1]])b.box(-2,TOP-.42,z,7.9,.26,.2,l.tie);
@@ -129,7 +131,7 @@ function stilts(b:Bench,l:Look,fine:boolean){
 }
 /** Boards of the stage, laid towards the drop. Before the gap they are worn through, broken off and hang. */
 function deck(b:Bench,l:Look,fine:boolean){
-  const n=fine?28:10,w=8/n,rear=fine?3.96:3.7,jag=(i:number)=>.07+.10*(((i*7.13)%1+1)%1),plank=(x:number,z0:number,z1:number,f:number)=>b.box(x,TOP-.03,(z0+z1)/2,w-.012,.06,z1-z0,l.board,f);
+  const n=fine?28:9,w=8/n,rear=fine?3.96:3.7,jag=(i:number)=>.07+.10*(((i*7.13)%1+1)%1),plank=(x:number,z0:number,z1:number,f:number)=>b.box(x,TOP-.03,(z0+z1)/2,w-.012,.06,z1-z0,l.board,f);
   for(let i=0;i<n;i++){
     const x=-6+(i+.5)*w,broken=fine&&Math.abs(x-GAP.x)<GAP.w/2,end=-4-(broken?-.08-.35*jag(i*3+1):jag(i));
     // No timber is eight metres long: they meet over a joist, never two beside each other over the same one.
@@ -250,13 +252,13 @@ function* hall(b:Bench,l:Look,fine:boolean):Generator<void>{
 function extras(b:Bench,skin:Skin,l:Look,fine:boolean){
   if(skin.stage==='outer'){
     // The house in the tree: the trunk comes up through the rock behind the hall and holds what the posts no longer do.
-    b.lathe([[1.5,-.6],[1.05,.3],[.8,1.4],[.72,3.4],[.62,5.6],[.5,7.4],[.34,9.2]],0,'wood',fine?9:6,-2.4,5.7);
+    b.lathe(fine?[[1.5,-.6],[1.05,.3],[.8,1.4],[.72,3.4],[.62,5.6],[.5,7.4],[.34,9.2]]:[[1.2,-.2],[.75,2.4],[.34,9.2]],0,'wood',fine?9:5,-2.4,5.7);
     for(const [x,y,z] of [[-6.6,8.6,6.6],[1.9,9.1,6.9],[-3.4,9.9,7.6]])b.beam([-2.4,6.4,5.7],[x,y,z],.26,.26,'wood');
   }
   if(skin.stage==='error'){
     // 鏡板: the back wall of a noh stage. The pine on it leans over the gap, the wrong way for every wind there is.
     b.box(-2,TOP+1.45,3.72,7.3,1.7,.05,'paper',NZ|PZ);let x=-.8,y=TOP+.7;
-    for(const [dx,dy] of [[-.6,.46],[-.9,.34],[-1.1,.3]]){b.beam([x,y,3.67],[x+dx,y+dy,3.67],.03,.19,'dark',false);x+=dx;y+=dy;b.beam([x+.62,y+.24,3.655],[x-.5,y+.2,3.655],.03,.4,'black');}
+    for(const [dx,dy] of [[-.6,.46],[-.9,.34],[-1.1,.3]]){b.beam([x,y,3.67],[x+dx,y+dy,3.67],.03,.19,'dark',false);x+=dx;y+=dy;b.beam([x+.62,y+.24,3.655],[x-.5,y+.2,3.655],.03,.4,'black',false);}
   }
   if(skin.stage==='mountain')for(const [x,z] of fine?[[-5.2,-5.4],[-2.7,-6.6],[-5.3,-7.2]]:[[-5.2,-5.4]])b.box(x,-.08,z,.5,.3,.42,'rock');
 }

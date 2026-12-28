@@ -13,12 +13,13 @@ import {WakeHold,enterFullscreen,guardBack} from './phone-session.ts';
 import {createHands,type Hands,type Leave} from './play-hands.ts';
 import type {Preferences} from './preferences.ts';
 import {drawDusk,raiseNight,type Dusk} from './raise-night.ts';
+import {paceLine} from './report.ts';
 import {flow,initialFlow,type Flow,type FlowEvent,type Session} from './screen-flow.ts';
 import {createSoundscape,type Mix,type Mood,type SoundFrame,type Soundscape} from './soundscape.ts';
 import {spendTouches,type TouchSink} from './touch-action.ts';
 import type {TouchLayerHandle} from './touch-layer.tsx';
 /** What React draws the page from. It changes a few times a minute; whatever changes faster lives in the store and on the bus of the HUD. */
-export type PageState={flow:Flow;/** Counts the nights of this visit: each has a canvas of its own. */run:number;device:Device;/** In order of appearance. */devices:readonly Device[];
+export type PageState={flow:Flow;/** Counts the nights of this visit: each has a canvas of its own. */run:number;device:Device;/** In order of appearance. */devices:readonly Device[];/** There is a glass that fingers could touch: everywhere else the thumb controls would only be dead weight. */glass:boolean;
  /** Only a click can give the hands the cursor back. */grab:boolean;/** Above zero while the browser does not give it back yet. */wait:number;
  map:boolean;ask:PactAsk|null;outcome:Outcome|null;/** A line of the page itself, for a moment. */word:string|null;/** Why the book lies open, when nobody has opened it. */halt:string|null;/** The very first night: the curtain asks for brightness and size of type. */easy:boolean};
 const NO_PICTURE='3D表示を開始できませんでした。',BROKEN='3D描画が中断されました。',LOST_PAD='コントローラーの接続が切れました',DRAG='ドラッグで見回す';
@@ -28,7 +29,7 @@ const mixOf=(p:Preferences):Mix=>({master:p.masterVolume,ambience:p.ambienceVolu
 const far=(x:number,y:number)=>Math.hypot(x,y);
 /** The page behind the pictures: one flow of screens, one night at a time, one loop of frames for both. */
 export function createShell(){
- const page=createStore<PageState>({flow:initialFlow(),run:0,device:'kbm',devices:['kbm'],grab:false,wait:0,map:false,ask:null,outcome:null,word:null,halt:null,easy:false});
+ const page=createStore<PageState>({flow:initialFlow(),run:0,device:'kbm',devices:['kbm'],glass:false,grab:false,wait:0,map:false,ask:null,outcome:null,word:null,halt:null,easy:false});
  const store=createStore(INITIAL_HUD),bus=createMotionBus(),memory=createMemory(),menu=new MenuInput(),fingers:{current:TouchLayerHandle|null}={current:null},canvas:{current:HTMLCanvasElement|null}={current:null};
  const phase=()=>page.get().flow.phase,open=()=>phase()==='play'||phase()==='ready';
  let hands:Hands,sound:Soundscape,wake:WakeHold,back:ReturnType<typeof guardBack>,root:HTMLElement,phone=false;
@@ -61,7 +62,7 @@ export function createShell(){
   settle(!easy);due=true;
  };
  const raise=async(el:HTMLCanvasElement)=>{
-  due=false;const mine=life=new AbortController(),{signal}=mine;
+  due=false;const {signal}=life=new AbortController();
   el.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(phase()==='veil'?NO_PICTURE:BROKEN);},{signal});
   try{
    const built=await raiseNight(el,page.get().flow.session,dusk!,{root,hands,fingers,store,bus,memory,sound,phone},signal,(share,label)=>{if(!signal.aborted)work={share,label};});
@@ -148,16 +149,16 @@ export function createShell(){
   window.addEventListener('blur',()=>menu.clear(),{signal});
   hands=createHands(document.documentElement,{playing:open,prefs:()=>memory.now().prefs,leave},bindings);
   sound=createSoundscape();sound.setMix(mixOf(prefs));sound.setStage(last.stage);wake=new WakeHold(navigator);back=guardBack(window,()=>leave('back'));
-  page.set({device:hands.devices.current,devices:[hands.devices.current]});store.set({device:hands.devices.current});
+  page.set({device:hands.devices.current,devices:[hands.devices.current],glass:navigator.maxTouchPoints>0||'ontouchstart' in window});store.set({device:hands.devices.current});
   // A page nobody looks at makes no sound.
   document.addEventListener('visibilitychange',()=>sound.setMix(document.hidden?SILENCE:mixOf(memory.now().prefs)),{signal});
   window.addEventListener('resize',()=>night?.resize(),{signal});
   registerTools(document,assistantTools({prefs:()=>memory.now().prefs,prefer,light:on=>night?.switchLight(on)}),signal);
-  let last_=performance.now(),frame=requestAnimationFrame(function tick(time){
-   frame=requestAnimationFrame(tick);const ms=time-last_;last_=time;
+  const pace=paceLine();let before=performance.now(),frame=requestAnimationFrame(function tick(time){
+   frame=requestAnimationFrame(tick);const ms=time-before;before=time;pace?.frame(ms);
    try{step(time,ms,Math.max(0,Math.min(ms/1000,LONGEST)));}catch(error){console.error(error);fail(BROKEN);}
   });
-  return()=>{cancelAnimationFrame(frame);clearTimeout(wordTimer);drop();release();end.abort();hands.dispose();sound.dispose();back.dispose();};
+  return()=>{cancelAnimationFrame(frame);clearTimeout(wordTimer);drop();release();end.abort();hands.dispose();sound.dispose();back.dispose();pace?.remove();};
  };
  return {page,store,bus,memory,menu,fingers,canvas,mount,start,cancel,resume,title,answer,prefer,bind,press,
   choose(){send({type:'choose'});},

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {handOver,mix,noise,smooth,type Bind,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
+import {handOver,mix,noise,smooth,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
 import {line,mound} from '../relief.ts';
 import {DORO_DRY,HADA_K} from '../palette.ts';
 import {HOLLOW,LIP,SKIN,lean,through} from './_hotelGuest-head.ts';
@@ -25,8 +25,8 @@ export function guestHand(s:Sculpt,k:'L'|'R',wrist:Vec,wide=1){
   // Thick at the joints, thin between them, round at the end.
   for(const [part,more,radius] of [[.42,.0,1.00],[.27,.34,.98],[.20,.26,.86],[.11,.12,.34]] as const){points.push(at(px,py,pz));size.push(w*(part===.42?1.06:part===.27?1.02:part===.20?.92:.80));a+=more;const n=l*part;px-=Math.sin(a)*n;py-=Math.cos(a)*n;pz+=lift*n;if(part===.11){points.push(at(px,py,pz));size.push(w*radius);}}
   const cut=wrist[1]-.121-(.0915+y)*-.6;
-  s.limb(points,size,{around:6,steps:lean(s,7),ends:[false,true],stuff:SKIN,bind:p=>{const t=smooth(cut+.009,cut-.009,p.y);return [[b.fingers,1-t],[b.tips,t]];},blend:[[HOLLOW,(_p,_u,v)=>.45*smooth(.72,1,v)+.25*bell((v-.52)/.05)],[LIP,(_p,_u,v)=>.25*bell((v-.50)/.06)]]});
-  const tip=points[4],end=points[5];s.net({nu:2,nv:2,exact:true,flip:d>0,stuff:NAIL,bind:b.tips,at:(u,v,out)=>{const q=u*2-1,t=mix(.05,1.06,v);out.set(mix(tip[0],end[0],t)+d*w*(.80-.22*q*q-.34*v),mix(tip[1],end[1],t)+.0008,mix(tip[2],end[2],t)+q*w*.60*(1-.25*v));}});
+  s.limb(points,size,{around:6,steps:lean(s,7),ends:[false,true],stuff:SKIN,bind:p=>{const t=smooth(cut+.009,cut-.009,p.y),root=smooth(wrist[1]+y+.012,wrist[1]+y-.010,p.y);return [[b.hand,1-root],[b.fingers,root*(1-t)],[b.tips,root*t]];},blend:[[HOLLOW,(_p,_u,v)=>.45*smooth(.72,1,v)+.25*bell((v-.52)/.05)],[LIP,(_p,_u,v)=>.25*bell((v-.50)/.06)]]});
+  const tip=points[4],end=points[5];s.net({nu:2,nv:2,exact:true,flip:d>0,stuff:NAIL,bind:b.tips,at:(u,v,out)=>{const q=u*2-1,t=mix(.06,.94,v);out.set(mix(tip[0],end[0],t)+d*w*(.87-.22*q*q-.34*v),mix(tip[1],end[1],t)+.0008,mix(tip[2],end[2],t)+q*w*.60*(1-.25*v));}});
  });
  s.limb([at(-.001,-.018,.018),at(-.006,-.036,.036),at(-.012,-.058,.050),at(-.016,-.074,.0565),at(-.0205,-.092,.0600),at(-.0225,-.101,.0605)],[.0125*wide,.0132*wide,.0098*wide,.0104*wide,.0082*wide,.0036*wide],{around:lean(s,7),steps:lean(s,6),ends:[false,true],stuff:SKIN,blend:[[HOLLOW,(_p,_u,v)=>.4*smooth(.75,1,v)]],bind:p=>{const t=smooth(.024,.042,across(p));return [[b.hand,1-t],[b.thumb,t]];}});
  s.net({nu:2,nv:2,exact:true,flip:d<0,stuff:NAIL,bind:b.thumb,at:(u,v,out)=>{const q=u*2-1;out.set(...at(mix(-.0145,-.0185,v)+q*.0052,mix(-.078,-.1005,v),mix(.0655,.0660,v)-.0014*q*q));}});

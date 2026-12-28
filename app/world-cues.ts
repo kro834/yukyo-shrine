@@ -1,6 +1,7 @@
 import type {FinaleKind} from './enemy-traits.ts';
 import type {PactId} from './pacts.ts';
 import type {StageId} from './stage-profile.ts';
+import type {StructureCue} from './structures/types.ts';
 export type Surface='wood'|'stone'|'grass'|'carpet';
 export type Pace='run'|'walk'|'crouch';
 /** Discrete world events for sound and presentation. Enemies stay silent:
@@ -23,7 +24,7 @@ export type WorldCue=
  |{kind:'finale';foe:FinaleKind}
  |{kind:'caught'}
  |{kind:'clear'}
- |{kind:'bell';beat:'warning'|'toll'|'end'|'lull';count:number;survived?:boolean}
+ |{kind:'bell';beat:'warning'|'toll'|'end'|'lull';count:number;survived?:boolean;/** of the tower it hangs in; `angle` from the view, right positive */distance?:number;angle?:number}
  |{kind:'purify'}
  |{kind:'notice'}
  |{kind:'item';action:'throw'|'ring'|'pickup'|'place'|'burn';distance?:number;angle?:number;item?:'bell'|'ward'}
@@ -35,7 +36,11 @@ export type WorldCue=
  |{kind:'breath';count:1|2;knelt:boolean}
  |{kind:'pact';act:'possible'|'ask'|'bound'|'declined'|'spent';id?:PactId}
  |{kind:'lamp';act:'gutter'}
- |{kind:'gold-touch'};
+ |{kind:'gold-touch'}
+ /** A structure sounds; `angle` from the view, right positive. */
+ |{kind:'structure';name:StructureCue;distance:number;angle:number}
+ /** One sentence about a structure, for the top of the screen. */
+ |{kind:'say';line:string};
 /** A ward flares under an enemy's foot, so it may only be heard where the visitor
  * could already perceive it: close by, or within sight. */
 export const WARD_BURN_HEARD={near:12,seen:30} as const;

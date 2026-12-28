@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import {leafCard} from '../garden-materials.ts';
+import {limb,member,set,type V3} from './court-shapes.ts';
+import {STANDS,floor,rolling,swell,type Court,type Spot,type Swell} from './court-ground.ts';
+/** 朱の庭: five great red gates that the moss has swallowed up to their beams, each deeper than the one before. The last
+ * has fallen. In サーカス they are the hoops of a tiger act. */
+export type File={at:readonly Spot[];alongX:boolean;/** Half the breadth that is free beside the line. */half:number;/** From the first to the last: 1 or −1 along the axis. */way:number};
+/** Room for five in a row: the broadest first, then the longest stride. */
+export function fileOf({spots,clear,rails}:Court):File{
+  for(const half of [1.95,1.6,1.3])for(const step of [3.2,2.8,2.4,2,1.6]){
+    let best:File|undefined,most=-Infinity;
+    for(const s of spots)for(const alongX of [true,false]){
+      const at=Array.from({length:5},(_,i)=>({x:s.x+(alongX?(i-2)*step:0),z:s.z+(alongX?0:(i-2)*step)}));
+      const free=Math.min(...at.flatMap(p=>[-half,0,half].map(o=>clear(p.x+(alongX?0:o),p.z+(alongX?o:0)))),clear(s.x+(alongX?2.6*step:0),s.z+(alongX?0:2.6*step)),clear(s.x-(alongX?2.6*step:0),s.z-(alongX?0:2.6*step)));
+      if(free<.3)continue;const v=Math.min(free,1.5);if(v>most+1e-6){most=v;best={at,alongX,half,way:1};}
+    }
+    if(best){
+      // One looks along the file from its whole end: that is the one nearer to a rail.
+      const near=(p:Spot)=>Math.min(...rails.map(r=>Math.hypot(r.x-p.x,r.z-p.z)));if(rails.length&&near(best.at[4])<near(best.at[0])-.5){best.at=[...best.at].reverse();best.way=-1;}
+      return best;
+    }
+  }
+  // Nothing straight is long enough: they stand wherever there is room.
+  const at=[...spots].sort((a,b)=>clear(b.x,b.z)-clear(a.x,a.z)).filter((s,i,all)=>all.slice(0,i).every(o=>Math.hypot(o.x-s.x,o.z-s.z)>1.7)||i<1).slice(0,5);while(at.length<5)at.push(at[at.length-1]);
+  return {at,alongX:true,half:1.1,way:1};
+}
+/** A red gate, `half` from the middle to a post, standing on y 0 before it is turned, tipped and let down. */
+function redGate(half:number,height:number,fine:boolean,whole:boolean):{red:THREE.BufferGeometry[];dark:THREE.BufferGeometry[]}{
+  const top=height,foot=whole?0:height-1.7,r=.125,red:THREE.BufferGeometry[]=[],dark:THREE.BufferGeometry[]=[],look={coat:'lacquer' as const},flat=(w:number,h:number)=>[[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]] as const;
+  for(const s of [-1,1]){red.push(limb([[s*half*.80,whole?.42:foot,0],[s*half*.77,top-.36,0]],()=>r,fine?8:5,look));if(whole)dark.push(limb([[s*half*.80,0,0],[s*half*.80,.42,0]],()=>r*1.12,fine?8:5,{plank:.6}));}
+  const steps=fine?6:4,arc=(h:number,y:number,rise:number)=>Array.from({length:steps+1},(_,i)=>{const t=-1+2*i/steps;return [h*t,y+rise*Math.pow(Math.abs(t),2.4),0] as V3;});
+  red.push(member([[-half*.98,top-.88,0],[half*.98,top-.88,0]],flat(.10,.17),look),member([[-.06,top-.71,0],[.06,top-.71,0]],flat(.10,.36),look,false),member(arc(half*1.02,top-.37,.10),flat(.19,.15),look));
+  dark.push(member(arc(half*1.14,top-.22,.13),fine?[[-.13,0],[.13,0],[.16,.09],[0,.16],[-.16,.09]]:flat(.28,.14),{plank:.3}));
+  return {red,dark};
+}
+/** How much of each gate still looks out of the ground, the first one first. */
+export const SUNK=[STANDS-.10,.90,.70,.46] as const;
+const place=(gs:readonly THREE.BufferGeometry[],tip:number,roll:number,y:number,p:Spot,yaw:number)=>gs.map(g=>set(g.rotateZ(roll).translate(0,y,0).rotateX(tip),p.x,0,p.z,yaw));
+export function* vermilion(court:Court):Generator<void>{
+  const {kit,random,fine}=court,file=fileOf(court),rise=swell(court,.34),wave=(k:number)=>(random()-.5)*k,yaw=file.alongX?Math.PI/2:0,height=2.9;
+  // The moss has risen between the posts and lies in a hollow beside them.
+  yield* rolling(court,'moss',rise,fine?4:2);kit.air='garden';
+  for(let i=0;i<4;i++){
+    const p={x:file.at[i].x+(file.alongX?0:wave(.3)),z:file.at[i].z+(file.alongX?wave(.3):0)},ground=rise(p.x,p.z),roll=wave(.10)*(1+i*.5),show=SUNK[i]-ground*.5-Math.abs(roll)*file.half*1.1;
+    const g=redGate(file.half,height,fine,false);for(const [key,list] of [['red',g.red],['dark',g.dark]] as const)for(const q of place(list,wave(.14),roll,ground*.5+show-height,p,yaw+wave(.22)))kit.add(q,key);
+    yield;
+  }
+  // It fell away from the others, on its back, and is whole: only here one sees how large they all are.
+  const p=file.at[4],g=redGate(file.half,height,fine,true),along=(file.alongX?file.way>0?-Math.PI/2:Math.PI/2:file.way>0?Math.PI:0)+wave(.24),back=-height*.42;
+  const lie=(q:THREE.BufferGeometry)=>set(q.translate(0,back,0).rotateX(-Math.PI/2+.05).rotateZ(.035),p.x,rise(p.x,p.z)*.6+.13,p.z,along);
+  for(const q of g.red)kit.add(lie(q),'red');for(const q of g.dark)kit.add(lie(q),'dark');yield;
+  yield* ferns(court,rise,file.at,fine?14:6);kit.air=null;
+}
+/** Ferns at the feet of things: crossed cards, never higher than a knee. */
+export function* ferns({kit,random,clear}:Court,rise:Swell,around:readonly Spot[],count:number):Generator<void>{
+  for(let i=0;i<count;i++){
+    const s=around[i%around.length],a=random()*Math.PI*2,d=.9+random()*1.3,x=s.x+Math.cos(a)*d,z=s.z+Math.sin(a)*d,h=.34+random()*.22;if(clear(x,z)<.5)continue;
+    for(const turn of [0,Math.PI/2])kit.add(set(leafCard('fern',h*1.5,h),x,rise(x,z)-.03,z,a+turn),'foliage');
+  }
+  yield;
+}
+/** Five hoops of a tiger act, sunk into the sawdust; the last one lies there. */
+export function* hoops(court:Court):Generator<void>{
+  const {kit,random,fine}=court,file=fileOf(court),yaw=file.alongX?Math.PI/2:0,wave=(k:number)=>(random()-.5)*k,r=file.half*.94,arcs=fine?12:8,sides=fine?5:4;
+  floor(court,'earth');yield;kit.air='garden';
+  const ring=(from:number,to:number,y:number,key:'circusPaint'|'circusIvoryPaint',from0:number,step:number,turn:(g:THREE.BufferGeometry)=>THREE.BufferGeometry)=>{for(let k=from0;k<arcs;k+=step){const at=(i:number):V3=>{const a=from+(to-from)*(k+i)/arcs;return [Math.cos(a)*r,y+Math.sin(a)*r,0];};kit.add(turn(limb([at(0),at(.5),at(1)],()=>.07,sides,{coat:'metre'})),key);}};
+  for(let i=0;i<4;i++){
+    const p=file.at[i],show=SUNK[i]-.12,y=show-r-.07,low=Math.asin(Math.min(1,Math.max(-1,(-.1-y)/r))),tip=wave(.2),turn=yaw+wave(.3),down=(g:THREE.BufferGeometry)=>set(g.rotateX(tip),p.x,0,p.z,turn);
+    ring(low,Math.PI-low,y,'circusPaint',0,2,down);ring(low,Math.PI-low,y,'circusIvoryPaint',1,2,down);
+    // The hub of its stand, cold iron, just above the sawdust.
+    kit.box(p.x,.04,p.z,.5,.08,.5,'circusMetal');yield;
+  }
+  const p=file.at[4],lie=(g:THREE.BufferGeometry)=>set(g.rotateX(-Math.PI/2+.07),p.x,.10+r*.07,p.z,.4);ring(0,Math.PI*2,0,'circusPaint',0,2,lie);ring(0,Math.PI*2,0,'circusIvoryPaint',1,2,lie);kit.air=null;yield;
+}

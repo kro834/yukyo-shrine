@@ -24,7 +24,7 @@ const DOOR_LOOK:Partial<Record<StageId,DoorLook>>={orchestra:'gothic',parallel:'
 const HAND=new THREE.Vector3(0,-.35,-.6),ONE_BY_ONE=.12;
 /** Sliding leaves everywhere, hinged ones in the hotel. */
 export function createDoors({scene,stage,lit,lift}:Stage,doors:Doors,{mats}:House){
-  if(stage==='ultrareal')return {...hotelDoors(scene,doors,mats.parallelPaint,mats.hotelOak,mats.hotelBrass),arrived:Promise.resolve(),rehearse:(draw:()=>void)=>draw()};
+  if(stage==='ultrareal')return {...hotelDoors(scene,doors,mats.parallelPaint,mats.hotelOak,mats.hotelBrass,lift),arrived:Promise.resolve(),rehearse:(draw:()=>void)=>draw()};
   const look=DOOR_LOOK[stage]??'paper';
   // The timber of a door is the timber of its house; concrete keeps its own colour.
   return createDoorLeaves(scene,doors.states,look,m=>{if(look!=='modern')materialTone(m,stage,m.name);lit(m);surfaceTag(m);},lift);

@@ -28,17 +28,19 @@ export function* placeEverything({stage,seed,layout,doors,obstacles,goal,random}
   // The first question makes the index of thousands of walls: asked apart, it does not lengthen the next step.
   pointHits(enemyWalls,SPAWN.x,SPAWN.z,0);
   yield 'walls';
-  const enemies=new Enemies(layout.cells,enemyWalls,COMPANY[stage]);enemies.humanMotion=hotel;
+  /** Water, low passages, gates and landings: nobody lives there, nothing lies there. */
+  const barred=(p:Position)=>layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4)),house=(p:Position)=>layout.structures.at(Math.round(p.x/4),Math.round(p.z/4))<0;
+  const enemies=new Enemies(layout.walked,enemyWalls,COMPANY[stage],barred),halls=[...enemies.nodes.values()].filter(house);enemies.humanMotion=hotel;enemies.hill=layout.hill;
   const upperFixed=[...lift,...SECOND_DECK.walls,...deckFurnitureWalls(4.8),...highRails,...upperPartitions,...upperBarriers,...stairRails,...doors.framesFor(UPPER_HEIGHT)];
   const thirdFixed=[...lift,...THIRD_DECK.walls,...deckFurnitureWalls(9.6),...highRails,...highCaps];
   yield 'enemies';
   const beads=placeMagatama(layout.rooms,obstacles,upperFixed);
   yield 'blue beads';
-  beads.push(...placeRedMagatama(layout.cells,enemies.nodes.values(),obstacles,seededRandom(seed^0x5231)));
+  beads.push(...placeRedMagatama(layout.cells,halls,obstacles,seededRandom(seed^0x5231)));
   yield 'red beads';
-  const goldPoints=[...enemies.nodes.values()].filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!pointHits(obstacles,p.x,p.z,1));
+  const goldPoints=halls.filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!pointHits(obstacles,p.x,p.z,1));
   if(!goldPoints.length)throw new Error('No accessible gold location');
-  const goldPosition=chooseReadableMagatama(goldPoints,enemies.nodes.values(),obstacles,random);
+  const goldPosition=chooseReadableMagatama(goldPoints,halls,obstacles,random);
   yield 'gold';
   // The strongest walker keeps the gold: near enough to be met there, never on top of it. Where no such post exists it
   // starts at the far end of the gold alleys.

@@ -20,7 +20,8 @@ const chest=(b:Below,x:number,z:number,w:number,d:number,h0:number,h1:number,bat
   b.quad(at(p,h0,q),at(p,h0,-q),at(r,h1,-s),at(r,h1,s));b.quad(at(-p,h0,-q),at(-p,h0,q),at(-r,h1,s),at(-r,h1,-s));b.quad(at(-r,h1,s),at(r,h1,s),at(r,h1,-s),at(-r,h1,-s));
 };
 type Garden={rows:number;fine:boolean;random:()=>number;/** middle of the house */hx:number;hz:number;/** middle of the gate */gx:number;gz:number};
-export const gardenOf=(rows:number,fine:boolean,random:()=>number):Garden=>{const {mid,south}=pondOf(rows);return {rows,fine,random,hx:-5.3,hz:mid-1,gx:4.3,gz:south-2.6};};
+// The front faces whoever comes in: the first look down from the mouth goes over the garden and into the lit room.
+export const gardenOf=(rows:number,fine:boolean,random:()=>number):Garden=>{const {mid,south}=pondOf(rows);return {rows,fine,random,hx:-2.3,hz:mid-2.4,gx:4.3,gz:south-2.6};};
 /** Half length and half depth of the house, floor, lintel, eave. */
 const L=3.3,W=2.6,FLOOR=.5,HEAD=2.35,EAVE=2.8;
 const doorFlame=(g:Garden):Flame=>[g.hx+2.64,1.35,g.hz+W+.3,[1.3,.58,.20]],frontFlame=(g:Garden):Flame=>[g.hx,1.5,g.hz+W+.2,[2.2,1,.35]],eastFlame=(g:Garden):Flame=>[g.hx+L+.25,1.5,g.hz+.4,[1.1,.5,.17]],gateFlame=(g:Garden):Flame=>[g.gx-.95,1.75,g.gz-.35,[1.5,.72,.27]];
@@ -37,14 +38,14 @@ function ground(b:Below,g:Garden){
   // Straight under the way there is swept sand, wide enough to show that it was a garden.
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
     const x=-10+i*w,z=-south+j*d,mx=x+w/2,mz=z+d/2,sand=mx>-1.9&&mx<3.2||Math.abs(mz-(g.hz+W+1.6))<1.3&&mx<3,at=(a:number,c:number):P3=>[a,Math.abs(a-g.hx)<L+.4&&Math.abs(c-g.hz)<W+.9?0:swell(a,c),c];
-    byHour(b,g,f=>Math.hypot(f[0]-mx,f[2]-mz)<2.6,{rgb:sand?SAND:MOSS,open:.9},()=>b.quad(at(x,z+d),at(x+w,z+d),at(x+w,z),at(x,z)));
+    byHour(b,g,f=>Math.hypot(f[0]-mx,f[2]-mz)<2.6,{rgb:sand?SAND:MOSS,open:.9,even:true},()=>b.quad(at(x,z+d),at(x+w,z+d),at(x+w,z),at(x,z)));
   }
   b.light([]);SIDES.forEach((f,i)=>{const out=i&1?10:south,long=i&1?south:10,high=WATER-BED;
     for(let u=-long;u<long-.1;u+=4)for(const [h0,h1,c] of g.fine?[[-.3,2.4,.62],[2.4,4.9,.8],[4.9,high+.1,1.1]] as const:[[-.3,high+.1,.85]] as const){b.use({rgb:[.14*c,.17*c,.155*c],open:.8});face(b,f,u,u+4,h0,h1,-out);}});
 }
 /** Slabs from the gate, under the visitor's feet and on to the veranda. */
 function path(b:Below,g:Garden){
-  const steps=g.fine?17:11,ends=[[g.gx,g.gz-.6],[1.4,g.gz-2.6],[-2.2,g.hz+W+1.9],[g.hx+.2,g.hz+W+1.25]] as const;
+  const steps=g.fine?17:11,ends=[[g.gx,g.gz-.6],[1.4,g.gz-2.6],[g.hx+2.2,g.hz+W+2.6],[g.hx+.2,g.hz+W+1.25]] as const;
   for(let i=0;i<steps;i++){
     const t=i/(steps-1),s=1-t,k=[s*s*s,3*s*s*t,3*s*t*t,t*t*t],x=ends.reduce((n,e,j)=>n+e[0]*k[j],0)+.12*(g.random()-.5),z=ends.reduce((n,e,j)=>n+e[1]*k[j],0)+.12*(g.random()-.5),r=.30+.07*g.random(),a=g.random()*3,sides=g.fine?6:4;
     const at=(n:number,o:number,h:number):P3=>{const w=a-n*2*Math.PI/sides;return [x+Math.cos(w)*o*(1+.12*Math.sin(n*2.3+i)),h,z+Math.sin(w)*o*(1+.12*Math.sin(n*2.3+i))];};
@@ -111,8 +112,8 @@ function around(b:Below,g:Garden){
     for(let i=0;i<n;i++){const t=(i+.5)/n,h=1.0+.28*random(),w=.62+.22*random(),k=far/n+.04;night(LEAF);chest(b,x0+(x1-x0)*t+.1*(random()-.5),z0+(z1-z0)*t+.1*(random()-.5),alongX?k:w,alongX?w:k,-.1,h,.10);}};
   hedge(-9.2,gz+.1,gx-1.25,gz+.1);hedge(gx+1.25,gz+.1,9.0,gz+.1);hedge(9.0,gz-.4,9.0,-south+1.2);
   // Stone lantern beside the path; nobody ever lights this one.
-  const sx=2.35,sz=g.hz+1.1;b.light([]);night(SLAB);chest(b,sx,sz,.62,.62,0,.22,.05);chest(b,sx,sz,.24,.24,.22,1.05,.02);chest(b,sx,sz,.50,.50,1.05,1.18,-.04);chest(b,sx,sz,.34,.34,1.18,1.52);chest(b,sx,sz,.86,.86,1.52,1.80,.34);
-  tree(b,5.9,g.hz+.4,fine);
+  const sx=2.75,sz=g.hz+1.1;b.light([]);night(SLAB);chest(b,sx,sz,.62,.62,0,.22,.05);chest(b,sx,sz,.24,.24,.22,1.05,.02);chest(b,sx,sz,.50,.50,1.05,1.18,-.04);chest(b,sx,sz,.34,.34,1.18,1.52);chest(b,sx,sz,.86,.86,1.52,1.80,.34);
+  tree(b,5.9,g.hz+1.6,fine);
 }
 /** Bare limbs that reach almost to the surface: from the way they are the nearest thing down there. */
 function tree(b:Below,x:number,z:number,fine:boolean){
@@ -138,7 +139,7 @@ const bottom:Court={
   build:landing,rule:bellRule,
   *view(o:CourtSite):Generator<void,CourtView>{
     const rows=depth(o.placed),{south,north,mid}=pondOf(rows),b=yield* sinkHouse(rows,o);
-    return createPond({...o,look:'clear',below:b.build(),half:10,south,north,way:wayOf(rows),tint:[.0010,.0085,.0072],deep:[.0010,.0068,.0062],thick:.10,shine:[.020,.070,.066],moon:.25,murk:[0,mid+1,5.5,8]});
+    return createPond({...o,look:'clear',below:b.build(),half:10,south,north,way:wayOf(rows),tint:[.0010,.0085,.0072],deep:[.0010,.0068,.0062],thick:.10,shine:[.020,.070,.066],moon:0,murk:[0,mid+1,5.5,8]});
   },
 };
 export default bottom;

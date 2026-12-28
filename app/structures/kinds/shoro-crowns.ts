@@ -1,4 +1,5 @@
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../../static-batch.ts';
+import {stageLook} from '../../stage-look.ts';
 import type {StageId} from '../../stage-profile.ts';
 import type {MaterialKey} from '../../world-materials.ts';
 import type {Bench,P3} from '../joinery.ts';
@@ -15,19 +16,19 @@ const SIDES=[[0,1],[1,0],[0,-1],[-1,0]] as const;
 /** Upright faces only: what lies on top or stands on something is never seen. */
 const ROUND=ALL&~PY&~NY,CAP=ALL&~NY;
 
-/** A lamp house with four windows: half its width, middle and size of the windows, and which shade burns in it. */
+/** A lamp house with four windows: half its width, middle and size of the windows. */
 type Lamp={half:number;y:number;w:number;h:number};
 const TEMPLE:Lamp={half:1.02,y:LAMP_Y,w:1.9,h:.86};
 const LAMPS:Record<StageId,Lamp>={shrine:TEMPLE,error:{half:1.12,y:11.72,w:1.9,h:.5},outer:{half:.36,y:LAMP_Y,w:.72,h:.7},abyss:{half:.42,y:LAMP_Y,w:.84,h:.9},circus:{half:.72,y:12.45,w:1.44,h:1.1},
   orchestra:{half:.44,y:14.1,w:.88,h:.66},mountain:{half:.5,y:LAMP_Y,w:1,h:.7},parallel:{half:.62,y:11.7,w:1.24,h:.9},ultrareal:{half:1.02,y:LAMP_Y,w:1.9,h:.9}};
-const LIGHT:Partial<Record<StageId,string>>={abyss:'#9fd0c4',parallel:'#e4f0c4',mountain:'#ffe2b0',error:'#f2dcc4'};
 
+const crownLamp=(b:Bench,stage:StageId)=>b.fixture(0,LAMP_Y,0,stageLook(stage).lamp,CROWN_POWER,CROWN_LAMP);
 function windows(b:Bench,stage:StageId,fine:boolean,shade:MaterialKey,frame:MaterialKey,bars=5){
   const {half,y,w,h}=LAMPS[stage];b.box(0,y,0,half*2-.04,h,half*2-.04,shade,ROUND);
   for(const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]])b.box(sx*half,y,sz*half,.17,h+.12,.17,frame,ROUND);
   for(const e of [h/2+.06,-h/2-.06])b.box(0,y+e,0,half*2+.22,.14,half*2+.22,frame);
   if(fine)for(const [nx,nz] of SIDES)for(let i=1;i<bars;i++){const t=(i/bars-.5)*w;b.box(nx?nx*half:t,y,nz?nz*half:t,nx?.03:.05,h,nz?.03:.05,frame,(nx?nx>0?PX:NX:nz>0?PZ:NZ)|(nx?PZ|NZ:PX|NX));}
-  b.fixture(0,LAMP_Y,0,LIGHT[stage]??'#ffb066',CROWN_POWER,CROWN_LAMP);
+  crownLamp(b,stage);
 }
 /** Four leaning posts and the frame the bell hangs in; the same bones under most of the roofs. */
 function frame(b:Bench,fine:boolean,post:MaterialKey,beam:MaterialKey,top=7.6,w=.28){
@@ -139,7 +140,7 @@ export function* raiseCrown(b:Bench,stage:StageId,fine:boolean,random:()=>number
   else if(stage==='mountain')pylon(b,fine);else if(stage==='parallel')crossing(b,fine);else if(stage==='ultrareal')pavilion(b,fine);else roofed('tile');
   b.done();yield;
   // Round lamps burn in their own shade; the field needs their light all the same.
-  if(stage==='circus'||stage==='orchestra')b.fixture(0,LAMP_Y,0,'#ffc27c',CROWN_POWER,CROWN_LAMP);
+  if(stage==='circus'||stage==='orchestra')crownLamp(b,stage);
   else windows(b,stage,fine,stage==='parallel'?'coolLight':'light',stage==='mountain'||stage==='abyss'||stage==='parallel'?'steel':stage==='ultrareal'?'gold':'dark',stage==='outer'||stage==='abyss'||stage==='mountain'?2:4);
   if(stage==='shrine')gable(b,fine,'tile');else if(stage==='error')eclipse(b,fine);
 }

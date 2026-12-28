@@ -6,8 +6,6 @@ type Part={mesh:THREE.Mesh;regions:Int32Array;start:Int32Array;count:Int32Array;
 const TRIANGLES=4;
 /** A nearby lamp may throw shadows from round the corner: up to here a mesh takes part without being in sight. */
 const LAMP_SHADOWS=28;
-/** Walls stand at street level: a river bed that lies lower shows underneath them. */
-const DEEP=-1;
 /** Draws the static world with one call per material. Each mesh holds a material's whole-world geometry, and before
  * every pass only the index ranges of regions that are both in sight and in that camera's frustum are submitted, near
  * ones first so that early depth rejects what is behind them. */
@@ -20,6 +18,8 @@ export class StaticField{
  readonly sighted=new Set<THREE.Camera>();
  private revision=0;private whole=false;
  readonly regions:readonly Region[];
+ /** How far, in metres, the dressing of the gardens is worth drawing. */
+ gardens=56;
  constructor(regions:readonly Region[]){
   this.regions=regions;this.boxes=regions.map(r=>new THREE.Box3(new THREE.Vector3(...r.min),new THREE.Vector3(...r.max)));
   this.shown=new Uint8Array(regions.length).fill(1);this.distance=new Float32Array(regions.length);this.starts=new Int32Array(regions.length+1);this.counts=new Int32Array(regions.length+1);
@@ -39,10 +39,12 @@ export class StaticField{
  look(sight:Sightlines|null,tile:number,x:number,z:number,reach:number){
   const cells=tile/4;
   for(let i=0;i<this.regions.length;i++){
-   const r=this.regions[i],b=this.boxes[i],dx=Math.max(b.min.x-x,0,x-b.max.x),dz=Math.max(b.min.z-z,0,z-b.max.z),d=dx*dx+dz*dz;this.distance[i]=d;
+   const r=this.regions[i],roofs=r.level>2;if(roofs&&!sight?.above){this.shown[i]=0;this.distance[i]=Infinity;continue;}
+   const b=this.boxes[i],dx=Math.max(b.min.x-x,0,x-b.max.x),dz=Math.max(b.min.z-z,0,z-b.max.z),d=dx*dx+dz*dz;this.distance[i]=d;
    if(!r.wide&&d>reach*reach){this.shown[i]=0;continue;}
-   if(!sight||sight.lost||r.wide||(r.tall||r.min[1]<DEEP)&&sight.openAir){this.shown[i]=1;continue;}
-   let seen=0;const layer=Math.min(r.level,sight.layers-1)*sight.columns*sight.rows,x1=r.tileX*cells-sight.minX,z1=r.tileZ*cells-sight.minZ;
+   if(r.garden&&d>this.gardens*this.gardens){this.shown[i]=0;continue;}
+   if(!sight||sight.lost||r.wide||r.tall&&sight.openAir){this.shown[i]=1;continue;}
+   let seen=0;const layer=(roofs?0:Math.min(r.level,sight.layers-1))*sight.columns*sight.rows,x1=r.tileX*cells-sight.minX,z1=r.tileZ*cells-sight.minZ;
    // A tile spans [n·tile, (n+1)·tile): with cells centred on multiples of 4 m that touches cells+1 columns.
    for(let j=Math.max(0,z1);j<=z1+cells&&j<sight.rows&&!seen;j++)for(let k=Math.max(0,x1);k<=x1+cells&&k<sight.columns;k++)if(sight.near[layer+j*sight.columns+k]){seen=1;break;}
    this.shown[i]=seen;
@@ -61,7 +63,7 @@ export class StaticField{
   if(same)return;
   for(let i=0;i<16;i++){this.last[i]=p[i];this.last[i+16]=w[i];}this.last[32]=key;
   this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth);
-  this.order.length=0;for(let i=0;i<this.regions.length;i++)if((!sighted||this.shown[i])&&this.frustum.intersectsBox(this.boxes[i]))this.order.push(i);
+  this.order.length=0;for(let i=0;i<this.regions.length;i++)if((!sighted&&this.regions[i].level<3||this.shown[i])&&this.frustum.intersectsBox(this.boxes[i]))this.order.push(i);
   const distance=this.distance;this.order.sort((a,b)=>distance[a]-distance[b]||a-b);
  }
  private begin(part:Part,camera:THREE.Camera,sighted:boolean,geometry:THREE.BufferGeometry){

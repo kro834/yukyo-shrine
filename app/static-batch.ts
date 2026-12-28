@@ -12,8 +12,10 @@ export const PLAIN=0,ARRIS=1,JOINT=2;
 const CONTINUOUS=3.9;
 /** Static scenery is grouped by ground tile and by what can hide it. `level` is a storey; `tall` pieces rise above ordinary
  * walls and show from open-air cells; `wide` pieces are larger than the walls around them and are never hidden. */
-export type Region={level:number;tall:boolean;wide:boolean;tileX:number;tileZ:number;min:[number,number,number];max:[number,number,number]};
-export type Placing=(minY:number,maxY:number)=>{level:number;tall:boolean};
+export type Region={level:number;tall:boolean;wide:boolean;/** Dressing of a garden: shown when the garden is, and only from near by. */garden:boolean;tileX:number;tileZ:number;min:[number,number,number];max:[number,number,number]};
+export type Placing=(minY:number,maxY:number)=>{level:number;tall:boolean;garden?:boolean};
+/** Walls stand at street level: a river bed that lies lower shows underneath them. */
+const DEEP=-1;
 export type Range={region:number;start:number;count:number};
 export type Built={material:string;geometry:THREE.BufferGeometry;ranges:Range[]};
 
@@ -68,12 +70,27 @@ export class StaticBatch{
  pieces=0;
  /** Which storey the pieces written next belong to. */
  placing:Placing=(minY,maxY)=>{const y=(minY+maxY)/2,level=y<4.4?0:y<9.3?1:2;return {level,tall:level>0||maxY>4.5};};
+ /** Metres that the ground adds, at every point, to what is written next; null on level ground at zero. Pictures of boards,
+  * storeys and tall pieces go by the height before it: a corridor on a hill is still a corridor of the ground storey. */
+ lift:((x:number,z:number)=>number)|null=null;
+ /** How steeply that ground rises towards +x and +z, in metres per metre. It turns the faces that look up or down. */
+ tilt:readonly [number,number]=[0,0];
  readonly tile:number;
  constructor(tile=12){this.tile=tile;}
+ /** Sets every vertex written since `first` on the ground. */
+ private settle(b:Buffers,first:number){
+  const {lift,tilt:[sx,sz]}=this;if(!lift)return;
+  const p=b.position,n=b.normal,leans=sx!==0||sz!==0;
+  for(let i=first;i<b.vertices;i++){
+   p[i*3+1]+=lift(p[i*3],p[i*3+2]);const ny=n[i*4+1];if(!leans||!ny)continue;
+   const nx=n[i*4]-sx*ny,nz=n[i*4+2]-sz*ny,k=127/Math.hypot(nx,ny,nz);n[i*4]=Math.round(nx*k);n[i*4+1]=Math.round(ny*k);n[i*4+2]=Math.round(nz*k);
+  }
+ }
  private at(material:string,x1:number,y1:number,z1:number,x2:number,y2:number,z2:number){
-  const {level,tall}=this.placing(y1,y2),wide=x2-x1>8.05||z2-z1>8.05,span=wide?this.tile*4:this.tile,tileX=Math.floor((x1+x2)/2/span),tileZ=Math.floor((z1+z2)/2/span);
-  const key=(wide?'w':'')+tileX+':'+tileZ+':'+level+(tall?'t':'');
-  let id=this.keys.get(key);if(id===undefined){id=this.regions.length;this.keys.set(key,id);this.regions.push({level,tall,wide,tileX,tileZ,min:[x1,y1,z1],max:[x2,y2,z2]});}
+  const {level,tall:high,garden=false}=this.placing(y1,y2),tall=high||!garden&&y1<DEEP,wide=x2-x1>8.05||z2-z1>8.05,span=wide?this.tile*4:this.tile,tileX=Math.floor((x1+x2)/2/span),tileZ=Math.floor((z1+z2)/2/span);
+  const key=(wide?'w':'')+tileX+':'+tileZ+':'+level+(tall?'t':'')+(garden?'g':'');
+  let id=this.keys.get(key);if(id===undefined){id=this.regions.length;this.keys.set(key,id);this.regions.push({level,tall,wide,garden,tileX,tileZ,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});}
+  if(this.lift){const a=this.lift(x1,z1),b=this.lift(x2,z1),c=this.lift(x1,z2),d=this.lift(x2,z2);y1+=Math.min(a,b,c,d);y2+=Math.max(a,b,c,d);}
   const {min,max}=this.regions[id];if(x1<min[0])min[0]=x1;if(y1<min[1])min[1]=y1;if(z1<min[2])min[2]=z1;if(x2>max[0])max[0]=x2;if(y2>max[1])max[1]=y2;if(z2>max[2])max[2]=z2;
   let parts=this.buffers.get(material);if(!parts){parts=new Map();this.buffers.set(material,parts);}
   let entry=parts.get(id);if(!entry){entry=new Buffers();parts.set(id,entry);}
@@ -83,7 +100,7 @@ export class StaticBatch{
  box(material:string,x:number,y:number,z:number,w:number,h:number,d:number,uv:BoxUV|null,faces=ALL,style=ARRIS){
   const size=[w,h,d],center=[x,y,z],b=this.at(material,x-w/2,y-h/2,z-d/2,x+w/2,y+h/2,z+d/2);
   let count=0;for(let f=0;f<6;f++)if(faces>>f&1)count++;
-  b.reserve(count*4,count*6);
+  b.reserve(count*4,count*6);const first=b.vertices;
   const order=[0,1,2].sort((i,j)=>size[j]-size[i]),timber=uv?.grain==='timber'||uv?.grain==='timber-photo',along=timber&&size[order[0]]>=2.5*size[order[1]]?order[0]:1;
   const hash=pieceHash(x,y,z),seed=Math.floor(hash*255);
   for(let f=0;f<6;f++){
@@ -115,6 +132,7 @@ export class StaticBatch{
    }
    const n=b.indices;b.index[n]=base;b.index[n+1]=base+2;b.index[n+2]=base+1;b.index[n+3]=base+2;b.index[n+4]=base+3;b.index[n+5]=base+1;b.indices+=6;
   }
+  this.settle(b,first);
  }
  /** One visible board: an axis-aligned rectangle facing `sign` along `axis`, with its own UVs and the outline of the
   * complete board, which may be larger than the clipped rectangle. */
@@ -131,7 +149,7 @@ export class StaticBatch{
    b.edge[i*4]=span(pa-ca);b.edge[i*4+1]=span(pc-cc);b.edge[i*4+2]=span(ha);b.edge[i*4+3]=span(hc);
    b.box[i*4]=JOINT;b.box[i*4+1]=axis;b.box[i*4+2]=seed;
   }
-  const n=b.indices,order=forward?[0,1,3,0,3,2]:[0,3,1,0,2,3];for(let k=0;k<6;k++)b.index[n+k]=base+order[k];b.indices+=6;
+  const n=b.indices,order=forward?[0,1,3,0,3,2]:[0,3,1,0,2,3];for(let k=0;k<6;k++)b.index[n+k]=base+order[k];b.indices+=6;this.settle(b,base);
  }
  /** Any other geometry, copied as it is. */
  geometry(material:string,g:THREE.BufferGeometry){
@@ -151,6 +169,7 @@ export class StaticBatch{
   b.vertices+=count;
   if(index)for(let i=0;i<index.count;i++)b.index[b.indices++]=base+index.getX(i);
   else for(let i=0;i<count;i++)b.index[b.indices++]=base+i;
+  this.settle(b,base);
  }
  /** One geometry per material with the index range of every region; `split` materials get one geometry per region. */
  build(split:(material:string)=>boolean=()=>false):Built[]{return [...this.packing(split)].filter(b=>b!==undefined);}

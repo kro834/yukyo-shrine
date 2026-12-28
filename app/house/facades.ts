@@ -1,0 +1,192 @@
+import {DIR,buildingAt,type Dir} from '../corridor-plans.ts';
+import type {Cell} from '../shrine-layout.ts';
+import {NY,PY} from '../static-batch.ts';
+import type {StageId} from '../stage-profile.ts';
+import type {Kit} from '../build-kit.ts';
+import type {MaterialKey} from '../world-materials.ts';
+import {buildHood,sheets,type HoodEnd,type HoodSkin,type Point} from './bridges.ts';
+import type {EdgeFrame} from './frame.ts';
+import {litPanels,litTransom,plate,FIRST,LIT,type Plate} from './panels.ts';
+
+/** What the outside of a house is made of. `roof` null: the stage has a ceiling over its courts, the wall goes up to it. */
+export type FacadeSkin={panel:MaterialKey;dado:MaterialKey;frame:MaterialKey;rail:MaterialKey;foot:MaterialKey;roof:MaterialKey;gable:MaterialKey;soffit:MaterialKey;/** The high wall under the roof of a covered court. */upper:MaterialKey;cornice:MaterialKey;hood:HoodSkin|null;/** Ways to fill a bay, taken in turns along a front. */bays:readonly string[]};
+const TIMBER:FacadeSkin={panel:'plaster',dado:'wood',frame:'dark',rail:'dark',foot:'stone',roof:'tile',gable:'plaster',soffit:'dark',upper:'plaster',cornice:'dark',hood:{top:'wood',under:'wood',rafter:'dark'},bays:['ffw','bbf','ssf','fwf','fbf']};
+/** Buildings of a kind that is no wooden house. */
+const KINDS:Partial<Record<string,Partial<FacadeSkin>>>={
+  shop:{panel:'wood',bays:['ssw','sbs','bws']},yokocho:{panel:'wood',bays:['bbw','sbw','bsb']},
+  factory:{panel:'roofMetal',dado:'concrete',frame:'steel',rail:'steel',foot:'concrete',bays:['ggw','gwg']},
+  bath:{dado:'tile',foot:'tile',bays:['ffw','fwf']},cistern:{panel:'concrete',dado:'concrete',frame:'concrete',rail:'steel',foot:'concrete',bays:['fff','ffw']}};
+const STAGES:Partial<Record<StageId,Partial<FacadeSkin>>>={
+  abyss:{foot:'rock',upper:'rock',gable:'dark'},
+  orchestra:{panel:'concrete',dado:'parallelVelvet',frame:'stone',rail:'stone',foot:'concrete',upper:'parallelVelvet',cornice:'gold',hood:null,bays:['fff','ffw']},
+  circus:{panel:'circusIvoryPaint',dado:'circusPaint',frame:'circusDark',rail:'circusBrass',foot:'circusDark',roof:'circusRed',gable:'circusIvoryPaint',soffit:'circusDark',upper:'circusIvoryPaint',hood:{top:'circusRed',under:'circusIvoryPaint',rafter:'circusDark'},bays:['ccc','ccw']},
+  ultrareal:{panel:'parallelTiles',dado:'parallelTiles',frame:'hotelOak',rail:'hotelOak',foot:'parallelTiles',upper:'parallelTiles',cornice:'hotelOak',hood:null,bays:['www','wfw']}};
+export const facadeSkin=(stage:StageId,kind:string|undefined):FacadeSkin=>({...TIMBER,...stage==='orchestra'||stage==='circus'||stage==='ultrareal'?undefined:KINDS[kind??''],...STAGES[stage]});
+
+/** How a front goes on at one end. `out`: round a corner of its own house; `in`: into a corner of the court; `on`: straight; `end`: against something else. */
+export type Turn='out'|'in'|'on'|'end';
+export type End={turn:Turn;/** The next roof lies as high as this one. */same:boolean;/** The next one is higher and hides the end of this. */under:boolean;/** The next side is a rail or a lattice, whose hood knows nothing of ours. */rail:boolean};
+/** One bay of a house as the garden sees it. Heights count from `level`, the floor of the house. */
+export type Front={
+  f:EdgeFrame;level:number;/** Metres from the floor down to the ground of the garden, and to the lowest edge of a floor that climbs. */drop:number;low:number;/** Eaves. */top:number;/** Underside of what hangs over the court, or null under the night. */lid:number|null;
+  ends:readonly [End,End];skin:FacadeSkin;/** `full`: up to the ridge; `eave`: a gallery roof already covers the cell; `coping`: a wall under the open sky. */roof:'full'|'eave'|'coping'|null;
+  /** No room for eaves beside a deck. */tight:boolean;hood:boolean;lit:'first'|'lit'|null;bay:string;/** The house behind it has an inside. */house:boolean};
+
+const UP:Point=[0,1,0],DOWN:Point=[0,-1,0];
+/** The face that looks into the garden, in front of whatever wall the stage builds inside. */
+export const FACE=2.17;
+const EAVE=.08,RIDGE=1.47,OVER=.35,HOOD={root:3.45,reach:.9,drop:.7},CORNER=4-FACE;
+
+/** Where a front has its end posts: the one round an outer corner covers both sides, in an inner corner the other wall stands before it. */
+const postAt=(e:End,s:number)=>s*(e.turn==='in'?CORNER-.07:e.turn==='out'?1.97:1.93);
+/** Panels run to the middle of the shared post, round an outer corner up to the face of the other side. */
+const spanOf=([l,r]:Front['ends'])=>{const a=l.turn==='out'?-FACE:-2,b=r.turn==='out'?FACE:2;return {t:(a+b)/2,w:b-a};};
+
+export function buildFront(kit:Kit,o:Front){
+  const p=plate(o.f,FACE,true);
+  buildFoot(kit,o);kit.level(o.level);
+  buildFrame(p,o);
+  if(o.hood)hood(kit,o);
+  if(o.lid!==null)upperWall(p,o,o.lid);
+  if(o.roof==='coping')coping(kit,o);else if(o.roof)roof(kit,o,o.roof);
+}
+/** Stone from the ground of the garden up to the floor; a high one steps outwards on its way down like masonry. */
+export function buildFoot(kit:Kit,{f,level,drop,low,ends,skin}:Pick<Front,'f'|'level'|'drop'|'low'|'ends'|'skin'>){
+  const high=drop-low;if(high<.02)return;kit.level(level-drop);
+  const courses=Math.max(1,Math.ceil((high-.5)/1.15)),step=(high+.3)/courses,a=ends[0].turn==='out',b=ends[1].turn==='out';
+  for(let i=0;i<courses;i++){
+    // The top course carries the sill; each lower one stands a hand further out.
+    const u=FACE+.06+(courses-1-i)*.07,y0=-.3+i*step,w=4+(a?u-2:0)+(b?u-2:0);
+    f.box(((b?u-2:0)-(a?u-2:0))/2,y0+step/2,u-.15,w,step,.3,skin.foot,f.OUT|PY|(a?f.LEFT:0)|(b?f.RIGHT:0));
+  }
+}
+/** Posts, rails and what fills them. */
+function buildFrame(p:Plate,o:Front){
+  const {kit,FRONT,SIDES,f}=p,{skin,top,low,ends,bay}=o,{mobile}=kit,{t,w}=spanOf(ends),wall=Math.min(top,o.hood?HOOD.root:top),variation=f.cx*3+f.cz*5+f.dir;
+  for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const){
+    // One post serves both sides of an outer corner: the side whose right end it is brings it.
+    if(e.turn==='out'&&s<0&&!e.rail)continue;const width=e.turn==='out'?.5:.14;
+    p.bar(e.turn==='out'?s*(FACE+.05-.25):postAt(e,s),(top-low)/2,.055,width,top+low,skin.frame,SIDES);
+    if(e.turn==='out')f.box(s*(FACE+.05-.02),(top-low)/2,FACE+.05-.25,.04,top+low,.5,skin.frame,s>0?f.RIGHT:f.LEFT);
+  }
+  if(low>.02)p.bar(t,-low/2,.02,w,low,skin.dado);
+  p.bar(t,.08,.075,w,.16,skin.rail,PY);
+  if(o.lit){
+    p.bar(t,wall/2,.004,w,wall,skin.panel);const shape=o.lit==='first'?FIRST:{...LIT,frame:skin.frame};litPanels(p,shape);
+    if(!mobile)p.boards(0,.02,3.7,.16,shape.sill-.09,.53,variation,skin.dado);
+    if(o.lit==='first')litTransom(p,2.45,2.85,3.5);
+  }else fill(p,bay,t,w,wall,skin,variation);
+  p.bar(t,wall-.1,.07,w,.2,skin.rail,NY);
+  if(top>wall+.3)gallery(p,o,wall);
+  else if(top>wall+.01)p.bar(t,(top+wall)/2,.01,w,top-wall,skin.panel);
+  void FRONT;
+}
+/** The filling of one bay by its letter: framed plaster, boards, shutters, a barred window, tin, painted canvas boards. */
+function fill(p:Plate,bay:string,t:number,w:number,top:number,skin:FacadeSkin,variation:number){
+  const {kit:{mobile},SIDES}=p,{panel,dado,frame,rail}=skin;
+  if(bay==='c'){
+    // Wagon boards in turns of two colours.
+    const n=mobile?4:8;for(let i=0;i<n;i++)p.bar(t-w/2+(i+.5)*w/n,(top+.16)/2,.01,w/n,top-.16,i%2?panel:dado);p.bar(t,1.1,.045,w,.09,rail,PY);return;
+  }
+  if(bay==='b'||bay==='g'){
+    const high=bay==='g'?top:Math.min(2.3,top);
+    if(bay==='g'){p.bar(t,(top+1.02)/2,.01,w,top-1.02,panel);p.bar(t,.55,.03,w,1.02,dado);if(!mobile)for(let i=-4;i<=4;i++)p.bar(i*.44,(top+1.02)/2,.035,.05,top-1.02,panel,SIDES);p.bar(t,1.1,.06,w,.1,rail,PY);return;}
+    if(mobile)p.bar(t,(high+.16)/2,.01,w,high-.16,'wood');else p.boards(t,.01,w,.16,high,.5,variation);
+    if(top>high)p.bar(t,(top+high)/2,.008,w,top-high,panel);p.bar(t,high,.06,w,.12,rail,NY);
+    if(!mobile)for(const s of [-1,0,1])p.bar(s*1.0,high/2+.08,.035,.045,high-.16,frame,SIDES);
+    return;
+  }
+  p.bar(t,(top+1.02)/2,.008,w,top-1.02,panel);
+  if(bay==='s'){
+    // 雨戸: shutters that have been closed for a long time, one of them not quite.
+    const gap=variation%3===0?.07:0;p.bar(0,1.2,.004,3.7,2.1,'black');
+    for(const [i,x] of [-1.2,0,1.2].entries())p.bar(x+(i===1?gap:0),1.2,.03,1.2-(i===1?gap:0),2.08,'wood');
+    if(!mobile)for(const y of [.55,1.2,1.85])p.bar(0,y,.045,3.6,.05,frame,NY);
+    p.bar(t,2.3,.085,w,.12,rail,NY);return;
+  }
+  if(mobile)p.bar(t,.59,.02,w,.86,dado);else p.boards(t,.02,w,.16,1.02,.5,variation,dado);
+  p.bar(t,1.1,.055,w,.12,rail,PY);
+  if(bay==='w'){
+    // 連子窓: a barred window with nothing behind it but the dark.
+    p.bar(0,1.75,.012,1.9,.86,'black');const n=mobile?5:9;for(let i=0;i<n;i++)p.bar(-.95+(i+.5)*1.9/n,1.75,.04,.05,.86,frame,mobile?0:SIDES);
+    for(const y of [1.28,2.22])p.bar(0,y,.06,2.1,.08,frame,y<2?PY:NY);for(const s of [-1,1])p.bar(s*1.0,1.75,.06,.1,.86,frame,SIDES);
+  }else if(!mobile)p.bar(0,1.72,.04,.11,1.12,frame,SIDES);
+  if(top>2.5)p.bar(t,2.36,.055,w,.12,rail,NY);
+}
+/** What a high hall shows over its hood: plaster between short posts, and a belt every two metres. */
+function gallery(p:Plate,{skin,top,ends}:Front,from:number){
+  const {t,w}=spanOf(ends),{mobile}=p.kit;p.bar(t,(from+top)/2,.008,w,top-from,skin.panel);
+  const high=top-from,belts=Math.max(1,Math.round(high/2.1));
+  for(let i=1;i<=belts;i++)p.bar(t,from+high*i/belts-(i===belts?.1:0),.06,w,.18,skin.rail,NY);
+  if(!mobile&&high>.8)for(const s of [-.67,.67])p.bar(s,(from+top)/2,.04,.1,high,skin.frame,p.SIDES);
+}
+/** From the eaves of a house in a covered court up to what hangs over it. */
+function upperWall(p:Plate,{skin,top,ends}:Front,lid:number){
+  if(lid-top<.04)return;const {t,w}=spanOf(ends),high=lid-top,belts=Math.floor(high/2.4),{mobile}=p.kit;
+  p.bar(t,(top+lid)/2,.006,w,high,skin.upper);p.bar(t,top+.04,.12,w,.12,skin.cornice,PY|NY);
+  for(let i=1;i<=belts;i++)p.bar(t,top+i*2.4,.05,w,.09,skin.cornice,NY);
+  if(!mobile&&high>1.2)for(const s of [-1,1])p.bar(s*1.93,(top+lid)/2,.05,.14,high,skin.frame,p.SIDES);
+}
+function hood(kit:Kit,{f,ends,skin}:Front){
+  if(!skin.hood)return;const {root,reach,drop}=HOOD;
+  const end=(e:End):HoodEnd=>({lip:!e.same?0:e.turn==='out'?reach:e.turn==='in'?-reach:0,closed:!e.same||e.turn==='end'});
+  buildHood(kit,f,root,reach,drop,end(ends[0]),end(ends[1]),skin.hood);
+  // A rail round the corner ends its hood square: the missing half of the hip is ours.
+  const out=sheets(kit),P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];};
+  for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(e.turn==='out'&&e.rail&&e.same){
+    const lip=root-drop,far=2+reach,side:Point=[(-f.dz||0)*s,0,f.dx*s];
+    out.face(skin.hood.top,[P(s*2,root,2),P(s*far,lip,far),P(s*far,lip,2)],UP);out.face(skin.hood.under,[P(s*2,root-.035,2),P(s*far,lip-.035,far),P(s*far,lip-.035,2)],DOWN);
+    out.face(skin.hood.rafter,[P(s*far,lip-.05,far),P(s*far,lip+.05,far),P(s*far,lip+.05,2),P(s*far,lip-.05,2)],side);
+  }
+  out.done();
+}
+/** The main roof seen from the court: one slope from the eaves to the ridge over the middle of the cell behind, cut to meet its neighbours in hips and valleys. */
+function roof(kit:Kit,{f,top,ends,skin,tight}:Front,mode:'full'|'eave'){
+  const out=sheets(kit),over=tight?0:OVER,far=2+Math.max(over,.2),base=top+EAVE,P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];};
+  const look:Point=[f.dx,0,f.dz],along:Point=[-f.dz||0,0,f.dx];
+  // A gallery roof comes down to the wall; ours only carries it on over the edge.
+  const foot=mode==='eave'?base-(far-2)*RIDGE/2:base,y=(u:number)=>mode==='eave'?base-(u-2)*RIDGE/2:base+RIDGE*(far-u)/far,back=mode==='eave'?2:0;
+  const end=(e:End,s:number):readonly [lip:number,ridge:number]=>!e.same||tight?[s*2,s*2]:e.turn==='out'?[s*far,s*(mode==='eave'?2:0)]:e.turn==='in'?mode==='eave'?[s*2,s*2]:[s*(4-far),s*4]:[s*2,s*2];
+  const [l0,l1]=end(ends[0],-1),[r0,r1]=end(ends[1],1),slope=[P(l0,foot,far),P(r0,foot,far),P(r1,y(back),back)];if(r1-l1>.01)slope.push(P(l1,y(back),back));
+  out.face(skin.roof,slope,UP);
+  out.face(skin.soffit,[P(l0,foot-.02,far),P(r0,foot-.02,far),P(r0,foot-.02,FACE),P(l0,foot-.02,FACE)],DOWN,along);
+  out.face(skin.soffit,[P(l0,foot-.1,far),P(r0,foot-.1,far),P(r0,foot+.03,far),P(l0,foot+.03,far)],look,along);
+  // The wall goes on behind the eaves until it meets the slope.
+  out.face(skin.panel,[P(-2,top-.01,FACE),P(2,top-.01,FACE),P(2,y(FACE),FACE),P(-2,y(FACE),FACE)],look);
+  for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(!e.same&&!e.under||e.turn==='end'||tight&&e.turn!=='on')if(mode==='full')out.face(skin.gable,[P(s*2,foot,far),P(s*2,y(0),0),P(s*2,foot,0)],[along[0]*s,0,along[2]*s]);
+  if(mode==='full'&&!kit.mobile&&r1-l1>1){
+    const W=.11,crest=y(0),a=Math.max(-2,l1),b=Math.min(2,r1);
+    out.face(skin.roof,[P(a,crest-.08,W),P(b,crest-.08,W),P(b,crest+.13,W),P(a,crest+.13,W)],look);out.face(skin.roof,[P(a,crest+.13,W),P(b,crest+.13,W),P(b,crest+.13,-W),P(a,crest+.13,-W)],UP);
+  }
+  out.done();
+}
+/** A little roof of its own over a wall that stands under the open sky. */
+function coping(kit:Kit,{f,top,ends,skin}:Front){
+  const out=sheets(kit),crest=top+.42,P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},along:Point=[-f.dz||0,0,f.dx];
+  for(const w of [1,-1]){
+    const u=2+w*.55,tip=(e:End,s:number)=>s*(e.turn==='out'&&e.same?2+w*.55:e.turn==='in'&&e.same?2-w*.55:2),a=tip(ends[0],-1),b=tip(ends[1],1),look:Point=[f.dx*w,0,f.dz*w];
+    out.face(skin.roof,[P(a,top,u),P(b,top,u),P(2,crest,2),P(-2,crest,2)],UP);
+    out.face(skin.soffit,[P(a,top-.09,u),P(b,top-.09,u),P(b,top+.03,u),P(a,top+.03,u)],look,along);
+    out.face(skin.soffit,[P(a,top-.05,u),P(b,top-.05,u),P(2,top-.05,2),P(-2,top-.05,2)],DOWN,along);
+  }
+  for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(!e.same||e.turn==='end')out.face(skin.gable,[P(s*2,top-.05,1.45),P(s*2,crest,2),P(s*2,top-.05,2.55)],[along[0]*s,0,along[2]*s]);
+  out.done();
+}
+/** 築地塀: the earthen wall round open country, with the five pale lines of a temple of rank. Both of its sides are ours. */
+export function buildPrecinctWall(kit:Kit,o:Front,rocky:boolean){
+  const {f,top,low,skin}=o;buildFoot(kit,o);kit.level(o.level);
+  for(const outside of [true,false]){
+    const p=plate(f,outside?FACE:1.86,outside),{t,w}=outside?spanOf(o.ends):{t:0,w:4},earth:MaterialKey=rocky?'rock':'plaster';
+    p.bar(t,(top-low)/2,.004,w,top+low,earth);if(rocky)continue;
+    p.bar(t,(.55-low)/2,.05,w,.55+low,'stone',PY);
+    if(!kit.mobile)for(let i=0;i<5;i++)p.bar(t,1.25+i*.52,.012,w,.05,'paper');
+    p.bar(t,top-.12,.06,w,.2,skin.rail,NY);
+  }
+  if(o.lid!==null)upperWall(plate(f,FACE,true),o,o.lid);else coping(kit,o);
+}
+
+/** Which letter fills a bay: fronts are dealt by building and side, and their pattern runs along the wall. */
+export function bayOf(kit:Kit,skin:FacadeSkin,cx:number,cz:number,dir:Dir,deal:(x:number,z:number)=>number){
+  const b=buildingAt(cx,cz),pattern=skin.bays[deal(b*7+dir,b*3+(DIR[dir][0]?cx:cz))%skin.bays.length],along=DIR[dir][0]?cz:cx;return pattern[((along%pattern.length)+pattern.length)%pattern.length];
+}
+export type HouseCell=Cell;

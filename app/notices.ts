@@ -28,6 +28,8 @@ export class NoticeQueue{
   this.waiting.push({...n,born:this.clock,order:this.order++});
   if(this.waiting.length>NOTICE_CAPACITY){const drop=this.waiting.reduce((a,b)=>b.rank<a.rank||b.rank===a.rank&&b.order<a.order?b:a);this.waiting.splice(this.waiting.indexOf(drop),1);}
  }
+ /** Danger is being told, or about to be. */
+ get urgent(){return this.shown?.rank===3||this.waiting.some(w=>w.rank===3);}
  /** The same object for as long as the same line stands. */
  step(dt:number):Notice|null{
   const time=dt>0&&Number.isFinite(dt)?dt:0,pace=this.pace();this.clock+=time;this.age+=time;
@@ -94,6 +96,7 @@ export function noticesFor(batch:readonly WorldCue[],c:NoticeContext):Notice[]{
    else if(b.act==='declined')say('pact',2,'線香が立て直された');
    else if(b.act==='spent')say('pact',2,'形代が、代わりに裂けた');
    break;
+  case 'say':say('say:'+b.line,1,b.line);break;
   case 'escape':if(!finale)say('escape',0,'振り切った');break;
  }
  return out;

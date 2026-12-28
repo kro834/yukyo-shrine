@@ -3,7 +3,6 @@ import type {AreaColor} from './area-rules.ts';
 import {BurstRecharge} from './burst-recharge.ts';
 import {enemyDirection} from './enemy-direction.ts';
 import {ItemBag,ThrownBells,Wards,bellHear,throwArc,type ItemKind} from './item-bag.ts';
-import {mountainHeight} from './mountain-terrain.ts';
 import type {Position} from './movement.ts';
 import type {Ground} from './run-ground.ts';
 import type {RunProgress} from './run-progress.ts';
@@ -17,7 +16,9 @@ import {wardBurnAudible} from './world-cues.ts';
 const IN_VIEW=.75;
 /** What the visitor carries and can do: flash, stopped time, mirror, 鈴 and 御札. */
 export function createTools(place:Place,now:Moment,ground:Ground,run:RunProgress,areaAt:(p:Position,floor?:number)=>AreaColor){
-  const {stage,camera,enemies,goal,mirrors,cues,signals}=place,lifted=stage==='mountain';
+  const {camera,enemies,goal,mirrors,cues,signals,layout}=place;
+  /** What the picture adds to the flat floor: slope and structure. */
+  const lift=(x:number,z:number)=>layout.ground(x,z,now.elevation);
   const flash=new BurstRecharge(),stop=new TimeStop(),bells=new ThrownBells(),wards=new Wards();let bag=new ItemBag();
   /** Hands are free: nothing works in the gallery, where nobody needs it, nor behind the gate. */
   const idle=()=>now.mode==='gallery'||goal.completed;
@@ -28,9 +29,9 @@ export function createTools(place:Place,now:Moment,ground:Ground,run:RunProgress
   const throwBell=():ItemResult=>{
     if(!bells.canThrow())return 'blocked';
     if(!bag.take('bell'))return 'noBell';
-    // Game space is flat; the mountain lifts everything at render time, so the arc flies in lifted space.
-    const lift=(z:number)=>lifted?mountainHeight(z):0,{x,y,z}=camera.position;
-    bells.throw(throwArc({x,y:y+lift(z),z},camera.rotation.y,camera.rotation.x,now.walls,p=>floorHeightAt(p,now.elevation)+lift(p.z)),ground.storey);
+    // Game space is flat; the picture lifts everything onto its ground, so the arc flies in lifted space.
+    const {x,y,z}=camera.position;
+    bells.throw(throwArc({x,y:y+lift(x,z),z},camera.rotation.y,camera.rotation.x,now.walls,p=>floorHeightAt(p,now.elevation)+lift(p.x,p.z)),ground.storey);
     cues.push({kind:'item',action:'throw',item:'bell'});return 'thrown';
   };
   const placeWard=():ItemResult=>{
@@ -52,7 +53,7 @@ export function createTools(place:Place,now:Moment,ground:Ground,run:RunProgress
     /** How many masks the flash has hit; null when there was none. */
     burst(){
       if(idle()||now.fx.burstSealed||!flash.use(now.fx.burstRecharge))return null;
-      const hits=enemies.burst(camera.position,combineObstacles(now.walls,STAIR_LIGHT_VOLUMES),now.elevation,camera.rotation.y,camera.rotation.x,lifted?mountainHeight:undefined,now.fx.burstSleeps);
+      const hits=enemies.burst(camera.position,combineObstacles(now.walls,STAIR_LIGHT_VOLUMES),now.elevation,camera.rotation.y,camera.rotation.x,lift,now.fx.burstSleeps);
       run.stuns+=hits;signals.burst?.(hits);cues.push({kind:'burst',hits});return hits;
     },
     stopTime(){const used=!idle()&&stop.use();if(used){run.freezes++;cues.push({kind:'time-stop'});}return used;},

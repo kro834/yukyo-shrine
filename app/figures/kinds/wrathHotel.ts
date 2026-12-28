@@ -68,8 +68,10 @@ export const wrathHotel:Design={
   const p=new THREE.Vector3();
   // Shirt, pressed in where the straps cross it, sweated through between the shoulders.
   const strapped=(x:number,y:number,z:number)=>{if(Math.abs(y-1.026)<.034)return 1;if(z>-.03)return 1-smooth(.030,.056,Math.abs(Math.abs(x)-.132));let q=0;for(const d of [1,-1]){const at=mix(-.205,.125,smooth(1.02,1.45,y)*.5+.5*(y-1.02)/.43)*d;q=Math.max(q,1-smooth(.030,.056,Math.abs(x-at)));}return q;};
+  // On the chest the straps drag the cloth away from the buttons in slanting folds: -1 valley, 1 ridge.
+  const tug=(x:number,y:number,z:number)=>smooth(.04,.08,z)*smooth(1.27,1.33,y)*smooth(1.505,1.45,y)*smooth(.018,.048,Math.abs(x))*(1-strapped(x,y,z))*Math.sin(Math.abs(x)*44+y*64+(x>0?1.4:0)+2.4*noise(x*14,y*9));
   s.loft(TRUNK,{around:thin(36),steps:thin(23),level:true,stuff:SHIRT,bind:p=>{const arm=smooth(.165,.250,Math.abs(p.x))*smooth(1.26,1.38,p.y)*.55,k=p.x>0?'armL':'armR',w=spine(p,0,0);return [...w.map(([n,q])=>[n,q*(1-arm)] as const),[k,arm]];},
-   push:p=>{const d=(.030*(slack(p.x,p.y,p.z)-.5)+.020*(crumple(p.x,p.y,p.z)-.5)+.006*(noise(p.x*31,p.y*24,p.z*31)-.5))*(p.z>.06&&p.y<1.34?.3:1)*(1-strapped(p.x,p.y,p.z))-.006*strapped(p.x,p.y,p.z),n=Math.hypot(p.x,p.z*1.3)||1;p.x+=p.x/n*d;p.z+=p.z/n*d;},shade:p=>.30+.52*slack(p.x,p.y,p.z)+.42*crumple(p.x,p.y,p.z),
+   push:p=>{const d=(.030*(slack(p.x,p.y,p.z)-.5)+.020*(crumple(p.x,p.y,p.z)-.5)+.006*(noise(p.x*31,p.y*24,p.z*31)-.5))*(p.z>.06&&p.y<1.34?.3:1)*(1-strapped(p.x,p.y,p.z))-.006*strapped(p.x,p.y,p.z)+.010*tug(p.x,p.y,p.z),n=Math.hypot(p.x,p.z*1.3)||1;p.x+=p.x/n*d;p.z+=p.z/n*d;},shade:p=>.30+.52*slack(p.x,p.y,p.z)+.42*crumple(p.x,p.y,p.z)+.22*tug(p.x,p.y,p.z),
    blend:[[SWEAT,p=>p.z>0?0:.9*smooth(.12,.05,Math.abs(p.x+.01)+.05*noise(p.x*20,p.y*14))*smooth(1.08,1.22,p.y)],dust(p=>smooth(1.36,1.46,p.y)*smooth(.06,.14,Math.abs(p.x)),.55),[SUSU,p=>.42+.40*smooth(.3,.8,noise(p.x*11,p.y*9,p.z*11))]]});
   // Collar band without a collar, its button long gone: the pit of the throat shows.
   s.loft([{at:[0,1.505,-.012],rx:.092,rz:.092},{at:[0,1.528,-.007],rx:.080,rz:.083},{at:[0,1.548,-.004],rx:.076,rz:.079},{at:[0,1.550,-.004],rx:.070,rz:.073},{at:[0,1.515,-.006],rx:.072,rz:.075}],{around:22,steps:5,level:true,stuff:SHIRT,bind:handOver(['chest','neck'],[1.55],.05),push:(p,u)=>{const f=Math.max(0,Math.cos(u*TAU))**6;p.y-=.040*f;p.z+=.006*f;},blend:[SUSU,p=>.5+.3*smooth(1.535,1.552,p.y)]});
@@ -100,29 +102,31 @@ export const wrathHotel:Design={
     push:(q,u,v)=>{const a=u*TAU,e=.0035*Math.max(0,Math.cos(a*2+.8))*smooth(.75,.45,v)*smooth(.2,.4,v)+.0022*Math.max(0,Math.sin(a*4+d))*smooth(.55,.85,v);q.x+=d*Math.sin(a)*e;q.z+=Math.cos(a)*e;}});
    workHand(s,[d*.312,.845,.011],d,'hand'+k,d<0?1:.22);
   }
+  /** Where the furnace has eaten into the hem, near his left knee: how much of it is gone. */
+  const eaten=(a:number)=>.034*Math.max(0,1-((a-.70)/.21)**2)*(.35+1.1*noise(a*17+2,4));
   // The apron. One piece of canvas, its edges turned in, a doubled hem, one patch, five holes that sparks have eaten.
   const wide=spend(t=>{const a=Math.abs(t*2-1);return a>.93?1.4:a>.2&&a<.78?1.35:.85;}),long=spend(t=>t>.19&&t<.50?1.75:t>.95||t<.03?1.5:.8),spread=(u:number)=>Math.max(-1,Math.min(1,(u*2-1)/.955)),fall=(v:number)=>Math.max(0,Math.min(1,(v-.018)/.964)),turned=(u:number,v:number)=>Math.max(Math.abs(u*2-1)>.956?1:0,v<.017||v>.983?1:0),
-   place=(u:number,v:number,out:THREE.Vector3)=>{const a=spread(u),t=fall(v),bite=.055*Math.max(0,1-((a-.74)/.17)**2)**.6+.010*noise(a*7+3,5)+.012*Math.sin(a*2+1),top=1.335-.022*(1-a*a)-.004*Math.sin(a*5),y=mix(top,HEM+bite,t),h=cloth(y,1)*(1-.006*noise(y*30,a>0?2:9)),sl=a*h,edge=turned(u,v),seam=.0035*Math.max(smooth(HEM+.062,HEM+.055,y-bite),smooth(top-.040,top-.034,y),smooth(.945,.965,Math.abs(a))),patch=.0030*smooth(.054,.050,Math.abs(sl+.112))*smooth(.066,.062,Math.abs(y-.700)),f=drape(sl,y)+seam+patch;apronAt(sl,y,out,f-edge*.010);return [sl,y,a] as const;},
+   place=(u:number,v:number,out:THREE.Vector3)=>{const a=spread(u),t=fall(v),bite=eaten(a)+.010*noise(a*7+3,5)+.012*Math.sin(a*2+1),top=1.335-.022*(1-a*a)-.004*Math.sin(a*5),y=mix(top,HEM+bite,t),h=cloth(y,1)*(1-.006*noise(y*30,a>0?2:9)),sl=a*h,edge=turned(u,v),seam=.0035*Math.max(smooth(HEM+.062,HEM+.055,y-bite),smooth(top-.040,top-.034,y),smooth(.945,.965,Math.abs(a))),patch=.0030*smooth(.054,.050,Math.abs(sl+.112))*smooth(.066,.062,Math.abs(y-.700)),f=drape(sl,y)+seam+patch;apronAt(sl,y,out,f-edge*.010);return [sl,y,a] as const;},
    on=(f:(sl:number,y:number,a:number)=>number)=>(_p:THREE.Vector3,u:number,v:number)=>f(...place(wide(u),long(v),p));
   const pinned=(q:THREE.Vector3):[string,number][]=>[...(q.y<1.0?lap(q,'hips'):spine(q,0,0)),...SIDES.map(([k,d])=>['drag'+k,.8*Math.max(0,1-((q.x-d*.105)/.10)**2-((q.y-1.0)/.13)**2)*smooth(.88,.97,q.y)] as [string,number])];
   s.net({nu:thin(36),nv:thin(33),flip:false,stuff:CANVAS,occlusion:.8,at:(u,v,out)=>{place(wide(u),long(v),out);},
    bind:pinned,
    shade:on((sl,y,a)=>(1-.42*smooth(.003,-.016,drape(sl,y)))*(1-.35*smooth(.0035,.001,Math.abs(y-HEM-.066)))*(1-.3*smooth(.004,.001,Math.abs(Math.abs(a)-.935)))),
    blend:[[ASH,on((sl,y)=>.35*smooth(.3,.7,noise(sl*8,y*5,6)))],[BLACKENED,on((sl,y)=>Math.max(.97*smooth(.76,.45,y+.17*(noise(sl*13+4,y*6)-.5)),.45*smooth(.50,.78,noise(sl*9+1,y*8,2)),.35*smooth(1.27,1.34,y),.62*Math.min(1,road(sl,y,1.7))))],[COAL,on((sl,y)=>.94*Math.min(1,road(sl,y)*1.1))],
-    [SCORCH,on((sl,y)=>Math.max(...burns.map(([x,b,r])=>.85*smooth(r*2.1,r*.8,Math.hypot(sl-x,y-b)*(1+.5*noise(sl*90,y*90))))))],[SUSU,on((sl,y,a)=>Math.max(...burns.map(([x,b,r])=>.8*smooth(r*1.0,r*.3,Math.hypot(sl-x,y-b))),.9*smooth(.030,.004,y-HEM-.055*Math.max(0,1-((a-.74)/.17)**2)**.6)*smooth(.50,.62,a)))]]});
+    [SCORCH,on((sl,y)=>Math.max(...burns.map(([x,b,r])=>.85*smooth(r*2.1,r*.8,Math.hypot(sl-x,y-b)*(1+.5*noise(sl*90,y*90))))))],[SUSU,on((sl,y,a)=>Math.max(...burns.map(([x,b,r])=>.8*smooth(r*1.0,r*.3,Math.hypot(sl-x,y-b))),.9*smooth(.030,.004,y-HEM-eaten(a))*smooth(.50,.62,a)))]]});
   // Its inside is what one sees when he hides his face in it: cleaner than the front, stained where the sweat came through.
-  s.net({nu:thin(14),nv:thin(12),flip:true,stuff:CANVAS,occlusion:.8,at:(u,v,out)=>{const a=1.90*(u-.5),y=mix(1.300,HEM+.018+.055*Math.max(0,1-((a-.74)/.17)**2)**.6,v),sl=a*cloth(y,1);apronAt(sl,y,out,.8*drape(sl,y)-mix(.022,.009,smooth(.86,.95,Math.abs(a))));},bind:pinned,blend:[BLACKENED,(q,u)=>.55*smooth(.35,.75,noise(q.x*11,q.y*7,5))+.7*smooth(.66,.42,q.y)+.3*smooth(.46,.5,Math.abs(u-.5))]});
+  s.net({nu:thin(14),nv:thin(12),flip:true,stuff:CANVAS,occlusion:.8,at:(u,v,out)=>{const a=1.90*(u-.5),y=mix(1.300,HEM+.018+eaten(a),v),sl=a*cloth(y,1);apronAt(sl,y,out,.8*drape(sl,y)-mix(.027,.010,smooth(.86,.95,Math.abs(a))));},bind:pinned,blend:[BLACKENED,(q,u)=>.55*smooth(.35,.75,noise(q.x*11,q.y*7,5))+.7*smooth(.66,.42,q.y)+.3*smooth(.46,.5,Math.abs(u-.5))]});
   /** Webbing two fingers wide that lies on the shirt wherever its path leads. */
   const middle=new THREE.Vector3(),aside=new THREE.Vector3(),webbing=(points:readonly Vec[],steps:number,off:number,bind:Weigh)=>{const path=new THREE.CatmullRomCurve3(points.map(q=>new THREE.Vector3(...q)),false,'centripetal');
-   s.net({nu:4,nv:thin(steps),exact:true,flip:true,stuff:WEBBING,bind,shade:(_q,u)=>u===0||u===1?.45:1,blend:[SUSU,q=>.25+.45*noise(q.x*24,q.y*24,q.z*24)],at:(u,v,out)=>{const q=[-1,-.90,0,.90,1][Math.round(u*4)];lay(path.getPoint(v,middle),.004);aside.crossVectors(path.getTangent(v),slope).normalize();out.copy(middle).addScaledVector(aside,q*.0215*(1+.12*(noise(v*19+7,q<0?3.3:8.1)-.5)));lay(out,Math.abs(q)===1?.001:off);}});};
+   s.net({nu:4,nv:thin(steps),exact:true,flip:true,stuff:WEBBING,bind,shade:(_q,u)=>u===0||u===1?.45:1,blend:[SUSU,q=>.25+.45*noise(q.x*24,q.y*24,q.z*24)],at:(u,v,out)=>{const q=[-1,-.90,0,.90,1][Math.round(u*4)];lay(path.getPoint(v,middle),.004);aside.crossVectors(path.getTangent(v),slope).normalize();out.copy(middle).addScaledVector(aside,q*.0215*(1+.12*(noise(v*19+7,q<0?3.3:8.1)-.5)));lay(out,Math.abs(q)===1?.0035:off);}});};
   // Straps over the shoulders, crossed on the back, sewn to the ties; the knot sits left of the spine, where his hand finds it.
   for(const d of [1,-1]){
    webbing([[d*.128,1.300,.150],onShirt(d*.132,1.375,1),overShoulder(d*.133,.062),overShoulder(d*.132,-.022),overShoulder(d*.124,-.085),onShirt(d*.092,1.375,-1),onShirt(d*.020,1.245,-1),onShirt(-d*.075,1.130,-1),onShirt(-d*.165,1.035,-1)],22,d>0?.0125:.0105,
-    (q,u,v)=>{const a=.3*smooth(1.40,1.47,q.y);return [...spine(q,u,v).map(([n,x]):[string,number]=>[n==='neck'?'chest':n,x*(1-a)]),[q.x>0?'armL':'armR',a*.4],['chest',a*.6]];});
+    (q,u,v)=>spine(q,u,v).map(([n,x])=>[n==='neck'?'chest':n,x]));
    s.ball([d*.129,1.318,.156],[.0085,.0085,.004],{around:9,steps:5,stuff:BRASS,bind:'chest'});
-   webbing([[d*.200,1.030,.086],[d*.222,1.029,.030],[d*.208,1.027,-.050],onShirt(d*.140,1.023,-1),onShirt(d*.030,1.019,-1)],14,d>0?.0135:.0115,spine);}
-  s.ball([.028,1.018,-.178],[.026,.021,.015],{around:10,steps:7,turn:[0,0,.4],stuff:WEBBING,bind:'spine',push:q=>{q.z-=.006*Math.sin(q.x*160+q.y*120);}});
-  s.strip([[.020,1.012,-.180],[.006,.945,-.188],[-.006,.870,-.180],[.004,.795,-.166]],.034,{thick:.005,ragged:.3,curl:.1,stuff:WEBBING,bind:'hips'});s.strip([[.040,1.010,-.180],[.062,.955,-.184],[.066,.890,-.176]],.034,{thick:.005,ragged:.3,curl:-.1,stuff:WEBBING,bind:'hips'});
+   webbing([[d*.200,1.030,.086],[d*.222,1.029,.030],[d*.208,1.027,-.050],onShirt(d*.140,1.023,-1),onShirt(d>0?.036:-.040,1.020,-1),onShirt(.026,1.019,-1)],14,d>0?.0135:.0115,spine);}
+  const tail=handOver(['hips','spine'],[.975],.030);s.ball([.028,1.018,-.178],[.026,.021,.015],{around:10,steps:7,turn:[0,0,.4],stuff:WEBBING,bind:'spine',push:q=>{q.z-=.006*Math.sin(q.x*160+q.y*120);}});
+  s.strip([[.020,1.012,-.180],[.006,.945,-.188],[-.006,.870,-.180],[.004,.795,-.166]],.034,{thick:.005,ragged:.3,curl:.1,stuff:WEBBING,bind:tail});s.strip([[.040,1.010,-.180],[.062,.955,-.184],[.066,.890,-.176]],.034,{thick:.005,ragged:.3,curl:-.1,stuff:WEBBING,bind:tail});
   head(s,[0,1.678,.020],'head');
  },
  joints(r){bipedLimbs(r);},
@@ -132,7 +136,7 @@ export const wrathHotel:Design={
  pose,
 };
 
-type Memory={wipe:number;t:number;/** 0 upright, 1 sunk into the walk. */pace:number;angle:number[];speed:number[]};
+type Memory={wipe:number;t:number;/** Both feet stand and may leave when they like. */still:boolean;/** How much he walked a picture ago. */going:number;/** 0 upright, 1 sunk into the walk. */pace:number;angle:number[];speed:number[]};
 const memory=new WeakMap<Rig,Memory>();
 const v=new THREE.Vector3(),pole=new THREE.Vector3(),target=new THREE.Vector3(),hold=new THREE.Quaternion(),body=new THREE.Quaternion(),round=new THREE.Quaternion(),swing=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0),inverse=new THREE.Matrix4(),grid=new THREE.Matrix4(),rest=new THREE.Matrix4(),a1=new THREE.Vector3(),a2=new THREE.Vector3(),a3=new THREE.Vector3(),palm=new THREE.Vector3(),fingers=new THREE.Vector3(),along=new THREE.Vector3(),euler=new THREE.Euler();
 /** Turns a hand so that its palm faces one way and its fingers point another, seen from the trunk. */
@@ -142,33 +146,36 @@ const grip=(side:number,facing:THREE.Vector3,point:THREE.Vector3,out:THREE.Quate
 };
 /** Where a sole stands, how far it is tilted and turned, whether its heel may leave the floor and how much weight is on it; right, left. */
 const soles=[0,1].map(()=>({at:new THREE.Vector3(),pitch:0,yaw:0,free:0,bear:0}));
-/** The ankle over a sole that rocks about its ball or its heel. */
-const ankleOf=(r:Rig,s:typeof soles[number],out:THREE.Vector3)=>{const ankle=r.joint('footL').y,p=s.pitch,back=p>0?.12:-.045;return out.set(s.at.x,s.at.y+ankle*Math.cos(p)+back*Math.sin(p),s.at.z+back-back*Math.cos(p)+ankle*Math.sin(p)).applyAxisAngle(UP,s.yaw);};
+/** The ankle over a sole that rocks about its heel or its ball, and the steeper it stands, about the tip of the toe cap. */
+const ankleOf=(r:Rig,s:typeof soles[number],out:THREE.Vector3)=>{const ankle=r.joint('footL').y,p=s.pitch,back=p>0?mix(.12,.180,smooth(.1,.7,p)):-.07;return out.set(s.at.x,s.at.y+ankle*Math.cos(p)+back*Math.sin(p),s.at.z+back-back*Math.cos(p)+ankle*Math.sin(p)).applyAxisAngle(UP,s.yaw);};
 const frameOf=(r:Rig,name:string)=>r.frames[r.names.indexOf(name)];
 function pose(f:Frame){
  const {rig:r,stride:w}=f,b=(n:string)=>r.bone(n).rotation;let m=memory.get(r);
- if(!m||f.dt===0||f.t<m.t||f.t-m.t>.3){m={wipe:m?.wipe??f.own,t:f.t,pace:w.moving,angle:[0,0,0,0,0,0],speed:[0,0,0,0,0,0]};memory.set(r,m);}m.t=f.t;const fresh=f.dt===0;m.pace+=(w.moving-m.pace)*(1-Math.exp(-f.dt*5));
+ if(!m||f.dt===0||f.t<m.t||f.t-m.t>.3){m={wipe:m?.wipe??f.own,t:f.t,still:m?.still||!w.moving,going:0,pace:w.moving,angle:[0,0,0,0,0,0],speed:[0,0,0,0,0,0]};memory.set(r,m);}m.t=f.t;const fresh=f.dt===0;m.pace+=(w.moving-m.pace)*(1-Math.exp(-f.dt*(w.moving<m.pace?14:5)));
  // Down on his heels, the face in the apron: struck, or asleep. Everything else is the walk.
- const down=Math.max(f.stun,f.arrive>0?0:smooth(0,1,f.sleep)),up=1-down,low=f.read==='giveup'?1:0,near=smooth(0,1,f.near)*up;m.wipe=(m.wipe+f.dt*.55*f.idle*up)%1;
+ const down=Math.max(/* His weight has to get going first. */f.stun**1.5,f.arrive>0?0:smooth(0,1,f.sleep)),up=1-down,low=f.read==='giveup'?1:0,near=smooth(0,1,f.near)*up;m.wipe=(m.wipe+f.dt*.55*f.idle*up)%1;
  // He has his back to you until 1.5 s before he comes, then turns on the spot: head, shoulders, feet one after the other.
  const q=1-Math.min(1,f.arrive/1.5),away=f.arrive>0?Math.PI*(1-smooth(.10,.86,q)):0,early=f.arrive>0?-.75*smooth(.02,.20,q)*smooth(.90,.55,q):0;
- // From a stand the right foot leaves almost at once and the left one half a step later, or it would be left behind.
- if(!w.moving)w.phase=.18;
+ // From a stand the left foot leaves at once and the right one a fifth of a second later. In step with a walk under way it would be left behind.
+ if(!w.moving){w.phase=.10;m.still=true;}else if(m.still){w.phase=.32;m.still=false;}
+ // When he halts, a foot in the air comes down at once and the other one is drawn up with a short step. Left to itself that takes up to two thirds of a second.
+ if(w.moving<m.going)for(const foot of w.feet as (typeof w.feet[number]&{time:number})[])foot.time=Math.min(foot.time,.14);m.going=w.moving;
  // Down with his feet together the old stride is forgotten: he walks on from where he is seen to squat.
  if(f.read==='stunned'&&f.stun>.9&&w.feet.some((foot,i)=>Math.abs(foot.z-HOMES[i].z)>.01))w.sample({brain:{mode:'stunned'}},NaN);
  // Feet: on their footfalls, or drawn together under him when he goes down, or stepping round in the turn.
+ const pull=f.read==='stunned'?down:0;
  w.feet.forEach((foot,i)=>{
   const s=soles[i],d=i?1:-1,step=(from:number,to:number)=>smooth(from,to,q),first=d>0?step(.10,.32):step(.30,.52),then=d>0?step(.50,.72):step(.70,.92),turning=f.arrive>0;
-  s.yaw=turning?Math.PI*(1-(d>0?.5*first+.5*then:.72*first+.28*then)):0;let x=mix(foot.x,HOMES[i].x,down),z=mix(foot.z,HOMES[i].z,down);
+  s.yaw=turning?Math.PI*(1-(d>0?.5*first+.5*then:.72*first+.28*then)):0;let x=mix(foot.x,HOMES[i].x,pull),z=mix(foot.z,HOMES[i].z,pull);
   // A foot in the air does not lead one that lands, and neither toe cap nor heel leaves the breadth of a corridor, also when he is turned about sharply over a standing foot.
   if(!foot.load&&z>.32)z=.32+(z-.32)*.15;for(let n=0;n<4;n++){const far=Math.hypot(Math.abs(x)+.045,z>-.055?z+.180:z-.045),k=far>.575?.575/far:1;x*=k;z*=k;}
-  s.at.set(x,mix(foot.y,0,down)+(turning?.030*(Math.sin(Math.PI*first)+Math.sin(Math.PI*then)):0),z);
+  s.at.set(x,mix(foot.y,0,pull)+(turning?.030*(Math.sin(Math.PI*first)+Math.sin(Math.PI*then)):0),z);
   // Heel first, and the toe comes down while he walks over it. A heel that may rise already rises as early as the leg needs it to.
-  s.pitch=mix(foot.pitch,.62,down)-(z>.10?1.2*(z-.10)*up:0);s.free=foot.load&&foot.pitch<.01?0:1;s.bear=foot.bear*up;
+  s.pitch=mix(foot.pitch,.50,Math.max(f.stun,down))-(z>.10?1.2*(z-.10)*up:0);s.free=foot.load&&foot.pitch<.01?0:1;s.bear=foot.bear*up;
  });
  // The pelvis rides level, as if he were wheeled. Where a flat foot is left far behind it has to give way; the trunk takes that up again, so that the head knows nothing of it.
  const hips=r.bone('hips'),turnOut=.10+.32*down,span=r.span('legL')*.997,level=mix(mix(.912,.870,m.pace)+.0025*w.wave(2,.12),.390,down),dropHip=r.joint('hips').y-r.joint('thighL').y;
- hips.position.set(.016*w.wave(1,.02)*up,level,mix(-.060*(1-m.pace),-.150,down)).applyAxisAngle(UP,away);let give=0;
+ hips.position.set(.016*w.wave(1,.02)*up,level,mix(-.060*(1-m.pace),-.150,down)-/* His seat goes back before it goes up. */.26*down*up).applyAxisAngle(UP,away);let give=0;
  soles.forEach((s,i)=>{const d=i?1:-1;v.set(d*r.joint('thighL').x,0,0).applyAxisAngle(UP,away).add(hips.position);for(let n=0;s.free&&s.at.z<-.1&&s.pitch<1.1&&n<24&&ankleOf(r,s,target).distanceTo(a1.set(v.x,level-dropHip,v.z))>span;n++)s.pitch=Math.max(0,s.pitch)+.05;
   ankleOf(r,s,target);const flat=Math.hypot(target.x-v.x,target.z-v.z),most=target.y+Math.sqrt(Math.max(.05,span*span-flat*flat))+dropHip;give=Math.max(give,Math.min(.12,(level-most)*s.bear));});
  hips.position.y-=give;for(const [name,share] of [['spine',.4],['chest',.35],['neck',.25]] as const)r.bone(name).position.y+=give*share;
@@ -211,7 +218,7 @@ function pose(f:Frame){
 const corner=new THREE.Vector3();
 /** The lower apron: pushed forward at once by thigh, knee and shin, coming back late under its own weight. When he is down it is drawn up over the knees to the face. */
 function hang(f:Frame,m:Memory,down:number,fresh:boolean,away:number){
- const r=f.rig,falls=f.read==='stunned',/* He is down within a fifth of a second and frozen from then on: the cloth goes up at an even pace in that time, and comes down behind his hands. */fold=falls?Math.min(1,-Math.log(Math.max(1e-6,1-down))/5.2):smooth(.35,.95,down),held=falls?fold:smooth(.55,.97,down),clip=(x:number)=>Math.max(-1,Math.min(1,x));inverse.copy(frameOf(r,'hips')).invert();const joint=r.joint('hips');
+ const r=f.rig,falls=f.read==='stunned',/* He is down within a fifth of a second and frozen from then on: the cloth goes up at an even pace in that time, and comes down behind his hands. */fold=falls?Math.min(1,-Math.log(Math.max(1e-6,1-f.stun))/5.2):smooth(.35,.95,down),held=falls?fold:smooth(.55,.97,down),clip=(x:number)=>Math.max(-1,Math.min(1,x));inverse.copy(frameOf(r,'hips')).invert();const joint=r.joint('hips');
  LAPS.forEach(([name,x],i)=>{
   const top=r.joint(name),long=LAP_TOP-LAP_KNEE;let one=0,two=-.5;
   const legs=x===0?['L','R']:[x>0?'L':'R'],spots:number[][]=[];
@@ -225,7 +232,7 @@ function hang(f:Frame,m:Memory,down:number,fresh:boolean,away:number){
   // However it swings, the canvas stays above the floor and within a corridor's breadth.
   if(fold<1){const nod=LEAN+.34*down,low=LAP_KNEE-HEM;r.at(name,corner);const room=(x?.500:.555)-corner.x*Math.sin(away)-corner.z*Math.cos(away);let a=m.angle[i*2]-nod,b=m.angle[i*2+1]-nod;
    // A link that hangs or stands too far out is taken back; one that has to pass through there on its way up or down does so at once.
-   const within=(x:number,most:number,goal:number)=>x<=most||x>=Math.PI-most?x:goal<Math.PI/2?Math.max(most,x-30*f.dt):Math.min(Math.PI-most,x+30*f.dt);
+   const within=(x:number,most:number,goal:number)=>x<=most||x>=Math.PI-most?x:goal<Math.PI/2?Math.max(most,x-45*f.dt):Math.min(Math.PI-most,x+30*f.dt);
    a=within(a,Math.asin(clip((room-.03)/long)),one-nod);b=within(b,Math.asin(clip((room-Math.sin(a)*long)/low)),two-nod);b=Math.max(b,Math.acos(clip((corner.y-Math.cos(a)*long-.03)/low)));m.angle[i*2]=a+nod;m.angle[i*2+1]=b+nod;}
   r.bone(name).rotation.x=-m.angle[i*2];r.bone(name+'b').rotation.set(-(m.angle[i*2+1]-m.angle[i*2]),0,-Math.sign(x)*1.05*fold);
  });

@@ -39,20 +39,27 @@ const FOLD=[[0,0],[.24,.62],[.52,.94],[.72,1],[.86,.05]] as const;
 export function skirt(s:Sculpt){
  const section=s.detail<1?FOLD.filter((_,i)=>i!==1):FOLD,n=section.length*3,m=along(s,5);
  PLATES.forEach(([name,at,half],k)=>{
-  const r=dice(k*7+3),cut=[0,.27+.10*r(),.62+.10*r(),1],notch=.2+.6*r(),out=k%2?.014:0,long=.590+.060*Math.sin(at)+(name==='sideL'?.030:0),
+  const r=dice(k*7+3),cut=[0,.27+.10*r(),.62+.10*r(),1],notch=.2+.6*r(),out=k%2?.014:0,long=.590+.060*Math.sin(at)+(name==='sideL'?.070:name==='frontL'?.035:name==='sideR'?.030:0),
    column=(u:number)=>{const i=Math.round(u*n),j=Math.min(2,Math.floor(i/section.length)),[t,f]=i===n?[1,0]:section[i%section.length];return {q:mix(cut[j],cut[j+1],t),f};},
-   low=(q:number)=>long+.075*noise(q*5+k*5.1,2.3)+.030*noise(q*17+k,7.7)+.085*Math.exp(-(((q-notch)/.10)**2)),row=(v:number)=>{const j=Math.round(v*(m+3));return j<=m?{v:j/m,inner:0}:{v:[1,.55,0][j-m-1],inner:1};};
+   low=(q:number)=>long+.075*noise(q*5+k*5.1,2.3)+.050*noise(q*23+k,7.7)+.085*Math.exp(-(((q-notch)/.10)**2))+.13*smooth(.80,.98,-Math.cos(at+half*(2*q-1))),row=(v:number)=>{const j=Math.round(v*(m+3));return j<=m?{v:j/m,inner:0}:{v:[1,.55,0][j-m-1],inner:1};};
   s.net({nu:n,nv:m+3,exact:true,stuff:CHAR,bind:'skirt-'+name,shade:(p,u,v)=>{const c=column(u),w=row(v);return w.inner?.4:scorched(p)*mix(.45,1.1,c.f)*mix(1,.5,smooth(.75,1,w.v));},
-   blend:[[ASH,(p,u,v)=>{const c=column(u),w=row(v);return w.inner?0:.5*c.f*smooth(.35,.65,noise(p.x*12,p.y*7,p.z*12+5))*(1-w.v*.6);}],[HOLE,(_p,_u,v)=>row(v).inner&&row(v).v<1?1:0]],
+   blend:[[ASH,(p,u,v)=>{const c=column(u),w=row(v);return w.inner?0:.36*c.f*smooth(.42,.72,noise(p.x*12,p.y*7,p.z*12+5))*(1-w.v*.6);}],[HOLE,(_p,_u,v)=>row(v).inner&&row(v).v<1?1:0]],
    at:(u,J,p)=>{
     const {q,f}=column(u),{v,inner}=row(J),a=at+half*(2*q-1),w=a-.26*v*v,edge=u<=0||u>=1,push=out+.050*f*smooth(0,.30,v)-(inner&&!edge?.032:0),wide=mix(.300,.366,v**.8)+push,depth=mix(.216,.288,v**.8)+push;
-    p.set(Math.sin(w)*wide-.050*v**2.2*(.5-.5*Math.sin(w)),mix(1.085,low(q)+.035*Math.sin(a),v)-.012*f*v+(inner?.008:0),Math.cos(w)*depth);askew(p);}});
+    p.set(Math.sin(w)*wide-.050*v**2.2*(.5-.5*Math.sin(w)),mix(1.085,low(q)+.035*Math.sin(a),v)-.034*f*v**3+(inner?.008:0),Math.cos(w)*depth);askew(p);}});
  });
+ // It is one cloth, tied below the belly: the knot, and the end of it that was blown aside with the folds and lies over them.
+ const END=[[0,0],[.16,.75],[.42,1],[.50,.25],[.66,.85],[.88,.95],[1,0]] as const,nc=END.length-1,ne=along(s,6);
+ s.net({nu:nc,nv:ne+1,exact:true,stuff:CHAR,bind:'skirt-frontR',shade:(p,u,v)=>scorched(p)*mix(.5,1.15,END[Math.round(u*nc)][1])*(v>=1?.4:1),blend:[[ASH,(p,u)=>.6*END[Math.round(u*nc)][1]*smooth(.35,.62,noise(p.x*13,p.y*8,p.z*13+2))]],
+  at:(u,J,p)=>{const [q,f]=END[Math.round(u*nc)],j=Math.round(J*(ne+1)),v=Math.min(1,j/ne),w=mix(-.05,-.48,v**1.4)+mix(.12,.25,v)*(2*q-1),push=.052+.030*f*smooth(0,.25,v)-(j>ne?.022:0);
+   p.set(Math.sin(w)*(mix(.300,.366,v**.8)+push)-.03*v*v,mix(1.075,.505+.085*q+.035*noise(q*9,3.1),v)-.026*f*v**3+(j>ne?.010:0),Math.cos(w)*(mix(.216,.288,v**.8)+push));askew(p);}});
+ for(const [x,y,z,rx,ry,tilt] of [[.082,1.082,.246,.074,.034,-.20],[-.088,1.060,.246,.066,.038,.34],[-.004,1.066,.262,.036,.042,.1]] as const)s.ball([x,y,z],[rx,ry,.030],{around:9,steps:6,turn:[0,x*2.4,tilt],stuff:CHAR,bind:'hips',shade:p=>scorched(p)*.95,blend:[ASH,p=>.55*smooth(y-.005,y+.030,p.y)],
+  push:p=>{p.z+=.008*Math.sin((p.y-y)*150+(p.x-x)*26);p.y+=.006*noise(p.x*40,p.z*40);askew(p);}});
 }
 /** Legs: thigh and shin are each a front and a back board round a dark core; the knee is a cap over a hole. */
 export function leg(s:Sculpt,k:'L'|'R'){
- const d=k==='L'?1:-1,th:readonly Level[]=[[1.03,.108,.115,d*.175,-.005],[.94,.122,.128,d*.185,0],[.78,.112,.118,d*.202,.006],[.655,.096,.100,d*.214,.008],[.60,.090,.094,d*.219,.008]],sh:readonly Level[]=[[.555,.090,.092,d*.221,.002],[.48,.092,.096,d*.223,-.008],[.38,.090,.098,d*.226,-.016],[.24,.072,.076,d*.229,-.010],[.125,.064,.068,d*.230,-.004],[.085,.070,.074,d*.230,-.002]];
- const strain=(x:number,y:number,z:number,front:number)=>front>0?.018*mound(x*d,y,-.02,.80,.075,.14)+.022*mound(x*d,y,-.045,.68,.045,.06)+.016*line(x*d,y,[[-.01,.53],[.0,.16]],.030)-.010*line(x*d,y,[[.05,.92],[-.03,.68]],.025):.030*mound(x*d,y,.02,.42,.085,.115)+.016*mound(x*d,y,0,.82,.09,.14)-.010*line(x,y,[[0,.95],[0,.64]],.028)+0*z;
+ const d=k==='L'?1:-1,th:readonly Level[]=[[1.03,.108,.115,d*.175,-.005],[.94,.122,.128,d*.185,0],[.78,.112,.118,d*.202,.006],[.655,.096,.100,d*.214,.008],[.60,.090,.094,d*.219,.008]],sh:readonly Level[]=[[.555,.086,.088,d*.221,.002],[.49,.094,.100,d*.223,-.010],[.40,.095,.106,d*.226,-.022],[.27,.073,.082,d*.229,-.016],[.15,.054,.059,d*.230,-.006],[.085,.062,.068,d*.230,-.002]];
+ const strain=(x:number,y:number,_z:number,front:number)=>front>0?.018*mound(x*d,y,-.02,.80,.075,.14)+.022*mound(x*d,y,-.045,.68,.045,.06)+.022*line(x*d,y,[[-.012,.54],[.004,.16]],.026)-.010*line(x*d,y,[[.05,.92],[-.03,.68]],.025):.034*mound(x*d,y,.030,.43,.060,.105)+.026*mound(x*d,y,-.040,.405,.050,.095)-.012*line(x*d,y,[[0,.50],[-.004,.34]],.016)+.016*mound(x*d,y,0,.82,.09,.14)-.010*line(x,y,[[0,.95],[0,.64]],.028);
  for(const [part,levels,nv] of [['thigh',th,6],['shin',sh,8]] as const)for(const front of [true,false]){
   const h=Math.PI/2;block(s,{levels,from:front?-h:h,to:front?h:3*h,nu:7,nv,bind:front?part+k+'-front':part+k,seed:(part==='thigh'?51:61)+(front?0:2)+(d>0?0:1),square:1.15,relief:strain,wall:.05,chip:.010,ash:.4,cuts:[part==='shin',true]});
  }
@@ -84,30 +91,36 @@ export function arms(s:Sculpt){
  block(s,{levels:[[1.895,.034,.034,.350],[1.870,.078,.082,.352],[1.80,.102,.108,.360],[1.68,.092,.096,.402],[1.59,.084,.088,.434]],from:-Math.PI,to:Math.PI,nu:12,nv:6,bind:'armL',seed:121,square:1.1,relief:swell,cuts:[false,true],ash:.7,chip:.016,wall:.05});
  block(s,{levels:[[1.582,.080,.084,.437],[1.53,.074,.078,.456],[1.485,.066,.070,.466]],from:-Math.PI,to:Math.PI,nu:11,nv:3,bind:'stump',seed:123,cuts:[true,true],ash:.5,chip:.045,wall:.030});
  core(s,[[1.66,.09,.09,.41],[1.52,.074,.074,.458]],'armL',{thin:.034,around:7,heat:.3});
- const r=dice(17);for(let i=0;i<7;i++){const a=i/7*Math.PI*2+r()*.5,l=.03+.12*r()**1.5,x=.462+Math.sin(a)*.056,z=Math.cos(a)*.060;s.strand([[x-.006,1.535,z*1.02],[x+.002,1.48,z],[x+.010+.012*r(),1.49-l,z*.9+.02*(r()-.5)]],.026+.010*r(),.003,{steps:2,flat:.45,stuff:CHAR,bind:'stump',shade:()=>.7+.5*r()});}
+ const r=dice(17);for(let i=0;i<6;i++){const a=i/6*Math.PI*2+r()*.5,l=.035+.085*r(),x=.462+Math.sin(a)*.056,z=Math.cos(a)*.060;s.strand([[x-.006,1.535,z*1.02],[x+.002,1.48,z],[x+.010+.012*r(),1.49-l,z*.9+.02*(r()-.5)]],.036+.008*r(),.005,{steps:2,flat:.55,stuff:CHAR,bind:'stump',shade:()=>.7+.5*r()});}
 }
 /** The carved scarf: once it flew behind its head, now it lies across the shoulders. Four pieces, front and back, white with
  * ash and burnt gesso wherever nothing has struck it. This is the line one reads at forty metres. */
-export const SCARF:readonly (readonly [from:number,to:number])[]=[[-.500,-.262],[-.258,-.012],[-.008,.232],[.236,.462]];
+const SCARF:readonly (readonly [from:number,to:number])[]=[[-.500,-.262],[-.258,-.012],[-.008,.232],[.236,.462]];
 /** Its two edges by the way across: at the neck and outside, height and distance from the axis, in front and behind. Over the shoulder it leaves a gap, and through that the arm goes up. */
 type Edge=readonly (readonly [x:number,innerY:number,innerZ:number,outerY:number,outerZ:number])[];
 const FRONT:Edge=[[-.52,1.985,.012,1.880,.050],[-.42,1.985,.040,1.862,.128],[-.30,1.992,.060,1.848,.196],[-.15,1.998,.100,1.836,.252],[0,1.985,.128,1.822,.278],[.15,1.992,.102,1.830,.256],[.30,1.982,.060,1.846,.198],[.40,1.965,.040,1.842,.130],[.48,1.945,.012,1.838,.050]],
  BACK:Edge=[[-.52,1.985,.008,1.880,.055],[-.42,1.985,.040,1.866,.140],[-.30,1.995,.060,1.850,.196],[-.15,2.010,.086,1.842,.226],[0,2.015,.100,1.836,.236],[.15,2.008,.086,1.838,.226],[.30,1.985,.060,1.845,.194],[.40,1.965,.040,1.842,.138],[.48,1.945,.010,1.838,.050]];
 const between=(t:Edge,x:number,c:1|2|3|4)=>{let i=0;while(i<t.length-2&&x>t[i+1][0])i++;return mix(t[i][c],t[i+1][c],smooth(0,1,(x-t[i][0])/(t[i+1][0]-t[i][0]))*.5+.5*(x-t[i][0])/(t[i+1][0]-t[i][0]));};
+/** One carved fold from its crease to the next: how far across, and how high. It climbs, and drops off sharply like a shingle. */
+const RIDGE:readonly (readonly [at:number,high:number])[]=[[0,.05],[.14,.62],[.48,.95],[.86,1],[1,.10]],FOLDS=3;
 export function scarf(s:Sculpt){
- const inner=new THREE.Vector3(),outer=new THREE.Vector3(),over=new THREE.Vector3(),
-  // Rows follow the folds, two of them close together in every crease: a carver cuts those sharp.
-  STEPS:readonly (readonly [at:number,high:number])[]=s.detail<1?[[0,0],[.14,.72],[.60,.94]]:[[0,0],[.10,.62],[.42,1],[.78,.72]],FOLDS=3,rows=FOLDS*STEPS.length+2,under=3,nu=rows+under;
+ const inner=new THREE.Vector3(),outer=new THREE.Vector3(),over=new THREE.Vector3(),ridge=s.detail<1?[RIDGE[0],[.34,.88],RIDGE[3],RIDGE[4]] as const:RIDGE,nv=along(s,8);
  for(const front of [true,false])SCARF.forEach(([a,b],k)=>{
-  const sign=front?1:-1,table=front?FRONT:BACK,torn=(v:number)=>k===0&&v<.01||k===3&&v>.99?1:0;
-  const row=(u:number,x:number)=>{const i=Math.round(u*nu)%nu;if(i>rows)return {w:1-(i-rows)/under,high:0,below:1};if(i===0)return {w:0,high:0,below:0};if(i===rows)return {w:1,high:.35,below:0};
-   const n=i-1,[t,high]=STEPS[n%STEPS.length],w=(Math.floor(n/STEPS.length)+t+.16*Math.sin(x*7+(front?.4:2.2))+.55*x)/FOLDS+.02;return {w:Math.max(.015,Math.min(.985,w)),high,below:0};};
-  s.net({nu,nv:along(s,8),exact:true,closed:true,flip:front,ends:[true,true],stuff:BURNT,bind:'scarf'+k,
-   blend:[[ASH,(p,u)=>{const f=row(u,p.x);return f.below?0:.5*(1-f.high)+.35*smooth(.45,.8,noise(p.x*9,p.y*13,p.z*13+3));}],
-    [CHAR,(p,u,v)=>{const f=row(u,p.x);if(f.below||torn(v))return 1;return Math.max(.75*smooth(.3,0,f.high),smooth(.56,.63,noise(p.x*17+5,p.y*22,p.z*22)*.8+.2*noise(p.x*60,p.y*60,p.z*60)+.24*smooth(.74,1,f.w)+.10*(1-smooth(0,.10,Math.min(v,1-v)))));}]],
-   at:(u,v,p)=>{const x=mix(a,b,v),f=row(u,x),w=f.w,g=(c:1|2|3|4)=>between(table,x,c);inner.set(x,g(1),sign*g(2));outer.set(x,g(3)+.014*Math.sin(x*21+(front?1:3)),sign*g(4));
-    p.copy(inner).lerp(outer,w);over.set(0,Math.abs(outer.z-inner.z),sign*(inner.y-outer.y)).normalize();const arch=Math.sin(Math.PI*w),lift=(.024*arch**.7+(.004+.026*f.high)*Math.sin(Math.PI*Math.min(1,.16+.84*w))**.5)*(1-.4*smooth(.36,.50,Math.abs(x)));p.addScaledVector(over,f.below?-.020*arch:lift);
-    // Broken, not cut: long and slanting on its right, short on its left.
-    if(torn(v))p.x+=k===0?.030+.070*(w-.6)-.050*(noise(w*5+(front?0:3),1.3)-.4):.040*(noise(w*6+(front?0:3),9.9)-.4)-.030*w;p.y-=.030*p.x;}});
+  const sign=front?1:-1,table=front?FRONT:BACK,torn=(v:number)=>k===0&&v<.01||k===3&&v>.99,bind='scarf'+k,crease=(i:number,x:number)=>i<=0?0:i>=FOLDS?1:(i+.16*Math.sin(x*7+(front?.4:2.2))+.55*x)/FOLDS+.02;
+  const at=(w:number,high:number,under:number,v:number,p:THREE.Vector3)=>{
+   const x=mix(a,b,v),g=(c:1|2|3|4)=>between(table,x,c),arch=Math.sin(Math.PI*w);inner.set(x,g(1),sign*g(2));outer.set(x,g(3)+.014*Math.sin(x*21+(front?1:3)),sign*g(4));
+   p.copy(inner).lerp(outer,w);over.set(0,Math.abs(outer.z-inner.z),sign*(inner.y-outer.y)).normalize();
+   p.addScaledVector(over,under?-.020*arch:(.022*arch**.7+(.004+.028*high)*Math.sin(Math.PI*Math.min(1,.16+.80*w))**.5)*(1-.4*smooth(.36,.50,Math.abs(x))));
+   // Broken, not cut: long and slanting on its right, short on its left.
+   if(torn(v))p.x+=k===0?.050+.070*(w-.6)-.050*(noise(w*5+(front?0:3),1.3)-.4):.040*(noise(w*6+(front?0:3),9.9)-.4)-.030*w;p.y-=.030*p.x;};
+  // Every fold is a net of its own: a chisel leaves the crease between two of them sharp.
+  for(let i=0;i<FOLDS;i++){const row=(u:number)=>ridge[Math.round(u*(ridge.length-1))],across=(u:number,x:number)=>mix(crease(i,x),crease(i+1,x),row(u)[0]);
+   s.net({nu:ridge.length-1,nv,exact:true,flip:front,stuff:BURNT,bind,at:(u,v,p)=>at(across(u,mix(a,b,v)),row(u)[1],0,v,p),
+    blend:[[ASH,(p,u)=>.5*(1-row(u)[1])+.35*smooth(.45,.8,noise(p.x*9,p.y*13,p.z*13+3))],
+     [CHAR,(p,u,v)=>torn(v)?.9:Math.max(.80*smooth(.45,0,row(u)[1]),smooth(.61,.68,noise(p.x*17+5,p.y*22,p.z*22)*.8+.2*noise(p.x*60,p.y*60,p.z*60)+.24*smooth(.74,1,across(u,p.x))+.10*(1-smooth(0,.10,Math.min(v,1-v)))))]]});}
+  s.net({nu:2,nv,exact:true,flip:!front,stuff:CHAR,bind,at:(u,v,p)=>at(u,0,u>0&&u<1?1:0,v,p)});
+  // The faces of the joints, and of the breaks.
+  const rows=Array.from({length:FOLDS},(_,i)=>ridge.slice(i?1:0).map(([q,h])=>[i,q,h] as const)).flat();
+  for(const v of [0,1])s.net({nu:rows.length-1,nv:1,exact:true,flip:front===(v===1),stuff:CHAR,bind,shade:(_p,_u,d)=>1-.6*d,at:(u,d,p)=>{const [i,q,h]=rows[Math.round(u*(rows.length-1))],x=mix(a,b,v);at(mix(crease(i,x),crease(i+1,x),q),h,d,v,p);}});
  });
 }

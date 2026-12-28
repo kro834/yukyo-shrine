@@ -7,7 +7,7 @@ import {cling,SOAKED,wetness} from './_mire-mound.ts';
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x;
 const table=(rows:readonly (readonly [number,number])[])=>(y:number)=>{let i=0;while(i<rows.length-2&&y>rows[i+1][0])i++;const [a,p]=rows[i],[b,q]=rows[i+1],t=clamp((y-a)/(b-a));return mix(p,q,t);};
 /** Middle of the skull. The face is his own, not a mask: it wraps around the bone and ends in mud and hair. */
-export const SKULL:Vec=[0,.375,.285];
+const SKULL:Vec=[0,.375,.285];
 const wide=table([[-.128,.026],[-.112,.043],[-.09,.056],[-.06,.067],[-.03,.076],[0,.082],[.03,.0835],[.06,.081],[.09,.070],[.118,.046]]),deep=table([[-.128,.070],[-.112,.090],[-.09,.098],[-.06,.099],[-.03,.100],[0,.100],[.03,.102],[.06,.099],[.09,.084],[.118,.055]]);
 const CLAY:Stuff={color:'#a89e8a',rough:.55,wet:.10,mottle:.25};
 /** Everything that stood out has been worn down by water: a third of a nose, no lips, no lids. `m` mirrors the slant of the mouth. */
@@ -28,23 +28,24 @@ export function head(s:Sculpt,k:number,m:number){
  const blend:readonly Layer[]=[
   [DORO_DRY,cover((x,y)=>.90*tears(x,y)*smooth(.15,.45,noise(x*150,y*60))+.75*tide(x,y)*smooth(.25,.5,noise(x*40,y*20,4)))],
   // Matt and dead: they do not even answer the lamp he asks for.
-  [{...SUSU,color:'#120f0d',cavity:.42},cover((x,y)=>.94*smooth(.06,.55,socket(x,y)))],
-  // Silt has stayed wherever the water stood still: towards the edge, beside the nose, under the cheekbones.
-  [DORO_DRY,cover((x,y)=>clamp(.85*smooth(.043,.088,Math.hypot(x*1.12,y+.012)+.028*(noise(x*30,y*30,8)-.5))+.60*(mound(x,y,.052,-.058,.022,.036)+mound(x,y,-.050,-.056,.024,.038)+mound(x,y,.018,-.026,.012,.016)+mound(x,y,-.015,-.026,.012,.016))+.40*smooth(.48,.75,noise(x*55,y*42,3))))],
+  [{...SUSU,color:'#0c0a09',rough:1,cavity:.12},cover((x,y)=>.97*smooth(.06,.55,socket(x,y)))],
+  // Silt has stayed wherever the water stood still: towards the edge, beside the nose, under the cheekbones. Not in the
+  // sockets: anything laid over them would give them back their shine.
+  [DORO_DRY,cover((x,y)=>(1-smooth(.05,.40,socket(x,y)))*clamp(.85*smooth(.043,.088,Math.hypot(x*1.12,y+.012)+.028*(noise(x*30,y*30,8)-.5))+.60*(mound(x,y,.052,-.058,.022,.036)+mound(x,y,-.050,-.056,.024,.038)+mound(x,y,.018,-.026,.012,.016)+mound(x,y,-.015,-.026,.012,.016))+.40*smooth(.48,.75,noise(x*55,y*42,3))))],
   [SOAKED,(p,u,v)=>{const [a,y,x]=spot(u,v);return Math.max(mud(a,y),Math.abs(a)<1.5?runs(x,y):0);}],
   [HOLE,cover((x,y)=>smooth(.30,.70,mouth(x,y,-.001)))]];
- const hollow=(_p:THREE.Vector3,u:number,v:number)=>{const [a,y,x]=spot(u,v);return Math.abs(a)<1.5?1-.86*smooth(.20,.85,socket(x,y)):1;};
+ const hollow=(_p:THREE.Vector3,u:number,v:number)=>{const [a,y,x]=spot(u,v);return Math.abs(a)<1.5?1-.96*smooth(.20,.80,socket(x,y)):1;};
  s.net({nu:Math.round(36*k),nv:Math.round(44*k),flip:true,stuff:CLAY,blend,shade:hollow,
   bind:(_p,u,v)=>{const [a,y,x]=spot(u,v),low=smooth(-.050,-.074,y+.16*m*x)*smooth(1.7,1.0,Math.abs(a));return [['head',1-low],['jaw',low]];},
   at:(u,v,out)=>{const [a,y,x]=spot(u,v),c=Math.cos(a),front=smooth(0,.35,c),out0=front?relief(x,y)*front:0,z=c>0?deep(y)*c**.92:.095*c;out.set(SKULL[0]+x+Math.sin(a)*out0*.55,SKULL[1]+y,SKULL[2]+z+out0*(.35+.65*c));}});
 }
 /** Wet hair as one clumped sheet: over the skull, down the nape and out over the shoulders, where its ends are set in mud. */
 export function scalp(s:Sculpt,k:number,seed:number,on:(x:number,z:number,above?:number)=>Vec){
- const [cx,cy,cz]=SKULL,r=dice(seed),hair:Stuff={...KAMI_NO_KE,wet:.25,rough:.50,grain:.45,cavity:.62},wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a)),PART=.62;
+ const [cx,cy,cz]=SKULL,r=dice(seed),hair:Stuff={...KAMI_NO_KE,wet:.20,rough:.64,grain:.45,cavity:.55},wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a)),PART=.62;
  const clump=(b:number,q:number)=>Math.abs(Math.cos(b*6.5+2.2*noise(Math.cos(b)*2+seed,Math.sin(b)*2,q*1.6)));
  /** `b` is the bearing, 0 over the face; `q` runs from the crown (0) to the hairline (1) and on to the ends (2). */
  const spot=(b:number,q:number,off:number,out:THREE.Vector3)=>{
-  const s0=Math.abs(wrap(b)),side=Math.sign(wrap(b))||1,end=mix(mix(.74,1.30,smooth(.35,1.05,s0)),1.75,smooth(1.05,2.6,s0)),t=(s0<PART?q:Math.min(1,q))*end,lift=off+.004;
+  const s0=Math.abs(wrap(b)),side=Math.sign(wrap(b))||1,end=mix(mix(.82,1.30,smooth(.35,1.05,s0)),1.75,smooth(1.05,2.6,s0)),t=(s0<PART?q:Math.min(1,q))*end,lift=off+.004;
   // The whorl lies at the back of the crown: when his face is on the floor, the hair runs down towards you.
   const lean=.95*(1-smooth(.15,1,q)),y0=Math.cos(t),z0=Math.cos(b)*Math.sin(t);
   out.set(cx+Math.sin(b)*Math.sin(t)*(.089+lift),cy+(y0*Math.cos(lean)+z0*Math.sin(lean))*(.118+lift),cz-.004+(z0*Math.cos(lean)-y0*Math.sin(lean))*(.103+lift));
@@ -55,12 +56,12 @@ export function scalp(s:Sculpt,k:number,seed:number,on:(x:number,z:number,above?
   const fall=q-1,x=side*mix(mix(.110,.155,smooth(.9,1.5,s0)),.045,smooth(1.7,3.05,s0))*mix(1,1.25,noise(b*5,seed)),z=mix(.215,.045,smooth(.95,2.7,s0))-.05*noise(b*7+3,seed),y=on(x,z)[1]-.004,h=smooth(0,1,fall);
   const w=Math.sin(Math.PI*fall)*.018*smooth(2.6,1.2,s0);out.set(mix(out.x,x,h**1.3)+side*w,mix(out.y,y,mix(fall,h,.5)),mix(out.z,z,h));return out;};
  const v=new THREE.Vector3(),glue:Bind=(p,_u,w)=>{const far=smooth(.02,.17,Math.hypot(p.x-cx,p.y-cy,p.z-cz)-.105);return w<.5?'head':[['head',1-far],['neck',far*(1-far)*1.6],['chest',far*far]];};
- const N=Math.round(42*k),col=(u:number)=>{const b=u*Math.PI*2;return Math.abs(wrap(b))<PART?mix(1.10,1.50,noise(u*N*.83,seed)):mix(1.55,2,noise(u*N*.83,seed+4));},thick=(b:number,q:number)=>.0080*clump(b,q)*smooth(0,.35,q);
- // One sheet from the whorl to the ends. Over the face it stops as a fringe; there the columns beside it let go of each other.
- s.net({nu:N,nv:Math.round(15*k),closed:true,stuff:hair,shade:(_p,u,w)=>(.16+.60*clump(u*Math.PI*2,w*2)**1.3)*mix(.5,1,smooth(.02,.40,w)),bind:(p,u,w)=>glue(p,u,w*col(u)>1?1:0),at:(u,w,out)=>{const b=u*Math.PI*2,q=w*col(u);spot(b,q,thick(b,q),out);},
+ const N=Math.round(42*k),col=(u:number)=>{const b=u*Math.PI*2;return Math.abs(wrap(b))<PART?mix(1.10,1.50,noise(u*N*.83,seed)):mix(1.55,2,noise(u*N*.83,seed+4));},thick=(b:number,q:number)=>.0080*clump(b,q)*smooth(.10,.55,q);
+ // One sheet from the whorl to the ends; the whorl itself is dull and smooth, or all the clumps would run together in one star. Over the face it stops as a fringe; there the columns beside it let go of each other.
+ s.net({nu:N,nv:Math.round(15*k),closed:true,stuff:hair,shade:(_p,u,w)=>(.16+.60*mix(.4,clump(u*Math.PI*2,w*2),smooth(.10,.42,w))**1.3)*mix(.06,1,smooth(.03,.34,w)),bind:(p,u,w)=>glue(p,u,w*col(u)>1?1:0),at:(u,w,out)=>{const b=u*Math.PI*2,q=w*col(u);spot(b,q,thick(b,q),out);},
   cut:(u,w)=>Math.abs(Math.abs(wrap(u*Math.PI*2))-PART)<Math.PI/N&&w>.46});
  // What one sees of him when he crawls towards you: strands stuck together, running from the whorl down over the brow.
- for(let i=0;i<7;i++){const b=mix(-1.4,1.4,(i+.5*r()+.25)/7),end=Math.abs(b)<PART?mix(1.05,1.42,r()):1.02,way=.10*(r()-.5),points:Vec[]=[];for(const q of [.12,.40,.70,1])spot(b*mix(.8,1,q)+way*q,q*end,.0085+.004*Math.sin(Math.PI*q),v),points.push([v.x,v.y,v.z]);
+ for(let i=0;i<7;i++){const b=mix(-1.4,1.4,(i+.5*r()+.25)/7),end=Math.abs(b)<PART?mix(1.05,1.42,r()):1.02,way=.10*(r()-.5),points:Vec[]=[];for(const q of [.12,.40,.70,1])spot(b*mix(.8,1,q)+way*q,q*end,.0055*smooth(.05,.40,q)+.003*Math.sin(Math.PI*q),v),points.push([v.x,v.y,v.z]);
   s.strand(points,mix(.0085,.014,r()),.0014,{steps:6,flat:.30,stuff:hair,bind:'head'});}
  // Ends that cling to the brow and the temples, some of them across the face.
  for(const [b,x,y,w] of [[.42,.050,.020,.0060],[-.22,-.024,.044,.0045],[-.58,-.064,-.012,.0065],[.66,.069,-.030,.0055],[.10,.012,.052,.0040]] as const){
@@ -75,6 +76,8 @@ export function lock(s:Sculpt,d:number,name:string,long:number,front:boolean){
  for(let i=0;i<3;i++){const e=i/2,ax=x-(front?d*.030*e*e:0),ay=y+.026*e,az=z-.022+.050*e,end=long*mix(.80,1,r()),mid=.42+.12*r();
   s.strand([[ax-d*.012,ay+(front?.030:.050),az-.016],[ax+d*.004,ay,az+.004],[x+d*(.012-.012*e),y-long*mid,z+.044*(e-.5)],[x+d*.010+.005*(r()-.5),y-end,z+.022*(e-.5)]],mix(.018,.013,r()),.0008,{steps:5,flat:.30,stuff:wet,bind:p=>{const a=smooth(y+.012,y-.035,p.y),b=smooth(y-long*.38,y-long*.58,p.y);return [['head',1-a],[name,a*(1-b)],[name+'b',a*b]];}});}
 }
+/** The fingers are never out of the mud for long; crawling, they must not be the palest thing in the picture. */
+const WASHED:Stuff={...HADA,color:'#60574d'};
 const FINGERS=[{x:-.0290,z:.086,out:-.10,long:.090,r:.0090,bone:'a'},{x:-.0098,z:.091,out:-.02,long:.100,r:.0094,bone:'b'},{x:.0095,z:.087,out:.06,long:.094,r:.0089,bone:'b'},{x:.0275,z:.077,out:.17,long:.075,r:.0077,bone:'c'}] as const;
 /** A thin man's hand, flat on the floor with the fingers forward. The skin shows where the water has washed it: palm and
  * finger ends; the back is mud. `fine` is the hand he holds out to you. Bones: `<hand>a b c t` at the knuckles and the thumb, `…2` in the middle of the fingers. */
@@ -95,7 +98,7 @@ export function palm(s:Sculpt,k:number,name:string,d:number,at:Vec,fine:boolean)
    const web=smooth(.86,1,v),valley=.5-.5*Math.cos((x+.0005)*Math.PI*2/.0192);out.set(...P(x*(1-.05*web),mix(y,.024,.62*web*web),mix(-.022,.092,v)+skew-.007*web*valley));}});
  for(const [i,f] of FINGERS.entries()){
   const bend=(t:number)=>table([[0,.024],[.46,.0335],[.76,.0205],[1,.0085]])(t),thick=table([[0,1.0],[.16,1.16],[.32,.96],[.46,1.08],[.60,.86],[.76,.98],[.90,.88],[1,.45]]);
-  s.net({nu:n(fine?8:6),nv:n(fine?11:8),closed:true,flip:d<0,ends:[false,true],stuff:HADA,bind:(_p,_u,v)=>{const t=smooth(.36,.52,v),g=smooth(0,.08,v);return [[name,(1-g)*.6],[name+f.bone,(1-t)*(.4+.6*g)],[name+f.bone+'2',t]];},
+  s.net({nu:n(fine?8:6),nv:n(fine?11:8),closed:true,flip:d<0,ends:[false,true],stuff:WASHED,bind:(_p,_u,v)=>{const t=smooth(.36,.52,v),g=smooth(0,.08,v);return [[name,(1-g)*.6],[name+f.bone,(1-t)*(.4+.6*g)],[name+f.bone+'2',t]];},
    blend:[[SOAKED,(p,u,v)=>{const top=Math.cos(u*Math.PI*2);return Math.max(smooth(-.3,.45,top+.9*(dirt(p)-.5))*smooth(.86,.40,v+.42*(dirt(p,.8)-.5)),.75*line(v,0,[[.44,-1],[.44,1]],.03)*smooth(.2,-.2,top),.75*line(v,0,[[.76,-1],[.76,1]],.025)*smooth(.2,-.2,top),.8*smooth(.95,1,v),.55*smooth(.45,.8,dirt(p,1.3)));}]],
    at:(u,v,out)=>{const t=v*.985,a=u*Math.PI*2,R=f.r*thick(t),x0=f.x+Math.sin(f.out)*f.long*t,z0=f.z-.020+Math.cos(f.out)*(f.long+.020)*t,co=Math.cos(a),wr=.0009*Math.max(0,co)*Math.cos((t-.44)*90)*smooth(.10,0,Math.abs(t-.44));
     out.set(...P(x0+Math.sin(a)*R*.96,Math.max(.0008,bend(t)+co*R*(co>0?.94:1)+wr),z0+co*.10*R));}});
@@ -103,7 +106,7 @@ export function palm(s:Sculpt,k:number,name:string,d:number,at:Vec,fine:boolean)
   const x1=f.x+Math.sin(f.out)*f.long*.97,z1=f.z+f.long*.97,w=f.r*.70,grow=.008+.007*noise(i*3.3,d+2);
   s.net({nu:4,nv:2,exact:true,stuff:TSUME,bind:name+f.bone+'2',flip:d<0,at:(u,v,out)=>{const x=(u*2-1)*w*(1-.25*v*v),z=mix(-.013,grow*(1-.35*Math.abs(u-.4)),v);out.set(...P(x1+x,.0145-.006*smooth(-.014,.012,z)-(u*2-1)**2*.0028+.0008,z1+z));}});
  }
- s.net({nu:n(fine?8:6),nv:n(fine?8:6),closed:true,flip:d<0,ends:[false,true],stuff:HADA,bind:(_p,_u,v)=>{const a=smooth(.18,.40,v),b=smooth(.55,.72,v);return [[name,1-a],[name+'t',a*(1-b)],[name+'t2',a*b]];},
+ s.net({nu:n(fine?8:6),nv:n(fine?8:6),closed:true,flip:d<0,ends:[false,true],stuff:WASHED,bind:(_p,_u,v)=>{const a=smooth(.18,.40,v),b=smooth(.55,.72,v);return [[name,1-a],[name+'t',a*(1-b)],[name+'t2',a*b]];},
   blend:[[SOAKED,(p,u,v)=>smooth(-.2,.35,Math.cos(u*Math.PI*2)+.6*(dirt(p)-.5))*smooth(.66,.50,v)]],
   at:(u,v,out)=>{const a=u*Math.PI*2,R=table([[0,.0155],[.35,.0145],[.62,.0112],[.82,.0105],[1,.0050]])(v),x=table([[0,-.010],[.3,-.031],[.65,-.053],[1,-.066]])(v),z=table([[0,.002],[.3,.030],[.65,.062],[1,.092]])(v),y=table([[0,.026],[.3,.025],[.65,.020],[1,.009]])(v);out.set(...P(x+Math.sin(a)*R*.9,Math.max(.001,y+Math.cos(a)*R),z+Math.sin(a)*R*.45));}});
  s.net({nu:4,nv:2,exact:true,stuff:TSUME,bind:name+'t2',flip:d<0,at:(u,v,out)=>{const x=(u*2-1)*.0078,z=mix(-.014,.010,v);out.set(...P(-.0655+x*.9-z*-.35,.0165-.004*v-(u*2-1)**2*.003,.090+z+x*.4));}});

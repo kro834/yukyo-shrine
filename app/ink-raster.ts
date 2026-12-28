@@ -134,13 +134,17 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.globalAlpha=.16;ctx.fillStyle=skin.danger;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=skin.danger;ctx.lineWidth=Math.max(1.5,pin*.1);ctx.setLineDash([pin*.42,pin*.22]);ctx.stroke();ctx.setLineDash([]);
  }
  // Names keep their place and lie on top. A thing under a name moves aside, an opening under either is left out; nothing is cut in half by the frame.
- const draw:(()=>void)[]=[],names:(()=>void)[]=[],whole=-pin*.75,lights=marks.flatMap(m=>m.kind==='lantern'||m.kind==='clue'?[at(m.x/4,m.z/4)]:[]);
- const aside=(x:number,y:number):[number,number]=>{for(const [a,b] of lights){const dx=x-a,dy=y-b,d=Math.hypot(dx,dy),far=pin*1.25;if(d<far)return d<1?[a+far*.7,b-far*.7]:[a+dx/d*far,b+dy/d*far];}return [x,y];};
+ const draw:(()=>void)[]=[],names:(()=>void)[]=[],whole=-pin*.75,fixed:Placed[]=marks.flatMap(m=>{if(m.kind!=='lantern'&&m.kind!=='clue')return [];const [x,y]=at(m.x/4,m.z/4);return [{x,y,r:pin*1.25}];});
+ const aside=(x:number,y:number):[number,number]=>{for(const {x:a,y:b,r:far} of fixed){const dx=x-a,dy=y-b,d=Math.hypot(dx,dy);if(d<far)return d<1?[a+far*.7,b-far*.7]:[a+dx/d*far,b+dy/d*far];}return [x,y];};
+ // Plates are the largest marks: they find their place before the things, which then step aside from them too.
+ for(const m of marks)if(m.kind==='plate'){
+  const box=Math.max(view.cell*1.2,pin*1.1,18),[px,py]=at(m.x/4,m.z/4);if(!inside(px,py,whole))continue;
+  const [x,y]=aside(px,py);fixed.push({x,y,r:box*.6+pin*.6});taken.push({x,y,r:box*.5});draw.push(()=>plate(ctx,x,y,m,box,view.turn,skin));
+ }
  for(const m of marks){
-  if(m.kind==='toll')continue;let [x,y]=at(m.x/4,m.z/4);if(!inside(x,y,whole))continue;
+  if(m.kind==='toll'||m.kind==='plate')continue;let [x,y]=at(m.x/4,m.z/4);if(!inside(x,y,whole))continue;
   if(m.kind==='lantern'){named.set(m.kana,[x,y]);taken.push({x,y,r:pin*.72});names.push(()=>lantern(ctx,x,y,m,pin,view.turn,skin,bead[m.colour]));}
   else if(m.kind==='clue'){const known=named.get(m.kana);if(!known){taken.push({x,y,r:pin*.72});names.push(()=>name(ctx,x,y,m.kana,pin,skin.quiet,skin));}names.push(()=>paintIcon(ctx,m.colour,x+pin*.62,y-pin*.52,pin*.62,bead[m.colour],skin.ground,{hollow:true}));}
-  else if(m.kind==='plate'){const box=Math.max(view.cell*1.2,pin*1.1,18);[x,y]=aside(x,y);taken.push({x,y,r:box*.5});draw.push(()=>plate(ctx,x,y,m,box,skin));}
   else {const icon:MapIcon=m.kind==='stairs'?m.up?'up':'down':m.kind==='bead'?m.colour??'blue':m.kind,colour=m.kind==='bead'?bead[m.colour??'blue']:m.kind==='altar'?skin.way:skin.mark,size=m.kind==='altar'?pin*1.15:m.kind==='bead'?pin*.86:pin;[x,y]=aside(x,y);taken.push({x,y,r:size*.5});draw.push(()=>paintIcon(ctx,icon,x,y,size,colour,skin.ground));}
  }
  for(const [room,colour] of ink.glows){const r=ink.plan.rooms[room],[x,y]=at((r.x1+r.x2)/2,(r.z1+r.z2)/2);if(!inside(x,y,whole))continue;taken.push({x,y,r:pin*.4});draw.push(()=>paintIcon(ctx,colour,x,y,pin*.86,bead[colour],skin.ground,{hollow:true}));}
@@ -157,9 +161,18 @@ function name(ctx:CanvasRenderingContext2D,x:number,y:number,kana:string,pin:num
  ctx.font=`600 ${(pin*.92).toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=pin*.3;ctx.strokeText(kana,x,y);ctx.fillStyle=colour;ctx.fillText(kana,x,y);
 }
 /** A structure: one sign on a flat board, pale until it was used. */
-function plate(ctx:CanvasRenderingContext2D,x:number,y:number,m:Extract<MapMark,{kind:'plate'}>,box:number,skin:Readonly<MapSkin>){
+function plate(ctx:CanvasRenderingContext2D,x:number,y:number,m:Extract<MapMark,{kind:'plate'}>,box:number,turn:number,skin:Readonly<MapSkin>){
  const a=x-box/2,b=y-box/2;ctx.globalAlpha=.9;ctx.fillStyle=skin.ground;ctx.fillRect(a,b,box,box);ctx.globalAlpha=m.used?1:.5;ctx.strokeStyle=skin.gold;ctx.lineWidth=Math.max(1,box*.06);ctx.strokeRect(a,b,box,box);
- ctx.font=`600 ${(box*.68).toFixed(1)}px ${skin.serif}`;ctx.fillStyle=skin.name;ctx.fillText(m.sign,x,y+box*.03);ctx.globalAlpha=1;
+ ctx.fillStyle=skin.name;
+ if(m.mark){// A brush mark of twelve by twelve dabs, a row at a time.
+  const d=box*.84/12;ctx.beginPath();m.mark.forEach((row,j)=>{for(let i=0;i<row.length;){if(row[i]!=='#'){i++;continue;}let n=i;while(row[n]==='#')n++;ctx.rect(x+(i-6)*d,y+(j-6)*d,(n-i)*d,d*1.06);i=n;}});ctx.fill();
+ }else{ctx.font=`600 ${(box*.68).toFixed(1)}px ${skin.serif}`;ctx.fillText(m.sign,x,y+box*.03);}
+ if(m.way!==undefined){// One way only: a point on the side one leaps from.
+  const a=m.way*Math.PI/4+turn,dx=Math.sin(a),dy=-Math.cos(a),r=box*.62,w=box*.2;ctx.beginPath();ctx.moveTo(x+dx*(r+w*1.5),y+dy*(r+w*1.5));ctx.lineTo(x+dx*r-dy*w,y+dy*r+dx*w);ctx.lineTo(x+dx*r+dy*w,y+dy*r-dx*w);ctx.closePath();ctx.fillStyle=skin.gold;ctx.fill();
+ }
+ // Its name only where the sheet is large enough to be read.
+ if(m.name&&box>=22){ctx.font=`600 ${Math.max(10,box*.4).toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=box*.12;ctx.strokeText(m.name,x,y+box*.82);ctx.fillStyle=skin.name;ctx.fillText(m.name,x,y+box*.82);}
+ ctx.globalAlpha=1;
 }
 /** A lit lantern is its name on a paper disc, its flames below it and one stroke toward the next place; a dark one is only a name. */
 function lantern(ctx:CanvasRenderingContext2D,x:number,y:number,m:Extract<MapMark,{kind:'lantern'}>,pin:number,turn:number,skin:Readonly<MapSkin>,flame:string){

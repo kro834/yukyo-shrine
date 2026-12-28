@@ -37,7 +37,7 @@ const breast=(x:number,y:number,lift:number):Vec=>{
 const skirt:Bind=p=>{
  const a=Math.atan2(p.x,p.z+.020),front=p.z<-.02?smooth(.15,-.45,Math.cos(a)):0,loose=1-smooth(mix(.68,.80,front),mix(.92,.945,front),p.y),waist=smooth(.98,1.12,p.y),chest=smooth(1.14,1.34,p.y),out:[string,number][]=[['hips',(1-loose)*(1-waist)],['spine',waist*(1-chest)],['chest',chest]];if(loose<=0)return out;
  // In front of a thigh and behind it the cloth goes along with the leg, or the knee would come through it.
- const side=clamp(.5+p.x/.11),along=loose*smooth(.50,.72,p.y)*(p.z<-.02?front:.45*smooth(.15,.6,Math.cos(a))),left=loose-along;out.push(['thighL',along*side],['thighR',along*(1-side)]);
+ const side=clamp(.5+p.x/.11),along=loose*(p.z<-.02?smooth(.50,.72,p.y)*front:.80*smooth(.40,.60,p.y)*smooth(.15,.6,Math.cos(a))),left=loose-along;out.push(['thighL',along*side],['thighR',along*(1-side)]);
  const near=HEM.map(h=>[h.bone,Math.max(0,1-Math.abs(Math.atan2(Math.sin(a-h.bearing),Math.cos(a-h.bearing)))/1.42)] as const).sort((x,y)=>y[1]-x[1]).slice(0,2),sum=near[0][1]**1.6+near[1][1]**1.6;for(const [bone,w] of near)out.push([bone,left*w**1.6/sum]);
  return out.sort((x,y)=>y[1]-x[1]).slice(0,4);
 };
@@ -81,13 +81,16 @@ export function sleeve(s:Sculpt,d:number,o:{long:number;torn?:boolean}){
  const pipes=(q:number,h:number)=>{const x=q*3.1+.10*Math.sin(h*7+seed);return Math.sin(x*TAU+seed)*.62+.38*Math.sin(x*TAU*1.7+seed*2+h*2);};
  const at=(u:number,v:number,out:THREE.Vector3)=>{
   // A torn one ends in threads just below the elbow.
-  const q=where(v)-(o.torn?.085*noise(u*14,seed)*smooth(.62,.80,v):0),inner=.007*smooth(edge,.90,v)+.004*smooth(.90,1,v);line.getPointAt(q,c);line.getTangentAt(Math.min(.999,q),t);const flat=Math.hypot(t.x,t.z)||1,nx=t.z/flat,nz=-t.x/flat,r=mix(.050,.060,smooth(0,.35,q))-.010*smooth(.75,1,q),D=drop(q)+r,whole=r+D-inner*2,e=deep(u)*whole,h=clamp((e-r)/o.long),side=u<.5?1:-1;
-  const bag=mix(.030,.020,smooth(0,1,h))+.010*Math.sin(q*13+seed*2),sunk=e+inner,wide=(sunk<r?r*Math.sqrt(Math.max(0,1-(1-sunk/r)**2)):mix(r,bag,smooth(r,r+.13,sunk)))*Math.sqrt(clamp((whole-e)/.016))**.9-inner*.85,fold=(.030*smooth(.05,.9,h)*pipes(q,h)+.012*h*side*Math.sin(q*17+seed))*smooth(.32,.5,q);
-  const off=Math.max(.003,wide)*side+fold;out.set(d*(c.x+nx*off),c.y+r-inner-e,c.z+nz*off);
+  const q=where(v)-(o.torn?.085*noise(u*14,seed)*smooth(.62,.80,v):0),inner=(low?.014:.007)*smooth(edge,.90,v)+.004*smooth(.90,1,v);line.getPointAt(q,c);line.getTangentAt(Math.min(.999,q),t);const flat=Math.hypot(t.x,t.z)||1,nx=t.z/flat,nz=-t.x/flat,r=mix(.050,.060,smooth(0,.35,q))-.010*smooth(.75,1,q),D=drop(q)+r,whole=r+D-inner*2,e=deep(u)*whole,h=clamp((e-r)/o.long),side=u<.5?1:-1;
+  const bag=mix(.030,.020,smooth(0,1,h))+.010*Math.sin(q*13+seed*2),sunk=e+inner*(low?smooth(0,.02,e):1),wide=(sunk<r?r*Math.sqrt(Math.max(0,1-(1-sunk/r)**2)):mix(r,bag,smooth(r,r+.13,sunk)))*Math.sqrt(clamp((whole-e)/.016))**.9-inner*.85+.012*h*Math.sin(q*17+seed)*smooth(.32,.5,q),fold=.030*smooth(.05,.9,h)*pipes(q,h)*smooth(.32,.5,q);
+  // Deep inside the lining closes like a pocket; a flat lid would cut through the bends of the cloth.
+  const off=(v>.99?0:Math.max(mix(.007,.002,smooth(edge,.90,v)),wide)*side)+fold;out.set(d*(c.x+nx*off),c.y+r-inner-e,c.z+nz*off);
  };
  const bind:Bind=(p,u,v)=>{const q=where(v),r=.055,h=deep(u)*(drop(q)+r+r),hang=smooth(.045,.20,h)*smooth(.36,.56,q),lower=smooth(.20,.34,h),elbow=smooth(.60,.80,q),arm=smooth(.10,.30,q);
   return hang>.02?([[bones[0],hang*(1-lower)],[bones[1],hang*lower],['arm'+k,(1-hang)*(1-elbow)],['fore'+k,(1-hang)*elbow]] as [string,number][]):[['chest',1-arm],['arm'+k,arm*(1-elbow)],['fore'+k,arm*elbow]];};
- s.net({nu:low?16:18,nv:low?16:20,closed:true,flip:d<0,ends:[true,true],stuff:SILK,bind,at,
+ // Phones keep every row, or none would stand on the edge and the lining would show a hand's breadth; with fewer
+ // points round the sleeve it lies deeper, or the long flat sides would cut through it.
+ s.net({nu:low?10:18,nv:20,exact:true,closed:true,flip:d<0,ends:[true,false],stuff:SILK,bind,at,
   shade:(p,u,v)=>{const q=where(v),h=clamp(deep(u)*(drop(q)+.11)/(o.long+.11)),side=u<.5?1:-1;return (v>.93?.55:1)*(1-.42*smooth(.1,.6,h)*smooth(.1,-.8,pipes(q,h)*side))*mix(1,.85,h);},
   blend:[[BENI,(_p,_u,v)=>1-smooth(.012,.040,Math.abs(v-edge))],[KURO,(_p,_u,v)=>smooth(.875,.89,v)],[{...SILK,rough:.46,wet:.3},(_p,u,v)=>v>edge?0:.7*smooth(.86,.99,deep(u))],[DORO_DRY,(p,u,v)=>v>edge?0:.35*smooth(.10,.0,deep(u))*smooth(.4,.7,noise(p.x*24,p.y*24,p.z*24))]] as Layer[]});
 }
@@ -95,7 +98,8 @@ export function sleeve(s:Sculpt,d:number,o:{long:number;torn?:boolean}){
 /** Breeches, their tie below the knee, the thin shin and the split-toed sock. What the visitor sees of them is calf and heel. */
 export function leg(s:Sculpt,d:number){
  const k=d>0?'L':'R',low=s.detail<.7,x=(a:number)=>d*a,along=(t:number):Vec=>[x(HIP[0]),mix(KNEE[1],ANKLE[1],t),mix(KNEE[2],ANKLE[2],t)],bones=(p:THREE.Vector3):readonly (readonly [string,number])[]=>{const a=smooth(KNEE[1]+.05,KNEE[1]-.05,p.y),b=smooth(.115,.085,p.y);return [['thigh'+k,1-a],['shin'+k,a*(1-b)],['foot'+k,b]];};
- s.loft([{at:[x(.090),.92,-.045],rx:.092,rz:.100},{at:[x(.100),.70,-.122],rx:.084,rz:.070},{at:[x(.098),.52,-.205],rx:.080,rz:.070},{at:along(.06),rx:.074,rz:.066},{at:along(.17),rx:.062,rz:.060},{at:along(.215),rx:.045,rz:.045}],{around:low?9:10,steps:low?7:8,ends:[true,true],folds:{depth:.16,count:9,seed:d+4,from:.3,twist:.4},stuff:BREECHES,bind:bones,blend:hem(BREECHES,{top:.60,rough:.4,wet:.5,tide:.4,seed:5})});
+ // Slim where the cloth lies over them: a full thigh would come through the skirt at every raised knee.
+ s.loft([{at:[x(.080),.90,-.030],rx:.064,rz:.058},{at:[x(.092),.70,-.104],rx:.060,rz:.044},{at:[x(.096),.55,-.180],rx:.060,rz:.046},{at:along(.06),rx:.066,rz:.056},{at:along(.17),rx:.062,rz:.060},{at:along(.215),rx:.045,rz:.045}],{around:low?9:10,steps:low?7:8,ends:[true,true],folds:{depth:.16,count:9,seed:d+4,from:.3,twist:.4},stuff:BREECHES,bind:bones,blend:hem(BREECHES,{top:.60,rough:.4,wet:.5,tide:.4,seed:5})});
  s.loft([{at:along(.200),rx:.049},{at:along(.225),rx:.051},{at:along(.250),rx:.046}],{around:low?7:9,steps:2,ends:[true,true],stuff:KURO,bind:'shin'+k});
  const knot=along(.225);for(const [a,l] of [[.020,.115],[-.012,.085]] as const)s.strand([[knot[0]+x(a),knot[1],knot[2]+.046],[knot[0]+x(a*1.8),knot[1]-l*.45,knot[2]+.066],[knot[0]+x(a*2.6),knot[1]-l,knot[2]+.070]],.0075,.0050,{steps:4,flat:.4,stuff:KURO,bind:'shin'+k});
  s.limb([along(.19),along(.40),along(.62),along(.84),along(1.02)],[.043,.0465,.040,.0315,.034],{around:low?8:9,steps:low?7:8,stuff:HADA_K,bind:bones,blend:[[SOCK,p=>1-smooth(.150,.175,p.y)],[DORO_DRY,p=>.45*(1-smooth(.12,.26,p.y+.05*noise(p.x*40,p.z*40)))]]});

@@ -4,8 +4,8 @@ import {DORO_DRY,HOLE,KONKURI,KURO,MOMEN,SHIRAKI,SUSU,TSUME,WARA} from '../palet
 
 /** Half length and half depth of every storey. */
 export const W=.37,D=.17;
-const CONCRETE:Stuff={...KONKURI,grain:.56,weave:.35,mottle:.7},SOIL:Stuff={...DORO_DRY,color:'#3b332a',grain:.3},TAR:Stuff={...SUSU,rough:.60,mottle:.3},LOAM:Stuff={color:'#4a4034',rough:.97,grain:.68,weave:.5,mottle:.7},FRESH:Stuff={color:'#65615a',rough:.96,grain:.55,weave:.35,mottle:.6},EARTH:Stuff={color:'#57493a',rough:.97,grain:.3,weave:.5,mottle:.7},DUST:Stuff={...SHIRAKI,rough:.97,grain:0,mottle:.15},
- GLAZE:Stuff={color:'#3b4038',rough:.20,mottle:.30},BED:Stuff={color:'#49433a',rough:.97,mottle:.6},RUST:Stuff={color:'#3a2418',rough:.80,mottle:.5},BRASS:Stuff={color:'#54421f',rough:.46,metal:.55,mottle:.5},PLASTER:Stuff={...MOMEN,weave:.10,grain:.10,mottle:.12},SCRATCH:Stuff={color:'#5d5547',rough:.97,mottle:.5},NEWS:Stuff={color:'#6b5d45',rough:.93,grain:.44,mottle:.5},FISSURE:Stuff={color:'#2f2a22',rough:.97},
+const CONCRETE:Stuff={...KONKURI,grain:.60,weave:.55,mottle:.55},SOIL:Stuff={...DORO_DRY,color:'#3b332a',grain:.3},TAR:Stuff={...SUSU,rough:.60,mottle:.3},LOAM:Stuff={color:'#4a4034',rough:.97,grain:.68,weave:.5,mottle:.7},FRESH:Stuff={color:'#65615a',rough:.97,grain:.50,weave:.75,mottle:.6},EARTH:Stuff={color:'#57493a',rough:.97,grain:.3,weave:.5,mottle:.7},DUST:Stuff={...SHIRAKI,rough:.97,grain:0,mottle:.15},
+ GLAZE:Stuff={color:'#3b4038',rough:.80,mottle:.30},BED:Stuff={color:'#49433a',rough:.97,mottle:.6},RUST:Stuff={color:'#3a2418',rough:.80,mottle:.5},BRASS:Stuff={color:'#54421f',rough:.46,metal:.55,mottle:.5},PLASTER:Stuff={...MOMEN,weave:.22,grain:.55,mottle:.12},SCRATCH:Stuff={color:'#5d5547',rough:.97,mottle:.5},NEWS:Stuff={color:'#6b5d45',rough:.93,mottle:.5},PRINT:Stuff={color:'#3b3226',rough:.95},DAMP:Stuff={color:'#3d3a34',rough:.50,grain:.5,weave:.35,mottle:.4},RUNOFF:Stuff={color:'#4b3424',rough:.90,mottle:.5},TIE:Stuff={color:'#26241f',rough:.97},MORTARED:Stuff={color:'#6a655c',rough:.97,grain:.5,mottle:.4},FISSURE:Stuff={color:'#2f2a22',rough:.97},
  STRAW:Stuff={...WARA,color:'#5f5134'},BORDER:Stuff={...KURO,rough:.86},TIMBER:Stuff={...SHIRAKI,color:'#5f5346',grain:.62,mottle:.45},BOARDS:Stuff={...TIMBER,color:'#40362c'},BAMBOO:Stuff={color:'#5a4c33',rough:.6,grain:.4,mottle:.4},PEBBLE:Stuff={color:'#47433d',rough:.7,mottle:.5},PALE:Stuff={color:'#6e685e',rough:.8,mottle:.4};
 /** Net sizes follow the detail of the build, a little faster than the toolkit's own nets: phones must land under half. */
 export const share=(s:Sculpt)=>(n:number,least=1)=>Math.max(least,Math.round(n*s.detail**1.3));
@@ -20,8 +20,9 @@ export type Storey={bone:string;/** Height of its underside and its thickness. *
  /** Pieces that spalled off an arris: face, place along it 0…1, half width in metres, depth, 1 above and 0 below. */bites?:readonly (readonly [number,number,number,number,number])[];
  stuff:Stuff;/** How far the lowest course stands out at the bottom. */foot?:number;bands:readonly Band[];/** What a fresh break looks like. */fresh?:Stuff;blend?:readonly Layer[];/** Wear of the upper face. */sag?:(x:number,z:number)=>number;
  /** Dust on the upper edge, 0…1. */dust?:number;/** The upper or lower face can be looked at and is no joint; this is what it is made of. */above?:Stuff;below?:Stuff};
-/** Where the front of a storey stands at a place, for everything that is stuck to it. */
-export type Front=(x:number,y:number)=>number;
+/** Where the front (or face 4, the back) of a storey stands at a place, for everything that is stuck to it: the flat of the net
+ * itself and not the curve it was sampled from, or thin things would sink into it and float off it by turns. */
+export type Front=(x:number,y:number,face?:0|4)=>number;
 
 /** One storey, torn out of a house. Every course, chamfer and facet has its own normals: concrete is known by its crisp,
  * uneven arrises, and by nothing else at five metres. */
@@ -60,14 +61,20 @@ export function storey(s:Sculpt,o:Storey):Front{
    square((a,b,out)=>{if(up?b:1-b)rim(first+i+a,face,up,out);else wall(first+i+a,face,up?T:0,standing(up?T:0),out);},bitten||torn.has(face)?{stuff:fresh,blend:up?[powder]:undefined,shade:p=>.75+.5*n(p.x*60,p.y*60,p.z*60)}:{});}
  }
  const centre=new THREE.Vector3();
- for(const up of [0,1]){const seen=up?o.above:o.below,rings=seen?[0,.13,1]:[0,.26,.62];
+ for(const up of [0,1]){const seen=up?o.above:o.below,rings=seen?[0,.13,1]:[0,.30],nv=rings.length-1;
   // Between two storeys there is nothing: a hand's breadth in from the edge the surface gives no light back, and its middle is never seen.
   // What can be seen, roof and underside, is level inside its rim, or raking light would draw a star on it.
-  s.net({nu:total,nv:2,exact:true,closed:true,flip:!!up,...skin,stuff:seen??o.stuff,shade:seen?()=>.9:streak,blend:[...(seen?[]:own),...(up?[[DUST,(_p:THREE.Vector3,_u:number,v:number)=>settled*.55*(1-v)] as Layer]:[]),...(seen?[]:[[HOLE,(_p:THREE.Vector3,_u:number,v:number)=>v<.25?.08:v<.75?.72:1] as Layer])],
-   at:(u,v,out)=>{const i=Math.round(u*total);rim(i,faceOf(i),up,out);const j=Math.round(v*2),k=rings[j];centre.set(0,o.y+(up?T:0)+(j===1&&!seen?(n(out.x*30,2,out.z*30)-.5)*.010:0),0);out.lerp(centre,k);if(j)out.y=mix(out.y,centre.y,seen?1:.6);}});
+  s.net({nu:total,nv,exact:true,closed:true,flip:!!up,...skin,stuff:seen??o.stuff,shade:seen?()=>.9:streak,blend:[...(seen?[]:own),...(up?[[DUST,(_p:THREE.Vector3,_u:number,v:number)=>settled*.55*(1-v)] as Layer]:[]),...(seen?[]:[[HOLE,(_p:THREE.Vector3,_u:number,v:number)=>v<.5?.06:1] as Layer])],
+   at:(u,v,out)=>{const i=Math.round(u*total);rim(i,faceOf(i),up,out);const j=Math.round(v*nv);centre.set(0,o.y+(up?T:0),0);out.lerp(centre,rings[j]);if(j)out.y=mix(out.y,centre.y,seen?1:.6);}});
+  // The black in the middle needs no more than the eight corners.
+  if(!seen)s.net({nu:8,nv:1,exact:true,closed:true,flip:!!up,stuff:HOLE,bind:o.bone,at:(u,v,out)=>{const k=Math.round(u*8)%8;rim(starts[k],k,up,out).lerp(centre.set(0,out.y,0),v<.5?.22:1);out.y=o.y+(up?T-.006:.006);}});
  }
- const probe=new THREE.Vector3(),spot:Spot={x:0,z:D,nx:0,nz:1,corner:false,bite:[0,0]};
- return (x,y)=>{spot.x=x;const h=Math.max(.004,Math.min(T-.004,y-o.y));return place(spot,h,0,standing(h),probe).z;};
+ // The heights of the rows, as the bands above laid them, and with them the drawn net of front and back.
+ const levels:number[]=[0];for(const band of o.bands){const low=levels.at(-1)!,rows=band.rows??q(Math.max(1,(band.to-low)/.05),1);for(let j=1;j<=rows;j++)levels.push(mix(low,band.to,j/rows));}
+ const drawn=([0,4] as const).map(face=>levels.map(h=>Array.from({length:counts[face]+1},(_,i)=>wall(starts[face]+i,face,h,standing(h),new THREE.Vector3()))));
+ return (x,y,face=0)=>{const net=drawn[face?1:0],h=Math.max(0,Math.min(T,y-o.y)),d=face?-1:1;let r=0;while(r<levels.length-2&&h>levels[r+1])r++;
+  const across=(row:readonly THREE.Vector3[])=>{let i=0;while(i<row.length-2&&(row[i+1].x-x)*d<0)i++;const a=row[i],b=row[i+1];return mix(a.z,b.z,Math.max(0,Math.min(1,(x-a.x)/((b.x-a.x)||1e-6))));};
+  return mix(across(net[r]),across(net[r+1]),(h-levels[r])/(levels[r+1]-levels[r]));};
 }
 /** Stones of the mix that sit half in the surface: low domes looking along `out`. */
 export function gravel(s:Sculpt,bind:string,count:number,seed:number,spot:(r:()=>number,at:THREE.Vector3,out:THREE.Vector3)=>void,size:readonly [number,number]=[.006,.014]){
@@ -78,49 +85,60 @@ export function gravel(s:Sculpt,bind:string,count:number,seed:number,spot:(r:()=
 /** What is left of the plaster on the front of one storey. `edge` gives its left and right edge at a height, so that six of
  * them add up to one bar when nothing is left between the storeys. White finish on a brown scratch coat on old newspaper. */
 export function remnant(s:Sculpt,bone:string,home:string,front:Front,y:number,thick:number,seed:number,edge:(v:number,side:number)=>number){
- const q=share(s),nu=q(6,4),nv=q(Math.max(5,thick/.0165),4),n=(a:number,b:number)=>noise(a+seed*5.3,b+seed*2.9,seed),PROUD=.0085;
- // Chips have broken out of all four edges.
- const spot=(u:number,v:number,off:number,grow:number,out:THREE.Vector3)=>{const cut=(.020*smooth(.50,.85,noise(u*4.3+seed*3.17,v>.5?3.3:9.1,seed*1.9))+.004),h=v<.01?cut-grow*.5:v>.99?thick-cut+grow*.5:mix(.012,thick-.012,v),l=edge(v,-1)-grow,r=edge(v,1)+grow,x=mix(l,r,u);out.set(x,y+Math.max(.002,Math.min(thick-.002,h)),front(x,y+h)+off+.0022*(n(x*16,h*16)-.5));};
+ const q=share(s),nu=q(6,4),nv=q(Math.max(5,thick/.0165),4),n=(a:number,b:number)=>noise(a+seed*5.3,b+seed*2.9,seed),PROUD=.0085,lost=dice(seed*29+3),gone=[lost()<.5?-1:1,lost()<.5?1:0,.030+.022*lost()] as const;
+ // Plaster breaks in straight, short edges: chips out of all four sides, and one corner that is simply missing.
+ const spot=(u:number,v:number,off:number,grow:number,out:THREE.Vector3)=>{const corner=(up:number)=>up===gone[1]?gone[2]*Math.max(0,((u-.5)*2*gone[0]-.25)/.75):0,cut=.017*smooth(.45,.80,noise(u*5.3+seed*3.17,v>.5?3.3:9.1,seed*1.9))+.004+corner(v>.5?1:0),h=v<.01?cut-grow*.5:v>.99?thick-cut+grow*.5:mix(.012+corner(0),thick-.012-corner(1),v),bit=(side:number)=>side*(.012*n(v*23.7+side*4,1.9)-.004),l=edge(v,-1)-bit(-1)-grow,r=edge(v,1)-bit(1)+grow,x=mix(l,r,u);out.set(x,y+Math.max(.002,Math.min(thick-.002,h)),front(x,y+h)+off+.0022*(n(x*16,h*16)-.5));};
  const loop=2*(nu+nv),walk=(k:number):[number,number]=>{k%=loop;return k<nu?[k/nu,0]:k<nu+nv?[1,(k-nu)/nv]:k<2*nu+nv?[1-(k-nu-nv)/nu,1]:[0,1-(k-2*nu-nv)/nv];};
- s.net({nu,nv,exact:true,flip:true,stuff:PLASTER,bind:bone,occlusion:.3,shade:(p,u,v)=>1-.20*smooth(.55,.85,n(p.x*31,p.y*17))-.16*smooth(.16,0,Math.min(u,1-u))-.18*smooth(.50,.80,n(p.x*24,2.2))*smooth(.2,1,v),blend:[[SCRATCH,(_p,u,v)=>.42*smooth(.10,0,Math.min(u,1-u,v*.7,(1-v)*.7))]],at:(u,v,out)=>spot(u,v,PROUD,0,out)});
+ // Damp has come up from below and run down from the edge above; hands and backs have left it grey in the middle.
+ s.net({nu,nv,exact:true,flip:true,stuff:PLASTER,bind:bone,occlusion:.3,shade:(p,u,v)=>1-.22*smooth(.50,.85,n(p.x*37,p.y*23))-.14*smooth(.16,0,Math.min(u,1-u))-.20*smooth(.45,.80,n(p.x*31,2.2))*smooth(.2,1,v),blend:[[SCRATCH,(_p,u,v)=>.42*smooth(.10,0,Math.min(u,1-u,v*.7,(1-v)*.7))]],at:(u,v,out)=>spot(u,v,PROUD,0,out)});
  s.net({nu:loop,nv:1,exact:true,closed:true,flip:true,stuff:SCRATCH,bind:bone,at:(u,v,out)=>{const k=Math.round(u*loop),[a,b]=walk(k);spot(a,b,v>.5?PROUD:.002,v>.5?0:.003+.016*n((k%loop)*1.7,6)**2,out);}});
  s.net({nu:Math.min(nu,4),nv:Math.min(nv,3),exact:true,stuff:SCRATCH,bind:bone,at:(u,v,out)=>spot(u,v,.002,.004,out)});
- // Hairline cracks, and at the foot of some of them a shard of the finish that has already gone.
- const r=dice(seed*13+5),cracks=thick>.15?3:2,over=(out:THREE.Vector3)=>{out.z=front(out.x,out.y)+PROUD+.0031;};
- for(let i=0;i<cracks;i++){const x0=(r()-.5)*.15,run=(r()-.5)*.10,size=r()<.55?.011+.012*r():0,way=(h:number)=>x0+run*h+.022*(n(h*9+i*7,3)-.5),height=(k:number)=>i%2?k*.62:.38+k*.62;
-  if(s.detail===1||!i)s.net({nu:1,nv:4,exact:true,flip:true,stuff:FISSURE,bind:bone,occlusion:0,at:(u,v,out)=>{out.set(way(v)+(u-.5)*(.0010+.0014*Math.sin(v*Math.PI)),y+mix(.006,.994,height(v))*thick,0);over(out);}});
-  const k=i%2?.98:.02,cx=way(k),cy=y+height(k)*thick*.90+.05*thick;
-  if(size)s.net({nu:5,nv:1,exact:true,closed:true,flip:true,stuff:SCRATCH,bind:bone,occlusion:.3,shade:()=>.7,at:(u,v,out)=>{const a=u*Math.PI*2+i,far=v>.5?0:size*(.45+1.1*n(u*5*3.7+i,8.1)),long=Math.sin(a)*far*1.35;out.set(cx+Math.cos(a)*far*.62+run*long*4,cy+long,0);over(out);}});}
- // The newspaper stays with the wall: columns of print nobody can read any more.
- const rows=q(Math.max(3,thick/.03),2);s.net({nu:7,nv:rows,exact:true,flip:true,stuff:NEWS,bind:home,occlusion:.5,shade:(p,u)=>(Math.round(u*7)%3===1?1.15:.72)*(.75+.5*n(p.x*9,p.y*31)),blend:[[SCRATCH,p=>.9*smooth(.52,.66,n(p.x*19+7,p.y*17))]],at:(u,v,out)=>{spot(u,mix(.04,.96,v),.0026,0,out);const side=u*2-1;out.x+=side*(Math.abs(side)>.99?.006+.036*n(v*6.1+(side>0?3:0),7.7)**1.5:0);}});
+ // Cracks run in short straight pieces from an edge, fork, and end in nothing.
+ const r=dice(seed*13+5),lo=new THREE.Vector3(),hi=new THREE.Vector3(),crack=(from:readonly [number,number],to:readonly [number,number],wide:number,key:number,pieces:number)=>{const way=(i:number)=>[mix(from[0],to[0],i/pieces)+(i%pieces?.030*(n(i*3.7+key,8.3)-.5):0),mix(from[1],to[1],i/pieces)] as const;
+  s.net({nu:1,nv:pieces,exact:true,flip:true,stuff:FISSURE,bind:bone,occlusion:0,at:(u,v,out)=>{const i=Math.round(v*pieces),[a,h]=way(i);spot(.5,0,PROUD,0,lo);spot(.5,1,PROUD,0,hi);const at=Math.max(lo.y,Math.min(hi.y,y+h*thick));out.set(a+(u-.5)*wide*(i===pieces?.15:.6+.7*n(i*5.1,key)),at,front(a,at)+PROUD+.0019);}});return way;};
+ for(let i=0;i<(s.detail===1?2:1);i++){const x0=(i?1:-1)*(.018+.038*r()),up=(i+seed)%2,long=.55+.40*r(),h0=up?1:0,h1=up?1-long:long,way=crack([x0,h0],[x0+(r()-.5)*.075,h1],.0017,i*7,5);
+  if(s.detail===1&&thick>.10)crack(way(2),[way(2)[0]+(i?1:-1)*(.020+.022*r()),mix(way(2)[1],h1,.75)],.0011,i*7+3,3);}
+ // The newspaper stays with the wall. Lines of print, which nobody can read any more, stand out where the plaster has gone.
+ const rows=q(Math.max(3,thick/.03),2);s.net({nu:7,nv:rows,exact:true,flip:true,stuff:NEWS,bind:home,occlusion:.5,shade:p=>.72+.55*n(p.x*13,p.y*21),blend:[[SCRATCH,p=>.9*smooth(.52,.66,n(p.x*19+7,p.y*17))]],at:(u,v,out)=>{spot(u,mix(.04,.96,v),.0026,0,out);const side=u*2-1;out.x+=side*(Math.abs(side)>.99?.006+.036*n(v*6.1+(side>0?3:0),7.7)**1.5:0);}});
+ for(let i=0,all=Math.round(thick/.0125*s.detail);i<all;i++){const h=thick*(i+.5)/all,k=i%3-1,x0=k*.062-.027+.004*r(),x1=x0+.030+.022*r();if(r()<.12)continue;s.net({nu:1,nv:1,exact:true,flip:true,stuff:PRINT,bind:home,occlusion:.5,at:(u,v,out)=>{const x=mix(x0,x1,u),at=y+h+(v-.5)*.0042+x*.05;out.set(x,at,front(x,at)+.0045);}});}
 }
 /** A small flat hole that looks to the front. */
 const hole=(s:Sculpt,at:Vec,r:number,bind:string)=>s.net({nu:5,nv:1,exact:true,closed:true,flip:true,stuff:HOLE,bind,occlusion:0,at:(u,v,p)=>{const a=u*Math.PI*2+at[0]*50,k=v>.5?0:r*(.75+.5*noise(u*5,at[0]*90));p.set(at[0]+Math.cos(a)*k,at[1]+Math.sin(a)*k*.8,at[2]);}});
+
+/** What tells poured stone from everything else: the line where two boards of the mould met, with the skin of cement that ran
+ * into it, and the plugged holes of the ties that held them. */
+const seam=(s:Sculpt,bone:string,front:Front,face:0|4,h:number,x0:number,x1:number,seed:number)=>{const d=face?-1:1,nu=share(s)(Math.max(2,Math.abs(x1-x0)/.05),1);
+ for(const lip of [0,1])s.net({nu,nv:1,exact:true,flip:true,stuff:lip?PALE:FISSURE,bind:bone,occlusion:.4,at:(u,v,p)=>{const x=mix(x0,x1,u),y=h+.0035*(noise(x*23,seed)-.5)+(lip?.0024:0)+(v-.5)*(lip?.0022:.0030)*(.4+1.2*noise(x*47,seed+3));p.set(x,y,front(x,y,face)+d*(lip?.0022:.0010));}});};
+const tie=(s:Sculpt,bone:string,front:Front,face:0|4,x:number,h:number)=>{const d=face?-1:1;s.net({nu:s.detail<1?6:9,nv:2,exact:true,closed:true,stuff:TIE,bind:bone,occlusion:.3,blend:[[MORTARED,(_p,_u,v)=>v>.4?.8:0]],at:(u,v,p)=>{const a=u*Math.PI*2,k=v<.25?.0145*(.92+.16*noise(u*7+x*31,h*9)):v<.75?.0095:0;p.set(x+d*Math.sin(a)*k,h+Math.cos(a)*k*.96-(v>.25?.0012:0),0);p.z=front(p.x,p.y,face)+d*.0016;}});};
 
 /** The six storeys from the ground up. `turned` is the second house: another corner is gone, bath and stairs have changed places. */
 export function house(s:Sculpt,levels:readonly {bone:string;y:number;thick:number}[],turned:boolean,plaster:(bone:string,home:string,front:Front,y:number,thick:number,k:number)=>void){
  const m=turned?-1:1,order=turned?[0,2,1,3,4,5]:[0,1,2,3,4,5],small=s.detail<1,mirror=(c:readonly (readonly [number,number])[])=>turned?[c[3],c[2],c[1],c[0]]:c,other=(i:number)=>turned?[0,7,6,5,4,3,2,1][i]:i,faces=(list:readonly number[])=>list.map(other),bites=(list:readonly (readonly [number,number,number,number,number])[])=>list.map(([f,t,...rest])=>[other(f),turned?1-t:t,...rest] as const);
  levels.forEach(({bone,y,thick:T},k)=>{const what=order[k],base={bone,y,thick:T,seed:k+(turned?11:1)};let front:Front;
+  // Water stands on the joints and creeps down from them: the same grey, darker, and with a dull gloss under a lamp.
+  const damp:Layer=[DAMP,p=>.85*smooth(.50,.66,noise(p.x*7.3+k*3.1,p.z*7.3,k*1.7)+.30*(p.y-y)/T-.10)];
   const on=(x:number,h:number,off:number):Vec=>[x,y+h,front(x,y+h)+off],pits=(count:number,seed:number)=>{const r=dice(seed);for(let i=0;i<Math.round(count*s.detail);i++){const x=(r()<.5?-1:1)*(.14+r()*.17);hole(s,on(x,.02+r()*(T-.04),.0012),.0022+.0030*r()**2,bone);}};
   if(what===0){
    // Foundation: poured against rough boards into the ground, soil still on it, two bars that somebody bent back.
-   front=storey(s,{...base,cuts:mirror([[.075,.05],[.05,.08],[.10,.065],[.055,.045]]),torn:faces([1,2,6,5]),stuff:CONCRETE,bites:bites([[0,.12,.045,.026,1],[0,.84,.055,.034,0],[4,.3,.07,.045,1],[4,.72,.04,.03,0]]),blend:[[SOIL,p=>.9*smooth(y+T*.62,y+.01,p.y+.09*(noise(p.x*9,p.z*9,3)-.5))]],foot:.010,bands:[{to:.060,out:-.002},{to:.128,out:.006},{to:T,out:-.004}],below:SOIL,dust:.9});
+   front=storey(s,{...base,cuts:mirror([[.075,.05],[.05,.08],[.10,.065],[.055,.045]]),torn:faces([1,2,6,5]),stuff:CONCRETE,bites:bites([[0,.12,.045,.026,1],[0,.84,.055,.034,0],[4,.3,.07,.045,1],[4,.72,.04,.03,0]]),blend:[damp,[RUNOFF,p=>turned?0:.75*smooth(.30,.36,-p.x)*smooth(y+.145,y+.10,p.y)*smooth(.35,.6,noise(p.z*26,p.x*20,4))],[SOIL,p=>.9*smooth(y+T*.62,y+.01,p.y+.09*(noise(p.x*9,p.z*9,3)-.5))]],foot:.010,bands:[{to:.060,out:-.002},{to:.128,out:.006},{to:T,out:-.004}],below:SOIL,dust:.9});
    gravel(s,bone,22,5,(r,at,out)=>{const end=r()<.5?-1:1,z=(r()-.5)*.22;if(r()<.5){at.set(end*(W-.012),y+.03+r()*.15,z);out.set(end,.1,z*2);}else{const x=end*(.14+r()*.16);at.set(x,y+.015+r()**1.5*.12,front(x,y+.06)-.001);out.set(x*.4,-.1,1);}});pits(9,4);
+   for(const h of [.060,.128]){seam(s,bone,front,0,y+h,-.29,-.115,k+h*90);seam(s,bone,front,0,y+h,.115,.29,k+h*70);seam(s,bone,front,4,y+h,.27,-.26,k+h*50);}
+   for(const x of [-.225,.205])tie(s,bone,front,0,x,y+.096+x*.02);for(const x of [-.21,.015,.23])tie(s,bone,front,4,x,y+.094);
    if(!turned){const bar=(points:readonly Vec[])=>s.limb(points,[.0072,.0068,.0070,.0066],{around:small?4:6,steps:small?6:10,stuff:RUST,bind:bone,shade:p=>.75+.5*noise(p.x*60,p.y*60,p.z*60)});
     bar([[-.30,y+.135,.085],[-.352,y+.139,.092],[-.386,y+.125,.090],[-.392,y+.072,.080],[-.370,y+.030,.082]]);bar([[-.29,y+.130,-.075],[-.356,y+.128,-.078],[-.392,y+.150,-.070],[-.396,y+.196,-.052],[-.378,y+.222,-.030]]);}
   }else if(what===1){
-   // Washroom: one course of tiles is left on the front and round the ends, glazed, with the bed of those that fell.
-   front=storey(s,{...base,cuts:mirror([[.045,.06],[.07,.05],[.05,.05],[.065,.055]]),torn:faces([3,7]),stuff:CONCRETE,bites:bites([[0,.80,.04,.024,0],[4,.6,.07,.040,0],[4,.25,.04,.03,1]]),bands:[{to:.042,out:.003,rows:1},{to:.100,out:.000,stuff:BED,rows:1},{to:T,out:.003,rows:1}]});
+   // Washroom: one course of tiles is left on the front and round the ends, with the bed of those that fell. The glaze is dull with lime: polished, four of them would light up like windows in a torch.
+   front=storey(s,{...base,cuts:mirror([[.045,.06],[.07,.05],[.05,.05],[.065,.055]]),torn:faces([3,7]),stuff:CONCRETE,bites:bites([[0,.80,.04,.024,0],[4,.6,.07,.040,0],[4,.25,.04,.03,1]]),blend:[damp],bands:[{to:.042,out:.003,rows:1},{to:.100,out:.000,stuff:BED,rows:1},{to:T,out:.003,rows:1}]});
    const tile=(x:number,h:number,z:number,turn:number,seed:number)=>{const w=.0505,lean=(noise(seed*3.7,1)-.5)*.24,nod=(noise(seed*2.3,4)-.5)*.24,c=Math.cos(turn),d=Math.sin(turn),dirt=.45+.75*noise(seed*5.1,2),spot=(a:number,b:number,k:number,p:THREE.Vector3)=>{const f=a*w*(k?.90:1),g=b*w*(k?.90:1),out=(k?.0075:-.003)+f*lean+g*nod;p.set(x+f*c+out*d,y+h+g,z-f*d+out*c);},glaze:Skin={stuff:GLAZE,bind:bone,shade:()=>dirt};
     // Each has one flat face, set a little askew: a lamp flashes in one of them and leaves its neighbours dark.
-    s.net({nu:1,nv:1,exact:true,flip:true,...glaze,at:(u,v,p)=>spot(u-.5,v-.5,1,p)});s.net({nu:4,nv:1,exact:true,closed:true,flip:true,...glaze,stuff:{...GLAZE,rough:.7},at:(u,v,p)=>{const i=Math.round(u*4)%4;spot([-.5,.5,.5,-.5][i],[-.5,-.5,.5,.5][i],v>.5?1:0,p);}});};
+    s.net({nu:1,nv:1,exact:true,flip:true,...glaze,at:(u,v,p)=>spot(u-.5,v-.5,1,p)});s.net({nu:4,nv:1,exact:true,closed:true,flip:true,...glaze,at:(u,v,p)=>{const i=Math.round(u*4)%4;spot([-.5,.5,.5,-.5][i],[-.5,-.5,.5,.5][i],v>.5?1:0,p);}});};
    let i=0;for(const x of [-.296,-.2445,-.193,-.1415,.1415,.193,.2445,.296]){i++;if(i===3||i===6)continue;tile(x,.071,front(x,y+.071)-.0005,0,i);}
    for(const e of [1,-1])for(const z of [-.103,-.0515,0,.0515,.103]){i++;if(i===11||i===17)continue;tile(e*(W-.004+(noise(e*W*2.1+base.seed*7.7,3.3,z*2.1+base.seed*3.1)-.5)*.026),.071,z,e*Math.PI/2,i);}
    gravel(s,bone,6,15,(r,at,out)=>{const x=(r()<.5?-1:1)*(.14+r()*.16);at.set(x,y+.012+r()*.02,front(x,y+.02));out.set(x*.3,-.2,1);});
   }else if(what===2){
    // A step of the stairs: hollowed by feet, its brass edge torn off; the groove with the screw holes is still there.
-   front=storey(s,{...base,cuts:mirror([[.06,.045],[.05,.06],[.055,.05],[.05,.07]]),torn:faces([1,3,6]),stuff:CONCRETE,bites:bites([[0,.17,.05,.040,0],[4,.35,.09,.045,1]]),blend:[[SUSU,p=>p.z>.1?.55*smooth(y+.06,y,p.y):0]],foot:-.004,bands:[{to:T-.046,out:.001},{to:T-.040,out:.017,rows:1},{to:T-.010,out:.013,stuff:BED,rows:1},{to:T,out:.017,rows:1}],sag:(x,z)=>.014*smooth(.24,.02,Math.abs(x+.03*m))*smooth(-.15,.12,z)});
-   for(const x of [-.285,-.205,.135,.215,.30])hole(s,on(x,T-.025,.0015),.0052,bone);pits(5,9);
+   front=storey(s,{...base,cuts:mirror([[.06,.045],[.05,.06],[.055,.05],[.05,.07]]),torn:faces([1,3,6]),stuff:CONCRETE,bites:bites([[0,.17,.05,.040,0],[4,.35,.09,.045,1]]),blend:[damp,[SUSU,p=>p.z>.1?.55*smooth(y+.06,y,p.y):0]],foot:-.004,bands:[{to:T-.046,out:.001},{to:T-.040,out:.017,rows:1},{to:T-.010,out:.013,stuff:BED,rows:1},{to:T,out:.017,rows:1}],sag:(x,z)=>.014*smooth(.24,.02,Math.abs(x+.03*m))*smooth(-.15,.12,z)});
+   for(const x of [-.285,-.205,.135,.215,.30])hole(s,on(x,T-.025,.0015),.0052,bone);pits(5,9);seam(s,bone,front,4,y+.058,.29,-.29,k*3.3);for(const x of [-.17,.12])tie(s,bone,front,4,x,y+.086);tie(s,bone,front,0,-.24*m,y+.060);
    // Where the concrete spalled off below, the bar it was meant to protect has rusted through.
    s.limb([[m*-.300,y+.016,.138],[m*-.235,y+.019,.144],[m*-.165,y+.015,.137]],[.0062],{around:small?4:6,steps:small?3:6,stuff:RUST,bind:bone,shade:p=>.6+.7*noise(p.x*70,p.y*60,p.z*60)});
    s.strip([on(.225*m,T-.022,.004),on(.262*m,T-.024,.006),on(.300*m,T-.036,.020),on(.322*m,T-.068,.026),on(.310*m,T-.096,.014)],.028,{across:[-.2*m,1,.2],thick:.0022,steps:small?4:7,ragged:.25,curl:.10,stuff:BRASS,bind:bone});

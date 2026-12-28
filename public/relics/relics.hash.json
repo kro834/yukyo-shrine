@@ -1,0 +1,8 @@
+{
+ "sources": [
+  "scripts/relic-paint.ts",
+  "app/relics/geometry.ts",
+  "app/relics/finish.ts"
+ ],
+ "sha256": "6bc5bd8ed6864f25e89380ab2b0baafe20f888393f3c0678346862164b532da7"
+}

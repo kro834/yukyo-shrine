@@ -5,22 +5,25 @@ import {DORO_DRY,DOU,GOFUN,HADA_K,HOLE,KOBOKU,TSUME,URUSHI,URUSHI_WORN,WARA} fro
 
 /** The timber of 遠見の厨子: the cabinet with its two leaves, the plank that was put in where an image should have stood, and the
  * stilts. `d` is the side of the long arm, +1 its own left. */
-export const NECK_TOP=2.24,SLOT={wide:.16,low:2.28,high:2.62},EYE=(SLOT.low+SLOT.high)/2;
+const SLOT={wide:.16,low:2.28,high:2.62};
+export const NECK_TOP=2.24,EYE=(SLOT.low+SLOT.high)/2;
 /** Front plane of the frame, and the plank behind it. The slot, this depth and the length of the leaves are its sight cone:
  * leaves straight ahead hide the last of the plank at 37°, leaves laid open at 53°. */
 const FRONT=.120,LEAF={wide:.112,thick:.011},HINGE={under:FRONT+.002,over:FRONT+.0145},PLANK=(HINGE.under+HINGE.over)/2-.100;
-/** Deeper than the lacquer of the furniture: the box has to stay the one black thing between a brown robe and a white face. */
-const BLACK:Stuff={...URUSHI,color:'#16100d',rough:.30,mottle:.25,grain:.3},WEAR:Stuff={...URUSHI_WORN,mottle:.2,grain:.35},BARE:Stuff={color:'#5a4b3a',rough:.9,grain:.9,mottle:.2},NAIL:Stuff={color:'#1d1917',rough:.55,metal:.3};
+/** Deeper and duller than the lacquer of the furniture: the box has to stay the one black thing between a brown robe and a white
+ * face, and polished it would throw the visitor's own lamp back brighter than the face does. */
+const BLACK:Stuff={...URUSHI,color:'#16100d',rough:.58,mottle:.25,grain:.3},WEAR:Stuff={...URUSHI_WORN,mottle:.2,grain:.35},BARE:Stuff={color:'#5a4b3a',rough:.9,grain:.9,mottle:.2},NAIL:Stuff={color:'#1d1917',rough:.55,metal:.3};
 
 const euler=new THREE.Euler();
 /** Share of the lines a hand-made net keeps in each direction on small machines. */
 export const fine=(s:Sculpt)=>s.detail**.85;
 type Board={turn?:Vec;/** Lines along the board besides its edges. */lines?:readonly number[];rows?:number;/** Metres the middle stands off the ends. */bow?:number;chips?:number;/** The side that stays whole, because a gap there would show what is behind. */whole?:-1|1;seed?:number;edge?:number;stuff?:Stuff;worn?:Stuff;/** Where hands have held it, by place across and along. */held?:(a:number,b:number)=>number;also?:readonly Layer[];shade?:(a:number,b:number)=>number;bind:Bind};
 /** A sawn board: `size` runs across, along, through. It bows, its arrises are broken at uneven places, and there the lacquer is gone. */
-export function board(s:Sculpt,at:Vec,size:Vec,o:Board){
+function board(s:Sculpt,at:Vec,size:Vec,o:Board){
  const [w,h,t]=size.map(x=>x/2),e=Math.min(o.edge??.003,t*.55),inner=s.detail<.8?[]:o.lines??[0],seed=o.seed??1,chips=o.chips??.006,rows=Math.max(1,Math.round((o.rows??5)*fine(s)));
- // Around the board: broad face, edge, back, edge. The last number is how bare it is rubbed: only the narrow side, or the brown would run across the whole face.
- const loop=[[-w+e,t,.2],...inner.map(a=>[a,t,0]),[w-e,t,.2],[w,t-e,1],[w,-t+e,1],[w-e,-t,.2],...[...inner].reverse().map(a=>[a,-t,0]),[-w+e,-t,.2],[-w,-t+e,1],[-w,t-e,1]],n=loop.length;
+ // Around the board: broad face, edge, back, edge. The last number is how bare it is rubbed: only the narrow side, or the brown
+ // would run across the whole face, which has no line of its own in between on phones.
+ const rub=inner.length?.2:0,loop=[[-w+e,t,rub],...inner.map(a=>[a,t,0]),[w-e,t,rub],[w,t-e,1],[w,-t+e,1],[w-e,-t,rub],...[...inner].reverse().map(a=>[a,-t,0]),[-w+e,-t,rub],[-w,-t+e,1],[-w,t-e,1]],n=loop.length;
  const middle=Array.from({length:rows-1},(_,i)=>mix(-h,h,(i+1+.5*(noise(i*3.1,seed)-.5))/rows)),along=s.detail<.8?[-h,...middle,h]:[-h,-h+e,...middle,h-e,h],nv=along.length-1,q=new THREE.Quaternion().setFromEuler(euler.set(...(o.turn??[0,0,0])));
  const cell=(u:number,v:number)=>{const j=Math.round(v*nv);return {k:loop[Math.round(u*n)%n],b:along[j],end:j===0||j===nv};};
  s.net({nu:n,nv,exact:true,closed:true,flip:true,ends:[true,true],stuff:o.stuff??BLACK,bind:o.bind,shade:o.shade?(_p,u,v)=>{const c=cell(u,v);return o.shade!(c.k[0],c.b);}:undefined,
@@ -44,12 +47,14 @@ function plank(s:Sculpt,knot:boolean){
  const rim=(p:Hole,x:number,y:number)=>p.norm((x-p.x)/p.rx,(y-p.y)/p.ry),k=fine(s),nu=2*Math.round(18*k),nv=Math.round(48*k);
  const run=(t:number,stops:readonly (readonly [number,number])[])=>{let i=1;while(i<stops.length-1&&t>stops[i][0])i++;const [a,x]=stops[i-1],[b,y]=stops[i];return mix(x,y,(t-a)/(b-a));};
  const across=(t:number)=>Math.sign(t)*run(Math.abs(t),[[0,0],[.16,1.15],[.74,5.1],[1,W]]),down=(t:number)=>run(t,[[0,-H],[.11,-9.5],[.27,-6.5],[.47,.5],[.74,6.2],[.81,8],[.94,11],[1,H]]);
- const spot=(u:number,v:number)=>{
-  const i=Math.round(u*nu),j=Math.round(v*nv),back=i===0||i===nu||j===0||j===nv;let x=across(Math.max(-1,Math.min(1,(i-nu/2)/(nu/2-1)))),y=down(Math.max(0,Math.min(1,(j-1)/(nv-2))));
+ const place=(i:number,j:number)=>{
+  const back=i===0||i===nu||j===0||j===nv;let x=across(Math.max(-1,Math.min(1,(i-nu/2)/(nu/2-1)))),y=down(Math.max(0,Math.min(1,(j-1)/(nv-2))));
   const over=Math.max(0,Math.abs(y)-(H-CORNER));x*=(W-CORNER+Math.sqrt(Math.max(0,CORNER*CORNER-over*over)))/W;
   for(const p of holes){const g=rim(p,x,y),near=p.rx>1?.13:.24;if(Math.abs(g-1)<near){x=p.x+(x-p.x)/g;y=p.y+(y-p.y)/g;}}
   return {x,y,back};
  };
+ // Shape, shade and every coat of paint ask for the same places.
+ const found:ReturnType<typeof place>[]=[],spot=(u:number,v:number)=>{const i=Math.round(u*nu),j=Math.round(v*nv);return found[j*(nu+1)+i]??=place(i,j);};
  // Adze work: long shallow troughs side by side, each struck in several blows.
  const edges=[-8,-6.3,-4.3,-2.4,-.6,1.2,3.1,4.7,6.6,8],adze=(x:number,y:number)=>{let i=0;while(i<edges.length-2&&x>edges[i+1])i++;const t=(x-edges[i])/(edges[i+1]-edges[i])*2-1,beat=3.4+1.5*noise(i*7.3,2),c=(y+20+i*2.7)/beat,f=(c-Math.floor(c))*2-1;return .13*(t*t-.45)+.085*(f*f-.45)+.05*(noise(i*3.7,Math.floor(c))-.5);};
  const depth=(x:number,y:number)=>{
@@ -75,7 +80,7 @@ function plank(s:Sculpt,knot:boolean){
 /** The low hipped lid, out of one block: a corner is gone, where it once hit a lintel. */
 function lid(s:Sculpt,broken:Vec){
  const E=.004,around:[number,number,number,number][]=[[-1,1,E,0],[-.35,1,0,0],[.4,1,0,0],[1,1,-E,0],[1,1,0,-E],[1,0,0,0],[1,-1,0,E],[1,-1,-E,0],[.3,-1,0,0],[-.45,-1,0,0],[-1,-1,E,0],[-1,-1,0,E],[-1,.1,0,0],[-1,1,0,-E]];
- const rings=[[.112,.102,2.656],[.157,.147,2.655],[.160,.150,2.659],[.160,.150,2.671],[.156,.146,2.676],[.104,.074,2.699],[.050,.001,2.720]],n=around.length,nv=rings.length-1;
+ const rings=[[.112,.102,2.656],[.157,.147,2.655],[.160,.150,2.659],[.160,.150,2.674],[.156,.146,2.680],[.102,.072,2.7005],[.050,.001,2.720]],n=around.length,nv=rings.length-1;
  const gone=(k:readonly number[],j:number)=>k[0]===broken[0]&&k[1]===broken[2]&&(k[2]!==0||k[3]!==0)&&j>0&&j<6;
  s.net({nu:n,nv,exact:true,closed:true,flip:true,ends:[false,true],stuff:BLACK,bind:'cabinet',
   blend:[[WEAR,(p,u,v)=>{const k=around[Math.round(u*n)%n],j=Math.round(v*nv);return gone(k,j)?1:j===2||j===3?.2+.8*noise(p.x*37,p.z*37,4):j===4||j===6?.2:0;}],[DORO_DRY,(p,_u,v)=>v>.7?.16*smooth(.3,.7,noise(p.x*31,p.z*31,2)):0]],
@@ -90,10 +95,12 @@ export function cabinet(s:Sculpt,d:number,variant:number){
  board(s,[0,mid+.004,-.102],[.238,.426,.012],{lines:[-.05,.028,.036],rows:5,bow:-.004,seed:3,bind,shade:(a,b)=>Math.abs(a-.032)<.006&&b>-.15?.25:1});
  for(const k of [-1,1])board(s,[k*.114,mid+.004,z],[deep-.014,.426,.012],{turn:[0,k*QUARTER,0],lines:[.02],rows:4,bow:.004,seed:7+k,bind});
  // Frame of the slot. Each stile stands up beside the edge of its leaf like a rebate: shut, not a hair of white may show.
- board(s,[d*.0990,mid+.004,HINGE.over-.012],[.042,.426,.040],{rows:6,whole:d>0?-1:1,seed:11,bind,held:(_a,b)=>.6*smooth(.10,.02,Math.abs(b))});board(s,[-d*.0990,mid+.004,HINGE.under-.008],[.042,.426,.036],{rows:5,whole:d>0?1:-1,seed:12,bind});
- for(const [y,seed] of [[2.262,13],[2.640,14]] as const){board(s,[0,y,FRONT-.010],[.040,.162,.020],{turn:[0,0,QUARTER],rows:2,seed,bind});board(s,[d*.0565,y+(y<EYE?.006:-.006),FRONT+.006],[.022,.046,.0125],{turn:[0,0,QUARTER],lines:[],rows:1,seed:seed+4,bind});}
+ // On bars this narrow a broad arris would bend the light around them like around a rod.
+ board(s,[d*.0990,mid+.004,HINGE.over-.012],[.042,.426,.040],{edge:.002,rows:6,whole:d>0?-1:1,seed:11,bind,held:(_a,b)=>.6*smooth(.10,.02,Math.abs(b))});board(s,[-d*.0990,mid+.004,HINGE.under-.008],[.042,.426,.036],{edge:.002,rows:5,whole:d>0?1:-1,seed:12,bind});
+ for(const [y,seed] of [[2.262,13],[2.640,14]] as const){board(s,[0,y,FRONT-.010],[.040,.162,.020],{turn:[0,0,QUARTER],edge:.002,rows:2,seed,bind});board(s,[d*.0565,y+(y<EYE?.006:-.006),FRONT+.006],[.022,.046,.0125],{turn:[0,0,QUARTER],edge:.002,lines:[],rows:1,seed:seed+4,bind});}
  board(s,[0,2.243,z],[.236,.216,.014],{turn:[QUARTER,0,0],rows:2,seed:21,bind});
- s.loft([{at:[0,EYE,FRONT-.018],rx:.107,rz:.198,round:0},{at:[0,EYE,-.06],rx:.107,rz:.198,round:0}],{around:12,steps:1,ends:[false,true],stuff:HOLE,bind,occlusion:0});
+ // The dark lines the box from inside, and only from inside: who stands close under it looks up past the plank into the lid.
+ s.loft([{at:[0,EYE,FRONT-.018],rx:.107,rz:.198,round:0},{at:[0,EYE,-.06],rx:.107,rz:.198,round:0}],{around:12,steps:1,ends:[false,true],flip:true,stuff:HOLE,bind,occlusion:0});
  for(const [x,y,tip] of [[d*.093,2.647,.3],[-d*.106,2.303,-.2]] as const)s.slab([x,y,FRONT+(x*d>0?.0125:.0015)],[.011,.010,.006],{bevel:.002,turn:[0,0,tip],stuff:NAIL,bind});
  lid(s,variant?[d,0,1]:[d,0,-1]);plank(s,!variant);
 }
@@ -108,7 +115,7 @@ export function leaves(s:Sculpt,d:number){
   for(const h of [-.13,.125])s.limb([[x+k*.004,y+h-.019,z-.004],[x+k*.004,y+h+.019,z-.004]],[.0062],{around:6,steps:1,stuff:DOU,bind});
  }
  const [x,y,z]=KNOT(d),stuff:Stuff={color:'#6e655a',rough:.95,grain:.3,mottle:.4};
- s.ball([x,y,z],[.0135,.0175,.0165],{around:9,steps:7,stuff,bind:'leafOver',push:p=>{const a=Math.atan2(p.y-y,p.z-z),g=.0028*Math.sin(a*3+(p.x-x)*260);p.y+=g*Math.sin(a);p.z+=g*Math.cos(a);}});
+ s.ball([x,y,z],[.0135,.0175,.0165],{around:8,steps:6,stuff,bind:'leafOver',push:p=>{const a=Math.atan2(p.y-y,p.z-z),g=.0028*Math.sin(a*3+(p.x-x)*260);p.y+=g*Math.sin(a);p.z+=g*Math.cos(a);}});
  for(const [name,side,long] of [['cordA',1,.140],['cordB',-1,.118]] as const)s.limb([[x+d*.002,y-.006,z+side*.004],[x+d*.006,y-.045,z+side*.011],[x+d*.003,y-.095,z+side*.008],[x+d*.004,y-long,z+side*.013]],[.0045,.0038,.0038,.0050],{around:5,steps:6,stuff,shade:(_p,_u,v)=>.7+.3*Math.abs(Math.sin(v*24)),bind:p=>p.y>y-.022?'leafOver':name});
 }
 export const cordTip=(d:number,first:boolean):Vec=>{const [x,y,z]=KNOT(d);return [x+d*.004,y-(first?.140:.118),z+(first?.013:-.013)];};
@@ -117,20 +124,21 @@ export const cordTip=(d:number,first:boolean):Vec=>{const [x,y,z]=KNOT(d);return
 export function stilt(s:Sculpt,k:'L'|'R',side:number){
  const bind='shin'+k,x=(y:number)=>side*(y>.7?.10:mix(.12,.10,y/.7)),seed=side*3.7+9,wet:Stuff={...KOBOKU,rough:.26,wet:.7},soak=.17+.05*noise(seed,1);
  // The pole runs up between the great toe and the others and along the shin.
- s.loft([0,.012,.10,.25,.40,.56,.72,.88].map((y,i)=>({at:[x(y)+.007*(noise(i*1.7,seed)-.5)*(i>1?1:0),y,.005*(noise(i*2.3,seed+4)-.5)] as Vec,rx:[.017,.0265,.0295,.029,.0285,.027,.0265,.022][i],rz:[.016,.0255,.028,.0295,.028,.0275,.026,.022][i],turn:y*1.2})),{around:9,steps:12,ends:[true,true],stuff:KOBOKU,bind,
+ s.loft([0,.012,.10,.25,.40,.56,.72,.88].map((y,i)=>({at:[x(y)-side*.016*smooth(.66,.88,y)+.007*(noise(i*1.7,seed)-.5)*(i>1?1:0),y,.005*(noise(i*2.3,seed+4)-.5)] as Vec,rx:[.017,.0265,.0295,.029,.0285,.027,.0245,.014][i],rz:[.016,.0255,.028,.0295,.028,.0275,.025,.015][i],turn:y*1.2})),{around:9,steps:12,ends:[true,true],stuff:KOBOKU,bind,
   push:(p,u,v)=>{const a=u*Math.PI*2,r=.0024*(noise(a*1.4+seed,v*7)-.5)+.0042*mound(a-3.1,v,.4,.34,.7,.035)+.004*mound(a-3.1,v,-1.4,.62,.7,.03);p.x+=Math.sin(a)*r;p.z+=Math.cos(a)*r;},
   blend:[[DORO_DRY,p=>.75*smooth(soak-.02,soak+.01,p.y+.03*noise(p.x*60,p.z*60))*(1-smooth(soak+.02,soak+.16,p.y+.05*noise(p.x*50,p.z*50,3)))],[wet,p=>1-smooth(soak-.05,soak,p.y+.03*noise(p.x*60,p.z*60))]]});
  const bx=x(.6);
  board(s,[bx+side*.004,.594,-.050],[.082,.150,.088],{turn:[Math.PI/2,0,side*.05],lines:[-.012],rows:3,seed:41+side,chips:.012,edge:.006,stuff:KOBOKU,worn:{...KOBOKU,color:'#4a3d30'},bind,also:[[DORO_DRY,p=>.5*smooth(.3,.7,noise(p.x*40,p.y*40,p.z*40))]]});
- // The end of the thigh: more of it is never seen, because the robe lies on it.
- s.loft([{at:[side*.10,1.16,0],rx:.030,rz:.033},{at:[side*.10,.950,0],rx:.030,rz:.034}],{around:7,steps:1,level:true,stuff:HADA_K,bind:'thigh'+k});
+ // The end of the thigh: more of it is never seen, because the robe lies on it. It and the knee stand closer to the middle than
+ // the joints do: at the side the cloth lags behind a lifted leg, and a leg as wide as the robe would come through.
+ s.loft([{at:[side*.080,1.07,0],rx:.014,rz:.016},{at:[side*.080,.950,0],rx:.022,rz:.027}],{around:7,steps:1,level:true,stuff:HADA_K,bind:'thigh'+k});
  foot(s,bind,bx,side);lashing(s,bind,bx,side,k==='L');
 }
 /** Sole on the block, the pole gripped between the toes. */
 function foot(s:Sculpt,bind:string,x:number,side:number){
  const at=(a:number,y:number,z:number):Vec=>[x+side*a,.641+y,z],skin:Stuff={...HADA_K},soil:readonly Layer[]=[[DORO_DRY,p=>.6*(1-smooth(.645,.668,p.y))]];
  // Shin and heel in one piece, then the foot itself towards the ball.
- s.loft([{at:at(-.008,.340,-.002),rx:.022,rz:.026},{at:at(-.008,.318,-.002),rx:.033,rz:.036},{at:at(-.004,.23,-.030),rx:.028,rz:.036},{at:at(0,.12,-.066),rx:.0205,rz:.027},{at:at(.002,.075,-.080),rx:.027,rz:.028},{at:at(.003,.035,-.092),rx:.026,rz:.033},{at:at(.003,.004,-.094),rx:.022,rz:.028}],{around:8,steps:8,level:true,ends:[true,false],stuff:skin,blend:soil,bind});
+ s.loft([{at:at(-.022,.335,-.002),rx:.018,rz:.022},{at:at(-.021,.312,-.002),rx:.025,rz:.029},{at:at(-.014,.23,-.028),rx:.024,rz:.032},{at:at(0,.12,-.066),rx:.0205,rz:.027},{at:at(.002,.075,-.080),rx:.027,rz:.028},{at:at(.003,.035,-.092),rx:.026,rz:.033},{at:at(.003,.004,-.094),rx:.022,rz:.028}],{around:8,steps:8,level:true,ends:[true,false],stuff:skin,blend:soil,bind});
  s.loft([{at:at(.003,.034,-.098),rx:.021,rz:.030},{at:at(.003,.036,-.062),rx:.025,rz:.033},{at:at(.004,.027,-.030),rx:.032,rz:.024},{at:at(.006,.017,-.004),rx:.039,rz:.016}],{around:8,steps:4,ends:[true,true],stuff:skin,blend:soil,bind,push:p=>{p.y=Math.max(p.y,.641);}});
  const toe=(a:number,out:number,long:number,r:number)=>{s.limb([at(a,.013,-.012),at(a+out*.4,.017,long*.5),at(a+out,.007,long),at(a+out*1.1,-.005,long+.009)],[r,r*.92,r*.98,r*.55],{around:5,steps:3,flat:.8,stuff:skin,blend:[[TSUME,p=>p.y>.641+.004&&p.z>long-.004?.8:0]],bind});};
  toe(-.034,-.006,.044,.0125);toe(.032,.007,.041,.0095);toe(.044,.012,.028,.0085);

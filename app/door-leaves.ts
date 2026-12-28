@@ -25,7 +25,7 @@ const photo=(name:string)=>({normal:`/materials/${name}_nor_gl.jpg`,roughness:`/
 /** Every sliding door of a stage in four draws: paper, wood, pull and the frame around them. Only doors in sight are
  * packed into the instances, and a matrix is written only when a door comes into view, leaves it or moves. `lift` is the
  * height of the ground where it is not flat. */
-export function createDoorLeaves(scene:THREE.Scene,states:readonly DoorState[],look:DoorLook,finish:(material:THREE.MeshStandardMaterial)=>void,lift?:(x:number,z:number)=>number){
+export function createDoorLeaves(scene:THREE.Scene,states:readonly DoorState[],look:DoorLook,finish:(material:THREE.MeshStandardMaterial)=>void,lift?:(x:number,z:number,floor?:number)=>number){
  const gothic=look==='gothic',modern=look==='modern';
  const wood=new THREE.MeshStandardMaterial({color:'#251914',roughness:.88,vertexColors:true}),paper=new THREE.MeshStandardMaterial({color:gothic?'#716658':'#b7af9b',roughness:.97,vertexColors:true});
  // The stage paints by name.
@@ -55,7 +55,7 @@ export function createDoorLeaves(scene:THREE.Scene,states:readonly DoorState[],l
  const leaves=[instanced(paperGeometry,paper,'fusuma-paper'),instanced(leafWoodGeometry,wood,'fusuma-wood')],pulls=instanced(pullGeometry,metal,'fusuma-pull'),frames=instanced(frame,wood,'fusuma-frames'),all=[...leaves,pulls,frames];
  // It lies in a hollow of the leaf and throws no shadow of its own.
  pulls.castShadow=false;
- const places=states.map(({spec:d})=>new THREE.Matrix4().makeRotationY(d.alongX?0:Math.PI/2).setPosition(d.x,(d.floor??0)+(lift?.(d.x,d.z)??0),d.z)),leaf=new THREE.Matrix4();
+ const places=states.map(({spec:d})=>new THREE.Matrix4().makeRotationY(d.alongX?0:Math.PI/2).setPosition(d.x,(d.floor??0)+(lift?.(d.x,d.z,d.floor)??0),d.z)),leaf=new THREE.Matrix4();
  /** What is packed by one rule: parts that slide, parts that stay, and which door every slot shows how far open. */
  const row=(sliding:THREE.InstancedMesh[],still:THREE.InstancedMesh[],to:number)=>({sliding,still,to,shown:new Int32Array(states.length).fill(-1),slid:new Float64Array(states.length).fill(NaN),count:0});
  const doors=row(leaves,[frames],Infinity),handles=row([pulls],[],PULL_TO);let rehearsing=false;

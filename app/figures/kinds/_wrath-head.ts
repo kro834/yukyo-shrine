@@ -5,7 +5,7 @@ import {line,mound,pit} from '../relief.ts';
 import {ASH,BURNT,CHAR,GESSO,GLAZED,along,cell,facets,scorched} from './_wrath-wood.ts';
 
 /** Middle of the face in the figure. Its own measures run in metres from there: x to its left, y up. */
-export const FACE:Vec=[0,2.200,.158];
+const FACE:Vec=[0,2.200,.158];
 type Two=readonly [number,number];
 const both=(x:number,y:number,points:readonly Two[],w:number,taper=false)=>line(Math.abs(x),y,points,w,taper);
 /** Where the white half ends and the burnt half begins. */
@@ -59,9 +59,11 @@ export function head(s:Sculpt){
   // Strands of unequal strength, three columns to each: a groove, a back and a flank.
   LOCKS=16,lock=(u:number)=>{const x=u*LOCKS,i=Math.floor(x+1e-6),t=x-i;return (.45+.55*dice(i%LOCKS+61)())*(t<.2?0:t<.5?1:.72);};
  s.loft(([[2.412,.090,.100,.006],[2.392,.120,.132,.012],[2.350,.143,.155,.016],[2.28,.148,.156,.012],[2.20,.146,.142,.008],[2.10,.128,.118,.004],[2.035,.100,.095,0]] as const).map(([y,rx,rz,z])=>({at:[0,y,z] as Vec,rx,rz,round:.86})),{around:LOCKS*3,steps:9,level:true,stuff:CHAR,bind:'head',cut:(u,v)=>Math.abs(u-.5)>.355&&v>.22,
-  push:(p,u)=>{const h=hair(p),k=1+(h*(.013*lock(u)-.002)+(1-h)*-.006)/Math.max(.05,Math.hypot(p.x,p.z));p.x*=k;p.z=.01+(p.z-.01)*k;p.y+=.010*h*(noise(p.x*20,p.z*20)-.5);sunk(p);},
+  push:(p,u)=>{const h=hair(p),k=1+(h*(.013*lock(u)-.002)+(1-h)*-.006)/Math.max(.05,Math.hypot(p.x,p.z));p.x*=k;p.z=.01+(p.z-.01)*k;
+   // No two strands are equally broad, and none runs straight.
+   const sway=h*(.075*Math.sin(u*31.4+1.3)+.060*Math.sin(p.y*36+u*25)),x=p.x;p.x=x*Math.cos(sway)+p.z*Math.sin(sway);p.z=p.z*Math.cos(sway)-x*Math.sin(sway);p.y+=.016*h*(noise(p.x*20,p.z*20)-.5);sunk(p);},
   shade:(p,u)=>scorched(p)*mix(1,.30+.80*lock(u),hair(p)),blend:[[GLAZED,p=>smooth(.60,.74,noise(p.x*9,p.y*5,p.z*9+7))],[ASH,(p,u)=>.55*lock(u)*smooth(2.20,2.39,p.y)*smooth(.32,.62,noise(p.x*14,p.y*9,p.z*14+3))]]});
- const nt=n(11);facets(s,{nu:nt,nv:3,bind:'head',seed:137,ash:.75,at:(i,j,p)=>{const a=i%nt/nt*Math.PI*2,q=[0,.52,.62,1][j],w=j<3?.90+.20*noise(Math.sin(a)*2+3,Math.cos(a)*2):1,e=1/1.18;p.set(Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**e*.088*q*w,[2.416,2.432,2.410,2.412][j]+.012*(noise(a*3,j)-.5)*(j<3?1:0),.006+Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**e*.098*q*w);sunk(p);}});
+ const nt=n(11);facets(s,{nu:nt,nv:3,bind:'head',seed:137,ash:.4,shade:()=>.7,at:(i,j,p)=>{const a=i%nt/nt*Math.PI*2,q=[0,.52,.62,1][j],w=j<3?.70+.55*noise(Math.sin(a)*2+3,Math.cos(a)*2):1,e=1/1.18;p.set(Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**e*.088*q*w,[2.408,2.428,2.408,2.412][j]+.030*(noise(Math.sin(a)*3+j,Math.cos(a)*3)-.5)*(j<3?1:0),.006+Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**e*.098*q*w);sunk(p);}});
  // Ears: a long lobe on the white side, a stump on the burnt one.
  const ear=(d:number,stuff:Stuff,ry:number)=>s.ball([d*.143,2.180,.018],[.018,ry,.040],{around:10,steps:9,turn:[.12,d*.22,d*-.05],stuff,bind:d>0?'faceL':'faceR',blend:[CHAR,p=>d<0?1:smooth(.45,.62,noise(p.x*30,p.y*44,p.z*44))],
   push:p=>{const y=(p.y-2.180)/ry,z=p.z-.018,rim=Math.hypot(y*.8-.12,z/.042);p.x+=d*(.010*smooth(.95,.70,Math.abs(rim-.75)*2)-.016*smooth(.60,.15,rim));if(y<-.45)p.z+=.012*(-.45-y);}});

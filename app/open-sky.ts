@@ -60,7 +60,8 @@ const DOME=`varying vec3 ray;
 uniform sampler2D cloud;uniform vec4 moonAt;uniform vec3 horizon,zenith,moonColor;uniform float clock,stars;
 float starHash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 void main(){
- vec3 d=normalize(ray);float up=max(d.y,0.0),m=dot(d,moonAt.xyz);
+ // Below the horizon, where a pond is all there is, stand the same stars once more.
+ vec3 d=normalize(ray);d.y=abs(d.y);float up=max(d.y,0.0),m=dot(d,moonAt.xyz);
  vec3 c=mix(horizon,zenith,pow(up,.42));vec2 uv=d.xz/(up+.16);
  #if SKY_FULL
   float n=texture2D(cloud,uv*.055+clock*vec2(.0011,.0004)).r*.62+texture2D(cloud,uv*.17-clock*vec2(.0017,-.0006)).g*.38;

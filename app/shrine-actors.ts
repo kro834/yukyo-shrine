@@ -15,7 +15,8 @@ import type {Preferences} from './preferences.ts';
 import type {Enemies,Enemy} from './shrine-gameplay';
 /** Whether something standing here could be in the viewer's sight; walls and closed doors hide the rest. */
 export type Sees=(x:number,z:number,floor:number)=>boolean;
-export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false,finish:(material:THREE.MeshStandardMaterial)=>void=finiteFixture){
+import {LOW_DROP} from './structures/crouch.ts';
+export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false,finish:(material:THREE.MeshStandardMaterial)=>void=finiteFixture,stoop:(x:number,z:number,facing:number)=>number=()=>0){
   const mergeFixed=mergeEnemyParts;
   const cloth=new THREE.MeshStandardMaterial({color:'#302822',metalness:0,roughness:.97});
   const skin=new THREE.MeshStandardMaterial({color:'#928477',roughness:.94});
@@ -100,7 +101,7 @@ export function createEnemyMeshes(scene:THREE.Scene,enemies:Enemies,human=false,
       a.animate(e,time);const away=viewer?Math.hypot(e.position.x-viewer.x,e.position.z-viewer.z):0;
       // Near ones stay even behind a corner: a lamp may throw their shadow into view.
       a.root.visible=enabled&&away<range&&(reveal||away<16||sees(e.position.x,e.position.z,e.floor));a.echoGroup.visible=reveal;if(!a.root.visible)continue;
-      a.root.position.set(e.position.x,e.floor,e.position.z);a.root.rotation.y=e.facing;
+      const bent=e.floor<.5?stoop(e.position.x,e.position.z,e.facing):0;a.root.position.set(e.position.x,e.floor-LOW_DROP*bent+(enemies.aloft?.(e)??0),e.position.z);a.root.rotation.set(.5*bent,e.facing,0,'YXZ');
       // A sleeper only breathes; an omen-bound pursuer resolves out of nothing over its last 1.5 s.
       a.root.rotation.z=e.dormant?Math.sin(time*.0006+e.id)*.004:0;const wake=e.wakeIn??0;a.root.scale.setScalar(wake>1.5?.02:1-(wake/1.5)*.98);a.sync();
     }

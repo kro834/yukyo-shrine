@@ -9,6 +9,7 @@ import type {RunProgress} from './run-progress.ts';
 import {riding,type Moment,type Place} from './run-state.ts';
 import type {Tools} from './run-tools.ts';
 import type {Enemy} from './shrine-gameplay.ts';
+import {UPSTAIRS} from './relief.ts';
 import {rayHits} from './spatial.ts';
 /** Half the view as a cosine: what stands within it is looked at. */
 const VIEW=Math.cos(.75);
@@ -20,11 +21,11 @@ const FIRST_BEAT=70;
 const HOTEL={pace:1.45,reach:54};
 /** Everything that threatens, and the little of it that the visitor can know. True distances never leave this module. */
 export function createThreat(place:Place,now:Moment,run:RunProgress,night:RunNight,tools:Tools){
-  const {stage,camera,enemies,pursuer,goal,cues}=place,known=new KnownThreat(),foes:Foe[]=[],masks:DirectorMask[]=[];
+  const {stage,camera,enemies,pursuer,goal,cues,layout:{hill}}=place,known=new KnownThreat(),foes:Foe[]=[],masks:DirectorMask[]=[];
   let director:EncounterDirector|null=null,said:Known=known.step(0,[]),pursued=false,contact=false,sighted=false,told=false,notice=0;
   const flat=(e:Enemy)=>Math.hypot(e.position.x-camera.position.x,e.position.z-camera.position.z),level=(e:Enemy)=>Math.abs(e.floor-now.elevation)<1;
   const inView=(p:Position)=>{const yaw=camera.rotation.y,dx=p.x-camera.position.x,dz=p.z-camera.position.z,d=Math.hypot(dx,dz);return d<1e-6||(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d>=VIEW;};
-  const clear=(e:Enemy)=>!rayHits(now.walls,camera.position.x,camera.position.y,camera.position.z,e.position.x,e.floor+FACE,e.position.z);
+  const clear=(e:Enemy)=>{const {x,y,z}=camera.position;return !rayHits(now.walls,x,y,z,e.position.x,e.floor+FACE,e.position.z)&&!(hill&&now.elevation<UPSTAIRS&&e.floor<UPSTAIRS&&hill(x,z,y,e.position.x,e.position.z,e.floor+FACE));};
   /** The strongest suspicion in view; `darkOnly` counts only gauges filled by movement in the dark, for the one lesson about it. */
   const noticeLevel=(darkOnly=false)=>{
     let strongest=0;

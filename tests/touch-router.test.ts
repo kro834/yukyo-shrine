@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {touchLayout,PETALS,type SlotId} from '../app/touch-layout.ts';
-import {TouchRouter,strays,type TouchEvent,type TouchState} from '../app/touch-router.ts';
+import {TouchRouter,kitRule,strays,type TouchEvent,type TouchState} from '../app/touch-router.ts';
 import {spendTouches} from '../app/touch-action.ts';
 import {ActionState} from '../app/action-state.ts';
 const P=touchLayout(390,844,{top:47,right:0,bottom:34,left:0}),L=touchLayout(844,390,{top:0,right:47,bottom:21,left:47}),M=touchLayout(390,844,{top:47,right:0,bottom:34,left:0},{mirror:true});
@@ -48,6 +48,13 @@ test('道具: hold, slide and lift uses; a tap pins it open; the middle, too far
 test('in a chase, or with a single thing in the bag, a tap acts and no petals open',()=>{
  const k=P.slots.kit,a=make(P,state({instantKit:true}));a.down(1,k.x,k.y,0);a.up(1,.04);assert.deepEqual(a.take(),[press('kit'),release('kit')]);a.down(1,k.x,k.y,1);assert.deepEqual(drain(a,1,1.08),[press('kit')]);assert.ok(!a.wheel);
  const b=make(P,state({instantKit:true,only:'mirror'}));b.down(1,k.x,k.y,0);b.up(1,.04);assert.deepEqual(b.take(),[{type:'petal',id:'mirror'}]);
+});
+test('the kit: a hunted visitor lays a ward at once, and no bag hides its mirror',()=>{
+ assert.deepEqual(kitRule(['bell','ward','mirror'],true,false),{instantKit:true,only:null});
+ assert.deepEqual(kitRule(['bell','mirror'],true,false),{instantKit:false,only:null},'hunted without a ward: the kit opens');
+ assert.deepEqual(kitRule(['bell','ward','mirror'],false,true),{instantKit:false,only:null},'the last walk, not hunted yet: the kit opens');
+ assert.deepEqual(kitRule(['bell','ward'],false,true),{instantKit:true,only:null});
+ assert.deepEqual(kitRule(['mirror'],false,false),{instantKit:true,only:'mirror'});assert.deepEqual(kitRule([],false,false),{instantKit:true,only:null});assert.deepEqual(kitRule(['bell','ward'],false,false),{instantKit:false,only:null});
 });
 test('taps: the strip opens the map, the left half may point at a door too, a swipe from the strip looks',()=>{
  const r=make();r.down(1,P.strip.x+20,P.strip.y+20,0);r.up(1,.1);assert.deepEqual(r.take(),[{type:'strip'}]);r.down(1,150,430,1);r.up(1,1.1);assert.deepEqual(r.take(),[{type:'tap',x:150,y:430}]);r.down(1,150,430,2);r.move(1,150,500,2.05);r.up(1,2.1);assert.deepEqual(r.take(),[]);

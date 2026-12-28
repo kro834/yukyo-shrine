@@ -16,18 +16,18 @@ const KEYS=['x','drop','z','tip','bow','side','shrug','pitch','yaw','roll','slot
 type Key=typeof KEYS[number];type Attitude=Record<Key,number>;
 const WALK:Attitude={x:-.045,drop:-.01,z:-.03,tip:2*DEG,bow:7*DEG,side:12*DEG,shrug:0,pitch:13*DEG,yaw:-3*DEG,roll:8*DEG,slot:.008,kneel:0,
  ax:.27,ay:1.00,az:.28,afx:.078,afy:.070,afz:.130,aOn:1,apx:.85,apy:-.05,apz:.45,aBack:-.10,
- bx:-.27,by:1.02,bz:.22,bfx:-.105,bfy:.075,bfz:.135,bOn:0,bpx:-.55,bpy:-.5,bpz:-.6,bBack:-.10};
+ bx:-.30,by:.93,bz:.17,bfx:-.105,bfy:.075,bfz:.135,bOn:0,bpx:-.55,bpy:-.5,bpz:-.6,bBack:-.10};
 const of=(more:Partial<Attitude>,base=WALK):Attitude=>({...base,...more});
 const OPEN=of({x:-.01,tip:1*DEG,bow:3*DEG,side:3*DEG,ax:.37,ay:1.04,az:.19,bx:-.37,by:1.05,bz:.17,bpx:-.6,bpy:-.4,bpz:-.6,pitch:-7*DEG,yaw:0,roll:4*DEG,slot:.060,aOn:0,apx:.55,apy:-1,apz:-.4,aBack:0}),
  SEARCH=of({afx:.085,afy:.115,slot:.020,pitch:6*DEG}),
  LOOK=of({x:.010,side:-8*DEG,bx:-.24,by:.96,bz:.24,afx:.165,afy:-.010,afz:.010,apx:1,apy:-.05,apz:.35,pitch:2*DEG,yaw:0,roll:-12*DEG,slot:.014,aBack:0}),
  GIVEUP=of({shrug:-.04,pitch:44*DEG}),
  WINDUP=of({x:-.01,drop:-.02,z:.04,tip:-3*DEG,bow:-6*DEG,side:0,shrug:.03,pitch:-5*DEG,yaw:0,roll:0,slot:.055,afx:.107,afy:.075,afz:.170,apx:1,apy:.05,apz:.15,bOn:1,bfx:-.107,bfy:.075,bfz:.170,bpx:-1,bpy:.05,bpz:.15,aBack:0,bBack:0}),
- RUSH=of({x:0,drop:.09,z:-.04,tip:11*DEG,bow:17*DEG,side:2*DEG,shrug:.02,pitch:-9*DEG,yaw:0,roll:0,slot:.090,ax:.43,ay:1.58,az:.17,aOn:0,apx:.4,apy:-.8,apz:-.3,bx:-.43,by:1.55,bz:.15,bpx:-.4,bpy:-.8,bpz:-.3,aBack:.15,bBack:.15}),
+ RUSH=of({x:0,drop:.09,z:-.04,tip:11*DEG,bow:17*DEG,side:2*DEG,shrug:.02,pitch:-9*DEG,yaw:0,roll:0,slot:.090,ax:.47,ay:1.40,az:.06,aOn:0,apx:-.3,apy:-.4,apz:-1,bx:-.47,by:1.31,bz:.03,bpx:.3,bpy:-.4,bpz:-1,aBack:.15,bBack:.15}),
  RECOVER=of({drop:.10,z:-.15,tip:20*DEG,bow:35*DEG,side:7*DEG,pitch:64*DEG,roll:6*DEG,slot:.010,afx:.03,afy:.05,afz:.115,bx:-.22,by:.86,bz:.30,aBack:.1}),
  TRACE=of({x:-.02,drop:.07,tip:6*DEG,bow:12*DEG,side:4*DEG,pitch:-2*DEG,yaw:0,roll:2*DEG,slot:.060,aOn:0,ax:.32,ay:1.10,az:.10,apx:.6,apy:-.1,apz:-.8,bx:-.33,by:1.08,bz:.08,aBack:0,bBack:0}),
- STUN=of({x:-.02,drop:.36,z:-.24,tip:74*DEG,bow:52*DEG,side:5*DEG,shrug:.02,pitch:128*DEG,yaw:0,roll:4*DEG,slot:.008,kneel:1,ax:.02,ay:.54,az:.455,aOn:0,apx:1,apy:-.5,apz:.1,aBack:22*DEG,bx:-.07,by:.50,bz:.47,bpx:-1,bpy:-.5,bpz:.1,bBack:22*DEG}),
- SLEEP=of({drop:.54,z:-.27,tip:84*DEG,bow:22*DEG,pitch:112*DEG,ay:.42,by:.38,apy:-.1,bpy:-.1,aBack:58*DEG,bBack:58*DEG},STUN);
+ STUN=of({x:-.02,drop:.36,z:-.30,tip:74*DEG,bow:52*DEG,side:5*DEG,shrug:.02,pitch:128*DEG,yaw:0,roll:4*DEG,slot:.008,kneel:1,ax:.03,ay:.51,az:.49,aOn:0,apx:1,apy:-.5,apz:.1,aBack:6*DEG,bx:-.08,by:.47,bz:.50,bpx:-1,bpy:-.5,bpz:.1,bBack:5*DEG}),
+ SLEEP=of({drop:.54,z:-.34,tip:84*DEG,bow:22*DEG,pitch:132*DEG,ay:.41,by:.37,apy:-.1,bpy:-.1,aBack:10*DEG,bBack:9*DEG},STUN);
 /** How long each change takes. Nothing in a hunt eases for longer than .15 s but the breath
  * she draws for it and the collapse that follows it. */
 const TAKES={patrol:.5,suspect:.16,startle:.10,windup:.45,rush:.10,recover:.30,trace:.15,look:.35,search:.45,giveup:.5,stunned:.175,felt:.30,sleep:.3,chase:.15} as const;
@@ -118,13 +118,15 @@ export const errorWeep:Design={
   if(f.sleep>0){const t=1.5*(.5-Math.sin(Math.asin(2*f.sleep-1)/3)),lies=f.sleep>=1?1:1-smooth(.5,1.2,t),first=sob(t-.2);blend(p,p,SLEEP,lies);p.bow-=9*DEG*first*lies;p.drop-=.05*first*lies;}
   // Falling on her knees she sits back while the head goes down, or it would sweep far out over the floor.
   const kneel=p.kneel,back=.44*kneel*(1-kneel),still=Math.max(1-f.idle,mood==='stunned'||f.sleep>.5?1:0,mood==='windup'?smooth(.12,.36,past):0,mood==='startle'?1:0);
-  // Pelvis and trunk.
-  const wander=.03*Math.sin(f.t*.8+f.own*5)*stride.moving*f.idle*(1-stride.run),sway=stride.wave(1,.02)*.012;carry(f,{low:p.drop,twist:.06});
+  // Pelvis and trunk. She strays only towards the side she leans to: even at the inner end of it she is never upright.
+  const wander=(.03*Math.sin(f.t*.8+f.own*5)-.026)*stride.moving*f.idle*(1-stride.run),sway=stride.wave(1,.02)*.012;carry(f,{low:p.drop,twist:.06});
   const hips=r.bone('hips');hips.position.x+=(p.x+wander+sway)*m;hips.position.z+=p.z-back;hips.rotation.set(p.tip,hips.rotation.y,p.side*.18*m);
   r.bone('spine').rotation.set(p.bow*.45,0,p.side*.42*m);r.bone('chest').rotation.set(p.bow*.55,0,p.side*.40*m);for(const k of ['A','B'])r.bone('arm'+k).position.y+=p.shrug;
   r.solve();
   // The head knows only where it wants to look; the neck goes half the way with it, whatever the breast is doing.
-  turnOf(r,'chest',chest);face.setFromEuler(euler.set(p.pitch,p.yaw*m,p.roll*m,'YXZ'));neck.copy(chest).slerp(face,.45);r.bone('neck').quaternion.copy(chest.invert()).multiply(neck);r.bone('head').quaternion.copy(neck.invert()).multiply(face);r.bone('jaw').position.y-=p.slot-.008;r.bone('jaw').position.z-=.10*(p.slot-.008);r.bone('jaw').rotation.set(.9*(p.slot-.008),0,m<0?.10+1.6*(p.slot-.008):.25*(p.slot-.008));
+  turnOf(r,'chest',chest);face.setFromEuler(euler.set(p.pitch,p.yaw*m,p.roll*m,'YXZ'));neck.copy(chest).slerp(face,.45);r.bone('neck').quaternion.copy(chest.invert()).multiply(neck);r.bone('head').quaternion.copy(neck.invert()).multiply(face);
+  // The jaw does not slide down, it hangs: the chin falls back and the saw cut on top of it comes into sight, a little lower on one side.
+  const gape=p.slot-.008,fall=Math.min(.22,2.0*gape),jaw=r.bone('jaw');jaw.position.y-=gape-.036*Math.sin(fall);jaw.position.z-=.10*gape;jaw.rotation.set(fall,0,m<0?.10+1.6*gape:.012+.9*gape);
   r.solve();
   arm(r,'A',m,p.ax,p.ay,p.az,p.afx,p.afy,p.afz,p.aOn,p.apx,p.apy,p.apz,p.aBack);arm(r,'B',m,p.bx,p.by,p.bz,p.bfx,p.bfy,p.bfz,p.bOn,p.bpx,p.bpy,p.bpz,p.bBack);
   // On her knees the shins lie behind her; the feet stay where the walk has put them, and nobody sees them.
@@ -141,7 +143,10 @@ export const errorWeep:Design={
 function arm(r:Rig,k:'A'|'B',m:number,x:number,y:number,z:number,fx:number,fy:number,fz:number,on:number,px:number,py:number,pz:number,back:number){
  r.at('head',v,[FACE[0]+fx*m,FACE[1]+fy,FACE[2]+fz]);target.set(x*m,y,z).lerp(v,on);r.reach('arm'+k,target,pole.set(px*m,py,pz));
  r.at('fore'+k,v);r.at('hand'+k,w).sub(v);const rest=r.joint('hand'+k),elbow=r.joint('fore'+k),yaw=Math.atan2(w.x,w.z)-Math.atan2(rest.x-elbow.x,rest.z-elbow.z);
- plumb.setFromEuler(euler.set(back,yaw,0,'XZY'));turnOf(r,'fore'+k,fore).invert().multiply(plumb);r.bone('hand'+k).quaternion.copy(fore);r.bone('sling'+k).quaternion.copy(fore);
+ // At the elbow the cloth hangs half-way between upper arm and forearm: along the forearm alone, a sharp bend would swing the
+ // body side of the sleeve out beyond the elbow like a flap.
+ r.at('arm'+k,w);const dx=v.x-w.x,dz=v.z-w.z,from=r.joint('arm'+k),turned=Math.atan2(dx,dz)-Math.atan2(elbow.x-from.x,elbow.z-from.z)-yaw,bend=Math.atan2(Math.sin(turned),Math.cos(turned)),half=.5*bend*smooth(.06,.18,Math.hypot(dx,dz))*smooth(3.1,2.6,Math.abs(bend));
+ turnOf(r,'fore'+k,fore).invert();r.bone('hand'+k).quaternion.copy(fore).multiply(plumb.setFromEuler(euler.set(back,yaw,0,'XZY')));r.bone('sling'+k).quaternion.copy(fore).multiply(plumb.setFromEuler(euler.set(back,yaw+half,0,'XZY')));
 }
 /** Brings the lower corners of both sleeves back above the floor and into the space that is hers: flung cloth must not touch
  * anyone she does not reach herself. Upper links first, because the lower ones hang from them. */
@@ -149,8 +154,10 @@ function gather(r:Rig,m:number){
  for(const low of [false,true]){
   for(const k of ['A','B'] as const)for(const [chain,from,out] of [['elbow','fore',-.02],['cuff','hand',.062]] as const){
    const j=r.joint(from+k),bone=chain+k+(low?'b':''),side=Math.sign(j.x);corner[0]=j.x+out*side;corner[1]=j.y-DEEP[k]*(low?.97:.49);corner[2]=j.z+out*.4;r.at(bone,v);r.at(bone,w,corner);
-   const long=w.distanceTo(v),far=Math.hypot(w.x,w.z),deep=.02-w.y;if(far<=ROOM&&deep<=0)continue;pole.copy(w).sub(v).normalize();
-   if(deep>0){w.y=.02;const flat=Math.hypot(w.x-v.x,w.z-v.z)||1e-3,need=Math.sqrt(Math.max(0,long*long-(v.y-w.y)**2))/flat;w.x=v.x+(w.x-v.x)*need;w.z=v.z+(w.z-v.z)*need;}
+   const long=w.distanceTo(v),far=Math.hypot(w.x,w.z),deep=.052-w.y;if(far<=ROOM&&deep<=0)continue;pole.copy(w).sub(v).normalize();
+   if(deep>0){w.y=.052;
+    // What is too long for the floor folds back under her; without that lean a plumb sleeve could tip to either side in one frame.
+    const dx=w.x-v.x,dz=w.z-v.z-.10*Math.min(1,deep/.12),need=Math.sqrt(Math.max(0,long*long-(v.y-w.y)**2))/(Math.hypot(dx,dz)||1e-3);w.x=v.x+dx*need;w.z=v.z+dz*need;}
    const now=Math.hypot(w.x,w.z);if(now>ROOM){w.x*=ROOM/now;w.z*=ROOM/now;}
    // The turn is known in the space of the figure; the bone wants it in the space of its parent.
    plumb.setFromUnitVectors(pole,w.sub(v).normalize());turnOf(r,low?chain+k:(chain==='cuff'?'hand':'sling')+k,fore);const b=r.bone(bone).quaternion;b.premultiply(fore);b.premultiply(plumb);b.premultiply(fore.invert());

@@ -24,23 +24,23 @@ function body(s:Sculpt,variant:number){
  legAndFoot(s,'L',STANCE,ANKLE,variant===1?'shoe':variant?'bare':'slipper');legAndFoot(s,'R',STANCE,ANKLE,variant===1?'shoe':variant?'slipper':'bare');
  const key=variant?1:-1;roomKey(s,[HOOK[0]*key,HOOK[1],HOOK[2]]);
  if(variant===1){
-  const wet=soaked();sheet(s,yukata,{rows:UNDER_ROWS,stripes:12,stuff:YUKATA,blend:cotton(0),turned:true});band(s,yukata,{...yukataBand(1.10,1.16),steps:24});
-  sheet(s,coat,{rows:COAT_ROWS,columns:38,edge:.014,stuff:COAT,blend:wet,turned:true});band(s,coat,coatCollar(wet));coatTrim(s);
+  const wet=soaked();sheet(s,yukata,{rows:UNDER_ROWS,stripes:11,stuff:YUKATA,blend:cotton(0),turned:true});band(s,yukata,{...yukataBand(1.10,1.16),steps:20});
+  sheet(s,coat,{rows:COAT_ROWS,columns:37,edge:.014,stuff:COAT,blend:wet,turned:true});band(s,coat,coatCollar(wet));coatTrim(s);
   sleeve(s,'L',coatSleeve(1,wet));sleeve(s,'R',coatSleeve(-1,wet));suitcase(s,HANDLE);
  }else{
-  const cloth=cotton(variant?0:1);sheet(s,yukata,{rows:variant?HER_ROWS.filter(y=>y<1.0||y>1.24):HER_ROWS,stripes:variant?13:15,stuff:YUKATA,blend:cloth,turned:true});band(s,yukata,yukataBand(1.03,1.10));sash(s);
+  const cloth=cotton(variant?0:1);sheet(s,yukata,{rows:variant?HER_ROWS.filter(y=>y<1.12||y>1.24):HER_ROWS,stripes:variant?13:15,stuff:YUKATA,blend:cloth,turned:true});band(s,yukata,yukataBand(1.03,1.10));sash(s);
   if(!variant){sleeve(s,'L',yukataSleeve(1,cloth));sleeve(s,'R',yukataSleeve(-1,cloth));}
   else{
    for(const [k,d] of [['L',1],['R',-1]] as const){const y=yukataSleeve(d,cloth);sleeve(s,k,{...y,rows:y.rows.slice(0,4),seam:0});sleeve(s,k,jacketSleeve(d));}
-   sheet(s,jacket,{rows:JACKET_ROWS,columns:29,edge:.020,stuff:PADDED,turned:true});band(s,jacket,jacketBand());
+   sheet(s,jacket,{rows:JACKET_ROWS,columns:27,edge:.020,stuff:PADDED,turned:true});band(s,jacket,jacketBand());
   }
  }
 }
 
 /** What a body remembers from one picture to the next: how far head and shoulders have come round, and which way. */
-type Memory={/** When he was last drawn: after a gap nothing is eased, he simply stands as he stands. */seen:number;head:number;chest:number;way:number;since:number;out:number;own:number;grip:number;/** Where the eyes are, sideways and down. */look:number;down:number;/** How far each foot has already come home when he stops. */home:[number,number];/** Where each foot points in the house, and how far the hips have been let go. */toes:[number,number];round:number;/** Which way the whole figure faced. */heading:number;/** Shared with the springs: what hangs comes to rest at once when he does. */key:SpringTuning;sleeve:SpringTuning;hem:SpringTuning};
+type Memory={/** When he was last drawn: after a gap nothing is eased, he simply stands as he stands. */seen:number;head:number;chest:number;way:number;since:number;out:number;own:number;grip:number;/** Where the eyes are, sideways and down. */look:number;down:number;/** How far the face hangs, where it aims, how the head is tipped, and how far he has sunk when he gives up: nothing of it ever snaps. */bow:number;aim:number;tip:number;sunk:number;/** How far each foot has already come home when he stops. */home:[number,number];/** Where each foot points in the house, and how far the hips have been let go. */toes:[number,number];round:number;/** Which way the whole figure faced. */heading:number;/** Shared with the springs: what hangs comes to rest at once when he does. */key:SpringTuning;sleeve:SpringTuning;hem:SpringTuning};
 const memories=new WeakMap<Rig,Memory>();
-const memory=(r:Rig)=>{let m=memories.get(r);if(!m){m={seen:-9,head:0,chest:0,way:0,since:0,out:0,own:0,grip:0,look:0,down:0,home:[0,0],toes:[0,0],round:0,heading:0,key:{stiff:2,keep:.97,gravity:9.8,limit:.6},sleeve:{stiff:7,keep:.88,gravity:8,limit:1.0,floor:.03},hem:{stiff:14,keep:.85,gravity:7,limit:.22,floor:.02}};memories.set(r,m);}return m;};
+const memory=(r:Rig)=>{let m=memories.get(r);if(!m){m={seen:-9,head:0,chest:0,way:0,since:0,out:0,own:0,grip:0,look:0,down:0,bow:0,aim:0,tip:0,sunk:0,home:[0,0],toes:[0,0],round:0,heading:0,key:{stiff:2,keep:.97,gravity:9.8,limit:.6},sleeve:{stiff:7,keep:.88,gravity:8,limit:1.0,floor:.03},hem:{stiff:14,keep:.85,gravity:7,limit:.22,floor:.02}};memories.set(r,m);}return m;};
 /** As far as a neck and as far as a back can turn. Beyond that he would be a monster, and the house would lose its rule. */
 const NECK=80*Math.PI/180,BACK=50*Math.PI/180;
 const v=new THREE.Vector3(),w=new THREE.Vector3(),target=new THREE.Vector3(),pole=new THREE.Vector3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),euler=new THREE.Euler(),AXIS=new THREE.Vector3(0,1,0);
@@ -60,7 +60,7 @@ function pose(f:Frame){
  m.since=read==='suspect'||read==='startle'?m.since+dt:0;let to=f.lead;
  if(Math.abs(to)>2.3&&m.way&&Math.sign(to)!==m.way)to+=m.way*TAU;else if(Math.abs(to)>.25)m.way=Math.sign(to);else m.way=0;
  if(f.quarry&&hunts)to=Math.atan2(f.quarry.x,f.quarry.z);
- const face=f.felt&&!hunts?0:knows?smooth(0,.38,f.open):0,back=f.felt&&!hunts?0:hunts?1:knows?smooth(.38,.77,f.open)*smooth(.15,.34,m.since):0;
+ const face=f.felt&&!hunts?0:knows?smooth(0,.38,f.open):0,back=f.felt&&!hunts?0:hunts?1:knows?smooth(.38,.77,f.open)*smooth(.21,.40,m.since):0;
  let chest=clamp(to*.55,-BACK,BACK)*back,head=clamp(to-chest,-NECK,NECK)*face;
  if(read==='look'){head=clamp(to,-NECK,NECK);chest=head*.25;head-=chest;}
  else if(searching&&!studies)head=(round>1.6?-1:1)*1.05*smooth(.0,.15,round%1.6-.8);
@@ -69,9 +69,10 @@ function pose(f:Frame){
  m.chest=snap?chest:follow(m.chest,chest,11,4.2,dt);m.head=snap?head:follow(m.head,head,14,6.5,dt);
  // ---- trunk
  m.round=read==='startle'?m.round:read==='suspect'?clamp(m.round+(f.open>.76&&m.since>.30?dt/.9:0)):0;
- const slack=(1-stun)*(1-sit),sway=.030*Math.sin(f.t*TAU*.12+f.own*6)*idle*slack,step=s.wave(1,.02),stoop=old?.21:0,lowered=read==='giveup'||read==='stunned'?1:0;
+ const slack=(1-stun)*(1-sit),sway=.030*Math.sin(f.t*TAU*.12+f.own*6)*idle*slack,step=s.wave(1,.02),stoop=old?.21:0,quick=read==='stunned'?70:knows&&!hunts?30:9,ease=(from:number,to:number)=>snap?to:follow(from,to,quick,quick,dt);
  carry(f,{low:.055*s.moving+(old?.030:.004),sway:.016,twist:.07,lean:.01});
  const hips=r.bone('hips'),up=up1(face,f);
+ m.sunk=ease(m.sunk,read==='giveup'?1:0);hips.position.y-=.032*m.sunk;
  // She has stood here so long that all her weight has gone into the slippered leg, and the shoulders have sunk after it.
  const tired=cased||old?0:slack*(1-.35*s.moving);hips.position.x+=.034*tired;hips.position.y-=.012*tired;
  if(sit>0)hips.position.lerp(v.set(0,cased?.560:.132,cased?-.05:-.205),sit);
@@ -79,11 +80,12 @@ function pose(f:Frame){
  const apart=smooth(.10,.34,Math.abs(s.feet[0].z-s.feet[1].z));if(stun>0)hips.position.lerp(v.set(0,mix(.190,.355,apart),mix((s.feet[0].z+s.feet[1].z)/2-.175,Math.min(s.feet[0].z,s.feet[1].z)+.075,apart)),stun);
  const crouched=Math.max(sit*(cased?.35:1),stun);
  b('hips').x+=sit*(cased?.22:-.12)+stun*(cased?.12:.10);b('hips').z+=sway*.35+.075*tired+(cased?.030*slack+.10*stun:0);
- b('spine').set(.02+.045*tired+stoop*.45+sit*(cased?.36:.30)+stun*(cased?.30:.38),m.chest*.45-.03*step,sway*.45+(cased?.035*slack+.26*stun:-.012-.030*tired));
+ b('spine').set(.02+.045*tired+.05*m.sunk+stoop*.45+sit*(cased?.36:.30)+stun*(cased?.30:.38),m.chest*.45-.03*step,sway*.45+(cased?.035*slack+.26*stun:-.012-.030*tired));
  b('chest').set(.03+.050*tired+stoop*.55+sit*(cased?.34:.34)+stun*(cased?.34:.44)+.05*m.out,m.chest*.55-.04*step,-sway*.25+.020*slack+.035*tired+(cased?.24*stun:0));
  // Face up: he has you. Face down: he is out.
- const bow=mix(old?.10:.27,0,up)+(standing?.12:0)-(old?.26*up:0)+lowered*.25*(1-stun)-.05*m.own;
- b('neck').set(bow*.45+sit*.20+stun*(cased?.30:.24),m.head*.38,-.03+.05*m.out*key);b('head').set(bow*.55+sit*.28+stun*(cased?.34:.28)+aim(f,up),m.head*.62,.05*(1-up)+.13*up*-key*(hunts?1:.35));
+ const bow=mix(old?.22:.40,0,up)+(standing?.06:0)-(old?.26*up:0)+(read==='giveup'?.18:0);
+ m.bow=ease(m.bow,bow);m.aim=ease(m.aim,aim(f,up));m.tip=ease(m.tip,.05*(1-up)+.13*up*-key*(hunts?1:.35));const hangs=m.bow*(1-.33*Math.max(sit,stun))-.05*m.own;
+ b('neck').set(hangs*.45+sit*.20+stun*(cased?.30:.24),m.head*.38,-.03+.05*m.out*key);b('head').set(hangs*.55+sit*.28+stun*(cased?.34:.28)+m.aim,m.head*.62,m.tip);
  // The eyes are there before the head is, and stay on you while it follows.
  const seeks=knows||hunts?clamp(to-m.head-m.chest-b('hips').y,-.50,.50):read==='look'||searching?clamp((head-m.head)*1.5,-.45,.45):0;
  m.look=snap?seeks:follow(m.look,seeks,32,16,dt);m.down=snap?0:follow(m.down,.30*m.own+(knows?0:.10)*idle,12,6,dt);
@@ -110,7 +112,7 @@ function pose(f:Frame){
    const near=f.near*m.out,eye=f.quarry?clamp(f.quarry.y,.9,1.55):1.45;
    if(m.out>0){w.set(d*mix(.10,.205,near),mix(1.16,Math.max(1.02,eye-.02),near),mix(.335,.330,near)).applyAxisAngle(AXIS,m.chest+clamp(to-m.chest,-.4,.4));target.lerp(w,m.out);q.slerp(turned(-1.42-.10*near,m.chest,d*mix(1.25,1.10,near),q2),m.out);pole.lerp(w.set(d*.45,-1,-.25),m.out);}
    if(m.own>0){r.at('head',w,[0,1.60,.0]);w.y-=.115;w.z+=.235;w.x+=d*.075;target.lerp(w,m.own);q.slerp(turned(-1.9,0,d*1.1,q2),m.own);pole.lerp(w.set(d*.5,-1,-.1),m.own);}
-   if(f.felt&&f.quarry&&knows&&!hunts){const a=Math.atan2(f.quarry.x,f.quarry.z)-0,on=f.open;w.set(Math.sin(a)*.45,.95,Math.cos(a)*.45);target.lerp(w,on);q.slerp(turned(-1.3,a,d*1.2,q2),on);pole.lerp(w.set(d*.5,-1,-.2),on);}
+   if(f.felt&&f.quarry&&knows&&!hunts){const a=Math.atan2(f.quarry.x,f.quarry.z),on=f.open;w.set(Math.sin(a)*.45,.95,Math.cos(a)*.45);target.lerp(w,on);q.slerp(turned(-1.3,a,d*1.2,q2),on);pole.lerp(w.set(d*.5,-1,-.2),on);}
    if(stun>0){target.lerp(w.set(d*.17,.430,.415),stun);q.slerp(turned(-1.35,0,d*1.25,q2),stun);pole.lerp(w.set(d*.5,-1,-.1),stun);}
    if(sit>0){target.lerp(w.set(d*.045,cased?.600:.545,cased?.355:.130),sit);q.slerp(turned(-.30,-d*1.15,0,q2),sit);pole.lerp(w.set(d*.8,-.7,-.2),sit);}
   }else{
@@ -122,7 +124,7 @@ function pose(f:Frame){
   r.reach('arm'+k,target,pole,q);
   // ---- fingers
   const h=handBones(k),carries=cased&&!mine?1-stun*.45:0,grip=mine?m.grip*(1-m.out):0,spread=f.felt&&knows&&mine&&!hunts?f.open:0;
-  b(h.fingers).set(0,0,-d*(mine?mix(.62,1.15,grip)-.45*spread:mix(.34,1.25,carries)));b(h.tips).set(0,0,-d*(mine?mix(1.15,1.45,grip)-.7*spread:mix(.42,1.30,carries)));b(h.thumb).set(mine?.10:0,0,-d*(mine?mix(.25,.75,grip):mix(.05,.70,carries)));
+  b(h.fingers).set(0,0,-d*(mine?mix(.62,1.15,grip)-.45*spread:mix(.34,1.02,carries)));b(h.tips).set(0,0,-d*(mine?mix(1.15,1.45,grip)-.7*spread:mix(.42,1.50,carries)));b(h.thumb).set(mine?.10:mix(0,.40,carries),0,-d*(mine?mix(.25,.75,grip):mix(.05,.70,carries)));
  }
  r.solve();
  // ---- the key hangs from the crook of his finger, upright whatever the hand does; closed fingers pull it up into the palm

@@ -48,8 +48,8 @@ const across=spend(t=>{const b=Math.abs(t-.5)*2;return b<.19?2.0:b<.46?1.2:b<.60
 /** Point of the skin at a bearing (0 in front, positive to his left) and a share of the way from neck to crown. */
 const skin=(bearing:number,t:number,out:THREE.Vector3,open=true,crop=true)=>{
  const s=Math.sin(bearing),c=Math.cos(bearing),b=Math.abs(bearing),y0=skull(t,0),w=skull(t,1),deep=c>0?skull(t,2):skull(t,3),x=w*Math.sign(s)*Math.abs(s)**.90,y=y0+.052*smooth(-.045,-.112,y0)*smooth(.42,1.55,b)*smooth(2.35,1.75,b)*(t<.5?1:0),z=deep*Math.sign(c)*Math.abs(c)**.92,front=smooth(1.75,1.25,b)*smooth(.02,.16,t);
- const h=front>0?carve(x,y,open)*front:0,hair=crop?cropped(x,y-.012,bearing)*(.0062+(.0062*(noise(x*62,y*62,z*44)-.5)+.0040*(noise(x*140,y*140,z*90)-.5))*fine(bearing)):0,k=1/Math.hypot(s*.55,c);
- out.set(x+(s*.55*k*h+s*hair)+.0012*smooth(-.02,-.09,y),y+hair*smooth(.07,.12,y),z+(Math.max(0,c)*k*h+c*hair)-.012*smooth(.075,.120,y));
+ const h=front>0?carve(x,y,open)*front:0,hair=crop?cropped(x,y-.012,bearing)*(.0062+(.0062*(noise(x*62,y*62,z*44)-.5)+.0040*(noise(x*140,y*140,z*90)-.5))*fine(bearing)):0,k=1/Math.hypot(s*.55,c),lie=hair*smooth(.1218,.106,y);
+ out.set(x+(s*.55*k*h+s*lie)+.0012*smooth(-.02,-.09,y),y+hair*smooth(.07,.12,y),z+(Math.max(0,c)*k*h+c*lie)-.012*smooth(.075,.120,y));
 };
 /** Soot stays wherever the sleeve that wiped the face could not follow. */
 const grime=(x:number,y:number,b:number)=>{

@@ -9,7 +9,7 @@ import butai,{courtPlan} from '../app/structures/kinds/butai.ts';
 import hoist,{DECK_SIDE} from '../app/structures/kinds/hoist.ts';
 import {planLift} from '../app/structures/lift.ts';
 import {DIR,stand} from '../app/structures/plan.ts';
-import {Carry,CLEAR,Drop,fallHeight,HESITATE,HOIST,Hoist,hoistRise,STAGGER_PACE} from '../app/structures/ride.ts';
+import {Carry,Drop,fallHeight,HESITATE,HOIST,Hoist,hoistRise,STAGGER_PACE} from '../app/structures/ride.ts';
 import {BOUND_LINE,StructureRuntime} from '../app/structures/runtime.ts';
 import {assemble} from '../app/structures/shell.ts';
 import type {Kind,Placed,Plan,RuleContext} from '../app/structures/types.ts';
@@ -90,14 +90,14 @@ type Mask={id:number;x:number;z:number;floor:number;chasing:boolean;fly:null|{fr
 /** The part of the masks the gameplay gives: a flight of its own clock, and a run at the visitor on the ground. */
 function chaseDown(p:Placed,dt:number,start:number,flee:(t:number)=>Position,random=()=>.5){
   const drop=new Drop(p,context().ctx),carry=new Carry(drop),walls=assemble([p],{stage:'shrine',seed:1}).boxes as Obstacle[],m:Mask={id:4,...before(p,start,(random()-.5)*1.2),floor:0,chasing:true,fly:null};
-  const send=(id:number,to:Position,wait:number,seconds:number)=>{if(id!==m.id)return false;if(m.fly){m.fly.to={...to};if(!wait)m.fly.wait=0;}else m.fly={from:{x:m.x,z:m.z},to:{...to},wait,seconds,clock:0};return true;};
-  let at=before(p,.65),landed=Infinity,closest=Infinity,jumped=false,down=Infinity;drop.use(at,0);
+  const send=(id:number,to:Position,wait:number,seconds:number)=>{if(id!==m.id)return false;if(m.fly){m.fly.to={...to};m.fly.wait=m.fly.clock+wait;}else m.fly={from:{x:m.x,z:m.z},to:{...to},wait,seconds,clock:0};return true;};
+  let at=before(p,.65),y=3.9,landed=Infinity,closest=Infinity,jumped=false,down=Infinity;drop.use(at,0);
   for(let t=0;t<6;t+=dt){
     const ride=drop.step(dt,at,0,{x:0,z:0});if(ride){at={x:ride.x,z:ride.z};if(ride.done)landed=t;}else at=step(at,flee(t-landed),dt,walls,.45*drop.pace);
     if(carry.step(dt,[m],at,send)>=0)jumped=true;
-    if(m.fly){const f=m.fly;f.clock+=dt;const s=Math.max(0,Math.min(1,(f.clock-f.wait)/f.seconds));if(f.clock>f.wait){m.x=f.from.x+(f.to.x-f.from.x)*s;m.z=f.from.z+(f.to.z-f.from.z)*s;}if(s>=1){m.fly=null;down=t;}}
+    if(m.fly){const f=m.fly;f.clock+=dt;const s=Math.max(0,Math.min(1,(f.clock-f.wait)/f.seconds));if(f.clock>f.wait){m.x=f.from.x+(f.to.x-f.from.x)*s;m.z=f.from.z+(f.to.z-f.from.z)*s;y=fallHeight(3.9,-.25,f.clock-f.wait,f.seconds);}if(s>=1){m.fly=null;down=t;}}
     else if(down<t){const l=Math.hypot(at.x-m.x,at.z-m.z)||1;const n=step(m,{x:(at.x-m.x)/l,z:(at.z-m.z)/l},dt,walls,.45*8.1/3.4);m.x=n.x;m.z=n.z;}
-    if(t>=landed&&t<landed+1)closest=Math.min(closest,Math.hypot(at.x-m.x,at.z-m.z));
+    if(t>=landed&&t<landed+1)closest=Math.min(closest,Math.hypot(at.x-m.x,y+.25,at.z-m.z));
   }
   return {jumped,closest,after:down-landed};
 }
@@ -122,7 +122,7 @@ test('only the nearest chasing mask before the gap jumps, and only in the first 
   // Whoever stands exactly where it would land moves its landing, not the visitor.
   const drop=new Drop(p,context().ctx),carry=new Carry(drop),goals:Position[]=[],visitor=p.point(-4,-6);drop.use(before(p,.65),0);
   for(let t=0;t<3;t+=.05){drop.step(.05,visitor,0,{x:0,z:0});carry.step(.05,[m(1,1)],visitor,(_,to)=>{goals.push({...to});return true;});}
-  assert.equal(goals.length,2);for(const g of goals)assert.ok(Math.hypot(g.x-visitor.x,g.z-visitor.z)>=CLEAR);assert.ok(HESITATE>1);
+  assert.equal(goals.length,2);for(const g of goals)assert.ok(Math.hypot(g.x-visitor.x,g.z-visitor.z)>=1.6);assert.ok(HESITATE>1);
 });
 test('in the first minutes of a first night the stage refuses, afterwards a leap can be repeated',()=>{
   const p=lay(butai,butai.plans[1],2),c=context(),run=new StructureRuntime(assemble([p],{stage:'shrine',seed:1}),c.ctx,[butai]),at=before(p,.65);run.bind(3);

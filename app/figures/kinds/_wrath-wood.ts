@@ -10,14 +10,14 @@ export const CHAR:Stuff={color:'#28231f',rough:.84,grain:.72,mottle:.4},GLAZED:S
 export const along=(s:Sculpt,count:number,least=2)=>Math.max(least,Math.round(count*s.detail**.84));
 const N=new THREE.Vector3(),M=new THREE.Vector3(),A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),D=new THREE.Vector3();
 /** The flames did not lick everywhere alike: black tongues a forearm long between places that are only brown. */
-export const scorched=(p:THREE.Vector3)=>mix(.40,1.0,smooth(.30,.68,noise(p.x*5.5+1.7,p.y*2.6+.4,p.z*5.5)*.75+.25*noise(p.x*17,p.y*8,p.z*17)));
+export const scorched=(p:THREE.Vector3)=>mix(.34,.92,smooth(.30,.68,noise(p.x*5.5+1.7,p.y*2.6+.4,p.z*5.5)*.75+.25*noise(p.x*17,p.y*8,p.z*17)));
 /** Cells of burnt timber on a plane: 0 in the middle of a cell, 1 on the crack between two. */
 export function cell(x:number,y:number,size:number,seed=1){
  const px=x/size,py=y/size,i=Math.floor(px),j=Math.floor(py);let one=9,two=9;
  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const r=dice((i+a)*73+(j+b)*151+seed*977),d=Math.hypot(i+a+.15+.7*r()-px,j+b+.15+.7*r()-py);if(d<one){two=one;one=d;}else if(d<two)two=d;}
  return 1-smooth(.02,.34,two-one);
 }
-export type Facets={nu:number;nv:number;at:(i:number,j:number,out:THREE.Vector3)=>void;bind:string;seed:number;/** Something else than char. */stuff?:Stuff;
+type Facets={nu:number;nv:number;at:(i:number,j:number,out:THREE.Vector3)=>void;bind:string;seed:number;/** Something else than char. */stuff?:Stuff;
  /** Squares that are not there. */skip?:(i:number,j:number)=>boolean;
  /** Depth inside the joint by corner: 0 is the outer face, 1 the bottom of the cut. */deep?:(i:number,j:number)=>number;
  /** How much ash lies on it. */ash?:number;shade?:(p:THREE.Vector3)=>number;
@@ -33,7 +33,7 @@ export function facets(s:Sculpt,o:Facets){
   const key=.96+.08*r();if(o.skip?.(i,j))continue;get(i,j,A);get(i+1,j,B);get(i,j+1,C);get(i+1,j+1,D);N.copy(B).sub(C);M.copy(D).sub(A).cross(N);if(M.lengthSq()<1e-13)continue;N.copy(M).normalize();
   const cut=o.deep,inner=cut?Math.max(cut(i,j),cut(i+1,j),cut(i,j+1),cut(i+1,j+1)):0,up=(u:number,v:number)=>lie[(j+(v>.5?1:0))*w+i+(u>.5?1:0)];
   const down=(u:number,v:number)=>cut?cut(i+(u>.5?1:0),j+(v>.5?1:0)):0;
-  const over:Layer[]=o.stuff?[]:[[GLAZED,p=>smooth(.60,.74,noise(p.x*9,p.y*5,p.z*9+7))],[ASH,(p,u,v)=>inner?0:(o.ash??.5)*smooth(.12,.80,up(u,v)+.35*(noise(p.x*31,p.y*17,p.z*31)-.5))*smooth(.34,.66,noise(p.x*13+3,p.y*11,p.z*13))]];
+  const over:Layer[]=o.stuff?[]:[[GLAZED,p=>smooth(.66,.80,noise(p.x*9,p.y*5,p.z*9+7))],[ASH,(p,u,v)=>inner?0:(o.ash??.5)*smooth(-.06,.42,up(u,v)+.35*(noise(p.x*31,p.y*17,p.z*31)-.5))*smooth(.42,.74,noise(p.x*13+3,p.y*11,p.z*13))]];
   if(cut)over.push([HOLE,(_p,u,v)=>smooth(.15,.85,down(u,v))]);
   s.net({nu:1,nv:1,exact:true,stuff:o.stuff??CHAR,bind:o.bind,blend:over,shade:p=>key*(o.stuff?1:scorched(p))*(o.shade?.(p)??1),at:(u,v,out)=>{get(i+(u>.5?1:0),j+(v>.5?1:0),out);}});
  }
@@ -45,7 +45,7 @@ export function facets(s:Sculpt,o:Facets){
 const deep=(o:Facets,i:number,j:number)=>o.deep?.(i,j)??0;
 /** A height with its half width, half depth and the middle of the section. */
 export type Level=readonly [y:number,rx:number,rz:number,x?:number,z?:number];
-export type Block={levels:readonly Level[];/** Bearings of the two joints, 0 in front, a quarter turn to the figure's left. */from:number;to:number;nu:number;nv:number;bind:string;seed:number;
+type Block={levels:readonly Level[];/** Bearings of the two joints, 0 in front, a quarter turn to the figure's left. */from:number;to:number;nu:number;nv:number;bind:string;seed:number;
  /** How boxy the section is: 1 round. */square?:number;/** Pushes the surface out along its normal. */relief?:(x:number,y:number,z:number,front:number)=>number;
  /** Uneven edges: chips in metres. */chip?:number;/** Depth of the cut faces; 0 leaves that edge without one. */wall?:number;/** Whether the upper and the lower end show a cut. */cuts?:readonly [boolean,boolean];
  /** Bends the block with everything around it, so that neighbours still meet. */warp?:(p:THREE.Vector3)=>void;/** Above 1 it crowds the squares towards the front, where the eye is. */lean?:number;

@@ -1,6 +1,6 @@
 import type {CircusPlan,CircusPoint,CircusDevice,CircusStation} from './circus-types.ts';
 
-type Cell={x:number;z:number;kind:string};
+type Cell={x:number;z:number;kind:string;section?:string};
 type Obstacle={minX:number;maxX:number;minZ:number;maxZ:number};
 type Layout={stage?:string;grid:Map<string,Cell>;obstacles:readonly Obstacle[];rooms?:readonly {x1:number;x2:number;z1:number;z2:number}[]};
 export const CIRCUS_RING={halfExtent:32,cornerRadius:1,railGauge:.82,cartWidth:1.18,cartLength:1.8} as const;
@@ -27,11 +27,13 @@ export function circusTrackPoints(){
  return track;
 }
 
+/** Floor of the house itself: rails keep off the structures. */
+const houseFloor=(c:Cell|undefined)=>!!c&&c.section!=='structure';
 export function createCircusPlan(_seed:number,layout:Layout):CircusPlan{
  if(layout.stage&&layout.stage!=='circus')return {track:[],stations:[],devices:[]};
  const safe=(p:CircusPoint,radius:number)=>{
   // Sample a disk, rather than its AABB, so the round inner corner is not rejected.
-  for(const [dx,dz] of [[0,0],...[0,1,2,3,4,5,6,7].map(i=>[Math.cos(i*Math.PI/4)*radius,Math.sin(i*Math.PI/4)*radius])])if(!layout.grid.has(key(Math.round((p.x+dx)/4),Math.round((p.z+dz)/4))))return false;
+  for(const [dx,dz] of [[0,0],...[0,1,2,3,4,5,6,7].map(i=>[Math.cos(i*Math.PI/4)*radius,Math.sin(i*Math.PI/4)*radius])])if(!houseFloor(layout.grid.get(key(Math.round((p.x+dx)/4),Math.round((p.z+dz)/4)))))return false;
   return !layout.obstacles.some(o=>p.x>o.minX-radius&&p.x<o.maxX+radius&&p.z>o.minZ-radius&&p.z<o.maxZ+radius);
  };
  const track=circusTrackPoints();

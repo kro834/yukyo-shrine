@@ -3,13 +3,13 @@ import {memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSy
 import type {HudState,SealState,Store} from './hud-store.ts';
 import {slot,type MotionBus} from './hud-motion.ts';
 import {PETALS,PLAY_SLOTS,touchLayout,type Circle,type Insets,type PetalId,type SlotId} from './touch-layout.ts';
-import {PRESS,TouchRouter,strays,type TouchState} from './touch-router.ts';
+import {PRESS,TouchRouter,kitRule,strays,type TouchState} from './touch-router.ts';
 import {FaceHold,TouchPainter,type KeyFace,type PaintPart} from './touch-paint.ts';
 /** `frame` once per animation frame, on the clock of requestAnimationFrame in seconds, before `router.take()`.
  * After `clear` take() once more: it hands out the releases of whatever was still pressed. */
 export type TouchLayerHandle={readonly router:TouchRouter;frame(t:number,dt:number,crouching:boolean):void;clear():void};
 export type Carried={bell:number;ward:number;mirror:number};
-type Prefs={mirror:boolean;scale:number;runMode:'ring'|'button'};
+type Prefs={mirror:boolean;scale:number;runMode:'ring'|'button';/** Size of the letters. */text:number};
 type Props={handle:RefObject<TouchLayerHandle|null>;root:RefObject<HTMLElement|null>;store:Store<HudState>;bus:MotionBus;prefs:Prefs;onTouchStart:()=>void;
  /** What is in the bag. The store names only the thing 道具 would use now; without this every petal opens and shows no number. */
  carried?:()=>Carried};
@@ -78,24 +78,24 @@ Petals.displayName='Petals';
 function touchState(s:HudState,prefs:Prefs,bag:Carried|undefined,turning:boolean):TouchState{
  const play=s.device==='touch'&&s.phase==='play',calm=s.mode==='gallery',on=play&&!calm,kinds=bag?PETALS.filter(id=>bag[id]>0):PETALS;
  return {enabled:{menu:s.device==='touch'&&inPlay(s),use:play&&s.focus!==null,light:play,crouch:play,run:play&&prefs.runMode==='button',kit:on,burst:on,stop:on},
-  petals:{bell:on,ward:on,mirror:on},instantKit:s.threat==='chase'||s.seals.item.kind==='ward'||kinds.length<2,only:s.threat!=='chase'&&s.seals.item.kind!=='ward'&&kinds.length===1?kinds[0]:null,turning};
+  petals:{bell:on,ward:on,mirror:on},...kitRule(kinds,s.threat==='chase',s.seals.item.kind==='ward'),turning};
 }
 /** Draws the controls and feeds the router. React renders when a word, a number or the screen changes; whatever follows a finger is written by the painter. */
 export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Props):React.ReactElement{
- const ring=useRef<HTMLDivElement>(null),probe=useRef<HTMLElement>(null),[box,setBox]=useState(NOWHERE),{mirror,scale,runMode}=prefs;
+ const ring=useRef<HTMLDivElement>(null),probe=useRef<HTMLElement>(null),[box,setBox]=useState(NOWHERE),{mirror,scale,runMode,text}=prefs;
  const layout=useMemo(()=>touchLayout(box.w,box.h,box.safe,{mirror,scale}),[box,mirror,scale]);
  const [router]=useState(()=>new TouchRouter(layout,{enabled:{},petals:{},instantKit:false})),[hold]=useState(()=>new FaceHold());
  const live=useRef({layout,prefs,onTouchStart,carried,state:null as TouchState|null,painter:null as TouchPainter|null});
- const shown=usePick(store,s=>s.device==='touch'&&(s.phase==='play'?'play':s.phase==='ready'&&'ready')),text=usePick(store,s=>s.textScale);
+ const shown=usePick(store,s=>s.device==='touch'&&(s.phase==='play'?'play':s.phase==='ready'&&'ready'));
  const [bag,setBag]=useState('');
  const count=useCallback(()=>{const c=live.current.carried?.();setBag(c?PETALS.map(id=>c[id]).join():',,');},[]);
  const sync=useCallback(()=>{const l=live.current;router.use(l.layout,l.state=touchState(store.get(),l.prefs,l.carried?.(),hold.face==='turn'));},[router,store,hold]);
  const now=()=>performance.now()/1000;
  const press=useCallback((id:SlotId|PetalId)=>{sync();router.poke(id,now());},[router,sync]);
  useLayoutEffect(()=>{
-  Object.assign(live.current,{layout,prefs:{mirror,scale,runMode},onTouchStart,carried});
-  router.configure({settle:PRESS.settle*text,runMode});sync();
- },[layout,mirror,scale,runMode,onTouchStart,carried,text,router,sync]);
+  Object.assign(live.current,{layout,prefs,onTouchStart,carried});
+  router.configure({settle:PRESS.settle*prefs.text,runMode:prefs.runMode});sync();
+ },[layout,prefs,onTouchStart,carried,router,sync]);
  // The screen and its cut-outs. env() has no event of its own; padded into an element it becomes a size that can be observed.
  // Not a layout effect: the root is our parent, and its ref is filled only after ours have run.
  useEffect(()=>{
@@ -173,7 +173,7 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
   return()=>{stop.abort();el.style.touchAction=touchAction;router.clear();};
  },[root,store,router,hold,sync]);
  const s=layout.slots;
- return <div ref={ring} className="ring" role="group" aria-label="操作" data-shown={box.w>0&&shown||undefined} data-text={text>1?'large':undefined}>
+ return <div ref={ring} className="ring" role="group" aria-label="操作" data-shown={box.w>0&&shown||undefined} data-mirror={mirror||undefined} data-text={text>1?'large':undefined}>
   <i ref={probe} className="ring-probe"/>
   <div className="stick" aria-hidden="true"><i className="stick-run"><i/></i><i className="stick-base"/><i className="stick-knob"/></div>
   <Use at={s.use} press={press} store={store}/><Kit at={s.kit} press={press} store={store}/><Power id="burst" at={s.burst} press={press} store={store}/><Light at={s.light} press={press} store={store}/><Crouch at={s.crouch} press={press} store={store}/><Power id="stop" at={s.stop} press={press} store={store}/>

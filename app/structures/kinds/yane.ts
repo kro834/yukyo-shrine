@@ -73,7 +73,7 @@ function* tiles({b,look,fine,random}:Work):Generator<void>{
 }
 /** Rail along one closed edge of a cell, following the floor. */
 function guard({b,look,fine,p,H}:Work,i:number,j:number,to:Dir){
-  const [dx,dz]=DIR[to],cx=(i-3)*4,cz=(j-1)*4,at=(s:number):P3=>{const x=cx+dx*1.86-dz*s,z=cz+dz*1.86+dx*s;return [x,H(x,z),z];};
+  const [dx,dz]=DIR[to],cx=(i-3)*4,cz=(j-1)*4,at=(s:number):[number,number,number]=>{const x=cx+dx*1.86-dz*s,z=cz+dz*1.86+dx*s;return [x,H(x,z),z];};
   const s=shapeAt(p.plan,i,j)!,level=s.k==='hip'||s.k==='flat',curved=s.k==='winder',n=level?1:curved?(fine?4:2):1;
   for(let k=0;k<n;k++){const a=at(-2+4*k/n),c=at(-2+4*(k+1)/n),up=(q:P3,h:number):P3=>[q[0],q[1]+h,q[2]];
     // At a corner of the roof the floor falls away to the side: the rail keeps its level, the posts take up the difference.

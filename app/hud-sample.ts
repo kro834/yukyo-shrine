@@ -72,7 +72,7 @@ export function sampleHud(w:HudWorld,s:{device:Device;ages:Ages;mapOpen:boolean;
   ages:{goal:ages.age('goal'),beads:ages.age('beads'),place:ages.age('place'),incense:ages.age('incense'),dock:ages.age('dock')},
   night:n.state,warningIn:n.warningIn,stamina,notice,stairs:m.stairs?.distance,station:m.station?.distance});
  return {
-  device:s.device,stage:w.stage,mode:w.playMode,textScale:s.prefs.textScale,full,beads,goal:{step:goal.step,title:goal.title,detail:goal.detail},
+  device:s.device,stage:w.stage,mode:w.playMode,full,beads,goal:{step:goal.step,title:goal.title,detail:goal.detail},
   place:{kana:at.kana,colour:at.colour,area:areaTitle(c.areaName),floor:at.floor,tone:c.area},
   focus:focus&&{kind:focus.kind,id:focus.id,verb:focus.verb,detail:focus.detail,progress:focus.progress>0?1:0},
   seals,light:w.lit,crouching:w.crouching,running:w.running,threat,

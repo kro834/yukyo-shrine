@@ -1,0 +1,96 @@
+import {UPPER_HEIGHT} from './annex.ts';
+import {machineHear} from './attention.ts';
+import type {Obstacle,Position} from './movement.ts';
+import type {Moment,Place} from './run-state.ts';
+import {seededRandom} from './seeded-random.ts';
+import {createStructureRuntime} from './structures/index.ts';
+import type {Follower,Send} from './structures/ride.ts';
+import type {RuleContext,StructureCue} from './structures/types.ts';
+/** Height of the eyes over a floor. */
+const EYES=1.68;
+/** Seconds in which the machines refuse on the very first night. */
+const BOUND=180;
+/** Metres to which a structure is heard, its running water, and to which its stillness reaches. */
+const EARSHOT=70,WASH=26,STILL=8;
+const RULES=0x2c7d15;
+/** What the rules ask of the bell. */
+type Bell={strike(at:Position):boolean;rest(seconds:number):void;readonly clock:{readonly phase:0|1|2}};
+/** Fields the masks may bring along. Asked for by name, so that this works before they do and after. */
+type Pursuit={standIn?:((p:Position)=>Position|null)|null;quiet?:((x:number,z:number)=>number)|null;avoid?:((x:number,z:number)=>boolean)|null};
+/** The structures while a run lasts: what their machines ask of masks, bell, lamps and ear, and what body, ground and hand
+ * ask of them. Everything of theirs lies on the ground floor; whoever stands on a deck above is none of their business. */
+export function createRunStructures({seed,stage,camera,layout,enemies,signals,cues,search,house,raised}:Place,now:Moment){
+  const plan=layout.structures,here=camera.position,told=new Set<string>(),reserved=(x:number,z:number)=>plan.reserved(Math.round(x/4),Math.round(z/4));
+  let random=seededRandom((seed^RULES)>>>0),looked=0;
+  /** Told later: the night is made after the ground, which has to know the gates. */
+  const own:{night:Bell|null;lessMotion:boolean}={night:null,lessMotion:false};
+  const ctx:RuleContext={
+    random:()=>random(),
+    hear(at,{radius,limit,cause}){
+      if(!now.awake)return;const o=machineHear(radius,limit,now.hearers,enemies.difficulty.search);
+      enemies.hear(at,0,o);if(cause==='hoist')enemies.hear(at,UPPER_HEIGHT,o);
+    },
+    strike:at=>own.night?.strike(at)??false,rest(seconds){own.night?.rest(seconds);},
+    // A lamp that has gone out for good stays out.
+    power(lamp,candela,seconds){for(const id of house?.namedLamps.get(lamp)??[])if(!search.dead.has(id))signals.lamp?.(id,candela/(house!.lamps[id].power||1),seconds);},
+    cue(name:StructureCue,at){
+      const dx=at.x-here.x,dz=at.z-here.z,distance=Math.hypot(dx,dz);if(distance>EARSHOT)return;
+      const a=Math.atan2(dx,-dz)+camera.rotation.y;cues.push({kind:'structure',name,distance,angle:Math.atan2(Math.sin(a),Math.cos(a))});
+    },
+    say(line,oncePerRun){if(oncePerRun){if(told.has(line))return;told.add(line);}cues.push({kind:'say',line});},
+    masksNear(at,metres){if(!now.awake)return 0;let n=0;for(const e of enemies.actors)if(e.floor<.5&&Math.hypot(e.position.x-at.x,e.position.z-at.z)<=metres)n++;return n;},
+    phase:()=>own.night?.clock.phase??0,
+  };
+  const run=createStructureRuntime(plan,ctx,()=>own.lessMotion),masks:Follower[]=[];
+  const low=()=>now.elevation<.5,pursuit:Pursuit=enemies as unknown as Pursuit;
+  if('standIn' in pursuit)pursuit.standIn=p=>run.standIn(p);
+  if('avoid' in pursuit)pursuit.avoid=reserved;
+  const quiet='quiet' in pursuit;if(quiet)pursuit.quiet=(x,z)=>run.hush(x,z);
+  const send:Send=(id,to,wait,seconds)=>enemies.carry(id,to,wait,seconds);
+  /** The mask on the visitor's heels leaps after him, and none is left standing in a gate. */
+  const herd=(live:number)=>{
+    if(!now.awake)return;const {actors}=enemies;masks.length=Math.min(masks.length,actors.length);
+    for(let i=0;i<actors.length;i++){
+      const e=actors[i],m=masks[i]??={id:0,x:0,z:0,floor:0,chasing:false};
+      if(e.floor<.5&&!enemies.flights.has(e.id)){const out=run.evict(e.position,live,'masks');if(out){e.position.x=out.x;e.position.z=out.z;}}
+      m.id=e.id;m.x=e.position.x;m.z=e.position.z;m.floor=e.floor;m.chasing=!e.dormant&&e.brain.mode==='chase';
+    }
+    run.follow(live,masks,here,send);
+  };
+  const place={x:0,y:0,z:0,floor:0},murmur={stream:0,stillness:0},seen=(cell:number)=>signals.seen?.(((cell>>7)-64)*4,((cell&127)-64)*4)??false;
+  const streams=plan.placed.filter(p=>p.kind==='suisha').map(p=>p.centre),still=plan.placed.filter(p=>p.kind==='grand'||p.kind==='court'&&stage==='shrine');
+  return {
+    set night(bell:Bell){own.night=bell;},set lessMotion(on:boolean){own.lessMotion=on;},
+    get riding(){return run.riding;},sightDoors:run.sightDoors,
+    gates:(who:'visitor'|'masks'):Obstacle[]=>run.gates(who==='visitor'&&now.posture.crouching?'visitor-low':who),
+    prompt:()=>run.prompt(here,now.elevation,!now.posture.crouching),interact:()=>run.interact(here,now.elevation),
+    pace:(p:Position,elevation:number)=>elevation<.5?run.pace(p):1,
+    /** Factor on the noise the visitor makes, unless the masks ask for it themselves. */
+    hush:(p:Position,elevation:number)=>elevation<.5&&!quiet?run.hush(p.x,p.z):1,
+    loud:(p:Position,elevation:number)=>elevation<.5&&run.zone('loud',p.x,p.z)>0,
+    zone:(kind:Parameters<typeof run.zone>[0],p:Position)=>run.zone(kind,p.x,p.z),
+    get dip(){return run.dip;},
+    /** Where the visitor is carried to in this step, eyes included; null while he stands on his own feet. The picture lifts
+     * whoever is over a raised floor, so that much of the height is left to it. */
+    step(live:number,way:Position){
+      const ride=run.step(live,here,now.elevation,way);
+      if(run.surveyed.size>looked){looked=run.surveyed.size;search.survey(here);}
+      herd(live);
+      if(!ride)return null;place.x=ride.x;place.y=ride.y+EYES-(ride.floor<.5?raised(ride.x,ride.z)??0:0);place.z=ride.z;place.floor=ride.floor;return place;
+    },
+    evict:(live:number)=>low()?run.evict(here,live,now.posture.crouching?'visitor-low':'visitor'):null,
+    settle(live:number){run.settle(seen,here,live);},
+    toll(count:1|2|3){run.toll(count);},finale(){run.finale();},release(){run.release();},
+    pose:(placed:number,group:string,out:Float32Array)=>run.pose(placed,group,out),snapshot:()=>run.snapshot(),
+    /** For the ear: water and a wheel near by, and the places that swallow the tone of the house. One reused object. */
+    murmur(){
+      murmur.stream=murmur.stillness=0;if(!low())return murmur;
+      for(const p of streams)murmur.stream=Math.max(murmur.stream,1-Math.hypot(p.x-here.x,p.z-here.z)/WASH);
+      for(const p of still)for(const c of p.cells){const d=Math.max(Math.abs(c.x*4-here.x),Math.abs(c.z*4-here.z))-2;murmur.stillness=Math.max(murmur.stillness,Math.min(1,1-d/STILL));}
+      return murmur;
+    },
+    /** Dusk: the same seed has the same night. */
+    reset(firstNight:boolean){random=seededRandom((seed^RULES)>>>0);told.clear();looked=0;run.reset();run.bind(firstNight?BOUND:0);},
+  };
+}
+export type RunStructures=ReturnType<typeof createRunStructures>;

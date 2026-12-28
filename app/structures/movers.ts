@@ -7,7 +7,7 @@ import type {Kind,KindId,MoverSpec,Skin,StructurePlan} from './types.ts';
 type P3=readonly [number,number,number];
 /** What the front (z) of a beam shows. One flat board carries hundreds of drawers, so that a turning library costs no
  * more than its frame. */
-export type Look='plain'|'drawers'|'pipes'|'mirror'|'plates'|'pane';
+export type Look='plain'|'drawers'|'pipes'|'mirror'|'plates'|'pane'|'stream';
 /** Outline of a turned piece inside the unit cylinder. */
 export type Turned='rod'|'bell'|'barrel'|'ring'|'jewel'|'spool';
 /** A moving part. `size` is the box it fills; `at` its middle in metres of the group, `turn` the angles about x, then y,
@@ -22,7 +22,7 @@ export type MoverOptions={
   /** Height of the ground under a structure where it is not level. */
   lift?:(x:number,z:number)=>number};
 
-const LOOKS:readonly Look[]=['plain','drawers','pipes','mirror','plates','pane'];
+const LOOKS:readonly Look[]=['plain','drawers','pipes','mirror','plates','pane','stream'];
 const MOVERS=0x3d1a77;
 /** At most this many parts per world, both draws together. */
 export const MOST_PARTS=200;
@@ -95,6 +95,7 @@ const TURNED_VERTEX=TURNED_PLACE+`
 const TURNED_NORMAL=`vec3 objectNormal;{vec4 row=mvShape[int(aTrim.z+.5)*${ROWS}+int(aRow.x+.5)];objectNormal=vec3(aRow.y*row.z,row.w,aRow.z*row.z);}`;
 
 const FRAGMENT=`#include <common>
+uniform float mvClock;
 varying vec4 vMvAt;varying vec3 vMvA,vMvC;flat varying vec4 vMvTrim;flat varying float vMvFace;
 float mvHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float mvNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mvHash(i),mvHash(i+vec2(1.0,0.0)),f.x),mix(mvHash(i+vec2(0.0,1.0)),mvHash(i+vec2(1.0)),f.x),f.y);}`;
@@ -145,9 +146,14 @@ const FRONTS=` if(vMvFace>1.5&&vMvFace<2.5&&vMvTrim.z>.5){
    // Riveted plates: seams, two rows of heads, rust that runs down from them.
    vec2 cell=2.0*mvHalf/max(vec2(1.0),floor(2.0*mvHalf/vec2(.72,.92)+.5)),f=(fract((mvAt+mvHalf)/cell)-.5)*cell,gap=cell*.5-abs(f);
    float side=gap.x<gap.y?0.0:1.0;vec2 head=side<.5?vec2(cell.x*.5-abs(f.x)-.045,(fract(f.y/.115)-.5)*.115):vec2((fract(f.x/.115)-.5)*.115,cell.y*.5-abs(f.y)-.045);
-   float ball=1.0-smoothstep(.012,.016,length(head)),rust=smoothstep(.42,.74,mvNoise(vec2(mvAt.x*13.0,mvAt.y*1.7)+mvSeed*23.0)*.6+mvNoise(mvAt*4.0)*.4);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.135,.052,.022),rust*.8);mvMetal*=1.0-.8*rust;mvRough=mix(mvRough,.95,rust);
+   float ball=1.0-smoothstep(.012,.016,length(head)),grit=mvNoise(mvAt*61.0),flake=mvNoise(mvAt*19.0+7.0),below=cell.y*.5-f.y,streak=mvNoise(vec2(mvAt.x*34.0+mvSeed*23.0,mvAt.y*.9))*.7+mvNoise(vec2(mvAt.x*90.0,mvAt.y*2.0))*.3,rust=smoothstep(.40,.86,streak*.55+.42*exp(-below*3.4)+flake*.24+grit*.10-.12);
+   diffuseColor.rgb=mix(diffuseColor.rgb*(.75+.4*flake),mix(vec3(.020,.013,.010),vec3(.066,.034,.020),flake*.5+grit*.5),rust*.85);mvMetal*=1.0-.8*rust;mvRough=mix(mvRough,.95,rust);
    mvBend+=ball*mvFine*head/.016*(side<.5?vec2(-sign(f.x),1.0):vec2(1.0,-sign(f.y)))*.9;diffuseColor.rgb*=1.0-.8*(1.0-smoothstep(.003,.003+max(mvFoot,.002),min(gap.x,gap.y)));
+  }else if(vMvTrim.z>5.5){
+   // Running water: threads that part and close, brighter where they are thin and torn the farther they have fallen.
+   float fall=mvAt.y+mvClock*2.6,side=mvAt.x+.02*sin(mvAt.y*5.0+mvClock*3.0),broad=mvNoise(vec2(side*11.0+mvSeed*9.0,fall*.8)),thread=mvNoise(vec2(side*52.0,fall*2.4))*.6+mvNoise(vec2(side*120.0,fall*6.0))*.4;
+   float edge=smoothstep(0.0,.10,mvHalf.x-abs(mvAt.x)),fallen=.5-mvAt.y/(2.0*mvHalf.y),body=(broad*.62+thread*.55)*(.55+.45*edge)-.09*fallen;if(body<.45)discard;
+   float foam=smoothstep(.62,.86,body+.18*mvNoise(vec2(side*30.0,fall*9.0)));diffuseColor.rgb=mix(vec3(.030,.052,.050),vec3(.19,.235,.23),foam*.8);mvMetal=0.0;mvRough=mix(.10,.42,foam);mvBend=vec2((thread-.5)*2.6,(broad-.5)*.8);
   }else{
    // Plate glass has nothing to draw but its ground rim and the pattern etched at the height of a hand.
    vec2 gap=mvHalf-abs(mvAt);float rim=min(gap.x,gap.y),low=mvAt.y+mvHalf.y;vec2 d=vec2(mvAt.x+mvAt.y,mvAt.x-mvAt.y)/.17;vec2 l=abs(fract(d)-.5);
@@ -168,14 +174,14 @@ const TURNED_FRONT=` if(vMvTrim.z>.5&&vMvTrim.z<1.5){
  }
 `;
 type Part='beam'|'lathe';
-function surface(part:Part,table:{value:THREE.Vector4[]},finish?:(m:THREE.MeshStandardMaterial)=>void){
+function surface(part:Part,table:{value:THREE.Vector4[]},clock:{value:number},finish?:(m:THREE.MeshStandardMaterial)=>void){
   const m=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1,metalness:1}),lathe=part==='lathe';m.name='structure-'+part;
   composeFinish(m,'mover-v1-'+part,shader=>{
     const put=(text:string,from:string,to:string)=>{if(!text.includes(from))throw new Error('three shader changed: '+from);return text.replace(from,to);};
     let v=put(shader.vertexShader,'#include <common>',VERTEX+(lathe?'\n'+TABLE:''));
     if(lathe){shader.uniforms.mvShape=table;v=put(v,'#include <beginnormal_vertex>',TURNED_NORMAL);}
     shader.vertexShader=put(v,'#include <begin_vertex>',lathe?TURNED_VERTEX:BEAM_VERTEX);
-    let f=put(shader.fragmentShader,'#include <common>',FRAGMENT);
+    shader.uniforms.mvClock=clock;let f=put(shader.fragmentShader,'#include <common>',FRAGMENT);
     f=put(f,'#include <color_fragment>',BODY+(lathe?TURNED_FRONT:ARRIS+FRONTS));
     f=put(f,'#include <roughnessmap_fragment>','float roughnessFactor=clamp(mvRough,.06,1.0);');
     f=put(f,'#include <metalnessmap_fragment>','float metalnessFactor=clamp(mvMetal,0.0,1.0);');
@@ -208,7 +214,7 @@ export function moverGroups(plan:Pick<StructurePlan,'stage'|'seed'|'placed'>,kin
   for(const p of plan.placed){
     const random=seededRandom(plan.seed^MOVERS^p.index*7919),skin:Skin={stage:plan.stage,fine,random},parts=(byId.get(p.kind)?.movers?.(p,skin)??[]) as readonly MoverPart[];if(!parts.length)continue;
     const o=p.point(0,0),u=p.point(1,0),v=p.point(0,1),ux=u.x-o.x,uz=u.z-o.z,vx=v.x-o.x,vz=v.z-o.z,mirrored=ux*vz-uz*vx<0;
-    const base=new THREE.Matrix4().set(ux,0,vx,o.x, 0,1,0,lift?.(o.x,o.z)??0, uz,0,vz,o.z, 0,0,0,1),own=new Map<string,Group>();
+    const base=new THREE.Matrix4().set(ux,0,vx,o.x, 0,1,0,p.level??lift?.(o.x,o.z)??0, uz,0,vz,o.z, 0,0,0,1),own=new Map<string,Group>();
     for(const s of parts){
       let g=own.get(s.group);
       if(!g){g={placed:p.index,name:s.group,pieces:{beam:[],lathe:[]},base,cells:p.cells.map(c=>({x:c.x*4,z:c.z*4})),x:o.x,z:o.z,tall:p.top>4.5,held:new Float32Array(16),fresh:true,shown:false,moved:false,slot:{beam:0,lathe:0}};own.set(s.group,g);groups.push(g);}
@@ -222,8 +228,8 @@ export function moverGroups(plan:Pick<StructurePlan,'stage'|'seed'|'placed'>,kin
 }
 
 export type Movers={
-  /** Once per frame after the sight. `open`: open sky is in view, so crowns above the walls show from afar. */
-  update(viewer:{x:number;z:number},range:number,sees:Sees,open?:boolean):void;
+  /** Once per frame after the sight. `open`: open sky is in view, so crowns above the walls show from afar. `seconds`: the clock by which water runs. */
+  update(viewer:{x:number;z:number},range:number,sees:Sees,open?:boolean,seconds?:number):void;
   /** Did a part near this place move in the last update? For the one lamp that throws a shadow. */
   moving(near:(x:number,z:number)=>boolean):boolean;
   /** Shows everything during `draw`, so that the shaders exist before the first machine comes into view. */
@@ -233,11 +239,11 @@ export type Movers={
 /** Everything that moves in the structures, in two draws. Groups out of sight take no slot and are not asked where they
  * stand; one matrix per part is written, and only when its group has moved. */
 export function createMovers(scene:THREE.Scene,plan:Pick<StructurePlan,'stage'|'seed'|'placed'>,kinds:readonly Pick<Kind,'id'|'movers'>[],pose:Pose,{finish,mobile=false,lift}:MoverOptions={}):Movers{
-  const groups=moverGroups(plan,kinds,!mobile,lift),table={value:profileTable()},total={beam:0,lathe:0};
+  const groups=moverGroups(plan,kinds,!mobile,lift),table={value:profileTable()},clock={value:0},total={beam:0,lathe:0};
   for(const g of groups)for(const part of PARTS)total[part]+=g.pieces[part].length;
   const draws=PARTS.map(part=>{
     const geometry=part==='beam'?beamGeometry():turnedGeometry(mobile?8:14),room=Math.max(1,total[part]),trim=new THREE.InstancedBufferAttribute(new Float32Array(room*4),4);geometry.setAttribute('aTrim',trim);
-    const mesh=new THREE.InstancedMesh(geometry,surface(part,table,finish),room);mesh.name='structure-'+part+'s';mesh.count=0;mesh.visible=false;mesh.castShadow=mesh.receiveShadow=true;
+    const mesh=new THREE.InstancedMesh(geometry,surface(part,table,clock,finish),room);mesh.name='structure-'+part+'s';mesh.count=0;mesh.visible=false;mesh.castShadow=mesh.receiveShadow=true;
     // Sight has already chosen; a box around machines all over the house would cull nothing.
     mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.setColorAt(0,new THREE.Color());mesh.userData.mountainTerrain=true;
     const shadow=shadowOf(part,table);mesh.customDepthMaterial=shadow;if(total[part])scene.add(mesh);
@@ -268,7 +274,7 @@ export function createMovers(scene:THREE.Scene,plan:Pick<StructurePlan,'stage'|'
     if(changed)settle();for(const g of groups)if(g.shown)place(g);
   };
   return {
-    update(viewer,range,sees,open=false){if(!rehearsing&&groups.length)run(viewer,range,sees,open);},
+    update(viewer,range,sees,open=false,seconds=0){clock.value=seconds%600;if(!rehearsing&&groups.length)run(viewer,range,sees,open);},
     moving(near){for(const g of groups)if(g.moved&&near(g.x,g.z))return true;return false;},
     rehearse(draw){rehearsing=true;run(null,0,null,true);try{draw();}finally{rehearsing=false;}},
     parts:total.beam+total.lathe,triangles:draws.reduce((n,d)=>n+total[d.part]*d.each,0),

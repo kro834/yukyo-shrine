@@ -13,7 +13,7 @@ import type {House} from '../app/house/raise.ts';
 import type {Lamps} from '../app/view/lamps.ts';
 import type {StageId} from '../app/stage-profile.ts';
 
-const stageOf=(stage:StageId)=>{const look=stageLook(stage),scene=new THREE.Scene();scene.fog=new THREE.FogExp2(look.fog,look.density);scene.background=new THREE.Color(look.fog);return {stage,look,scene,camera:new THREE.PerspectiveCamera(70,16/9,.08,180),budget:{mobile:false,tier:0},offline:true} as unknown as Stage;};
+const stageOf=(stage:StageId)=>{const look=stageLook(stage),scene=new THREE.Scene();scene.fog=new THREE.FogExp2(look.fog,look.density);scene.background=new THREE.Color(look.fog);return {stage,look,scene,camera:new THREE.PerspectiveCamera(70,16/9,.08,180),budget:{mobile:false,tier:0},offline:true,ground:()=>0} as unknown as Stage;};
 const documentOf=()=>Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}});
 
 test('the hour shifts the colour of the lamps in four seconds, and at once when a night begins',()=>{

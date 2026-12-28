@@ -1,8 +1,11 @@
 import type {StaticBatch} from './static-batch.ts';
 import {pieceHash,plankCrop} from './timber-crop.ts';
 
+/** How far the sheet lies below the boards: too little to be seen as depth, enough never to show through them. */
+const SHEET=.004;
 /** World-aligned 250 mm floorboards in staggered 2 m lengths, one quad a board. A tile cut is not a joint: the outline of
- * the complete board travels with the clipped piece, so grain and arris continue across scene cells. */
+ * the complete board travels with the clipped piece, so grain and arris continue across scene cells. The corners of one
+ * board touch the middle of its neighbours, where rounding leaves holes of a pixel; a whole sheet just below fills them. */
 export function floorBoards(batch:StaticBatch,material:string,x:number,z:number,width:number,depth:number,y:number){
  const pitch=.25,length=2,minX=x-width/2,maxX=x+width/2,minZ=z-depth/2,maxZ=z+depth/2;
  for(let row=Math.floor(minX/pitch+1e-6);row<Math.ceil(maxX/pitch-1e-6);row++){
@@ -14,6 +17,8 @@ export function floorBoards(batch:StaticBatch,material:string,x:number,z:number,
    batch.board(material,1,1,y,[a,c],[b,d],[left,start,left+pitch,start+length],(px,pz)=>{const u=(pz-start)/length;return [crop+.70*(flip?1-u:u),low+(high-low)*(px-left)/pitch];});
   }
  }
+ const [low,high]=plankCrop(.5);
+ batch.board(material,1,1,y-SHEET,[minX,minZ],[maxX,maxZ],[minX-1,minZ-1,maxX+1,maxZ+1],(px,pz)=>[.1+.7*(pz-minZ)/depth,low+(high-low)*(px-minX)/width]);
 }
 
 /** Upright boards on a wall face. `x`,`z` is a point on the visible plane, `nx`,`nz` its outward normal. */

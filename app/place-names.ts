@@ -16,8 +16,12 @@ const SHRINE_AREAS:Record<string,string>={yokocho:'宵闇横丁 · 最危険',fa
 const inside=(r:{x1:number;x2:number;z1:number;z2:number},p:Position)=>p.x>=r.x1*4-2&&p.x<=r.x2*4+2&&p.z>=r.z1*4-2&&p.z<=r.z2*4+2;
 const storey=(elevation:number)=>elevation>9.3?2:elevation>4.5?1:0,STOREYS=['','二層 · ','三層 · '];
 
-/** The name shown for the place somebody stands in. */
+/** The name shown for the place somebody stands in: a structure is called by its own. */
 export function createPlaceNames(stage:StageId,layout:ReturnType<typeof createSectorLayout>):(p:Position,elevation:number)=>string{
+  const name=houseNames(stage,layout),{at,placed}=layout.structures;
+  return (p,elevation)=>{const n=elevation<1?at(Math.round(p.x/4),Math.round(p.z/4)):-1;return n<0?name(p,elevation):placed[n].name;};
+}
+function houseNames(stage:StageId,layout:ReturnType<typeof createSectorLayout>):(p:Position,elevation:number)=>string{
   const cellAt=(p:Position)=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4)),kindAt=(p:Position)=>cellAt(p)?.kind??'hall',roomAt=(p:Position)=>layout.rooms.find(r=>inside(r,p));
   const number=(r:Room)=>r.id.slice(-2);
   switch(stage){

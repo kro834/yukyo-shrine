@@ -53,9 +53,9 @@ export function hand(s:Sculpt,k:'L'|'R',d:number){
  const at=(a:number,b:number,c:number,out=new THREE.Vector3())=>{out.set(WRIST[0],WRIST[1],WRIST[2]).addScaledVector(AHEAD,a).addScaledVector(THUMB,b).addScaledVector(PALM,c);out.x*=d;return out;},V=(a:number,b:number,c:number):Vec=>at(a,b,c).toArray() as unknown as Vec,wrist='hand'+k;
  s.bone(wrist+'-fingers',wrist,V(.094,.002,.001));s.bone(wrist+'-tips',wrist+'-fingers',V(.141,.002,-.001));s.bone(wrist+'-thumb',wrist,V(.024,.026,.004));
  // Measures of the back of the hand along its length: half width, half thickness, shift towards the thumb.
- const rows:readonly (readonly [number,number,number,number])[]=[[-.034,.0255,.0190,0],[-.012,.0265,.0180,0],[.010,.0300,.0175,.001],[.032,.0365,.0170,.003],[.054,.0405,.0155,.002],[.074,.0415,.0138,0],[.090,.0410,.0118,-.001],[.102,.0385,.0080,-.002]];
+ const rows:readonly (readonly [number,number,number,number])[]=[[-.034,.0245,.0190,0],[-.017,.0238,.0180,0],[-.001,.0258,.0176,0],[.014,.0312,.0176,.001],[.032,.0365,.0170,.003],[.054,.0405,.0155,.002],[.074,.0415,.0138,0],[.090,.0408,.0112,-.001],[.107,.0372,.0036,-.002]];
  const knuckles=[[.0300,.094],[.0100,.099],[-.0098,.095],[-.0282,.086]] as const,nu=part(s,16,11);
- s.net({nu,nv:rows.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff:SKIN,bind:p=>{const a=(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z,t=smooth(.078,.104,a),w=smooth(-.030,-.004,a);return [['fore'+k,1-w],[wrist,w*(1-t)],[wrist+'-fingers',w*t]];},
+ s.net({nu,nv:rows.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff:SKIN,bind:p=>{const a=(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z,t=smooth(.078,.104,a),w=smooth(-.033,.012,a);return [['fore'+k,1-w],[wrist,w*(1-t)],[wrist+'-fingers',w*t]];},
   at:(u,v,out)=>{const [a,w,h,m]=rows[Math.round(v*(rows.length-1))],b=u*Math.PI*2,si=Math.sin(b),co=Math.cos(b),x=Math.sign(si)*Math.abs(si)**.85*w+m;let y=Math.sign(co)*Math.abs(co)**.8*h;
    // Back of the hand (towards the floor here): tendons and knuckles. Inside: the ball of the thumb and a hollow.
    if(co<0)for(const [kx,ka] of knuckles)y-=.0024*mound(x,a,kx*mix(.55,1,smooth(.02,.09,a)),.056,.0042,.050)+.0040*mound(x,a,kx,ka-.004,.0088,.014);else y+=.0080*mound(x,a,.021,.030,.018,.034)-.0050*mound(x,a,-.004,.055,.020,.030);

@@ -19,5 +19,9 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = {width:'device-width',initialScale:1,viewportFit:'cover',themeColor:'#060a13'};
 export default function RootLayout({children}: Readonly<{children: React.ReactNode}>) {
-  return <html lang="ja"><body>{children}</body></html>;
+  // Letters and little pictures are asked for with the page, not when the first style sheet that names them has been read.
+  return <html lang="ja"><head>
+    {['yukyo-mincho-v67','yukyo-ui-v67'].map(name=><link key={name} rel="preload" as="font" type="font/woff2" href={assetPath('/fonts/'+name+'.woff2')} crossOrigin="anonymous"/>)}
+    <link rel="preload" as="image" type="image/webp" href={assetPath('/ui/relics.webp')}/>
+  </head><body>{children}</body></html>;
 }

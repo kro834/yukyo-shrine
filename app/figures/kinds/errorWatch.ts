@@ -10,14 +10,14 @@ import {ANKLE,ELBOW,HEM,HIP,KNEE,SHOULDER,WRIST,collar,cord,leg,robe,sleeve} fro
 
 const SIDES=[['L',1],['R',-1]] as const,clamp=(x:number)=>x<0?0:x>1?1:x,mirrored=([x,y,z]:Vec,d:number):Vec=>[x*d,y,z];
 
-/** What a body has to remember from one picture to the next: how far the hands stand apart, whether the lamp has just gone out,
+/** What a body has to remember from one picture to the next: how far the hands stand apart,
  * how many steps it has counted, how far the head has rolled. Its threads belong to it as well, because they stiffen when it stops. */
-type Mind={gap:number;open:number;dark:boolean;phase:number;steps:number;crack:number;roll:number;sag:number;hair:SpringTuning;hem:SpringTuning};
+type Mind={gap:number;phase:number;steps:number;crack:number;roll:number;sag:number;hair:SpringTuning;hem:SpringTuning};
 const minds=new WeakMap<Rig,Mind>();
 
 /** Where an arm is: wrist and elbow direction as at rest in the figure, and how the hand is turned (nod, about the upright, tilt). */
 type Hold={wrist:Vec;elbow:Vec;turn:Vec};
-const SHUT:Hold={wrist:[.0445,1.277,.311],elbow:[.62,-.78,-.12],turn:[-.03,.21,.037]},PARTED:Hold={wrist:[.226,1.285,.215],elbow:[.96,-.10,-.17],turn:[.05,.95,-.12]},RUN:Hold={wrist:[.238,1.310,.150],elbow:[.96,-.05,-.12],turn:[-.05,.75,-.22]},LAP:Hold={wrist:[.108,.930,-.250],elbow:[.75,-.25,.62],turn:[-1.74,.12,.10]};
+const SHUT:Hold={wrist:[.0445,1.277,.311],elbow:[.62,-.78,-.12],turn:[-.03,.21,.037]},PARTED:Hold={wrist:[.202,1.285,.215],elbow:[.96,-.10,-.17],turn:[.05,.95,-.12]},RUN:Hold={wrist:[.238,1.310,.150],elbow:[.96,-.05,-.12],turn:[-.05,.75,-.22]},LAP:Hold={wrist:[.108,.930,-.250],elbow:[.75,-.25,.62],turn:[-1.74,.12,.10]};
 const at=new THREE.Vector3(),pole=new THREE.Vector3(),other=new THREE.Vector3(),flat=new THREE.Vector3(),elbow=new THREE.Vector3(),wrist=new THREE.Vector3();
 const hold=new THREE.Quaternion(),turn=new THREE.Quaternion(),parent=new THREE.Quaternion(),own=new THREE.Quaternion(),yaw=new THREE.Quaternion(),euler=new THREE.Euler(),UP=new THREE.Vector3(0,1,0),ASIDE=new THREE.Vector3(1,0,0);
 const facing=(r:Rig,name:string,out:THREE.Quaternion)=>out.setFromRotationMatrix(r.frames[r.names.indexOf(name)]);
@@ -27,10 +27,9 @@ const plumb=(r:Rig,bone:string,above:string,goal:THREE.Quaternion)=>{r.bone(bone
 /** How far the hands stand apart. They part for your lamp alone, and shut within a tenth of a second when it goes out. */
 function part(f:Frame,m:Mind){
  const {stride:w,dt}=f,moved=((w.phase-m.phase)%1+1)%1,before=Math.floor(m.steps/6);m.phase=w.phase;if(moved<.5)m.steps+=moved*2;
- if(f.open<m.open-1e-4)m.dark=true;else if(f.open>m.open+1e-5)m.dark=false;m.open=f.open;
  // Searching, it peeps for .4 s on every sixth footfall.
  m.crack=f.read!=='search'?0:Math.floor(m.steps/6)>before?.4:Math.max(0,m.crack-dt);
- const goal=f.read==='startle'?1:f.read==='chase'?(f.lost?0:1):f.read==='suspect'?(f.lost||m.dark?0:f.open):f.read==='look'&&f.left>.2||m.crack>0?.075:0;
+ const goal=f.read==='startle'?1:f.read==='chase'?(f.lost?0:1):f.read==='suspect'?(f.lost?0:f.open):f.read==='look'&&f.left>.2||m.crack>0?.14:0;
  const most=dt*(f.read==='stunned'?16:goal<m.gap?12:8);m.gap+=Math.max(-most,Math.min(most,goal-m.gap));
  const near=f.near>(m.roll>0?.08:.30);m.roll=clamp(m.roll+(near?dt/.35:-dt/.25));m.sag+=((f.read==='giveup'?1:0)-m.sag)*(1-Math.exp(-dt*7));
 }
@@ -50,7 +49,7 @@ export const errorWatch:Design={
  joints(r){
   const line=other.set(...WRIST).sub(at.set(...SHOULDER)).normalize(),bend=pole.set(...ELBOW).sub(at);bend.addScaledVector(line,-bend.dot(line));
   for(const [k,d] of SIDES){r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,-1]);r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,[bend.x*d,bend.y,bend.z]);}
-  const m:Mind={gap:0,open:0,dark:false,phase:0,steps:0,crack:0,roll:0,sag:0,hair:{stiff:5,keep:.93,gravity:7,limit:.30,floor:.02,clear:.17},hem:{stiff:12,keep:.87,gravity:7,limit:.70,floor:.02,legs:.045}};minds.set(r,m);
+  const m:Mind={gap:0,phase:0,steps:0,crack:0,roll:0,sag:0,hair:{stiff:5,keep:.93,gravity:7,limit:.26,floor:.02,clear:.17},hem:{stiff:12,keep:.87,gravity:7,limit:.70,floor:.02,legs:.045}};minds.set(r,m);
   for(const h of hairEnds)r.spring(h.bones,h.tip,m.hair);for(const h of HEM)r.spring([h.bone],h.tip,m.hem);
  },
  feet:[{x:-HIP[0],z:.05,phase:0},{x:HIP[0],z:.05,phase:.5}],walk:gait(1.06,.167,.54,.012,{plant:.33,roll:.34}),
@@ -63,8 +62,8 @@ export const errorWatch:Design={
   const low=.575*sit+.04*m.sag+.035*w.moving*(1-sit);carry(f,{low,lean:lean*.5});
   const hips=r.bone('hips'),spine=r.bone('spine'),chest=r.bone('chest'),head=r.bone('head');hips.position.y=Math.max(hips.position.y,r.joint('hips').y-low+Math.min(0,...w.feet.map(foot=>foot.y*foot.bear)));hips.position.x=Math.sin(round)*.02;hips.position.z=Math.cos(round)*.02;
   hips.rotation.y=round+f.lead*.3;spine.rotation.set(lean*.5,f.lead*.3,0);chest.rotation.set(0,f.lead*.4,0);
-  // The last metre: the head rolls upright round its own middle.
-  head.rotation.set(.52*fall+.10*m.sag-roll*(f.quarry?.10+.30*clamp((f.quarry.y-1)/.7):.2),0,Math.PI*roll);head.position.z+=.05*Math.sin(Math.PI*roll)+.02*roll;
+  // The mask looks up a little, to where a lamp is held. The last metre: the head rolls upright round its own middle.
+  head.rotation.set(.52*fall+.10*m.sag-.11*(1-fall)*(1-roll)-roll*(f.quarry?.10+.30*clamp((f.quarry.y-1)/.7):.2),0,Math.PI*roll);head.position.z+=.05*Math.sin(Math.PI*roll)+.02*roll;
   r.solve();
   // The hair hangs by its own weight, a little ahead of the way it goes: like everything here it moves before the body does.
   turn.setFromAxisAngle(ASIDE,-(.08*w.moving+.10*run));yaw.setFromAxisAngle(UP,round+f.lead);plumb(r,'crown','head',hold.copy(turn).multiply(yaw));r.bone('crown').position.z-=.045*roll;r.solve();
@@ -77,11 +76,11 @@ export const errorWatch:Design={
    // Heel first, toe last, and the toes trail: the footfall of a walk that runs backwards in time.
    at.set(foot.x,foot.y+ANKLE[1]*c+toe*n+.18*n*far,foot.z-(toe-toe*c+ANKLE[1]*n)*(1-far));
    // Toes trail farther than heels lead: neither may stray out of its own column of air.
-   const out=Math.hypot(at.x,at.z),most=mix(.46,.41,clamp(-at.z/.2));if(out>most){at.x*=most/out;at.z*=most/out;}
+   const out=Math.hypot(at.x,at.z),most=mix(.46,.405,clamp(-at.z/.2));if(out>most){at.x*=most/out;at.z*=most/out;}
    at.lerp(other.set(d*.080,.055,.035),folded);at.y+=.15*Math.sin(Math.PI*folded);at.applyAxisAngle(UP,round);
    pole.set(d*mix(.10,.12,sit),.12*sit,-1).applyAxisAngle(UP,round);hold.setFromEuler(euler.set(-p,-d*.06,0)).slerp(turn.setFromEuler(euler.set(-2.78,d*.18,0)),folded).premultiply(yaw.setFromAxisAngle(UP,round));r.reach('leg'+k,at,pole,hold);
   });
-  const g=m.gap,wide=smooth(.02,1,g),first=smooth(0,.35,g)*(1-smooth(.45,1,g)),swift=run*wide,beat=w.phase+.12*w.walk.cadence(w.speed);
+  const g=m.gap,wide=smooth(.02,1,g)**.84,first=smooth(0,.35,g)*(1-smooth(.45,1,g)),swift=run*wide,beat=w.phase+.12*w.walk.cadence(w.speed);
   for(const [k,d] of SIDES){
    const low=d<0?1:0;
    // Shut, the hands belong to the head they cover; apart, to the shoulders.

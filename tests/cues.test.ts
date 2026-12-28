@@ -45,6 +45,7 @@ const EVERY:{[K in WorldCue['kind']]:Extract<WorldCue,{kind:K}>[]}={
  lantern:[0,1,4,99,NaN,-2].flatMap(count=>[lantern({count}),lantern({count,act:'again',angle:1.2}),lantern({count,angle:NaN,lean:null,spent:true})]) as Extract<WorldCue,{kind:'lantern'}>[],
  homeward:[1,5,25,NaN,0].map(count=>({kind:'homeward' as const,count})),breath:[{kind:'breath',count:1,knelt:false},{kind:'breath',count:2,knelt:true}],
  pact:[{kind:'pact',act:'possible'},{kind:'pact',act:'ask'},{kind:'pact',act:'bound',id:'bolt'},{kind:'pact',act:'declined'},{kind:'pact',act:'spent',id:'doll'}],lamp:[{kind:'lamp',act:'gutter'}],'gold-touch':[{kind:'gold-touch'}],
+ structure:(['drum-turn','drum-pawl','rope','log','leap','splash','tile','hollow','creak','cord','hoist-up','hoist-crash','kon'] as const).flatMap(name=>[0,9,60,NaN].map(distance=>({kind:'structure' as const,name,distance,angle:distance>9?NaN:-2}))),say:[{kind:'say',line:'…'}],
 };
 const NEW=['lantern','homeward','breath','pact','lamp','gold-touch'] as const;
 const tones=(ns:Node[])=>ns.filter(n=>n.kind==='osc').map(n=>({f:n.frequency.marks[0].value,to:n.frequency.marks[1]?.value,t:n.from-NOW-.01,length:n.to-n.from-.05}));

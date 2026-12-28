@@ -4,15 +4,21 @@ import {finiteSceneFixtures,pendingFixtureFinish} from './finite-fixture.ts';
 import {floorSheen} from './floor-mirror.ts';
 import type {HotelElevator} from './hotel-elevator.ts';
 import type {House} from './house/raise.ts';
+import {createHouseMovers} from './house/movers.ts';
+import {MoverRuntime} from './mover-motion.ts';
 import {createItemMeshes} from './item-mesh.ts';
 import {createMagatamaMeshes} from './magatama-mesh.ts';
 import {createMirrorMeshes} from './mirror-mesh.ts';
-import {mountainGrade,mountainHeight,mountainRender} from './mountain-terrain.ts';
+import {lowBend} from './structures/crouch.ts';
+import type {StructurePlan} from './structures/types.ts';
+import {createGroundRender} from './ground-render.ts';
+import {mountainGrade} from './mountain-terrain.ts';
 import {createNoteMeshes} from './note-mesh.ts';
 import type {Placement} from './placement.ts';
 import type {GraphicsQuality,Preferences} from './preferences.ts';
 import {ScreenMood} from './screen-mood.ts';
 import type {createSectorLayout} from './sector-layout.ts';
+import {ShadowCasters} from './shadow-casters.ts';
 import {createEnemyMeshes} from './shrine-actors.ts';
 import {createEffects,highRange,renderEnemyEcho} from './shrine-effects.ts';
 import type {Doors} from './shrine-gameplay.ts';
@@ -30,6 +36,9 @@ import type {Stage} from './view/stage.ts';
 import {programGuard,warmUp} from './warm-up.ts';
 import type {Search,Signals,ViewNow} from './world-contract.ts';
 import type {Rules} from './world-rules.ts';
+import {KINDS} from './structures/index.ts';
+import {courtView} from './structures/kinds/court.ts';
+import {createMovers} from './structures/movers.ts';
 import {dressSurfaces} from './world-surfaces.ts';
 export {openStage,type Stage} from './view/stage.ts';
 
@@ -44,37 +53,36 @@ const TORCH_FEELS=36;
 const developing=!!(import.meta as unknown as {env?:{DEV?:boolean}}).env?.DEV;
 const texturesOf=function*(root:THREE.Object3D){
   const seen=new Set<THREE.Material>();
-  root.traverse(o=>{for(const m of [(o as THREE.Mesh).material??[],(o as THREE.Mesh).customDepthMaterial??[]].flat())seen.add(m);});
+  root.traverse(o=>{for(const m of [(o as THREE.Mesh).material??[]].flat())seen.add(m);});
   for(const m of seen)for(const v of Object.values(m) as (THREE.Texture|null)[])if(v?.isTexture&&v.image&&!v.isRenderTargetTexture)yield v;
 };
-/** Shadow shaders differ for instanced and for perforated bodies, and the lamps nearest to the start may shade neither. */
-function showingAllCasters(scene:THREE.Scene,draw:()=>void){
-  const culled:THREE.Mesh[]=[];
-  scene.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow&&o.frustumCulled&&(o instanceof THREE.InstancedMesh||[o.material].flat().some(m=>m.alphaTest>0||m.alphaMap))){o.frustumCulled=false;culled.push(o);}});
-  try{draw();}finally{for(const o of culled)o.frustumCulled=true;}
-}
 export type ViewSite=Pick<Placement,'enemies'|'beads'|'mirrorPickups'|'notes'|'itemPickups'>&{
-  open:Stage;layout:ReturnType<typeof createSectorLayout>;house:House;rules:Rules;doors:Doors;goal:ShrineGoal;torch:Torch;circus?:CircusRuntime;elevator?:HotelElevator;search:Search;signals:Signals};
+  open:Stage;layout:ReturnType<typeof createSectorLayout>;house:House;rules:Rules;doors:Doors;goal:ShrineGoal;torch:Torch;circus?:CircusRuntime;elevator?:HotelElevator;search:Search;signals:Signals;structures?:StructurePlan};
 /** Everything that is seen but decides nothing: bodies, lamps, torch, air, picture. Reads the rules and the search, never
  * changes them. */
-export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elevator,search,signals,enemies,beads,mirrorPickups,notes,itemPickups}:ViewSite){
-  const {canvas,stage,look,budget,offline,renderer,scene,camera,environment,lampUniforms,floorUniforms,lit,lift,groundLayer}=open;
+export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elevator,search,signals,enemies,beads,mirrorPickups,notes,itemPickups,structures}:ViewSite){
+  const {canvas,stage,look,budget,offline,renderer,scene,camera,environment,lampUniforms,floorUniforms,lit,lift,ground,groundLayer}=open;
   const {mats,waterClock,syncBankPath,water,field,circusMeshes,anomalies,hotelBeds,elevatorMeshes,scannedProps,shrubs}=house;
   const {timeStop,mirrors,bells,wards,view:now}=rules,mountain=stage==='mountain';
 
   // ---- Raising, piece by piece: a page that shows its progress draws a frame at every `yield` ----------------------------
   const doorLeaves=createDoors(open,doors,house);
-  yield 'doors';const figures=createEnemyMeshes(scene,enemies,stage==='ultrareal',lit);
-  yield 'figures';const outlook=createOutlook({open,layout,house,doors}),{sees}=outlook,air=createAir(open),hour=createHour(look,lampUniforms.lampTone.value);
-  yield 'air';const lamps=createLamps({open,layout,house,doors,goal,now,search,signals});torch.bind(lampUniforms);
+  yield 'doors';const figures=createEnemyMeshes(scene,enemies,stage==='ultrareal',lit,structures?lowBend(structures):undefined),heights=createGroundRender(scene,camera,torch.beam,layout,layout.grid);
+  // Whatever opens and shuts, besides the doors of the rooms: gates of the structures, moon doors, bell gates.
+  const houseMovers=rules.houseMovers??new MoverRuntime(layout.movers),gates=[...rules.works.sightDoors,...houseMovers.sightDoors()];
+  yield 'figures';const outlook=createOutlook({open,layout,house,doors,structures,gates}),{sees}=outlook,air=createAir(open),hour=createHour(look,lampUniforms.lampTone.value);
+  yield 'air';const lamps=yield* createLamps({open,layout,house,doors,goal,now,search,signals,gates});torch.bind(lampUniforms);
   hideFromLampShadow(renderer,lamps.shadow.light,figures.withoutActors);
   yield 'lamps';const rite=createRite({open,layout,goal,now,signals,walls:now.collision()});
   yield 'rite';const signs=createSigns({open,now,search});
   const glow=lampGlow(),beadMeshes=createMagatamaMeshes(scene,beads,glow);
-  yield 'beads';const mirrorMeshes=createMirrorMeshes(scene,mirrorPickups),noteMeshes=createNoteMeshes(scene,notes),itemMeshes=createItemMeshes(scene,itemPickups,glow,mountain?mountainHeight:undefined);
-  yield 'things';const surfaces=dressSurfaces({stage,mats,anisotropy:renderer.capabilities.getMaxAnisotropy(),mobile:budget.mobile,lit,lampUniforms,floorUniforms});
+  yield 'beads';const mirrorMeshes=createMirrorMeshes(scene,mirrorPickups),noteMeshes=createNoteMeshes(scene,notes),itemMeshes=createItemMeshes(scene,itemPickups,glow,ground);
+  yield 'things';const machines=createMovers(scene,layout.structures,KINDS,rules.works.pose,{finish:lit,mobile:budget.mobile,lift}),court=yield* courtView(layout.structures,{scene,fine:!budget.mobile,finish:lit,mirror:budget.mobile?undefined:floorUniforms,lamps:lampUniforms,beam:torch.beam});
+  const leaves=createHouseMovers(scene,{plan:layout.movers,runtime:houseMovers,stage,mats,finish:lit,mobile:budget.mobile,ground});
+  const courtFrame={eye:camera.position,seconds:0,sees,still:false};signals.seen=(x,z)=>sees(x,z,0);
+  yield 'machines';const surfaces=dressSurfaces({stage,mats,anisotropy:renderer.capabilities.getMaxAnisotropy(),mobile:budget.mobile,lit,lampUniforms,floorUniforms});
   lit(water.material);floorSheen(water.material,floorUniforms,!budget.mobile);finiteSceneFixtures(scene,lit);
-  yield 'surfaces';const scanLighting=pendingFixtureFinish(scannedProps.ready,scene,lit),passes=createPasses({open,house,outlook,lamps});
+  yield 'surfaces';const scanLighting=pendingFixtureFinish(scannedProps.ready,scene,lit),passes=createPasses({open,relief:layout.relief,house,outlook,lamps,court});
   field.sighted.add(torch.beam.shadow.camera);
   const effects=!offline&&highRange(renderer)?createEffects(renderer,scene,camera,lampUniforms,budget.mobile,groundLayer):undefined;
   if(effects){Object.assign(effects.pipeline.look,look);effects.pipeline.torch=torch.beam;}
@@ -82,7 +90,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   const halos=effects||offline?undefined:lampHalos(scene,house.shaded,glow,lampUniforms,groundLayer);
   water.visible=stage!=='circus'&&!mountain&&stage!=='ultrareal';
 
-  const mood=new ScreenMood(),guard=developing?programGuard(renderer):undefined,way=new THREE.Vector3(),pictured=Promise.all([surfaces.arrived,scanLighting.ready,shrubs.ready,hotelBeds.ready]);
+  const mood=new ScreenMood(),casters=new ShadowCasters(),guard=developing?programGuard(renderer):undefined,way=new THREE.Vector3(),pictured=Promise.all([surfaces.arrived,scanLighting.ready,shrubs.ready,hotelBeds.ready]);
   let chosen:GraphicsQuality='medium',quality:GraphicsQuality|null=null,last=0,lastClock=-1,sinceFlash=Infinity,soft=false,afresh=true,echoed=false,disposed=false;
   signals.burst=()=>{sinceFlash=0;torch.flash(soft);signs.flash(soft);};
   signals.mode=mode=>{afresh=true;figures.setEnabled(mode!=='gallery');};
@@ -91,7 +99,8 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   /** One picture with everything in it, then the same as the hand mirror shows it, which has shaders of its own. */
   const rehearse=()=>{
     torch.rehearse();const draw=()=>{surface.render(last+16);echoed=true;try{surface.render(last+16);}finally{echoed=false;}};
-    showingAllCasters(scene,()=>doorLeaves.rehearse(()=>field.rehearse(()=>figures.rehearse(camera,draw))));
+    const still=()=>field.rehearse(()=>figures.rehearse(camera,draw)),turning=()=>machines.rehearse(()=>leaves.rehearse(still));
+    casters.rehearse(scene,()=>doorLeaves.rehearse(()=>court?court.rehearse(turning):turning()));
   };
 
   // ---- The parts of one picture ------------------------------------------------------------------------------------------
@@ -102,13 +111,13 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   /** Whether something moves in the light of the lamp at `from`: only then its shadows have to be drawn again. */
   const stirring=(from:THREE.Vector3)=>{
     const near=(x:number,z:number)=>Math.hypot(x-from.x,z-from.z)<LAMP_SHADOW,ran=now.environmentTime!==lastClock,machine=circus?.snapshot();
-    return !!machine&&(machine.moving||machine.devices.some(d=>d.progress!==d.target))||doors.states.some(d=>d.progress>0&&d.progress<1&&near(d.spec.x,d.spec.z))
+    return machines.moving(near)||leaves.moving(near)||!!machine&&(machine.moving||machine.devices.some(d=>d.progress!==d.target))||doors.states.some(d=>d.progress>0&&d.progress<1&&near(d.spec.x,d.spec.z))
       ||ran&&beads.some(b=>!b.collected&&Math.abs(b.floor-from.y)<5&&near(b.position.x,b.position.z))||goal.progress>0&&goal.progress<1&&near(goal.offset.x,GOAL.z+goal.offset.z);
   };
   /** A lamp held close to a wall or to the floor must not burn it out. */
   const carryTorch=(dt:number,view:ViewNow)=>{
-    way.set(0,0,-1).applyQuaternion(camera.quaternion);const {x,y,z}=camera.position,ground=way.y<0?(y-now.elevation)/-way.y:Infinity;
-    torch.update(camera,dt,{sway:view.sway,stride:view.stride,still:view.reducedMotion,free:Math.min(ground,rayDistance(now.collision(),x,y,z,way.x,way.y,way.z,TORCH_FEELS)),lift:lift?.(x,z)});
+    way.set(0,0,-1).applyQuaternion(camera.quaternion);const {x,y,z}=camera.position,fall=way.y<0?(y-now.elevation)/-way.y:Infinity;
+    torch.update(camera,dt,{sway:view.sway,stride:view.stride,still:view.reducedMotion,free:Math.min(fall,rayDistance(now.collision(),x,y,z,way.x,way.y,way.z,TORCH_FEELS)),lift:heights.eye(x,z,y)});
   };
   const feel=(dt:number,view:ViewNow)=>{
     const {danger}=now,felt=mood.step(dt,{state:view.menu||goal.completed?'none':danger.state,gaze:danger.gaze,distance:danger.distance,timeStop:timeStop.remaining,gallery:now.mode==='gallery',
@@ -117,6 +126,8 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   };
   const surface={
     get visibility(){return {field,sight:outlook.sight};},
+    /** Moon doors, bell gates and blinds as they stand now. */
+    houseMovers,
     get lampFixtures(){return lamps.placed;},
     lampField:lampUniforms,get frame(){return effects?.pipeline;},floorUniforms,flashlight:torch,
     scannedReady:Promise.all([scanLighting.ready,shrubs.ready,hotelBeds.ready]),
@@ -146,23 +157,24 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
       outlook.look(elevation);hour.step(dt,now.hour,afresh);
       air.step(dt,{area,share:hour.fill,scale:gallery?1:now.fogScale,seconds:clock/1000,omens:now.omens,skyOpen:outlook.skyOpen,atOnce:afresh});afresh=false;
       lamps.step(time,dt,sees,stirring);lastClock=clock;carryTorch(dt,view);
+      machines.update(camera.position,house.reach('wood'),sees,outlook.skyOpen,waterClock.value);leaves.update({eye:camera.position,seconds:clock/1000,reach:house.reach('wood'),sees,still:!!view.reducedMotion});courtFrame.seconds=clock/1000;courtFrame.still=!!view.reducedMotion;court?.update(courtFrame);
       doorLeaves.update(camera.position,house.reach('wood'),sees);scannedProps.update(camera.position);shrubs.update(camera.position);hotelBeds.update(camera.position,!far);elevatorMeshes?.update(camera.position,!gallery);
       figures.update(clock,camera.position,FIGURES_TO[far],echoing(),sees);
       mirrorMeshes.update(clock);itemMeshes.update(clock,bells,wards);beadMeshes.update(clock);noteMeshes.update(clock);
       rite.step(sees,!!view.reducedMotion);signs.step(time,sees);
       passes.allot(time,elevation);lamps.own();
-      const lower=mountain?mountainRender(scene,camera,torch.beam):undefined;
+      heights.raise();
       try{
         air.float(clock,torch.visible,canvas.height||innerHeight);const shadowsReady=passes.draw(),felt=feel(dt,view);
         if(effects)effects.render(echoing(),{seconds:clock/1000,shadowsReady,mood:felt});
         else{renderer.render(scene,camera);if(echoing())renderEnemyEcho(renderer,scene,camera);}
-      }finally{lower?.();}
+      }finally{heights.lower();}
       for(const name of guard?.check()??[])console.warn('A shader was built during play: '+name);
     },
     resize(){resizeTargets();camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();},
     dispose(){
       disposed=true;scanLighting.cancel();circusMeshes?.group.removeFromParent();circusMeshes?.cart.removeFromParent();
-      for(const part of [hotelBeds,elevatorMeshes,anomalies,circusMeshes,scannedProps,shrubs,lamps,passes,air,rite,signs,halos,mirrorMeshes,noteMeshes,itemMeshes,beadMeshes,effects,environment,surfaces,doorLeaves,figures,torch])part?.dispose();
+      for(const part of [machines,leaves,court,hotelBeds,elevatorMeshes,anomalies,circusMeshes,scannedProps,shrubs,lamps,passes,air,rite,signs,halos,mirrorMeshes,noteMeshes,itemMeshes,beadMeshes,effects,environment,surfaces,doorLeaves,figures,casters,torch])part?.dispose();
       const geometries=new Set<THREE.BufferGeometry>();scene.traverse(o=>{if(o instanceof THREE.Mesh)geometries.add(o.geometry);});for(const g of geometries)g.dispose();
       for(const m of [...Object.values(mats),water.material]){if('map'in m)m.map?.dispose();m.dispose();}
       glow.dispose();renderer.dispose();

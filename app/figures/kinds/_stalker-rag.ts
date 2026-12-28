@@ -4,17 +4,26 @@ import {line,mound} from '../relief.ts';
 import {dice,mix,noise,smooth,type Bind,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
 import {fray,lean} from './_stalker-body.ts';
 
+const TAU=Math.PI*2;
 /** Middle of the rag on the floor, half its width, half its length, its thickness. */
 export const RAG:Vec=[0,.008,.40],WIDE=.18,LONG=.14,THICK=.011;
-const COTTON:Stuff={...MOMEN,rough:.70,weave:1,wet:.12,mottle:.10},GREY:Stuff={color:'#a2968a',rough:.62,weave:1,wet:.3,mottle:.2},STAIN:Stuff={color:'#5a4229',rough:.74,weave:1,wet:.3,mottle:.3},FILTH:Stuff={color:'#3b332a',rough:.40,weave:1,wet:.5,mottle:.5};
+/** Little `weave` on whatever is pale: the creases that come with it are drawn as hard contour lines on light cloth. The folds are modelled instead. */
+const COTTON:Stuff={...MOMEN,rough:.74,weave:.07,wet:.12,mottle:.10,grain:.22},GREY:Stuff={color:'#a2968a',rough:.70,weave:.08,wet:.24,mottle:.2,grain:.2},STAIN:Stuff={color:'#5a4229',rough:.82,weave:.07,wet:.2,mottle:.3,grain:.42},FILTH:Stuff={color:'#3b332a',rough:.40,weave:1,wet:.5,mottle:.5};
 /** Where his eyes and his mouth were rubbed through. x to his left, y up, from the middle of the print. */
-type Hole=readonly [x:number,y:number,rx:number,ry:number,seed:number];
-const HOLES:readonly Hole[]=[[.034,.024,.027,.021,2],[-.033,.032,.025,.023,5],[.002,-.062,.035,.021,9]];
+type Hole=readonly [x:number,y:number,rx:number,ry:number,seed:number,/** How the hole sags: the outer corners of the eyes hang, one more than the other. */slant:number];
+const HOLES:readonly Hole[]=[[.034,.024,.027,.021,2,-.26],[-.033,.032,.025,.023,5,.15],[.002,-.062,.035,.021,9,-.09]];
+/** Distance of the torn edge at a bearing, as a share of the hole's size. Weft gives way before warp: the upper edge stays flatter, and the bridge between the eyes has held. */
+const edgeOf=([cx,cy,,,seed]:Hole,a:number)=>1+.06*Math.sin(a*2+seed)+.26*(noise(Math.cos(a)*2.3+seed*3,Math.sin(a)*2.3,seed)-.5)+.07*(noise(Math.cos(a)*7+seed,Math.sin(a)*7,2.5)-.5)-(cy>0?.16:.06)*Math.max(0,Math.sin(a))-(cy>0?.16*Math.max(0,-Math.cos(a)*Math.sign(cx)):0);
+const rim=(h:Hole,a:number,k:number):[number,number]=>{const e=edgeOf(h,a)*k,x=Math.cos(a)*h[2]*e;return [h[0]+x,h[1]+Math.sin(a)*h[3]*e+h[5]*x];};
 /** How far a point lies from the middle of a hole, 1 on its torn edge. */
-const torn=([cx,cy,rx,ry,seed]:Hole,x:number,y:number)=>{const a=Math.atan2((y-cy)/ry,(x-cx)/rx);return Math.hypot((x-cx)/rx,(y-cy)/ry)/(1+.07*Math.sin(a*2+seed)+.11*(noise(Math.cos(a)*2.3+seed*3,Math.sin(a)*2.3,seed)-.5)*2);};
+const torn=(h:Hole,x:number,y:number)=>{const [cx,cy,rx,ry,,slant]=h,dx=(x-cx)/rx,dy=(y-cy-slant*(x-cx))/ry;return Math.hypot(dx,dy)/edgeOf(h,Math.atan2(dy,dx));};
 /** The second one of his kind: the left eye has gone on tearing until it reached the edge. */
 const tear=(x:number)=>[.026+.20*(x-.05)-.006*Math.sin(x*70),.016-.05*(x-.05)] as const,rip=(x:number,y:number)=>{const [middle,half]=tear(x);return x>.05?Math.abs(y-middle)/half:9;};
-const gone=(x:number,y:number,variant:number,grow=0)=>HOLES.some(h=>torn(h,x,y)<1+grow)||variant===1&&rip(x,y)<1+grow;
+/** The lines of the net run along the tear, so that its edge is a torn line and not a flight of steps: where a net point at (x,y) belongs. */
+const ROOT=tear(.05),apart=(x:number,y:number)=>{
+ if(x<.045)return y;const [middle,half]=tear(x),off=y-ROOT[0],near=smooth(.075,.004,Math.abs(off)-ROOT[1])*smooth(.045,.055,x);
+ return y+near*(middle-ROOT[0]+Math.sign(off)*(half-ROOT[1]+.006*(noise(x*70,off>0?2:5,3)-.5)));};
+const gone=(x:number,y:number,variant:number,grow=0)=>HOLES.some(h=>torn(h,x,y)<1+grow)||variant===1&&x>.05&&Math.abs(y-ROOT[0])<ROOT[1]*(1+grow);
 /** A face pressed into cotton: dirt where brow, cheekbones, nose and chin touched, clean where they did not. */
 const print=(x:number,y:number)=>{
  const wobble=.010*(noise(x*31+3,y*31,1.7)-.5),d=Math.hypot(x/(.082-.022*smooth(-.01,-.11,y)),(y+.002)/.114)+wobble*9,oval=1-smooth(.84,1.10,d);
@@ -36,10 +45,12 @@ const outline=(x:number,y:number):[number,number]=>{
 };
 /** Print coordinates to resting place: the top of the print lies towards him, so it hangs upright when he lifts it. */
 const put=(x:number,y:number,h:number,out:THREE.Vector3)=>out.set(RAG[0]+x,RAG[1]+h,RAG[2]-y);
-const bind:Bind=p=>{const x=p.x-RAG[0],y=RAG[2]-p.z,side=smooth(.104,.130,Math.abs(x)),low=smooth(.045,.135,-y)*smooth(.01,.09,Math.abs(x)),L=x>0;return [['rag',(1-side)*(1-low*.8)],[L?'ragL':'ragR',side*(1-low)],[L?'ragA':'ragB',low]];};
+const bind:Bind=p=>{const x=p.x-RAG[0],y=RAG[2]-p.z,side=smooth(.104,.130,Math.abs(x)),low=smooth(.045,.135,-y)*smooth(.01,.09,Math.abs(x)),L=x>0;const lip=smooth(.092,.108,y)*(1-smooth(.054,.076,Math.abs(x)));return [['ragLip',lip],['rag',(1-side)*(1-low*.8)*(1-lip)],[L?'ragL':'ragR',side*(1-low)],[L?'ragA':'ragB',low]];};
 export const CORNERS=[['ragA',1],['ragB',-1]] as const;
 export function ragBones(s:Sculpt){
- s.bone('rag',null,RAG);for(const [k,d] of [['ragL',1],['ragR',-1]] as const)s.bone(k,'rag',[d*.117,RAG[1],RAG[2]]);for(const [k,d] of CORNERS)s.bone(k,'rag',[d*.095,RAG[1]+.004,RAG[2]+.040]);
+ s.bone('rag',null,RAG);
+ // Between his wrists the edge nearest to him rides up as he pushes. From the front it is the white one sees at twenty metres; from behind it hides the rag.
+ s.bone('ragLip','rag',[0,RAG[1],RAG[2]-.098]);for(const [k,d] of [['ragL',1],['ragR',-1]] as const)s.bone(k,'rag',[d*.117,RAG[1],RAG[2]]);for(const [k,d] of CORNERS)s.bone(k,'rag',[d*.095,RAG[1]+.004,RAG[2]+.040]);
 }
 export const cornerTip=(d:number):Vec=>[d*.155,RAG[1]+.004,RAG[2]+.140];
 /** Net coordinate to print coordinate, -1…1: most of the lines run through the face, where the dirt and the torn edges need them. */
@@ -49,28 +60,33 @@ export function rag(s:Sculpt,variant:number){
  /** Print coordinates of a net point; points near a torn edge are drawn onto it, so that a hole has an edge and not steps. */
  const spot=(u:number,v:number,mesh:number,grow:number):[number,number]=>{
   let x=X(u),y=Y(v);const within=Math.abs(v-.5)<.49;
-  if(within&&Math.abs(u-.5)<.49)for(const h of HOLES){const d=torn(h,x,y)/(1+grow),reach=(1-d)*Math.min(h[2],h[3]);if(d>.05&&reach>-mesh*.40&&reach<mesh*.80)return outline(h[0]+(x-h[0])/d,h[1]+(y-h[1])/d);}
-  if(within&&variant===1&&x>.055){const [middle,half]=tear(x),off=y-middle,edge=half*(1+grow);if(Math.abs(Math.abs(off)-edge)<mesh*.5)y=middle+Math.sign(off)*edge;}
+  if(within&&Math.abs(u-.5)<.49)for(const h of HOLES){const d=torn(h,x,y)/(1+grow),reach=(1-d)*Math.min(h[2],h[3]);if(d>.05&&reach>-mesh*.72&&reach<mesh*.80)return outline(h[0]+(x-h[0])/d,h[1]+(y-h[1])/d);}
+  if(variant===1)y=apart(x,y);
   return outline(x,y);};
- s.net({nu,nv,exact:true,stuff:COTTON,bind,occlusion:.35,cut:(u,v)=>gone(X(u),Y(v),variant),
-  at:(u,v,out)=>{const [x,y]=spot(u,v,cell,0),edge=u===0||u===1||v===0||v===1;put(edge?x*.975:x,edge?y*.97:y,edge?-THICK*.35:lie(x,y)+THICK*.5,out);},
-  blend:[[GREY,(p,u,v)=>{const x=p.x-RAG[0],y=RAG[2]-p.z;return u===0||u===1||v===0||v===1?1:.75*smooth(.52,.80,noise(x*16+1,y*16,5))*smooth(.075,.125,Math.hypot(x,y*.8))+.55*smooth(-.105,-.138,y);}],[STAIN,p=>1.05*print(p.x-RAG[0],RAG[2]-p.z)],
-   [DORO_WET,p=>{const x=p.x-RAG[0],y=RAG[2]-p.z;return .55*Math.max(...HOLES.map(h=>smooth(1.34,1.0,torn(h,x,y))))+.25*line(x,y,[[-.18,-.128],[0,-.131],[.18,-.127]],.012);}]],
+ // The worn places are cut a little too large out of the coarse net; a rim of its own, fine and rounded, makes their real edge.
+ const WIDER=.04,soiled=(p:THREE.Vector3)=>{const x=p.x-RAG[0],y=RAG[2]-p.z;return (.32+.50*noise(x*62,y*62,4.4))*Math.max(...HOLES.map(h=>smooth(1.75,.95,torn(h,x,y))*(y<h[1]?1:.70)))**1.2+.25*line(x,y,[[-.18,-.128],[0,-.131],[.18,-.127]],.012);},printed=(p:THREE.Vector3)=>1.05*print(p.x-RAG[0],RAG[2]-p.z);
+ s.net({nu,nv,exact:true,stuff:COTTON,bind,occlusion:.35,cut:(u,v)=>gone(X(u),Y(v),variant,WIDER),
+  at:(u,v,out)=>{const [x,y]=spot(u,v,cell,WIDER),edge=u===0||u===1||v===0||v===1;put(edge?x*.975:x,edge?y*.97:y,edge?-THICK*.35:lie(x,y)+THICK*.5,out);},
+  blend:[[GREY,(p,u,v)=>{const x=p.x-RAG[0],y=RAG[2]-p.z;return u===0||u===1||v===0||v===1?1:.75*smooth(.52,.80,noise(x*16+1,y*16,5))*smooth(.075,.125,Math.hypot(x,y*.8))+.55*smooth(-.105,-.138,y);}],[STAIN,printed],[DORO_WET,soiled]],
   shade:p=>{const x=p.x-RAG[0],y=RAG[2]-p.z;return 1-.22*smooth(.0035,.0,lie(x,y))*smooth(.08,.13,Math.abs(x))-.10*line(x*1,y,[[.172,.14],[.172,-.14]],.0035);}});
+ for(const h of HOLES)s.net({nu:Math.max(9,Math.round(18*q*Math.sqrt(s.detail))),nv:2,exact:true,closed:true,stuff:COTTON,bind,occlusion:.35,cut:(u,v)=>variant===1&&h[0]>.03&&Math.cos(u*TAU)>0&&v>=0&&rip(...rim(h,u*TAU,1.2))<1.1,
+  // Worn thin and turned under at the hole, then flat on the cloth.
+  at:(u,v,out)=>{const [x,y]=rim(h,u*TAU,[.97,1.02,1.20][Math.round(v*2)]);put(x,y,lie(x,y)+THICK*.5+[-.0050,.0004,.0005][Math.round(v*2)],out);},blend:[[STAIN,printed],[DORO_WET,soiled]],shade:(_p,u,v)=>v<.25?.40:v<.75?.62+.4*noise(u*23,h[4]):1});
  // The side that has met the floor: black with what he wiped up. It is never turned to anybody.
  s.net({nu:Math.round(nu/2),nv:Math.round(nv/2),exact:true,flip:true,stuff:FILTH,bind,cut:(u,v)=>gone(X(u),Y(v),variant,.12),at:(u,v,out)=>{const [x,y]=spot(u,v,cell*2,.12);put(x*.985,y*.98,-THICK*.45+lie(x,y)*.6,out);}});
  // Threads that still hold across the holes, some of them snapped.
- const yarn:Stuff={...COTTON,color:'#77684f',wet:.3};let id=0;for(const h of HOLES){const [cx,cy,rx,ry,seed]=h,r=dice(seed+3),count=s.many(6),rim=(a:number):[number,number]=>{let k=1;for(let i=0;i<4;i++)k/=torn(h,cx+Math.cos(a)*rx*k,cy+Math.sin(a)*ry*k)||1;return [cx+Math.cos(a)*rx*k,cy+Math.sin(a)*ry*k];};
+ const yarn:Stuff={...COTTON,color:'#77684f',wet:.3};let id=0;for(const h of HOLES){const seed=h[4],r=dice(seed+3),count=s.many(5);
   // Along one direction the cloth holds out longer: uneven upright threads, a single one across, the odd one hanging loose.
-  for(let i=0;i<count;i++){const across=i===2,k=mix(-.84,.84,(i+.1+.8*r())/count),a=across?.5*(r()-.5):Math.acos(k),[x0,y0]=rim(a),[x1,y1]=rim((across?Math.PI-a:-a)+(r()-.5)*.55),t=(i+seed)%3===1?.35+.3*r():1,p=new THREE.Vector3(),z=new THREE.Vector3();
+  for(let i=0;i<count;i++){const across=i===2,k=mix(-.84,.84,(i+.1+.8*r())/count),a=across?.5*(r()-.5):Math.acos(k),[x0,y0]=rim(h,a,1.03),[x1,y1]=rim(h,(across?Math.PI-a:-a)+(r()-.5)*.55,1.03),t=(i+seed)%3===1?.35+.3*r():1,p=new THREE.Vector3(),z=new THREE.Vector3();
    put(x0,y0,THICK*.5,p);put(mix(x0,x1,t)+(t<1?.006*(r()-.5):0),mix(y0,y1,t),THICK*.5+(t<1?.006:.002*(r()-.5)),z);fray(s,[p.x,p.y,p.z],[z.x,z.y,z.z],++id,{stuff:yarn,bind,thick:.0006+.0008*r(),sag:.011,steps:2});}}
  // Fringe on the three open edges.
- const r=dice(31+variant),a=new THREE.Vector3(),count=s.many(28);for(let i=0;i<count;i++){
+ const r=dice(31+variant),a=new THREE.Vector3(),count=s.many(15);for(let i=0;i<count;i++){
   const t=(i+r()*.8)/count*3,e=Math.floor(t),w=mix(-.97,.97,t-e),[x,y]=e===0?[-WIDE,w*LONG]:e===1?[w*WIDE,-LONG]:[w*WIDE,LONG],[dx,dy]=e===0?[-1,(r()-.5)*3]:e===1?[(r()-.5)*3,-1]:[(r()-.5)*2.4,1],len=.005+.011*r()**2,[ox,oy]=outline(x*.97,y*.97);
-  put(ox,oy,.001,a);const from:Vec=[a.x,a.y,a.z];put(ox+dx*len,oy+dy*len,-.003+.003*r(),a);fray(s,from,[a.x,a.y,a.z],i+90,{stuff:i%3?GREY:yarn,bind,thick:.0010,sag:.010});}
+  put(ox,oy,.001,a);const from:Vec=[a.x,a.y,a.z];put(ox+dx*len,oy+dy*len,-.003+.003*r(),a);fray(s,from,[a.x,a.y,a.z],i+90,{stuff:i%3?GREY:yarn,bind,thick:.0010,sag:.014,steps:2});}
  // Two darns: somebody once thought the cloth was worth mending.
  for(const [cx,cy,w,h,turn] of [[-.118,.078,.030,.024,.14],[.112,-.074,.026,.032,-.20]] as const){
   const c=Math.cos(turn),n=Math.sin(turn),on=(a:number,b:number,up:number,out:THREE.Vector3)=>{const x=cx+a*c-b*n,y=cy+a*n+b*c;return put(x,y,lie(x,y)+THICK*.5+up,out);};
   s.net({nu:5,nv:4,exact:true,stuff:GREY,bind,occlusion:.3,at:(u,v,out)=>{const e=u===0||u===1||v===0||v===1;on((u*2-1)*w*(1+.05*Math.sin(v*7)),(1-v*2)*h*(1+.06*Math.sin(u*6)),e?-.001:.0024,out);},shade:(_p,u,v)=>.86+.2*Math.abs(Math.sin(u*17)*Math.sin(v*14))});
-  const p=new THREE.Vector3(),z=new THREE.Vector3(),rows=s.many(7);for(let i=0;i<rows;i++){const b=mix(-.82,.82,i/Math.max(1,rows-1))*h,o=.15*(i%2?1:-1);on((-1.12+o)*w*.9,b,.0034,p);on((1.12+o)*w*.9,b+.002*Math.sin(i*3),.0034,z);s.strand([[p.x,p.y,p.z],[z.x,z.y,z.z]],.0011,.0011,{steps:1,flat:.6,stuff:{...SUSU,color:'#3d352d'},bind});}}
+  // Rows of small running stitches in a yarn a little darker than the patch; no row is level and here and there one has gone.
+  const p=new THREE.Vector3(),z=new THREE.Vector3(),rows=5;for(let i=0;i<rows;i++)for(let k=0;k<3;k++){if((i*3+k*5+(cx>0?1:0))%7===3)continue;const b=mix(-.80,.80,i/(rows-1))*h+.0016*Math.sin(i*4+k*2),l=mix(-.92,.42,k/2)*w+(i%2?.004:-.002);on(l,b,.0024,p);on(l+w*.44,b+.0014*Math.sin(i*3+k),.0024,z);s.strand([[p.x,p.y,p.z],[z.x,z.y,z.z]],.0009,.0008,{steps:1,flat:.7,stuff:{...SUSU,color:'#8a7a62'},bind});}}
 }

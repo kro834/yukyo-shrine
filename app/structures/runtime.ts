@@ -1,7 +1,8 @@
 import type {Obstacle,Position} from '../movement.ts';
 import type {SightDoor} from '../sightlines.ts';
 import {segmentHits} from '../spatial.ts';
-import {DIR,SIZE} from './plan.ts';
+import {turned} from './lift.ts';
+import {DIR,SIZE,openMouths} from './plan.ts';
 import {Carry,Drop,type Follower,type Send} from './ride.ts';
 import {cellCode,inSpan,SPAN} from './shell.ts';
 import type {Kind,Placed,Ride,Rule,RuleContext,StructurePlan,ZoneKind} from './types.ts';
@@ -14,12 +15,14 @@ export const UNSEEN=3,FAR=20;
 const BOUND=new Set(['rinzo','shoro','hoist','butai']),TIED=new Set(['shoro','hoist','suisha']);
 export const BOUND_LINE='まだ、固く縛られている',LOW_LINE='低い。屈めば入れる。',LOOKED_LINE='見渡した';
 const ZONES:readonly ZoneKind[]=['low','hush','loud','wade','lookout','reserved'];
-type Area={kind:number;value:number;minX:number;maxX:number;minZ:number;maxZ:number;structure:number};
+type Area={kind:number;value:number;/** One bit for each state in which it counts. */states:number;minX:number;maxX:number;minZ:number;maxZ:number;structure:number};
 type Who='visitor'|'visitor-low'|'masks';
 /** An edge of the grid that a gate closes in some of its states. */
 type Leaf=SightDoor&{progress:number;shutIn:ReadonlySet<number>};
+/** A curtain in a mouth, pushed aside by whoever is near. */
+type Cloth=SightDoor&{progress:number;at:Position;near:number};
 /** One structure while the night runs. */
-type House={p:Placed;rule:Rule|undefined;drop:Drop|null;carry:Carry|null;gates:readonly Obstacle[][];crawl:Obstacle[];state:number;leaves:Leaf[];used:number;
+type House={p:Placed;rule:Rule|undefined;drop:Drop|null;carry:Carry|null;gates:readonly Obstacle[][];crawl:Obstacle[];state:number;leaves:Leaf[];cloths:Cloth[];used:number;
   /** Bells it still owes a change to, and for how long nobody has seen it. */due:(1|2|3)[];unseen:number;watched:Int32Array;
   minX:number;maxX:number;minZ:number;maxZ:number;/** Where a mask runs while the visitor is in here behind a gate; empty while every cell can be reached. */cut:Set<number>;lanes:readonly Position[]};
 const NOBODY:Position={x:0,z:0};
@@ -38,7 +41,7 @@ export class StructureRuntime{
   constructor(readonly plan:StructurePlan,private readonly ctx:RuleContext,kinds:readonly Pick<Kind,'id'|'rule'>[],lessMotion:()=>boolean=()=>false){
     const rules=new Map(kinds.map(k=>[k.id,k.rule]));
     this.houses=plan.placed.map(p=>this.open(p,rules.get(p.kind)?.(p,ctx),lessMotion));
-    this.sightDoors=this.houses.flatMap(h=>h.leaves);
+    this.sightDoors=this.houses.flatMap(h=>[...h.leaves,...h.cloths]);
     plan.placed.forEach((p,structure)=>this.spread(p,structure));
     this.rebuild();
   }
@@ -48,20 +51,20 @@ export class StructureRuntime{
     // Whoever sees a lane beside it may see the thing itself, over a rail and across the water.
     for(const c of p.cells)for(const [dx,dz] of [[0,0],...DIR])if(inSpan(c.x+dx,c.z+dz))watched.add(cellCode(c.x+dx,c.z+dz));
     for(const m of p.mouths)watched.add(cellCode(...m.lane));
-    return {p,rule,drop,carry:drop?.spec.carries?new Carry(drop):null,gates,crawl,state:rule?.state()??0,leaves:leaves(gates),used:0,due:[],unseen:0,watched:Int32Array.from(watched),
+    return {p,rule,drop,carry:drop?.spec.carries?new Carry(drop):null,gates,crawl,state:rule?.state()??0,leaves:leaves(gates),cloths:cloths(p),used:0,due:[],unseen:0,watched:Int32Array.from(watched),
       minX:Math.min(...xs)-2,maxX:Math.max(...xs)+2,minZ:Math.min(...zs)-2,maxZ:Math.max(...zs)+2,cut:new Set(),lanes:p.mouths.map(m=>({x:m.lane[0]*SIZE,z:m.lane[1]*SIZE}))};
   }
   /** Files every zone under each cell it touches, so that asking costs one read and a few comparisons. */
   private spread(p:Placed,structure:number){
     for(const zone of p.plan.zones)for(const [x1,z1,x2,z2] of zone.rects){
-      const b=p.box({minX:x1,maxX:x2,minZ:z1,maxZ:z2}),area={kind:ZONES.indexOf(zone.kind),value:zone.value,minX:b.minX,maxX:b.maxX,minZ:b.minZ,maxZ:b.maxZ,structure};
+      const b=p.box({minX:x1,maxX:x2,minZ:z1,maxZ:z2}),area={kind:ZONES.indexOf(zone.kind),value:zone.value,states:zone.states?zone.states.reduce((bits,s)=>bits|1<<s,0):-1,minX:b.minX,maxX:b.maxX,minZ:b.minZ,maxZ:b.maxZ,structure};
       for(let x=Math.round(b.minX/SIZE);x<=Math.round(b.maxX/SIZE);x++)for(let z=Math.round(b.minZ/SIZE);z<=Math.round(b.maxZ/SIZE);z++)if(inSpan(x,z))(this.areas[cellCode(x,z)]??=[]).push(area);
     }
   }
   private area(kind:ZoneKind,x:number,z:number):Area|null{
     const i=Math.round(x/SIZE),j=Math.round(z/SIZE);if(!inSpan(i,j))return null;
     const list=this.areas[cellCode(i,j)];if(!list)return null;const k=ZONES.indexOf(kind);
-    for(let n=0;n<list.length;n++){const a=list[n];if(a.kind===k&&x>=a.minX&&x<=a.maxX&&z>=a.minZ&&z<=a.maxZ)return a;}
+    for(let n=0;n<list.length;n++){const a=list[n];if(a.kind===k&&x>=a.minX&&x<=a.maxX&&z>=a.minZ&&z<=a.maxZ&&a.states>>this.houses[a.structure].state&1)return a;}
     return null;
   }
   /** Value of the zone at a point of the ground storey, 0 where there is none. */
@@ -141,7 +144,10 @@ export class StructureRuntime{
       if(next){ride=next;this.rider=next.done?null:h;}else if(this.rider===h)this.rider=null;
     }
     if(!this.rider)this.notice(dt,p,floor);
-    this.refresh();return ride;
+    this.brush(p,floor);this.refresh();return ride;
+  }
+  private brush(p:Position,floor:number){
+    for(const h of this.houses)for(const c of h.cloths)c.progress=floor<.5&&(p.x-c.at.x)**2+(p.z-c.at.z)**2<c.near*c.near||this.ctx.masksNear(c.at,c.near)>0?1:0;
   }
   /** What the visitor learns by standing somewhere: that a mouth is low, that a place looks far. */
   private notice(dt:number,p:Position,floor:number){
@@ -195,6 +201,15 @@ export class StructureRuntime{
   pose(placed:number,group:string,out:Float32Array){this.houses[placed]?.rule?.pose?.(group,out);}
   /** Its state as it was last published: what gates, sight doors and the picture agree on. */
   state(placed:number){return this.houses[placed]?.state??0;}
+}
+/** Curtains by the mouths of the plan; one whose lane was not met has a wall there. */
+function cloths(p:Placed):Cloth[]{
+  const open=openMouths(p);
+  return (p.plan.cloth??[]).flatMap(({mouth,near})=>{
+    const m=p.plan.mouths[mouth];if(!open.includes(m))return [];
+    const c=p.cells.find(c=>c.i===m[0]&&c.j===m[1])!,[dx,dz]=DIR[turned(m[2],p.turn)],at={x:c.x*SIZE+dx*SIZE/2,z:c.z*SIZE+dz*SIZE/2};
+    return [{spec:{...at,alongX:dz!==0},progress:0,at,near}];
+  });
 }
 const inside=(o:Obstacle,x:number,z:number)=>x>o.minX-RADIUS&&x<o.maxX+RADIUS&&z>o.minZ-RADIUS&&z<o.maxZ+RADIUS;
 /** Gates stand somewhere inside a cell; for eyes and lamps they close the edge they are nearest to. */

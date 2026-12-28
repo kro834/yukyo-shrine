@@ -1,11 +1,12 @@
 import type {StageId} from './stage-profile.ts';
+import {structureSound} from './structure-sounds.ts';
 import {WARD_BURN_HEARD,type Pace,type Surface,type WorldCue} from './world-cues.ts';
 /** Procedural sound: every layer is synthesized, so nothing is downloaded and
  * the audio clock never waits on the network. Enemies remain silent; the
  * visitor hears the place, their own body and the consequences of actions. */
 export type Mix={master:number;ambience:number;effects:number};
 export type Mood='title'|'play'|'paused'|'clear';
-export type SoundFrame={mood:Mood;pressure:number;chase:boolean;frozen:boolean;exhausted:boolean;area:string;elevation:number};
+export type SoundFrame={/** 0–1: running water and a mill wheel near by; how much of the house tone a structure swallows. */stream?:number;stillness?:number;mood:Mood;pressure:number;chase:boolean;frozen:boolean;exhausted:boolean;area:string;elevation:number};
 type Ambient='creak'|'drip'|'chime'|'insects'|'rumble'|'rockfall'|'bell'|'organ'|'musicbox'|'flap'|'tsuzumi'|'fue'|'glitch'|'gust'|'ding'|'knock'|'train';
 type Profile={drone:readonly number[];wave:OscillatorType;level:number;wind:number;band:number;rain:number;hum:number;shimmer:number;wet:number;events:readonly Ambient[];gap:readonly [number,number]};
 const profile=(p:Partial<Profile>&Pick<Profile,'drone'|'events'>):Profile=>({wave:'sine',level:.04,wind:.035,band:500,rain:0,hum:0,shimmer:0,wet:.5,gap:[8,18],...p});
@@ -39,7 +40,7 @@ export function moodFilter(mood:Mood,frozen:boolean,stunned:boolean){
  return mood==='clear'?{cutoff:2400,level:.35}:{cutoff:16000,level:1};
 }
 type Graph={master:GainNode;ambience:GainNode;muffle:BiquadFilterNode;effects:GainNode;send:GainNode;wetReturn:GainNode;noise:AudioBuffer};
-type Bed={level:GainNode;wind:GainNode;hum:GainNode;sources:AudioScheduledSourceNode[];nodes:AudioNode[]};
+type Bed={hush:GainNode;stream:GainNode;level:GainNode;wind:GainNode;hum:GainNode;sources:AudioScheduledSourceNode[];nodes:AudioNode[]};
 type Voice={gain:number;wet?:number;pan?:number;bus?:'fx'|'amb'};
 type ToneSpec={f:number;to?:number;type?:OscillatorType;t:number;attack?:number;decay:number;gain:number;lowpass?:number};
 type HissSpec={t:number;attack?:number;decay:number;gain:number;type:BiquadFilterType;f:number;to?:number;q?:number};
@@ -48,7 +49,7 @@ export function createSoundscape(options:Options={}){
  const random=options.random??Math.random,events=options.events??(typeof document==='undefined'?undefined:document);
  const make=options.context??(()=>{const A=window.AudioContext??(window as unknown as {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;return A?new A():null;});
  let ctx:AudioContext|null=null,graph:Graph|null=null,bed:Bed|null=null,stage:StageId='shrine',mix:Mix={...DEFAULT_MIX},disposed=false;
- let nextBeat=0,nextBreath=0,nextEvent=0,stunnedUntil=0,ringingUntil=0,hushUntil=0,side=1,lastFilter='',lastWind=-1,lastHum=-1,lub=-9,previousLub=-9;
+ let nextBeat=0,nextBreath=0,nextEvent=0,stunnedUntil=0,ringingUntil=0,hushUntil=0,side=1,lastFilter='',lastWind=-1,lastHum=-1,lastStream=0,lastStill=0,nextPaddle=0,lub=-9,previousLub=-9;
  const running=()=>!!ctx&&!!graph&&!disposed&&ctx.state==='running';
  const env=(param:AudioParam,t:number,peak:number,attack:number,decay:number)=>{param.setValueAtTime(.0001,t);param.exponentialRampToValueAtTime(Math.max(.0002,peak),t+attack);param.exponentialRampToValueAtTime(.0001,t+attack+decay);};
  /** One disposable voice: every node is disconnected when its last source ends. */
@@ -89,7 +90,7 @@ export function createSoundscape(options:Options={}){
   const nodes:AudioNode[]=[],sources:AudioScheduledSourceNode[]=[],t=c.currentTime;
   const own=<T extends AudioNode>(n:T)=>{nodes.push(n);return n;};
   const run=<T extends AudioScheduledSourceNode>(s:T)=>{own(s);sources.push(s);return s;};
-  const level=own(c.createGain());level.gain.setValueAtTime(.0001,t);level.gain.exponentialRampToValueAtTime(1,t+2.5);level.connect(g.ambience);
+  const level=own(c.createGain());level.gain.setValueAtTime(.0001,t);level.gain.exponentialRampToValueAtTime(1,t+2.5);const hush=own(c.createGain());hush.gain.value=1;level.connect(hush);hush.connect(g.ambience);
   const lfo=(hz:number,depth:number,target:AudioParam)=>{const o=run(c.createOscillator()),d=own(c.createGain());o.frequency.value=hz;d.gain.value=depth;o.connect(d);d.connect(target);o.start(t);};
   const drone=own(c.createGain()),droneFilter=own(c.createBiquadFilter());drone.gain.value=p.level;droneFilter.type='lowpass';droneFilter.frequency.value=p.wave==='sawtooth'?300:440;droneFilter.connect(drone);drone.connect(level);
   const droneWet=own(c.createGain());droneWet.gain.value=.4;drone.connect(droneWet);droneWet.connect(g.send);
@@ -99,9 +100,10 @@ export function createSoundscape(options:Options={}){
   const wind=own(c.createGain()),windBand=own(c.createBiquadFilter()),windLevel=own(c.createGain());windBand.type='bandpass';windBand.frequency.value=p.band;windBand.Q.value=.7;windLevel.gain.value=p.wind;
   noiseLoop().connect(windBand);windBand.connect(windLevel);windLevel.connect(wind);wind.connect(level);lfo(.07,p.band*.35,windBand.frequency);lfo(.13,p.wind*.45,windLevel.gain);
   if(p.rain){const high=own(c.createBiquadFilter()),low=own(c.createBiquadFilter()),rain=own(c.createGain());high.type='highpass';high.frequency.value=900;low.type='lowpass';low.frequency.value=6500;rain.gain.value=p.rain;noiseLoop().connect(high);high.connect(low);low.connect(rain);rain.connect(level);}
+  const stream=own(c.createGain()),wash=own(c.createBiquadFilter());stream.gain.value=0;wash.type='bandpass';wash.frequency.value=900;wash.Q.value=.45;noiseLoop().connect(wash);wash.connect(stream);stream.connect(level);
   const hum=own(c.createGain());hum.gain.value=p.hum;hum.connect(level);for(const f of [50,100]){const o=run(c.createOscillator());o.frequency.value=f;o.connect(hum);o.start(t);}
   if(p.shimmer){const s=own(c.createGain());s.gain.value=p.shimmer;s.connect(level);s.connect(g.send);for(const f of [1760,1767]){const o=run(c.createOscillator());o.frequency.value=f;o.connect(s);o.start(t);}lfo(.3,p.shimmer*.6,s.gain);}
-  return {level,wind,hum,sources,nodes};
+  return {hush,stream,level,wind,hum,sources,nodes};
  };
  const dropBed=(old:Bed|null)=>{if(!old||!ctx)return;const t=ctx.currentTime;old.level.gain.cancelScheduledValues(t);old.level.gain.setTargetAtTime(.0001,t,.5);for(const s of old.sources){s.onended=null;s.stop(t+2.5);}setTimeout(()=>{for(const n of old.nodes)n.disconnect();},2800);};
  const unlock=()=>{
@@ -207,13 +209,16 @@ export function createSoundscape(options:Options={}){
    case 'gold-touch':{const s=sound({gain:.09,wet:.5});s.tone({f:415.3,t,attack:.18,decay:1.1,gain:.7,type:'triangle'});s.tone({f:830.6,t:t+.03,attack:.22,decay:.8,gain:.3});break;}
    // The shrine's own bells mark the night; none of them comes from an enemy.
    case 'bell':{
-    if(c.beat==='warning'){sound({gain:.32,wet:1}).bell(65,t,.5,6);duck(1.5);ringingUntil=t+WARNING_RING;hushUntil=t+WARNING_HUSH;}
-    else if(c.beat==='toll'){const s=sound({gain:.42,wet:.8}),n=Math.max(1,Math.min(5,Math.floor(c.count)||1));for(let i=0;i<n;i++){s.bell(65,t+i*2.2,1,6);s.tone({f:32.5,t:t+i*2.2,decay:7,gain:.6});}}
+    // A great bell carries: half as loud at 40 m, and never more than 8 dB down, for the whole house has to hear it.
+    const heard=c.distance===undefined?1:Math.max(.4,1/(1+Math.max(0,c.distance)/40)),pan=Number.isFinite(c.angle)?Math.sin(c.angle!)*.7:0;
+    if(c.beat==='warning'){sound({gain:.32*heard,wet:1,pan}).bell(65,t,.5,6);duck(1.5);ringingUntil=t+WARNING_RING;hushUntil=t+WARNING_HUSH;}
+    else if(c.beat==='toll'){const s=sound({gain:.42*heard,wet:.8,pan}),n=Math.max(1,Math.min(5,Math.floor(c.count)||1));for(let i=0;i<n;i++){s.bell(65,t+i*2.2,1,6);s.tone({f:32.5,t:t+i*2.2,decay:7,gain:.6});}}
     else if(c.survived){const s=sound({gain:.16,wet:.7});[1760,2093,2637].forEach((f,i)=>s.tone({f,t:t+i*.14,attack:.01,decay:1.4,gain:.6}));}
     break;}
    case 'purify':{const s=sound({gain:.3,wet:1});s.bell(392,t,1,4.5);s.bell(784,t+.08,.6,4);break;}
    case 'notice':sound({gain:.08}).hiss({t,attack:.06,decay:.34,gain:1,type:'bandpass',f:900,q:1.2});break;
    case 'item':item(c,t);break;
+   case 'structure':structureSound(c.name,t,ringFalloff(c.distance),(gain,wet)=>sound({gain,wet,pan:Math.sin(c.angle)*.8}),random);break;
    case 'recover':{const s=sound({gain:.16,wet:.6});[1318.5,1568,1760].forEach((f,i)=>s.bell(f,t+i*.16,.8,1.2));break;}
    case 'rite':{
     if(c.beat==='start'){const s=sound({gain:.36,wet:.8});s.bell(98,t,1,5);s.tone({f:880,to:1318.5,t:t+.4,attack:.6,decay:1.8,gain:.35});s.hiss({t:t+.4,attack:.5,decay:1.6,gain:.25,type:'bandpass',f:1100,to:1650,q:6});}
@@ -225,7 +230,7 @@ export function createSoundscape(options:Options={}){
  return {
   unlock,
   get active(){return running();},
-  setStage(next:StageId){if(next===stage&&bed)return;stage=next;if(!ctx||!graph)return;dropBed(bed);bed=makeBed(ctx,graph,PROFILES[stage]);graph.wetReturn.gain.setTargetAtTime(PROFILES[stage].wet*.6,ctx.currentTime,.4);nextEvent=0;lastWind=lastHum=-1;},
+  setStage(next:StageId){if(next===stage&&bed)return;stage=next;if(!ctx||!graph)return;dropBed(bed);bed=makeBed(ctx,graph,PROFILES[stage]);graph.wetReturn.gain.setTargetAtTime(PROFILES[stage].wet*.6,ctx.currentTime,.4);nextEvent=0;lastWind=lastHum=-1;lastStream=lastStill=0;},
   setMix(next:Mix){mix={master:Math.max(0,Math.min(1,next.master)),ambience:Math.max(0,Math.min(1,next.ambience)),effects:Math.max(0,Math.min(1,next.effects))};lastFilter='';if(!graph||!ctx)return;const t=ctx.currentTime;graph.master.gain.setTargetAtTime(mix.master,t,.05);graph.effects.gain.setTargetAtTime(mix.effects,t,.05);},
   cue,
   duck,
@@ -237,6 +242,11 @@ export function createSoundscape(options:Options={}){
    if(!running()||!bed)return;const c=ctx!,g=graph!,t=c.currentTime,p=PROFILES[stage];
    const filter=moodFilter(f.mood,f.frozen,t<stunnedUntil),key=filter.cutoff+':'+filter.level+':'+mix.ambience;
    if(key!==lastFilter){lastFilter=key;g.muffle.frequency.setTargetAtTime(filter.cutoff,t,.25);g.ambience.gain.setTargetAtTime(mix.ambience*filter.level,t,.3);}
+   const stream=f.mood==='play'&&!f.frozen?f.stream??0:0,still=f.stillness??0;
+   if(Math.abs(stream-lastStream)>.02||!stream&&lastStream){lastStream=stream;bed.stream.gain.setTargetAtTime(stream*.07,t,.5);}
+   // Every paddle of the wheel meets the water .54 s after the one before.
+   if(stream>.15){if(nextPaddle<t)nextPaddle=t+.05;if(nextPaddle<t+.1){sound({bus:'amb',gain:.16*stream,wet:.15}).hiss({t:nextPaddle,attack:.05,decay:.2,gain:1,type:'bandpass',f:520,to:300,q:.8});nextPaddle+=.54;}}
+   if(Math.abs(still-lastStill)>.04||!still&&lastStill){lastStill=still;g.wetReturn.gain.setTargetAtTime(p.wet*.6*(1-still*.5),t,.8);bed.hush.gain.setTargetAtTime(1-still*.5,t,.8);}
    const outdoors=stage==='mountain'||f.area==='field'&&f.elevation<2,wind=outdoors?1.8:1,hum=f.area==='factory'&&f.elevation<2?.012:p.hum;
    if(wind!==lastWind){lastWind=wind;bed.wind.gain.setTargetAtTime(wind,t,1.2);}
    if(hum!==lastHum){lastHum=hum;bed.hum.gain.setTargetAtTime(hum,t,1.2);}

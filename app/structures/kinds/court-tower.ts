@@ -1,6 +1,6 @@
 import {BufferGeometry,CylinderGeometry,Float32BufferAttribute} from 'three';
 import type {Kit} from '../../build-kit.ts';
-import {NX,NZ,PX,PY,PZ} from '../../static-batch.ts';
+import {ALL,NX,NY,NZ,PX,PY,PZ} from '../../static-batch.ts';
 import {bench,type P3} from '../joinery.ts';
 import {box,flat,plan,ramp} from '../plan.ts';
 import type {Placed,Plan,Skin} from '../types.ts';
@@ -182,7 +182,7 @@ function* stones(kit:Kit,p:Placed,skin:Skin){
   for(const [x,z] of [...at.flatMap(x=>at.map(z=>[x,z] as const)),[0,0] as const]){
     const r=x||z?.15:.20,h=.045+.02*skin.random(),n=skin.fine?8:5,g=footless(new CylinderGeometry(r*.86,r*1.15,h+.16,n,1),n).rotateY(skin.random()*3).translate(x,WATER+h/2-.08,mid+z);b.geometry(g,'stone');}
   // One lamp at the head of the way, on a post like the stakes.
-  const lx=-1.62,lz=south-.30;b.box(lx,.70,lz,.09,1.72,.09,'wood');b.beam([lx-.10,1.60,lz],[lx+.44,1.60,lz],.06,.07,'wood');b.box(lx+.30,1.52,lz,.02,.12,.02,'steel');b.lantern(lx+.30,1.17,lz);b.done();
+  const lx=-1.62,lz=south-.30;b.box(lx,.70,lz,.09,1.72,.09,'wood');b.beam([lx-.10,1.60,lz],[lx+.44,1.60,lz],.06,.07,'wood');b.box(lx+.30,1.52,lz,.02,.12,.02,'steel');b.box(lx+.30,1.44,lz,.27,.04,.27,'wood');b.box(lx+.30,1.24,lz,.22,.36,.22,'light',ALL&~(PY|NY));b.box(lx+.30,1.04,lz,.25,.035,.25,'wood');b.fixture(lx+.30,1.25,lz,'#ffb066',3);b.done();
 }
 const tower:Court={
   name:'無い塔',plan:causeway(4),plans:[causeway(5),causeway(4)],top:3,tris:{high:8000,phone:3200,crown:0},
@@ -190,7 +190,7 @@ const tower:Court={
   build:stones,rule:bellRule,
   *view(o:CourtSite):Generator<void,CourtView>{
     const rows=depth(o.placed),{south,north}=pondOf(rows),b=yield* hangTower(rows,o);
-    return createPond({...o,look:'mirror',below:b.build(),half:10,south,north,way:wayOf(rows),tint:[.0015,.0024,.0037],deep:[0,0,0],thick:0,shine:[.055,.085,.15],moon:1});
+    return createPond({...o,look:'mirror',below:b.build(),half:10,south,north,way:wayOf(rows),tint:[.0015,.0024,.0037],deep:[0,0,0],thick:0,shine:[.058,.082,.125],moon:1});
   },
 };
 export default tower;

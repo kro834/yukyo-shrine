@@ -7,7 +7,7 @@ import type {SightDoor,Sightlines} from './sightlines.ts';
  * is and its colour. Walls and closed doors are already taken out, so a lantern lights its own corridor at any distance
  * and nothing behind the plaster, at the cost of a texture read instead of one light per lamp. When a door slides open or
  * a lamp dies, only the lamps concerned are cast again and the difference fades in. */
-export type FieldLamp={x:number;y:number;z:number;floor:number;color:readonly [number,number,number];power:number};
+export type FieldLamp={x:number;y:number;z:number;floor:number;color:readonly [number,number,number];power:number;/** Height of the ground it was hung over; without it, of the ground below it. */lift?:number};
 export type Region={layer:number;x1:number;z1:number;x2:number;z2:number};
 export const LAMP_REACH=13,LAMP_SOFTNESS=.24;
 /** Metres from the trodden line that a texel of `notes` can tell apart. */
@@ -55,12 +55,12 @@ export class LampField{
  private readonly scratch:Float64Array;private readonly touched=new Set<number>();
  /** `doors` are the very objects the sight grid was built with; the field opens and closes them by itself. `pale` pulls
   * every lamp's colour toward white. Where the ground rises, `lift` says by how much; lamps are given in heights above it. */
- constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:(x:number,z:number)=>number){
+ constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:(x:number,z:number,floor?:number)=>number){
   this.pale=pale;this.sight=sight;this.lamps=lamps;this.doors=doors;this.texels=texels;this.floors=floors;this.area=sight.columns*sight.rows;this.scratch=new Float64Array(texels*texels*CHANNELS);
   const width=this.width=sight.columns*texels,height=this.height=sight.rows*texels;this.layers=sight.layers;this.minX=sight.minX*SIZE-SIZE/2;this.minZ=sight.minZ*SIZE-SIZE/2;this.metres=[sight.columns*SIZE,sight.rows*SIZE];this.liftLayer=lift?this.layers:null;
   const plane=width*height;this.light=new Uint16Array(plane*(this.layers+(lift?1:0))*4);const tint=this.tint=new Uint8Array(plane*this.layers*4);this.notes=new Uint8Array(plane*this.layers*2).fill(255);
   for(let k=0;k<tint.length;k+=4){tint[k]=255;tint[k+1]=186;tint[k+2]=122;}
-  this.under=Float32Array.from(lamps,l=>lift?.(l.x,l.z)??0);
+  this.under=Float32Array.from(lamps,l=>l.lift??lift?.(l.x,l.z,l.floor)??0);
   if(lift){
    const ground=this.ground=new Float32Array(plane),step=SIZE/texels,base=this.layers*plane*4;
    for(let j=0;j<height;j++)for(let i=0;i<width;i++){const h=lift(this.minX+(i+.5)*step,this.minZ+(j+.5)*step);ground[j*width+i]=h;this.light[base+(j*width+i)*4]=DataUtils.toHalfFloat(h);}

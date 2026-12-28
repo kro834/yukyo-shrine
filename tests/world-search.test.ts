@@ -2,14 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stairRails} from '../app/annex.ts';
 import {LANTERN} from '../app/crossing-lanterns.ts';
+import {LAMP_LIT} from '../app/exposure.ts';
+import {lightBlocked} from '../app/flash-visibility.ts';
 import {GUARD_POST} from '../app/guard-post.ts';
 import {HALF,SPAN,cellIndex,type Ink} from '../app/ink-map.ts';
 import {KEEP_STEPS,LAMP_FATE} from '../app/lamp-fate.ts';
 import {RADIUS,type Position} from '../app/movement.ts';
 import {SPAWN} from '../app/shrine-layout.ts';
 import {pointHits,segmentHits} from '../app/spatial.ts';
+import {stageLook} from '../app/stage-look.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import type {SearchStep} from '../app/world-contract.ts';
+import {fogReach} from '../app/world-sight.ts';
 import {listen,raisedPlace,visitor,type RaisedPlace} from './raised-place.ts';
 
 const away=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z),cellOf=(p:Position)=>Math.round(p.x/4)+','+Math.round(p.z/4);
@@ -30,7 +34,7 @@ function light(place:RaisedPlace,v:SearchStep,site:RaisedPlace['search']['sites'
 }
 const inked=(ink:Ink)=>ink.level.reduce((n,l)=>n+(l?1:0),0);
 /** Everything a finished night could leave behind for the next one. */
-const traces=({search}:RaisedPlace)=>JSON.stringify([[...search.dead],search.lanterns.states,search.lanterns.readings,search.lanterns.lit,search.eyes,search.glow.count,search.breath,[0,1,2].map(f=>[search.map()!.marks(f as 0|1|2),inked(search.map()!.inks[f as 0|1|2]),[...search.map()!.inks[f as 0|1|2].glows]])]);
+const traces=({search}:RaisedPlace)=>JSON.stringify([[...search.dead],search.lanterns.states,search.lanterns.readings,search.sites.map(s=>search.reading(s.position)),search.lanterns.lit,search.eyes,search.glow.count,search.breath,[0,1,2].map(f=>[search.map()!.marks(f as 0|1|2),inked(search.map()!.inks[f as 0|1|2]),[...search.map()!.inks[f as 0|1|2].glows]])]);
 
 for(const stage of ['shrine','circus','parallel'] as StageId[])test('looking for things in the dark: '+stage,async t=>{
   const place=raisedPlace(stage,17),{search,enemies,layout,doors,cues}=place,told=listen(place.signals),{sites}=search,walls=place.obstacles;
@@ -71,14 +75,17 @@ for(const stage of ['shrine','circus','parallel'] as StageId[])test('looking for
     assert.ok(called()>=1&&called()<=2,'masks on their way: '+called());v.hearers=0;
     for(const e of awake){e.investigate=null;e.searchTime=0;}assert.ok(light(place,v,sites[0]));assert.equal(called(),0);
   });
-  await t.test('a mask that lingers beside a flame puts it out',()=>{
-    const v=night(),s=sites[7],i=7;assert.ok(light(place,v,s));Object.assign(v.position,SPAWN);cues.drain();
+  await t.test('a mask that lingers beside a flame puts it out, and nothing says so before it is seen',()=>{
+    const v=night(),own=place.beads.find(b=>b.color==='blue'&&b.floor<1)!,i=sites.findIndex(s=>s.district.kana===search.place(own.position,0).kana),s=sites[i];
+    assert.ok(light(place,v,s));const said=search.reading(s.position)!,line=()=>search.line(s.position,0,60),words=line();assert.ok(said.count>0);Object.assign(v.position,{x:900,z:900});cues.drain();
     const mask=enemies.actors.find(e=>e.homeFloor<1)!;mask.dormant=false;mask.floor=0;mask.position={...s.position};
     live(place,v,LANTERN.snuffSeconds-.2);assert.equal(search.lanterns.states[i],'lit');live(place,v,.4);
-    assert.equal(search.lanterns.states[i],'snuffed');assert.equal(told.flames.get(i),0);assert.equal(search.reading(s.position),null);assert.deepEqual(cues.drain(),[]);
+    assert.equal(search.lanterns.states[i],'snuffed');assert.equal(told.flames.get(i),0);assert.equal(search.reading(s.position),said);assert.equal(line(),words);assert.deepEqual(cues.drain(),[]);
     const mark=()=>search.map()!.marks(0).find(m=>m.kind==='lantern'&&m.kana===s.district.kana);
     assert.notEqual((mark() as {count:number|null}).count,null,'the sheet does not know yet');mask.dormant=true;
+    own.collected=true;live(place,v);assert.equal(search.reading(s.position)!.count,said.count-1,'whoever takes a bead knows of one less');own.collected=false;live(place,v);
     Object.assign(v.position,s.position);v.yaw=toward(s.position,s.corner);live(place,v,.3);assert.equal((mark() as {count:number|null}).count,null,'now it was seen');
+    assert.equal(search.reading(s.position),null);assert.notEqual(line(),words);
     assert.equal(search.lantern(v)!.again,true);assert.ok(light(place,v,s));assert.equal((cues.drain().find(c=>c.kind==='lantern') as {act:string}).act,'again');
   });
   await t.test('whoever stands beside a burning lamp is half seen, even where the lamp sits inside the footprint of its wall',()=>{
@@ -89,6 +96,15 @@ for(const stage of ['shrine','circus','parallel'] as StageId[])test('looking for
       asked++;assert.ok(round.some(p=>{Object.assign(v.position,p);return search.expose(v)>0;}),stage+' lamp '+i+' lights nobody');
     }
     assert.ok(asked>place.house.lamps.length*.3,'lamps asked: '+asked);
+  });
+  await t.test('the flame of the altar shows whoever stands before it, from every side',()=>{
+    const v=night(),{altar}=place.goal,round=Array.from({length:24},(_,k)=>({x:altar.x+Math.cos(k*Math.PI/12)*2.2,z:altar.z+Math.sin(k*Math.PI/12)*2.2})).filter(p=>!pointHits(grown,p.x,p.z,0));assert.ok(round.length>8);
+    for(const p of round){Object.assign(v.position,p);assert.equal(search.expose(v),LAMP_LIT.share);}
+    v.elevation=4.8;assert.equal(search.expose(v),0,'not through the ceiling');
+  });
+  await t.test('eyes stand still with the time',()=>{
+    const v=night();Object.assign(v.position,{x:900,z:900});v.liveDt=0;live(place,v,3);assert.equal(search.eyes,0);
+    v.liveDt=v.dt;live(place,v,3);assert.equal(search.eyes,1);v.liveDt=0;v.torch=true;live(place,v,1);assert.equal(search.eyes,1);v.liveDt=v.dt;live(place,v,1);assert.equal(search.eyes,0);
   });
   await t.test('eyes used to the dark find a blue room through its paper',()=>{
     const v=night(),rooms=layout.rooms.length;let read=0;
@@ -138,6 +154,16 @@ for(const stage of ['shrine','circus','parallel'] as StageId[])test('looking for
     for(const p of [SPAWN,place.goal.altar,...sites.map(s=>s.position)])for(const i of search.dead)assert.ok(away(lamps[i].position,p)>=10);
     assert.ok(cues.drain().filter(c=>c.kind==='lamp').length>=1,'some of them gutter in view');
   });
+  await t.test('no lamp vanishes quietly while somebody can see it, however far off',()=>{
+    const v=night(),{lamps}=place.house,reach=fogReach(stage,stageLook(stage).density,'light'),dies=place.signals.lamp!;let far=0;
+    place.signals.lamp=(id,share,seconds)=>{
+      dies(id,share,seconds);const l=lamps[id].position,d=away(l,v.position);if(seconds>1||lamps[id].floor>=1||d>=reach)return;
+      const eye={x:v.position.x,y:1.5,z:v.position.z},k=1-.4/Math.hypot(d,l.y-1.5);assert.ok(lightBlocked(eye,{x:eye.x+(l.x-eye.x)*k,y:1.5+(l.y-1.5)*k,z:eye.z+(l.z-eye.z)*k},walls),stage+' lamp '+id+' goes out in view, '+Math.round(d)+' m off');
+      if(d>reach/2)far++;
+    };
+    try{for(let n=0;n<4;n++){search.tolled(SPAWN);for(const s of sites){Object.assign(v.position,s.position);live(place,v,.35);}}}finally{place.signals.lamp=dies;}
+    assert.ok(far>0);
+  });
   await t.test('a capture ends the way home, a new night forgets everything',()=>{
     const v=night();for(const s of sites.slice(5,10))assert.ok(light(place,v,s));
     const note=place.notes[0],clue=search.noted(note);assert.ok(clue);assert.equal(search.clue(note.id),clue);assert.ok(search.map()!.marks(0).some(m=>m.kind==='clue'&&m.kana===clue.kana));
@@ -152,8 +178,26 @@ for(const stage of ['shrine','circus','parallel'] as StageId[])test('looking for
     search.took(place.beads[0]);live(place,v,3);told.lamps.clear();night();assert.equal(traces(place),fresh);assert.equal(search.clue(note.id),null);
     assert.ok([...told.flames.values()].every(p=>p===0));
     search.reset('normal',['newmoon']);assert.ok(search.dead.size>Math.round(place.house.lamps.length*(LAMP_FATE[stage].dead+.07)));
+    // The new moon takes its share at once, not on top of all that the bells take.
+    for(let n=0;n<6;n++){search.tolled(SPAWN);for(const s of sites){Object.assign(v.position,s.position);live(place,v,.5);}}
+    assert.ok(search.dead.size/place.house.lamps.length<LAMP_FATE[stage].cap+.002,'out under a new moon: '+search.dead.size);
     search.reset('gallery',[]);assert.equal(search.dead.size,0);assert.ok(search.lanterns.states.every(s=>s==='lit'));const whole=search.map()!.inks[0];assert.equal(inked(whole),whole.plan.cell.reduce((n,c)=>n+(c?1:0),0));
     search.reset('nightmare',[]);live(place,v);assert.equal(search.map()!.legible,false);v.torch=true;live(place,v);assert.equal(search.map()!.legible,true);
+  });
+  await t.test('slow and fast pictures give the same night, and broken clocks no worse one',()=>{
+    const s=sites[12],times=[20,60,144].map(rate=>{
+      const v=night();v.dt=v.liveDt=1/rate;Object.assign(v.position,s.position);v.yaw=toward(s.position,s.corner);assert.ok(search.lantern(v));search.kindle();
+      let lit=0;while(search.lanterns.states[12]!=='lit'&&lit<3){live(place,v);lit+=v.dt;}
+      Object.assign(v.position,{x:900,z:900});let used=0;while(search.eyes<1&&used<3){live(place,v);used+=v.dt;}
+      search.tolled(null);search.tolled(SPAWN);for(let k=0;k<rate;k++)live(place,v);return [lit,used,search.breath,search.dead.size];
+    });
+    for(const [lit,used,breath] of times){assert.ok(Math.abs(lit-LANTERN.seconds)<=.051,'lit after '+lit);assert.ok(Math.abs(used-1.5)<=.06,'eyes after '+used);assert.ok(Math.abs(breath-times[1][2])<.05,'breath '+breath);}
+    assert.ok(Math.max(...times.map(r=>r[3]))-Math.min(...times.map(r=>r[3]))<=2,'lamps out: '+times.map(r=>r[3]));
+    const v=night();
+    for(const dt of [NaN,-1,0,1e9,Infinity])for(const at of [NaN,-1e6,s.position.x]){
+      v.dt=v.liveDt=dt;v.position.x=at;v.yaw=at;search.tolled(SPAWN);search.lantern(v);search.kindle();search.expose(v);search.look(v,false);search.burn(v);
+      assert.ok(search.eyes>=0&&search.eyes<=1&&search.breath>=.3&&search.breath<=1.05,'dt '+dt+' at '+at);assert.equal(typeof search.line(v.position,0,60),'string');
+    }
   });
   await t.test('the strongest walker keeps the gold',()=>{
     const gold=place.beads.find(b=>b.color==='gold')!,{home}=place.pursuer,field=stepsFrom(enemies.graph,[cellOf(gold.position)]);

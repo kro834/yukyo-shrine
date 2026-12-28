@@ -19,7 +19,7 @@ const SAMPLE=.1,CAUGHT=3.2,NOTE=6,INTRO=4;
 export class HudLoop{
  readonly guidance:Guidance;
  private readonly ages=new Ages();private readonly queue:NoticeQueue;private readonly store:Store<HudState>;private readonly bus:MotionBus;private prefs:()=>Preferences;
- private due=0;private hand=0;private caught=0;private note=0;private intro=INTRO;private lesson:CaptureCause|null=null;
+ private due=0;private hand=0;private caught=0;/** The note just found, and the seconds its card still lies open. */private slip:{id:string;clue:string|null;left:number}|null=null;private intro=INTRO;private lesson:CaptureCause|null=null;
  private finales=0;private tolls:number;private lit:boolean;private gold=false;private warningIn=Infinity;private cue=false;
  private walked=0;private ran=0;private turned=0;private yaw=NaN;private moving=false;
  private readonly used:Record<Counted,number>={lantern:0,map:0,light:0,burst:0,stop:0,item:0,ward:0,offer:0,door:0};
@@ -36,7 +36,7 @@ export class HudLoop{
   if(!batch.length)return;
   const c=w.collection(),gallery=w.playMode==='gallery';let pact:string|null=null,firstGold=false;
   for(const b of batch)switch(b.kind){
-   case 'finale':this.finales++;break;
+   case 'finale':this.finales++;this.hand=0;break; // whatever was answered before is out of date
    case 'bell':if(b.beat==='toll')this.tolls++;break;
    case 'lantern':this.used.lantern++;break;
    case 'offer':this.used.offer++;break;
@@ -46,10 +46,10 @@ export class HudLoop{
    case 'gold-touch':firstGold=!this.gold;this.gold=true;break;
    case 'pact':if(b.id)pact=PACTS[b.id].name;break;
    case 'notice':this.cue=true;break;
-   case 'note':this.note=NOTE;this.store.set({note:{id:b.id,clue:b.clue??null}});break;
+   case 'note':this.slip={id:b.id,clue:b.clue??null,left:NOTE};break;
   }
   const moved=w.nightStatus().warningIn-this.warningIn,context:NoticeContext={finales:this.finales,tolls:this.tolls,reward,unlocked:c.unlocked,gallery,pactName:pact,
-   first:{fire:!this.lit,gold:firstGold},bellMoved:Number.isFinite(moved)?moved:0,bellTaught:this.guidance.teaches('bell'),
+   first:{fire:!this.lit,gold:firstGold&&!c.gold},bellMoved:Number.isFinite(moved)?moved:0,bellTaught:this.guidance.teaches('bell'),
    left:{blue:Math.max(0,BEAD_REQUIREMENTS.blue-c.blueOffered),red:Math.max(0,BEAD_REQUIREMENTS.red-c.redOffered)}};
   if(batch.some(b=>b.kind==='lantern'))this.lit=true;
   const danger=w.known().state==='chase'||w.finale!==null;
@@ -58,7 +58,7 @@ export class HudLoop{
  }
  /** Together with the world's capture. */
  capture(r:{dropped:boolean|number;scattered:boolean|number;items:boolean;cause:CaptureCause}){
-  this.queue.reset();this.caught=CAUGHT;this.hand=this.note=this.intro=0;this.lesson=this.guidance.captured(r.cause)?r.cause:null;
+  this.queue.reset();this.caught=CAUGHT;this.hand=this.intro=0;this.slip=null;this.lesson=this.guidance.captured(r.cause)?r.cause:null;
   this.store.set({caught:caughtLines(r),notice:null,hand:null,note:null,intro:false});
  }
  /** Every frame of play: after the camera has moved, before the picture is drawn. `dt` 0 while nothing steps. */
@@ -66,13 +66,14 @@ export class HudLoop{
   this.moving=o.metres>.3*dt&&dt>0;this.walked+=o.metres;if(w.running)this.ran+=o.metres;
   const turn=Math.abs(view.yaw-this.yaw);if(turn>0)this.turned+=Math.min(turn,Math.PI*2-turn);this.yaw=view.yaw;
   this.ages.step(dt);this.due-=dt;
-  if(this.note>0&&(this.note-=dt)<=0)this.store.set({note:null});
-  if(this.intro>0&&(this.intro-=dt)<=0)this.store.set({intro:false});
+  if(this.intro>0&&((this.intro-=dt)<=0||o.mapOpen)){this.intro=0;this.store.set({intro:false});} // the map lies where the name of the place stands
   if(this.caught>0&&(this.caught-=dt)<=0){this.store.set({caught:null});if(this.lesson)this.queue.push(lessonNotice(this.lesson));this.lesson=null;}
   if(this.hand>0&&(this.hand-=dt)<=0)this.store.set({hand:null});
   if(this.due<=0){this.due=SAMPLE;this.store.set(sampleHud(w,{device:o.device,ages:this.ages,mapOpen:o.mapOpen,prefs:this.prefs()}));}
-  const notice=this.caught>0?null:this.queue.step(dt),hint=this.guidance.step(dt,this.signals(w,notice?.rank??-1),this.hand>0||this.caught>0||o.mapOpen);
-  this.store.set({notice:notice&&{key:notice.key,rank:notice.rank,text:notice.text},...this.hand>0?{}:{hand:hint&&{kind:'hint',parts:hint.parts,done:hint.done}}});
+  // One thing to read at a time: lines wait while a card lies open, and the card waits while danger is told or the map is read.
+  const quiet=this.caught<=0,card=quiet&&!o.mapOpen&&!this.queue.urgent?this.slip:null;if(card&&(card.left-=dt)<=0)this.slip=null;
+  const notice=quiet&&!card?this.queue.step(dt):null,hint=this.guidance.step(dt,this.signals(w,notice?.rank??-1),this.hand>0||!!card||!quiet||o.mapOpen);
+  this.store.set({note:card&&{id:card.id,clue:card.clue},notice:notice&&{key:notice.key,rank:notice.rank,text:notice.text},...this.hand>0?{}:{hand:hint&&{kind:'hint',parts:hint.parts,done:hint.done}}});
   this.cue=false;this.warningIn=w.nightStatus().warningIn;
   fillMotion(this.bus.frame,w,view);this.bus.emit();
  }

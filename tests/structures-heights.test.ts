@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBuildKit} from '../app/build-kit.ts';
@@ -5,8 +6,10 @@ import {movePlayer,RADIUS,type Obstacle} from '../app/movement.ts';
 import {CROUCH_PACE,Posture,STAND_EYE} from '../app/posture.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {STAGE_ORDER,type StageId} from '../app/stage-profile.ts';
-import {LOW_BEND,LOW_HOLD,LowPassage,lowAt,lowBend} from '../app/structures/crouch.ts';
+import {LOW_BEND,LOW_HOLD,LOW_MASK_PACE,LowPassage,lowAt,lowBend,maskPace} from '../app/structures/crouch.ts';
 import {KINDS} from '../app/structures/index.ts';
+import {createGroundRender} from '../app/ground-render.ts';
+import {FLAT} from '../app/relief.ts';
 import {columns,createStructureLift,paceAhead,planLift,shapeAt,slopePace,sounding,turned} from '../app/structures/lift.ts';
 import {buildRoofscape,inSet,lookoutAt,lookoutEyes,lookoutSets,ROOF_LEVEL} from '../app/structures/look.ts';
 import {box,closed,DIR,plan,stand,walked} from '../app/structures/plan.ts';
@@ -67,6 +70,18 @@ test('uphill costs pace, downhill does not make anybody faster than the level',(
   assert.ok(paceAhead(lift,x,z,1,0)<1);assert.equal(paceAhead(lift,x,z,0,0),1);assert.equal(paceAhead(lift,x,z,9,0),paceAhead(lift,x,z,.1,0),'only the direction counts');assert.equal(paceAhead(lift,500,500,1,0),1);
 });
 
+test('one picture lifts what stands on the bridge, and puts it back to the last bit',()=>{
+  const p=lay(taiko,1),lift=createStructureLift({placed:[p]}),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),beam=new THREE.SpotLight(),{x,z}=p.centre;
+  const make=(name:string,o:THREE.Object3D,px:number,y:number,pz:number)=>{o.name=name;o.position.set(px,y,pz);scene.add(o);return o;};
+  camera.position.set(x,1.68,z);scene.add(beam,beam.target);beam.position.set(x+.2,1.4,z);
+  const mask=make('mask',new THREE.Group(),x,.1,z),set=make('set',new THREE.Group(),0,0,0),deck=make('deck',new THREE.Group(),x,4.8,z),lamp=make('lamp',new THREE.PointLight(),x,2,z),off=make('off',new THREE.Group(),x+99,1,z),before=scene.children.map(o=>o.position.y),view=createGroundRender(scene,camera,beam,{relief:FLAT,land:()=>0,ground:(x,z,floor=0)=>floor<4.4?lift(x,z)??0:0,raised:lift},new Set());
+  for(let i=0;i<3;i++){
+    view.raise();assert.ok(Math.abs(mask.position.y-1.5)<1e-9&&Math.abs(camera.position.y-3.08)<1e-9&&Math.abs(beam.position.y-2.8)<1e-9);assert.equal(mask.matrixWorld.elements[13],mask.position.y);
+    for(const o of [set,deck,lamp,off])assert.equal(o.position.y,before[scene.children.indexOf(o)],o.name);
+    view.lower();assert.deepEqual(scene.children.map(o=>o.position.y),before);assert.equal(camera.position.y,1.68);
+  }
+});
+
 // ---- low places
 const HULL=plan({rows:['ooo','ooo','ooo'],mouths:[[1,0,3],[2,1,0],[1,2,1],[0,1,2]],need:2,zones:[{kind:'low',value:1.05,rects:[[-6,-6,6,6]]}],
   crawl:[box(0,-6,1.8,.36),box(6,0,.36,1.8),box(0,6,1.8,.36),box(-6,0,.36,1.8)]});
@@ -99,6 +114,7 @@ test('masks bend before the lintel they walk at and not beside the hull',()=>{
   assert.equal(clear(0,0),1.05);assert.equal(clear(6.5,0),0);
   assert.equal(bend(0,0,0),1);assert.equal(bend(6+LOW_BEND,0,-east),0);assert.equal(bend(20,0,east),0);
   let last=0;for(let x=6+LOW_BEND;x>5.9;x-=.05){const b=bend(x,0,-east);assert.ok(b>=last-1e-9);last=b;}assert.equal(last,1);
+  const pace=maskPace({placed:[p]},()=>null);assert.ok(Math.abs(pace({x:0,z:0},1,0,8)*8-LOW_MASK_PACE)<1e-9);assert.equal(pace({x:0,z:0},1,0,1.2),1);assert.equal(pace({x:9,z:0},1,0,8),1);
   assert.equal(bend(6.5,0,0),0,'along the wall');assert.equal(bend(6.4,0,-east),bend(6.4,0,east),'and rises as it bent');
 });
 
@@ -180,7 +196,7 @@ test('a lookout lists no cell that something hides, and misses few that show',()
     if(inSet(set.cells,x,z)){listed++;assert.ok(seen,`${kind} ${x},${z} is hidden`);}else if(seen)missed++;if(seen)shown++;
   }
   assert.ok(listed>150,`${listed}`);assert.ok(missed<shown*.2,`${missed} of ${shown} missed`);
-  const active=lookoutAt(plan,[set]),c=placed.centre;assert.equal(active(c.x+5,c.z),set.cells);assert.equal(active(c.x-10,c.z+4),null);assert.equal(active(c.x,c.z),null);
+  const active=lookoutAt(plan,[set]),c=placed.centre;assert.equal(active(c.x+5,c.z),set);assert.equal(active(c.x-10,c.z+4),null);assert.equal(active(c.x,c.z),null);
   assert.deepEqual(lookoutSets({...plan,stage:'mountain'},layout,4.6),[]);assert.equal(cellCode(-64,-64),0);
 });
 test('the sea of roofs covers what has a ceiling, meets itself without gaps and stays apart from everything else',()=>{

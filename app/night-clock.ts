@@ -59,6 +59,15 @@ export class NightClock{
  }
  noteChase(){if(this.state==='hunt'&&!this.stopped)this.huntBroken=true;}
  pickup(color:'blue'|'red'|'gold'){if(this.stopped||color==='gold')return;const amount=this.config.pickup[color];if(amount>0){this.advance(amount);this.revision++;}}
+ /** Somebody strikes the bell himself. Out of the calm or the lull the ordinary warning begins now, with this spot; one that is
+  * already on only changes its spot. Refused while the hunt runs, in the finale and where no bell is hung. A calm granted
+  * before holds the toll back as it does every other. */
+ strike(origin:Position,floor:number){
+  const c=this.config;if(this.stopped||this.state==='hunt'||!Number.isFinite(c.tollSeconds))return false;
+  // The incense stands where it stands when the bell calls by itself, so that the bar tells the truth and an offering still silences it.
+  if(this.state!=='warning'){this.state='warning';this.left=c.warnSeconds;this.deferred=0;this.fraction=Math.max(this.fraction,this.threshold);this.warnings++;}
+  this.origin={x:origin.x,z:origin.z};this.originFloor=floorBand(floor);this.revision++;return true;
+ }
  /** An offering that drops the bar below the warning line silences a pending (not yet rung) bell. */
  purify(used:{blue:number;red:number;gold?:number}){
   if(this.stopped)return 0;

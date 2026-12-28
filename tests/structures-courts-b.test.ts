@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createBuildKit} from '../app/build-kit.ts';
+import {movePlayer,RADIUS,WALK_SPEED,type Obstacle,type Position} from '../app/movement.ts';
+import {seededRandom} from '../app/seeded-random.ts';
+import {ALL} from '../app/static-batch.ts';
+import {rayHits,segmentHits} from '../app/spatial.ts';
+import type {StageId} from '../app/stage-profile.ts';
+import {LowPassage} from '../app/structures/crouch.ts';
+import {createStructureLift,planLift} from '../app/structures/lift.ts';
+import {stand} from '../app/structures/plan.ts';
+import {assemble} from '../app/structures/shell.ts';
+import {StructureRuntime} from '../app/structures/runtime.ts';
+import hanging from '../app/structures/kinds/court-hanging.ts';
+import pines from '../app/structures/kinds/court-pines.ts';
+import grand,{baysOf,wallBeside} from '../app/structures/kinds/grand.ts';
+import type {Court} from '../app/structures/kinds/court.ts';
+import type {Kind,Placed,Plan,RuleContext,Skin} from '../app/structures/types.ts';
+
+const courts:readonly [Court,StageId][]=[[hanging,'parallel'],[pines,'error']];
+const asKind=(c:Court)=>({id:'court' as const,name:()=>c.name,top:c.top,tris:c.tris,movers:c.movers,rule:c.rule});
+/** Where the placer puts a court: its north-west cell on (−2,−2). */
+const court=(c:Court,stage:StageId,plan:Plan=c.plan)=>stand(asKind(c),plan,{stage,x:-2,z:-2,turn:0});
+const room=(stage:StageId='shrine',turn=0)=>stand(grand,grand.plans[0],{stage,x:5,z:3,turn});
+const GRAND_STAGES:readonly StageId[]=['shrine','abyss','orchestra','parallel','error','outer','ultrareal'];
+
+/** One step of so many metres, as the game makes it: sliding along whatever stands in the way. */
+const slide=(at:Position,dx:number,dz:number,boxes:readonly Obstacle[]):Position=>{const l=Math.hypot(dx,dz);return l<1e-9?at:movePlayer(at,dx/l,dz/l,0,false,l/WALK_SPEED,[...boxes]);};
+/** Counts what a builder hands over, box by box, and what lies between two of its yields. */
+function raise(build:Kind['build'],p:Placed,stage:StageId,mobile:boolean){
+  const kit=createBuildKit({stage,seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile,obstacles:[],site:{} as never}),{batch}=kit,box=batch.box.bind(batch),geometry=batch.geometry.bind(batch);
+  let total=0,since=0,most=0,crown=0,wide=0,print='';
+  const note=(n:number,y:number,...sides:number[])=>{total+=n;since+=n;if(y>4.5)crown+=n;wide=Math.max(wide,...sides);print+=n+':'+y.toFixed(3)+';';};
+  batch.box=((...a:Parameters<typeof box>)=>{const f=a[8]??ALL;let n=0;for(let b=0;b<6;b++)if(f&1<<b)n+=2;note(n,a[2],a[4],a[5],a[6]);return box(...a);}) as typeof batch.box;
+  batch.geometry=((...a:Parameters<typeof geometry>)=>{const g=a[1];g.computeBoundingBox();const b=g.boundingBox!;note((g.index?.count??g.getAttribute('position').count)/3,(b.min.y+b.max.y)/2,b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z);return geometry(...a);}) as typeof batch.geometry;
+  const skin:Skin={stage,fine:!mobile,random:seededRandom(77)};
+  for(const _ of build(kit,p,skin)){most=Math.max(most,since);since=0;}
+  return {total,most:Math.max(most,since),crown,wide,print};
+}
+/** Can a body walk from node to node in a straight line, and how many nodes does it reach from the first? */
+function reached(p:Placed,extra:readonly Obstacle[]=[]){
+  const plan=assemble([p],{stage:'shrine',seed:1}),boxes=[...plan.boxes,...extra],floor=p.cells.filter(c=>c.floor),met=new Set([floor[0]]),queue=[floor[0]];
+  const inHouse=p.kind==='grand';
+  for(const a of queue)for(const b of floor){
+    if(met.has(b)||Math.abs(a.x-b.x)+Math.abs(a.z-b.z)!==1||!inHouse&&!plan.joined(a.x,a.z,b.x,b.z)||segmentHits(boxes,a.x*4,a.z*4,b.x*4,b.z*4))continue;
+    // A body has a width, and walks in steps.
+    let at={x:a.x*4,z:a.z*4};for(let n=0;n<80;n++){const dx=b.x*4-at.x,dz=b.z*4-at.z,l=Math.hypot(dx,dz);if(l<.05)break;at=slide(at,dx/l*Math.min(l,.1),dz/l*Math.min(l,.1),boxes);}
+    if(Math.hypot(at.x-b.x*4,at.z-b.z*4)<.1){met.add(b);queue.push(b);}
+  }
+  return {met:met.size,floor:floor.length};
+}
+type Log={power:Map<string,number>;cues:string[]};
+const context=():RuleContext&Log=>{const power=new Map<string,number>(),cues:string[]=[];return {power:((lamp:string,cd:number)=>{power.set(lamp,cd);}) as never,cues,random:()=>.5,hear(){},strike:()=>false,rest(){},cue:name=>{cues.push(name);},say(){},masksNear:()=>0,phase:()=>0,
+  ...{lamps:power}} as never;};
+const lampsOf=(ctx:RuleContext)=>(ctx as unknown as {lamps:Map<string,number>}).lamps;
+const IDENTITY=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],pose=(rule:{pose?:(g:string,o:Float32Array)=>void},group:string)=>{const m=new Float32Array(IDENTITY);rule.pose!(group,m);return m;},drawn=(m:Float32Array)=>Math.abs(m[5])>.01;
+
+test('both courts lead from the hall to the lane behind them, in the deep court and in the shallow one',()=>{
+  for(const [c,stage] of courts)for(const plan of c.plans!){
+    const p=court(c,stage,plan),{met,floor}=reached(p,p.plan.gates.flat().map(p.box));
+    assert.equal(met,floor,c.name+' '+plan.rows.length);assert.ok(p.mouths.length>=plan.need);
+    for(const c of p.cells)assert.ok(c.x>=-2&&c.x<=2&&c.z>=-2&&c.z<=2);
+    assert.deepEqual([Math.min(...p.mouths.map(m=>m.lane[1])),Math.max(...p.mouths.map(m=>m.lane[1]))],[-3,plan.rows.length-2]);
+  }
+  assert.equal(court(hanging,'parallel',hanging.plans![0]).cells.length,25);
+});
+
+test('the bridge of 遠見の橋 narrows without ever holding a body, and only its far end is tight',()=>{
+  const p=court(pines,'error',pines.plans![0]),boxes=[...assemble([p],{stage:'error',seed:1}).boxes],width=(z:number)=>{let at=({x:0,z} as Position),l=at.x,r=at.x;for(let n=0;n<60;n++){l=slide({x:l,z},-.05,0,boxes).x;r=slide({x:r,z},.05,0,boxes).x;}return r-l+2*RADIUS;};
+  const widths=[5,1,-3,-7,-9.5].map(width);for(let n=1;n<widths.length;n++)assert.ok(widths[n]<widths[n-1],widths.join());
+  assert.ok(widths[0]>2.6&&widths[0]<=3,String(widths[0]));assert.ok(widths[4]>=1.45,String(widths[4]));
+  // Rails never stop an eye; they sink with everything else.
+  for(const b of pines.plan.boxes)assert.ok(b.maxY!<=1.05&&b.maxY!>=.5);
+  for(let n=0;n<16;n++){const a=n/16*Math.PI*2;let at={x:0,z:-4};for(let k=0;k<200;k++)at=slide(at,Math.cos(a)*.08,Math.sin(a)*.08,boxes);assert.ok(Math.abs(at.x)<1.5||at.z>5.5||at.z<-9.5,JSON.stringify(at));}
+});
+
+test('each bell plants one pine beside the bridge and moves nothing else',()=>{
+  const ctx=context(),p=court(pines,'error'),rule=pines.rule!(p,ctx),groups=[...new Set(pines.movers!(p,{stage:'error',fine:true,random:()=>0}).map(m=>m.group))];
+  assert.equal(groups.length,3);const shown=()=>groups.map(g=>drawn(pose(rule,g)));
+  assert.deepEqual(shown(),[false,false,false]);rule.toll!(1);assert.deepEqual(shown(),[true,false,false]);rule.toll!(3);assert.deepEqual(shown(),[true,true,true]);
+  assert.equal(rule.state(),0);rule.reset!();assert.deepEqual(shown(),[false,false,false]);
+});
+
+test('the cord puts the hanging house out and lights it again',()=>{
+  const ctx=context(),p=court(hanging,'parallel'),rule=hanging.rule!(p,ctx),lamps=lampsOf(ctx),cord=p.point(1.3,.6+2);rule.step!(.1,cord,0);
+  assert.equal(rule.prompt!(cord,0),'紐を引く');assert.equal(rule.prompt!(cord,4.8),'');assert.equal(rule.prompt!({x:cord.x+3,z:cord.z},0),'');
+  assert.equal(lamps.get('hang-low'),6);assert.equal(lamps.get('hang-last'),0);
+  assert.ok(rule.use!(cord,0));assert.equal(lamps.get('hang-low'),0);assert.equal(lamps.get('hang-room'),0);
+  assert.equal(rule.use!(cord,0),false,'one pull at a time');rule.step!(.5,cord,0);assert.ok(rule.use!(cord,0));assert.equal(lamps.get('hang-low'),6);
+  assert.deepEqual((ctx as unknown as Log).cues,['cord','cord']);
+  // The third bell lets the lamp down: the same cord, another lamp.
+  rule.toll!(3);assert.equal(lamps.get('hang-low'),0);assert.equal(lamps.get('hang-last'),5);rule.step!(.5,cord,0);assert.ok(rule.use!(cord,0));assert.equal(lamps.get('hang-last'),0);
+  rule.reset!();assert.deepEqual([lamps.get('hang-low'),lamps.get('hang-last'),rule.state()],[6,0,0]);
+});
+
+test('a chair comes down with the first bell and stands in nobody’s way; the second lays a fourth place',()=>{
+  for(const plan of hanging.plans!){
+    const ctx=context(),p=court(hanging,'parallel',plan),run=new StructureRuntime(assemble([p],{stage:'parallel',seed:3}),ctx,[asKind(hanging)]),at=(g:string)=>{const m=new Float32Array(IDENTITY);run.pose(0,g,m);return m;};
+    assert.equal(run.gates('masks').length,0);assert.ok(at('chair')[13]>8&&at('chair')[5]<0,'it hangs at the table');assert.ok(!drawn(at('laid')));
+    run.toll(1);for(let n=0;n<4;n++)run.settle(()=>false,{x:60,z:60},1);
+    const [chair]=run.gates('masks'),m=at('chair'),x=p.centre.x+m[12],z=p.centre.z+m[14];assert.ok(chair&&x>chair.minX&&x<chair.maxX&&z>chair.minZ&&z<chair.maxZ,'the body stands where the picture does');assert.equal(m[13],0);assert.ok(m[5]>0);
+    assert.equal(run.sightDoors.length,0);run.toll(2);for(let n=0;n<4;n++)run.settle(()=>false,{x:60,z:60},1);assert.ok(drawn(at('laid')));assert.equal(run.gates('masks').length,1);
+    run.reset();assert.equal(run.gates('masks').length,0);
+  }
+});
+
+test('table, bed, screen and lamp leave all twelve nodes of the giant room joined, in every turn and state',()=>{
+  for(let turn=0;turn<8;turn++){const p=room('shrine',turn);assert.equal(p.cells.length,12);for(const gates of p.plan.gates)assert.deepEqual(reached(p,gates.map(p.box)),{met:12,floor:12});}
+  // Every way from a possible door into the room is free as well.
+  const p=room(),boxes=[...p.plan.boxes,...p.plan.gates[0]].map(p.box);
+  for(const {u,v,nu,nv} of baysOf(p,undefined)){if(nu>0)continue;const a=p.point(u+nu,v+nv),b=p.point(u-nu*2,v-nv*2);let at={...a};for(let n=0;n<60;n++)at=slide(at,(b.x-a.x)/60,(b.z-a.z)/60,boxes);assert.ok(Math.hypot(at.x-b.x,at.z-b.z)<.05,`${u},${v}`);}
+});
+
+test('the hollow under the quilt hides a crouched body until the second bell, then there is none',()=>{
+  const ctx=context(),p=room(),plan=assemble([p],{stage:'shrine',seed:3}),run=new StructureRuntime(plan,ctx,[grand]),inside=p.point(2.1,.2),walls=run.gates('masks');
+  assert.equal(walls.length,2);assert.equal(run.sightDoors.length,0,'no wall of the house closes');assert.ok(run.zone('low',inside.x,inside.z)>=1);assert.ok(plan.reserved(p.cells[4].x,p.cells[4].z)||plan.reserved(p.cells[5].x,p.cells[5].z));
+  const eye=(u:number,v:number)=>{const q=p.point(u,v);return rayHits([...walls],q.x,1.68,q.z,inside.x,.95,inside.z);};
+  assert.ok(eye(-5,1)&&eye(-4,-5),'not from the west, not from the north');assert.ok(!eye(5.4,.6)&&!eye(3,7),'but through both openings');
+  const posture={crouching:false} as never,low=new LowPassage(plan,posture);assert.ok(low.step(inside.x,inside.z));
+  // In by the south, out by the east.
+  let at=p.point(2,3);for(const [u,v] of [[2,.2],[4,.2]]){const to=p.point(u,v);for(let n=0;n<60;n++)at=slide(at,(to.x-at.x)*.2,(to.z-at.z)*.2,[...walls]);}assert.ok(Math.hypot(at.x-p.point(4,.2).x,at.z-p.point(4,.2).z)<.1);
+  run.toll(1);run.toll(2);for(let n=0;n<4;n++)run.settle(()=>false,{x:200,z:200},1);
+  const [full,...rest]=run.gates('masks');assert.equal(rest.length,0);assert.ok(inside.x>full.minX&&inside.x<full.maxX&&inside.z>full.minZ&&inside.z<full.maxZ);
+  assert.equal(lampsOf(ctx).get('grand'),5);const out=run.evict(inside,.1);assert.ok(out&&(out.x!==inside.x||out.z!==inside.z));
+  run.reset();assert.equal(run.gates('masks').length,2);assert.equal(lampsOf(ctx).get('grand'),12);
+});
+
+test('what the bells change in the giant room',()=>{
+  const rule=grand.rule!(room(),context()),shown=()=>['gap','tuck','meal'].map(g=>drawn(pose(rule,g)));
+  assert.deepEqual(shown(),[false,false,true]);rule.toll!(1);assert.deepEqual(shown(),[true,false,true]);rule.toll!(2);assert.deepEqual(shown(),[true,true,true]);
+  const plump=pose(rule,'pillow')[5];rule.toll!(3);assert.deepEqual(shown(),[false,true,false]);assert.ok(pose(rule,'pillow')[5]<plump*.6,'somebody has lain here');
+});
+
+test('the mound of the bed joins the floor without a step',()=>{
+  const p=room(),lift=planLift(p.plan);let steepest=0;
+  for(let u=-5.9;u<5.9;u+=.1)for(let v=-7.9;v<7.9;v+=.1){const h=lift(u,v)??0;steepest=Math.max(steepest,Math.abs((lift(u+.05,v)??0)-h),Math.abs((lift(u,v+.05)??0)-h));assert.ok(h>=0&&h<=.33);}
+  assert.ok(steepest<=.02,String(steepest));assert.ok(lift(2,2)!>.25);
+  const world=createStructureLift({placed:[p]}),q=p.point(2,-2);assert.ok(Math.abs((world(q.x,q.z)??0)-lift(2,-2)!)<1e-6);
+});
+
+test('the house leaves its inner walls to the dressed room and keeps those of the lanes',()=>{
+  const p=room(),c=p.cells[0],grid=new Map([[(c.x-1)+','+c.z,{x:c.x-1,z:c.z,h:3.7,kind:'hall'}]]) as never,x=c.x*4-2,z=c.z*4;
+  const wall={x,z,alongX:false,h:4.4,insideX:1,insideZ:0,twoSided:true};
+  assert.deepEqual(wallBeside(p,wall,grid),{...wall,insideX:-1,insideZ:-0,kind:'hall',h:3.7,twoSided:false});
+  assert.equal(wallBeside(p,wall,new Map() as never),null);const other={...wall,x:x+80};assert.equal(wallBeside(p,other,grid),other);assert.equal(wallBeside(undefined,wall,grid),wall);
+  const bays=baysOf(p,{doors:[{x,z}],grid});assert.equal(bays.length,14);assert.equal(bays.filter(b=>b.door).length,1);assert.equal(bays.filter(b=>b.beyond).length,1);
+});
+
+test('all three stay inside their budgets at both qualities, in pieces that can be hidden singly',t=>{
+  const check=(name:string,k:Pick<Kind,'build'|'tris'>,p:Placed,stage:StageId)=>{for(const mobile of [false,true]){
+    const r=raise(k.build,p,stage,mobile);t.diagnostic(`${name} ${stage} ${mobile?'phone':'high'}: ${r.total}, over 4.5 m ${r.crown}, most between two yields ${r.most}`);
+    assert.ok(r.total<=(mobile?k.tris.phone:k.tris.high),`${name} ${r.total}`);assert.ok(r.wide<=8,String(r.wide));assert.ok(r.most<=1500,String(r.most));if(!mobile)assert.ok(r.crown<=Math.max(k.tris.crown,1),`crown ${r.crown}`);
+    assert.equal(raise(k.build,p,stage,mobile).print,r.print,'the same house every time');}};
+  for(const [c,stage] of courts)for(const plan of c.plans!)check(c.name,c,court(c,stage,plan),stage);
+  for(const stage of GRAND_STAGES)check(grand.name(stage),grand,room(stage,stage==='outer'?5:0),stage);
+});
+
+test('movers are few, named, and all of them get a place',()=>{
+  const list:readonly [Placed,Pick<Kind,'movers'|'rule'>][]=[...courts.map(([c,s])=>[court(c,s),c] as const),[room(),grand]];
+  for(const [p,k] of list){const parts=k.movers!(p,{stage:p.kind==='grand'?'shrine':'error',fine:true,random:()=>0}),rule=k.rule!(p,context());
+    assert.ok(parts.length<=24,String(parts.length));for(const g of new Set(parts.map(m=>m.group)))assert.ok(pose(rule,g).every(Number.isFinite));for(const m of parts)assert.ok(m.size.every(s=>s>0&&s<=7.9));}
+});
+
+test('marks of twelve by twelve and names from the list',()=>{
+  const names=['さかさの家','遠見の橋','大座敷','遠い家'];
+  for(const mark of [hanging.mark,pines.mark,grand.mark('shrine')]){assert.equal(mark.length,12);for(const row of mark)assert.match(row,/^[.#]{12}$/);}
+  for(const n of [hanging.name,pines.name,...GRAND_STAGES.map(grand.name)])assert.ok(names.includes(n),n);assert.equal(grand.name('outer'),'遠い家');
+});

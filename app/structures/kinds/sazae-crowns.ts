@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {ALL,NY,PY} from '../../static-batch.ts';
 import type {Kit} from '../../build-kit.ts';
+import {stageLook} from '../../stage-look.ts';
 import type {StageId} from '../../stage-profile.ts';
 import type {MaterialKey} from '../../world-materials.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
@@ -10,23 +11,24 @@ import {face,quarter} from './sazae-wall.ts';
 /** Half width of the shaft over the chamber: every crown is hollow and holds the great lantern. */
 export const SHAFT=1.6;
 const PLATE=5.9,LAMP_Y=10.2,LID=11.6,ROUND=ALL&~PY&~NY;
-export type Style={wall:MaterialKey;/** boards with cover strips */strips:boolean;post:MaterialKey;line:MaterialKey;bar:MaterialKey;lit:MaterialKey;/** the band where no stair runs behind it */painted:MaterialKey;paper:MaterialKey;panel:MaterialKey;floor:MaterialKey;cleat:MaterialKey;
-  trunk:MaterialKey;roof:MaterialKey;dark:MaterialKey;metal:MaterialKey;shade:MaterialKey;glow:string;/** inside, every line falls where the stair climbs */wrong?:boolean};
-const TIMBER:Style={wall:'dark',strips:true,post:'red',line:'red',bar:'dark',lit:'washiLit',painted:'plaster',paper:'washiLit',panel:'plaster',floor:'planks',cleat:'dark',trunk:'wood',roof:'tile',dark:'dark',metal:'gold',shade:'light',glow:'#ffb066'};
+type Style={wall:MaterialKey;/** boards with cover strips */strips:boolean;post:MaterialKey;line:MaterialKey;bar:MaterialKey;lit:MaterialKey;/** the band where no stair runs behind it */painted:MaterialKey;paper:MaterialKey;panel:MaterialKey;floor:MaterialKey;cleat:MaterialKey;
+  trunk:MaterialKey;roof:MaterialKey;dark:MaterialKey;metal:MaterialKey;shade:MaterialKey;/** inside, every line falls where the stair climbs */wrong?:boolean};
+const TIMBER:Style={wall:'dark',strips:true,post:'red',line:'red',bar:'dark',lit:'washiLit',painted:'plaster',paper:'washiLit',panel:'plaster',floor:'planks',cleat:'dark',trunk:'wood',roof:'tile',dark:'dark',metal:'gold',shade:'light'};
 const STYLES:Partial<Record<StageId,Style>>={
   outer:{...TIMBER,wall:'wood',post:'dark',line:'dark',roof:'roofMetal'},
-  abyss:{...TIMBER,wall:'rock',strips:false,post:'rock',line:'rock',lit:'light',painted:'rock',panel:'rock',floor:'stone',cleat:'rock',trunk:'rock',roof:'rock',metal:'steel',glow:'#e8c08e'},
-  circus:{...TIMBER,wall:'circusRed',strips:false,post:'circusIvoryPaint',line:'circusIvoryPaint',bar:'circusBrass',lit:'circusGlow',painted:'circusIvoryPaint',panel:'circusIvoryPaint',trunk:'circusRed',roof:'circusRed',metal:'circusBrass',glow:'#ffc670'},
-  orchestra:{...TIMBER,post:'gold',line:'gold',bar:'gold',painted:'red',panel:'red',trunk:'dark',roof:'dark',glow:'#ffc98e'},
-  parallel:{...TIMBER,wall:'concrete',strips:false,post:'concrete',line:'steel',bar:'steel',lit:'coolLight',painted:'black',paper:'coolLight',panel:'plaster',floor:'concrete',cleat:'steel',trunk:'concrete',roof:'steel',dark:'concrete',metal:'steel',shade:'coolLight',glow:'#e4f0c4'},
+  abyss:{...TIMBER,wall:'rock',strips:false,post:'rock',line:'rock',lit:'light',painted:'rock',panel:'rock',floor:'stone',cleat:'rock',trunk:'rock',roof:'rock',metal:'steel'},
+  circus:{...TIMBER,wall:'circusRed',strips:false,post:'circusIvoryPaint',line:'circusIvoryPaint',bar:'circusBrass',lit:'circusGlow',painted:'circusIvoryPaint',panel:'circusIvoryPaint',trunk:'circusRed',roof:'circusRed',metal:'circusBrass'},
+  orchestra:{...TIMBER,post:'gold',line:'gold',bar:'gold',painted:'red',panel:'red',trunk:'dark',roof:'dark'},
+  parallel:{...TIMBER,wall:'concrete',strips:false,post:'concrete',line:'steel',bar:'steel',lit:'coolLight',painted:'black',paper:'coolLight',panel:'plaster',floor:'concrete',cleat:'steel',trunk:'concrete',roof:'steel',dark:'concrete',metal:'steel',shade:'coolLight'},
   mountain:{...TIMBER,wall:'concrete',strips:false,post:'concrete',line:'steel',bar:'steel',floor:'concrete',cleat:'steel',trunk:'concrete',roof:'roofMetal',metal:'steel'},
-  ultrareal:{...TIMBER,wall:'wood',post:'wood',line:'gold',bar:'gold',lit:'light',painted:'plaster',paper:'light',trunk:'gold',roof:'wood',glow:'#ffd4a2'},
+  ultrareal:{...TIMBER,wall:'wood',post:'wood',line:'gold',bar:'gold',lit:'light',painted:'plaster',paper:'light',trunk:'gold',roof:'wood'},
   error:{...TIMBER,wrong:true},
 };
-export const styleOf=(stage:StageId)=>STYLES[stage]??TIMBER;
+export const styleOf=(stage:StageId)=>({...STYLES[stage]??TIMBER,glow:stageLook(stage).lamp});
+export type Dress=ReturnType<typeof styleOf>;
 
 /** The shaft as seen from the chamber, and the lantern that hangs in it. */
-function shaft(b:Bench,round:readonly Bench[],s:Style,fine:boolean){
+function shaft(b:Bench,round:readonly Bench[],s:Dress,fine:boolean){
   for(const r of round){const f=face(r,-SHAFT,-SHAFT,1,0,0,1);f.fill(s.wall,0,2*SHAFT,PLATE-.1,8.95);f.fill(s.paper,0,2*SHAFT,8.95,LID);if(fine)f.bars(s.bar,0,2*SHAFT,8.95,LID,.8,.08);f.line(s.line,0,2*SHAFT,8.95,.16,.1);}
   b.quad(s.dark,[-SHAFT,LID,-SHAFT],[SHAFT,LID,-SHAFT],[SHAFT,LID,SHAFT],[-SHAFT,LID,SHAFT]);
   // Open below: from the chamber one looks straight up into it.
@@ -37,19 +39,23 @@ function* temple(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<
   for(const r of round){const f=face(r,-6,-6,1,0,0,-1);f.fill(s.dark,0,12,PLATE,6.5);f.line(s.line,0,12,PLATE+.05,.24,.14);
     // Blocks under the eave, one over every post and one between: a row of teeth against the light of the lane.
     for(const x of fine?[-6,-4,-2,0,2,4]:[-6,-2,2])r.block(x,6.05,-6.12,.42,.4,s.dark,true);}
+  yield;
   b.roof({e:7.25,ye:6.62,i:2.75,yi:8.95,wall:6,lift:.5,sag:.12,courses:4,across:8,pitch:fine?1.15:9,skin:s.roof,timber:s.dark,edge:s.dark,rafter:[.09,.12],laps:false,ceiling:false,under:6.5});
   b.done();yield;
   const H=2.6,Y0=8.95,Y1=12.1,lo=[9.5,10.75] as const,hi=[10.45,11.7] as const;
   for(const r of round){const f=face(r,-H,-H,1,0,0,-1);
-    f.fill(s.wall,0,2*H,Y0,lo);f.fill(s.lit,0,2*H,lo,hi);f.fill(s.wall,0,2*H,hi,Y1);f.bars(s.bar,0,2*H,lo,hi,fine?.4:.9,.07);
+    f.fill(s.wall,0,2*H,Y0,lo);f.fill(s.shade,0,2*H,lo,hi);f.fill(s.wall,0,2*H,hi,Y1);f.bars(s.bar,0,2*H,lo,hi,fine?.4:.9,.07);
     f.line(s.line,0,2*H,[lo[0]-.07,lo[1]-.07],.18,.1);f.line(s.line,0,2*H,[hi[0]+.07,hi[1]+.07],.18,.1);f.line(s.dark,-.1,2*H+.1,Y0+.1,.3,.2);r.box(-H,(Y0+Y1)/2,-H,.26,Y1-Y0,.26,s.post,ROUND);
     if(fine)for(const x of [-1.3,0,1.3])r.block(x,11.86,-H-.08,.3,.26,s.dark,true);}
+  yield;
   b.roof({e:4.15,ye:11.75,i:.34,yi:15.1,wall:H,lift:.42,sag:.16,courses:5,across:6,pitch:fine?1.1:9,skin:s.roof,timber:s.dark,edge:s.dark,rafter:[.08,.11],laps:false,ceiling:false,under:12.1});
   b.hoju(15.02,1.04);b.done();yield;
 }
+/** Closes the roof between its inner edge and the shaft: a round crown on a square hole leaves the corners open. */
+function collar(round:readonly Bench[],key:MaterialKey,i:number,y:number){for(const r of round)r.quad(key,[-SHAFT,y,-SHAFT],[SHAFT,y,-SHAFT],[i,y,-i],[-i,y,-i]);}
 /** Dry stone, drawn in like a chimney, one slit winding round it, the rim broken off. */
 function* chimney(b:Bench,s:Style,fine:boolean,random:()=>number):Generator<void>{
-  const n=fine?16:8,rows:readonly (readonly [r:number,y:number])[]=[[6.15,PLATE],[5.9,6.7],[4.3,7.7],[3.3,9],[2.85,10.6],[2.55,12.2],[2.4,13.8],[2.35,15.4]],jag=Array.from({length:rows.length*n},()=>random()-.5);
+  const n=fine?16:8,rows:readonly (readonly [r:number,y:number])[]=[[6.15,PLATE],[5.9,6.7],[4.3,7.7],[3.3,9],[2.85,10.6],[2.55,12.2],[2.4,13.8],[2.35,15]],jag=Array.from({length:rows.length*n},()=>random()-.5);
   // Square at the foot, round at the top: |cos| and |sin| pulled towards the corners by what is left of the square.
   const at=(k:number,i:number):P3=>{const [r,y]=rows[k],a=i%n/n*Math.PI*2,c=Math.cos(a),q=Math.sin(a),sq=Math.max(0,1-k/3),l=r*(1-sq)+r/Math.max(Math.abs(c),Math.abs(q))*sq,j=jag[k*n+i%n];return [c*l*(1+j*.05),y+(k===rows.length-1?j*2.4+.6*Math.sin(a*1.5):k?j*.2:0),q*l*(1+j*.05)];};
   for(let k=0;k<rows.length-1;k++){for(let i=0;i<n;i++)b.quad(s.wall,at(k,i+1),at(k,i),at(k+1,i),at(k+1,i+1));if(k===3){b.done();yield;}}
@@ -61,6 +67,7 @@ function* chimney(b:Bench,s:Style,fine:boolean,random:()=>number):Generator<void
 /** すべり塔: the tower of the fair with the slide wound round it. */
 function* slide(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<void>{
   for(const r of round){const f=face(r,-6,-6,1,0,0,-1);f.fill(s.post,0,12,PLATE,6.4);for(let i=0;i<12;i++)if(i&1^+(!fine))r.quad(s.wall,[i-5,5.62,-6.16],[i-6,5.62,-6.16],[i-6,6.4,-6.16],[i-5,6.4,-6.16]);}
+  collar(round,'circusIvoryPaint',2.9,7.7);
   b.roof({e:6.5,ye:6.36,i:2.9,yi:7.7,wall:6,lift:0,sag:.1,courses:2,across:8,pitch:9,skin:'circusIvoryPaint',timber:s.wall,edge:s.metal,laps:false,ceiling:false,under:6.4});
   const sides=fine?16:10,bands=6;for(let i=0;i<bands;i++){const y=7.4+i*.9,r=2.95-i*.1;b.lathe([[r,0],[r-.1,.9]],y,i&1?'circusIvoryPaint':s.wall,sides);}
   b.done();yield;
@@ -75,6 +82,7 @@ function* slide(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<v
 /** An organ whose pipes stand like a stair, each side beginning where the last one ended. */
 function* organ(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<void>{
   for(const r of round){const f=face(r,-6,-6,1,0,0,-1);f.fill(s.dark,0,12,PLATE,6.5);f.line(s.line,0,12,PLATE+.08,.2,.14);}
+  collar(round,s.dark,3.1,8.2);
   b.roof({e:6.7,ye:6.5,i:3.1,yi:8.2,wall:6,lift:.1,sag:-.14,courses:4,across:6,pitch:fine?1.4:9,skin:s.roof,timber:s.dark,edge:s.line,laps:false,ceiling:false,under:6.5});b.done();yield;
   const H=2.75,n=fine?9:6;
   for(const r of round){const f=face(r,-H,-H,1,0,0,-1),lo=[8.55,9.8] as const,hi=[9.25,10.5] as const;f.fill(s.wall,0,2*H,8.1,lo);f.fill(s.lit,0,2*H,lo,hi);f.fill(s.wall,0,2*H,hi,[hi[0]+.5,hi[1]+.5]);f.line(s.line,0,2*H,lo,.14,.1);f.line(s.line,0,2*H,[hi[0]+.5,hi[1]+.5],.22,.16);f.bars(s.bar,0,2*H,lo,hi,fine?.5:1.1,.07);
@@ -98,6 +106,7 @@ function* wells(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<v
 /** The cage of a lift that was never built, as a lantern of brass, and the stair still winding round it. */
 function* cage(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<void>{
   for(const r of round){const f=face(r,-6,-6,1,0,0,-1);f.fill(s.wall,0,12,PLATE,6.5);f.line(s.line,0,12,PLATE+.1,.2,.16);}
+  collar(round,s.roof,2.9,8.5);
   b.roof({e:6.8,ye:6.56,i:2.9,yi:8.5,wall:6,lift:.08,sag:-.1,courses:4,across:6,pitch:9,skin:s.roof,timber:s.wall,edge:s.line,laps:false,ceiling:false,under:6.5});b.done();yield;
   const n=fine?16:10,k=fine?12:8;b.lathe([[2.95,0],[3.05,.14],[3.05,.36],[2.7,.42]],8.36,s.line,n);b.lathe([[2.3,0],[2.3,3.2],[2.1,3.9],[1.6,4.6],[.9,5.1],[.3,5.3]],8.75,s.lit,n);
   const ribs=[[2.55,8.7],[2.55,12],[2.32,12.8],[1.78,13.55],[1.02,14.12],[.2,14.4]];for(let i=0;i<k;i++){const a=i/k*Math.PI*2,c=Math.cos(a),q=Math.sin(a);for(let j=0;j<ribs.length-1;j++)b.leg([ribs[j][0]*c,ribs[j][1],ribs[j][0]*q],[ribs[j+1][0]*c,ribs[j+1][1],ribs[j+1][0]*q],.1,s.line);}
@@ -106,7 +115,7 @@ function* cage(b:Bench,round:readonly Bench[],s:Style,fine:boolean):Generator<vo
   b.lathe([[2.62,0],[2.7,.1],[2.62,.2]],12,s.line,n);b.lathe([[.5,0],[.62,.16],[.3,.4],[.14,.9],[.34,1.2],[.4,1.5],[.24,1.8],[.05,2.1],[0,2.45]],14.32,s.line,fine?10:6);b.done();yield;
 }
 /** Everything above the plate. */
-export function* raiseShell(kit:Kit,p:Placed,stage:StageId,fine:boolean,s:Style,random:()=>number):Generator<void>{
+export function* raiseShell(kit:Kit,p:Placed,stage:StageId,fine:boolean,s:Dress,random:()=>number):Generator<void>{
   const round=[0,1,2,3].map(q=>bench(kit,p.centre.x,p.centre.z,quarter(p.turn,q))),b=round[0];
   shaft(b,round,s,fine);for(const r of round)r.done();yield;
   const crown=stage==='abyss'?chimney(b,s,fine,random):stage==='circus'?slide(b,round,s,fine):stage==='orchestra'?organ(b,round,s,fine):stage==='parallel'?wells(b,round,s,fine):stage==='ultrareal'?cage(b,round,s,fine):temple(b,round,s,fine);

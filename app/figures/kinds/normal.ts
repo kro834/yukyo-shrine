@@ -38,7 +38,7 @@ function pose(f:Frame){
  const {read,since,open,idle,sleep}=f,running=read==='chase'||read==='trace',struck=read==='stunned';
  // A blow cuts the strings: everything falls for a sixth of a second and is a photograph from then on.
  const fallen=struck?clamp(since/.16):f.stun;
- m.run=snap?Number(running):running?Math.min(1,m.run+f.dt/.16):ease(m.run,0,struck?3:9);m.part=ease(m.part,read==='look'||read==='search'?1:0,read==='startle'||struck?30:9);
+ m.run=snap?Number(running):running?Math.min(1,m.run+f.dt/.16):Math.max(0,ease(m.run,0,struck?3:9)-f.dt*.5);m.part=ease(m.part,read==='look'||read==='search'?1:0,read==='startle'||struck?30:9);
  const touched=f.felt&&read==='suspect'&&!!f.quarry;if(touched&&m.arm<.05)m.side=f.quarry!.x<0?-1:1;m.arm=ease(m.arm,touched?1:0,11);m.aim=ease(m.aim,open>.35&&!f.lost&&!f.felt?1:0,f.chase>.5?16:9);
  const grasp=Math.max(smooth(0,.45,open),m.part);m.hook=snap?grasp:Math.max(m.hook-f.dt/.1,Math.min(m.hook+f.dt/.12,grasp));
  const run=smooth(0,1,m.run)*(1-fallen),part=m.part*(1-run),near=f.near*run,rise=smooth(.35,1,open)*(1-part),up=m.up=snap?rise:Math.max(rise,m.up-f.dt/.09),hook=m.hook*(1-run)*(1-fallen),bow=read==='giveup'?smooth(0,.5,since)*(1-smooth(1.7,2,since)):0;
@@ -53,7 +53,7 @@ function pose(f:Frame){
  const stir=4*sleep*(1-sleep),swing=Math.sin(f.t*TAU*.75+f.own*TAU);
  // Sleeves hang plumb whatever the pole does, stream in the run, and swing late when it starts, stops or turns.
  m.pace=ease(m.pace,w.speed,4);m.turn=ease(m.turn,w.turning,9);const late=Math.max(-.16,Math.min(.16,(w.speed-m.pace)*.035))*idle*(1-fallen);
- for(const [k,d] of SIDES)b('swing'+k).rotation.set(-lean+.157*idle*w.moving*(1-run)*Math.sin(f.t*TAU*.75+f.own*TAU-(d>0?0:.45))+late+.13*run+.13*stir*swing-.244*fallen+d*Math.max(-.12,Math.min(.12,m.turn*.03))*idle,0,-tilt*.92-.03*d*fallen);
+ for(const [k,d] of SIDES)b('swing'+k).rotation.set(-lean+.157*idle*w.moving*(1-run)*Math.sin(f.t*TAU*.75+f.own*TAU-(d>0?0:.45))+late+.13*run+.13*stir*swing*(1-w.moving)-.244*fallen+d*Math.max(-.08,Math.min(.08,m.turn*.02))*idle,0,-tilt*.92-.03*d*fallen);
 
  // The head waits folded in the dark below the collar.
  const down=1-up,neck=b('neck'),skull=b('head');neck.position.y-=RISE*.5*down;skull.position.y-=RISE*.5*down;neck.position.z-=.030*down;const folded=1-smooth(0,.35,up);skull.scale.set(1,1-.32*folded,1-.45*folded);
@@ -70,6 +70,8 @@ function pose(f:Frame){
   const far=Math.hypot(foot.x,foot.z);if(far>.42){foot.x*=.42/far;foot.z*=.42/far;foot.y+=(far-.42)*.5;foot.load=0;}
  }
  r.solve();plantFeet(f,{knees:.05,turnout:.06});
+ // Under the hanging cloth the feet are drawn in, or pale toes would betray at every step that somebody walks in the empty kimono.
+ const bare=Math.min(1,smooth(0,.3,m.run)+part+fallen);for(const [k] of SIDES)r.bone('foot'+k).scale.setScalar(mix(.35,1,bare));
  // Asleep nothing stands on the floor: the legs hang crossed in the empty skirt.
  if(sleep>.001)for(const [k,d] of SIDES){r.at('foot'+k,v1);aim.set(-d*.035,.17,-.035);v1.lerp(aim,smooth(.35,1,sleep));hold.setFromAxisAngle(bend.set(1,0,0),.9*smooth(.3,.9,sleep));r.reach('leg'+k,v1,bend.set(d,0,.12),hold);}
  corners(f,run,near,part,sleep,fallen,sunk);train(f,run,sunk,m.turn*idle);
@@ -122,18 +124,21 @@ function elbow(now:THREE.Vector3,shoulder:THREE.Vector3,wrist:THREE.Vector3,want
 }
 /** Arms are folded away in the chest, hook the collar from inside, reach out of the wrong openings to hold the hem, or feel for what touched them. */
 function arms(f:Frame,run:number,near:number,part:number,hook:number,leaf:number,m:Memory){
- const r=f.rig;
+ const r=f.rig,going=f.read==='chase'||f.read==='trace';r.at('chest',x1,[0,1.4,1]).sub(r.at('chest',x2,[0,1.4,0]));const yaw=Math.atan2(x1.x,x1.z);
  for(const [k,d] of SIDES){
   const feel=m.side===d?m.arm*(1-run):0,late=d>0?hook:smooth(.12,1,hook),rise=late*(1-feel),grab=mix(1.93,1.80,part)-(d<0?.030:0),fingers=r.bone('hand'+k+'-fingers').rotation,tips=r.bone('hand'+k+'-tips').rotation,thumb=r.bone('hand'+k+'-thumb').rotation,shoulder=r.bone('arm'+k).position;
   // The wrist stays behind the edge of its own lapel, wherever that has been turned.
-  const e=lapelEdge(grab);r.at('lapel'+k,aim,[d*(e+.057),grab-.031,frontAt(e,grab)-.034]);r.at('chest',v1,[d*.125,1.29,-.030]).lerp(aim,rise);
-  const out=Math.max(run,feel);shoulder.x=d*mix(mix(.195,.215,rise),mix(.19,.25,near),out);shoulder.y=mix(v1.y-r.at('chest',x1).y,1.73-r.joint('chest').y,out);shoulder.z-=(.026+.12*part)*rise*(1-out);
-  // Back behind the cloth, out through the slit below the armhole and down to the corner of the hem.
-  if(run>0){r.at('hips',v2,[d*mix(HAND_LIFT[0],HAND_WIDE[0],near),mix(HAND_LIFT[1],HAND_WIDE[1],near)+.045,mix(HAND_LIFT[2],HAND_WIDE[2],near)-.030]);v3.copy(v1);v1.lerp(v2,run);v1.z=mix(v3.z,v2.z,run**3)-.09*Math.sin(Math.PI*Math.sqrt(run));v1.x+=d*.13*Math.sin(Math.PI*run);}
+  const e=lapelEdge(grab);r.at('lapel'+k,aim,[d*(e+.057),grab-.031,frontAt(e,grab)-.034]);r.at('chest',v1,[d*.125,1.29,-.030]).lerp(aim,rise);const climb=Math.sin(Math.PI*rise);v1.z-=.012*climb;
+  const out=Math.max(run,feel);shoulder.x=d*mix(mix(.195,.215,rise),mix(.19,.25,near),out);shoulder.y=mix(v1.y-r.at('chest',x1).y,1.73-r.joint('chest').y,out);shoulder.z-=(.012+.020*part)*rise*(1-out);
+  // Out through the slit below the armhole, on a curve whose middle lies in that slit, and down round the sash to the corner of the hem. They are drawn in again behind the back, out of sight of whoever they were after.
+  if(run>0){r.at('hips',v2,[d*mix(HAND_LIFT[0],HAND_WIDE[0],near),mix(HAND_LIFT[1],HAND_WIDE[1],near)+.045,mix(HAND_LIFT[2],HAND_WIDE[2],near)-.030]);
+   if(going){r.at('chest',v3,[d*.264,1.60,-.004]).multiplyScalar(2).addScaledVector(v1,-.5).addScaledVector(v2,-.5);v1.multiplyScalar((1-run)**2).addScaledVector(v3,2*run*(1-run)).addScaledVector(v2,run*run);v1.x+=d*.10*Math.sin(Math.PI*run)*smooth(.35,.7,run);}
+   else{v3.copy(v1);v1.lerp(v2,run);v1.z=mix(v3.z,v2.z,run**3)-.09*Math.sin(Math.PI*Math.sqrt(run));v1.x+=d*.13*Math.sin(Math.PI*run);}}
   if(feel>0){v2.set(d*.42,1.14,.14);v1.lerp(v2,feel);}
   r.solve();
-  grip(d,[mix(mix(-.92,mix(-.30,.05,near),run),.35,feel),mix(mix(.36,mix(-.80,.10,near),run),-.35,feel),mix(mix(.15,mix(.50,1,near),run),.80,feel)],[mix(mix(.10,-.55,run),-.1,feel),mix(0,-.30,out),mix(mix(1,-.80,run),-.9,feel)]).premultiply(q1.setFromAxisAngle(UP,d*leaf*rise*(1-out)));
-  elbow(m.elbow[k],r.at('arm'+k,x1),v1,bend.set(d*mix(.12,1.0,out),-.10-smooth(.4,0,out),-.18*out-.7*Math.sin(Math.PI*out)),f.dt?f.dt*36:Math.PI);
+  // On their way up the fingers point upwards, flat behind the cloth.
+  grip(d,[mix(mix(-.92+.70*climb,mix(-.30,.05,near),run),.35,feel),mix(mix(.36+.60*climb,mix(-.80,.10,near),run),-.35,feel),mix(mix(.15-.25*climb,mix(.50,1,near),run),.80,feel)],[mix(mix(.10,-.55,run),-.1,feel),mix(0,-.30,out),mix(mix(1,-.80,run),-.9,feel)]).premultiply(q1.setFromAxisAngle(UP,(d*leaf*rise+yaw)*(1-out)));
+  elbow(m.elbow[k],r.at('arm'+k,x1),v1,bend.set(d*mix(.12,1.0,out),-.10-smooth(.4,0,out),-.42*part*(1-out)-.18*out+(going?.35:-.5)*Math.sin(Math.PI*out)).applyAxisAngle(UP,yaw*(1-out)),f.dt?f.dt*36:Math.PI);
   r.reach('arm'+k,v1,m.elbow[k],hold);
   const shut=mix(mix(0,.90,late),mix(.95,.55,near),run)*(1-feel);fingers.set(0,0,-d*shut);tips.set(0,0,-d*mix(mix(mix(0,1.95,late),1.15,run),.10,feel));thumb.set(0,0,-d*.5*run);
  }

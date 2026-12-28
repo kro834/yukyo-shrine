@@ -27,6 +27,8 @@ export type Signals={
   /** 0–1: lamplight a little above a floor, for the director, who lets a mask cross it. Nobody answers where there is no picture. */
   lit?:(at:Position,floor:number)=>number;
   mode?:(mode:PlayMode)=>void;
+  /** Whether a cell of the ground floor, by its middle in metres, is in the picture. Nobody answers where there is no picture. */
+  seen?:(x:number,z:number)=>boolean;
   /** One lamp of the house, by its index in `House.lamps`: the share of its own power it goes to within `seconds`. */
   lamp?:(id:number,share:number,seconds:number)=>void;
   /** One crossing lantern, by the index of its site. */
@@ -92,6 +94,8 @@ export interface Search{
   /** The line under the goal while beads are being looked for. */
   line(p:Position,elevation:number,elapsed:number):string;
   clue(note:string):NoteClue|null;
+  /** The visitor has looked round from a high place. */
+  survey(at:Position):void;
   map():MapSource|null;
 }
 

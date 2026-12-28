@@ -5,7 +5,7 @@ import {createItemMeshes} from '../app/item-mesh.ts';
 import {Enemies,EnemyBrain,ENEMY_PROFILES,STUN_SECONDS,type Enemy} from '../app/shrine-gameplay.ts';
 import {createLayout,SPAWN} from '../app/shrine-layout.ts';
 import {createAreaLookup,AREA_MULTIPLIERS,RED_AREAS} from '../app/area-rules.ts';
-import {ButtonEdges} from '../app/input-actions.ts';
+import {padPresses} from './pad-presses.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {STAND_EYE} from '../app/posture.ts';
 import {createWorld} from '../app/shrine-world.ts';
@@ -258,18 +258,12 @@ test('Wards: a real finale boss is stunned 2.5 s through stunActor',()=>{
  assert.equal(boss.brain.mode,'stunned');assert.equal(boss.brain.stunRemaining,2.5);assert.equal(wards.bossImmune,8);
 });
 
-test('ButtonEdges: standard touchpad/D-pad up use an item, L3 and D-pad left/right cycle, once per press',()=>{
+test('touchpad and D-pad up use the tool that helps, left the bell, right the ward, once per press',()=>{
  const pad=(mapping:string,pressed:number[])=>({id:'Sony Interactive Entertainment DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c)',mapping,axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:pressed.includes(i)}))});
- for(const [field,buttons] of [['item',[17,12]],['itemCycle',[10,14,15]]] as const)for(const b of buttons){
-  const edges=new ButtonEdges();
-  assert.equal(edges.update(pad('standard',[b]))[field],true,field+' '+b);assert.equal(edges.update(pad('standard',[b]))[field],false,'held');
-  assert.equal(edges.update(pad('standard',[]))[field],false);assert.equal(edges.update(pad('standard',[b]))[field],true,'pressed again');
+ for(const [action,buttons] of [['item',[17,12]],['bell',[14]],['ward',[15]]] as const)for(const b of buttons){
+  const pressed=padPresses();assert.deepEqual([[b],[b],[],[b]].map(on=>pressed(pad('standard',on)).join()),[action,'','',action],action+' '+b);
  }
- const standard=new ButtonEdges().update(pad('standard',[13,11,3]));assert.equal(standard.item,false);assert.equal(standard.itemCycle,false);
- const raw=(b:number)=>new ButtonEdges().update(pad('',[b]));
- assert.equal(raw(13).item,true,'raw Sony touchpad');assert.equal(raw(12).item,false,'raw 12 is the PS button');assert.equal(raw(17).item,false);
- assert.equal(raw(10).itemCycle,true);assert.equal(raw(14).itemCycle,false);assert.equal(raw(15).itemCycle,false);
- const edges=new ButtonEdges();assert.equal(edges.update(pad('',[13])).item,true);assert.equal(edges.update(pad('',[13])).item,false);
+ assert.deepEqual([13,12].map(b=>padPresses()(pad('',[b])).join()),['item',''],'raw Sony: the touchpad is 13, and 12 is the PS button');
 });
 
 test('placeItemPickups: four supplies, two of each, three on the ground, 40 m apart and clear of keepouts',()=>{

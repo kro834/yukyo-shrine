@@ -61,7 +61,7 @@ export const Lanterns=({lit,label}:{lit:readonly boolean[];label:string})=><span
 type Mode='title'|'select'|'veil'|'result';
 /** Where the way ends, per shape of the screen: beside the words, never under them. The veil keeps the view of the title, so the picture of the cover is the one that is painted while the night is built. */
 function viewOf(mode:Mode,w:number,h:number):Pick<PlaceView,'vx'|'vy'|'near'>{
- const shape=w/h<.8?2:h<480?1:0;
+ const shape=w<h?2:h<480?1:0;
  if(mode==='select')return ([{vx:.235,vy:.50,near:1.16},{vx:.21,vy:.44,near:1.05},{vx:.5,vy:.175,near:.40}] as const)[shape];
  if(mode==='veil'&&shape)return ([{vx:.32,vy:.41,near:1.0},{vx:.46,vy:.54,near:.50}] as const)[shape-1];
  if(mode==='result')return ([{vx:.70,vy:.56,near:1.4},{vx:.66,vy:.56,near:1.4},{vx:.5,vy:.58,near:.80}] as const)[shape];

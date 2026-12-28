@@ -21,10 +21,11 @@ const underDeck=(x:number,z:number)=>underUpperDeck(x*SIZE-2,x*SIZE+2,z*SIZE-2,z
 
 /** Is a world cell in the set? */
 export const inSet=(set:Uint32Array,x:number,z:number)=>{if(!inSpan(x,z))return false;const n=cellCode(x,z);return (set[n>>5]>>>(n&31)&1)===1;};
-/** All cells of a set in world cells, for tables that count differently. */
-export function eachOf(set:Uint32Array,visit:(x:number,z:number)=>void){
-  for(let w=0;w<set.length;w++)for(let bits=set[w];bits;bits&=bits-1){const n=(w<<5)+31-Math.clz32(bits&-bits);visit((n/SPAN|0)-64,n%SPAN-64);}
-}
+/** What one lookout adds to the view: a bit per world cell, and a way to go through them for tables that count differently. */
+export type Far={readonly placed:number;readonly cells:Uint32Array;each(visit:(x:number,z:number)=>void):void};
+const far=(placed:number,cells:Uint32Array):Far=>({placed,cells,each(visit){
+  for(let w=0;w<cells.length;w++)for(let bits=cells[w];bits;bits&=bits-1){const n=(w<<5)+31-Math.clz32(bits&-bits);visit((n/SPAN|0)-64,n%SPAN-64);}
+}});
 
 type Eye={x:number;y:number;z:number};
 /** Five places to stand on the lookout, as far from each other as they get. */
@@ -44,7 +45,7 @@ export function lookoutEyes(p:Placed):Eye[]{
 
 /** Which cells of the ground storey a visitor on a lookout must be able to see, one bit per world cell. Only for what is
  * drawn: masks keep to the flat sightlines, in both directions. `roof`: height of the ordinary eaves. */
-export function lookoutSets(plan:StructurePlan,layout:LayoutView,roof:number):readonly {placed:number;cells:Uint32Array}[]{
+export function lookoutSets(plan:StructurePlan,layout:LayoutView,roof:number):readonly Far[]{
   // 霧嶺 has no sightlines to add anything to: there the fog does it all.
   const towers=plan.stage==='mountain'?[]:plan.placed.map((p,placed)=>({p,placed})).filter(({p})=>p.plan.zones.some(z=>z.kind==='lookout'));if(!towers.length)return [];
   // How high each cell blocks the view, and at what height one looks at it: floors that are to be seen, tops otherwise.
@@ -60,7 +61,7 @@ export function lookoutSets(plan:StructurePlan,layout:LayoutView,roof:number):re
       const at=cellCode(x,z),y=aim[at];if(y<0||Math.hypot(x*SIZE-p.centre.x,z*SIZE-p.centre.z)>LOOKOUT_REACH)continue;
       if(eyes.some(e=>shows(top,e,x,z,y)))cells[at>>5]|=1<<(at&31);
     }
-    return {placed,cells};
+    return far(placed,cells);
   });
 }
 /** Does any line from the eye reach the cell at height `y`? Of a floor the far edge shows first, over the roof in front. */
@@ -85,9 +86,9 @@ function clear(top:Float32Array,e:Eye,tx:number,ty:number,tz:number){
 }
 
 /** The set to add while the visitor stands at a point of a lookout, null elsewhere. For every frame: allocates nothing. */
-export function lookoutAt(plan:Pick<StructurePlan,'placed'>,sets:readonly {placed:number;cells:Uint32Array}[]):(x:number,z:number)=>Uint32Array|null{
-  const places=sets.flatMap(s=>{const p=plan.placed[s.placed];return p.plan.zones.filter(z=>z.kind==='lookout').flatMap(z=>z.rects.map(([minX,minZ,maxX,maxZ])=>({box:p.box({minX,minZ,maxX,maxZ}),cells:s.cells})));});
-  return (x,z)=>{for(let i=0;i<places.length;i++){const o=places[i].box;if(x>=o.minX&&x<=o.maxX&&z>=o.minZ&&z<=o.maxZ)return places[i].cells;}return null;};
+export function lookoutAt(plan:Pick<StructurePlan,'placed'>,sets:readonly Far[]):(x:number,z:number)=>Far|null{
+  const places=sets.flatMap(s=>{const p=plan.placed[s.placed];return p.plan.zones.filter(z=>z.kind==='lookout').flatMap(z=>z.rects.map(([minX,minZ,maxX,maxZ])=>({box:p.box({minX,minZ,maxX,maxZ}),far:s})));});
+  return (x,z)=>{for(let i=0;i<places.length;i++){const o=places[i].box;if(x>=o.minX&&x<=o.maxX&&z>=o.minZ&&z<=o.maxZ)return places[i].far;}return null;};
 }
 
 /** Storey of the regions that hold roofs seen from above. The static field draws them only while a lookout is manned. */
@@ -112,7 +113,7 @@ export function* buildRoofscape(kit:Kit,layout:LayoutView,within?:(x:number,z:nu
     const t=new Roofs();cap(t,height,c.x,c.z,cover,!kit.mobile);
     // Every other piece of the world goes where its height puts it, and ends under the decks: a roof that only touches
     // one would be pressed flat. Put back before anybody else is let in.
-    batch.placing=()=>({level:ROOF_LEVEL,tall:false});kit.ground=false;try{kit.add(t.geometry(),cover.key);}finally{batch.placing=placing;kit.ground=ground;}
+    batch.placing=()=>({level:ROOF_LEVEL,tall:false});kit.ground=false;kit.stand(c.x,c.z);try{kit.add(t.geometry(),cover.key);}finally{batch.placing=placing;kit.ground=ground;kit.level(0);}
     made+=t.index.length/3;if(made>400){made=0;yield;}
   }
 }

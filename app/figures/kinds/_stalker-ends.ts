@@ -7,7 +7,7 @@ import {GRIME,hull,lean,SKIN,SOLE} from './_stalker-body.ts';
 /** Hands lie flat on the rag, fingers ahead; feet stand on their toes with the heel up. */
 export const WRIST:Vec=[.112,.060,.312],BALL:Vec=[.13,.020,-.44],HEEL_UP=.96;
 const NAIL:Stuff={...TSUME,color:'#2a231c',rough:.34};
-const PALM=hull([[.068,-.024,.0205,.014,.014],[.057,.000,.0235,.021,.0155],[.044,.022,.0310,.027,.0165],[.0345,.050,.0375,.019,.0150],[.0295,.078,.0400,.0145,.0120],[.0270,.091,.0385,.0120,.0095],[.0250,.099,.0330,.0080,.0065],[.0245,.102,.0200,.0030,.0030]],.84);
+const PALM=hull([[.062,-.012,.0170,.011,.011],[.057,.002,.0232,.020,.0155],[.044,.022,.0310,.027,.0165],[.0345,.050,.0375,.019,.0150],[.0295,.078,.0400,.0145,.0120],[.0270,.091,.0385,.0120,.0095],[.0250,.099,.0330,.0080,.0065],[.0245,.102,.0200,.0030,.0030]],.84);
 /** Knuckles across the hand from index to little finger: place, length, direction. Nobody's fingers are parallel. */
 const FINGERS=[[-.0285,.0865,.072,-.13],[-.0095,.0900,.080,-.02],[.0095,.0880,.074,.07],[.0275,.0810,.057,.21]] as const;
 /** One hand of a man who has pushed cloth over boards all his life: flat palm, thick joints, tendons standing out. */
@@ -26,7 +26,7 @@ export function hand(s:Sculpt,side:number){
  FINGERS.forEach(([k,to,len,dir],i)=>{
   const far=H+(i<3?'-tips':'-end'),bent=(i===3&&side>0?.09:0)+.02*Math.sin(i*5+side*2),point=(t:number,b:number):Vec=>at(k+Math.sin(dir+bent*t)*len*t,b,to-.010+Math.cos(dir)*(len+.010)*t),r=[1,1.05,1,.86][i],rise=.0015*Math.sin(i*2.4+side);
   const path=[point(0,.0275),point(.22,.0288),point(.42,.0300+rise),point(.58,.0265+rise),point(.76,.0232),point(.90,.0208),point(1,.0196)];
-  s.limb(path,[.0088*r,.0078*r,.0089*r,.0072*r,.0076*r,.0066*r,.0040*r],{around:7,steps:8*q,flat:.92,stuff:SKIN,bind:handOver([H+(i<3?'-fingers':'-little'),far],[.42],.09,'v'),
+  s.limb(path,[.0088*r,.0078*r,.0089*r,.0072*r,.0076*r,.0066*r,.0040*r],{around:6,steps:8*q,flat:.92,stuff:SKIN,bind:handOver([H+(i<3?'-fingers':'-little'),far],[.42],.09,'v'),
    shade:(_p,u,v)=>1-.30*Math.max(0,-Math.cos(u*Math.PI*2))*(line(v,0,[[.40,0]],.035)+line(v,0,[[.45,0]],.03)+.8*line(v,0,[[.75,0]],.03)),blend:[[HADA_K,(_p,_u,v)=>.5*smooth(.55,1,v)],[GRIME,p=>.70*smooth(.026,.013,p.y)+.35*smooth(.45,.7,noise(p.x*50,p.y*40,p.z*40))]]});
   const tip=point(.97,.0245),bed=point(.80,.0296),w=.0050*r;s.net({nu:2,nv:2,exact:true,flip:side<0,stuff:NAIL,bind:far,at:(u,v,out)=>{const e=(u-.5)*2;n.set(mix(bed[0],tip[0],v)+side*e*w*(1-.12*v),mix(bed[1],tip[1],v)-.0022*e*e+.0006*Math.sin(v*Math.PI),mix(bed[2],tip[2],v));out.copy(n);},blend:[DORO_DRY,(_p,u,v)=>.35*(1-v)+.3*Math.abs(u-.5)]});});
  const thumb=[at(-.014,.036,.006),at(-.031,.033,.026),at(-.0445,.0300,.045),at(-.0530,.0245,.062),at(-.0575,.0215,.077),at(-.0585,.0200,.084)];
@@ -39,7 +39,7 @@ const TURN=new THREE.Quaternion().setFromEuler(new THREE.Euler(HEEL_UP,0,0)),PIV
 const stand=(side:number,a:number,b:number,c:number,out=spot)=>{out.set(0,b,c).sub(PIVOT).applyQuaternion(TURN);out.x=side*(BALL[0]+a);out.y+=BALL[1];out.z+=BALL[2];return out;};
 export const ankleAt=(side:number):Vec=>{const p=stand(side,0,.070,0);return [p.x,p.y,p.z];};
 /** Where the shin has run out: it turns over the ankle and sinks into the back of the foot. */
-export const instepAt=(side:number):Vec=>{const p=stand(side,-.004,.026,.044);return [p.x,p.y,p.z];};
+export const instepAt=(side:number):Vec=>{const p=stand(side,-.002,.040,.036);return [p.x,p.y,p.z];};
 const FOOT=hull([[.034,-.058,.009,.010,.012],[.034,-.052,.0205,.027,.020],[.039,-.031,.0265,.037,.040],[.042,-.005,.0275,.040,.040],[.039,.026,.0270,.029,.036],[.031,.060,.0325,.025,.026],[.023,.092,.0410,.021,.018],[.0190,.114,.0425,.0185,.0125],[.0175,.129,.0370,.0130,.0090],[.0170,.137,.0280,.0060,.0050]],.82);
 /** Toes from the big one outwards: place, length, thickness, direction. Spread, because they have to hold on wet boards. */
 const TOES=[[-.0275,.047,.0125,-.20],[-.0085,.043,.0088,-.05],[.0080,.037,.0083,.08],[.0225,.031,.0078,.20],[.0345,.026,.0076,.38]] as const;
@@ -55,6 +55,6 @@ export function foot(s:Sculpt,side:number){
   shade:(_p,u,v)=>{FOOT.at(u*Math.PI*2,v,0,p);return Math.cos(u*Math.PI*2)>0?1-.42*Math.min(1,wrinkle(p.x,p.z)):1;},
   blend:[[SOLE,(_p,u)=>smooth(-.12,.35,Math.cos(u*Math.PI*2))],[{...SOLE,color:'#6a6158'},(_p,u,v)=>{FOOT.at(u*Math.PI*2,v,0,p);return smooth(.3,.7,Math.cos(u*Math.PI*2))*(.75*mound(p.x,p.z,0,-.028,.024,.026)+.75*mound(p.x,p.z,-.006,.102,.040,.024));}]]});
  for(const [k,len,r,dir] of TOES){stand(side,k,.016,.122);const x=spot.x,y=spot.y+.001,z=spot.z,dx=side*Math.sin(dir),dz=Math.cos(dir),lift=.004+r*.35,at=(t:number,h:number):Vec=>[x+dx*len*t,h,z+dz*len*t];
-  s.limb([at(-.16,y+.004),at(.22,y+lift+.004),at(.55,r+.0045),at(.84,r+.0004),at(1,r-.0008)],[r*.98,r*.92,r*.86,r*1.0,r*.52],{around:6,steps:4*q,flat:.92,stuff:SKIN,bind:T,blend:[[SOLE,(_p,u,v)=>Math.max(smooth(0,.5,Math.cos(u*Math.PI*2)),.35*smooth(.6,1,v))],[HADA_K,(_p,_u,v)=>.5*smooth(.30,.0,v)]]});
+  s.limb([at(-.16,y+.004),at(.22,y+lift+.004),at(.55,r+.0045),at(.84,r+.0004),at(1,r-.0008)],[r*.98,r*.92,r*.86,r*1.0,r*.52],{around:5,steps:4*q,flat:.92,stuff:SKIN,bind:T,blend:[[SOLE,(_p,u,v)=>Math.max(smooth(0,.5,Math.cos(u*Math.PI*2)),.35*smooth(.6,1,v))],[HADA_K,(_p,_u,v)=>.5*smooth(.30,.0,v)]]});
   s.net({nu:2,nv:1,exact:true,flip:side<0,stuff:NAIL,bind:T,at:(u,v,out)=>{const e=(u-.5)*2,c=at(mix(.70,.98,v),r*mix(1.93,1.42,v)-.0016*e*e+.0008);out.set(c[0]+side*e*r*.62*Math.cos(dir),c[1],c[2]-e*r*.62*Math.sin(dir));}});}
 }

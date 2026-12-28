@@ -30,8 +30,10 @@ function jacket(s:Sculpt,buttons:number,fine:number){
  const p=new THREE.Vector3(),q=new THREE.Vector3(),at=(a:number,y:number,off:number):Vec=>{onJacket(a,y,off,p);return [p.x,p.y,p.z];};
  // The hem is turned in: the net begins inside, comes round the edge and climbs to the collar.
  const rows=profile([0,.05,.09,.13,.38,.64,.80,1],[.90,.83,.815,.83,1.0,1.24,1.365,1.470]);
- s.net({nu:Math.round(32*fine),nv:Math.round(20*fine),closed:true,flip:true,stuff:CLOTH,bind:TRUNK,blend:[KURO,(_p,_u,v)=>v<.06?1:0],at:(u,v,out)=>{
-  const a=(u-.5)*Math.PI*2,y=rows(v),inside=smooth(.10,.05,v);onJacket(a,y,-.011*inside+.0035*(noise(a*1.3+4,y*7)-.5)*smooth(.1,.2,v),out);
+ s.net({nu:Math.round(32*fine),nv:Math.round(20*fine),closed:true,flip:true,stuff:CLOTH,bind:TRUNK,blend:[KURO,(_p,_u,v)=>v<.06?1:0],
+  // Where the arms lie against him and the gloves against his belly the cloth is in shadow under any lamp; between, it drags from the armpits.
+  shade:(q,u)=>{const a=(u-.5)*Math.PI*2,side=Math.abs(Math.sin(a));return (1-.50*smooth(.80,.97,side)*smooth(1.40,1.31,q.y)*smooth(.97,1.06,q.y))*(1-.40*Math.max(0,1-(q.x/.125)**2-((q.y-.985)/.085)**2)*smooth(.08,.11,q.z))*(1-.30*smooth(.52,.80,noise(a*1.7+9,q.y*13+side*5)));},at:(u,v,out)=>{
+  const a=(u-.5)*Math.PI*2,y=rows(v),inside=smooth(.10,.05,v);onJacket(a,y,-.011*inside+.0060*(noise(a*1.7+9,y*13+Math.abs(Math.sin(a))*5)-.5)*smooth(.1,.2,v),out);
   // Left over right, as living men button it.
   if(!inside&&a>-.10&&a<1.2)out.z+=.0028;
  }});
@@ -42,7 +44,7 @@ function jacket(s:Sculpt,buttons:number,fine:number){
  // His name plate. Polished every night, and nothing on it.
  onJacket(.62,1.285,.005,p);s.slab([p.x,p.y,p.z],[.070,.018,.0035],{bevel:.0012,turn:[-.03,.50,-.02],stuff:PLATE,bind:TRUNK});
  // Stand collar with a rounded gap at the throat, and 3 mm of a clean inner one.
- const collar=(top:number,r:number,thick:number,stuff:Stuff,gap:number)=>s.net({nu:Math.round(20*fine),nv:5,exact:true,stuff,bind:'chest',flip:true,at:(u,v,out)=>{
+ const collar=(top:number,r:number,thick:number,stuff:Stuff,gap:number)=>s.net({nu:Math.round(20*fine),nv:5,exact:true,stuff,bind:'chest',flip:true,shade:p=>stuff===COTTON?1-.78*smooth(.012,-.012,p.z):1,at:(u,v,out)=>{
   const j=Math.round(v*5),a=gap+(Math.PI*2-gap*2)*(u-Math.sin(u*Math.PI*2)*.12),back=(1-Math.cos(a))/2,h=[0,.6,1,1,.6,.1][j],w=j<3?thick:0,round=1-.30*smooth(.06,.0,Math.min(u,1-u))*(h>.9?1:0);
   out.set(Math.sin(a)*(r+w),mix(1.444,1.464,back)+top*h*round,-.004+Math.cos(a)*(r+w-.0025));}});
  collar(.040,.0605,.0045,CLOTH,.07);collar(.0430,.0585,.0012,COTTON,.10);
@@ -51,14 +53,14 @@ function jacket(s:Sculpt,buttons:number,fine:number){
 function sleeve(s:Sculpt,k:string,d:number,fine:number){
  const m=(x:number,y:number,z:number):Vec=>[d*x,y,z],bind:Bind=(_p,_u,v)=>{const a=smooth(.05,.19,v),f=smooth(.53,.67,v);return [['chest',1-a],['arm'+k,a*(1-f)],['fore'+k,f]];};
  s.loft([{at:m(.112,1.386,-.012),rx:.046,rz:.032},{at:m(.162,1.384,-.011),rx:.056,rz:.041},{at:m(.196,1.347,-.010),rx:.059,rz:.0465},{at:m(.199,1.250,-.012),rx:.057,rz:.0455},{at:m(.201,1.178,-.015),rx:.054,rz:.045},{at:m(.206,1.098,-.015),rx:.050,rz:.0435},{at:m(.197,1.058,.012),rx:.0485,rz:.043},{at:m(.163,1.047,.056),rx:.046,rz:.042},{at:m(.117,1.038,.107),rx:.0415,rz:.0395},{at:m(.079,1.032,.142),rx:.0375,rz:.0365}],
-  {around:Math.round(12*fine),steps:Math.round(20*fine),stuff:CLOTH,bind,folds:{depth:.045,count:5,seed:d*2+5,from:.2,to:.9,twist:1.4},
-  push:(p,u,v)=>{const near=Math.exp(-(((v-.59)/.075)**2)),inner=.5+.5*Math.sin(u*Math.PI*2+(d>0?2.4:.7));p.y+=near*.0045*Math.sin(v*88)*inner;}});
+  {around:Math.round(12*fine),steps:Math.round(20*fine),stuff:CLOTH,bind,shade:(q,_u,v)=>1-.45*smooth(.025,-.035,d*q.x-.197)*smooth(.12,.25,v)*smooth(.62,.5,v),folds:{depth:.075,count:5,seed:d*2+5,from:.14,to:.92,twist:1.7},
+  push:(p,u,v)=>{const near=Math.exp(-(((v-.59)/.075)**2)),inner=.5+.5*Math.sin(u*Math.PI*2+(d>0?2.4:.7));p.y+=near*.0065*Math.sin(v*88)*inner;}});
  s.loft([{at:m(.079,1.032,.142),rx:.0375,rz:.0365},{at:m(.090,1.034,.131),rx:.0335,rz:.0325},{at:m(.108,1.0365,.115),rx:.032,rz:.031}],{around:Math.round(12*fine),steps:2,stuff:KURO,bind:'fore'+k});
 }
 function leg(s:Sculpt,k:string,d:number,fine:number){
  const bind:Bind=p=>{const hip=smooth(p.z<0?.80:.855,p.z<0?.93:.925,p.y),thigh=smooth(KNEE-.05,KNEE+.05,p.y);return [['hips',hip],['thigh'+k,(1-hip)*thigh],['shin'+k,(1-hip)*(1-thigh)]];};
  s.loft([{at:[d*.063,.10,.004],rx:.053,rz:.064},{at:[d*.063,.050,.008],rx:.059,rz:.073},{at:[d*.063,.042,.009],rx:.0635,rz:.078},{at:[d*.063,.055,.009],rx:.065,rz:.0795},{at:[d*.063,.25,-.004],rx:.0655,rz:.074},{at:[d*.065,KNEE,.004],rx:.070,rz:.075},{at:[d*.070,.70,-.003],rx:.076,rz:.086},{at:[d*.072,.82,-.012],rx:.085,rz:.093},{at:[d*.070,.90,-.018],rx:.088,rz:.092},{at:[d*.063,.955,-.022],rx:.082,rz:.080}],
-  {around:Math.round(14*fine),steps:Math.round(18*fine),level:true,stuff:TROUSER,bind,blend:[KURO,(_p,_u,v)=>v<.05?1:0],push:(p,u,v)=>{
+  {around:Math.round(14*fine),steps:Math.round(18*fine),level:true,stuff:TROUSER,bind,blend:[KURO,(_p,_u,v)=>v<.05?1:0],shade:p=>1-.45*smooth(.030,.002,d*p.x)*smooth(.06,.2,p.y),push:(p,u,v)=>{
    // The pressed crease, front and back; above the shoe the cloth breaks once.
    const fold=Math.abs(Math.cos(u*Math.PI*2))**14*smooth(.86,.6,v);p.z+=Math.sign(p.z)*.0075*fold;if(p.y<.2){const front=smooth(-.03,.06,p.z);p.y+=.008*front*smooth(.12,.05,p.y);p.z+=.006*front*Math.sin(p.y*46)*smooth(.2,.1,p.y);}}});
  const last=(z:number,w:number,h:number,x=0)=>({at:[d*(.064+x),.009+h/2,z] as Vec,rx:w,rz:h/2,round:.82});
@@ -102,10 +104,10 @@ function glove(s:Sculpt,k:'L'|'R',d:number,bare:boolean,fine:number){
 }
 const DOWN={L:new THREE.Vector3(0,1,0).applyQuaternion(clasped.L),R:new THREE.Vector3(0,1,0).applyQuaternion(clasped.R)};
 
-type Shoe={x:number;y:number;z:number;pitch:number;bear:number;/** How far the drawn foot stands from its footfall. */ox:number;oz:number;/** Where it was when he halted. */fx:number;fz:number;/** The footfall in the last picture. */lz:number};
+type Shoe={x:number;y:number;z:number;pitch:number;bear:number;/** How far the drawn foot stands from its footfall. */ox:number;oz:number;/** Where it was when he halted. */fx:number;fz:number;/** The footfall in the last picture, and whether it bore him. */lz:number;down:boolean};
 /** What the body remembers of its own last picture, so that no change of mind is a jump. */
-type Memory={bend:number;lift:number;near:number;felt:number;stop:number;look:number;give:number;/** Seconds since he halted, and the point of the step he halted in. */halt:number;phase:number;first:number;/** Both feet are home and the stride has them again: it takes the small steps of a turn on the spot. */home:boolean;struck:boolean;shoes:readonly Shoe[]};
-const HOME=[-FOOT,FOOT],memories=new WeakMap<Rig,Memory>(),shoe=():Shoe=>({x:0,y:0,z:0,pitch:0,bear:1,ox:0,oz:0,fx:0,fz:0,lz:0});
+type Memory={bend:number;lift:number;near:number;felt:number;stop:number;look:number;give:number;/** Seconds since he halted, and the point of the step he halted in. */halt:number;phase:number;first:number;/** Both feet are home and the stride has them again: it takes the small steps of a turn on the spot. */home:boolean;struck:boolean;/** Footfalls of a search, and how long he still listens to the side. */falls:number;listen:number;shoes:readonly Shoe[]};
+const HOME=[-FOOT,FOOT],memories=new WeakMap<Rig,Memory>(),shoe=():Shoe=>({x:0,y:0,z:0,pitch:0,bear:1,ox:0,oz:0,fx:0,fz:0,lz:0,down:true});
 /** The feet are planted by the stride; only halting is his own. He closes like a man who has been drilled: the hind foot,
  * then the other, both home within .3 s, and struck they come together at once. A loaded foot is never drawn along. */
 function footing(f:Frame,m:Memory){
@@ -114,7 +116,9 @@ function footing(f:Frame,m:Memory){
   // The ground went by under a standing footfall: that is how far he has come in this picture.
   let gone=0;w.feet.forEach((foot,i)=>{const by=m.shoes[i].lz-foot.z;if(foot.load&&by<.12)gone=Math.max(gone,by);});m.shoes.forEach((s,i)=>{s.ox=s.x-w.feet[i].x;s.oz=s.z-(gone||w.speed*f.dt)-w.feet[i].z;});}m.halt=0;m.home=false;}else{if(!m.halt||struck&&!m.struck){m.halt=0;m.home=false;m.first=w.feet[0].z+m.shoes[0].oz<w.feet[1].z+m.shoes[1].oz?0:1;m.shoes.forEach((s,i)=>{s.fx=w.feet[i].x+s.ox;s.fz=w.feet[i].z+s.oz;});}m.halt+=f.dt;if(!struck&&m.halt>.34&&w.feet.every((foot,i)=>foot.load===1&&Math.hypot(foot.x-HOME[i],foot.z)<.05))m.home=true;}
  const settled=m.home;m.struck=struck;
- w.feet.forEach((foot,i)=>{const s=m.shoes[i];let up=0,q=0;
+ // Searching he turns his head to a door at every eighth footfall and does not slow down for it.
+ const seeking=f.read==='search'||f.read==='patrol'&&f.search>.5;if(!seeking)m.falls=m.listen=0;m.listen-=f.dt;
+ w.feet.forEach((foot,i)=>{const s=m.shoes[i],down=foot.load>0;let up=0,q=0;if(down&&!s.down&&seeking&&++m.falls%8===0)m.listen=.8;s.down=down;
   if(walking||settled){
    // Setting off, the stride may already count on a foot that still stands beside the other. That one catches up in a low,
    // slow step, and the other does not overtake it before: his first two steps are short.
@@ -158,7 +162,7 @@ export const hotelStaff:Design={
   const wake=f.sleep>0?awake(f.sleep):1.5,clasp=smooth(.75,1.3,wake),tug=smooth(.12,.36,wake)*(1-smooth(.72,.95,wake));
   // The bow is all that `open` drives: down until .45, held, and from .55 on only the face comes up out of it.
   const felt=f.felt&&read==='suspect',down=read==='startle'?1:read==='suspect'&&!felt?smooth(0,.45,f.open):0,up=read==='startle'||read==='chase'?1:read==='suspect'?smooth(.55,1,f.open):0;
-  const goal={bend:down,lift:up,near:read==='chase'?f.near:0,felt:felt?1:0,stop:f.stand?.why==='stop'?1:0,look:read==='look'?1:0,give:read==='giveup'?1:0},m:Memory=old??{...goal,halt:9,phase:w.phase,first:0,home:true,struck:false,shoes:[shoe(),shoe()]};
+  const goal={bend:down,lift:up,near:read==='chase'?f.near:0,felt:felt?1:0,stop:f.stand?.why==='stop'||old&&old.listen>0?1:0,look:read==='look'?1:0,give:read==='giveup'?1:0},m:Memory=old??{...goal,halt:9,phase:w.phase,first:0,home:true,struck:false,falls:0,listen:0,shoes:[shoe(),shoe()]};
   if(old){
    // Up out of the bow in .35 s while he is already coming; down as fast as he notices, but a back has weight.
    old.bend=Math.min(Math.max(goal.bend,old.bend-f.dt/.35),old.bend+f.dt*6);

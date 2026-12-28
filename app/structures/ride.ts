@@ -90,8 +90,8 @@ const AROUND=[[0,0],[1.2,1.2],[-1.2,1.2],[1.2,-1.2],[-1.2,-1.2]] as const;
 /** What `Carry` must know about a mask. */
 export type Follower={id:number;x:number;z:number;floor:number;chasing:boolean};
 export type Send=(id:number,to:Position,wait:number,seconds:number)=>boolean;
-/** Metres from the gap, seconds after the leap, seconds a mask hesitates, metres it keeps from whoever is still below. */
-export const HEELS=3,FOLLOW_FOR=4,HESITATE=1.1,CLEAR=1.6;
+/** Metres from the gap, seconds after the leap, seconds a mask hesitates. */
+export const HEELS=3,FOLLOW_FOR=4,HESITATE=1.1;
 /** The one mask that was close behind jumps too. It hesitates longer than the visitor staggers, so the leap always pays,
  * but never more than that second; everybody else has to walk back down the ramp. */
 export class Carry{
@@ -119,8 +119,9 @@ export class Carry{
     const at=this.drop.placed.local(m.x,m.z),h=this.lift(at.x,at.z);return h!==null&&h>this.drop.top-.6;
   }
   private landing(visitor:Position){
+    // The farthest from the visitor: while it falls, somebody who wades on must not walk in under it.
     let best=this.spots[0],far=-1;
-    for(const s of this.spots){const d=Math.hypot(s.x-visitor.x,s.z-visitor.z);if(d>=CLEAR){best=s;break;}if(d>far){far=d;best=s;}}
+    for(const s of this.spots){const d=Math.hypot(s.x-visitor.x,s.z-visitor.z);if(d>far+1e-6){far=d;best=s;}}
     this.aim.x=best.x;this.aim.z=best.z;return this.aim;
   }
   reset(){this.sent=false;this.waiting=0;this.leap=Infinity;}

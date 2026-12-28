@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type {Design,Frame} from '../figure.ts';
 import type {Rig} from '../rig.ts';
 import {gait} from '../gait.ts';
-import {mix,smooth,type Vec} from '../sculpt.ts';
+import {mix,smooth} from '../sculpt.ts';
 import {MIDDLE,RIM,buildBell} from './_warden-bell.ts';
 import {ANKLE,HIPS,STANCE,THIGH,buildMan,wristOf} from './_warden-man.ts';
 
@@ -31,14 +31,15 @@ function pelvis(f:Frame,want:number,x:number,z:number,turn:number,lean:number,si
  for(const [i,[,d]] of SIDES.entries()){const foot=f.stride.feet[i];if(!foot.bear)continue;within(foot,spot);const flat=Math.hypot(spot.z-z,(spot.x-d*STANCE-x)*.8),most=drop+ANKLE+foot.y+Math.max(0,foot.pitch)*.11+Math.sqrt(Math.max(.05,span*span-flat*flat));if(most<y)y+=(most-y)*foot.bear*(1-sitting);}
  h.position.set(x,y,z);h.rotation.set(lean,turn,-x*1.2);
 }
-/** Feet on their footfalls. `gather` draws them in under the falling bell, `forward` puts them out in front of a squat. */
-function legs(f:Frame,{over}:Weight,gather:number,forward:number,squat:number){
+/** Feet on their footfalls. `gather` draws them in under the falling bell, `forward` puts them out in front of a squat, `drawn` lifts them off the
+ * floor, out of sight of anyone who looks in under the broken rim. */
+function legs(f:Frame,{over}:Weight,gather:number,forward:number,squat:number,drawn:number){
  const standing=1-smooth(0,.35,f.stride.speed);
  for(const [i,[k,d]] of SIDES.entries()){
   // The last step of a stop is cut short: what stands and listens has to stand.
   const foot=f.stride.feet[i],home=HOMES[i];over[i]=!foot.load&&(over[i]||foot.bear<.02);const settled=Math.max(gather,over[i]?standing*smooth(0,.5,unsmooth(foot.bear)):0);
   const p=foot.pitch*(1-settled),back=p>0?.12:-.045;within(foot,target);
-  target.set(mix(target.x,home.x,settled),foot.y*(1-settled)+ANKLE*Math.cos(p)+back*Math.sin(p),mix(target.z,home.z,settled));target.z=Math.max(target.z,Math.min(.33,target.z+forward))+back-back*Math.cos(p)+ANKLE*Math.sin(p);
+  target.set(mix(target.x,home.x,settled),foot.y*(1-settled)+.075*drawn+ANKLE*Math.cos(p)+back*Math.sin(p),mix(target.z,home.z,settled));target.z=Math.max(target.z,Math.min(.33,target.z+forward))+back-back*Math.cos(p)+ANKLE*Math.sin(p);
   // The knee bends square to the line from hip to ankle, so it cannot flip over when that line swings through.
   spot.copy(target).sub(f.rig.at('thigh'+k,pole));const long=spot.length();pole.set(d*mix(.34,-.02,squat)*long,spot.z,-spot.y);
   hold.setFromEuler(euler.set(p,d*mix(.16,.05,squat),0));f.rig.reach('leg'+k,target,pole,hold);
@@ -55,7 +56,7 @@ export const warden:Design={
  build(s,variant){buildBell(s,variant);buildMan(s);},
  joints(r){
   for(const [k] of SIDES){r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,[0,0,-1]);}
-  r.spring(['rope','ropeEnd'],[.302,RIM+.80,-.143],{stiff:18,keep:.80,gravity:11,limit:.4});
+  r.spring(['rope','ropeEnd'],[.302,RIM+.80,-.143],{stiff:18,keep:.80,gravity:11,limit:.36});
   r.spring(['tail'],[-.066,.60,-.150],{stiff:16,keep:.82,gravity:6,limit:.7,floor:.05});r.spring(['sash'],[.150,.665,.098],{stiff:16,keep:.82,gravity:6,limit:.7,floor:.05});
  },
  pose(f){
@@ -72,7 +73,8 @@ export const warden:Design={
   // The bell walks the man. It has a beat of its own that comes late behind the steps, and it is caught at the top of it.
   const late=phase-.25*WALK.cadence(w.speed)*TAU,fore=5*DEG*(.86*Math.sin(late)+.14*Math.sin(2*late+.8)),side=3*DEG*Math.sin(late+1.1);
   const calm=f.idle<.55||heard||read==='chase'||read==='trace'||read==='look'||down>.5;
-  if(calm)m.held??=[(Math.abs(m.fore)>.3*DEG?Math.sign(m.fore):1)*4.6*DEG,Math.sign(m.side||1)*2.2*DEG];else m.held=null;
+  // It is always caught at the forward end, mouth out: from there it only has to open farther.
+  if(calm)m.held??=[4.6*DEG,Math.sign(m.side||1)*2.2*DEG];else m.held=null;
   const swing=moving*(1-open);m.fore=toward(m.fore,m.held?m.held[0]:fore*swing,m.held?24:32);m.side=toward(m.side,m.held?m.held[1]:side*swing,m.held?24:32);
   const lift=smooth(0,.6,open),carry=m.carry*(1-look),raised=Math.max(lift,carry*(1-down)),near=f.near*(1-look),gone=read==='giveup'?smooth(0,.45,f.since):0;
   const tread=(shift:number)=>{const x=((w.phase*2+shift)%1+1)%1;return (x<.22?smooth(0,.22,x):1-smooth(.22,1,x))*moving;};
@@ -88,12 +90,13 @@ export const warden:Design={
   // Whoever gets up while the bell already moves on gets up over his feet, and with one left behind him he has to come up faster:
   // the knee would have to go through the floor.
   let seat=mix(mix(-.125,-.19,look),-.130,tuck),rise=stand;
-  if(read!=='stunned'){for(const foot of w.feet)seat+=Math.min(0,Math.max(-.21,foot.z+.03)-seat)*foot.bear;for(const foot of w.feet)rise=Math.max(rise,foot.bear*(.15+.12*smooth(-.10,0,seat-foot.z)+.75*Math.max(0,seat-foot.z)));}
+  if(read!=='stunned'){for(const foot of w.feet)seat+=Math.min(0,Math.max(-.21,foot.z+.03)-seat)*foot.bear;for(const foot of w.feet)rise=Math.max(rise,foot.bear*(.15+.17*smooth(-.10,0,seat-foot.z)+.88*Math.max(0,seat-foot.z)));}
   pelvis(f,mix(stand,rise,squat),sway,mix(mix(-.02,.02,open)+.05*near-.06*m.feel-.07*duck,seat,squat),.10*Math.sin(phase+1.5)*moving,mix(mix(.14,.21,open)+.10*near,mix(.20,.10,tuck),squat),tuck);
   // Going down, he sits on the torn ends of the robe.
   for(const end of ['tail','sash'])r.bone(end).scale.setScalar(mix(1,.35,smooth(.78,.56,stand)));
   const b=(n:string)=>r.bone(n).rotation;b('spine').set(.06*(1-tuck)+.06*run,-.07*Math.sin(phase+1.5)*moving,0);b('chest').set(.05+.05*open,-.05*Math.sin(phase+1.5)*moving,0);b('neck').x=.05-.10*open-.42*near;b('head').set(-.62*near,.10*f.lead*look,.05);
-  r.solve();legs(f,m,read==='stunned'?tuck:0,.09*look*squat,squat);
+  // A bell that sleeps has nobody in it. His toes are the first of him to come down into the gap.
+  r.solve();legs(f,m,read==='stunned'?tuck:0,.09*look*squat,squat,f.sleep>.001?1-smooth(.22,.48,awake):0);
   // He gets up from where he sat down, not from the last footfall of his run: the stride starts again from a stand.
   if(read==='stunned'&&tuck===1)w.sample({brain:f.e.brain},f.t*1000);
   for(const [k,d] of SIDES){

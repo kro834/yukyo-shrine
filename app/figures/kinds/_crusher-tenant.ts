@@ -26,7 +26,7 @@ export function sleepingJoint(s:Sculpt,bone:string,at:Vec){
   // Rows and columns crowd together where lids, nose and lips are.
   const a=(u-.5)*2,b=(v-.5)*2,over=Math.max(0,Math.max(Math.abs(a),Math.abs(b))-.93)/.07;return [(a*.80+.20*a**3)*JX,(b*.88+.12*b**3)*JY,over];};
  const lump=(x:number,y:number)=>.65*noise(x*30+3,y*38)+.35*noise(x*85,y*85,4),swallowed=(x:number,y:number)=>.14*mound(x,y,.110,.052,.050,.040)+.10*mound(x,y,-.125,-.030,.035,.040);
- const inside=(x:number,y:number)=>1-smooth(.92,1.06,oval(x,y)+swallowed(x,y)+.10*(noise(x*42,y*42,6)-.5));
+ const inside=(x:number,y:number)=>1-smooth(.82,1.16,oval(x,y)+swallowed(x,y)+.22*(noise(x*27,y*27,6)-.5));
  const relief=(x:number,y:number)=>{const r=oval(x,y),lip=.010+.018*smooth(.96,1.08,r)*(1-smooth(1.10,1.34,r))*(lump(x,y)-.15)+.010*(lump(x*1.7,y*1.7)-.5)-.022*smooth(1.12,1.5,r);return mix(lip,sleeper(x,y)+.0012*(noise(x*150,y*150,2)-.5),inside(x,y));};
  s.net({nu,nv,exact:true,flip:true,bind:bone,stuff:CAST,occlusion:.6,
   at:(u,v,out)=>{const [x,y,over]=point(u,v),far=smooth(.6,1,Math.abs(x)/JX),wide=1+far*.24*(noise(y*26+(x>0?5:1),1.5)-.55);out.set(at[0]+x*wide*(1-.22*over),at[1]+y,at[2]+(1-over)*relief(x,y)-.016*(x/JX)**2-over*.080-far*.02*noise(y*31,4.4));},

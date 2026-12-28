@@ -12,6 +12,8 @@ import {buildCircusWall} from '../circus-scenery.ts';
 import type {createWallPostCollector} from '../wall-posts.ts';
 import type {Kit} from '../build-kit.ts';
 
+/** The cell a bay of wall belongs to: the one it is looked at from. */
+export const insideOf=(w:Pick<Wall,'x'|'z'|'insideX'|'insideZ'>):[cx:number,cz:number]=>[Math.round((w.x+w.insideX*2)/4),Math.round((w.z+w.insideZ*2)/4)];
 /** One bay of wall with everything fixed to it. */
 export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostCollector>){
   const {seed,layout,mobile,hotel,mountain,parallel,circus,gothic,add,box,boards,rock,fixture,site}=kit;
@@ -32,6 +34,9 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
     const adjacent=layout.narrows.some(n=>Math.abs(n.x-(w.x+w.insideX*2))<.1&&Math.abs(n.z-(w.z+w.insideZ*2))<.1);
     const v=(Math.imul(Math.round(w.x),73856093)^Math.imul(Math.round(w.z),19349663)^seed)>>>0;
     box(w.x,adjacent?2.85:4.6,w.z,w.alongX?4:.3,adjacent?5.7:2.2,w.alongX?.3:4,v%3===0?'plaster':'wood');
+    // The upper floor ends in a dark ledge against the sky; bare plaster up there gets the posts of its frame.
+    box(w.x,5.76,w.z,w.alongX?4:.62,.12,w.alongX?.62:4,'dark');
+    if(v%3===0&&!adjacent)for(const t of [-1.25,1.25])box(w.x+w.insideX*.17+(w.alongX?t:0),4.75,w.z+w.insideZ*.17+(w.alongX?0:t),w.alongX?.13:.06,1.9,w.alongX?.06:.13,'dark');
     if(!adjacent)buildYokochoFront(box,w.x+w.insideX*.18,w.z+w.insideZ*.18,w.alongX,w.insideX,w.insideZ,v);
     const x=w.x+w.insideX*.18,z=w.z+w.insideZ*.18;
     box(x,4.15,z,w.alongX?1.65:.06,1.15,w.alongX?.06:1.65,'paper');
@@ -71,9 +76,8 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
   if(kind==='factory'||kind==='bath'||kind==='cistern'){
     const bath=kind==='bath',factory=kind==='factory',x=w.x+w.insideX*.19,z=w.z+w.insideZ*.19;
     box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,bath?'tile':'concrete');
-    box(x,.55,z,w.alongX?4:.05,1.1,w.alongX?.05:4,bath?'water':factory?'rust':'steel');
+    box(x,.55,z,w.alongX?4:.05,1.1,w.alongX?.05:4,bath?'tile':factory?'rust':'steel');
     for(const side of [-1,1])box(x+(w.alongX?side*1.9:0),w.h/2,z+(w.alongX?0:side*1.9),.16,w.h,.16,factory?'steel':'concrete');
-    if(bath)for(let j=1;j*.45<w.h;j++)box(x,j*.45,z,w.alongX?4:.035,.013,w.alongX?.035:4,'steel');
     if(factory){
       box(x,2.4,z,w.alongX?2.7:.08,1.2,w.alongX?.08:2.7,'steel');
       for(let j=-3;j<=3;j++)box(x+(w.alongX?j*.35:0),2.4,z+(w.alongX?0:j*.35),w.alongX?.12:.1,1.1,w.alongX?.1:.12,'black');
@@ -93,7 +97,7 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
     for(let j=-4;j<=4;j++)box(x+(w.alongX?j*.41:0),1.85,z+(w.alongX?0:j*.41),w.alongX?.036:.12,2.2,w.alongX?.12:.036,'dark',stile);
     for(let j=0;j<6;j++)box(x,.8+j*.42,z,w.alongX?4:.12,.035,w.alongX?.12:4,'dark',rail);
   }else for(const offset of [-1.8,1.8])box(x+(w.alongX?offset:0),1.9,z+(w.alongX?0:offset),.075,2.3,.075,'dark',stile);
-  posts.add(w);
+  posts.add(w,layout.relief.flat?undefined:layout.relief.plane(...insideOf(w)));
   box(x,w.h-.22,z,w.alongX?4:.32,.3,w.alongX?.32:4,'dark',rail);
   box(x,.8,z,w.alongX?4:.18,.07,w.alongX?.18:4,'dark',rail);
   if(w.twoSided){const bx=w.x-w.insideX*.19,bz=w.z-w.insideZ*.19;box(bx,1.7,bz,w.alongX?3.7:.06,2.8,w.alongX?.06:3.7,screen?'paper':'plaster');boards(bx-w.insideX*.075,bz-w.insideZ*.075,-w.insideX,-w.insideZ,4,0,.8,.32,variation+7);}
@@ -115,7 +119,9 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
 /** The timber posts shared by neighbouring bays. */
 export function buildPosts(kit:Kit,posts:ReturnType<typeof createWallPostCollector>){
   const {box}=kit;
-  for(const p of posts.values())box(p.x,p.h/2,p.z,.30,p.h,.30,'wood',ALL&~PY&~NY);
+  // A post is as tall over its own foot as it is, whichever terraces it joins: it is judged by that, not by where it stands.
+  for(const p of posts.values()){kit.level(p.from);box(p.x,(p.to-p.from)/2,p.z,.30,p.to-p.from,.30,'wood',ALL&~PY&~NY);}
+  kit.level(0);
 }
 
 /** Sliding frames end at 3.41 m. Seal the remaining transom to the room ceiling;
@@ -126,14 +132,16 @@ export function buildTransoms(kit:Kit){
     // Some stages raise the cells of a room but not its own height: the beam must meet the lower of the two real ceilings.
     const side=(s:number)=>{const c=layout.grid.get(Math.round((d.x+(d.alongX?0:s*2))/4)+','+Math.round((d.z+(d.alongX?s*2:0))/4));return !c||c.kind==='field'&&!gothic&&kit.stage!=='abyss'?0:c.h;},drawn=hotel||parallel||mountain?0:Math.min(side(1),side(-1));
     const top=Math.max(drawn,...layout.rooms.filter(r=>(d.rooms??[d.room]).includes(r.id)).map(r=>r.h));
-    const frameTop=hotel?3.1:parallel||mountain?2.93:3.40;if(top>frameTop+.01)box(d.x,(top+frameTop)/2,d.z,d.alongX?4:.30,top-frameTop,d.alongX?.30:4,parallel?'parallelPaint':gothic?'concrete':'dark');
+    const frameTop=hotel?3.1:parallel||mountain?2.93:3.40;if(top>frameTop+.01){kit.level(layout.land(d.x,d.z));box(d.x,(top+frameTop)/2,d.z,d.alongX?4:.30,top-frameTop,d.alongX?.30:4,parallel?'parallelPaint':gothic?'concrete':'dark');}
   }
+  kit.level(0);
 }
 
 /** Counters, drums and basins that stand against the walls of their wing. */
 export function buildWallFittings(kit:Kit){
   const {layout,hotel,mountain,parallel,circus,box,cylinder,block}=kit;
   for(const w of circus||parallel||mountain||hotel?[]:layout.walls){if(w.twoSided||Math.abs(Math.round((w.x+w.z)/2))%7!==0)continue;const x=w.x+w.insideX*.35,z=w.z+w.insideZ*.35,kind=w.kind;
+    kit.stand(...insideOf(w));
     if(kind==='shop'){
       box(x,.52,z,w.alongX?2.8:.55,1.04,w.alongX?.55:2.8,'wood');block(x,z,w.alongX?2.8:.55,w.alongX?.55:2.8,1.04);
       for(let j=-2;j<=2;j++){const px=x+(w.alongX?j*.47:0),pz=z+(w.alongX?0:j*.47);cylinder(px,1.28,pz,.14,.42,'glass');cylinder(px,1.5,pz,.15,.035,'gold');box(px,1.1,pz,.2,.07,.2,(['candyRed','candyYellow','candyBlue','candyPink'] as const)[(j+2)%4]);}
@@ -143,4 +151,5 @@ export function buildWallFittings(kit:Kit){
       box(x,.45,z,w.alongX?1.6:.5,.9,w.alongX?.5:1.6,'tile');box(x,.91,z,w.alongX?1.4:.42,.015,w.alongX?.42:1.4,'water');block(x,z,w.alongX?1.6:.5,w.alongX?.5:1.6,.93);
     }
   }
+  kit.level(0);
 }

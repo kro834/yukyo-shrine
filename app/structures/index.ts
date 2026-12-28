@@ -1,14 +1,17 @@
 import type {Kit} from '../build-kit.ts';
+import type {Cell,Room,Wall} from '../shrine-layout.ts';
 import {seededRandom} from '../seeded-random.ts';
 import {bench} from './joinery.ts';
 import {placeStructures,type PlaceInput} from './place.ts';
+import {turned} from './lift.ts';
 import {SIZE} from './plan.ts';
 import {StructureRuntime} from './runtime.ts';
+import {isRoom} from './shell.ts';
 import type {Kind,Placed,RuleContext,StructurePlan} from './types.ts';
 import azekura from './kinds/azekura.ts';
 import butai from './kinds/butai.ts';
 import court from './kinds/court.ts';
-import grand from './kinds/grand.ts';
+import grand,{wallBeside} from './kinds/grand.ts';
 import hoist from './kinds/hoist.ts';
 import narabi from './kinds/narabi.ts';
 import rinzo from './kinds/rinzo.ts';
@@ -31,12 +34,28 @@ export function* buildStructures(kit:Kit,plan:StructurePlan):Generator<void>{
   // What a builder switches on it (storey, clipping) must reach the real one.
   const plain:Kit=Object.create(kit,{mobile:{value:true},...Object.fromEntries((['ground','floor','roomProps'] as const).map(k=>[k,{get:()=>kit[k],set:(v:never)=>{kit[k]=v;}}]))});
   for(const p of plan.placed){
-    const own=p.fine===false?plain:kit;
+    const own=p.fine===false?plain:kit;kit.level(p.level??0);
     yield* BY.get(p.kind)!.build(own,p,{stage:plan.stage,fine:!own.mobile,random:seededRandom((plan.seed^SKIN_STREAM^Math.imul(p.index+1,0x9e3779b1))>>>0)});
     if(p.mouths.some(m=>m.stub.length)){buildStubs(own,p);yield;}
   }
+  kit.level(0);
 }
 export const createStructureRuntime=(plan:StructurePlan,ctx:RuleContext,lessMotion?:()=>boolean)=>new StructureRuntime(plan,ctx,KINDS,lessMotion);
+
+type House={cells:readonly Cell[];grid:ReadonlyMap<string,Cell>;rooms:readonly Room[];walls:readonly Wall[];structures:StructurePlan};
+/** The layout as the builders of the house have to see it: a room that became a structure is drawn by that alone, inside and
+ * toward the garden. Its cells stay in the grid, and its doors in their frames. */
+export function withoutStructures<L extends House>(layout:L):L{
+  const dressed=layout.structures.placed.filter(isRoom);if(!dressed.length)return layout;
+  const own=(x:number,z:number)=>dressed.some(p=>p.cells.some(c=>c.x===x&&c.z===z));
+  return {...layout,cells:layout.cells.filter(c=>!own(c.x,c.z)),rooms:layout.rooms.filter(r=>!own(r.x1,r.z1)),
+    walls:dressed.reduce<readonly Wall[]>((walls,p)=>walls.flatMap(w=>wallBeside(p,w,layout.grid)??[]),layout.walls)};
+}
+/** What the carried sheet says of a structure. `cells`: its floor; `way`: a leap with no way back, in eighths of the compass from north. */
+export type MapPlate={id:string;kind:'plate';x:number;z:number;floor:number;sign:string;name:string;mark:readonly string[];used:boolean;way?:number;cells:readonly {x:number;z:number}[]};
+export const mapPlates=(plan:Pick<StructurePlan,'stage'|'placed'>):MapPlate[]=>plan.placed.map(p=>({
+  id:'structure-'+p.index,kind:'plate',...p.centre,floor:0,sign:p.name.slice(0,1),name:p.name,mark:BY.get(p.kind)!.mark(plan.stage),used:false,
+  way:p.plan.drop&&[2,4,6,0][turned(p.plan.drop.edge[2],p.turn)],cells:p.cells.filter(c=>c.floor)}));
 
 /** The stepping cells between a structure and its lane: a plank way on short stones with a hand rail, the same everywhere. */
 function buildStubs(kit:Kit,p:Placed){

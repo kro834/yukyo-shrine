@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Enemies,type Enemy,type HearOptions} from '../app/shrine-gameplay.ts';
 import {ATTENTION,fireHear} from '../app/attention.ts';
 import {freshManner,mannerRules} from '../app/enemy-manner.ts';
+import {bellHear} from '../app/item-bag.ts';
 import type {Cell} from '../app/shrine-layout.ts';
 import type {Position} from '../app/movement.ts';
 
@@ -60,6 +61,19 @@ test('a mask that has just given up lets noise pass for a while, but not the bel
  es.patrolClock=100;e.manner={...freshManner(),spentAt:90};es.actors[1].investigate=null;call(es,{budget:1});assert.deepEqual(sent(es),[1]);
  call(es,{budget:2,cause:'bell'});assert.deepEqual(sent(es),[0,1]);
  e.investigate=null;es.patrolClock=90+rules.weary+1;call(es,{budget:2});assert.deepEqual(sent(es),[0,1]);
+});
+
+test('one that is after the visitor again is not weary any more: it goes on hearing steps',()=>{
+ const es=crowd([20,60]);es.manner=mannerRules('normal');es.patrolClock=100;const [e]=es.actors;e.manner={...freshManner(),chased:true,spentAt:90};e.investigate={x:20,z:0};
+ assert.equal(call(es,{budget:1,cause:'steps'}),1);assert.deepEqual(e.investigate,zero);assert.deepEqual(sent(es),[0]);
+});
+
+test('a thrown bell is answered by whoever hears it, however busy the far end of the house is',()=>{
+ const busy=()=>{const es=crowd([-150,-140,10,14,18]);es.attend(es.actors[0],{x:-150,z:0},0,30,1);es.attend(es.actors[1],{x:-140,z:0},0,30,1);return es;},ring=(budget:number)=>({...bellHear(1),budget,cause:'bell' as const});
+ const es=busy();assert.equal(call(es,ring(2)),2);assert.deepEqual(sent(es),[0,1,2,3]);assert.deepEqual(es.actors[0].investigate,{x:-150,z:0});
+ // Within earshot it is a noise like any other: whoever answers already fills a place, and the budget is the ceiling.
+ assert.equal(call(es,ring(2)),2);assert.deepEqual(sent(es),[0,1,2,3]);const calm=busy();assert.equal(call(calm,ring(1)),1);assert.deepEqual(sent(calm),[0,1,2]);
+ const steps=busy();assert.equal(call(steps,{budget:2,cause:'steps',radius:()=>45}),0);
 });
 
 test('a guard leaves its post for nothing beyond its leash',()=>{

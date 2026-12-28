@@ -6,6 +6,7 @@ import {BEHIND,CHASE_CAP,LEASH,ROSTER} from '../app/enemy-rules.ts';
 import {SWEEP_NEAR,SWEEP_PACE} from '../app/encounter-director.ts';
 import {FINALE_STUN,HATRED_CLOCK,RITE_CALL,finaleSpeed,ringScale} from '../app/enemy-traits.ts';
 import {SUSPECT_AT} from '../app/notice.ts';
+import {noiseHear} from '../app/attention.ts';
 import {noticeRules} from '../app/play-mode.ts';
 import type {Cell} from '../app/shrine-layout.ts';
 import type {Obstacle,Position} from '../app/movement.ts';
@@ -109,6 +110,12 @@ test('an order outranks the round until it has arrived, at its own pace only whi
  es.command({mask:0,stop:stop.id,pace:4});e.facing=Math.PI/2;step({x:e.position.x+8,z:0});assert.equal(e.brain.mode,'chase');assert.equal(e.order,null);
 });
 
+test('the rounds are divided afresh when a home has moved',()=>{
+ const es=new Enemies(cells,walls);es.actors=es.actors.slice(0,2);es.addPatrolTargets([]);const [a,b]=es.actors,homes=[{x:-100,z:0},{x:100,z:0}],west=es.patrolTargets.reduce((p,q)=>q.point.x<p.point.x?q:p);
+ const settle=()=>{for(const e of [a,b]){e.homeFloor=e.floor=0;e.patrol=null;}es.update(DT,{x:900,z:0},walls,0,undefined,false);return es.patrolOwners.get(west.id);};
+ a.home={...homes[0]};b.home={...homes[1]};assert.equal(settle(),a.id);a.home={...homes[1]};b.home={...homes[0]};assert.equal(settle(),b.id);
+});
+
 test('a guard walks within its leash, breaks off beyond it, sees nothing on the way back, and answers only the bell from there',()=>{
  const {es,e,step,run}=night({home:{x:-20,z:0},position:{x:-20,z:0},leash:{home:{x:-20,z:0},metres:LEASH}});es.addPatrolTargets([]);
  const stops=new Set<string>();run(120,HIDDEN,false,()=>{if(e.patrol)stops.add(e.patrol.id);assert.ok(gap(e.position,e.leash!.home)<=LEASH+.5);});assert.ok(stops.size>2);
@@ -123,6 +130,13 @@ test('a sighting passed on does not draw a guard off its leash',()=>{
  for(const [metres,comes] of [[20,false],[90,true]] as const){
   const es=new Enemies(cells,walls);es.actors=es.actors.slice(0,2);const [a,b]=es.actors;for(const e of [a,b]){Object.assign(e,{kind:'normal',floor:0,homeFloor:0,destinationFloor:0,facing:Math.PI/2});e.brain.reacquireDelay=0;}
   a.position={x:0,z:0};b.position={x:-30,z:0};b.facing=-Math.PI/2;b.leash={home:{x:-30,z:0},metres};es.update(DT,{x:12,z:0},walls);assert.equal(a.brain.mode,'chase');assert.equal(!!b.investigate,comes);
+ }
+});
+
+test('one that has just given up is not called back by the sighting of another',()=>{
+ for(const phase of ['giveup','none'] as const){
+  const es=new Enemies(cells,walls);es.actors=es.actors.slice(0,2);const [a,b]=es.actors;for(const e of [a,b]){Object.assign(e,{kind:'normal',floor:0,homeFloor:0,destinationFloor:0,facing:Math.PI/2});e.brain.reacquireDelay=0;}
+  es.manner=rules;a.position={x:0,z:0};b.position={x:-30,z:0};b.facing=-Math.PI/2;b.manner={phase,left:1,hops:0,lostAt:-9,chased:false,searched:0,seen:[]};es.update(DT,{x:12,z:0},walls);assert.equal(a.brain.mode,'chase');assert.equal(!!b.investigate,phase==='none');
  }
 });
 
@@ -147,6 +161,48 @@ test('憎悪 gathers only while it has you near, and loses its breath again',()=
 test('the altar bell hurries the pursuer from afar and the ring holds it',()=>{
  const pace=(kind:'hatred'|'wrath',x:number,called:boolean)=>{const {es,e,step}=finale(kind);e.position={x,z:0};e.traitTime=kind==='hatred'?HATRED_CLOCK.cruise:.1;es.ring={center:{x:0,z:0},radius:7,scale:ringScale(kind),...called?{call:RITE_CALL}:{}};const from={...e.position};step({x:x+60,z:0});return gap(from,e.position)/DT;};
  for(const kind of ['hatred','wrath'] as const){const plain=pace(kind,15,true);close(pace(kind,30,true)/plain,RITE_CALL,.01);close(pace(kind,30,false)/plain,1,.01);close(pace(kind,3,true)/plain,ringScale(kind),.01);}
+});
+
+test('the search lasts its nine seconds in a blue district too, at every frame rate',()=>{
+ const quiet=cells.map(c=>({...c,kind:'hall' as const}));
+ for(const fps of [20,60,144]){
+  const es=new Enemies(quiet,walls),e=es.actors[0],dt=1/fps;es.actors=[e];es.manner=rules;Object.assign(e,{kind:'normal',floor:0,homeFloor:0,destinationFloor:0,position:{x:0,z:0},home:{x:0,z:0},facing:Math.PI/2});e.brain.reacquireDelay=0;
+  const since:Record<string,number>={};let t=0;for(;t<60&&since.giveup===undefined;t+=dt){es.update(dt,t<1.5?{x:9,z:0}:{x:9,z:300},walls);since[enemyRead(e)]??=t;}
+  close(since.chase,rules.startle,2*dt,`${fps} startle`);
+  // The visitor stood, so there is no way on to guess: it looks about where it lost them.
+  close(since.trace??since.look,1.5+LOSE_SIGHT_SECONDS,2.5*dt,`${fps} lost`);close(since.giveup-since.look,rules.searchFloor,1.5,`${fps} search`);
+ }
+});
+
+test('a long trace does not eat into the search',()=>{
+ const es=new Enemies(cells.map(c=>({...c,kind:'hall' as const})),walls),e=es.actors[0],keen=mannerRules('nightmare');es.actors=[e];es.manner=keen;Object.assign(e,{kind:'normal',floor:0,homeFloor:0,destinationFloor:0,position:{x:-60,z:0},home:{x:-60,z:0},facing:Math.PI/2});e.brain.reacquireDelay=0;
+ const since:Record<string,number>={};for(let t=0;t<60&&since.giveup===undefined;t+=DT){es.update(DT,t<2?{x:-52+5*t,z:0}:{x:0,z:300},walls);since[enemyRead(e)]??=t;}
+ assert.ok(since.look-since.trace>3,`${since.look-since.trace}`);assert.ok(since.giveup-since.look>=keen.searchFloor-2*DT,`${since.giveup-since.look}`);
+});
+
+test('the people of the hotel run on at four fifths of their run as well',()=>{
+ const {es,e,step,run}=night({kind:'hotelGuest'});es.humanMotion=true;run(1.2,{x:12,z:0});run(LOSE_SIGHT_SECONDS+2*DT,HIDDEN);assert.equal(enemyRead(e),'trace');const from={...e.position};step(HIDDEN);close(gap(from,e.position)/DT,CHASE_CAP.hotelGuest*rules.tracePace,.01);
+});
+
+test('from behind a dim light shows less than three metres',()=>{
+ for(const [exposure,seen] of [[1,true],[.3,false]] as const){const {es,e,step}=night({facing:-Math.PI/2});es.playerExposure=exposure;step({x:BEHIND-.5,z:0});assert.equal(e.brain.mode==='chase',seen,`${exposure}`);}
+});
+
+test('nothing of a night survives its reset: the next one from there is the same to the last step',()=>{
+ const es=new Enemies(cells,walls);es.actors=es.actors.slice(0,6);es.actors.forEach((e,i)=>{e.homeFloor=0;e.home={x:i*20-60,z:0};});es.manner=rules;es.notice=noticeRules('normal');
+ const play=()=>{es.reset();let met=0;for(let i=0;i<60*30;i++){const p={x:20,z:i<900?4:60};if(i%50===0)es.hear({x:(i*37)%200-100,z:0},0,noiseHear('steps',3,1));if(i===900)es.command({mask:5,stop:es.patrolTargets[0].id,pace:4});es.update(DT*2,p,walls);if(es.actors.some(e=>e.brain.mode==='chase'))met++;}
+  return JSON.stringify([met>0,es.actors.map(e=>[e.position,e.facing,e.brain.mode,e.searchTime,e.lastNode])]);};
+ const first=play();assert.ok(first.startsWith('[true'));assert.equal(play(),first);es.reset();
+ for(const e of es.actors){assert.deepEqual(e.position,e.home);for(const key of ['manner','order','heard','heardAt','suspect','investigate','patrol','lastNode','hunting','alert','facing'] as const)assert.ok(!e[key],key);assert.equal(e.visits.size,0);assert.equal(e.brain.mode,'patrol');}
+});
+
+test('a body that hangs on a corner its eyes pass finds its way round, on patrol, as a final pursuer and at the pace of the hotel',()=>{
+ // The line from the wall's end to the goal is clear for a point; a body of .42 m slides back and forth there for ever.
+ const block:Cell[]=[2,3,4,5].flatMap(x=>[8,9,10,11,12,13].map(z=>({x,z,h:4,kind:'factory' as const}))),ends:Obstacle[]=[{minX:9.9,maxX:14.1,minZ:45.9,maxZ:46.1},{minX:13.9,maxX:18.1,minZ:41.9,maxZ:42.1}],goal={x:12,z:36};
+ for(const [kind,within] of [['watcher',12],['hatred',12],['hotelGuest',40]] as const){
+  const es=new Enemies(block,ends),e=es.actors[0];es.actors=[e];Object.assign(e,{kind,floor:0,homeFloor:0,destinationFloor:0,position:{x:14.27,z:46.58},home:{x:12,z:36},patrol:{id:'goal',point:goal,floor:0,visits:0}});if(kind==='hatred')es.finalKind=kind;es.humanMotion=kind==='hotelGuest';
+  let t=0;while(t<within&&gap(e.position,goal)>.9){es.update(DT,kind==='hatred'?goal:{x:900,z:0},ends);t+=DT;}assert.ok(t<within,`${kind} ${JSON.stringify(e.position)}`);
+ }
 });
 
 test('one mask alone keeps its own memory: nothing it is given is written into',()=>{

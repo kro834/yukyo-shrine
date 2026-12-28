@@ -5,7 +5,7 @@ import {HOLE} from '../palette.ts';
 
 /** The faces of 憎悪: wet paper that has taken the shape of the person whose name is on it. Everything is in centimetres from the
  * middle of the face, x to its own left, y up. The net has no rim: its rows run along lips and lids, and its edge dives under the hair. */
-export type Eye={x:number;y:number;w:number;h:number;/** Rise of the outer corner. */cant?:number;/** Share of the opening above the line between the corners. */arch?:number};
+type Eye={x:number;y:number;w:number;h:number;/** Rise of the outer corner. */cant?:number;/** Share of the opening above the line between the corners. */arch?:number};
 export type Person={
  /** Middle of the face on the column, metres, and how it hangs. */x:number;y:number;roll:number;w:number;h:number;
  /** Half width by height, −1 chin … 1 hairline, as a share of `w`. */outline:readonly (readonly [number,number])[];
@@ -57,7 +57,7 @@ function jaw(p:Person,x:number,y:number,below:boolean){
  return below?mix(lip,chin,smooth(.6,4.2,far)):give*smooth(.35,1,t)*(1-smooth(.2,5,y-l.mid))*(1-.6*smooth(.45,.9,Math.abs(x)/p.w));
 }
 /** The column as faces need it: where its surface is at a bearing and a height, in metres. */
-export type Column=(bearing:number,y:number)=>number;
+type Column=(bearing:number,y:number)=>number;
 export type Placed={person:Person;/** Point of the face, `lift` cm above the paper; beyond its edge it lies on the hair. */at(x:number,y:number,lift:number,out:THREE.Vector3,dip?:number):THREE.Vector3;weights(x:number,y:number,below?:boolean):Weights;/** Built-in turn of the face away from straight ahead. */turned:number;build(s:Sculpt):void};
 export function place(p:Person,column:Column,bone:string,chin:string):Placed{
  const r0=column(0,p.y),bearing=Math.asin(clamp(p.x/r0,-.9,.9)),turned=bearing*.5,sin=Math.sin(turned),cos=Math.cos(turned),ro=Math.cos(p.roll),so=Math.sin(p.roll),ox=Math.sin(bearing)*r0,oz=Math.cos(bearing)*r0;
@@ -78,15 +78,20 @@ export function place(p:Person,column:Column,bone:string,chin:string):Placed{
   put(x=>lips(p,x).up+.09);put(x=>lips(p,x).up+.62*k);put(()=>nb-.42*k,more(1));if(!small)put(()=>nb+.05*k);put(()=>nb+.5*k);put(()=>nb+1.15*k);
   put(x=>lids(p,x).low-.62*k,more(2));put(x=>lids(p,x).low-.08);put(x=>lids(p,x).low+.03,0,{dip:x=>lids(p,x).dip});put(x=>Math.max(lids(p,x).low+.07,lids(p,x).up-.03),0,{dip:x=>lids(p,x).dip});
   put(x=>lids(p,x).up+.09);put(x=>lids(p,x).up+.48*k);put(x=>lids(p,x).up+.98*k);put(()=>4.75*k,more(1));put(()=>9.6*k,more(4));put(()=>p.h);
-  const nv=rows.length-1,column=(u:number)=>{const t=u*2-1;return t*(.70+.30*t*t);},spot=(u:number,v:number)=>{const row=rows[Math.round(v*nv)],a=column(u);let y=row.y(0),x=a*width(p,y);y=row.y(x);x=a*width(p,y);return {x,y:row.y(x),row,a};};
-  const hollow=(x:number,y:number)=>{const h=relief(p,x,y);let sum=0;for(let i=0;i<6;i++)sum+=relief(p,x+1.25*Math.cos(i*1.047),y+1.25*Math.sin(i*1.047));return h-sum/6;};
+  const nv=rows.length-1,column=(u:number)=>{const t=u*2-1;return t*(.70+.30*t*t);},known:{x:number;y:number;row:Row;a:number}[]=[],
+   // Asked six times for every point, by its place, its bones, its shade and its three surfaces.
+   spot=(u:number,v:number)=>known[Math.round(v*nv)*(nu+1)+Math.round(u*nu)]??=(()=>{const row=rows[Math.round(v*nv)],a=column(u);let y=row.y(0),x=a*width(p,y);y=row.y(x);x=a*width(p,y);return {x,y:row.y(x),row,a:Math.abs(a)};})();
+  const hollow=(x:number,y:number)=>{const h=relief(p,x,y);let sum=0;for(const [a,b] of [[1.25,0],[-1.25,0],[0,1.25],[0,-1.25]] as const)sum+=relief(p,x+a,y+b);return h-sum/4;};
   const wet:Layer=[STAIN,(_p,u,v)=>{const {x,y,a}=spot(u,v),q=noise(x*.33+p.seed,y*.20,p.seed*1.7);return .62*smooth(.62,.95,a+.22*(q-.5))+.5*smooth(.58,.78,q)*.6+.35*smooth(-5,-p.h,y);}];
   s.net({nu,nv,exact:true,flip:true,stuff:PAPER,occlusion:0,
    at:(u,v,out)=>{const {x,y,row}=spot(u,v);at(x,y,0,out,row.dip?.(x)??0);},
    bind:(_p,u,v)=>{const {x,y,row}=spot(u,v);return weights(x,y,!!row.below);},
    // The hollows of a face hold their own shadow; it has to stay when the slips in front of them have fallen, so it is not baked.
-   shade:(_p,u,v)=>{const {x,y,row}=spot(u,v);const c=hollow(x,y);return p.tone*clamp(1+(c<0?.62:.10)*c,.30,1.06)*(1-.5*(row.dip?.(x)??0));},
-   blend:[wet,[HAIR,(_p,u,v)=>{const {x,y,a}=spot(u,v),streak=noise(x*2.6+p.seed*7,y*.35,3.3),end=Math.abs(y)/p.h;return Math.max(p.gone?.(x,y)??0,smooth(.80,.97,(y>0?Math.max(a,end*.985):Math.max(a*(1-.25*smooth(-.55,-.95,y/p.h)),end*.93))+.26*(streak-.5)*(y>-p.h*.6?1:.15)));}],[HOLE,(_p,u,v)=>{const {x,row}=spot(u,v);return row.dip?.(x)??0;}]]});
+   // Towards the hair the paper is in its shade, so that no face ends at a line.
+   shade:(_p,u,v)=>{const {x,y,row,a}=spot(u,v),c=hollow(x,y);return p.tone*(1-.34*smooth(.55,.95,Math.max(a,Math.abs(y)/p.h)))*clamp(1+(c<0?.62:.10)*c,.30,1.06)*(1-.5*(row.dip?.(x)??0));},
+   blend:[wet,[HAIR,(_p,u,v)=>{const {x,y,a}=spot(u,v),streak=noise(x*2.6+p.seed*7,y*.35,3.3),end=Math.abs(y)/p.h;const out=y>0?Math.max(a,end*.985):Math.max(a*(1-.25*smooth(-.55,-.95,y/p.h)),end*.93);
+    // Strands reach in by different lengths, but the last of the paper is always under them.
+    return Math.max(p.gone?.(x,y)??0,smooth(.80,.97,out+(y>-p.h*.6?mix(.26,.66,smooth(.5,.85,y/p.h)):.04)*(streak-.5)*(1-smooth(.90,.98,out))));}],[HOLE,(_p,u,v)=>{const {x,row}=spot(u,v);return row.dip?.(x)??0;}]]});
  }};
 }
 export const HAIR:Stuff={color:'#1a1512',rough:.38,wet:.4,grain:.45,mottle:.15},/** Single locks are wetter than the mass they came out of. */SLICK:Stuff={color:'#1f1916',rough:.30,wet:.55,grain:.45};

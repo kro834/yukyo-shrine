@@ -24,6 +24,8 @@ function vault(add:ParallelAdd,x:number,z:number,alongX:boolean,base:number,mate
  for(let j=0;j<16;j++){const a=j,b=j+17;idx.push(a,b,a+1,a+1,b,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();g.userData.surfaceUV='authored';add(g,material);
 }
+/** The plan says which cells carry a lamp; without one every n-th does. */
+const lamp=(c:Cell,every:number)=>c.section?c.lamp===true:(c.x+c.z)%every===0;
 /** Architectural shells share the original floor footprint and keep overhead work above 2.4 m. */
 export function buildParallelCell(c:Cell,grid:Map<string,Cell>,add:ParallelAdd,fixture:ParallelFixture,floor=0){
  const a=parallelArea(c.kind),x=c.x*4,z=c.z*4,h=parallelHeight(c.kind),ew=grid.has((c.x+1)+','+c.z)&&grid.has((c.x-1)+','+c.z),p=(dx:number,y:number,dz:number,w:number,hh:number,d:number,m:ParallelMaterial)=>put(add,x+dx,floor+y,z+dz,w,hh,d,m);
@@ -32,19 +34,19 @@ export function buildParallelCell(c:Cell,grid:Map<string,Cell>,add:ParallelAdd,f
  if(a==='bridge'||a==='garden'){
   p(0,-.48,0,3.8,.23,3.8,'concrete');
   if(a==='bridge'){for(const side of [-1,1])rod(add,new THREE.Vector3(x+(ew?-2:side*1.55),floor-.6,z+(ew?side*1.55:-2)),new THREE.Vector3(x+(ew?2:side*1.55),floor-1.6,z+(ew?side*1.55:2)),.055,'steel');p(0,.005,0,ew?4:1.9,.01,ew?1.9:4,'parallelTiles');}
-  if(a==='garden'){p(0,.01,0,ew?4:1.7,.02,ew?1.7:4,'parallelTiles');if((c.x+c.z)%6===0){p(1.5,.65,1.5,.09,1.3,.09,'steel');p(1.5,1.4,1.5,.2,.28,.2,'light');fixture(x+1.5,floor+1.45,z+1.5,'#e0ccaa');}}
+  if(a==='garden'){p(0,.01,0,ew?4:1.7,.02,ew?1.7:4,'parallelTiles');if(lamp(c,6)){p(1.5,.65,1.5,.09,1.3,.09,'steel');p(1.5,1.4,1.5,.2,.28,.2,'light');fixture(x+1.5,floor+1.45,z+1.5,'#e0ccaa');}}
   return;
  }
  if(a==='pool'||a==='station'){vault(add,x,z,ew,floor+2.85,'parallelTiles');p(0,h+.16,0,4,.24,4,'concrete');}
  else p(0,h+.08,0,4,.16,4,a==='office'?'parallelCeiling':a==='service'?'concrete':'parallelPaint');
  if(a==='office'){
   for(let t=-2;t<=2;t+=.8){p(t,h-.01,0,.018,.028,4,'steel');p(0,h-.01,t,4,.028,.018,'steel');}
-  if((c.x+c.z)%3===0){p(0,h-.08,0,1.52,.08,.62,'steel');p(0,h-.13,0,1.42,.025,.52,'coolLight');fixture(x,floor+h-.20,z,'#c3d0b1');}
+  if(lamp(c,3)){p(0,h-.08,0,1.52,.08,.62,'steel');p(0,h-.13,0,1.42,.025,.52,'coolLight');fixture(x,floor+h-.20,z,'#c3d0b1');}
  }else if(a==='service'){
   for(const side of [-1,1]){rod(add,new THREE.Vector3(x+(ew?-2:side*.95),floor+2.70,z+(ew?side*.95:-2)),new THREE.Vector3(x+(ew?2:side*.95),floor+2.70,z+(ew?side*.95:2)),.10,side<0?'steel':'parallelBlue');}
   p(0,2.90,0,ew?4:.65,.24,ew?.65:4,'steel');
-  if((c.x+c.z)%4===0){p(0,2.48,0,.3,.12,.3,'light');fixture(x,floor+2.39,z,'#d0b280');}
- }else if((c.x+c.z)%4===0){
+  if(lamp(c,4)){p(0,2.48,0,.3,.12,.3,'light');fixture(x,floor+2.39,z,'#d0b280');}
+ }else if(lamp(c,4)){
   p(0,h-.22,0,a==='home'?.5:1.45,.12,.24,'steel');p(0,h-.31,0,a==='home'?.44:1.34,.03,.18,a==='hotel'?'light':'coolLight');fixture(x,floor+h-.40,z,a==='hotel'||a==='home'?'#e0bea0':a==='pool'?'#a6d4ce':'#b6c6ce');
  }
 }

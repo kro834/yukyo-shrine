@@ -11,7 +11,7 @@ const SIDES=[['L',1],['R',-1]] as const,LOCKS=[['L',1,.27],['R',-1,.23],['P',1,.
 const HAUL=gait(.68,.24,.5,.10,{plant:.24,roll:0}),HOME={x:.17,z:.08},WRIST=.036;
 /** What one of them is in the middle of. Face, chest and raised palm answer the lamp each in its own time, so they need a
  * clock of their own: `dark` counts since it went out, `from` is where they were then. */
-type Mood={fresh:boolean;t:number;dark:number;face:number;rear:number;palm:number;from:[number,number,number];halt:number;lead:number;pat:number;wipe:number;feel:number;sag:number;run:number;launch:number;/** Where the roots of the two locks were a moment ago. */trail:THREE.Vector3[]};
+type Mood={fresh:boolean;t:number;dark:number;face:number;rear:number;palm:number;from:[number,number,number];halt:number;lead:number;pat:number;wipe:number;feel:number;sag:number;run:number;launch:number;/** Where the roots of the locks were a moment ago. */trail:THREE.Vector3[]};
 const moods=new WeakMap<Rig,Mood>(),at=new THREE.Vector3(),pole=new THREE.Vector3(),goal=new THREE.Vector3(),hold=new THREE.Quaternion(),other=new THREE.Quaternion(),euler=new THREE.Euler();
 const DOWN=new THREE.Vector3(0,-1,0),turned=(r:Rig,name:string,out:THREE.Quaternion)=>out.setFromRotationMatrix(r.frames[r.names.indexOf(name)]);
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x,dice=(n:number)=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x);};
@@ -87,7 +87,7 @@ function pose(f:Frame){
   const hook=held?smooth(.55,1,s)*go:(1-smooth(0,.45,s))*go,air=held?0:Math.sin(Math.PI*s)*go,wide=m.wipe*air,reach=raises(r,K)?palm:0,begs=raises(r,K)?near:0;
   const bend=.25*hook+.18*air*(1-m.wipe),ahead=foot.z-.02+.05*run+m.halt*(1-rear)*(d===m.lead?.18:-.08);
   // At full speed the swinging hand would run far ahead of him; he is not that long.
-  at.set(foot.x+d*.30*wide,foot.y*(1-.8*m.wipe)+WRIST,ahead>.38?.38+(ahead-.38)*.3:ahead);euler.set(bend,-d*(.10+.7*wide),0);hold.setFromEuler(euler);pole.set(d,.22,-.35);
+  at.set(foot.x+d*.30*wide,foot.y*(1-.8*m.wipe)+WRIST,ahead>.38?.38+(ahead-.38)*.3:ahead);euler.set(bend,-d*(.10+.7*wide),0);hold.setFromEuler(euler);pole.set(d,.10,-.35);
   let knuckle=.06*go+.25*hook+.24*air*(1-m.wipe),tip=.06+.58*hook+.22*air*(1-m.wipe),spread=.05+.10*m.halt;
   if(m.pat>.002){// Both palms search the floor where the light was, three strokes a second.
    const beat=f.t*3+f.own*7,n=Math.floor(beat),mine=(n+i)%2===0?n:n-1,p=Math.min(1,(beat-mine)/2*2.4),q=smooth(0,.8,p),x=(k:number)=>d*(.10+.24*dice(k*3.1+i)),z=(k:number)=>.14+.24*dice(k*5.7+i+.4);

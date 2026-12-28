@@ -8,11 +8,12 @@ import {dice,handOver,mix,noise,pleat,smooth,type Bind,type Ring,type Sculpt,typ
 /** The body of 枯枝の巡礼: a travelling coat with nobody in it but dead wood. A pilgrim's staff took root, went down
  * through the one who leaned on it and came up again through his back and his hat. */
 const BARK:Stuff={color:'#2c241b',rough:.95,grain:.58,mottle:.5},LICHEN:Stuff={...ROKUSHO,mottle:.5},WORN:Stuff={color:'#6e655a',rough:.60,grain:.52,mottle:.4},STRAW:Stuff={color:'#7a6842',rough:.97,grain:.45,mottle:.5},MOSS:Stuff={color:'#3a3f2b',rough:1,mottle:.5},
- WHITE:Stuff={...MOMEN,mottle:.12},WASHED:Stuff={...MOMEN,color:'#6e655a',mottle:.1},SOAKED:Stuff={...AI,rough:.40,wet:.55},CORD:Stuff={...WARA,color:'#3d3322'};
+ /** Its threads are drawn by grain, not weave: with weave the shader also creases cloth, in closed rings that show on white in raking light. */WHITE:Stuff={...MOMEN,mottle:.12,weave:.05,grain:.26},WASHED:Stuff={...MOMEN,color:'#6e655a',mottle:.1},SOAKED:Stuff={...AI,rough:.40,wet:.55},CORD:Stuff={...WARA,color:'#3d3322'};
 const TAU=Math.PI*2,D=Math.PI/180;
+type Shares=readonly (readonly [string,number])[];
 /** Where things are at rest. The poses need the same places. */
 export const HAT:Vec=[0,1.83,.02],GRIP=1.12,STAFF=1.50,STAFF_AT:Vec=[-.62,0,.30],/** Wrist of the grown-over hand, seen from the grip. */HEEL:Vec=[-.016,-.004,-.082];
-export const MAIN:readonly Vec[]=[[.105,1.845,-.195],[.125,2.172,-.215],[.095,2.520,-.200],[.110,2.735,-.190]],FORK:readonly Vec[]=[[.135,2.172,-.215],[.150,2.450,-.205],[.140,2.688,-.215]],SECOND:readonly Vec[]=[[-.115,1.845,-.175],[-.128,2.163,-.180],[-.115,2.373,-.170],[-.125,2.500,-.178]];
+const MAIN:readonly Vec[]=[[.105,1.845,-.195],[.125,2.172,-.215],[.095,2.520,-.200],[.110,2.735,-.190]],FORK:readonly Vec[]=[[.135,2.172,-.215],[.150,2.450,-.205],[.140,2.688,-.215]],SECOND:readonly Vec[]=[[-.115,1.845,-.175],[-.128,2.163,-.180],[-.115,2.373,-.170],[-.125,2.500,-.178]];
 /** Smooth interpolation through rows of numbers sorted by their first column. */
 const along=(rows:readonly (readonly number[])[],x:number,c:number)=>{
  const up=rows[0][0]<rows[1][0],n=rows.length;let i=0;while(i<n-2&&(up?x>rows[i+1][0]:x<rows[i+1][0]))i++;
@@ -84,8 +85,8 @@ function coat(s:Sculpt,longer:number){
   cut:(u,v)=>{const y=along(rows,v,1),a=.38+(TAU-.76)*u,x=Math.sin(a)*.17;return Math.cos(a)<0&&((x-.012)/.055)**2+((y-1.50)/.030)**2<1;}});
  // What tore there stands up round the wood.
  for(const [x,y,dx,dy,w] of [[-.050,1.455,-.030,.045,.016],[-.012,1.428,-.008,-.040,.015],[.040,1.435,.018,-.045,.014],[.085,1.470,.040,.035,.015],[.015,1.535,.005,.050,.013]] as const){const z=-Math.sqrt(Math.max(0,1-(x/.19)**2))*.112-.012;s.strand([[x,y,z],[x+dx*.5,y+dy*.5,z-.030],[x+dx,y+dy,z-.034]],w,.003,{steps:2,flat:.25,stuff:AI,bind:'chest'});}
- // Two roots went the other way: out through the cloth beside his spine and in again above the cord.
- for(const [p0,w] of [[[[.030,1.415],[.052,1.345],[.034,1.265],[.050,1.180],[.030,1.095]],.0105],[[[-.020,1.405],[-.062,1.350],[-.074,1.275],[-.058,1.210]],.0085]] as const)s.limb(p0.map(([x,y],i)=>{const [,z]=wall(Math.PI-Math.asin(x/along(COAT,y,1)),y);return [x,y,z+(i===0||i===p0.length-1?.012:-.006)] as Vec;}),[w*1.1,w*1.25,w,w*.95,w*.5].slice(0,p0.length),{around:5,steps:7,stuff:BARK,bind:cloth});
+ // Two roots went the other way: down from the knot, out over the cloth beside his spine, and in again above the cord.
+ for(const [path,w] of [[[[.030,1.452],[.040,1.395],[.056,1.330],[.030,1.262],[.046,1.185],[.024,1.105]],.0125],[[[-.018,1.440],[-.046,1.385],[-.074,1.318],[-.066,1.255],[-.090,1.195]],.0095]] as const){const n=path.length-1;s.limb(path.map(([x,y],i)=>[x,y,wall(Math.PI-Math.asin(x/along(COAT,y,1)),y)[1]+(i===n?.020:i?-.002:-.020)] as Vec),path.map((_p,i)=>w*(1-.80*i/n)*(i%2?1.2:1)),{around:5,steps:few?6:n+4,stuff:BARK,bind:cloth});}
  // Threads that still hang where the cloth has gone.
  const r=dice(8);for(let i=0;i<9;i+=few?2:1){const a=.55+(TAU-1.1)*(i+.6*r())/9,y=hem(a),[x,z]=wall(a,y),l=.05+.09*r();s.strand([[x*.99,y+.02,z*.99],[x+.01*(r()-.5),y-l*.5,z+.01*(r()-.5)],[x+.03*(r()-.5),y-l,z+.03*(r()-.5)]],.0026,.0012,{steps:2,flat:.8,stuff:SOAKED,bind:cloth});}
  // The doubled edge: up one front, round the nape, down the other. It stands proud of what the slit shows.
@@ -97,7 +98,7 @@ function coat(s:Sculpt,longer:number){
   // It lay folded in a chest for years: two lines down and three across have never gone out of it.
   kept=(x:number,y:number)=>{let most=0;for(const at of [-.052,.050])most=Math.max(most,1-smooth(0,.011,Math.abs(x-at)));for(const at of [1.33,1.06,.80])most=Math.max(most,.8*(1-smooth(0,.020,Math.abs(y-at-.05*x))));return most;},
   sag=(x:number,y:number)=>.5+.5*Math.sin(x*62+2.6*noise(y*2.1,2)+.8*Math.sin(y*5));
- s.net({nu:12,nv:few?20:25,stuff:WHITE,bind:cloth,occlusion:.4,at:(u,v,out)=>{const tear=.030*noise(u*7,5)+.07*smooth(.50,1,u)+.03*noise(u*23,1),y=mix(1.600,.62+tear,v),x=(u-.5)*2*Math.min(.096,along(COAT,y,1)*.80),e=edgeZ(y,by)+.0115-.0205,hidden=smooth(.066,.094,Math.abs(x));out.set(x,y+.022*smooth(.03,0,v),mix(e-.012*smooth(.035,0,v)-(.009*(1-sag(x,y))+.003*kept(x,y))*smooth(1.58,1.45,y),Math.min(e,edgeZ(y,Math.min(.12,Math.abs(x)))-.016),hidden));},
+ s.net({nu:12,nv:few?20:25,stuff:WHITE,bind:cloth,occlusion:.4,at:(u,v,out)=>{const tear=.030*noise(u*7,5)+.07*smooth(.50,1,u)+.03*noise(u*23,1),y=mix(1.600,.62+tear,v),x=(u-.5)*2*Math.min(.089,along(COAT,y,1)*.78),e=edgeZ(y,by)+.0115-.0205,hidden=smooth(.062,.084,Math.abs(x));out.set(x,y+.022*smooth(.03,0,v),mix(e-.012*smooth(.035,0,v)-(.009*(1-sag(x,y))+.003*kept(x,y))*smooth(1.58,1.45,y),Math.min(e,edgeZ(y,Math.min(.12,Math.abs(x)))-.032),hidden));},
   shade:p=>(.80+.20*sag(p.x,p.y))*(1-.20*kept(p.x,p.y)),
   blend:[[WASHED,p=>.62*strokes(p.x,p.y)],[{...MOMEN,color:'#8b7a5c'},p=>.42*smooth(.50,.66,noise(p.x*17+2,p.y*8,3))],[{...MOMEN,color:'#6b5d47'},p=>.55*Math.max(0,1-Math.abs(p.y-1.02-.05*noise(p.x*20,3)-.03*noise(p.x*60,8))/.014)],[{...MOMEN,color:'#4c4336'},p=>.9*(1-smooth(.64,.80+.10*noise(p.x*30,1),p.y))]]});
  // A cord of straw draws the waist in; it is sewn to the two fronts and never crosses the white.
@@ -109,7 +110,7 @@ function coat(s:Sculpt,longer:number){
 }
 function arms(s:Sculpt){
  for(const [k,d] of [['L',1],['R',-1]] as const){
-  const long=k==='L'?-.055:.075,joint=handOver(['chest','arm'+k,'fore'+k],[1.485,1.168],.045),sleeve:Bind=p=>{const t=smooth(.105,.175,Math.abs(p.x));return p.y>1.36?[['chest',1-t],['arm'+k,t]]:(joint as (p:THREE.Vector3,u:number,v:number)=>Weights2)(p,0,0);},
+  const long=k==='L'?-.055:.075,joint=handOver(['chest','arm'+k,'fore'+k],[1.485,1.168],.045),sleeve:Bind=p=>{const t=smooth(.105,.175,Math.abs(p.x));return p.y>1.36?[['chest',1-t],['arm'+k,t]]:(joint as (p:THREE.Vector3,u:number,v:number)=>Shares)(p,0,0);},
    crease=(p:THREE.Vector3)=>Math.abs(Math.sin(p.y*46+Math.atan2(p.x-d*.21,p.z+.02)*1.5+d+3*noise(p.y*9,d*5)))*smooth(1.46,1.36,p.y);
   // Empty cloth gathers behind the elbow, which is below it once the arm is lifted. The mouth is doubled and closed inside.
   s.loft([{at:[d*.070,1.525,-.004],rx:.040,rz:.068},{at:[d*.138,1.490,-.005],rx:.056,rz:.075},{at:[d*.184,1.405,-.007],rx:.048,rz:.066},{at:[d*.203,1.285,-.018],rx:.040,rz:.062},{at:[d*.213,1.165+Math.max(0,long),-.036],rx:.040,rz:.080},{at:[d*.223,1.045+long,-.056],rx:.037,rz:.114},{at:[d*.224,1.038+long,-.055],rx:.030,rz:.104},{at:[d*.222,1.12+long,-.036],rx:.027,rz:.066}],{around:14,steps:16,level:true,ends:[false,true],folds:{depth:.22,count:5,seed:d*2+7,from:.12,twist:1.7},stuff:AI,bind:sleeve,push:(p,u,v)=>{const c=crease(p)-.5,w=.015*c*(v<.70?1:0);p.x+=Math.sin(u*TAU)*w;p.z+=Math.cos(u*TAU)*w;if(v>.66&&v<.88)p.y-=(d>0?.085:.050)*(noise(u*9+d,1.7)+.5*noise(u*27,4)-.4)*smooth(.66,.78,v);},
@@ -120,7 +121,6 @@ function arms(s:Sculpt){
  }
  hand(s,{parent:'handL',at:[.222,.897,.011],side:1,size:.98,reach:1.28,stuff:HADA,nail:TSUME,curl:.34,spread:1.1});
 }
-type Weights2=readonly (readonly [string,number])[];
 /** The staff and the hand that has grown to it: four fingers closed for good, bark run over them like wax. */
 function staff(s:Sculpt){
  const [x,,z]=STAFF_AT,at=(a:number,y:number,c:number):Vec=>[x+a,GRIP+y,z+c],turn:readonly (readonly [number,number,number,number])[]=[[0,.0125,.003,0],[.05,.0145,0,.002],[.18,.0150,.004,-.002],[.40,.0165,-.003,.003],[.62,.0155,.003,.004],[.86,.0170,-.002,-.002],[1.02,.0150,0,0],[1.22,.0150,0,0],[1.30,.0180,.002,-.002],[1.42,.0165,0,.002],[1.45,.0135,0,0],[1.47,.0170,0,0],[1.50,.0120,0,0]];
@@ -157,7 +157,7 @@ function hat(s:Sculpt,variant:number){
  for(let i=0;i<9;i++){const a=-2.25+4.5*i/8+.12*(r()-.5),x=Math.sin(a),z=Math.cos(a),y=(q:number)=>hy+high(q,a)-.020-.010*(1-q);s.strand([[hx+x*.05,y(.11),hz+z*.05],[hx+x*.24,y(.52)-.004,hz+z*.24],[hx+x*.435,y(.945)+.004,hz+z*.435]],.0060,.0040,{steps:2,flat:.7,stuff:{...WARA,color:'#33291a'},bind:'hat'});}
  // The pad it rests on, tied in with four cords.
  s.net({nu:12,nv:3,closed:true,stuff:WARA,bind:'hat',at:(u,v,out)=>{const a=u*TAU,b=v*TAU;out.set(hx+Math.sin(a)*(.088+.012*Math.cos(b)),hy-.026+.015*Math.sin(b),hz+Math.cos(a)*(.088+.012*Math.cos(b)));}});
- for(const a of [.9,2.2,-2.2,-.9]){const x=Math.sin(a),z=Math.cos(a);s.strand([[hx+x*.088,hy-.030,hz+z*.088],[hx+x*.170,hy+.128,hz+z*.170]],.0050,.0042,{steps:1,flat:.8,stuff:WARA,bind:'hat'});}
+ for(const a of [.9,2.2,-2.2,-.9]){const x=Math.sin(a),z=Math.cos(a);s.strand([[hx+x*.090,hy-.026,hz+z*.090],[hx+x*.300,hy+high(.65,a)-.026,hz+z*.300]],.0050,.0036,{steps:1,flat:.8,stuff:CORD,bind:'hat'});}
 }
 function log(s:Sculpt){
  const mid:Vec=[0,1.69,.022],split=7*D,half=.122;
@@ -173,7 +173,7 @@ function log(s:Sculpt){
   const cut=h<-.09?(h+.09)*(.34*Math.sin(a+.9)-.16):h>.09?(h-.09)*(.6*noise(a*2+7,3)+.4*Math.sin(a-1)):0;
   out.set(mid[0]+Math.sin(a)*m,mid[1]+h+cut,mid[2]+Math.cos(a)*m*.96);return {q,blow:Math.max(0,1-Math.abs(h-p.step)/.016)};
  },v3=new THREE.Vector3(),gape=[-.150,-.100,-.066,-.040,-.012,.012,.040,.066,.100,.150],columns=[...gape,...edges.flatMap(e=>s.detail<1?[e-split]:[e-split-.045,e-split+.030]),TAU-.150],U=columns.length-1;
- s.net({stuff:{...KOBOKU,rough:.90,grain:.60},bind:'head',nu:U,nv:s.detail<1?7:12,exact:true,closed:true,ends:[true,true],at:(u,v,out)=>{const c=columns[Math.min(U-1,Math.round(u*U))],h=mix(half,-half,v);spot(split+c+(Math.abs(c)<.2?(crack(h)-split)*(1-Math.abs(c)/.2):0),h,out);},
+ s.net({stuff:{...KOBOKU,rough:.90,grain:.52},bind:'head',nu:U,nv:s.detail<1?7:12,exact:true,closed:true,ends:[true,true],at:(u,v,out)=>{const c=columns[Math.min(U-1,Math.round(u*U))],h=mix(half,-half,v);spot(split+c+(Math.abs(c)<.2?(crack(h)-split)*(1-Math.abs(c)/.2):0),h,out);},
   shade:p=>{const h=Math.max(-half,Math.min(half,p.y-mid[1])),{q,blow}=spot(Math.atan2(p.x-mid[0],(p.z-mid[2])/.96),h,v3);return (1-.95*smooth(.10,.6,q))*(.66+.5*noise(p.x*60,p.y*7,p.z*60)+.25*blow);},blend:[[{...KOBOKU,color:'#211b16',rough:.96},p=>.7*smooth(.45,.62,noise(p.x*15+1,p.y*9,p.z*15))]]});
  // What carries it: the staff's own wood, come up through the collar, two roots wound round it.
  s.loft([{at:[.004,1.44,-.040],rx:.040},{at:[-.004,1.52,-.034],rx:.032},{at:[.004,1.60,-.002],rx:.036}],{around:7,steps:6,stuff:BARK,bind:handOver(['chest','neck','head'],[1.53,1.585],.03),push:p=>jitter(p,.012)});

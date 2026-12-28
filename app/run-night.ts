@@ -1,4 +1,6 @@
 import type {ItemKind} from './item-bag.ts';
+import {enemyDirection} from './enemy-direction.ts';
+import type {Position} from './movement.ts';
 import {NightClock,chooseSleepers,nightConfig,type NightEvent} from './night-clock.ts';
 import type {RunProgress} from './run-progress.ts';
 import {riding,type Moment,type Place} from './run-state.ts';
@@ -11,18 +13,21 @@ const FIRST_NIGHT=180;
 const WAKE_PATIENCE=60;
 /** The bell of the shrine: whom it wakes, where it sends them, and what surviving it is worth. */
 export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
-  const {seed,camera,enemies,pursuer,cues,search}=place;
+  const {seed,camera,layout,enemies,pursuer,cues,search,works}=place;
   // Own seeded streams, so that beads, mirrors and the finale keep their places whatever the bell does.
   let random=seededRandom(seed^0x7a11),clock=new NightClock(nightConfig('normal')),waking=0,patience=0,sealed=0;
   /** `deserted`: the visitor was caught during a hunt, so nobody goes to the spot any more. */
   let reward:ItemKind|null=null,finalePhase:0|1|2|null=null,deserted=false;
+  // Every bell of the night hangs in the tower, if there is one: he hears from where, and how far away.
+  const tower=layout.structures.placed.find(p=>p.kind==='shoro')?.centre;
+  const from=()=>{if(!tower)return {};const d=enemyDirection(camera.position,tower,camera.rotation.y);return {distance:d.distance,angle:d.angle};};
   const asleep=()=>{let n=0;for(const e of enemies.actors)if(e.dormant)n++;return n;};
   const toll=(ev:Extract<NightEvent,{kind:'toll'}>)=>{
     enemies.modifiers.blueBalance=clock.blueBalance;
     // Whoever fell asleep under the flash rises with the next bell, beside those whose turn it is.
     waking+=Number.isFinite(ev.wake)?ev.wake+sealed:asleep();sealed=0;patience=WAKE_PATIENCE;
     enemies.hunt(ev.origin,ev.floor,clock.config.hunters,clock.config.huntSeconds,random);search.tolled(ev.origin);
-    cues.push({kind:'bell',beat:'toll',count:ev.phase+1});
+    cues.push({kind:'bell',beat:'toll',count:ev.phase+1,...from()});works?.toll(Math.min(3,ev.tolls) as 1|2|3);
   };
   const huntEnds=(survived:boolean)=>{
     if(survived){run.hunts++;reward=tools.reward();}
@@ -41,13 +46,20 @@ export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
     get spot(){return clock.state==='warning'||clock.state==='hunt'&&!deserted?clock.origin:null;},
     step(live:number,chase:boolean){
       for(const ev of clock.step({liveDt:live,elapsed:run.elapsed,chasing:chase,riding:riding(place),player:camera.position,floor:now.elevation})){
-        if(ev.kind==='warning'){deserted=false;cues.push({kind:'bell',beat:'warning',count:1});}
+        if(ev.kind==='warning'){deserted=false;cues.push({kind:'bell',beat:'warning',count:1,...from()});}
         else if(ev.kind==='toll')toll(ev);
         else if(ev.kind==='hunt-end')huntEnds(ev.survived);
         else cues.push({kind:'bell',beat:'lull',count:0});
       }
       wake(live);
     },
+    /** The visitor has struck the bell himself; false: it stays silent. The cue is the one of every warning. */
+    strike(at:Position,floor=0){
+      const calm=clock.state!=='warning';if(now.mode==='gallery'||!clock.strike(at,floor))return false;
+      deserted=false;if(calm)cues.push({kind:'bell',beat:'warning',count:1,...from()});return true;
+    },
+    /** So many seconds of quiet, bought by what a machine did. */
+    rest(seconds:number){clock.rest(seconds);},
     pickup(color:'blue'|'red'|'gold'){clock.pickup(color);},
     /** What was offered buys time; true when it bought any. */
     purify(used:Beads){return clock.purify(used)>0;},

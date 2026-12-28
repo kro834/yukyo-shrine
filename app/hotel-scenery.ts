@@ -6,11 +6,11 @@ import type {HotelElevator} from './hotel-elevator.ts';
 import {surfaceUV} from './surface-uv.ts';
 import {agedFinish} from './surface-finish.ts';
 
-export const HOTEL_MATERIALS={hotelBulb:{color:'#c4b89d',emissive:'#e2b889',emissiveIntensity:1.5,roughness:1},hotelLampShade:{color:'#d2b99a',emissive:'#bf8851',emissiveIntensity:.32,roughness:1,side:THREE.DoubleSide},hotelLinen:{color:'#d1cfc3',roughness:.96,side:THREE.DoubleSide},hotelOak:{color:'#51463b',roughness:.55},hotelLeather:{color:'#282a28',roughness:.54},hotelBrass:{color:'#95876b',roughness:.48,metalness:.8},hotelShade:{color:'#b7ada0',roughness:1},hotelPorcelain:{color:'#c5c4bc',roughness:.22},hotelGlass:{color:'#121920',roughness:.30,metalness:.12}} as const;
+export const HOTEL_MATERIALS={hotelBulb:{color:'#c4b89d',emissive:'#e2b889',emissiveIntensity:1.5,roughness:1},hotelLampShade:{color:'#d2b99a',emissive:'#bf8851',emissiveIntensity:1.1,roughness:1,side:THREE.DoubleSide},hotelLinen:{color:'#d1cfc3',roughness:.96,side:THREE.DoubleSide},hotelOak:{color:'#51463b',roughness:.55},hotelLeather:{color:'#282a28',roughness:.54},hotelBrass:{color:'#95876b',roughness:.48,metalness:.8},hotelShade:{color:'#b7ada0',roughness:1},hotelPorcelain:{color:'#c5c4bc',roughness:.22},hotelGlass:{color:'#121920',roughness:.30,metalness:.12}} as const;
 type Mat=keyof typeof HOTEL_MATERIALS|'parallelPaint'|'parallelCarpet'|'parallelVelvet'|'parallelTiles'|'parallelCeiling'|'parallelGreen'|'steel'|'black'|'light'|'coolLight'|'concrete'|'earth'|'planks'|'water';
 export type HotelAdd=(g:THREE.BufferGeometry,m:Mat)=>void;
 export type HotelFixture=(x:number,y:number,z:number,color:string)=>void;
-export type HotelBed={x:number;z:number;yaw:number;width:number};
+export type HotelBed={x:number;z:number;yaw:number;width:number;/** Height of its floor. */y?:number};
 const box=(add:HotelAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:Mat,round=0)=>add((round?chamferedBox(w,h,d,round):new THREE.BoxGeometry(w,h,d)).translate(x,y,z),m);
 export function hotelTextureUV(g:THREE.BufferGeometry,m:string){if(!m.startsWith('hotel')||g.userData.surfaceUV==='authored')return;surfaceUV(g,m==='hotelLinen'?3.5:m==='hotelOak'?.35:1);g.userData.surfaceUV='authored';}
 export function hotelLamp(add:HotelAdd,x:number,y:number,z:number,fixture:HotelFixture,floor=0){
@@ -32,7 +32,7 @@ export function buildHotelCell(c:Cell,grid:Map<string,Cell>,add:HotelAdd,fixture
   p(0,h-.005,0,3.9,.025,3.9,'hotelGlass');
  }
  const service=a==='service'||a==='kitchen'||a==='archive';
- if((c.x*3+c.z*5)%5===0&&!skipCeiling){
+ if((c.section?c.lamp===true:(c.x*3+c.z*5)%5===0)&&!skipCeiling){
   p(0,h-.035,0,service?1.2:.14,.06,service?.19:.14,'hotelBrass');p(0,h-.07,0,service?1.1:.07,.018,service?.10:.07,'hotelBulb');
   fixture(x,floor+h-.17,z,service?'#b3c2bc':'#d8bfa3');
  }

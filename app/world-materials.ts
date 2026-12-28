@@ -13,6 +13,7 @@ import {agedFinish} from './surface-finish.ts';
 import {fabricFinish} from './fabric-finish.ts';
 import {terrainFinish} from './terrain-finish.ts';
 import {lampFinish} from './lamp-finish.ts';
+import {createGardenMaterials,finishGardenMaterials} from './garden-materials.ts';
 
 /** Every shared surface of a place with its own finish. Photographs are added later by the surface library. */
 export function createWorldMaterials(reflections:boolean){
@@ -72,6 +73,7 @@ export function createWorldMaterials(reflections:boolean){
     outdoorTimber:new THREE.MeshStandardMaterial({color:'#b3b4ad',roughness:.98,vertexColors:true}),
     pottery:new THREE.MeshPhysicalMaterial({color:'#637066',roughness:.42,metalness:0,ior:1.48,clearcoat:.8,clearcoatRoughness:.23}),
     grass:new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.94,vertexColors:true,side:THREE.DoubleSide}),
+    ...createGardenMaterials(),
   };
   for(const [name,material] of Object.entries(mats))material.name=name;
   agedFinish(mats.wood,'wood');agedFinish(mats.dark,'wood');agedFinish(mats.paper,'paper');agedFinish(mats.plaster,'plaster');agedFinish(mats.tatami,'tatami');
@@ -81,7 +83,7 @@ export function createWorldMaterials(reflections:boolean){
   agedFinish(mats.red,'lacquer');agedFinish(mats.tile,'tile');agedFinish(mats.planks,'wood');agedFinish(mats.pavement,'stone');
   terrainFinish(mats.earth);terrainFinish(mats.rock);terrainFinish(mats.bank);bankShoreFinish(mats.bank);
   const syncBankPath=installBankPathFinish(mats.bank,mats.earth);
-  const waterClock={value:0};waterFinish(mats.water,waterClock);
+  const waterClock={value:0};waterFinish(mats.water,waterClock);finishGardenMaterials(mats,waterClock);
   const waterReflection=waterReflectionUniforms();
   if(reflections)reflectedWaterFinish(mats.water,waterReflection);
   lampFinish(mats.light,'paper');lampFinish(mats.washiLit,'paper');lampFinish(mats.coolLight,'diffuser');

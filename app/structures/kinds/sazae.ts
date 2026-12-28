@@ -2,7 +2,7 @@ import {ALL,NX,NY,PX,PY} from '../../static-batch.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
 import {box,flat,plan,winder} from '../plan.ts';
 import type {Kind} from '../types.ts';
-import {raiseShell,SHAFT,styleOf,type Style} from './sazae-crowns.ts';
+import {raiseShell,SHAFT,styleOf,type Dress} from './sazae-crowns.ts';
 import {face,quarter,type Line} from './sazae-wall.ts';
 
 /** 栄螺堂. Two stairs wind up to one chamber and never meet. The house is its own image turned by half a circle, so one
@@ -23,7 +23,7 @@ const add=(l:Line,h:number):Line=>typeof l==='number'?l+h:[l[0]+h,l[1]+h];
 const climb=(h:number,u0:number,u1:number):readonly [number,number]=>[h+RISE*u0,h+RISE*u1];
 
 /** A quarter turn of the stair about the corner (x,z): from the open side along a to the one along b, h higher. */
-function stair(b:Bench,s:Style,fine:boolean,x:number,z:number,a:readonly [number,number],c:readonly [number,number],h:number){
+function stair(b:Bench,s:Dress,fine:boolean,x:number,z:number,a:readonly [number,number],c:readonly [number,number],h:number){
   const at=(t:number,r:number,over=0,y=h+STEP*t):P3=>{const k=t*Math.PI/2,C=Math.cos(k),S=Math.sin(k),l=r<1?r:r-4+4/Math.max(C,S);return [x+l*(C*a[0]+S*c[0]),y+over,z+l*(C*a[1]+S*c[1])];};
   const n=fine?8:4,left=a[1]*c[0]-a[0]*c[1]>0;
   for(let i=0;i<n;i++){const p=at(i/n,.5),q=at(i/n,4),d=at((i+1)/n,4),e=at((i+1)/n,.5);if(left)b.quad(s.floor,p,q,d,e,[p,q]);else b.quad(s.floor,q,p,e,d,[p,q]);}
@@ -31,7 +31,7 @@ function stair(b:Bench,s:Style,fine:boolean,x:number,z:number,a:readonly [number
   for(let i=0;i<n;i++){const t=i/n;b.beam(at(t,.55,.02),at(t,3.86,.02),.07,.05,s.cleat,false);}
 }
 /** One wall as seen from the stair: boards up to the hip, the climbing band, plaster to the ceiling. */
-function inside(s:Style,fine:boolean,f:ReturnType<typeof face>,long:number,h:number,lit:boolean,hole?:readonly [number,number]){
+function inside(s:Dress,fine:boolean,f:ReturnType<typeof face>,long:number,h:number,lit:boolean,hole?:readonly [number,number]){
   const floor=climb(h,0,long),run:Line=s.wrong?[floor[1],floor[0]]:floor,low=add(run,SILL),high=add(run,HEAD),on=(l:Line,u:number)=>typeof l==='number'?l:l[0]+(l[1]-l[0])*u/long;
   f.fill(s.wall,0,long,add(floor,-.25),low);f.fill(lit?s.paper:s.panel,0,long,low,high);if(lit)f.bars(s.line,0,long,low,high,fine?.42:1);
   if(hole){const [u0,u1]=hole,sill=(u:number)=>on(high,u)+.2;f.fill(s.panel,0,u0,[on(high,0),on(high,u0)],PLATE);f.fill(s.panel,u1,long,[on(high,u1),on(high,long)],PLATE);f.fill(s.panel,u0,u1,[on(high,u0),on(high,u1)],[sill(u0),sill(u1)]);f.fill(s.panel,u0,u1,5.75,PLATE);}
@@ -39,7 +39,7 @@ function inside(s:Style,fine:boolean,f:ReturnType<typeof face>,long:number,h:num
   f.line(s.line,0,long,add(low,-.05),.13,.07);f.line(s.line,0,long,add(high,.05),.13,.07);
 }
 /** The boarded wall outside, the trunk by the door, the canopy, the half of the stair behind it. */
-function* half(b:Bench,s:Style,fine:boolean):Generator<void>{
+function* half(b:Bench,s:Dress,fine:boolean):Generator<void>{
   const west=face(b,-6,6,0,-1,-1,0),north=face(b,-6,-6,1,0,0,-1),strips=(f:typeof west,u0:number,u1:number,lo:Line,hi:Line)=>{if(fine&&s.strips)f.bars(s.wall,u0,u1,lo,hi,.67,.09);};
   // Outside, west: the end of the other stair's band, the door, the beginning of ours.
   const tail=climb(TOP,0,4),end=climb(TOP,0,3.13),a2=climb(STEP,0,4),n1=climb(1.5*STEP,0,12);

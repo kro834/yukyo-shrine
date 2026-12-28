@@ -12,9 +12,11 @@ import type {PlayMode} from './play-mode.ts';
 import {Posture} from './posture.ts';
 import {NEUTRAL_OMEN,type OmenParams} from './run-omens.ts';
 import type {createSectorLayout} from './sector-layout.ts';
+import type {RunStructures} from './run-structures.ts';
 import type {ShrineGoal} from './shrine-goal.ts';
 import type {Doors,Enemies,Enemy} from './shrine-gameplay.ts';
 import type {StageId} from './stage-profile.ts';
+import type {StructurePlan} from './structures/types.ts';
 import type {Search,Signals} from './world-contract.ts';
 import type {CueQueue} from './world-cues.ts';
 
@@ -29,6 +31,12 @@ export type Place={
   /** The stream that chose altar, gold and mirrors; the finale and the place of waking go on drawing from it. */
   random:()=>number;placeName:(p:Position,elevation:number)=>string;
   search:Search;signals:Signals;cues:CueQueue;
+  /** What stands in the house beside its rooms, and how high its floors are drawn; null where there is none. */
+  structures?:StructurePlan;raised:(x:number,z:number)=>number|null;
+  /** Lamps that a structure turns up and down. */
+  house?:{readonly lamps:readonly {readonly power?:number}[];readonly namedLamps:ReadonlyMap<string,readonly number[]>};
+  /** What moves in the structures and answers a hand; the rules add it themselves. */
+  works?:RunStructures;
 };
 /** This moment, as all parts of a run see it. One object, changed in place; the part named with a field is the only one
  * that writes it. */
@@ -43,7 +51,7 @@ export type Moment={
   fx:PactEffects;
 };
 export const createMoment=():Moment=>({mode:'normal',omen:NEUTRAL_OMEN,awake:false,elevation:0,walls:[],posture:new Posture(),hunted:false,hearers:0,fx:NO_PACT});
-/** On the lift or the cart: the legs, the hands and the bell have to wait. */
-export const riding=({elevator,circus}:Pick<Place,'elevator'|'circus'>)=>!!elevator?.riding||!!circus?.riding;
+/** On the lift or the cart, or in the air: the legs, the hands and the bell have to wait. */
+export const riding=({elevator,circus,works}:Pick<Place,'elevator'|'circus'|'works'>)=>!!elevator?.riding||!!circus?.riding||!!works?.riding;
 /** Metres over the ground, whatever the storeys. */
 export const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z);

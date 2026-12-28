@@ -20,6 +20,7 @@ export class Sightlines{
  private readonly links:Int32Array;private readonly sky:Uint8Array;
  // Interval arriving through a west/east edge (0–3) and through a north/south edge (4–7): left x, left z, right x, right z.
  private readonly beam:Float32Array;private readonly has:Uint8Array;private readonly queued:Uint8Array;private readonly queue:Int32Array;private touched:Int32Array;private touchedCount=0;
+ private more:{each(visit:(x:number,z:number)=>void):void}|null=null;
  private x=NaN;private z=NaN;private layer=-1;private range=0;
  /** Which doors were ajar at the last look. */
  private readonly ajar:Uint8Array;private readonly terraces:readonly number[];
@@ -57,7 +58,8 @@ export class Sightlines{
   this.x=x;this.z=z;this.layer=layer;this.range=range;
   for(let i=0;i<this.touchedCount;i++){const at=this.touched[i];this.seen[at]=0;this.has[at]=0;}
   this.touchedCount=0;this.near.fill(0);this.openAir=false;
-  const gx=x/SIZE-this.minX,gz=z/SIZE-this.minZ,cx=Math.round(gx),cz=Math.round(gz);
+  // Exactly between two cells every edge test below would be a tie: stand a few micrometres inside one of them.
+  const off=(v:number)=>Math.abs(v-Math.floor(v)-.5)<1e-6?v+2e-6:v,gx=off(x/SIZE-this.minX),gz=off(z/SIZE-this.minZ),cx=Math.round(gx),cz=Math.round(gz);
   this.lost=!(cx>0&&cz>0&&cx<this.columns-1&&cz<this.rows-1)||this.terraces.includes(layer);if(this.lost)return true;
   const {columns,rows,beam,has,queue,queued,area}=this,reach=(range/SIZE)**2,size=queue.length;let head=0,tail=0;
   const push=(at:number)=>{if(queued[at])return;queued[at]=1;queue[tail]=at;tail=(tail+1)%size;};
@@ -100,8 +102,13 @@ export class Sightlines{
    const at=this.touched[t],cell=at%area,i=cell%columns,j=(cell-i)/columns,slab=-2-this.links[at];
    for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const a=i+dx,b=j+dz;if(a>=0&&b>=0&&a<columns&&b<rows){this.near[at+dz*columns+dx]=1;if(slab>=0)this.near[slab+dz*columns+dx]=1;}}
   }
+  if(this.more&&layer===0){this.openAir=true;this.more.each((x,z)=>{const i=this.index(x,z);if(i>=0)this.near[i]=1;});}
   return true;
  }
+ /** Cells of the ground storey that a lookout shows beside what the walls let through; they come from `lookoutAt` of structures/look.ts.
+  * For drawing only: `seen`, by which lamps and masks go, stays as it is. */
+ alsoSee(set:{each(visit:(x:number,z:number)=>void):void}|null){if(set!==this.more){this.more=set;this.x=NaN;}}
+ get above(){return this.more!==null;}
  /** Whether something standing at a world position could be in view. */
  sees(x:number,z:number,layer=0){
   if(this.lost||this.openAir&&layer>0&&this.terraces.includes(layer))return true;const i=this.index(Math.round(x/SIZE),Math.round(z/SIZE));return i<0||this.near[layer*this.area+i]===1;

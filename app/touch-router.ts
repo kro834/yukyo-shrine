@@ -13,6 +13,12 @@ type Role='look'|'armed'|'held'|'wheel';
 type Finger={role:Role;slot:SlotId|null;petal:PetalId|null;turn:boolean;x0:number;y0:number;x:number;y:number;ax:number;ay:number;t0:number;far:boolean};
 type Key=`${SlotId}${''|'*'}`;
 export type Contact={id:number;x:number;y:number};
+/** What a tap on 道具 does. Whoever is hunted lays a ward at once; without one the kit opens if a mirror lies in it, for no other
+ * finger reaches the mirror. In peace a bag with one kind of thing needs no choice. `kinds`: what is in the bag. */
+export function kitRule(kinds:readonly PetalId[],hunted:boolean,finale:boolean):Pick<TouchState,'instantKit'|'only'>{
+ const mirror=kinds.includes('mirror');
+ return hunted||finale?{instantKit:!mirror||hunted&&kinds.includes('ward'),only:null}:{instantKit:kinds.length<2,only:kinds.length===1?kinds[0]:null};
+}
 /** Browsers now and then lose the end of a touch (a sheet slides in, an element goes away). The list of a TouchEvent is always complete:
  * whoever we believe down beyond its length is not, and it is the one farthest from all that are. */
 export function strays(believed:readonly Contact[],glass:readonly {x:number;y:number}[]):number[]{

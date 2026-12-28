@@ -13,10 +13,10 @@ type Slot={lamp:number;next:number;gain:number};
  * they are dark. The light itself is worked out in `lampFieldFinish`. */
 export class LampStreaks{
  private readonly slots:Slot[]=Array.from({length:STREAK_SLOTS},()=>({lamp:-1,next:-1,gain:0}));
- private readonly u:LampFieldUniforms;private readonly pale:number;private readonly lift?:(x:number,z:number)=>number;
+ private readonly u:LampFieldUniforms;private readonly pale:number;private readonly lift?:(x:number,z:number,floor?:number)=>number;
  private count=STREAKS.high;private lamps:readonly FieldLamp[]=[];private burning:(i:number)=>boolean|number=()=>true;
  /** `pale` as for the lamp field; `lift` where the ground rises. */
- constructor(u:LampFieldUniforms,o:{pale?:number;lift?:(x:number,z:number)=>number}={}){this.u=u;this.pale=o.pale??0;this.lift=o.lift;}
+ constructor(u:LampFieldUniforms,o:{pale?:number;lift?:(x:number,z:number,floor?:number)=>number}={}){this.u=u;this.pale=o.pale??0;this.lift=o.lift;}
  configure(q:GraphicsQuality){this.count=Math.min(STREAK_SLOTS,STREAKS[q]);for(let i=this.count;i<STREAK_SLOTS;i++)this.slots[i].next=-1;}
  /** Every 220 ms or so. `burning` may name the power a lamp has at the moment, for lamps that dim or were lit later.
   * `clear` is asked only for the nearest few. `way`, the view on the floor plan, puts lamps ahead first. */
@@ -40,7 +40,7 @@ export class LampStreaks{
    if(s.lamp!==s.next){s.gain=Math.max(0,s.gain-fade);if(s.gain===0)s.lamp=s.next;}else if(s.lamp>=0)s.gain=Math.min(1,s.gain+fade);
    const l=lamps[s.lamp],place=u.streakLamp.value[k],light=u.streakColor.value[k];if(!l||s.gain===0){place.w=0;continue;}
    const now=this.burning(s.lamp),power=typeof now==='number'?now>0?now:0:now?l.power:0,[r,g,b]=l.color,white=this.pale,keep=(1-white)/Math.max(r,g,b,1e-6);
-   place.set(l.x,l.y+(this.lift?.(l.x,l.z)??0),l.z,s.gain);light.setRGB((r*keep+white)*power,(g*keep+white)*power,(b*keep+white)*power);last=k+1;
+   place.set(l.x,l.y+(l.lift??this.lift?.(l.x,l.z,l.floor)??0),l.z,s.gain);light.setRGB((r*keep+white)*power,(g*keep+white)*power,(b*keep+white)*power);last=k+1;
   }
   u.streakCount.value=last;
  }

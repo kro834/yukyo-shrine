@@ -104,7 +104,7 @@ test('an encounter ends two seconds after the last look, however long the look w
 
 test('a glimpse does not cut short the calm a capture or an escape has earned',()=>{
  for(const mode of MODES){
-  const d=new EncounterDirector(TEMPO[mode]);d.captured();let t=0;for(;t<3;t+=DT)d.step(input());d.step(input({contact:true}));t+=DT;assert.equal(d.state,'contact');
+  const d=new EncounterDirector(TEMPO[mode]);d.captured();let t=0;for(;t<3;t+=DT)d.step(input());d.step(input({contact:true}));t+=DT;assert.equal(`${d.state}`,'contact');
   while(d.state!=='quiet'&&t<200){d.step(input());t+=DT;}assert.ok(Math.abs(t-TEMPO[mode].capture)<=2*DT+1e-6,mode+' '+t);
   // One that comes near the end still earns its own.
   const e=new EncounterDirector(TEMPO[mode]);e.captured();for(t=0;t<TEMPO[mode].capture-1;t+=DT)e.step(input());e.step(input({contact:true}));while(e.state==='contact')e.step(input());for(t=0;e.state==='relief'&&t<200;t+=DT)e.step(input());assert.ok(Math.abs(t-TEMPO[mode].glimpse)<=DT+1e-6,mode+' '+t);

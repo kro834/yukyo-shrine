@@ -5,7 +5,7 @@ import type {StageId} from '../stage-profile.ts';
 import {SECOND_DECK} from '../vertical-layout.ts';
 import {COURTS,courtPlans} from './kinds/court.ts';
 import butai,{courtPlan as nageiredo} from './kinds/butai.ts';
-import * as rinzo from './kinds/rinzo.ts';
+import {revolvingDoor} from './kinds/rinzo.ts';
 import {columns,turned} from './lift.ts';
 import {closed,DIR,SIZE,spin,stand,walked,type Met} from './plan.ts';
 import {assemble,cellCode,inSpan,SPAN} from './shell.ts';
@@ -185,7 +185,7 @@ class Ground{
 function firstCourt(stage:StageId):{kind:Pick<Kind,'id'|'name'|'top'|'tris'>;plans:readonly Plan[]}|null{
   const own=COURTS[stage];if(own)return {kind:{id:'court',name:()=>own.name,top:own.top,tris:own.tris},plans:courtPlans(stage)};
   if(stage==='mountain')return {kind:butai,plans:[nageiredo]};
-  const {courtPlan}=rinzo as {courtPlan?:Plan};return stage==='ultrareal'&&courtPlan?{kind:rinzo.default,plans:[courtPlan]}:null;
+  return stage==='ultrareal'?{kind:{...revolvingDoor,id:'rinzo',name:()=>revolvingDoor.name},plans:revolvingDoor.plans}:null;
 }
 
 /** All structures of one world. Every family draws from a stream of its own, so switching one off moves no other draw. */
@@ -285,11 +285,13 @@ function findRoom(ground:Ground,kind:Kind|undefined,random:()=>number,clear:Clea
   const list=near.some(f=>f.bead)?near.filter(f=>f.bead):near;if(!list.length)return false;const f=list[Math.floor(pick*list.length)];
   return add(kind,plan,{x:f.x,z:f.z,turn:f.turn,met:[],way:0});
 }
+/** Edges of the second deck that a wall closes, by their middle in cells. Where the annex joins it there is none to open. */
+const DECK_WALLS=new Set(SECOND_DECK.walls.map(w=>Math.round((w.minX+w.maxX)/4)+','+Math.round((w.minZ+w.maxZ)/4)));
 /** 水昇り hangs in a free cell just outside the edge of the second deck, over a lane that runs in under that edge. */
 function findDeckEdge(ground:Ground,kind:Kind|undefined,random:()=>number,clear:Clear,add:Add){
   if(!kind?.max)return false;const plan=kind.plans[0],found:{x:number;z:number;turn:number;met:Met[]}[]=[],pick=random();
   for(const c of SECOND_DECK.grid.values())for(let d=0;d<4;d++){
-    const x=c.x-DIR[d][0],z=c.z-DIR[d][1];if(SECOND_DECK.grid.has(x+','+z)||!ground.lane[cellCode(c.x,c.z)]||!ground.free[cellCode(x,z)]||!clear(x,z))continue;
+    const x=c.x-DIR[d][0],z=c.z-DIR[d][1];if(SECOND_DECK.grid.has(x+','+z)||!ground.lane[cellCode(c.x,c.z)]||!ground.free[cellCode(x,z)]||!DECK_WALLS.has((x+c.x)+','+(z+c.z))||!clear(x,z))continue;
     const lay=laysOf(plan).find(l=>l.ports[0].to===d);if(lay)found.push({x,z,turn:lay.turn,met:[{mouth:0,stub:0}]});
   }
   if(!found.length)return false;return add(kind,plan,{...found[Math.floor(pick*found.length)],way:0});

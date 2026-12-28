@@ -242,14 +242,18 @@ export function probe({seed,scale,clock,storage,blind}){
     const own=e.getBoundingClientRect();if(own.width<=2&&own.height<=2)continue;
     const scroller=clipped(e);if(scroller&&!inside(r,scroller.getBoundingClientRect()))continue;
     const cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2,inWindow=cx>=0&&cy>=0&&cx<W&&cy<H;if(inWindow&&![.5,.2,.8].some(k=>shown(e,r.left+r.width*k,cy)))continue;
-    const stretch=e.offsetHeight>0&&!(e instanceof SVGElement)?own.height/e.offsetHeight:1,px=parseFloat(s.fontSize)*(e instanceof SVGElement?(e.getScreenCTM?.()?.a??1):Math.abs(stretch-1)<.02?1:stretch);
+    // offsetHeight is rounded: less than a pixel of difference is no scale.
+    const stretch=e.offsetHeight>0&&!(e instanceof SVGElement)&&Math.abs(own.height-e.offsetHeight)>=1?own.height/e.offsetHeight:1,px=parseFloat(s.fontSize)*(e instanceof SVGElement?(e.getScreenCTM?.()?.a??1):Math.abs(stretch-1)<.02?1:stretch);
     if(px<11.95)say('small text',e,text,px.toFixed(1)+' px');
     // A strip that slides under its own frame cuts its words on purpose.
     let frame=e;while(frame&&frame!==document.body&&getComputedStyle(frame).overflowX==='visible')frame=frame.parentElement;const cutter=frame&&frame!==document.body&&frame!==document.documentElement?frame:null;
     const visible=cutter?{left:Math.max(r.left,cutter.getBoundingClientRect().left),right:Math.min(r.right,cutter.getBoundingClientRect().right),top:r.top,bottom:r.bottom}:r;
     if(!scroller&&visible.right>visible.left&&(visible.left<-1||visible.right>W+1||visible.top<-1||visible.bottom>H+1))say('outside the window',e,text,[visible.left,visible.top,visible.right,visible.bottom].map(Math.round).join(' '));
     if(cutter&&!scroller&&!cutter.closest('[aria-hidden=true]')&&s.textOverflow!=='ellipsis'){const c=cutter.getBoundingClientRect();if(r.right>c.right+2||r.left<c.left-2||r.bottom>c.bottom+r.height*.45)say('cut off',e,text,'by '+pathOf(cutter));}
-    words.push({e,text,r,alpha:opacity(e)});
+    if(visible.right-visible.left<2)continue;
+    // The box of a line is nearly half as high again as its letters: what lies in that margin covers nothing.
+    const air=parseFloat(s.fontSize)*.2,flat=s.writingMode==='horizontal-tb';
+    words.push({e,text,r:flat?{left:visible.left,right:visible.right,top:r.top+air,bottom:r.bottom-air,width:visible.right-visible.left,height:r.height-2*air}:{left:r.left+air,right:r.right-air,top:r.top,bottom:r.bottom,width:r.width-2*air,height:r.height},alpha:opacity(e)});
    }
    const presses=[...document.querySelectorAll(CONTROLS)].filter(e=>!e.disabled&&opacity(e)>.05&&getComputedStyle(e).visibility!=='hidden'&&e.getClientRects().length&&!e.closest('[hidden],.sr-only')).map(e=>({e,r:e.getBoundingClientRect(),text:labelOf(e)})).filter(o=>o.r.width>2&&o.r.height>2);
    for(const o of presses){
@@ -270,7 +274,7 @@ export function probe({seed,scale,clock,storage,blind}){
     say('overlap',a.e,a.text+' / '+b.text,pathOf(b.e)+' '+Math.round(w)+' x '+Math.round(h));
    }
    const page=document.scrollingElement;if(page&&(page.scrollWidth>W+1||page.scrollHeight>H+1)&&getComputedStyle(document.body).overflow!=='hidden'&&getComputedStyle(page).overflow!=='hidden')faults.push({kind:'page scrolls',at:'html',text:'',detail:page.scrollWidth+' x '+page.scrollHeight});
-   return {faults,words:words.length,controls:presses.filter(o=>o.live).length,nodes:document.querySelectorAll('body *').length};
+   return {faults,words:words.length,controls:presses.filter(o=>o.live).length,nodes:document.querySelectorAll('body :not(script,style,link,template)').length};
   }finally{style.remove();}
  };
  /** Finds a control by selector or by what it says; the middle of what is visible of it. */

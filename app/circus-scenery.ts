@@ -17,7 +17,7 @@ export const CIRCUS_MATERIALS={
 } as const;
 export type CircusMaterial=keyof typeof CIRCUS_MATERIALS|'wood'|'planks'|'rope';
 export type CircusAdd=(g:THREE.BufferGeometry,material:CircusMaterial)=>void;
-type Cell={x:number;z:number;h:number;kind:string};
+type Cell={x:number;z:number;h:number;kind:string;section?:string;lamp?:boolean};
 type Wall={x:number;z:number;h:number;alongX:boolean;insideX:number;insideZ:number;twoSided?:boolean};
 type Layout={grid:Map<string,Cell>;rooms?:readonly {x1:number;x2:number;z1:number;z2:number}[]};
 const box=(add:CircusAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:CircusMaterial)=>add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),m);
@@ -26,25 +26,30 @@ function rod(add:CircusAdd,a:THREE.Vector3,b:THREE.Vector3,r:number,m:CircusMate
 export const circusCentral=(x:number,z:number)=>Math.abs(x)<=34&&Math.abs(z)<=34;
 export const circusRoofHeight=(x:number,z:number)=>6.15+5.85*(1-Math.min(1,Math.max(Math.abs(x),Math.abs(z))/34));
 
-/** Return true when the caller should skip the normal ground-cell floor/ceiling.
- * The central roof is emitted separately, including above nonwalkable gaps.
- * Other circus aisles have segmented low backstage rafters; all remain <=4.35 m.
- */
-export function buildCircusCell(c:Cell,add:CircusAdd,fixture?:(x:number,y:number,z:number,color:string)=>void){
- const x=c.x*4,z=c.z*4;
- box(add,x,-.13,z,4,.26,4,'planks');
+/** Height of the cloth over a cell: the canopy over the ring, the real height of the plan over halls, crossings and the file
+ * of hoops, and the low backstage canvas of 4.25 m, where the walls end, over everything else. */
+export function circusCeiling(c:Cell){
+ if(circusCentral(c.x*4,c.z*4))return circusRoofHeight(c.x*4,c.z*4);
+ return c.section==='hall'?c.h:c.section==='crossing'||c.section==='torii'?Math.min(c.h,5):Math.min(c.h,4.25);
+}
+/** Without `o` the cell of the old lattice. `bare`: the floor is somebody else's; `open`: so is the ceiling; `dark`: no lamp;
+ * `beside`: where the lamp hangs when the middle has to stay clear for tall masks.
+ * The central roof is emitted separately, including above nonwalkable gaps. */
+export function buildCircusCell(c:Cell,add:CircusAdd,fixture?:(x:number,y:number,z:number,color:string)=>void,o:{bare?:boolean;open?:boolean;dark?:boolean;beside?:readonly [x:number,z:number]}={}){
+ const x=c.x*4,z=c.z*4,central=circusCentral(x,z),ceiling=circusCeiling(c);
+ if(!o.bare)box(add,x,-.13,z,4,.26,4,'planks');
  // Small sunk board joints; no floor geometry rises into the walking surface.
- if(!circusCentral(x,z)){
-  const y=Math.min(c.h,4.25);
-  box(add,x,y+.035,z,4,.07,4,(Math.floor(c.x/3)+Math.floor(c.z/3))%2?'circusDark':'circusRed');
-  box(add,x,y-.10,z,4,.13,.08,'circusMetal');
+ if(!central&&!o.open){
+  box(add,x,ceiling+.035,z,4,.07,4,(Math.floor(c.x/3)+Math.floor(c.z/3))%2?'circusDark':'circusRed');
+  // A low ceiling keeps its batten above the cloth, where no mask can touch it.
+  if(ceiling>=3)box(add,x,ceiling-.10,z,4,.13,.08,'circusMetal');
  }
- const central=circusCentral(x,z),lit=central?(c.x===0||c.z===0)&&(c.x+c.z)%4===0:(c.x+c.z)%7===0;
- if(lit){
-  const ceiling=central?circusRoofHeight(x,z):Math.min(c.h,4.25),y=Math.min(3.38,ceiling-.48);
-  buildCircusLamp(add,x,y,z);
-  rod(add,new THREE.Vector3(x,y+.282,z),new THREE.Vector3(x,ceiling-.05,z),.012,'rope');
-  fixture?.(x,y-.04,z,'#cda16d');
+ const lit=central?(c.x===0||c.z===0)&&(c.x+c.z)%4===0:c.section&&c.section!=='room'&&c.section!=='stair'?c.lamp===true:(c.x+c.z)%7===0;
+ if(lit&&!o.dark){
+  const [lx,lz]=central||!o.beside?[x,z]:o.beside,y=Math.min(3.38,ceiling-.48);
+  buildCircusLamp(add,lx,y,lz);
+  rod(add,new THREE.Vector3(lx,y+.282,lz),new THREE.Vector3(lx,ceiling-.05,lz),.012,'rope');
+  fixture?.(lx,y-.04,lz,'#cda16d');
  }
  return true;
 }

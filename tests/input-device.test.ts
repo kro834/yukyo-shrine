@@ -1,6 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {DeviceTracker,firstDevice} from '../app/input-device.ts';
-import {allowExploration} from '../app/input-actions.ts';
 const pad=(stick:number,edge=false)=>({kind:'pad' as const,edge,stick});
 const travel=(px:number)=>({kind:'mouse-move' as const,travel:px});
 test('a phone starts with thumbs, everything with a fine pointer starts with keys',()=>{
@@ -47,7 +46,4 @@ test('broken numbers change nothing',()=>{
 test('the thresholds themselves: .36 of stick takes the device, .34 never does; a lost pad returns to the hand used last, not first',()=>{
  for(const [stick,next] of [[.36,'pad'],[.34,'kbm']] as const){const d=new DeviceTracker('kbm');for(let i=0;i<9;i++)d.signal(pad(stick),i/60);assert.equal(d.current,next);}
  const d=new DeviceTracker('kbm');d.signal({kind:'touch'},1);d.signal(pad(0,true),2);assert.equal(d.current,'pad');d.signal({kind:'pad-lost'},3);assert.equal(d.current,'touch');
-});
-test('a pad waits for a captured cursor only where it has to',()=>{
- assert.equal(allowExploration('gamepad',false,true,false),false);assert.equal(allowExploration('gamepad',false,true,false,false),true);assert.equal(allowExploration('gamepad',true,true,true,false),false);assert.equal(allowExploration('gamepad',false,false,true,false),false);
 });

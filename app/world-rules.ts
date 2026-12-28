@@ -1,3 +1,4 @@
+import type {MoverRuntime} from './mover-motion.ts';
 import {createAreaLookup} from './area-rules.ts';
 import type {CircusOccupant} from './circus-runtime.ts';
 import type {AltarState} from './goal-mesh.ts';
@@ -11,15 +12,15 @@ import {createFinds} from './run-finds.ts';
 import {createGround} from './run-ground.ts';
 import {createNight} from './run-night.ts';
 import {OMENS,omenMultiplier,omenParams,type OmenId} from './run-omens.ts';
-import {RunProgress} from './run-progress.ts';
+import {RunProgress,type ThreatState} from './run-progress.ts';
 import {createReach} from './run-reach.ts';
-import {createMoment,riding,type Place} from './run-state.ts';
+import {createMoment,riding,type Place as Site} from './run-state.ts';
 import {createStatus} from './run-status.ts';
+import {createRunStructures} from './run-structures.ts';
 import {createThreat} from './run-threat.ts';
 import {createTools} from './run-tools.ts';
 import {GOAL} from './shrine-goal.ts';
 import {stageRules} from './stage-profile.ts';
-import type {ThreatState} from './run-progress.ts';
 import type {MoodInput} from './screen-mood.ts';
 import type {Run,RulesView,SearchStep} from './world-contract.ts';
 /** 契り: the altar asks for more than beads. */
@@ -31,11 +32,13 @@ const MOOD:Readonly<Record<ThreatState,MoodInput['state']>>={quiet:'none',hidden
 const joined=<A extends object,B extends object>(a:A,b:B)=>Object.defineProperties({},{...Object.getOwnPropertyDescriptors(a),...Object.getOwnPropertyDescriptors(b)}) as A&B;
 /** A run through the house: what the visitor does, and what the masks, the night and the altar answer. Each part of it has a
  * module of its own; here they are put together, and here stands the order of one step. Nothing here draws. */
-export function createRules(place:Place){
+export function createRules(site:Site){
+  const now=createMoment(),works=createRunStructures(site,now),place:Site={...site,works};
   const {stage,seed,camera,layout,doors,enemies,goal,notes,mirrors,torch,elevator,circus,search,signals,cues}=place;
-  const now=createMoment(),run=new RunProgress(),areaAt=createAreaLookup(layout.cells);
+  const run=new RunProgress(),areaAt=createAreaLookup(layout.walked);
   const ground=createGround(place,now),hands=createRunDoors(place,now,ground),body=createBody(place,now,ground,hands),tools=createTools(place,now,ground,run,areaAt);
-  const night=createNight(place,now,run,tools),finds=createFinds(place,now,run,night,tools),altar=createAltar(place,now,{hands,finds,night,tools},PACTS_ON);
+  const night=createNight(place,now,run,tools);works.night=night;
+  const finds=createFinds(place,now,run,night,tools),altar=createAltar(place,now,{hands,finds,night,tools},PACTS_ON);
   const finale=createFinale(place,now,{run,ground,night,tools,finds,altar}),threat=createThreat(place,now,run,night,tools),reach=createReach(place,now,{ground,hands,body,finds,altar});
   const capture=createCapture(place,now,{run,ground,hands,body,tools,night,finds,altar,finale,threat},areaAt);
   const status=createStatus(place,now,{run,ground,hands,body,tools,night,finds,altar,finale,threat,reach,areaAt});
@@ -54,6 +57,7 @@ export function createRules(place:Place){
   };
   const stepRides=(live:number)=>{
     const lift=elevator?.step(live);if(lift)body.carry(lift.position,lift.floor);
+    const leap=works.step(live,body.legs.way);if(leap)body.carry(leap,leap.floor);else if(!riding(place)){const out=works.evict(live);if(out)body.push(out);}
     if(!circus)return;
     const {position,lure}=circus.step(live,occupants());if(position)body.carry(position,0);
     if(lure&&now.awake)enemies.hear(lure,0);
@@ -73,7 +77,7 @@ export function createRules(place:Place){
     const seen=enemies.playerExposure=search.expose(s);
     body.step(dt);hands.sound();
     const doorMoved=hands.step(dt,live);s.walls=now.walls;
-    search.look(s,doorMoved);finds.step();altar.step();search.burn(s);
+    search.look(s,doorMoved);works.settle(live);finds.step();altar.step();search.burn(s);
     finale.stepOmen(live);finale.stepRite(dt,live);
     const caught=now.awake&&!goal.completed&&enemies.update(live,camera.position,ground.masks,now.elevation,ground.upper,seen>0,ground.third,torch.visible);
     if(!caught&&!gallery)tools.stepWards(dt,live);
@@ -87,10 +91,10 @@ export function createRules(place:Place){
   // ---- What the page, the tests and the assistants may ask or do --------------------------------------------------------
   const controls={
     seed,step,
-    setView(o:{firstNight:boolean;textScale:number;lessMotion:boolean;softFlash:boolean}){firstNight=o.firstNight;s.night.lessMotion=o.lessMotion;},
+    setView(o:{firstNight:boolean;textScale:number;lessMotion:boolean;softFlash:boolean}){firstNight=o.firstNight;works.lessMotion=o.lessMotion;s.night.lessMotion=o.lessMotion;},
     setMode(mode:PlayMode,opts?:{omens?:readonly OmenId[]}){
       now.mode=mode;omens=mode==='gallery'?[]:[...opts?.omens??[]];now.omen=omenParams(omens);clock=0;
-      circus?.reset();elevator?.reset();if(mode==='gallery')goal.offer({blue:0,red:0,gold:1});
+      circus?.reset();elevator?.reset();works.reset(firstNight&&mode!=='gallery');if(mode==='gallery')goal.offer({blue:0,red:0,gold:1});
       enemies.difficulty=stageRules(stage,mode);enemies.notice=noticeRules(mode);
       run.settle();body.reset();syncStamina();hands.reset();tools.reset();finds.reset();finale.reset();capture.reset();night.reset(firstNight);enemies.reset();altar.reset();threat.reset(firstNight);
       ground.refresh();search.reset(mode,omens);reach.renew();signals.mode?.(mode);
@@ -107,7 +111,7 @@ export function createRules(place:Place){
     omenStatus:()=>({ids:[...omens],multiplier:omenMultiplier(omens),names:omens.map(id=>OMENS[id].name),lines:omens.map(id=>OMENS[id].line)}),
     noteStatus:()=>({found:notes.filter(n=>n.collected).map(n=>n.id),total:notes.length}),
     /** Where the ear is. */
-    soundState:()=>({area:body.kindHere()??'hall',elevation:now.elevation,frozen:tools.stop.active}),
+    soundState:()=>({area:body.kindHere()??'hall',elevation:now.elevation,frozen:tools.stop.active,...works.murmur()}),
     circusStatus:()=>circus?.snapshot()??null,
     itemStatus:()=>({bell:tools.bag.bell,ward:tools.bag.ward,placed:tools.wards.placed.length,finaleWard:finale.ward}),
     get burstCooldown(){return tools.flash.remaining;},get timeStopped(){return tools.stop.active;},
@@ -132,6 +136,6 @@ export function createRules(place:Place){
       a.inRing=finale.inRing();a.unlocked=goal.unlocked;a.progress=goal.progress;return a;
     },
   };
-  return {surface,view,run,timeStop:tools.stop,mirrors,bells:tools.bells,wards:tools.wards,setStamina(on:boolean){breathless=on;syncStamina();}};
+  return {surface,view,run,works,/** Moon doors, bell gates and blinds; the view makes a resting set of its own until the rules bring theirs. */houseMovers:undefined as MoverRuntime|undefined,timeStop:tools.stop,mirrors,bells:tools.bells,wards:tools.wards,setStamina(on:boolean){breathless=on;syncStamina();}};
 }
 export type Rules=ReturnType<typeof createRules>;

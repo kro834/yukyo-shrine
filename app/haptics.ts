@@ -1,4 +1,5 @@
 import type {Device} from './input-device.ts';
+import type {StructureCue} from './structures/types.ts';
 import type {WorldCue} from './world-cues.ts';
 /** Milliseconds and strengths 0–1. `vibrate` is the same event for a phone motor, which only knows on and off. */
 export type Pulse={at:number;ms:number;strong:number;weak:number};
@@ -24,9 +25,15 @@ const PATTERNS={
  caught:{rank:4,pulses:[p(0,700,1,.8)],vibrate:[160,70,320]},
  warning:{rank:2,pulses:[p(0,400,.3,.05)],vibrate:[40,180,40]},
  breath:{rank:3,pulses:[p(0,300,.5,.3)],vibrate:[60]},
+ turn:{rank:1,pulses:[p(0,500,.3,.08)],vibrate:[40]},
+ thud:{rank:3,pulses:[p(0,140,.7,.3)],vibrate:[35]},
  gate:{rank:3,pulses:[p(0,500,.6,.6)]},
  clear:{rank:4,pulses:[p(0,300,.5,.4),p(300,300,.3,.3),p(600,300,.15,.2)],vibrate:[60,90,60,90,160]},
 } as const satisfies Record<string,Pattern>;
+/** Weight that starts, catches or falls under the visitor's own hands or feet. */
+const MACHINES:Partial<Record<StructureCue,Pattern>>={'drum-turn':PATTERNS.turn,'drum-pawl':PATTERNS.slam,log:PATTERNS.thud,splash:PATTERNS.thud,'hoist-up':PATTERNS.turn,'hoist-crash':PATTERNS.thud};
+/** Metres to which that goes through the body. */
+const TOUCH=3;
 /** One pulse per stroke, as far apart as the bell rings them. */
 const toll=(count:number):Pattern=>{
  const strokes=Math.max(1,Math.min(TOLL.most,Math.floor(count)||1));
@@ -52,9 +59,10 @@ export function hapticFor(cue:WorldCue):Pattern|null{
   case 'bell':return cue.beat==='warning'?PATTERNS.warning:cue.beat==='toll'?toll(cue.count):null;
   case 'breath':return PATTERNS.breath;
   case 'rite':return cue.beat==='complete'?PATTERNS.gate:null;
+  case 'structure':return cue.distance<TOUCH?MACHINES[cue.name]??null:null;
   case 'step':case 'notice':case 'purify':case 'lamp':return null;
   // Already felt through another pulse of the same moment, or only a sentence on the screen.
-  case 'mechanism':case 'mirror':case 'finale':case 'homeward':case 'pact':case 'gold-touch':return null;
+  case 'mechanism':case 'mirror':case 'finale':case 'homeward':case 'pact':case 'gold-touch':case 'say':return null;
   default:{const undecided:never=cue;return undecided;}
  }
 }

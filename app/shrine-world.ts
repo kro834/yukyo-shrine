@@ -4,20 +4,22 @@ import {assetPath} from './asset-path.ts';
 import {BuildProgress} from './build-progress.ts';
 import {createCircusPlan} from './circus-plan.ts';
 import {CircusRuntime} from './circus-runtime.ts';
+import {START,chooseAltar} from './finale-room.ts';
 import {raiseHouse,type House} from './house/raise.ts';
 import {HotelElevator} from './hotel-elevator.ts';
 import {hotelLiftBlockers} from './hotel-layout.ts';
 import {MirrorInventory} from './mirror-inventory.ts';
 import {MINE_SPEED,createMountainPlan} from './mountain-plan.ts';
-import {mountainHeight} from './mountain-terrain.ts';
 import {createPlaceNames} from './place-names.ts';
 import {placeEverything} from './placement.ts';
-import {createSectorLayout} from './sector-layout.ts';
+import {raiseSectorLayout} from './sector-layout.ts';
 import {seededRandom} from './seeded-random.ts';
 import {ShrineGoal} from './shrine-goal.ts';
 import {Doors} from './shrine-gameplay.ts';
 import type {StageId} from './stage-profile.ts';
 import {Torch} from './torch.ts';
+import {maskPace} from './structures/crouch.ts';
+import {fallHeight} from './structures/ride.ts';
 import type {Signals} from './world-contract.ts';
 import {CueQueue} from './world-cues.ts';
 import {createRules} from './world-rules.ts';
@@ -29,19 +31,20 @@ const joined=<A extends object,B extends object,C extends object>(a:A,b:B,c:C)=>
  * can be found out in the dark. */
 export function* raisePlace({stage,scene,budget,offline,lit}:Stage,seed:number){
   const mountain=stage==='mountain',hotel=stage==='ultrareal';
-  yield;const layout=createSectorLayout(seed,stage),doors=new Doors([...layout.doors,...upperDoors].map(d=>hotel?{...d,opening:1.35}:d)),obstacles=[...layout.obstacles,...doors.frames,...stairRails];
+  yield;const layout=yield* raiseSectorLayout(seed,stage),doors=new Doors([...layout.doors,...upperDoors].map(d=>hotel?{...d,opening:1.35}:d)),obstacles=[...layout.obstacles,...doors.frames,...stairRails];
   yield 'start';
   const elevator=hotel?new HotelElevator():undefined,circusPlan=mountain?createMountainPlan(layout):stage==='circus'?createCircusPlan(seed,layout):undefined;
   // One stream for the whole run: it chooses the altar's room, then gold, mirrors, the finale and the places of waking.
-  const random=seededRandom(seed^0x918237),altarRooms=layout.expansionAreas.filter(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2),altarRoom=altarRooms[Math.floor(random()*altarRooms.length)];
+  const random=seededRandom(seed^0x918237),altarRooms=layout.expansionAreas.filter(r=>!r.bead&&r.x2-r.x1===2&&r.z2-r.z1===2),altarRoom=chooseAltar(layout.plan,altarRooms,layout.doors,random(),START,layout.structures.joined).room;
   const goal=new ShrineGoal({x:(altarRoom.x1+altarRoom.x2)*2,z:(altarRoom.z1+altarRoom.z2)*2-15.5},.7);
-  const house=yield* raiseHouse({stage,seed,scene,layout,obstacles,mobile:budget.mobile,offline,altarRoomId:altarRoom.id,lit,circusPlan,elevator});
+  const {structures}=layout,house=yield* raiseHouse({stage,seed,scene,layout,obstacles,mobile:budget.mobile,offline,altarRoomId:altarRoom.id,lit,circusPlan,elevator,structures});
   obstacles.push(...goal.walls,...(hotel?hotelLiftBlockers():[]));let whole=false;
   try{
     const things=yield* placeEverything({stage,seed,layout,doors,obstacles,goal,random});
     const signals:Signals={},cues=new CueQueue(),placeName=createPlaceNames(stage,layout);
+    const {raised}=layout;if(structures){const {enemies}=things;enemies.paceAt=maskPace(structures,raised);enemies.aloft=e=>{const f=enemies.flights.get(e.id);return f&&f.clock>f.wait?fallHeight(raised(f.from.x,f.from.z)??0,raised(f.to.x,f.to.z)??0,f.clock-f.wait,f.seconds)-(raised(e.position.x,e.position.z)??0):0;};}
     const search=yield* raiseSearch({...things,stage,seed,layout,doors,goal,circusPlan,lamps:house.lamps,obstacles,placeName,signals,cues});
-    whole=true;return {...things,stage,seed,layout,doors,obstacles,elevator,circusPlan,random,goal,house,placeName,signals,cues,search};
+    whole=true;return {...things,structures,raised,stage,seed,layout,doors,obstacles,elevator,circusPlan,random,goal,house,placeName,signals,cues,search};
   }finally{if(!whole)vacate(house);}
 }
 /** Models that are still on their way to a house nobody will enter must not arrive. */
@@ -55,12 +58,12 @@ export function* raiseWorld(canvas:HTMLCanvasElement,rendererOverride:THREE.WebG
   THREE.DefaultLoadingManager.setURLModifier(url=>assetPath(url));
   const open=openStage(canvas,rendererOverride,stage),{scene,camera,renderer}=open,mountain=stage==='mountain';let house:House|undefined,finished=false;
   try{
-    const place=yield* raisePlace(open,seed),{circusPlan,mirrorPickups}=place;house=place.house;
+    const place=yield* raisePlace(open,seed),{circusPlan,mirrorPickups}=place;house=place.house;open.lift=place.layout.land;open.ground=place.layout.ground;
     const circus=circusPlan?new CircusRuntime(circusPlan,mountain?{maxSpeed:MINE_SPEED,acceleration:8,braking:10}:undefined):undefined;
     const torch=new Torch(scene),rules=createRules({...place,camera,mirrors:new MirrorInventory(mirrorPickups),torch,circus});
     yield 'rules';
     const view=yield* raiseView({...place,house,open,rules,torch,circus});
-    finished=true;return joined({renderer,scene,camera,layout:place.layout,stage,terrainHeight:mountain?mountainHeight:(_z:number)=>0},rules.surface,view);
+    finished=true;return joined({renderer,scene,camera,layout:place.layout,stage,ground:place.layout.ground},rules.surface,view);
   }finally{if(!finished){if(house)vacate(house);abandon(open);}}
 }
 /** The whole place at once. */

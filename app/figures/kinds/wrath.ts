@@ -20,7 +20,7 @@ export const wrath:Design={
  },
  joints(r){for(const k of ['L','R'])r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);r.limb('armR','armR','foreR','handR',[-1,0,-.3]);},
  /** The two halves of its step are not alike: it limps on the piece of rock under its left sole. */
- walk:gait(1.60,.083,.50,.10,{plant:.28}),feet:[{x:-.23,z:0,phase:0},{x:.23,z:0,phase:.52}],
+ walk:gait(1.60,.083,.50,.10,{plant:.28,roll:.27}),feet:[{x:-.23,z:0,phase:0},{x:.23,z:0,phase:.52}],
  beat:e=>{const phase=finalePhase('wrath',e.traitTime);const {windupSeconds:a,rushSeconds:b,recoverySeconds:c}=FINALE_BALANCE.wrath,at=(Math.max(0,e.traitTime)+1e-9)%(a+b+c);return phase==='windup'?{beat:'windup',into:at}:phase==='rush'?{beat:'rush',into:at-a}:{beat:'recover',into:at-a-b};},
  pose,
 };

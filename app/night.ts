@@ -15,10 +15,12 @@ import type {NoteEntry,PauseStatus} from './pause-book.tsx';
 import {simulationSteps} from './performance-budget.ts';
 import {PRESS_ORDER,type Hands} from './play-hands.ts';
 import {formatRunTime} from './run-progress.ts';
+import {DEV} from './report.ts';
 import type {Session} from './screen-flow.ts';
 import type {ShrineWorld} from './shrine-world.ts';
 import {heartbeat,type Mood,type SoundFrame,type Soundscape} from './soundscape.ts';
 import type {TouchLayerHandle} from './touch-layer.tsx';
+import {programGuard} from './warm-up.ts';
 import type {ViewNow} from './world-contract.ts';
 /** What outlives a night and is lent to it. */
 export type NightDesk={/** Holds the seals that shake. */root:HTMLElement;hands:Hands;fingers:{readonly current:TouchLayerHandle|null};store:Store<HudState>;bus:MotionBus;memory:PageMemory;sound:Soundscape;/** Held in one hand: the lens is cut to the screen. */phone:boolean};
@@ -31,6 +33,7 @@ const GAIT={walk:10,run:16,low:.018,high:.03,torch:.4} as const,MENU_RATE=12;
 export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
  const {hands,store,memory,sound,fingers}=desk,{camera}=world,gallery=session.mode==='gallery',hotel=session.stage==='ultrareal',prefs=()=>memory.now().prefs;
  const loop=new HudLoop(store,desk.bus,memory.now().guidance,{gallery,prefs,startTolls:world.nightStatus().startTolls});
+ const guard=DEV?programGuard(world.renderer):null;
  let quality=prefs().quality;
  const flash=new BurstInput(),pacer=new FramePacer(),clues=new Map<string,string>();
  let map=false,at=0,stride=0,sway=0,afoot=false;
@@ -65,7 +68,7 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
   for(const cue of batch){
    sound.cue(cue);hands.haptics.play(hapticFor(cue),at/1000);
    if(cue.kind==='chase')fold(false);
-   else if(cue.kind==='note'){memory.found(cue.id);if(cue.clue)clues.set(cue.id,cue.clue);}
+   else if(cue.kind==='note'){fold(false);memory.found(cue.id);if(cue.clue)clues.set(cue.id,cue.clue);}
   }
   loop.cues(batch,world,world.nightStatus().reward);
  };
@@ -75,7 +78,7 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
  };
  const listen=(mood:Mood,known:'none'|'search'|'chase')=>{
   const run=world.runStatus(),here=world.soundState(),chase=known==='chase';
-  heard.mood=mood;heard.pressure=mood==='play'?run.pressure:0;heard.chase=chase;heard.frozen=here.frozen;heard.exhausted=world.staminaStatus().exhausted;heard.area=here.area;heard.elevation=here.elevation;
+  heard.mood=mood;heard.pressure=mood==='play'?run.pressure:0;heard.chase=chase;heard.frozen=here.frozen;heard.exhausted=world.staminaStatus().exhausted;heard.area=here.area;heard.elevation=here.elevation;heard.stream=here.stream;heard.stillness=here.stillness;
   if(chase&&mood==='play'){const beat=heartbeat(run.pressure,true,here.frozen);if(beat)hands.haptics.beat(beat.level,beat.bpm,at/1000);}
   sound.frame(heard);
  };
@@ -87,7 +90,7 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
  return {
   world,loop,perform,switchLight,get mapOpen(){return map;},
   /** The picture stands and waits for the first movement; whatever is held now belongs to the screen before. */
-  ready(fresh:boolean){hands.reset(world);if(fresh)hands.face(0);lens(false,1);speak(0,0);},
+  ready(fresh:boolean){hands.reset(world);if(fresh){hands.face(0);guard?.arm();}lens(false,1);speak(0,0);},
   begin(){hands.begin(world);},
   /** Out of play, for whatever reason. */
   rest(){hands.reset(world);fingers.current?.clear();flash.clear();memory.learn(loop.guidance);},
@@ -104,6 +107,7 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
    tell();if(world.completed)return 'cleared';
    lens(out.running&&afoot,Math.min(1,dt*8));speak(dt,out.caught||world.riding?0:Math.hypot(camera.position.x-x,camera.position.z-z));
    listen('play',world.known().state);world.observeFrame(ms,true);paint(time,false);
+   for(const name of guard?.check()??[])console.warn('shader built during play:',name);
    return world.pact().ask?'cards':null;
   },
   /** Behind a book, the cards or the last line before the first step: nothing moves, so a few pictures a second will do. */
@@ -112,7 +116,7 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
   tune(){
    world.configure(prefs());lens(false,1);
    // Another quality has shaders of its own; readied behind the book they cost no frame of the night.
-   if(quality!==prefs().quality){quality=prefs().quality;void world.prepare().catch(()=>{});}
+   if(quality!==prefs().quality){quality=prefs().quality;void world.prepare().then(()=>guard?.arm()).catch(()=>{});}
   },
   resize(){world.resize();lens(false,1);},
   status():PauseStatus{

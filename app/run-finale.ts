@@ -16,7 +16,7 @@ const GRACE=12;
 const KNEEL=1.2;
 const NOWHERE={x:10000,z:10000};
 /** The last night: the pursuer that rises with the last bead, the rite in the ring, the open gate. */
-export function createFinale({camera,enemies,goal,mirrors,random,cues,search}:Place,now:Moment,{run,ground,night,tools,finds,altar}:{run:RunProgress;ground:Ground;night:RunNight;tools:Tools;finds:Finds;altar:Altar}){
+export function createFinale({camera,enemies,goal,mirrors,random,cues,search,works}:Place,now:Moment,{run,ground,night,tools,finds,altar}:{run:RunProgress;ground:Ground;night:RunNight;tools:Tools;finds:Finds;altar:Altar}){
   let grace=0,risen=0,ward=false,wasActive=false;
   const total={blue:0,red:0,gold:0},ring={center:goal.altar,radius:RITE_RADIUS,scale:1,call:1};
   const inRing=()=>Math.abs(now.elevation)<.4&&apart(camera.position,goal.altar)<RITE_RADIUS;
@@ -25,7 +25,7 @@ export function createFinale({camera,enemies,goal,mirrors,random,cues,search}:Pl
     const omen=risen++&&goal.unlocked?REARMED:OMEN;
     cues.push({kind:'finale',foe:enemies.beginFinale(camera.position,now.elevation,random,omen,goal.altar)});
     cues.push({kind:'bell',beat:'toll',count:omen>=OMEN?3:2});
-    night.finaleBegins();mirrors.grant(2);ward=tools.bag.grant('ward')>0;run.settle();altar.sync();finds.finaleBegan();search.finale(camera.position);
+    night.finaleBegins();works?.finale();mirrors.grant(2);ward=tools.bag.grant('ward')>0;run.settle();altar.sync();finds.finaleBegan();search.finale(camera.position);
   };
   /** With every breath of the rite the pursuer goes down on its knees, if it stands in the ring. The third covers the second
    * in which the gate opens and is not told of: the gate itself is heard then. */

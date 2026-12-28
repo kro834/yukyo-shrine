@@ -6,9 +6,9 @@ import {DORO_DRY,DORO_WET} from '../palette.ts';
  * the way round, so there is never daylight under him. It runs around his spine from `FRONT` to `BACK`. */
 const FRONT=.10,BACK=-.30,clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x,bump=(x:number,r:number)=>Math.exp(-((x/r)**2));
 /** Soaked, but gritty: the weave breaks the gloss up, or it would look like poured plastic. */
-export const SOAKED:Stuff={...DORO_WET,color:'#1b140f',rough:.42,wet:.5,weave:.55,grain:.44,cavity:.78},SLICK:Stuff={...DORO_WET,color:'#1b140f',rough:.17,wet:.85,weave:.5,grain:.44},
- /** Where the draught of the corridor has begun to take the water out: the same mud, dull. */
- DULL:Stuff={color:'#1c1611',rough:.84,weave:.6,grain:.44,mottle:.4,cavity:.70},
+export const SOAKED:Stuff={...DORO_WET,color:'#1b140f',rough:.42,wet:.5,weave:.34,grain:.44,cavity:.78},SLICK:Stuff={...DORO_WET,color:'#1b140f',rough:.17,wet:.85,weave:.5,grain:.44},
+ /** Where the draught of the corridor has begun to take the water out: the same mud, dull, with the first hairline cracks. */
+ DULL:Stuff={color:'#1c1611',rough:.88,weave:.25,grain:.66,mottle:.4,cavity:.70},
  /** Dried mud. Its hairline cracks come from the grain; the ones that matter are modelled (`plates`). */
  CRUST:Stuff={...DORO_DRY,color:'#3c342b',grain:.66,weave:.6,mottle:.9,cavity:.8};
 const table=(rows:readonly (readonly [number,number])[])=>(z:number)=>{let i=0;while(i<rows.length-2&&z<rows[i+1][0])i++;const [a,p]=rows[i],[b,q]=rows[i+1];return mix(p,q,smooth(a,b,z));};

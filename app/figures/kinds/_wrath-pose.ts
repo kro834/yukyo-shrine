@@ -20,16 +20,16 @@ const POSES={
  stand:STAND,
  /** Somebody leaned it against nothing and went away. */
  sleep:{...STAND,hip:.93,back:-.10,lean:.10,bend:.20,nod:.50,cant:.05,skew:.8,shut:.7,hx:-.43,hy:.94,hz:.16},
- loom:{...STAND,hip:.86,back:-.06,lean:.10,bend:.06,look:1,hx:-.44,hy:1.72,hz:.24,ex:-1,ey:-.9,ez:-.2,...palm(.12,0,Math.PI-.06),curl:-.1,shut:.2},
+ loom:{...STAND,hip:.86,back:-.06,lean:.10,bend:.06,look:1,hx:-.43,hy:1.72,hz:.22,ex:-1,ey:-.9,ez:-.2,...palm(.12,0,Math.PI-.06),curl:-.1,shut:.2},
  /** Before it stands anywhere: a bar, half a face over it, a palm beside the face. */
  gather:{...STAND,hip:1.0,look:1,hx:-.39,hy:1.985,hz:.17,ex:-.35,ey:-.5,ez:.8,...palm(.06,0,Math.PI-.10),curl:-.1,shut:.3},
- windup:{...STAND,hip:.44,back:-.23,lean:.25,bend:.10,look:1,nod:0,hx:-.385,hy:2.02,hz:.10,ex:-1,ey:-.1,ez:-.45,...palm(.10,0,Math.PI+.03),curl:-.22,stance:1,rx:-.245,rz:.02,lx:.24,lz:.05,open:1,heat:1,shut:1},
+ windup:{...STAND,hip:.415,back:-.23,lean:.25,bend:.10,look:1,nod:0,hx:-.385,hy:2.02,hz:.10,ex:-1,ey:-.1,ez:-.45,...palm(.10,0,Math.PI+.03),curl:-.22,stance:1,rx:-.245,rz:.02,lx:.24,lz:.05,open:1,heat:1,shut:1},
  rush:{...STAND,hip:.72,back:-.27,lean:.37,bend:.22,look:1,hx:-.22,hy:1.93,hz:.36,ex:-1,ey:-.2,ez:-.1,...palm(.34,0,Math.PI-.10),curl:-.05,shut:0},
  /** It has thrown itself past you and stands beside itself for a second. */
  recover:{...STAND,hip:1.0,back:-.02,lean:-.03,bend:.02,tip:.05,nod:.35,turn:.78,cant:-.10,hx:-.46,hy:1.0,hz:.03,skew:1,shut:.55,curl:.75},
- trace:{...STAND,hip:.72,back:-.27,lean:.37,bend:.20,nod:-.30,hx:-.40,hy:1.02,hz:.34,ex:-1,ey:-.4,ez:-.4,...palm(-.5,1.1,0),shut:.2},
- giveup:{...STAND,hip:.955,bend:.07,nod:.50,shut:.8},
- stun:{...STAND,hip:.52,back:-.20,lean:.24,bend:.22,tip:-.16,nod:.58,turn:.12,cant:.10,hx:-.37,hy:.36,hz:.22,ex:-1,ey:0,ez:-.5,...palm(-.15,1.5,-.05),curl:.8,stance:1,rx:-.215,ry:.185,rz:-.40,rp:1.10,lx:.235,lz:.09,gap:.012,skew:.5,shut:.35},
+ trace:{...STAND,hip:.72,back:-.27,lean:.37,bend:.20,nod:-.30,hx:-.40,hy:1.02,hz:.20,ex:-1,ey:-.4,ez:-.4,...palm(-.5,1.1,0),shut:.2},
+ giveup:{...STAND,hip:.90,back:-.08,lean:.14,bend:.16,tip:.06,nod:.58,hx:-.40,hy:.86,hz:.20,shut:.8},
+ stun:{...STAND,hip:.52,back:-.235,lean:.24,bend:.22,tip:-.16,nod:.58,turn:.12,cant:.10,hx:-.37,hy:.36,hz:.22,ex:-1,ey:0,ez:-.5,...palm(-.15,1.5,-.05),curl:.8,stance:1,rx:-.215,ry:.185,rz:-.40,rp:1.10,lx:.235,lz:.09,gap:.012,skew:.5,shut:.35},
 } satisfies Record<string,Pose>;
 type Name=keyof typeof POSES;
 const KEYS=Object.keys(STAND) as (keyof Pose)[],group=(...k:(keyof Pose)[])=>k;
@@ -39,16 +39,20 @@ type Course=Record<'body'|'head'|'arm'|'wood'|'mouth',readonly [number,number]>;
 const CALM:Course={body:[0,.30],head:[0,.30],arm:[0,.32],wood:[0,.2],mouth:[0,.3]};
 const COURSE:Record<Name,Course>={stand:CALM,sleep:CALM,loom:CALM,gather:CALM,trace:CALM,giveup:CALM,
  windup:{body:[0,.19],head:[.04,.30],arm:[0,.44],wood:[.20,.50],mouth:[.16,.46]},rush:{body:[0,.12],head:[0,.10],arm:[0,.10],wood:[0,.05],mouth:[0,.09]},
- recover:{body:[0,.25],head:[.04,.34],arm:[.06,.42],wood:[0,.2],mouth:[.05,.4]},stun:{body:[0,.16],head:[0,.17],arm:[0,.17],wood:[0,.05],mouth:[0,.16]}};
-const fallen=(t:number)=>t<=0?0:t>=1?1:t*t*(2.2-1.2*t),eased=(t:number)=>smooth(0,1,t);
-type Memory={now:Pose;from:Pose;scene:string;yaw:number;pitch:number;hit:number};
+ recover:{body:[0,.25],head:[.04,.34],arm:[.06,.42],wood:[0,.2],mouth:[.05,.4]},stun:{body:[0,.16],head:[0,.17],arm:[0,.18],wood:[0,.05],mouth:[0,.16]}};
+/** A palm turns the shorter way round, or half way it would spin on the spot. */
+const PALM=group('q0','q1','q2','q3'),short=(from:Pose,to:Pose)=>PALM.reduce((n,k)=>n+from[k]*to[k],0)<0?-1:1;
+const fallen=(t:number)=>t<=0?0:t>=1?1:t*t*(2.2-1.2*t),dropped=(t:number)=>mix(THREE.MathUtils.clamp(t,0,1),smooth(0,1,t),.4),eased=(t:number)=>smooth(0,1,t);
+type Memory={now:Pose;from:Pose;scene:string;yaw:number;pitch:number;hit:number;/** Where the elbow pointed last. */elbow:THREE.Vector3;/** Height of your eyes when it last saw them. */brow:number;feet:readonly Step[]};
+/** How far a foot is drawn from its footfall, and how much steeper; and where it was drawn last. */
+type Step={off:THREE.Vector4;last:THREE.Vector3};
 const memories=new WeakMap<Rig,Memory>();
 /** Small fixed faults of every block, so that it never comes to rest the same way as it was carved. */
 const fault=(k:number,c:number)=>Math.sin(k*12.9898+c*78.233)*43758.5453%1;
 /** Blocks that part along their own normals, the order in which they do, and their height for the arrival. */
 const BLOCKS:readonly (readonly [bone:string,normal:Vec,late:number])[]=[['bellyL',[.9,0,.25],0],['bellyR',[-.9,0,.25],0],['chestL',[.92,.3,.1],.18],['chestR',[-.92,.3,.1],.18],['pelvisL',[.9,-.35,.1],.18],['pelvisR',[-.9,-.35,.1],.18],
  ['scarf1',[-.25,.75,.2],.34],['scarf2',[.25,.75,.2],.34],['scarf0',[-.9,.45,0],.46],['scarf3',[.9,.45,0],.46],['thighL-front',[.2,0,1],.40],['thighR-front',[-.2,0,1],.40],['foreR-back',[0,0,-1],.46],['shinL-front',[.1,0,1],.52],['shinR-front',[-.1,0,1],.52],['faceL',[.85,0,.35],.52],['faceR',[-.85,0,.35],.52],['stump',[.3,-.9,0],.46]];
-const target=new THREE.Vector3(),pole=new THREE.Vector3(),hold=new THREE.Quaternion(),a=new THREE.Vector3(),b=new THREE.Vector3(),turn=new THREE.Quaternion(),want=new THREE.Quaternion();
+const target=new THREE.Vector3(),pole=new THREE.Vector3(),hold=new THREE.Quaternion(),a=new THREE.Vector3(),b=new THREE.Vector3(),away=new THREE.Vector3(),turn=new THREE.Quaternion(),want=new THREE.Quaternion(),stray=new THREE.Vector4();
 
 function scene(f:Frame):Name{
  if(f.arrive>0)return 'gather';if(f.beat)return f.beat;
@@ -56,16 +60,16 @@ function scene(f:Frame):Name{
 }
 export function pose(f:Frame){
  const r=f.rig,w=f.stride,name=scene(f),goal=POSES[name],key=name+(f.beat??'');let m=memories.get(r);
- if(!m)memories.set(r,m={now:{...goal},from:{...goal},scene:key,yaw:0,pitch:0,hit:9});
+ if(!m)memories.set(r,m={now:{...goal},from:{...goal},scene:key,yaw:0,pitch:0,hit:9,elbow:new THREE.Vector3(),brow:1.6,feet:[0,1].map(()=>({off:new THREE.Vector4(0,0,0,0),last:new THREE.Vector3()}))});
  if(m.scene!==key){m.scene=key;Object.assign(m.from,m.now);m.hit=0;}else m.hit+=f.dt;
- // The clock of the attack counts by itself; everything else counts from the change.
- const t=f.beat?f.into:m.hit,c=COURSE[name],p=m.now,go=(keys:readonly (keyof Pose)[],[from,to]:readonly [number,number],how:(t:number)=>number)=>{const q=how((t-from)/(to-from));for(const k of keys)p[k]=mix(m.from[k],goal[k],q);};
- if(name==='loom'){for(const k of KEYS)p[k]=mix(STAND[k],goal[k],eased(f.open));Object.assign(m.from,p);}else{go(BODY,c.body,name==='windup'||name==='stun'?fallen:eased);go(HEAD,c.head,eased);go(ARM,c.arm,eased);go(WOOD,c.wood,eased);go(MOUTH,c.mouth,eased);}
+ // The clock of the attack counts by itself; everything else counts from the change. Startled it has only a third of a second.
+ const t=f.beat?f.into:m.hit*(name==='windup'?1.5:1),c=COURSE[name],p=m.now,go=(keys:readonly (keyof Pose)[],[from,to]:readonly [number,number],how:(t:number)=>number)=>{const q=how((t-from)/(to-from)),way=short(m.from,goal);for(const k of keys)p[k]=mix(m.from[k],goal[k]*(PALM.includes(k)?way:1),q);};
+ if(name==='loom'){const way=short(STAND,goal);for(const k of KEYS)p[k]=mix(STAND[k],goal[k]*(PALM.includes(k)?way:1),eased(f.open));Object.assign(m.from,p);}else{go(BODY,c.body,name==='windup'||name==='stun'?fallen:eased);go(HEAD,c.head,eased);go(ARM,c.arm,name==='stun'?dropped:eased);go(WOOD,c.wood,eased);go(MOUTH,c.mouth,eased);}
  // Where you are. In the last moments of the windup not even that moves it.
- if(f.quarry&&!(f.beat==='windup'&&f.into>.34)){r.at('head',a);const dx=f.quarry.x-a.x,dy=f.quarry.y-a.y-.13,dz=Math.max(.3,f.quarry.z-a.z);m.yaw=THREE.MathUtils.clamp(Math.atan2(dx,dz),-.8,.8);m.pitch=THREE.MathUtils.clamp(-Math.atan2(dy,Math.hypot(dx,dz)),-.35,.5);}
+ if(f.quarry&&!(name==='windup'&&t>.34)){r.at('head',a);const dx=f.quarry.x-a.x,dy=f.quarry.y-a.y-.13,dz=Math.max(.3,f.quarry.z-a.z);m.yaw=THREE.MathUtils.clamp(Math.atan2(dx,dz),-.8,.8);m.pitch=THREE.MathUtils.clamp(-Math.atan2(dy,Math.hypot(dx,dz)),-.35,.5);}
  const haste=smooth(7,10,w.speed),own=p.stance*(1-haste),steps=1-p.stance,limp=(w.feet[1].bear-.5)*w.moving*steps*(1-w.run*.7),near=f.near*(f.beat==='windup'?0:1),rushing=name==='rush'||name==='trace'?eased(t/.12):name==='recover'?1-eased(t/.2):0;
  // In the last metre it draws itself up behind its hand.
- const hip=mix(p.hip,.88,near),back=mix(p.back,-.24,near),lean=mix(p.lean,.16,near),bend=mix(p.bend,.10,near);
+ const hip=mix(p.hip,.88,near),back=mix(p.back,-.18,near),lean=mix(p.lean,.16,near),bend=mix(p.bend,.10,near);
  // Trunk. The left leg is the short one: it drops onto that side and heaves itself off again.
  carry(f,{low:1.02-hip+.05*Math.max(0,limp)*(1-rushing),bob:.016*steps*(1-rushing)+.022*rushing,sway:-.02*steps*(1-rushing),twist:.10*steps});
  const h=r.bone('hips'),jolt=name==='windup'?Math.exp(-Math.max(0,t-.19)*16)*Math.sin(Math.max(0,t-.19)*55)*(t<.5?1:0):0;h.position.z=back;h.position.y-=.010*jolt;h.rotation.x+=lean;
@@ -84,33 +88,50 @@ export function pose(f:Frame){
  // Arm. In the last metre the palm comes down over your eyes, wherever they are.
  hold.set(p.q0,p.q1,p.q2,p.q3).normalize();target.set(p.hx,p.hy,p.hz);pole.set(p.ex,p.ey,p.ez);
  if(p.stance<1&&!rushing){const swing=.05*w.wave(1,.05)*steps;target.z+=swing;target.y+=.3*Math.abs(swing);}
- if(near>0){a.set(-.06,THREE.MathUtils.clamp((f.quarry?.y??1.6)-.11,.85,1.75),.42);target.lerp(a,near);quat.setFromEuler(euler.set(.30,0,Math.PI-.05));hold.slerp(quat,near);pole.lerp(b.set(-1,-.5,.1),near);}
- r.solve();r.reach('armR',target,pole,hold);
+ if(f.quarry)m.brow=f.quarry.y;if(near>0){a.set(-.06,THREE.MathUtils.clamp(m.brow-.11,.85,1.75),.42);target.lerp(a,near);quat.setFromEuler(euler.set(.30,0,Math.PI-.05));hold.slerp(quat,near);pole.lerp(b.set(-1,-.5,.1),near);}
+ r.solve();
+ // On its way up or down the wrist passes the shoulder in front and on the outside, not through it.
+ r.at('armR',a);const past=smooth(0,.6,1-((target.y-a.y)/.30)**2)*(1-near);target.x=mix(target.x,Math.min(target.x,a.x-.05),past);target.z=mix(target.z,Math.max(target.z,a.z+.25),past);
+ // And a hand that turns over keeps its fingers within the width of the body.
+ b.set(0,-.27,0).applyQuaternion(hold).add(target);const spread=Math.hypot(b.x,b.z),out=Math.max(0,spread-.50)/Math.max(spread,.01);target.x-=b.x*out;target.z-=b.z*out;r.reach('armR',target,pole,hold);
  // A corridor is narrow: an elbow that would swing out too far is drawn in towards the chest.
- for(let i=0;i<3;i++){r.at('foreR',a);const over=Math.hypot(a.x,a.z)-.47;if(over<=0)break;pole.normalize().addScaledVector(b.set(-a.x,-.25,-a.z).normalize(),over*4.5);r.reach('armR',target,pole,hold);}
+ for(let i=0;i<3;i++){r.at('foreR',a);const over=Math.hypot(a.x,a.z)-.45;if(over<=0)break;pole.normalize().addScaledVector(b.set(-a.x,-.25,-a.z).normalize(),over*4.5);r.reach('armR',target,pole,hold);}
+ // The upper arm is a beam: its elbow swings round, it never changes sides from one moment to the next.
+ r.at('armR',a);away.copy(target).sub(a).normalize();pole.addScaledVector(away,-pole.dot(away)).normalize();b.copy(m.elbow).addScaledVector(away,-m.elbow.dot(away));
+ if(b.lengthSq()>.01){b.normalize();const wide=Math.atan2(a.crossVectors(b,pole).dot(away),b.dot(pole)),most=15*f.dt;if(Math.abs(wide)>most){pole.copy(b).applyAxisAngle(away,Math.sign(wide)*most);r.reach('armR',target,pole,hold);}}
+ m.elbow.copy(pole);
  for(const [bone,k] of [['fingersA',1],['fingersB',1.15],['thumb',.6]] as const)r.bone(bone).rotation.set(-p.curl*k*(1-near)-.12*near,0,bone==='thumb'?-.35*p.curl:0);
- legs(f,p,own);plates(r);
+ legs(f,p,name==='stun'||w.speed<2&&(name==='windup'||w.moving<.2)?own:-1,m.feet);plates(r);
  if(f.arrive>0)arrive(f,p);
  f.ember=.35*p.heat;
 }
-/** Feet: on the footsteps, or in the stance it has dropped into. There the floor slides by under it, as under anything that is pushed. */
-function legs(f:Frame,p:Pose,own:number){
- const r=f.rig,ankle=.09,toe=.15;
+/** Feet: on the footsteps, or in the stance it has dropped into. There the floor may slide by under it, as under anything that is
+ * pushed: `slide` says how far it has taken up the stance, and -1 that it runs. Then a foot that bears weight stays as it stands,
+ * and only finds back to its footsteps in the air. */
+function legs(f:Frame,p:Pose,slide:number,steps:readonly Step[]){
+ const r=f.rig,w=f.stride,ankle=.09,toe=.15,swift=1-smooth(2,14,w.speed),own=Math.max(0,slide);
  for(const [i,k,s] of [[0,'R',-1],[1,'L',1]] as const){
-  const foot=f.stride.feet[i],q=foot.pitch,back=q>0?toe:-.045,right=k==='R';a.set(foot.x,foot.y+ankle*Math.cos(q)+back*Math.sin(q),foot.z+back-back*Math.cos(q)+ankle*Math.sin(q));
-  // At this speed a foot would be left a whole step behind; or be thrown one ahead; it stays under the body instead.
-  if(a.z<-.31){const far=-.31-a.z;a.z=-.31-.05*(1-Math.exp(-far/.05));if(!foot.load)a.y+=.22*far;}else if(a.z>.29)a.z=.29+.03*(1-Math.exp((.29-a.z)/.03));
-  b.set(right?p.rx:p.lx,right?p.ry:p.ly,right?p.rz:p.lz);
+  const foot=w.feet[i],step=steps[i],o=step.off,q=foot.pitch,back=q>0?toe:-.045,right=k==='R';a.set(foot.x,foot.y+ankle*Math.cos(q)+back*Math.sin(q),foot.z+back-back*Math.cos(q)+ankle*Math.sin(q));
+  if(!foot.load||slide>=0){stray.set((right?p.rx:p.lx)-a.x,(right?p.ry:p.ly)-a.y,(right?p.rz:p.lz)-a.z,(right?p.rp:p.lp)-q).multiplyScalar(own).sub(o);const far=stray.length(),most=6*f.dt;o.addScaledVector(stray,far>most?most/far:1);}
+  target.set(a.x+o.x,a.y+o.y,a.z+o.z);
+  // At this speed a foot in the air would be left a whole step behind or be thrown one ahead; it stays under the body instead.
+  if(!foot.load){const z=target.z;if(z<-.31){const far=-.31-z;target.z=-.31-.05*(1-Math.exp(-far/.05));target.y+=.22*Math.min(.3,far);}else if(z>.29)target.z=.29+.03*(1-Math.exp((.29-z)/.03));}
+  // Neither heel nor toes may stand out beyond the shoulders.
+  const wide=Math.hypot(target.x,target.z+.05);if(wide>.42){const k=(.42+.03*(1-Math.exp((.42-wide)/.03)))/wide;target.x*=k;target.z=(target.z+.05)*k-.05;}
+  // A leg this heavy is not flung forward, even when the ground is suddenly fast: what it lags behind it keeps when it lands.
+  if(!foot.load&&slide<0){b.copy(target).sub(step.last).setY(0);const far=b.length(),most=9*f.dt;if(far>most){target.x=step.last.x+b.x*most/far;target.z=step.last.z+b.z*most/far;o.x=target.x-a.x;o.z=target.z-a.z;}}
+  step.last.copy(target);
   // While it is still arriving the legs hang drawn up; they are the last thing that comes down.
-  if(f.arrive>0){const up=smooth(.01,.13,f.arrive);a.y+=.20*up;a.z+=.06*up;}
-  target.copy(a).lerp(b,own);const low=smooth(.80,.46,p.hip)*(1-smooth(.2,1,p.rp)*(right?1:0));pole.set(s*mix(.24,.74,low),.05,1);hold.setFromEuler(euler.set(mix(q,right?p.rp:p.lp,own),s*mix(.16,.62,low),0,'YXZ'));r.reach('leg'+k,target,pole,hold);
+  if(f.arrive>0){const up=smooth(.01,.13,f.arrive);target.y+=.20*up;target.z+=.06*up;}
+  const pitch=q+o.w;if(pitch>0)target.y=Math.max(target.y,Math.min(0,foot.y)+ankle*Math.cos(pitch)+toe*Math.sin(pitch));
+  const low=mix(.45,1,swift)*smooth(.80,.46,p.hip)*(1-smooth(.2,1,p.rp)*(right?1:0));pole.set(s*mix(.24,.74,low),.05,1);hold.setFromEuler(euler.set(pitch,s*mix(.16,.62,low),0,'YXZ'));r.reach('leg'+k,target,pole,hold);
  }
 }
 /** The boards of the skirt hang plumb, and lie against the thighs when these come up. */
 function plates(r:Rig){
  const lean=r.bone('hips').rotation.x;turn.setFromRotationMatrix(r.frames[r.names.indexOf('hips')]).invert();const way=(['L','R'] as const).map(k=>{r.at('shin'+k,a).sub(r.at('thigh'+k,b)).applyQuaternion(turn).normalize();return {fore:Math.atan2(a.z,Math.max(.05,-a.y)),out:Math.asin(THREE.MathUtils.clamp(a.x*(k==='L'?1:-1),-1,1))};});
  for(const [name] of PLATES){const side=name.endsWith('L')?1:-1,l=way[side>0?0:1],o=r.bone('skirt-'+name).rotation;
-  if(name.startsWith('front'))o.set(-Math.max(0,l.fore*.92-.10),0,side*Math.max(0,l.out-.12)*.75,'ZXY');else if(name.startsWith('side'))o.set(-.8*lean-Math.max(0,l.fore-lean-.5)*.35,0,side*Math.max(0,l.out-.10)*.55,'ZXY');else o.set(Math.max(-lean,-l.fore-.16),0,side*Math.max(0,l.out-.3)*.3,'ZXY');}
+  if(name.startsWith('front'))o.set(-Math.max(0,l.fore*.88-.10),0,side*Math.max(0,l.out-.12)*.46,'ZXY');else if(name.startsWith('side'))o.set(-.8*lean-Math.max(0,l.fore-lean-.5)*.35,0,side*Math.max(0,l.out-.10)*.27,'ZXY');else o.set(Math.max(-lean,-l.fore-.16),0,side*Math.max(0,l.out-.3)*.3,'ZXY');}
 }
 /** It comes together: first only what is white hangs there; then the blocks lock from the neck down; the legs are last. */
 function arrive(f:Frame,p:Pose){

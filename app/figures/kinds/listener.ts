@@ -36,15 +36,16 @@ function skeleton(s:Sculpt,arms:Record<'L'|'R',Arm>){
  s.bone('seat','hips',[0,WAIST,0]);ANGLES.forEach((a,i)=>{s.bone(HEMS[i][0],'seat',hemAt(a,WAIST));s.bone(HEMS[i][1],HEMS[i][0],hemAt(a,KNEE));});
 }
 function tunic(s:Sculpt,high:number,short:number){
- const drop=hang('hips',HEMS,ANGLES,[WAIST-.05,KNEE],.075,[0,.02]),trunk=handOver(['hips','spine','chest'],[1.06,1.25],.05),low=.445+short,r=dice(high+4),v=new THREE.Vector3();
+ const drop=hang('hips',HEMS,ANGLES,[WAIST-.05,KNEE],.075,[0,.02]),trunk=handOver(['hips','spine','chest'],[1.06,1.25],.05),low=.445+short,r=dice(high+4),hem=new Map<number,Vec>();
  const torn=(p:THREE.Vector3)=>{const a=Math.atan2(p.x,p.z-.03);return .030*noise(a*2.9+9,2.2,high)+.045*smooth(.55,.72,noise(a*2.1+5,7.7,high))+(a<-.44&&a>-1.7?.014:0);},soil=(p:THREE.Vector3)=>mix(.62,1,smooth(low,low+.35,p.y));
  // Skirt: up the inside from a cap, round the doubled hem, and over the knees that push it out in front.
  s.loft([{at:[0,low+.12,.030],rx:.132,rz:.138},{at:[0,low+.012,.036],rx:.141,rz:.158},{at:[0,low,.036],rx:.147,rz:.164},{at:[0,low+.010,.036],rx:.153,rz:.169},{at:[0,.56,.032],rx:.155,rz:.160},{at:[0,.75,.016],rx:.152,rz:.139},{at:[0,.94,.004],rx:.138,rz:.121},{at:[0,1.04,0],rx:.123,rz:.108},{at:[0,1.10,0],rx:.108,rz:.096}],
   {around:lean(s,34),steps:lean(s,13),level:true,ends:[true,false],folds:{depth:.24,count:8,seed:3.3+high,twist:.5,sharp:.4},stuff:CHA,bind:drop,shade:(p,_u,v)=>v<.17?.35:soil(p),blend:[[KURO,(_p,_u,v)=>1-smooth(.12,.17,v)],[{...CHA,rough:.72,wet:.25},p=>.8*(1-smooth(low+.03,low+.13,p.y-.05*noise(p.x*14,p.z*14)))],[DORO_DRY,p=>.38*smooth(low+.10,low+.13,p.y-.05*noise(p.x*14,p.z*14))*(1-smooth(low+.14,low+.20,p.y-.05*noise(p.x*14,p.z*14)))]],
-   push:p=>{p.y+=torn(p)*(1-smooth(low,low+.13,p.y));}});
+   push:(p,u,v)=>{p.y+=torn(p)*(1-smooth(low,low+.13,p.y));const at=hem.get(u);if(v<.3&&(!at||p.y<at[1]))hem.set(u,[p.x,p.y,p.z]);}});
  // The left front lies over the right and ends in a doubled edge; under it the hem is shorter.
  s.strip([[-.060,1.09,.094],[-.063,.94,.116],[-.070,.76,.143],[-.078,.58,.174],[-.081,low+.030,.181]],v=>mix(.020,.030,v),{across:[.89,0,.46],thick:.008,curl:.05,steps:9,stuff:CHA,shade:p=>.86*soil(p),bind:drop,blend:[{...CHA,color:'#4a4036'},(_p,u)=>.45*Math.max(0,1-Math.abs(u-.5)*7)]});
- for(let i=s.many(12);i>0;i--){const a=r()*Math.PI*2,x=Math.sin(a)*.150,z=.036+Math.cos(a)*.165,y=low+torn(v.set(x,0,z))*.85+.004,l=.012+.018*r();s.strand([[x,y+.012,z],[x*1.01,y-l*.5,z*1.01+.002],[x+.012*(r()-.5),y-l,z+.012*(r()-.5)]],.0022,.0006,{steps:2,flat:.7,stuff:{...CHA,color:'#3b332c'},bind:drop});}
+ // Threads grow from the hem as it came out, folds and tears included, or some would hang in the air beside it.
+ const edge=[...hem.values()];for(let i=s.many(12);i>0;i--){const [x,y,z]=edge[Math.floor(r()*edge.length)],l=.012+.018*r();s.strand([[x,y+.006,z],[x*1.01,y-l*.5,z+.002],[x+.012*(r()-.5),y-l,z+.012*(r()-.5)]],.0022,.0006,{steps:2,flat:.7,stuff:{...CHA,color:'#3b332c'},bind:drop});}
  // Body: shoulder blades drawn together by the raised arms, a spine you could count, sweat where both press through.
  const back=(p:THREE.Vector3)=>smooth(-.02,-.09,p.z),blade=(p:THREE.Vector3)=>Math.max(bell((p.x-.066)/.038)*bell((p.y-1.352-.02*high)/.066),bell((p.x+.066)/.038)*bell((p.y-1.352+.02*high)/.066));
  s.loft(BODY,
@@ -146,9 +147,9 @@ function hands(f:Frame,r:Rig,o:number,down:number,bed:number,kneel:number,run:nu
   if(bed>0)bend.lerp(tucked.set(d,.05,under?-.6:.2),kneel);
   hold.setFromEuler(euler.set(-.10*wide,d*(.20*wide-1.15*down),-d*(.40*wide)));hold.premultiply(headTurn);
   // Touched, the nearer hand lets go of its ear and feels for you at the height of a hip, fingers first.
-  if(reach>0&&f.quarry){const to=Math.atan2(f.quarry.x,f.quarry.z);spot.lerp(tucked.set(Math.sin(to)*.31+d*.09,1.05,Math.cos(to)*.31),reach);bend.lerp(tucked.set(d*.7,-.4,-.8),reach);hold.slerp(groping.setFromEuler(euler.set(.80,to,d*.16,'YXZ')),reach);euler.order='XYZ';}
+  if(reach>0&&f.quarry){const to=Math.atan2(f.quarry.x,f.quarry.z);spot.lerp(tucked.set(Math.sin(to)*.35+d*.09,1.10,Math.cos(to)*.35),reach);bend.lerp(tucked.set(d*.7,-.4,-.8),reach);hold.slerp(groping.setFromEuler(euler.set(.80,to,d*.16,'YXZ')),reach);euler.order='XYZ';}
   r.reach('arm'+k,spot,bend,hold);
-  const near=r.bone(n.near).rotation,far=r.bone(n.far).rotation;near.set(-.26*spread+.10*down+swing,0,0);far.set(-.32*spread+.15*down-swing,0,-d*.03*spread);r.bone(n.nearTips).rotation.x=-.38*spread+.2*down;r.bone(n.farTips).rotation.x=-.44*spread+.2*down;r.bone(n.thumb).rotation.set(.35*wide-.55*reach,0,d*.25*wide+d*.5*reach);
+  const near=r.bone(n.near).rotation,far=r.bone(n.far).rotation;near.set(-.34*spread+.10*down+swing,0,0);far.set(-.14*spread+.15*down-swing,0,-d*.03*spread);r.bone(n.nearTips).rotation.x=-.50*spread+.2*down;r.bone(n.farTips).rotation.x=-.24*spread+.2*down;r.bone(n.thumb).rotation.set(.35*wide-.15*reach,-d*1.05*reach,d*.25*wide);
  }
 }
 /** Tiptoe. A foot in the air comes down early, waits a finger's breadth above the floor, and only then lets the toes touch. */
@@ -164,7 +165,7 @@ function legs(f:Frame,r:Rig,heed:number,down:number,kneel:number,high:number){
    // Once the body moves off, a foot that bears weight stays where it stands.
    const held=heed*(foot.load?1-smooth(.04,.14,Math.abs(foot.z-HOME)):1);x=mix(x,d*.052,held);y=mix(y,ground+.12,held);z=mix(z,HOME+.075,held);p=mix(p,.42,held);
   }
-  if(kneel>0){const go=smooth(d===high?.52:.30,d===high?.86:.66,f.sleep);z=mix(z,-.425,go);y+=.05*Math.sin(Math.PI*go);x=mix(x,d*.085,go);p=mix(p,.55,go);}
+  if(kneel>0){const go=smooth(d===high?.52:.30,d===high?.86:.66,f.sleep);z=mix(z,-.425,go);y+=.05*Math.sin(Math.PI*go);x=mix(x,d*.062,go);p=mix(p,.55,go);}
   const c=Math.cos(p),n=Math.sin(p);spot.set(x,y+ANKLE*c+BALL*n,z+BALL-BALL*c+ANKLE*n);bend.set(-d*.12*(1-kneel)+d*.10*down,-1.2*kneel,1);r.reach('leg'+k,spot,bend,hold.setFromEuler(euler.set(p,d*.06,0)));
   // The toes stay flat on the floor while the heel climbs further, and point while they hang.
   r.bone('toes'+k).rotation.x=foot.load||kneel>.5?-p*.9:Math.min(.25,(y-ground)*18-p);

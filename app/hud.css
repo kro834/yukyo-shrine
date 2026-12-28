@@ -87,7 +87,7 @@
  .cord{position:absolute;left:calc(-10*var(--u));top:0;width:calc(100% + 18*var(--u));height:calc(12*var(--u));fill:none;overflow:visible;stroke:var(--hemp);stroke-width:max(2px,calc(2.2*var(--u)));stroke-linecap:round}.cord path{vector-effect:non-scaling-stroke}.cord path:first-child{stroke:var(--under);stroke-width:max(4px,calc(5*var(--u)))}
  .tray-group{display:flex;position:relative}.tray:not([data-level=bright]) .tray-group[data-none]:not([data-c=blue]){display:none}
  .bead{position:relative;width:var(--pitch);height:var(--bead);font-size:var(--bead)}.bead>*{position:absolute;left:50%;top:0;margin-left:-.5em;width:1em;height:1em}
- .bead svg{fill:#060a1380;stroke:var(--washi);stroke-width:1.15;overflow:visible}.bead circle{stroke-width:.9}.bead[data-s=empty] svg{opacity:.8}
+ .bead svg{fill:#060a1380;fill-rule:evenodd;stroke:var(--washi);stroke-width:1.15;overflow:visible}.bead[data-s=empty] svg{opacity:.8}
  .bead .relic{animation:hang 420ms var(--ease) .26s both;transform-origin:50% 0}
  .bead[data-s=offered]::after{content:'';position:absolute;left:18%;right:18%;bottom:calc(-1*var(--u));height:max(2px,calc(2*var(--u)));background:var(--gilt);box-shadow:0 0 0 1px var(--under)}
 
@@ -153,8 +153,8 @@
   .strip{width:min(264px,100cqw - 124px);margin-left:calc(min(264px,100cqw - 124px)/-2)}
   .tray{--pitch:22px;--bead:28px;top:calc(var(--safe-t) + 66px);left:20px;height:34px;gap:8px}.place{top:calc(var(--safe-t) + 66px);right:10px}.place b{font-size:calc(18px*var(--ts-big))}
   .goal{top:calc(var(--safe-t) + 106px);left:8px;max-width:calc(100% - 100px)}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
-  .tell{top:calc(var(--safe-t) + 100px)}.tell p{max-width:min(100% - 48px,15.5em)}.hand{top:calc(var(--safe-t) + 176px);bottom:auto}
-  .eye{top:min(50% + 38px,100% - var(--safe-b) - 350px)}.prompt{top:min(50% + 64px,100% - var(--safe-b) - 324px)}.captive{width:200px}.note-card{top:calc(var(--safe-t) + 128px);right:14px;height:326px}.intro{top:30%}.intro h2{font-size:min(calc(32px*var(--ts-big)),8cqw);letter-spacing:.18em;text-indent:.18em}
+  .tell{top:calc(var(--safe-t) + 100px)}.tell p{max-width:min(100% - 44px,16.6em)}.hand{top:calc(var(--safe-t) + 176px);bottom:auto}.hud:has([data-rank='3']) .hand{top:calc(var(--safe-t) + 126px + 3.7*var(--fs-danger))}.hud:has(.note-card) .hand p{margin-right:110px}
+  .eye{top:min(50% + 38px,100% - var(--safe-b) - 350px)}.prompt{top:min(50% + 64px,100% - var(--safe-b) - 324px)}.captive{width:200px}.caught p{font-size:min(var(--fs-body),4.6cqw)}.note-card{top:calc(var(--safe-t) + 128px);right:14px;height:326px}.intro{top:30%}.intro h2{font-size:min(calc(32px*var(--ts-big)),8cqw);letter-spacing:.18em;text-indent:.18em}
  }
  @container stage (height<480px) and (aspect-ratio>=3/4){
   .strip{top:10px;width:260px;margin-left:-130px}.tray{--pitch:22px;--bead:28px;top:14px;left:calc(max(var(--safe-l),12px) + 8px);height:34px;gap:8px}.place{top:4px;right:calc(max(var(--safe-r),12px) + 60px);align-items:flex-end;padding:.5em .7em}.hud .place{writing-mode:horizontal-tb}.place b{font-size:min(calc(18px*var(--ts-big)),20px);letter-spacing:.06em}
@@ -168,10 +168,15 @@
   .tell{left:120px;right:192px}.tell p{font-size:calc(17px*var(--ts-big));letter-spacing:.06em}.tell-line[data-rank='3'] p{font-size:calc(19px*var(--ts-big));letter-spacing:.08em}.hand p,.prompt{max-width:calc(100% - 340px)}.prompt{left:calc(50% - 16px)}
  }
  /* Where height is short the slip lies on its side */
- @container stage (height<720px) and (aspect-ratio<3/4){.hand{top:calc(var(--safe-t) + 164px)}.note-card{top:calc(var(--safe-t) + 104px)}}
+ @container stage (height<720px) and (aspect-ratio<3/4){.hand{top:calc(var(--safe-t) + 164px)}.hud:has(.note-card) .hand{top:calc(var(--safe-t) + 200px)}.hud:has(.note-card) .hand p{margin-right:0}.note-card{top:calc(var(--safe-t) + 104px)}}
  @container stage (height<480px) and (aspect-ratio>=3/4){.note-card{top:62px;right:auto;left:calc(max(var(--safe-l),12px) + 8px)}}
  @container stage ((height<720px) and (aspect-ratio<3/4)) or ((height<480px) and (aspect-ratio>=3/4)){
   .note-card{writing-mode:horizontal-tb;height:auto;width:262px;gap:0;padding:8px 56px 8px 24px}.note-card b{font-size:calc(16px*var(--ts-big))}.note-card small{align-self:auto}.note-card em{margin-right:-34px}.note-card::before{inset:0 auto 0 0;width:14px;height:auto;border:0;border-right:1px solid var(--gilt)}.note-card .print{left:auto;right:12px;bottom:auto;top:12px;width:30px}
+ }
+ /* A tablet lying: the menu stands in the corner of the place, the thumb where the slip would hang */
+ @container stage (height>=480px) and (aspect-ratio>=3/4){
+  .hud[data-device=touch] .place{right:calc(var(--safe-r) + 68px)}.hud[data-device=touch] .note-card{top:calc(var(--safe-t) + 150*var(--u));right:auto;left:calc(var(--safe-l) + 12*var(--u))}
+  .hud[data-device=touch] .note-card{writing-mode:horizontal-tb;height:auto;width:262px;gap:0;padding:8px 56px 8px 24px}.hud[data-device=touch] .note-card b{font-size:calc(16px*var(--ts-big))}.hud[data-device=touch] .note-card small{align-self:auto}.hud[data-device=touch] .note-card em{margin-right:-34px}.hud[data-device=touch] .note-card::before{inset:0 auto 0 0;width:14px;height:auto;border:0;border-right:1px solid var(--gilt)}.hud[data-device=touch] .note-card .print{left:auto;right:12px;bottom:auto;top:12px;width:30px}
  }
 }
 @layer state{

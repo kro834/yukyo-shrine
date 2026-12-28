@@ -18,11 +18,11 @@ export const through=(rows:readonly (readonly number[])[],at:number,k=1)=>{
 export const SKIN:Stuff={color:'#a3978a',rough:.55,mottle:.22},HOLLOW:Stuff={color:'#6e6157',rough:.6,mottle:.2},LIP:Stuff={color:'#8c6f62',rough:.42,mottle:.2},DARK:Stuff={color:'#0e0908',rough:.8,cavity:.35},HAIR:Stuff={...KAMI_NO_KE,color:'#1c1714',rough:.46,wet:.35,grain:.45};
 
 /** What tells the three heads apart. */
-export type Head={jaw:number;brow:number;nose:number;/** Depth of folds and hollows. */age:number;/** Beard shadow. */beard:number;/** The mouth has nothing behind it. */gums:number;/** Eyebrows: their thickness. */brows:number;/** Fullness of the lips and girth of the neck. */lips:number;neck:number;hair:'knot'|'swept'|'cropped'};
+export type Head={jaw:number;brow:number;nose:number;/** Depth of folds and hollows. */age:number;/** Beard shadow. */beard:number;/** The mouth has nothing behind it. */gums:number;/** Eyebrows: their thickness. */brows:number;/** Fullness of the lips and girth of the neck. */lips:number;neck:number;/** How far the cheeks and sockets have fallen in. */sunk:number;hair:'knot'|'swept'|'cropped'};
 export const HEADS:readonly Head[]=[
- {jaw:.90,brow:.10,nose:.74,age:.72,beard:0,gums:0,brows:.45,lips:1.25,neck:.87,hair:'knot'},
- {jaw:1.12,brow:1.25,nose:1.18,age:1.0,beard:1,gums:0,brows:1.35,lips:.75,neck:1.06,hair:'swept'},
- {jaw:.97,brow:.8,nose:1.10,age:1.9,beard:.40,gums:1,brows:.8,lips:.6,neck:.92,hair:'cropped'},
+ {jaw:.91,brow:.05,nose:.70,age:.85,beard:0,gums:0,brows:.40,lips:1.35,neck:.85,sunk:.55,hair:'knot'},
+ {jaw:1.12,brow:1.25,nose:1.18,age:1.0,beard:1,gums:0,brows:1.35,lips:.75,neck:1.06,sunk:1,hair:'swept'},
+ {jaw:.97,brow:.8,nose:1.10,age:1.9,beard:.40,gums:1,brows:.8,lips:.6,neck:.92,sunk:1.1,hair:'cropped'},
 ];
 /** Middle of the face, middle of the skull, its half sizes. */
 const MID=1.585,CY=1.610,CZ=.006,RX=.0745,RY=.0935,RZ=.0975,ARC=.072,EYE=[.0312,.0025] as const,BALL=.0128;
@@ -36,8 +36,8 @@ function features(x:number,y:number,w:Head){
  const m=Math.abs(x),g=w.age,n=w.nose,side=Math.sign(x)||1,off=x+.0012*smooth(.01,-.04,y);
  let h=.0014*(noise(x*42+3,y*42,2.2)-.5)+.0010*(noise(x*17,y*17,7)-.5);
  // Brow, sockets, cheekbones, sunken cheeks.
- h+=.0034*w.brow*mound(m,y,.027,.0230,.030,.0105,-.26)+.0016*mound(x,y,0,.034,.020,.014)-.0075*mound(m,y,.0300,.0035,.0245,.0205)-.0032*mound(m,y,.0135,.0070,.0095,.0125);
- h+=.0040*mound(m,y,.0455,-.0165,.0235,.0135,-.22)-(.0046+.0018*g)*mound(m,y,.0470,-.0510,.0260,.0330,.18)+.0034*mound(m,y,.0275,-.0300,.0170,.0170);
+ h+=.0034*w.brow*mound(m,y,.027,.0230,.030,.0105,-.26)+.0016*mound(x,y,0,.034,.020,.014)-.0075*mix(.55,1,w.sunk)*mound(m,y,.0300,.0035,.0245,.0205)-.0032*mound(m,y,.0135,.0070,.0095,.0125);
+ h+=.0040*mound(m,y,.0455,-.0165,.0235,.0135,-.22)-(.0036+.0020*g)*w.sunk*mound(m,y,.0470,-.0510,.0270,.0340,.18)+.0026*mound(m,y,.0275,-.0300,.0180,.0180);
  h-=(.0012+.0016*g)*mound(m,y,.0640,.0330,.0180,.0230);
  // Nose: a bridge that is not quite straight, tip, wings, and the edge under it.
  const under=smooth(-.0478,-.0425,y+.0012*Math.cos(clamp(off/.013,-1,1)*3)),bridge=bell(off/mix(.0098,.0066,smooth(-.032,.010,y)))*smooth(.026,.006,y);
@@ -60,7 +60,6 @@ function features(x:number,y:number,w:Head){
 /** The gap between the lips, a little wider on one side. */
 const slit=(x:number,y:number)=>clamp(1-Math.abs(y+.0668-.0005*x/.02-2.2*x*x)/(.0029*(1-Math.min(1,Math.abs(x)/.0252)**2.2)+1e-5))**.7;
 const socket=(x:number,y:number)=>pit(Math.abs(x),y,EYE[0],EYE[1]-.0004,.0172,.0112,0,.30);
-const P=new THREE.Vector3();
 /** A point of the face: `x` along the skin, `y` above the middle, `lift` off the surface. */
 function skinAt(x:number,y:number,w:Head,out:THREE.Vector3,lift=0){
  const a=x/ARC,sin=Math.sin(a),cos=Math.cos(a),wide=mix(1,w.jaw,smooth(-.02,-.075,y)),rx=front(y,1)*wide,rz=cos>0?front(y,2):.078,h=features(x,y,w)+lift;
@@ -68,17 +67,17 @@ function skinAt(x:number,y:number,w:Head,out:THREE.Vector3,lift=0){
 }
 /** Where hair begins to show through the skin, 0…1: temples, the line above the forehead. */
 const HAIRLINE=[[0,.0800],[.028,.0785],[.050,.0690],[.062,.0540],[.079,.0270],[.0966,-.0030],[.112,-.0260],[.130,-.0300]] as const;
-const roots=(x:number,y:number,w:Head)=>{const m=Math.abs(x),edge=through(HAIRLINE,m)+(w.hair==='cropped'?.006+.010*bell((m-.045)/.018):w.hair==='swept'?.007*bell((m-.042)/.016):0);return smooth(edge-.006,edge+.005,y+.007*(noise(x*260,y*30,4)-.5));};
+const roots=(x:number,y:number,w:Head)=>{const m=Math.abs(x),edge=through(HAIRLINE,m)+(w.hair==='swept'?.007*bell((m-.042)/.016):w.hair==='knot'?-.006*bell(m/.05):0);return smooth(edge-.006,edge+.005,y+(w.hair==='knot'?.0025:.007)*(noise(x*260,y*30,4)-.5));};
 /** What colours the skin; the lids share it, so no seam shows where they begin. */
 const tones=(w:Head,x:(u:number,v:number)=>number,y:(u:number,v:number)=>number):readonly Layer[]=>{
  const on=(f:(x:number,m:number,y:number)=>number)=>(_p:THREE.Vector3,u:number,v:number)=>{const a=x(u,v);return f(a,Math.abs(a),y(u,v));};
  return [
-  [HOLLOW,on((a,m,b)=>Math.max(.55*mound(m,b,.0290,-.0095,.0215,.0135),.45*mound(m,b,.0160,.0030,.0110,.0140),.40*mound(m,b,.0480,-.0540,.0230,.0300),.45*w.age*line(m,b,[[.0150,-.0350],[.0215,-.0460],[.0280,-.0640]],.0040,true),.35*mound(m,b,.0640,.0330,.0200,.0240),.22*bell((b+.0838)/.004)*bell(a/.016)))],
+  [HOLLOW,on((a,m,b)=>Math.max(.78*mound(m,b,.0290,-.0095,.0215,.0135),.62*mound(m,b,.0160,.0030,.0110,.0140),.60*w.sunk*mound(m,b,.0480,-.0540,.0230,.0300),.62*w.age*line(m,b,[[.0150,-.0350],[.0215,-.0460],[.0280,-.0640]],.0046,true),.45*mound(m,b,.0640,.0330,.0200,.0240),.22*bell((b+.0838)/.004)*bell(a/.016)))],
   [{...LIP,rough:.5},on((_a,m,b)=>.42*Math.max(mound(m,b,.0110,-.0380,.0100,.0090),mound(0,b,0,-.0330,1,.0090)*bell(m/.009),.5*mound(m,b,.0430,-.0200,.0200,.0150)))],
   [LIP,on((a,_m,b)=>.78*(1-.5*w.gums)*Math.max(line(a,b,[[-.0280,-.0652],[-.0150,-.0632],[-.0065,-.0612],[0,-.0622],[.0065,-.0612],[.0150,-.0632],[.0280,-.0652]],.0048,true),line(a,b,[[-.0265,-.0664],[-.011,-.0709],[0,-.0716],[.011,-.0709],[.0265,-.0664]],.0060,true)))],
   [{color:'#4a443e',rough:.62},on((a,m,b)=>w.beard*.74*smooth(-.044,-.058,b+.10*Math.max(0,m-.02))*smooth(.078,.060,m)*(.55+.45*noise(a*210,b*210,1)))],
   [{color:'#241e1a',rough:.6},on((a,m,b)=>Math.min(1,.95*w.brows)*line(m,b,[[.0130,.0238],[.0230,.0266],[.0345,.0250],[.0490,.0162]],.0030+.0016*w.brows,true)*(.68+.32*noise(a*330,b*140,5)))],
-  [{...HAIR,color:'#120f0d'},on((a,_m,b)=>.96*roots(a,b,w)*(w.hair==='cropped'?.50*(1-.85*smooth(.064,.096,b)):1))],
+  [{...HAIR,color:'#120f0d'},on((a,_m,b)=>w.hair==='cropped'?0:.96*roots(a,b,w))],
   [DARK,on((a,m,b)=>Math.max(slit(a,b),.9*pit(m,b,.0062,-.0436,.0036,.0022)))],
  ];
 };
@@ -92,10 +91,10 @@ export function guestHead(s:Sculpt,w:Head){
  const bind='head',x=(u:number)=>spread(u),RIM=.105,round=(v:number)=>Math.min(1,(1-v/RIM)/.62)*Math.PI/2,y=(u:number,v:number)=>{const a=x(u)/ARC,low=jaw(a);return v<RIM?low-.0062*Math.sin(round(v)):mix(low,.106,ROWS((v-RIM)/(1-RIM)));};
  s.net({nu:lean(s,36),nv:lean(s,48),flip:true,stuff:SKIN,bind,blend:tones(w,x,y),
   // The slit and the nostrils swallow light; everything else is shaped by the lamp.
-  shade:(_p,u,v)=>(1-.9*slit(x(u),y(u,v)))*(1-.4*roots(x(u),y(u,v),w))*(v<RIM*.5?.55+.9*v/RIM:1),
+  shade:(_p,u,v)=>(1-.9*slit(x(u),y(u,v)))*(w.hair==='cropped'?1:1-.4*roots(x(u),y(u,v),w))*(v<RIM*.5?.55+.9*v/RIM:1),
   at:(u,v,out)=>{const a=x(u),b=y(u,v);skinAt(a,b,w,out,-.0125*socket(a,b));if(v<RIM){const t=smooth(.55,1,1-v/RIM),k=1-.085*(1-Math.cos(round(v)))-.36*t;out.x*=k;out.z=CZ+(out.z-CZ)*k;out.y+=.010*t;}
    // Behind the jaw the skin goes in to the neck; without that one looks into the head below the ear.
-   const tuck=smooth(.95,1,Math.abs(u*2-1))*smooth(-.012,-.032,b);out.x*=1-.30*tuck;out.z-=.004*tuck;}});
+   const tuck=smooth(.95,1,Math.abs(u*2-1))*smooth(-.012,-.032,b);out.x*=1-.42*tuck;out.z-=.004*tuck;}});
  for(const d of [1,-1])eye(s,w,d);
  for(const d of [1,-1])ear(s,d);
  neck(s,w);
@@ -120,17 +119,17 @@ function eye(s:Sculpt,w:Head,d:number){
  }
 }
 function ear(s:Sculpt,d:number){
- const turn=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,d*(Math.PI/2-.36),0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,d*-.15))),W=.0168,H=.0315;
+ const turn=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,d*(Math.PI/2-.25),0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,d*-.15))),W=.0168,H=.0315;
  // `b` runs backwards from the face, `y` up. The rim rolls over, the bowl is a real hollow.
  const relief=(b:number,y:number)=>.0052*line(b,y,[[-.0060,.0030],[-.0118,.0120],[-.0070,.0245],[.0030,.0280],[.0122,.0200],[.0136,.0050],[.0098,-.0100]],.0066)+.0026*line(b,y,[[-.0020,.0190],[.0052,.0110],[.0062,-.0010],[.0010,-.0120]],.0060)-.0062*pit(b,y,-.0030,-.0010,.0088,.0130,.15,.3)+.0032*mound(b,y,-.0118,-.0020,.0055,.0070)+.0030*mound(b,y,-.0030,-.0235,.0100,.0090);
  const spot=(u:number,v:number):[number,number,number]=>{const p=(u*2-1),q=(v*2-1),over=Math.max(0,Math.max(Math.abs(p),Math.abs(q))-.88)/.12,k=Math.max(1,Math.max(Math.abs(p),Math.abs(q))/.88)*.88,a=p/k,b=q/k,x=a*Math.sqrt(1-b*b/2),y=b*Math.sqrt(1-a*a/2);return [x*W*(1+.16*y)*(y<0?1+.42*y*Math.abs(y):1),y*H,over];};
  s.net({nu:lean(s,10),nv:lean(s,11),flip:d>0,stuff:SKIN,bind:'head',blend:[[HOLLOW,(_p,u,v)=>{const [b,y]=spot(u,v);return .8*pit(b,y,-.003,-.001,.009,.012,.15,.6)+.3;}],[LIP,(_p,u,v)=>{const [b,y,o]=spot(u,v);return .35*Math.max(o,smooth(.010,.016,Math.hypot(b,y*.5)));}]],
-  at:(u,v,out)=>{const [b,y,over]=spot(u,v);out.set(d*b*(1-.1*over),y*(1-.05*over),(1-over)*(relief(b,y)+.0030)-over*.0050+.0030*smooth(0,.016,b));out.applyQuaternion(turn);out.x+=d*.0790;out.y+=MID+.0010;out.z+=-.0085;}});
+  at:(u,v,out)=>{const [b,y,over]=spot(u,v);out.set(d*b*(1-.1*over),y*(1-.05*over),(1-over)*(relief(b,y)+.0030)-over*.0050+.0030*smooth(0,.016,b));out.applyQuaternion(turn);out.x+=d*.0765;out.y+=MID-.0060;out.z+=-.0085;}});
 }
 /** Neck with the two cords that run to the breastbone, the hollow between them, and the two that hold the head from behind. */
 function neck(s:Sculpt,w:Head){
  const g=w.age,k=w.neck,b=handOver(['chest','neck','head'],[1.435,1.525],.045);
- s.loft([{at:[0,1.205,.004],rx:.140,rz:.086},{at:[0,1.305,-.006],rx:.148,rz:.086},{at:[0,1.368,-.014],rx:.140,rz:.076},{at:[0,1.405,-.017],rx:.098*k,rz:.0665},{at:[0,1.436,-.016],rx:.0640*k,rz:.0590*k},{at:[0,1.475,-.009],rx:.0550*k,rz:.0560*k},{at:[0,1.520,-.002],rx:.0530*k,rz:.0590*k},{at:[0,1.555,.000],rx:.0540*k,rz:.0620*k}],{around:lean(s,20),steps:lean(s,11),level:true,stuff:SKIN,bind:b,
+ s.loft([{at:[0,1.205,.004],rx:.140,rz:.086},{at:[0,1.305,-.006],rx:.148,rz:.086},{at:[0,1.368,-.014],rx:.140,rz:.076},{at:[0,1.405,-.017],rx:.098*k,rz:.0665},{at:[0,1.436,-.016],rx:.0640*k,rz:.0590*k},{at:[0,1.475,-.009],rx:.0550*k,rz:.0560*k},{at:[0,1.520,-.002],rx:.0550*k,rz:.0620*k},{at:[0,1.555,.000],rx:.0600*k,rz:.0670*k}],{around:lean(s,20),steps:lean(s,11),level:true,stuff:SKIN,bind:b,
   blend:[[HOLLOW,(p,u)=>{const c=Math.cos(u*Math.PI*2);return clamp(.55*bell(p.x/.012)*bell((p.y-1.392)/.016)*(c>0?1:0)+.35*smooth(1.47,1.55,p.y)+.3*g*(c>0?bell((Math.abs(p.x)-.010)/.006)*smooth(1.42,1.46,p.y):0));}],[HAIR,(p,u)=>Math.cos(u*Math.PI*2)<-.2?.9*smooth(1.500,1.522,p.y+.010*noise(p.x*240,p.y*20,2)):0]],
   push:p=>{const m=Math.abs(p.x);
    if(p.z>.0){const cord=line(m,p.y,[[.052,1.545],[.036,1.470],[.012,1.400]],.0085),bone=line(m,p.y,[[.012,1.394],[.055,1.399],[.105,1.412]],.0085);p.z+=.0050*cord+.0055*bone-.0070*bell(p.x/.010)*bell((p.y-1.392)/.014)-.0040*bell((m-.055)/.025)*bell((p.y-1.415)/.010)+.0028*bell(p.x/.012)*bell((p.y-1.462)/.022)*(w.jaw>1?1.8:1)+.0022*g*bell((m-.009)/.0045)*smooth(1.42,1.45,p.y)-.0022*bell(p.x/.012)*smooth(1.40,1.33,p.y);}
@@ -139,7 +138,7 @@ function neck(s:Sculpt,w:Head){
 }
 /** Seven places along the edge of the hair on her left, from the middle of the forehead round the ear to the nape, and the
  * direction each lock takes over the skull on its way to the nape. */
-const EDGE:readonly (readonly number[])[]=[[0,0,.0610,.0790],[.16,.030,.0605,.0715],[.30,.050,.0545,.0600],[.42,.0600,.0370,.0510],[.54,.0690,.0110,.0350],[.66,.0735,-.0150,.0170],[.76,.0735,-.0020,-.0060],[.86,.0700,-.0420,-.0330],[1,.0480,-.0880,-.0560]];
+const EDGE:readonly (readonly number[])[]=[[0,0,.0610,.0790],[.16,.030,.0605,.0715],[.30,.050,.0545,.0600],[.42,.0600,.0370,.0510],[.54,.0690,.0110,.0350],[.66,.0735,-.0150,.0170],[.76,.0735,-.0020,-.0060],[.86,.0715,-.0460,-.0160],[.93,.0620,-.0680,-.0340],[1,.0480,-.0880,-.0560]];
 const COURSE:readonly (readonly number[])[]=[[0,0,1,-.25],[.3,.42,.86,-.28],[.54,.86,.42,-.32],[.76,.94,.05,-.42],[1,.7,-.5,-.7]];
 const H1=new THREE.Vector3(),H2=new THREE.Vector3(),H3=new THREE.Vector3();
 /** Point on the hair: `u` across from ear to ear, `v` from the edge back to the nape, `off` above the skull. */
@@ -150,23 +149,26 @@ function lock(u:number,v:number,off:number,end:Vec,out:THREE.Vector3){
  // Below the bulge of the skull the locks lie on the neck, not on the ball the skull would go on to be.
  const low=smooth(-.35,-.85,out.y);return out.set(out.x*(RX*(1-.22*low)+off),CY+out.y*(RY+off*.9),CZ+out.z*(RZ*(1-.10*low)+off));
 }
-/** Wet hair combed back from the face: grooves of the comb, ends drawn together at the nape or lying on the collar. */
+/** Wet hair combed back from the face. Its first row lies just above the skin, which is wider than the skull below it by two
+ * millimetres: a sheet that dived under the skin there would come out again in teeth. Then grooves of the comb, ends drawn together at the nape or lying on the collar. */
 function combed(s:Sculpt,w:Head){
- const knot=w.hair==='knot',end:Vec=knot?[0,1.527,-.086]:[0,1.505,-.080],comb=(u:number,v:number)=>{const n=(u*2-1)*21+1.4*noise(u*9,v*2.2,3);return Math.abs(Math.cos(n*Math.PI*.5));},body=(u:number,v:number)=>smooth(-.02,.30,v)*(knot?.0110:.0085)*mix(1,knot?.8:.62,smooth(.55,1,v))-.0012;
- s.net({nu:lean(s,34),nv:lean(s,9),flip:true,stuff:HAIR,bind:'head',shade:(_p,u,v)=>.45+.75*comb(u,v)**1.3,occlusion:.6,
-  at:(u,v,out)=>{const ragged=v===0?.0045*(noise(u*60,3)-.5):0;lock(u,Math.max(0,v+ragged),body(u,v)-.0042*(1-comb(u,v))*smooth(0,.12,v),end,out);}});
+ const knot=w.hair==='knot',end:Vec=knot?[0,1.527,-.086]:[0,1.505,-.080],comb=(u:number,v:number)=>{const n=(u*2-1)*21+1.4*noise(u*9,v*2.2,3);return Math.abs(Math.cos(n*Math.PI*.5));},body=(u:number,v:number)=>smooth(-.02,.42,v)*(knot?.0120:.0070)*mix(1,knot?.6:.62,smooth(.55,1,v))+(knot?.0050*bell((Math.abs(u*2-1)-.60)/.17)*bell((v-.34)/.24):0)+.0022;
+ s.net({nu:lean(s,32),nv:lean(s,12),flip:true,stuff:HAIR,bind:'head',shade:(_p,u,v)=>.45+.75*comb(u,v)**1.3,occlusion:.6,
+  at:(u,v,out)=>{const ragged=v===0?(knot?.0015:.0045)*(noise(u*60,3)-.5):0;lock(u,Math.max(0,v+ragged),body(u,v)-.0042*(1-comb(u,v))*smooth(.06,.45,v),end,out);}});
  if(knot){
   // She has twisted it up herself, without a mirror: flat, too low, a little to one side.
-  s.ball([.006,1.527,-.094],[.0370,.0300,.0260],{around:lean(s,14),steps:lean(s,8),turn:[.15,0,.35],stuff:HAIR,bind:'head',push:p=>{const a=Math.atan2(p.y-1.527,p.x-.006),r=Math.hypot(p.x-.006,p.y-1.527),t=.0034*Math.sin(a*2+r*230);p.z-=t;p.x+=.0016*Math.sin(a*5);},shade:p=>{const a=Math.atan2(p.y-1.527,p.x-.006),r=Math.hypot(p.x-.006,p.y-1.527);return .75+.4*Math.sin(a*2+r*230);}});
-  for(const [x,y,z,dx,l] of [[.020,1.505,-.082,.012,.075],[-.012,1.503,-.086,-.006,.095]] as const)s.strand([[x,y,z],[x+dx*.5,y-l*.4,z-.004],[x+dx*.7,y-l*.75,z+.010],[x+dx,y-l,z+.012]],.0026,.0005,{steps:6,flat:.4,stuff:HAIR,bind:handOver(['chest','neck','head'],[1.435,1.51],.03)});
+  s.ball([.006,1.545,-.089],[.0370,.0310,.0290],{around:lean(s,14),steps:lean(s,8),turn:[.15,0,.35],stuff:HAIR,bind:'head',push:p=>{const a=Math.atan2(p.y-1.545,p.x-.006),r=Math.hypot(p.x-.006,p.y-1.545),t=.0034*Math.sin(a*2+r*230);p.z-=t;p.x+=.0016*Math.sin(a*5);},shade:p=>{const a=Math.atan2(p.y-1.545,p.x-.006),r=Math.hypot(p.x-.006,p.y-1.545);return .75+.4*Math.sin(a*2+r*230);}});
+  for(const [x,y,z,dx,l] of [[.020,1.522,-.080,.012,.092],[-.012,1.520,-.082,-.006,.112]] as const)s.strand([[x,y,z],[x+dx*.5,y-l*.4,z-.004],[x+dx*.7,y-l*.75,z+.010],[x+dx,y-l,z+.012]],.0026,.0005,{steps:6,flat:.4,stuff:HAIR,bind:handOver(['chest','neck','head'],[1.435,1.51],.03)});
  }else{
   // Too long at the nape: it hangs in points on the wet collar.
-  for(let i=0;i<9;i++){const q=(i+.5)/9*2-1,x=q*.052,z=-.080+.030*q*q,l=.052+.022*noise(i*3.7,1);s.strand([[x*.96,1.530,z+.004],[x,1.505,z-.004],[x*1.04+.004*Math.sin(i*2.4),1.505-l*.6,z-.012],[x*1.02+.007*Math.sin(i*1.7),1.505-l,z-.012]],.0092,.0012,{steps:5,flat:.35,stuff:HAIR,bind:'head'});}
+  for(let i=0;i<9;i++){const q=(i+.5+.7*(noise(i*5.3,4)-.5))/9*2-1,x=q*.052,z=-.080+.030*q*q,l=.030+.062*noise(i*3.7,1);s.strand([[x*.96,1.530,z+.004],[x,1.505,z-.004],[x*1.04+.004*Math.sin(i*2.4),1.505-l*.6,z-.012],[x*1.02+.007*Math.sin(i*1.7),1.505-l,z-.012]],.0118,.0012,{steps:5,flat:.35,stuff:HAIR,bind:'head'});}
  }
 }
 /** Shorn weeks ago and thin on top: the skull itself, with the hair as a shadow in the skin. */
 function cropped(s:Sculpt){
  const end:Vec=[0,1.500,-.074],thin=(p:THREE.Vector3)=>smooth(1.650,1.682,p.y)*smooth(-.095,-.030,p.z);
- s.net({nu:lean(s,26),nv:lean(s,10),flip:true,stuff:HAIR,bind:'head',occlusion:.6,blend:[[SKIN,(p,_u,v)=>clamp(.46+.50*thin(p)+.10*(noise(p.x*60,p.y*60,p.z*60)-.5))]],
-  at:(u,v,out)=>{lock(u,v,.0004+.0022*smooth(0,.14,v),end,out);}});
+ s.net({nu:lean(s,24),nv:lean(s,13),flip:true,stuff:HAIR,bind:'head',occlusion:.6,blend:[[SKIN,(p,_u,v)=>1-smooth(.10,.40,v)*(1-.80*thin(p))*(.76+.16*(noise(p.x*60,p.y*60,p.z*60)-.5))],
+   // The hollow of the temple runs on under the stubble, or the edge of it would show as a cap.
+   [HOLLOW,p=>.35*mound(Math.abs(ARC*Math.atan2(p.x/.0735,(p.z-CZ)/.0965)),p.y-MID,.0640,.0330,.0200,.0240)]],
+  at:(u,v,out)=>{lock(u,v,.0017+.0022*smooth(0,.38,v),end,out);}});
 }
