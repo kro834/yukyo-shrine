@@ -6,8 +6,9 @@ import * as THREE from 'three';
 export type Vec=readonly [number,number,number];
 /** What a patch of surface is made of. `color` is an sRGB hex; everything else runs 0…1. `cavity` 0 is a hole that returns
  * no light at all. `weave` brings in the photographed linen, `grain` the fibres along the figure's height (hair, straw, bamboo up to .45) and beyond that the hairline cracks of old wood and lacquer.
- * `wet` darkens and glosses. `ember` glows faintly and belongs to the two final pursuers only. `mottle` is uneven dirt. */
-export type Stuff={color:string;rough:number;metal?:number;ember?:number;weave?:number;grain?:number;wet?:number;cavity?:number;mottle?:number};
+ * `wet` darkens and glosses. `ember` glows faintly and belongs to the two final pursuers only. `mottle` is uneven dirt.
+ * `slip` makes every net a written slip of paper of its own, which falls off once the figure has shed that share, 0…1. */
+export type Stuff={color:string;rough:number;metal?:number;ember?:number;weave?:number;grain?:number;wet?:number;cavity?:number;mottle?:number;slip?:number};
 /** Bone names with weights; they need not add up to one. */
 export type Weights=readonly (readonly [string,number])[];
 export type Bind=string|Weights|((p:THREE.Vector3,u:number,v:number)=>string|Weights);
@@ -53,7 +54,7 @@ const material=(s:Stuff):Material=>{
  return {r:c.r*dark,g:c.g*dark,b:c.b*dark,cavity:s.cavity??1,rough:mix(s.rough,.16,wet*.85),metal:s.ember?.5+.5*s.ember:(s.metal??0)*.5,weave:(s.weave??0)*(1-.5*wet),grain:s.grain??0,mottle:s.mottle??0};
 };
 type Coat=readonly [Material,Shade];
-const many=(blend:Skin['blend']):readonly Layer[]=>!blend?[]:Array.isArray(blend[0])?blend as readonly Layer[]:[blend as Layer];
+const many=(blend:Skin['blend']):readonly Layer[]=>!blend?.length?[]:Array.isArray(blend[0])?blend as readonly Layer[]:[blend as Layer];
 const coats=(blend:Skin['blend']):readonly Coat[]=>many(blend).map(([stuff,shade])=>[material(stuff),shade]);
 const CHANNELS=['r','g','b','cavity','rough','metal','weave','grain','mottle'] as const,now:Material={r:0,g:0,b:0,cavity:1,rough:1,metal:0,weave:0,grain:0,mottle:0};
 const A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),D=new THREE.Vector3(),E=new THREE.Vector3(),T=new THREE.Vector3(),TURN=new THREE.Quaternion();
@@ -107,8 +108,10 @@ export class Sculpt{
    for(const k of [a,b,c,d]){normals[k]+=D.x;normals[k+1]+=D.y;normals[k+2]+=D.z;}
   }
   if(o.closed)for(let j=0;j<=nv;j++){const a=j*w*3,b=a+nu*3;for(let k=0;k<3;k++)normals[a+k]=normals[b+k]=normals[a+k]+normals[b+k];}
-  const base=material(o.stuff),over=coats(o.blend),first=this.position.length/3,su=across/nv/.3,sv=down/nu/.3;
-  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const k=(j*w+i)*3;A.fromArray(points,k);B.fromArray(normals,k);if(B.lengthSq()<1e-16)B.set(0,1,0);B.normalize();this.vertex(A,B,i/nu*su,j/nv*sv,o,base,over,i/nu,j/nv);}
+  const base=material(o.stuff),over=coats(o.blend),first=this.position.length/3,slip=o.stuff.slip,su=across/nv/.3,sv=down/nu/.3;
+  // A slip carries its number and its hand of writing in the whole part of its coordinates; the shader reads them there.
+  const s=slip===undefined?(u:number)=>u*su:(u:number)=>100+Math.round(63*clamp(slip))+.01+.98*u,t=slip===undefined?(v:number)=>v*sv:(v:number)=>first*7%16+.01+.98*v;
+  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const k=(j*w+i)*3;A.fromArray(points,k);B.fromArray(normals,k);if(B.lengthSq()<1e-16)B.set(0,1,0);B.normalize();this.vertex(A,B,s(i/nu),t(j/nv),o,base,over,i/nu,j/nv);}
   for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
    if(o.cut?.((i+.5)/nu,(j+.5)/nv))continue;const a=first+j*w+i,b=a+1,c=a+w,d=c+1;
    if(o.flip)this.triangles.push(a,b,c,b,d,c);else this.triangles.push(a,c,b,b,c,d);

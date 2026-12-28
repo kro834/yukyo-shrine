@@ -27,7 +27,7 @@ export type FrameView={seconds?:number;/** An earlier pass of this frame has alr
  * the picture in a single full-resolution pass. */
 export class FramePipeline{
  readonly main=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthTexture:new THREE.DepthTexture(1,1,THREE.UnsignedIntType),generateMipmaps:false});
- /** Everything that depends on the place. */readonly look:StageLook=stageLook('shrine');/** Not read any more. */grade:unknown=null;
+ /** Everything that depends on the place. */readonly look:StageLook=stageLook('shrine');
  /** Film grain is a matter of taste. */film=true;
  /** The flashlight, so that its beam shows in the air. */torch?:THREE.SpotLight;
  private readonly depthTexture=this.main.depthTexture;private readonly way=new THREE.Vector3();private readonly used=new Map<THREE.WebGLRenderTarget,[number,number]>();

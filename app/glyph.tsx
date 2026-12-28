@@ -39,13 +39,15 @@ const FACES:Readonly<Record<string,string>>={
  '○':RING+'M12 6.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm0 1.7a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z','×':RING+'M8.5 7.3l3.5 3.5 3.5-3.5 1.2 1.2-3.5 3.5 3.5 3.5-1.2 1.2-3.5-3.5-3.5 3.5-1.2-1.2 3.5-3.5-3.5-3.5Z',
  '□':RING+'M7.3 7.3h9.4v9.4H7.3Zm1.7 1.7v6h6V9Z','△':RING+'M12 5.7l5.8 9.9H6.2Zm0 3.4-2.9 4.8h5.8Z',
  '左クリック':MOUSE+'M11.2 4.4V10H7.4V8.5a4.6 4.6 0 0 1 3.8-4.1Z','右クリック':MOUSE+'M12.8 4.4V10h3.8V8.5a4.6 4.6 0 0 0-3.8-4.1Z','中クリック':MOUSE+'M10.7 5h2.6v5h-2.6Z',
+ // Its name is wider than a seal.
+ 'タッチパッド':'M1.5 5.5h21l-1.8 13H3.3Zm1.8 1.5 1.3 10h14.8l1.3-10ZM12 9.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2Z',
  'マウス':'M12 5.5a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0v-5a4 4 0 0 1 4-4Zm0 1.5a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0v-5A2.5 2.5 0 0 0 12 7ZM12 .7l2.3 2.9H9.7ZM12 23.3l-2.3-2.9h4.6ZM.7 12l4-3v6ZM23.3 12l-4 3V9Z',
 };
 /** Below, right, left, above: the order of the four face buttons of every pad. */
 const PLACES=[[12,19],[19,12],[5,12],[12,5]] as const;
 export const KeyCap=memo(function KeyCap({glyph:g}:{glyph:Glyph}){
- if(g.shape==='word')return <b className="glyph-word">{g.label}</b>;
  const face=FACES[g.label];
+ if(g.shape==='word'&&!face)return <b className="glyph-word">{g.label}</b>;
  return <span className="glyph" data-shape={g.shape} role="img" aria-label={g.aria}>
   {g.shape==='place'?<svg viewBox="0 0 24 24" aria-hidden="true">{PLACES.map(([cx,cy],i)=><circle key={i} cx={cx} cy={cy} r={i===g.place?4.2:2.9} data-on={i===g.place||undefined}/>)}</svg>
    :face?<svg viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d={face}/></svg>:<b aria-hidden="true">{g.label}</b>}

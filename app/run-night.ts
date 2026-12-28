@@ -1,0 +1,74 @@
+import type {ItemKind} from './item-bag.ts';
+import {NightClock,chooseSleepers,nightConfig,type NightEvent} from './night-clock.ts';
+import type {RunProgress} from './run-progress.ts';
+import {riding,type Moment,type Place} from './run-state.ts';
+import type {Tools} from './run-tools.ts';
+import {seededRandom} from './seeded-random.ts';
+import type {Beads} from './world-contract.ts';
+/** Seconds without a warning on the very first night, so that the bell is not the first thing anybody learns. */
+const FIRST_NIGHT=180;
+/** For so long a sleeper waits until nobody is near or watching; then it rises all the same. */
+const WAKE_PATIENCE=60;
+/** The bell of the shrine: whom it wakes, where it sends them, and what surviving it is worth. */
+export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
+  const {seed,camera,enemies,pursuer,cues,search}=place;
+  // Own seeded streams, so that beads, mirrors and the finale keep their places whatever the bell does.
+  let random=seededRandom(seed^0x7a11),clock=new NightClock(nightConfig('normal')),waking=0,patience=0,sealed=0;
+  /** `deserted`: the visitor was caught during a hunt, so nobody goes to the spot any more. */
+  let reward:ItemKind|null=null,finalePhase:0|1|2|null=null,deserted=false;
+  const asleep=()=>{let n=0;for(const e of enemies.actors)if(e.dormant)n++;return n;};
+  const toll=(ev:Extract<NightEvent,{kind:'toll'}>)=>{
+    enemies.modifiers.blueBalance=clock.blueBalance;
+    // Whoever fell asleep under the flash rises with the next bell, beside those whose turn it is.
+    waking+=Number.isFinite(ev.wake)?ev.wake+sealed:asleep();sealed=0;patience=WAKE_PATIENCE;
+    enemies.hunt(ev.origin,ev.floor,clock.config.hunters,clock.config.huntSeconds,random);search.tolled(ev.origin);
+    cues.push({kind:'bell',beat:'toll',count:ev.phase+1});
+  };
+  const huntEnds=(survived:boolean)=>{
+    if(survived){run.hunts++;reward=tools.reward();}
+    search.tolled(null);cues.push({kind:'bell',beat:'end',count:0,survived});
+  };
+  const wake=(live:number)=>{
+    if(waking<=0)return;
+    patience-=live;waking-=enemies.wakeBatch(waking,camera.position,now.elevation,now.walls,patience<=0);
+    if(!enemies.actors.some(e=>e.dormant))waking=0;
+  };
+  return {
+    get clock(){return clock;},get asleep(){return asleep();},get reward(){return reward;},
+    /** The hour in which the last pursuer rose. */
+    get finalePhase(){return finalePhase;},
+    /** The spot the bell calls to, from the first hum until the hunt is over. */
+    get spot(){return clock.state==='warning'||clock.state==='hunt'&&!deserted?clock.origin:null;},
+    step(live:number,chase:boolean){
+      for(const ev of clock.step({liveDt:live,elapsed:run.elapsed,chasing:chase,riding:riding(place),player:camera.position,floor:now.elevation})){
+        if(ev.kind==='warning'){deserted=false;cues.push({kind:'bell',beat:'warning',count:1});}
+        else if(ev.kind==='toll')toll(ev);
+        else if(ev.kind==='hunt-end')huntEnds(ev.survived);
+        else cues.push({kind:'bell',beat:'lull',count:0});
+      }
+      wake(live);
+    },
+    pickup(color:'blue'|'red'|'gold'){clock.pickup(color);},
+    /** What was offered buys time; true when it bought any. */
+    purify(used:Beads){return clock.purify(used)>0;},
+    /** So many masks were laid to sleep by the flash. */
+    seal(count:number){sealed+=count;},
+    /** The last pursuer has the night to itself. */
+    finaleBegins(){finalePhase=clock.phase;if(clock.state==='hunt')search.tolled(null);clock.stop();},
+    /** `resumes`: the capture has cleared a finale although the gate is still shut. */
+    captured(extra:number,resumes:boolean){
+      if(resumes)clock.resume();
+      deserted=clock.state==='hunt';clock.captured(extra);if(waking>0)patience=WAKE_PATIENCE;
+    },
+    /** Dusk. Omens that let the night begin late have already woken the first of the sleepers. */
+    reset(firstNight:boolean){
+      const {omen}=now;clock=new NightClock(nightConfig(now.mode,{...omen,firstWarningAfter:firstNight?FIRST_NIGHT:undefined}));
+      random=seededRandom(seed^0x7a11);waking=patience=sealed=0;reward=finalePhase=null;deserted=false;
+      enemies.modifiers={blueBalance:clock.blueBalance,sense:omen.sense,hearing:omen.hearing};
+      const batches=clock.config.sleepers,all=batches[0]+batches[1],still=batches.slice(clock.config.startTolls).reduce((a,b)=>a+b,0);
+      const chosen=all>0?chooseSleepers(enemies.actors,pursuer.id,all,seededRandom(seed^0x51ee9)):[];
+      enemies.setDormant(chosen.slice(chosen.length-still));
+    },
+  };
+}
+export type RunNight=ReturnType<typeof createNight>;

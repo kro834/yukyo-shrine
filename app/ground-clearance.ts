@@ -1,4 +1,6 @@
 import {SECOND_DECK} from './vertical-layout.ts';
+/** The underside of the second storey's floor. Walls beneath it reach this high; any gap would show the world behind. */
+export const UNDER_DECK=4.56;
 /** Ground scenery must stay below the underside of any overlapping upper walkway. Bounds that only touch the deck count
  * as well: floor plans keep that much distance, and which rooms they choose depends on it. */
 export function belowUpperDeck(minX:number,maxX:number,minZ:number,maxZ:number){

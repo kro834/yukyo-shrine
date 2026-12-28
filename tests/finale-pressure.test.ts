@@ -21,14 +21,14 @@ function advance(enemies:Enemies,seconds:number,player:Position={x:80,z:0}){
 
 void test('Wrath realizes full windup, above-sprint rush and escapable recovery at exact durations',()=>{
  const {enemies,boss}=arena('wrath');
- advance(enemies,.75);assert.ok(Math.abs(boss.position.x-.75*1.1)<1e-8);assert.equal(finalePhase('wrath',boss.traitTime),'rush');
- const beforeRush=boss.position.x;advance(enemies,1.25);
- assert.ok(Math.abs(boss.position.x-beforeRush-1.25*16.2)<1e-8,'rush speed must survive movePlayer delta clipping');
+ advance(enemies,.7);assert.ok(Math.abs(boss.position.x-.7*1.1)<1e-8);assert.equal(finalePhase('wrath',boss.traitTime),'rush');
+ const beforeRush=boss.position.x;advance(enemies,1.35);
+ assert.ok(Math.abs(boss.position.x-beforeRush-1.35*16.2)<1e-8,'rush speed must survive movePlayer delta clipping');
  assert.equal(finalePhase('wrath',boss.traitTime),'recover');
- const beforeRecovery=boss.position.x;advance(enemies,1.65);
- assert.ok(Math.abs(boss.position.x-beforeRecovery-1.65*3.2)<1e-8);
+ const beforeRecovery=boss.position.x;advance(enemies,1);
+ assert.ok(Math.abs(boss.position.x-beforeRecovery-5.4)<1e-8);
  assert.equal(finalePhase('wrath',boss.traitTime),'windup');
- assert.ok((SPRINT_SPEED-3.2)*1.65>9,'sprinting opens over nine metres during recovery');
+ assert.ok(SPRINT_SPEED-5.4>3.5,'sprinting still opens over three metres during recovery');
  for(const kind of ['hatred','wrath'] as const){
   const whole=finaleDistance(kind,17.95,.3),partitioned=Array.from({length:30},(_,i)=>finaleDistance(kind,17.95+i*.01,.01)).reduce((a,b)=>a+b,0);
   assert.ok(Math.abs(whole-partitioned)<1e-8,'phase integration is independent of frame partition');
@@ -40,7 +40,8 @@ void test('Wrath realizes full windup, above-sprint rush and escapable recovery 
 void test('Hatred accelerates persistently and intercepts only a bounded, physically reachable lead',()=>{
  const {enemies,boss}=arena('hatred');
  advance(enemies,1);const firstMetre=boss.position.x;
- boss.position={x:0,z:0};boss.traitTime=18;advance(enemies,1);
+ // Its pressure lives on closeness: full only while the visitor is in its sight.
+ boss.position={x:0,z:0};boss.traitTime=18;advance(enemies,1,{x:30,z:0});
  assert.ok(Math.abs(boss.position.x-11.4)<1e-8);assert.ok(boss.position.x>firstMetre+2);assert.ok(boss.position.x>SPRINT_SPEED);
  assert.equal(hatredPressure(500),1);
  const ahead=hatredIntercept({x:0,z:0},{x:100,z:100},18,80);assert.ok(Math.hypot(ahead.x,ahead.z)<=5.000001);
@@ -82,13 +83,13 @@ void test('both bosses replan promptly and react to doors quickly without bypass
  }
 });
 
-void test('flash stops both bosses for all nine seconds; freeze pauses attack clocks for all ten seconds',()=>{
+void test('flash stops both bosses for four seconds; freeze pauses attack clocks for all ten seconds',()=>{
  for(const kind of ['hatred','wrath'] as const){
-  const {enemies,boss}=arena(kind);boss.traitTime=kind==='hatred'?18:1.1;boss.doorWait=.1;
+  const {enemies,boss}=arena(kind);boss.traitTime=kind==='hatred'?12:1.1;boss.doorWait=.1;
   const player={x:0,z:3};assert.equal(enemies.burst(player,[],0,0,0),1);
-  const frozen={...boss.position};for(let i=0;i<180;i++)enemies.update(.05,player,[],0,[],false);
+  const frozen={...boss.position};for(let i=0;i<80;i++)enemies.update(.05,player,[],0,[],false);
   assert.deepEqual(boss.position,frozen);assert.equal(boss.brain.stunRemaining,0);assert.equal(boss.doorWait,0);
-  assert.equal(boss.traitTime,kind==='hatred'?18:0,'Hatred retains pressure; interrupted Wrath earns a new windup');
+  assert.equal(boss.traitTime,kind==='hatred'?12:0,'Hatred retains pressure; interrupted Wrath earns a new windup');
   enemies.update(.05,player,[],0,[],false);assert.notDeepEqual(boss.position,frozen);
   const stop=new TimeStop(),clock=boss.traitTime,position={...boss.position};assert.equal(stop.use(),true);
   for(let i=0;i<200;i++){const dt=stop.step(.05);if(dt>1e-9)enemies.update(dt,player,[],0,[],false);}

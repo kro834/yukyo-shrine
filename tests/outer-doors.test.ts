@@ -8,12 +8,12 @@ test('nostalgic interiors allow actual door interaction and walking from both si
  const g=globalThis as unknown as Record<string,unknown>;g.innerWidth=1280;g.innerHeight=720;g.devicePixelRatio=1;
  const canvas={getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})};
  g.document={addEventListener(){},removeEventListener(){},createElement:()=>canvas,createElementNS:()=>({addEventListener(){},removeEventListener(){},set src(_v:string){}})};
- const renderer={setPixelRatio(){},setSize(){},shadowMap:{},capabilities:{getMaxAnisotropy:()=>1},dispose(){}} as unknown as THREE.WebGLRenderer;
+ const renderer={setPixelRatio(){},setSize(){},shadowMap:{},capabilities:{getMaxAnisotropy:()=>1},render(){},dispose(){}} as unknown as THREE.WebGLRenderer;
  const themes=new Set(OUTER_MEMORY_AREAS.map(t=>t.id));
  for(const seed of [17,71]){
   const w=createWorld(canvas as unknown as HTMLCanvasElement,renderer,seed,'outer');
-  const frames=w.scene.children.filter(o=>o.name==='fusuma-frames');let disposedFrames=0;
-  for(const frame of frames)(frame as THREE.InstancedMesh).addEventListener('dispose',()=>disposedFrames++);
+  const doors=w.scene.children.filter(o=>o.name.startsWith('fusuma-')) as THREE.InstancedMesh[];let released=0,frame=0;assert.equal(doors.length,4);
+  for(const mesh of doors)mesh.addEventListener('dispose',()=>released++);
   try{
    w.setMode('gallery');w.scene.updateMatrixWorld(true);
    const rooms=new Set(w.layout.rooms.filter(r=>themes.has(r.themeId??'')).map(r=>r.id));
@@ -23,6 +23,7 @@ test('nostalgic interiors allow actual door interaction and walking from both si
     w.camera.position.set(d.x+nx,1.68,d.z+nz);w.camera.rotation.y=Math.atan2(nx,nz);
     assert.ok(w.nearDoor(),seed+'/'+d.id+' prompt');assert.ok(w.interact());
     for(let i=0;i<12;i++)w.step(.05);
+    w.render(frame+=16);assert.ok(doors.every(m=>m.count>0),'the open door itself is among what is looked through');
     for(const y of [.52,1.5,1.68]){
      const from=new THREE.Vector3(d.x+nx,y,d.z+nz),direction=new THREE.Vector3(-nx,0,-nz),ray=new THREE.Raycaster(from,direction,.02,1.98);
      assert.equal(ray.intersectObjects(meshes,false).length,0,seed+'/'+d.id+' rendered opening at '+y);
@@ -32,6 +33,6 @@ test('nostalgic interiors allow actual door interaction and walking from both si
     w.camera.position.set(d.x-nx,1.68,d.z-nz);w.camera.rotation.y=Math.atan2(-nx,-nz);assert.ok(w.interact());
     for(let i=0;i<12;i++)w.step(.05);
    }
-  }finally{w.dispose();assert.equal(disposedFrames,frames.length,'release all door instance buffers on stage change');}
+  }finally{w.dispose();assert.equal(released,doors.length,'release all door instance buffers on stage change');}
  }
 });

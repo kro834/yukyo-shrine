@@ -43,9 +43,10 @@ export class PactBook{
  offered(o:{blue:number;red:number},open:boolean){
   for(const c of COLOURS)if(whole(o[c])>=PACT_AT[c]&&!this.asked.has(c)){this.asked.add(c);if(!open)this.queue.push(c);}
  }
- /** The colour whose question the held beads would bring, once per colour. An offering that would open the gate brings none. */
- possible(held:{blue:number;red:number},offered:{blue:number;red:number}):PactColour|null{
-  if(COLOURS.some(c=>whole(held[c])+whole(offered[c])>=BEAD_REQUIREMENTS[c]))return null;
+ /** The colour whose question the held beads would bring, once per colour. An offering that would open the gate brings none;
+  * gold alone opens it, and an open gate asks nothing any more. */
+ possible(held:{blue:number;red:number;gold?:number},offered:{blue:number;red:number;gold?:number}):PactColour|null{
+  if(whole(held.gold??0)+whole(offered.gold??0)>0||COLOURS.some(c=>whole(held[c])+whole(offered[c])>=BEAD_REQUIREMENTS[c]))return null;
   for(const c of COLOURS)if(!this.asked.has(c)&&!this.summoned.has(c)&&whole(held[c])>0&&whole(held[c])+whole(offered[c])>=PACT_AT[c]){this.summoned.add(c);return c;}
   return null;
  }

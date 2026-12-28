@@ -4,33 +4,33 @@ import {line,mound} from '../relief.ts';
 import {HADA_K,HOLE,KONKURI,TSUME} from '../palette.ts';
 import {share} from './_crusher-storeys.ts';
 
-const CAST:Stuff={color:'#6e655a',rough:.96,grain:.42,mottle:.25},MORTAR:Stuff={...KONKURI,rough:.97,grain:.50,mottle:.6},DUSTY:Stuff={color:'#6e655a',rough:.93,mottle:.3};
+const CAST:Stuff={color:'#645d53',rough:.97,grain:.42,mottle:.4},MORTAR:Stuff={...KONKURI,rough:.97,grain:.50,mottle:.6},DUSTY:Stuff={color:'#6e655a',rough:.93,mottle:.3};
 /** Half sizes of the joint's front and of the face in it. */
 const JX=.160,JY=.0870,FX=.125,FY=.0700;
-const LIDS=[[[-.088,.0070],[-.072,.0018],[-.054,.0002],[-.038,.0028],[-.028,.0075]],[[.028,.0085],[.040,.0036],[.056,.0008],[.073,.0024],[.087,.0085]]] as const,MOUTH=[[-.041,-.0425],[-.020,-.0418],[-.004,-.0434],[.004,-.0432],[.022,-.0416],[.040,-.0430]] as const;
+const LIDS=[[[-.088,.0070],[-.072,.0018],[-.054,.0002],[-.038,.0028],[-.028,.0075]],[[.028,.0085],[.040,.0036],[.056,.0008],[.073,.0024],[.087,.0085]]] as const,MOUTH=[[-.037,-.0478],[-.022,-.0440],[-.005,-.0432],[.005,-.0431],[.022,-.0437],[.036,-.0472]] as const;
 const oval=(x:number,y:number)=>Math.hypot(x/FX,y/FY);
 /** Somebody asleep, pressed as flat as the joint is high. */
 function sleeper(x:number,y:number){
  const r=oval(x,y),dome=.010+.019*Math.max(0,1-r*r)**.65;
- const eyes=.0095*(mound(x,y,-.057,.0100,.037,.0190,-.04)+mound(x,y,.057,.0110,.037,.0190,.05)),sockets=-.0085*(mound(x,y,-.050,.014,.050,.027)+mound(x,y,.050,.014,.050,.027)),lids=-.0050*Math.max(line(x,y,LIDS[0],.0032),line(x,y,LIDS[1],.0032));
+ const eyes=.0095*(mound(x,y,-.057,.0100,.037,.0190,.07)+mound(x,y,.057,.0110,.037,.0190,-.05)),sockets=-.0085*(mound(x,y,-.056,.013,.050,.026,.20)+mound(x,y,.056,.014,.050,.026,-.18)),lids=-.0048*Math.max(line(x,y,LIDS[0],.0050),line(x,y,LIDS[1],.0050));
  const nose=.0165*mound(x,y,.001,-.0130,.033,.0175)+.0085*mound(x,y,0,.012,.016,.034)-.0045*(mound(x,y,-.037,-.017,.012,.013)+mound(x,y,.038,-.017,.012,.013))-.0055*(mound(x,y,-.013,-.0260,.011,.0044)+mound(x,y,.015,-.0262,.011,.0044));
- const mouth=.0068*mound(x,y,0,-.0360,.046,.0092)+.0082*mound(x,y,0,-.0505,.040,.0100)-.0058*line(x,y,MOUTH,.0029)-.0035*(mound(x,y,-.047,-.043,.009,.008)+mound(x,y,.047,-.043,.009,.008))-.0030*mound(x,y,0,-.0300,.005,.007);
- const bones=.0080*(mound(x,y,-.078,-.016,.040,.028,.2)+mound(x,y,.078,-.016,.040,.028,-.2))+.0065*mound(x,y,0,.037,.095,.019)+.0055*mound(x,y,0,-.063,.034,.011)-.0035*(mound(x,y,-.052,-.032,.012,.028,.55)+mound(x,y,.052,-.032,.012,.028,-.55));
+ const mouth=.0068*mound(x,y,0,-.0360,.046,.0092)+.0078*mound(x,y,0,-.0515,.038,.0100)-.0058*line(x,y,MOUTH,.0040)-.0024*(mound(x,y,-.042,-.053,.009,.010,.5)+mound(x,y,.042,-.053,.009,.010,-.5))-.0030*mound(x,y,0,-.0300,.005,.007);
+ const bones=.0068*(mound(x,y,-.080,-.012,.038,.026,.2)+mound(x,y,.080,-.012,.038,.026,-.2))+.0065*mound(x,y,0,.037,.095,.019)+.0055*mound(x,y,0,-.063,.034,.011)-.0014*(mound(x,y,-.047,-.034,.012,.026,.15)+mound(x,y,.047,-.034,.012,.026,-.15));
  const folds=-.0024*(line(x,y,[[-.060,.0360],[-.020,.0335],[.022,.0340],[.058,.0370]],.0030,true)+line(x,y,[[-.052,.0450],[0,.0428],[.050,.0455]],.0030,true)+line(x,y,[[-.040,.0535],[.004,.0518],[.041,.0540]],.0028,true));
  return dome+eyes+sockets+lids+nose+mouth+bones+folds;
 }
 /** The fourth joint: mortar that was pressed out from between two storeys, and the face it took on. It is a cast, not flesh,
  * and it has no frame: brow and cheeks run out into the lumps, and in two places the lumps run over them. */
 export function sleepingJoint(s:Sculpt,bone:string,at:Vec){
- const q=share(s),nu=q(52,34),nv=q(31,22),point=(u:number,v:number):[number,number,number]=>{
+ const q=share(s),nu=q(46,32),nv=q(27,19),point=(u:number,v:number):[number,number,number]=>{
   // Rows and columns crowd together where lids, nose and lips are.
   const a=(u-.5)*2,b=(v-.5)*2,over=Math.max(0,Math.max(Math.abs(a),Math.abs(b))-.93)/.07;return [(a*.80+.20*a**3)*JX,(b*.88+.12*b**3)*JY,over];};
  const lump=(x:number,y:number)=>.65*noise(x*30+3,y*38)+.35*noise(x*85,y*85,4),swallowed=(x:number,y:number)=>.14*mound(x,y,.110,.052,.050,.040)+.10*mound(x,y,-.125,-.030,.035,.040);
  const inside=(x:number,y:number)=>1-smooth(.92,1.06,oval(x,y)+swallowed(x,y)+.10*(noise(x*42,y*42,6)-.5));
  const relief=(x:number,y:number)=>{const r=oval(x,y),lip=.010+.018*smooth(.96,1.08,r)*(1-smooth(1.10,1.34,r))*(lump(x,y)-.15)+.010*(lump(x*1.7,y*1.7)-.5)-.022*smooth(1.12,1.5,r);return mix(lip,sleeper(x,y)+.0012*(noise(x*150,y*150,2)-.5),inside(x,y));};
  s.net({nu,nv,exact:true,flip:true,bind:bone,stuff:CAST,occlusion:.6,
-  at:(u,v,out)=>{const [x,y,over]=point(u,v),far=smooth(.6,1,Math.abs(x)/JX),wide=1+far*.24*(noise(y*26+(x>0?5:1),1.5)-.55);out.set(at[0]+x*wide,at[1]+y,at[2]+(1-over)*relief(x,y)-.016*(x/JX)**2-over*.080-far*.02*noise(y*31,4.4));},
-  shade:(_p,u,v)=>{const [x,y]=point(u,v);return (1-.70*Math.max(line(x,y,LIDS[0],.0030),line(x,y,LIDS[1],.0030),.95*line(x,y,MOUTH,.0027))-.35*Math.max(mound(x,y,-.013,-.0268,.011,.005),mound(x,y,.015,-.0268,.011,.005)))*mix(.62+.5*lump(x*1.7,y*1.7),1,inside(x,y))*(1-.35*smooth(.052,.080,y+.012*noise(x*40,1)));},
+  at:(u,v,out)=>{const [x,y,over]=point(u,v),far=smooth(.6,1,Math.abs(x)/JX),wide=1+far*.24*(noise(y*26+(x>0?5:1),1.5)-.55);out.set(at[0]+x*wide*(1-.22*over),at[1]+y,at[2]+(1-over)*relief(x,y)-.016*(x/JX)**2-over*.080-far*.02*noise(y*31,4.4));},
+  shade:(_p,u,v)=>{const [x,y]=point(u,v);return (1-.55*Math.max(line(x,y,LIDS[0],.0052),line(x,y,LIDS[1],.0052),.95*line(x,y,MOUTH,.0040))-.35*Math.max(mound(x,y,-.013,-.0268,.011,.005),mound(x,y,.015,-.0268,.011,.005)))*mix(.62+.5*lump(x*1.7,y*1.7),1,inside(x,y))*(1-.35*smooth(.052,.080,y+.012*noise(x*40,1)));},
   blend:[[MORTAR,(_p,u,v)=>{const [x,y]=point(u,v);return 1-inside(x,y);}]]});
  // Behind it the joint is as empty as the others.
  s.net({nu:q(12,8),nv:1,exact:true,closed:true,flip:true,stuff:HOLE,bind:bone,at:(u,v,p)=>{const a=u*Math.PI*2;p.set(at[0]+Math.sin(a)*.150,at[1]+(v-.5)*.185,at[2]-.105+Math.cos(a)*.085);}});

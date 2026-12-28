@@ -43,7 +43,7 @@ export function PactCards({ask,hold,nav,onAnswer}:{ask:PactAsk;/** Seconds a pre
   <header><h2 id="pact-title">祭壇が問う</h2><p>何を得て、何を差し出す</p></header>
   <div className="pact-row">{ask.cards.map((c,i)=><button type="button" key={c.id} className="pact paper" {...part(i)}>
    <b className="pact-name">{c.name}</b><span className="pact-line"><i data-side="gives">授</i><span>{c.gives}</span></span><span className="pact-line"><i data-side="costs">代</i><span>{c.costs}</span></span>{c.small&&<small>{c.small}</small>}
-   <span className="pact-mark" aria-hidden="true">{MARK[c.id]}</span><span className="pact-hold" aria-hidden="true"/>{bound===i&&<Print text="契" solid/>}</button>)}</div>
+   <span className="pact-mark" aria-hidden="true">{MARK[c.id]}</span><span className="pact-hold" aria-hidden="true"/><Print text="契" solid/></button>)}</div>
   <button type="button" className="pact-decline" {...part(last)}><span>契らずに祈る — 線香を立て直す</span><span className="pact-hold" aria-hidden="true"/></button>
   <p id="pact-how" role="status" data-strong={primed!==null||undefined}>{primed!==null?'もう一度押すと結ぶ':'長押しで契る（もう一度押しても結べる）'}</p>
  </div></div>;

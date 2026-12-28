@@ -195,8 +195,6 @@ export class Enemies {
   nodes=new Map<string,Position>();
   graph=new Map<string,string[]>();
   actors:Enemy[];
-  /** Read by nobody any more; kept while the world still writes it. */
-  pressure=0;
   difficulty={enemies:true,sense:1,speed:1,search:1};
   patrolClock=0;finalKind:FinaleKind|null=null;private regularActors:Enemy[]|null=null;
   readonly patrolOwners=new Map<string,number>();

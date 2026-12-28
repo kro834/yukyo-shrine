@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import {CELL,type Cell} from '../shrine-layout.ts';
 import {STAIRS} from '../annex.ts';
-import {belowUpperDeck} from '../ground-clearance.ts';
+import {underUpperDeck} from '../ground-clearance.ts';
 import {fieldGround} from '../field-ground.ts';
 import {gothicArch} from '../gothic-architecture.ts';
 import {buildHotelCell} from '../hotel-scenery.ts';
 import {buildMountainCell} from '../mountain-scenery.ts';
-import {buildParallelCell} from '../parallel-world.ts';
+import {buildParallelCell,parallelHeight,parallelOpen} from '../parallel-world.ts';
 import {buildCircusCell} from '../circus-scenery.ts';
 import type {Kit} from '../build-kit.ts';
 
 const narrowSets=new WeakMap<object,Set<string>>(),fieldSets=new WeakMap<object,(x:number,z:number)=>boolean>();
 const narrowCells=({layout}:Kit)=>{let set=narrowSets.get(layout);if(!set)narrowSets.set(layout,set=new Set(layout.narrows.map(n=>Math.round(n.x/4)+','+Math.round(n.z/4))));return set;};
 /** Open ground that no deck covers. */
-export const fieldCells=({layout}:Kit)=>{let has=fieldSets.get(layout);if(!has){const set=new Set(layout.cells.filter(c=>c.kind==='field'&&!belowUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2)).map(c=>c.x+','+c.z));fieldSets.set(layout,has=(x,z)=>set.has(x+','+z));}return has;};
+export const fieldCells=({layout}:Kit)=>{let has=fieldSets.get(layout);if(!has){const set=new Set(layout.cells.filter(c=>c.kind==='field'&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2)).map(c=>c.x+','+c.z));fieldSets.set(layout,has=(x,z)=>set.has(x+','+z));}return has;};
 
 /** Floor, ceiling, beams and lamp of one ground cell. */
 export function buildCell(kit:Kit,c:Cell){
@@ -21,17 +21,22 @@ export function buildCell(kit:Kit,c:Cell){
   const {cave,landforms,civic:civicSites}=site,narrow=narrowCells(kit),isFieldCell=fieldCells(kit);
   if(hotel){buildHotelCell(c,layout.grid,add,(x,y,z,color)=>fixture(x,y,z,color,0,.08,4),0,false,c.h>=8);return;}
   if(mountain){buildMountainCell(c,layout.grid,add,(x,y,z,color)=>fixture(x,y,z,color,0,.12,6));return;}
-  if(parallel){buildParallelCell(c,layout.grid,add,(x,y,z,color)=>fixture(x,y,z,color,0,.05,6));return;}
+  if(parallel){buildParallelCell(c,layout.grid,add,(x,y,z,color)=>fixture(x,y,z,color,0,.05,6));
+    // Where a lower room opens into this one, the step between the two ceilings would show the void above it.
+    const h=parallelHeight(c.kind);if(!parallelOpen(c.kind))for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=layout.grid.get((c.x+dx)+','+(c.z+dz)),low=n&&!parallelOpen(n.kind)?parallelHeight(n.kind):h;if(low<h)box(c.x*4+dx*2.08,(h+low)/2+.08,c.z*4+dz*2.08,dx?.16:4.2,h-low+.16,dx?4.2:.16,'parallelPaint');}
+    return;}
   if(circus){buildCircusCell(c,add,circusFixture);return;}
   const x=c.x*CELL,z=c.z*CELL,kind=c.kind;
   if(gothic){
     box(x,-.14,z,4,.28,4,kind==='shop'||kind==='yokocho'?'planks':'concrete');
     box(x,c.h+.09,z,4,.18,4,'stone');
-    const underDeck=belowUpperDeck(x-2,x+2,z-2,z+2),nearStair=STAIRS.some(s=>x+2>s.minX-.6&&x-2<s.maxX+.6&&z+2>s.minZ-1.5&&z-2<s.maxZ+1.5);
+    // A hall that opens into a lower passage would show the void above that passage.
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&n.h<c.h-.05)box(x+dx*2.1,(n.h+c.h)/2+.05,z+dz*2.1,dx?.2:4.2,c.h-n.h+.1,dx?4.2:.2,'concrete');}
+    const underDeck=underUpperDeck(x-2,x+2,z-2,z+2),nearStair=STAIRS.some(s=>x+2>s.minX-.6&&x-2<s.maxX+.6&&z+2>s.minZ-1.5&&z-2<s.maxZ+1.5);
     if(!underDeck&&!nearStair&&(c.x+c.z)%4===0)gothicArch(x,z,layout.grid.has(c.x+','+(c.z+1)),4,c.h,add);
     if(!nearStair&&(c.x+c.z)%9===0){
       const y=Math.min(c.h-.6,3.65);cylinder(x,y,z,.11,.25,'light');cylinder(x,y+.16,z,.18,.06,'dark');cylinder(x,y-.17,z,.16,.08,'gold');
-      box(x,(y+.19+c.h)/2,z,.018,c.h-y-.19,.018,'dark');fixture(x,y-.18,z,'#c09b81',0,.10);
+      box(x,(y+.19+c.h)/2,z,.018,c.h-y-.19,.018,'dark');fixture(x,y-.18,z,undefined,0,.10);
     }
     return;
   }
@@ -73,8 +78,8 @@ export function buildCell(kit:Kit,c:Cell){
     box(x,-.14,z,4,.28,4,bath?'tile':'concrete');box(x,c.h+.12,z,4,.24,4,'concrete');
     box(x,c.h-.15,z,4,.3,.24,factory?'steel':'concrete');
     if((c.x+c.z)%4===0){
-      box(x,c.h-.36,z,1.7,.13,.32,'steel');box(x,c.h-.44,z,1.45,.04,.17,'coolLight');
-      fixture(x,c.h-.5,z,bath?'#97d6c7':factory?'#9dd4e7':'#73bfc6');
+      box(x,c.h-.36,z,1.7,.13,.32,'steel');box(x,c.h-.44,z,1.45,.04,.17,factory?'light':'coolLight');
+      fixture(x,c.h-.5,z);
     }
     if(factory||!bath){
       const ew=layout.grid.has((c.x+1)+','+c.z)||layout.grid.has((c.x-1)+','+c.z);
@@ -92,6 +97,10 @@ export function buildCell(kit:Kit,c:Cell){
     if(n&&n.kind!=='field'&&n.kind!=='yokocho'&&n.h!==c.h){const bottom=Math.min(n.h,c.h),height=Math.abs(c.h-n.h);box(x+dx*2,bottom+height/2,z+dz*2,dx?.28:4,height,dz?.28:4,'dark');}
   }
   if(kind==='passage'&&!narrow.has(c.x+','+c.z)&&(c.x+c.z)%3===0){lantern(x,c.h-.68,z);box(x,c.h-.12,z,.025,.65,.025,'gold');}
+  // Halls and stone floors are wide: one lantern to about eight cells, low enough to light the floor, keeps them readable.
+  if((kind==='hall'||kind==='stone')&&c.x%2===0&&c.z%2===0&&(c.x+c.z)%4===0&&!STAIRS.some(s=>x>s.minX-2&&x<s.maxX+2&&z>s.minZ-2&&z<s.maxZ+2)){
+    const y=Math.min(3.4,c.h-.68);lantern(x,y,z);box(x,(y+.28+c.h)/2,z,.025,c.h-y-.28,.025,'gold');
+  }
 }
 
 /** Sills and lintels where one wing meets another; no signs and nothing to walk around. */

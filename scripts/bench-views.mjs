@@ -48,6 +48,8 @@ const viewpoints=(page,count,wanted)=>page.evaluate(({count,wanted})=>{
  return Array.from({length:count},()=>{const c=cells[Math.floor(rnd()*cells.length)];return {x:c.x*4,z:c.z*4,yaw:rnd()*Math.PI*2,kind:c.kind,moved:0};});
 },{count,wanted});
 
+/** On a crowded machine the kernel ends the browser first; that is no result, so the work starts again. */
+async function patient(work){for(let i=0;;i++)try{return await work();}catch(e){if(i===2||!/crashed|closed/.test(e.message))throw e;console.log('  the browser was killed, once more');await new Promise(r=>setTimeout(r,8000));}}
 async function measure(url,stage,quality,wanted){
  const b=await openBench({base:url,width:960,height:540});
  try{
@@ -90,8 +92,8 @@ const GATE={shrine:['bath','cave','passage','room','shop','yokocho'],outer:['fie
 async function photograph(file){
  const wide=Number(opt('width','640')),quality=levels[0],gate=opt('set','stages')==='gate',folder=file.replace(/\.png$/,'')+'-views';mkdirSync(folder,{recursive:true});
  const pictures=[];let faults=0;
- for(const stage of stages){
-  const began=Date.now(),b=await openBench({base,width:wide,height:Math.round(wide*9/16)});
+ const shoot=async stage=>{
+  const began=Date.now(),got=[],b=await openBench({base,width:wide,height:Math.round(wide*9/16)});
   try{
    const made=await raise(b,stage,quality,'gallery');
    for(const [kind,nth,light=false] of gate?GATE[stage].map(k=>[k,0]):THREE_EACH[stage]){
@@ -104,10 +106,13 @@ async function photograph(file){
      w.flashlight.visible=light;w.camera.position.set(v.x,1.68,v.z);w.camera.rotation.set(-.03,v.yaw+.12,0);for(let i=0;i<3;i++){w.step(1/30);w.render(window.t+=300);}return v;
     },{kind,nth,light});
     if(!at){console.log('  '+stage+' has no '+kind);continue;}
-    const name=stage+'-'+kind+(nth?nth:'')+(light?'-torch':''),data=await b.page.screenshot({path:path.join(folder,name+'.png'),timeout:90000});pictures.push({label:name,data});
+    const name=stage+'-'+kind+(nth?nth:'')+(light?'-torch':''),data=await b.page.screenshot({path:path.join(folder,name+'.png'),timeout:600000});got.push({label:name,data});
    }
-   console.log(stage+': built in '+(made.built/1000).toFixed(1)+' s, '+made.programs+' programs, '+Math.round((Date.now()-began)/1000)+' s in all'+(b.troubles.length?', ! '+b.troubles[0].text:''));if(b.troubles.some(t=>t.kind!=='warning'))faults++;
-  }catch(e){faults++;console.log(stage+': '+e.message.split('\n')[0]);}finally{await b.close();}
+   console.log(stage+': built in '+(made.built/1000).toFixed(1)+' s, '+made.programs+' programs, '+Math.round((Date.now()-began)/1000)+' s in all'+(b.troubles.length?', ! '+b.troubles[0].text:''));return {got,bad:b.troubles.some(t=>t.kind!=='warning')};
+  }finally{await b.close();}
+ };
+ for(const stage of stages){
+  try{const {got,bad}=await patient(()=>shoot(stage));pictures.push(...got);if(bad)faults++;}catch(e){faults++;console.log(stage+': '+e.message.split('\n')[0]);}
   // The sheet grows stage by stage: whoever waits can look at it, and a crash later on loses nothing.
   if(pictures.length){const s=await openBench({base,width:200,height:200});try{await contactSheet(s.context,pictures,{columns:gate?4:3,width:Math.min(wide,560),file});}finally{await s.close();}}
  }
@@ -120,8 +125,8 @@ else{
  const saved=beforeFrom&&!/^https?:/.test(beforeFrom)?JSON.parse(readFileSync(beforeFrom,'utf8')):null,rows=[];
  for(const stage of stages)for(const quality of levels){
   try{
-   const was=saved?saved.find(r=>r.stage===stage&&r.quality===quality):beforeFrom?await measure(beforeFrom.replace(/\/$/,''),stage,quality):null;if(beforeFrom&&!was)console.log(stage+', '+quality+': nothing to compare with');
-   const now=await measure(base,stage,quality,was?.views);rows.push(now);broken+=report(now,was);
+   const was=saved?saved.find(r=>r.stage===stage&&r.quality===quality):beforeFrom?await patient(()=>measure(beforeFrom.replace(/\/$/,''),stage,quality)):null;if(beforeFrom&&!was)console.log(stage+', '+quality+': nothing to compare with');
+   const now=await patient(()=>measure(base,stage,quality,was?.views));rows.push(now);broken+=report(now,was);
   }catch(e){broken++;console.log(stage+', '+quality+': '+e.message.split('\n')[0]);}
  }
  const file=opt('save',null);if(file)writeFileSync(file,JSON.stringify(rows,null,1));

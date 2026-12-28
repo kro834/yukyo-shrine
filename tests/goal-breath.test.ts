@@ -26,6 +26,11 @@ test('captures cost what the mode says, and calm is only ever lengthened',()=>{
   c.captured(15);assert.equal(c.calmHold,calm+15);c.captured(NaN);assert.equal(c.calmHold,calm+15);c.rest(NaN);assert.equal(c.calmHold,calm+15);
  }
 });
+test('a clock fed with no number stays a clock: no toll without a warning, no calm for ever',()=>{
+ const at=(elapsed:number):NightInput=>({liveDt:.05,elapsed,chasing:false,riding:false,player:{x:0,z:0},floor:0}),c=new NightClock(nightConfig('normal'));
+ c.fraction=.95;assert.deepEqual(c.step(at(NaN)),[]);assert.deepEqual(c.step(at(60)).map(e=>e.kind),['warning']);
+ c.purify({blue:NaN,red:0});assert.ok(c.fraction>.9);c.rest(Infinity);assert.equal(c.calmHold,0);
+});
 test('warningIn is the moment the bell really warns, from every state',()=>{
  const input=(liveDt:number,elapsed:number):NightInput=>({liveDt,elapsed,chasing:false,riding:false,player:{x:0,z:0},floor:0});
  for(const setup of [(c:NightClock)=>c,(c:NightClock)=>c.captured(),(c:NightClock)=>{c.fraction=.9;c.rest(60);},(c:NightClock)=>{c.state='hunt';c.left=35;c.origin={x:0,z:0};c.fraction=.9;},(c:NightClock)=>{c.state='lull';c.left=8;}]){

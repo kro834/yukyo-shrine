@@ -12,7 +12,7 @@ export type BeadColor='blue'|'red'|'gold';
 /** `height`: the room's clear height, so that the gate fits under low ceilings. `ground`: terrain height where the land is
  * not flat. `bead`: the real beads, one metre tall and upright; plain ones are used without it. */
 export type GoalOptions={spots:readonly Position[];look:{lamp:string;accent:string};lessMotion:()=>boolean;finish:(m:THREE.MeshStandardMaterial)=>void;height?:number;ground?:(x:number,z:number)=>number;bead?:(color:BeadColor)=>{geometry:THREE.BufferGeometry;material:THREE.Material}};
-export type GoalMeshes={update(state?:AltarState,seconds?:number):void;offer(color:BeadColor,index:number,from:THREE.Vector3,seconds:number):void;readonly seat:(color:BeadColor,index:number)=>THREE.Vector3;/** Out of sight everything is skipped at once. */show(visible:boolean):void;dispose():void};
+export type GoalMeshes={update(state:AltarState,seconds:number):void;offer(color:BeadColor,index:number,from:THREE.Vector3,seconds:number):void;readonly seat:(color:BeadColor,index:number)=>THREE.Vector3;/** Out of sight everything is skipped at once. */show(visible:boolean):void;dispose():void};
 /** The lamp over the altar, for the baked light: where it burns and what the offerings make of it, in candela. A lamp that
  * casts shadows must start at `below`, under the lantern's floor, or the lantern would put the whole altar in the dark. */
 export const altarLamp=(goal:ShrineGoal)=>({x:goal.altar.x,y:2.5,z:goal.altar.z-.12,below:2.33});
@@ -376,8 +376,8 @@ const ease=(from:number,to:number,dt:number,tau:number)=>to+(from-to)*Math.exp(-
 const ALTAR_CANDLES=WICKS.length,SMOKE_SECONDS=1.8,PALE_GATE=.85;
 /** Altar, gate and the ring of nine. Nothing here is a light of the scene: the lamp overhead belongs to the baked field
  * (`altarLamp`, `altarPower`), candles light their few square metres inside the surface's own shader. */
-export function createGoalMeshes(scene:THREE.Scene,goal:ShrineGoal,options?:GoalOptions):GoalMeshes{
- const o:GoalOptions=options??{spots:[],look:{lamp:'#FFB066',accent:'#B3331F'},lessMotion:()=>false,finish:()=>{}},scale=goal.horizontalScale,half=GOAL_WALLS[1].minX*scale,outer=GOAL_WALLS[3].maxX*scale,back=GOAL_WALLS[4].maxZ-GOAL.z;
+export function createGoalMeshes(scene:THREE.Scene,goal:ShrineGoal,o:GoalOptions):GoalMeshes{
+ const scale=goal.horizontalScale,half=GOAL_WALLS[1].minX*scale,outer=GOAL_WALLS[3].maxX*scale,back=GOAL_WALLS[4].maxZ-GOAL.z;
  const height=o.height??3.6,base=o.ground?.(goal.altar.x,goal.altar.z)??0,colors=palette(o.look.accent),fire=new THREE.Color(o.look.lamp).lerp(new THREE.Color('#ffc58a'),.5);
  const glow={value:new Float32Array(SLOTS)},near={value:Array.from({length:NEAR},()=>new THREE.Vector4(0,-99,0,0))},surface=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:0});surface.name='goal';surfaceFinish(surface,{goalGlow:glow,goalNear:near,goalFire:{value:fire}});o.finish(surface);
  const root=(name:string,x:number,z:number,turned=true)=>{const g=new THREE.Group();g.name=name;g.position.set(x,0,z);if(turned)g.rotation.y=Math.PI;scene.add(g);return g;};
@@ -412,9 +412,8 @@ export function createGoalMeshes(scene:THREE.Scene,goal:ShrineGoal,options?:Goal
    {float off=abs(length(vSalt)-${RING.radius.toFixed(1)})/.03,grain=goalNoise(vSalt*140.0)*.6+goalNoise(vSalt*37.0)*.4;diffuseColor.a*=smoothstep(1.0,.35,off+.55*(grain-.5))*(.55+.75*grain);}`);});
  o.finish(saltMaterial);const salt=new THREE.Mesh(saltGeometry,saltMaterial);salt.name='salt-line';salt.position.y=.034;salt.visible=false;salt.receiveShadow=true;salt.renderOrder=1;ringRoot.add(salt);
 
- const own:AltarState={blue:0,red:0,gold:0,incense:.5,rite:null,riteSeconds:0,inRing:true,unlocked:false,progress:0},matrix=new THREE.Matrix4(),turn=new THREE.Quaternion(),spin=new THREE.Euler(),spot=new THREE.Vector3(),size=new THREE.Vector3();
+ const matrix=new THREE.Matrix4(),turn=new THREE.Quaternion(),spin=new THREE.Euler(),spot=new THREE.Vector3(),size=new THREE.Vector3();
  const ring=new Float32Array(RING.count);let clock=NaN,left=-1,kindled=-Infinity,breath=0,flare=-Infinity,saltShare=0,seal=0;
- const fromGoal=()=>{own.blue=goal.blueOffered;own.red=goal.redOffered;own.gold=goal.goldOffered;own.unlocked=goal.unlocked;own.riteSeconds=goal.riteSeconds;own.rite=goal.riteActive?goal.rite:null;own.progress=goal.progress;return own;};
  const flicker=(i:number,t:number,still:boolean)=>still?1:1+.07*Math.sin(t*9.1+i*2.3)+.05*Math.sin(t*14.7+i*5.1)+.04*Math.sin(t*3.3+i);
  /** Hangs the offered beads, some of them still on their way from the hand. `shown` marks those that have arrived. */
  const hang=(color:number,offered:number,t:number)=>{
@@ -431,8 +430,8 @@ export function createGoalMeshes(scene:THREE.Scene,goal:ShrineGoal,options?:Goal
   seat,
   offer(color,index,start,seconds){if(!(index>=0&&index<BEAD_REQUIREMENTS[color]))return;const k=FIRST[color]+index;from[k].copy(start).sub(ringRoot.position);began[k]=seconds;shown[k]=0;beads[COLORS.indexOf(color)].count=Math.min(beads[COLORS.indexOf(color)].count,index);},
   show(visible){for(const r of roots)r.visible=visible;},
-  update(state=fromGoal(),seconds){
-   const t=Number.isFinite(seconds)?seconds!:(Number.isFinite(clock)?clock:0)+1/60,dt=Number.isFinite(clock)?Math.max(0,Math.min(.1,t-clock)):0,still=o.lessMotion(),snap=!Number.isFinite(clock);clock=t;
+  update(state,seconds){
+   const t=Number.isFinite(seconds)?seconds:(Number.isFinite(clock)?clock:0)+1/60,dt=Number.isFinite(clock)?Math.max(0,Math.min(.1,t-clock)):0,still=o.lessMotion(),snap=!Number.isFinite(clock);clock=t;
    hang(0,state.blue,t);hang(1,state.red,t);hang(2,state.gold,t);
    const open=Math.max(0,Math.min(1,state.progress));leaves[0].position.x=-(half/2+open*1.78*scale);leaves[1].position.x=-leaves[0].position.x;
    // Altar candles take light when their bead arrives.

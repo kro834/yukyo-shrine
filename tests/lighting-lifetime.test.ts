@@ -1,21 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
-import {createEffects} from '../app/shrine-effects.ts';
 import {lanternBody} from '../app/lantern-body.ts';
-
-test('changing effect quality releases every bloom high-pass filter exactly once',t=>{
- Object.assign(globalThis,{innerWidth:320,innerHeight:180});
- const records=new Map<UnrealBloomPass,{disposed:number}>(),setSize=UnrealBloomPass.prototype.setSize;
- t.mock.method(UnrealBloomPass.prototype,'setSize',function(this:UnrealBloomPass,w:number,h:number){
-  if(!records.has(this)){const record={disposed:0};records.set(this,record);this.materialHighPassFilter.addEventListener('dispose',()=>record.disposed++);}
-  return setSize.call(this,w,h);
- });
- const renderer={getPixelRatio:()=>1,getSize:(v:THREE.Vector2)=>v.set(320,180),getDrawingBufferSize:(v:THREE.Vector2)=>v.set(320,180),capabilities:{maxSamples:4}} as THREE.WebGLRenderer;
- for(const quality of ['ultra','high','ultra'] as const){const effects=createEffects(renderer,new THREE.Scene(),new THREE.PerspectiveCamera(),false,quality==='ultra');effects.configure(quality);effects.resize();effects.dispose();}
- assert.equal(records.size,3);for(const r of records.values())assert.equal(r.disposed,1);
-});
 
 test('both fitted lantern bodies have nondegenerate indexed surfaces and visible outward faces',()=>{
  for(const large of [false,true]){

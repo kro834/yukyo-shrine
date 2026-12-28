@@ -6,7 +6,7 @@ import {HOLE,MOMEN,SUSU} from '../palette.ts';
 export const FOOT=2.07,BRIM=2.42,WINDOW=2.21,PAPER_BACK=.055;
 const HALF=.15,CUT=.032,THICK=.012,TOP=2.371,WIDE=.215;
 /** Cypress gone brown, its unplaned underside, and the cherry bark it is sewn with. */
-const HINOKI:Stuff={color:'#8c7656',rough:.86,grain:.8,mottle:.45},UNDER:Stuff={color:'#5a4b3a',rough:.92,grain:.8,mottle:.45},BARK:Stuff={color:'#32170f',rough:.42,grain:.3,mottle:.3};
+const HINOKI:Stuff={color:'#8c7656',rough:.86,grain:.52,mottle:.5},UNDER:Stuff={color:'#5a4b3a',rough:.92,grain:.52,mottle:.45},BARK:Stuff={color:'#32170f',rough:.42,grain:.3,mottle:.3};
 /** Grease of all the hands that carried it. */
 const HELD:Stuff={color:'#4b3a27',rough:.50,grain:.6,mottle:.3};
 /** Perimeter of a square with cut corners, `k` points in all, first point in the middle of the front. Corners are always hit. */
@@ -33,7 +33,7 @@ function windowBoard(s:Sculpt,{yaw,bow,seed}:Side,k:number){
   at:(u,v,out)=>{const i=Math.round(u*k),[fx,fy]=frame(i),a=Math.atan2(fx,fy+.017),[jx,jy]=jewel(a),[r,n]=rows[Math.round(v*(rows.length-1))],rough=1+.018*Math.sin(a*5+seed)+.012*Math.sin(a*11+seed*3),x=mix(jx*rough,fx,r),y=mix(jy*rough,fy,r);
    turn(yaw,x,WINDOW+y,HALF+n+bow*(1-(x/w)**2)*(.6+.4*Math.sin(y*9+seed)),out);},
   shade:(_p,_u,v)=>v<.4?.55:1,
-  blend:[soot(p=>.75*smooth(TOP-.055,TOP,p.y)+.35*smooth(FOOT+.02,FOOT,p.y)+.42*smooth(.10,.13,Math.min(Math.abs(p.x),Math.abs(p.z)))),held,[SUSU,(_p,_u,v)=>v>.2&&v<.6?.55:0],[HOLE,(_p,_u,v)=>v<.2?1:0]]});
+  blend:[soot(p=>.62*smooth(.075,.0,Math.min(Math.abs(p.x),Math.abs(p.z)))*smooth(WINDOW+.03,WINDOW+.10,p.y)+.75*smooth(TOP-.055,TOP,p.y)+.35*smooth(FOOT+.02,FOOT,p.y)+.42*smooth(.10,.13,Math.min(Math.abs(p.x),Math.abs(p.z)))),held,[SUSU,(_p,_u,v)=>v>.2&&v<.6?.55:0],[HOLE,(_p,_u,v)=>v<.2?1:0]]});
 }
 /** The bent corner between two boards: sawn half through from the inside, so the outside shows fine upright kerfs. */
 function corner(s:Sculpt,yaw:number,seed:number){
@@ -42,14 +42,14 @@ function corner(s:Sculpt,yaw:number,seed:number){
 }
 /** A short round peg standing 3 mm proud. */
 const peg=(s:Sculpt,at:Vec,to:Vec,r=.0045)=>s.limb([[at[0]-to[0]*.004,at[1]-to[1]*.004,at[2]-to[2]*.004],[at[0]+to[0]*.003,at[1]+to[1]*.003,at[2]+to[2]*.003]],[r,r*.9],{around:6,steps:1,ends:[false,true],stuff:UNDER,bind:'stand',occlusion:.3,shade:()=>.55});
-/** Bark sewn through both boards: each stitch a flat glossy strip that dips into its two holes. */
-const stitch=(s:Sculpt,a:Vec,b:Vec,out:Vec,width=.010)=>{const m=(t:number,h:number):Vec=>[mix(a[0],b[0],t)+out[0]*h,mix(a[1],b[1],t)+out[1]*h,mix(a[2],b[2],t)+out[2]*h],along=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],across:Vec=[along[1]*out[2]-along[2]*out[1],along[2]*out[0]-along[0]*out[2],along[0]*out[1]-along[1]*out[0]];
- s.strip([m(0,-.004),m(.12,.0025),m(.88,.0025),m(1,-.004)],width,{across,thick:.0022,steps:3,stuff:BARK,bind:'stand',occlusion:.3});};
+/** Bark sewn through both boards: each stitch a flat glossy strip, arched between its two holes. */
+const stitch=(s:Sculpt,a:Vec,b:Vec,out:Vec,width=.010)=>{const along=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],far=Math.hypot(along[0],along[1],along[2]),side=[along[1]*out[2]-along[2]*out[1],along[2]*out[0]-along[0]*out[2],along[0]*out[1]-along[1]*out[0]].map(x=>x/far);
+ s.net({nu:1,nv:4,exact:true,stuff:BARK,bind:'stand',occlusion:.3,shade:(_p,_u,v)=>v===0||v===1?.35:1,at:(u,v,p)=>{const w=(u-.5)*width,h=v===0||v===1?-.003:.0028,q=(k:number)=>a[k]+along[k]*v+side[k]*w+out[k]*h;p.set(q(0),q(1),q(2));}});};
 /** A crack: a black sliver a hair above the board. */
 const crack=(s:Sculpt,points:readonly Vec[],width:number)=>s.strand(points,width,.0004,{steps:points.length*2,flat:.12,stuff:HOLE,bind:'stand'});
 
 export function stand(s:Sculpt){
- const small=s.detail<.9,k=small?24:40;
+ const small=s.detail<.9,k=small?16:32;
  windowBoard(s,{yaw:0,bow:.006,seed:1},k);windowBoard(s,{yaw:Math.PI/2,bow:-.003,seed:2.6},k);windowBoard(s,{yaw:-Math.PI/2,bow:.004,seed:4.1},k);
  for(let i=0;i<4;i++)corner(s,i*Math.PI/2,i*2.1);
  // The back is one plain board: from there nobody is seen and nobody sees.
@@ -72,7 +72,7 @@ export function stand(s:Sculpt){
 }
 /** The tray: a thin board in an upright rim with cut corners. One corner is chipped; where the bead stood the wood stayed dark. */
 function tray(s:Sculpt,small:boolean){
- const n=small?20:36,at=octagon(n,small?3:6),chip=(x:number,z:number)=>smooth(.021,.006,Math.hypot(x-.171,z-.174)),sag=(x:number,z:number)=>.0035*Math.sin(x*9+1)*Math.sin(z*7+.6);
+ const n=small?12:28,at=octagon(n,small?2:5),chip=(x:number,z:number)=>smooth(.021,.006,Math.hypot(x-.171,z-.174)),sag=(x:number,z:number)=>.0035*Math.sin(x*9+1)*Math.sin(z*7+.6);
  const rows:[number,number][]=[[HALF-.008,TOP-.002],[WIDE-.0085,TOP-.0015],[WIDE-.0035,TOP+.003],[WIDE-.0008,TOP+.022],[WIDE,BRIM-.0045],[WIDE-.0018,BRIM-.0008],[WIDE-.010,BRIM-.0008],[WIDE-.0122,BRIM-.004],[WIDE-.0142,TOP+.0165],[WIDE-.0175,TOP+.0125]],last=rows.length-1;
  s.net({nu:n,nv:last,exact:true,closed:true,flip:true,stuff:HINOKI,bind:'stand',occlusion:.85,
   at:(u,v,out)=>{const i=Math.round(u*n),j=Math.round(v*last),[r,y]=rows[j],[x,z]=at(i,r+.0016*Math.sin(i*1.9+.5),.40*r),c=j>2&&j<9?chip(x,z):0,up=smooth(TOP+.004,BRIM,y);out.set(x*(1-.05*c),y+up*(.0016*Math.sin(i*2.7)-.019*c+.4*sag(x,z)),z*(1-.05*c));},
@@ -88,10 +88,10 @@ function tray(s:Sculpt,small:boolean){
 /** A blank upright oval of paper on its own bone, white on the side that looks out, sooted on the side that looks in.
  * It was folded once and hangs by a thread. */
 export function paper(s:Sculpt,name:string,yaw:number,seed:number){
- const c=Math.cos(yaw),n=Math.sin(yaw);s.bone(name,'stand',[n*PAPER_BACK,WINDOW,c*PAPER_BACK]);
- const sheet=(front:boolean):void=>{s.net({nu:6,nv:9,exact:true,flip:front,stuff:front?{...MOMEN,mottle:.10}:SUSU,bind:name,occlusion:front?.12:1,at:(u,v,out)=>{
-  const y=-1+2*v,w=Math.sqrt(Math.max(0,1-Math.abs(y)**2.2)),x=(u*2-1)*w,torn=1+.05*(noise(u*3+seed,v*7,seed)-.5)*2;turn(yaw,x*.050*torn,WINDOW+y*.075*(1+.02*Math.sin(x*4+seed)),PAPER_BACK+.0055*Math.abs(x)-.004*y*y+.002*Math.sin(x*3+y*2+seed)-(front?0:.0016),out);},
-  shade:front?(_p,u,v)=>(.97-.10*smooth(.65,1,v))*(Math.abs(u-.5)<.05?.90:1):undefined});};
- sheet(true);sheet(false);
- s.strand([[n*.060,WINDOW+.072,c*.060],[n*.060,TOP-.004,c*.060]],.0011,.0011,{steps:1,flat:1,stuff:SUSU,bind:name});
+ const c=Math.cos(yaw),n=Math.sin(yaw),around=s.detail<.9?12:22,rings=[0,.55,.93,1,.95,.5,0],last=rings.length-1;s.bone(name,'stand',[n*PAPER_BACK,WINDOW,c*PAPER_BACK]);
+ s.net({nu:around,nv:last,exact:true,closed:true,flip:true,stuff:{...MOMEN,mottle:.10,cavity:.62},bind:name,occlusion:.12,at:(u,v,out)=>{
+  const j=Math.round(v*last),a=u*Math.PI*2,r=rings[j]*(1+.035*(noise(Math.cos(a)*3+seed,Math.sin(a)*3,seed)-.5)*2),x=Math.sin(a)*r,y=Math.cos(a)*r;
+  turn(yaw,x*.050,WINDOW+y*.075,PAPER_BACK+.006*Math.abs(x)-.005*y*y+.0025*Math.sin(x*3+y*2+seed)-(j>3?.0016:0),out);},
+  shade:(p,_u,v)=>v>.6?1:.98-.14*smooth(.03,.075,p.y-WINDOW),blend:[{...SUSU,cavity:.25},(_p,_u,v)=>v>.6?1:0]});
+ s.strand([[n*.055,WINDOW+.072,c*.055],[n*.055,TOP-.004,c*.055]],.0011,.0011,{steps:1,flat:1,stuff:SUSU,bind:name});
 }

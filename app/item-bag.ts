@@ -11,15 +11,12 @@ const whole=(n:number)=>Math.max(0,Math.floor(Number.isFinite(n)?n:0));
 export class ItemBag{
  /** Per bag, because a pact can widen a slot for the rest of the run. */
  readonly caps:{bell:number;ward:number}={...ITEM_CAPS};
- bell:number;ward:number;selected:ItemKind='bell';
+ bell:number;ward:number;
  constructor(start:{bell?:number;ward?:number}={}){this.bell=Math.min(this.caps.bell,whole(start.bell??1));this.ward=Math.min(this.caps.ward,whole(start.ward??0));}
  /** Returns how many were actually added under the cap. */
  grant(kind:ItemKind,count=1){const added=Math.max(0,Math.min(whole(count),this.caps[kind]-this[kind]));this[kind]+=added;return added;}
- select(kind:ItemKind){this.selected=kind;}
- cycle(){this.selected=this.selected==='bell'?'ward':'bell';return this.selected;}
  take(kind:ItemKind){if(this[kind]<=0)return false;this[kind]--;return true;}
  loseCarried(){this.bell=0;this.ward=0;}
- snapshot(){return {bell:this.bell,ward:this.ward,selected:this.selected};}
 }
 /** Speed is 13, not the drafted 10.5: with 12 m/s² gravity and a .18 rad loft a level
  * throw from standing eye height then lands 9.6 m out (14.1 m at +.3 rad) instead of 7.2 m. */

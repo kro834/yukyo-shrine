@@ -1,14 +1,16 @@
 import type {NoiseCause} from './attention.ts';
 export type CaptureCause='light'|'steps'|'near'|'bell'|'door'|'fire'|'hatred'|'wrath';
-/** A noise explains a capture for as long as the search it started may last, counted from when it was heard. */
+/** Seconds from hearing a noise for which it still explains a capture: the walk there and the look around. A lantern
+ * is answered from as far as 174 m at 3.3 m/s, so its walk alone is often longer than any other noise is remembered. */
 export const HEARD_FOR=25;
+const HEARD_FAR:Partial<Record<NoiseCause,number>>={door:30,fire:65};
 /** What first gave the visitor away. Read it before the enemies are reset. The bell's hunters and a single loud
  * event come first, because they are why the mask was there at all; steps come after a burning torch, since a
  * lit runner is both seen and heard and must learn about the light first. */
 export function captureCause(e:{kind:string;hunting?:number;alertSource?:'dark'|'lit';heard?:NoiseCause|null;heardAt?:number},clock:number,torch:boolean):CaptureCause{
  if(e.kind==='hatred'||e.kind==='wrath')return e.kind;
  if((e.hunting??0)>0)return 'bell';
- const age=clock-(e.heardAt??NaN),heard=age>=0&&age<=HEARD_FOR?e.heard:null;
+ const age=clock-(e.heardAt??NaN),heard=e.heard&&age>=0&&age<=(HEARD_FAR[e.heard]??HEARD_FOR)?e.heard:null;
  // A thrown 鈴 is the visitor's own lure; the lesson of the shrine's bell would be wrong for it.
  if(heard==='door'||heard==='fire')return heard;
  if(torch&&e.alertSource!=='dark')return 'light';

@@ -19,9 +19,9 @@ function twice(material:THREE.MeshStandardMaterial){
   return [...names,...functions].filter((n,i,all)=>all.indexOf(n)<i);});
 }
 for(const stage of Object.keys(STAGES) as StageId[])test(stage+': pictures that arrive late, changes of quality and a second round of light leave no shader with a doubled finish',()=>{
- const hotel=stage==='ultrareal',{mats}=createWorldMaterials(stage,stage==='outer'),lamps=lampFieldUniforms(),lit=(m:THREE.MeshStandardMaterial)=>{if(hotel)finiteFixture(m);lampFieldFinish(m,lamps,hotel);};
+ const hotel=stage==='ultrareal',{mats}=createWorldMaterials(stage==='outer'),lamps=lampFieldUniforms(),lit=(m:THREE.MeshStandardMaterial)=>{if(hotel)finiteFixture(m);lampFieldFinish(m,lamps,{sag:hotel});};
  const scene=new THREE.Scene(),box=new THREE.BoxGeometry();for(const m of Object.values(mats))scene.add(new THREE.Mesh(box,m));
- const surfaces=dressSurfaces({stage,mats,anisotropy:4,mobile:false,lit,floorUniforms:floorMirrorUniforms()}),bad=(when:string)=>{for(const [name,m] of Object.entries(mats))if(m instanceof THREE.MeshStandardMaterial)assert.deepEqual(twice(m),[],when+': '+name);};
+ const surfaces=dressSurfaces({stage,mats,anisotropy:4,mobile:false,lit,lampUniforms:lamps,floorUniforms:floorMirrorUniforms()}),bad=(when:string)=>{for(const [name,m] of Object.entries(mats))if(m instanceof THREE.MeshStandardMaterial)assert.deepEqual(twice(m),[],when+': '+name);};
  bad('at first');finiteSceneFixtures(scene,lit);bad('after the scene was lit');surfaces.setQuality('high');bad('high');arrive();bad('pictures');arrive();bad('details');
  finiteSceneFixtures(scene,lit);for(const quality of ['low','medium','ultra','high'] as const){surfaces.setQuality(quality);arrive();bad(quality);finiteSceneFixtures(scene,lit);bad(quality+' lit again');}
  surfaces.dispose();

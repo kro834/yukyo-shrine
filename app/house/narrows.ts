@@ -42,7 +42,7 @@ export function buildNarrow(kit:Kit,n:Narrow){
     buildNarrowInterior(box,n.x,n.z,n.alongX,v,boards);
     if((Math.round(n.x/4)+Math.round(n.z/4))%3===0){
       const {y,r,h}=NARROW_LAMP;
-      box(n.x,y,n.z,r*2,h,r*2,'washiLit');
+      box(n.x,y,n.z,r*2,h,r*2,'light');
       for(const dx of [-r,r])for(const dz of [-r,r])box(n.x+dx,y,n.z+dz,.015,h+.026,.015,'wood');
       for(const dy of [-h/2,h/2])box(n.x,y+dy,n.z,r*2+.035,.024,r*2+.035,'dark');
       for(const dx of [-r,r])box(n.x+dx,y,n.z,.014,.014,r*2,'wood');

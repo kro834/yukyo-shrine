@@ -21,24 +21,18 @@ const arm=(wards:Wards,actors:readonly Enemy[]=[],stun=()=>{})=>{for(let t=0;t<W
 
 test('ItemBag: caps 3 bells and 2 wards, starts with one bell, nightmare with none',()=>{
  assert.deepEqual(ITEM_CAPS,{bell:3,ward:2});
- assert.deepEqual(new ItemBag().snapshot(),{bell:1,ward:0,selected:'bell'});
- assert.deepEqual(new ItemBag({bell:0}).snapshot(),{bell:0,ward:0,selected:'bell'},'nightmare');
+ const held=(bag:ItemBag)=>[bag.bell,bag.ward];
+ assert.deepEqual(held(new ItemBag()),[1,0]);
+ assert.deepEqual(held(new ItemBag({bell:0})),[0,0],'nightmare');
  assert.equal(new ItemBag({bell:1+1}).bell,2,'静寂 adds a bell');
- assert.deepEqual(new ItemBag({bell:9,ward:-3}).snapshot(),{bell:3,ward:0,selected:'bell'});
+ assert.deepEqual(held(new ItemBag({bell:9,ward:-3})),[3,0]);
  const bag=new ItemBag();
  assert.equal(bag.grant('bell',5),2);assert.equal(bag.bell,3);assert.equal(bag.grant('bell'),0);assert.equal(bag.bell,3);
  assert.equal(bag.grant('ward'),1);assert.equal(bag.grant('ward',4),1);assert.equal(bag.ward,2);assert.equal(bag.grant('ward'),0);
  assert.equal(bag.grant('ward',-2),0);assert.equal(bag.ward,2);
  assert.equal(bag.take('ward'),true);assert.equal(bag.ward,1);
- bag.loseCarried();assert.deepEqual([bag.bell,bag.ward],[0,0]);assert.equal(bag.take('bell'),false);assert.equal(bag.take('ward'),false);assert.equal(bag.bell,0);
+ bag.loseCarried();assert.deepEqual(held(bag),[0,0]);assert.equal(bag.take('bell'),false);assert.equal(bag.take('ward'),false);assert.equal(bag.bell,0);
 });
-test('ItemBag: cycle alternates the selection and select picks one directly',()=>{
- const bag=new ItemBag();assert.equal(bag.selected,'bell');
- assert.equal(bag.cycle(),'ward');assert.equal(bag.cycle(),'bell');assert.equal(bag.cycle(),'ward');assert.equal(bag.selected,'ward');
- bag.select('bell');assert.equal(bag.selected,'bell');bag.select('bell');assert.equal(bag.selected,'bell');
- bag.loseCarried();bag.select('ward');assert.equal(bag.snapshot().selected,'ward','an empty slot can still be selected');
-});
-
 test('throwArc: a level throw from standing eye height lands 9-14 m ahead on open ground',()=>{
  for(const yaw of [0,.7,Math.PI/2,2.5,-1.2,Math.PI]){
   const path=throwArc(eye,yaw,0,[],flat),d=span(eye,path.landing);
@@ -135,6 +129,7 @@ const fixture=()=>{const l=createLayout(),enemies=new Enemies(l.cells,l.obstacle
 const reset=(e:Enemy,position:Position,floor=0)=>{e.position=position;e.floor=floor;e.brain=new EnemyBrain();e.investigate=null;e.searchTime=0;e.searchBranches=0;e.dormant=false;};
 test('bellHear: only the two nearest eligible same-floor actors respond, with one branch and a short search',()=>{
  const {enemies}=fixture(),[normal,listener,watcher,stalker,,listener2,watcher2]=enemies.actors,bell={x:0,z:0};
+ stalker.kind='stalker';listener2.kind='listener';watcher2.kind='watcher';
  reset(normal,{x:3,z:0});normal.brain.mode='chase';
  reset(watcher,{x:0,z:4});watcher.brain.stun(5);
  reset(stalker,{x:-5,z:0},4.8);

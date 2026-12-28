@@ -50,20 +50,26 @@ export function moveFocus(root:HTMLElement,move:NavMove):'moved'|'changed'|'pres
 }
 export type ScopeActions={back:()=>void;turn?:(step:-1|1)=>void;/** Answers true when it has dealt with the move itself. */take?:(m:NavMove)=>boolean;onMove?:()=>void};
 const open:HTMLElement[]=[];
+/** Whether the last word came from keys or a pad: a screen that opens under such a hand shows at once where it stands. */
+let steered=false;
 /** One screen, one scope: takes the moves, starts at [data-first], keeps Tab inside and gives the focus back when it goes. */
 export function useScope(ref:RefObject<HTMLElement|null>,nav:MenuNav,actions:ScopeActions){
  const latest=useRef(actions);useEffect(()=>{latest.current=actions;});
  useEffect(()=>{
   const root=ref.current;if(!root)return;
   const opener=document.activeElement;open.push(root);
-  // The ring belongs to those who steer by it: a pad raises no keyboard event, so :focus-visible alone would hide it.
-  const pointer=()=>{delete root.dataset.nav;};
-  const hear=(m:NavMove)=>{root.dataset.nav='';const a=latest.current;
+  // The ring belongs to those who steer by it: a pad raises no keyboard event, so :focus-visible alone would hide it, and a screen that takes the focus for a finger would show it.
+  const show=()=>{steered=true;root.dataset.nav='';},pointer=()=>{steered=false;delete root.dataset.nav;};if(steered)show();
+  const hear=(m:NavMove)=>{show();const a=latest.current;
    if(a.take?.(m))return;
    if(m==='back')a.back();else if(m==='prev'||m==='next')a.turn?.(m==='next'?1:-1);
-   else if(moveFocus(root,m)==='moved')a.onMove?.();};
-  const offMoves=nav.subscribe(hear),offScroll=nav.scroll(dy=>{const box=document.activeElement?.closest<HTMLElement>('[data-scroll]')??root.querySelector<HTMLElement>('[data-scroll]');box?.scrollBy(0,dy);});
-  const tab=(e:KeyboardEvent)=>{if(e.key!=='Tab'||open.at(-1)!==root)return;const all=stops(root),inside=root.contains(document.activeElement);root.dataset.nav='';
+   else if(moveFocus(root,m)==='moved')a.onMove?.();
+   // Where nothing is left to step to, the step pulls the text, and from its end back to its head: keys alone reach every line.
+   else if(m==='down'||m==='up'){const box=scrollable();if(box)box.scrollTo(0,m==='up'?box.scrollTop-90:box.scrollTop+box.clientHeight>=box.scrollHeight-2?0:box.scrollTop+90);}};
+  // The text that is too long is not always the box the focus stands in: a sheet of facts holds nothing to press.
+  const long=(e:Element|null|undefined):e is HTMLElement=>e instanceof HTMLElement&&e.scrollHeight>e.clientHeight+1,scrollable=()=>{const own=document.activeElement?.closest('[data-scroll]');return long(own)?own:[...root.querySelectorAll('[data-scroll]')].find(long);};
+  const offMoves=nav.subscribe(hear),offScroll=nav.scroll(dy=>scrollable()?.scrollBy(0,dy));
+  const tab=(e:KeyboardEvent)=>{if((e.key==='PageDown'||e.key==='PageUp')&&open.at(-1)===root&&!latest.current.turn){const box=scrollable();if(box){e.preventDefault();box.scrollBy(0,box.clientHeight*(e.key==='PageDown'?.8:-.8));}return;}if(e.key!=='Tab'||open.at(-1)!==root)return;const all=stops(root),inside=root.contains(document.activeElement);show();
    if(!inside||document.activeElement===(e.shiftKey?all[0]:all.at(-1))){e.preventDefault();(e.shiftKey?all.at(-1):all[0])?.focus();}};
   document.addEventListener('keydown',tab);root.addEventListener('pointerdown',pointer);root.addEventListener('pointermove',pointer);
   (root.querySelector<HTMLElement>('[data-first]')??stops(root)[0])?.focus({preventScroll:true});

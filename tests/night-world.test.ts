@@ -24,7 +24,7 @@ type Target=Parameters<Enemies['addPatrolTargets']>[0][number];
 type Point={x:number;z:number};
 type Bell=Extract<WorldCue,{kind:'bell'}>;
 // Spec values (app/night-clock.ts, normal mode), written out so a config regression fails here.
-const DT=.05,TOLL_SECONDS=150,WARN_SECONDS=12,HUNT_SECONDS=35,LULL_SECONDS=20,CALM_SECONDS=25,CAPTURE=.6,CEILING=.95,DEFER_SECONDS=60;
+const DT=.05,TOLL_SECONDS=150,WARN_SECONDS=12,HUNT_SECONDS=35,LULL_SECONDS=20,CALM_SECONDS=45,STREAK_SECONDS=30,CAPTURE=.25,CEILING=.95,DEFER_SECONDS=60;
 const THRESHOLD=1-WARN_SECONDS/TOLL_SECONDS;
 const close=(actual:number,expected:number,epsilon=1e-9,message?:string)=>assert.ok(Math.abs(actual-expected)<=epsilon,message??`${actual} ≉ ${expected}`);
 const flat=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -55,7 +55,8 @@ function harness(t:TestContext,seed:number){
  const stand=(p:Point)=>{w.camera.position.set(p.x,1.68,p.z);};
  /** Turn the camera to look straight at `to` (three.js yaw: forward is (-sin y, -cos y)). */
  const face=(to:Point)=>{w.camera.rotation.y=Math.atan2(-(to.x-w.camera.position.x),-(to.z-w.camera.position.z));};
- const night=()=>w.nightStatus();
+ /** The world fills one object again and again; a test compares moments, so it keeps copies. */
+ const night=()=>({...w.nightStatus()});
  const step=()=>{assert.equal(w.step(DT),false,'no capture while the pursuers are inert');return w.drainCues();};
  const steps=(n:number)=>{const cues:WorldCue[]=[];for(let i=0;i<n;i++)cues.push(...step());return cues;};
  const capture=()=>{s.force=true;try{return w.step(DT);}finally{s.force=false;}};
@@ -263,24 +264,24 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
    assert.equal(w.runStatus().hunts,hunts,'a broken hunt is not counted');assert.equal(night().reward,null);assert.equal(w.itemStatus().ward,0);
   });
 
-  await t.test('(c) a capture adds .6 (ceiling .95) and holds every warning for 25 s of live time past the threshold',()=>{
+  await t.test('(c) a capture adds .25 (ceiling .95) and holds every warning for 45 s of live time past the threshold, longer when captures follow each other',()=>{
    w.setMode('normal');w.drainCues();
    assert.ok(w.runStatus().elapsed>=25,'past the first-warning grace, so only the calm hold can hold the bell');
    stand(altarFront());steps(20);
    const f0=night().fraction;close(f0,20*DT/TOLL_SECONDS);
-   assert.equal(capture(),true);assert.equal(night().fraction,Math.min(CEILING,f0+CAPTURE),'the capture frame adds exactly .6');
+   assert.equal(capture(),true);assert.equal(night().fraction,Math.min(CEILING,f0+CAPTURE),'the capture frame adds exactly .25');
    assert.equal(night().state,'calm');
-   assert.equal(capture(),true);assert.equal(night().fraction,CEILING,'a second capture stops at the .95 ceiling');
+   for(let i=0;i<3;i++)assert.equal(capture(),true);assert.equal(night().fraction,CEILING,'the fourth capture in a row stops at the .95 ceiling');
    w.drainCues();
    let live=0,count=0,warnedAt=-1;
-   while(warnedAt<0&&count<2000){
+   while(warnedAt<0&&count<3000){
     if(count===100)assert.equal(w.stopTime(),true,'a ten-second time stop inside the hold');
-    const frozen=Math.min(DT,w.timeStopRemaining),cues=step();count++;live+=DT-frozen;
+    const frozen=Math.min(DT,w.abilities().stop.active),cues=step();count++;live+=DT-frozen;
     if(ofKind(cues,'bell').length){assert.deepEqual(ofKind(cues,'bell'),[{kind:'bell',beat:'warning',count:1}]);warnedAt=live;break;}
     assert.equal(night().state,'calm');assert.ok(night().fraction>THRESHOLD,'past the warning line throughout');
    }
-   assert.ok(warnedAt>=CALM_SECONDS-1e-9&&warnedAt<=CALM_SECONDS+DT+1e-9,`the warning waits 25 s of live time (rang at ${warnedAt})`);
-   assert.ok(count*DT>CALM_SECONDS+10-DT,'the frozen ten seconds did not count');
+   assert.ok(warnedAt>=CALM_SECONDS+STREAK_SECONDS-1e-9&&warnedAt<=CALM_SECONDS+STREAK_SECONDS+DT+1e-9,`the warning waits 45 + 30 s of live time (rang at ${warnedAt})`);
+   assert.ok(count*DT>CALM_SECONDS+STREAK_SECONDS+10-DT,'the frozen ten seconds did not count');
    assert.equal(night().state,'warning');
   });
 
@@ -298,12 +299,12 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
    before=night().fraction;assert.ok(before>0&&before<.4,'less incense than one red purifies: '+before);
    assert.deepEqual([w.collection().blue,w.collection().red],[1,1]);
    assert.equal(offerAtAltar(),'offered');cues=w.drainCues();
-   assert.deepEqual([w.collection().redOffered,w.collection().red,w.collection().blue],[1,0,1],'the red goes first');
+   assert.deepEqual([w.collection().redOffered,w.collection().red,w.collection().blue],[1,0,0],'one press hands over everything');
+   assert.deepEqual(ofKind(cues,'offer'),[{kind:'offer',unlocked:false}],'and is answered once');
    assert.equal(ofKind(cues,'purify').length,1);assert.equal(night().fraction,0,'purified down to zero, never below');
-   assert.equal(offerAtAltar(),'offered','the held blue is still accepted');cues=w.drainCues();
-   assert.deepEqual(ofKind(cues,'offer'),[{kind:'offer',unlocked:false}]);
-   assert.equal(ofKind(cues,'purify').length,0,'nothing left to purify: no purify cue');assert.equal(night().fraction,0);
-   assert.deepEqual([w.collection().blueOffered,w.collection().redOffered,w.collection().unlocked],[2,1,false]);
+   pick(h.bead(blues[5].id));steps(1);w.drainCues();const burnt=night().fraction;
+   assert.equal(offerAtAltar(),'offered');assert.equal(ofKind(w.drainCues(),'purify').length,1);close(night().fraction,Math.max(0,burnt-.15),1e-12);
+   assert.deepEqual([w.collection().blueOffered,w.collection().redOffered,w.collection().unlocked],[3,1,false]);
   });
 
   await t.test('(f) surplus: after the unlock extra beads become score (gold as red), with an offer cue; nothing held is empty',()=>{
@@ -317,12 +318,12 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
    assert.equal(ofKind(cues,'purify').length,0,'the night is stopped for the finale: nothing is purified');assert.equal(night().fraction,frozen);
    for(const b of [gold,b2,r2])pick(b);
    assert.deepEqual([w.collection().gold,w.collection().blue,w.collection().red],[1,1,1]);w.drainCues();
-   assert.equal(offerAtAltar(),'surplus');cues=w.drainCues();
+   assert.equal(offerAtAltar(),'offered');cues=w.drainCues();
    assert.deepEqual(ofKind(cues,'offer'),[{kind:'offer',unlocked:true,surplus:true}]);assert.equal(ofKind(cues,'purify').length,0);
    assert.deepEqual(w.collection().surplus,{blue:1,red:2},'gold counts as red');
    assert.deepEqual([w.collection().gold,w.collection().blue,w.collection().red],[0,0,0],'every held bead is spent');
    pick(b3);w.drainCues();
-   assert.equal(offerAtAltar(),'surplus');assert.deepEqual(ofKind(w.drainCues(),'offer'),[{kind:'offer',unlocked:true,surplus:true}]);
+   assert.equal(offerAtAltar(),'offered');assert.deepEqual(ofKind(w.drainCues(),'offer'),[{kind:'offer',unlocked:true,surplus:true}]);
    assert.deepEqual(w.collection().surplus,{blue:2,red:2},'surplus accumulates');
    assert.equal(offerAtAltar(),'empty');assert.deepEqual(ofKind(w.drainCues(),'offer'),[],'an empty altar visit emits no offer');
    assert.deepEqual(w.collection().surplus,{blue:2,red:2});
@@ -343,19 +344,19 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
    const p=pick(blues[4]);assert.deepEqual(ofKind(p.cues,'pickup'),[{kind:'pickup',color:'blue'}]);assert.equal(p.delta,0,'pickups do not feed a gallery night');
    stand(altarFront());w.camera.rotation.y=Math.PI;
    assert.equal(w.nearAltar(),false);const r=w.interact();
-   assert.ok(r!=='offered'&&r!=='surplus'&&r!=='empty','the altar takes nothing in the gallery: '+String(r));
+   assert.ok(r!=='offered'&&r!=='empty','the altar takes nothing in the gallery: '+String(r));
    assert.equal(w.collection().blue,1,'the bead is kept');
    // A dark-sensed gauge right in front of the visitor would teach the notice lesson outside the gallery.
    const watcher=e().actors.find(a=>a.floor===0);assert.ok(watcher);
    watcher.position={x:w.camera.position.x+1.2,z:w.camera.position.z};face(watcher.position);watcher.alert=.9;watcher.alertSource='dark';
-   const before=s.updates,revision=night().revision;s.force=true;
+   const before=s.updates;s.force=true;
    const cues:WorldCue[]=[];
    // Longer than a whole normal toll period plus its warning.
    try{for(let i=0;i<(TOLL_SECONDS+WARN_SECONDS+10)/DT;i++){assert.equal(w.step(DT),false,'no capture in the gallery, even when one is forced');cues.push(...w.drainCues());}}
    finally{s.force=false;}
    for(const kind of ['bell','purify','notice','finale','caught','offer'] as const)assert.equal(ofKind(cues,kind).length,0,'no '+kind+' cue in the gallery');
    assert.equal(s.updates,before,'pursuers are never stepped');assert.equal(w.finale,null);assert.equal(w.collection().finale,null);
-   const end=night();assert.deepEqual({fraction:end.fraction,tolls:end.tolls,state:end.state,revision:end.revision,sleeping:end.sleeping},{fraction:0,tolls:0,state:'calm',revision,sleeping:0});
+   const end=night();assert.deepEqual({fraction:end.fraction,tolls:end.tolls,state:end.state,sleeping:end.sleeping},{fraction:0,tolls:0,state:'calm',sleeping:0});
   });
  }finally{w.dispose();}
 });

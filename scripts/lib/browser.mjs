@@ -24,8 +24,9 @@ const PHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
 const insetsOf=(w,h)=>w===390&&h===844?{top:47,bottom:34}:w===844&&h===390?{left:47,right:47,bottom:21}:w>=800&&h>=800?{top:24,bottom:20}:null;
 
 /** options: width, height, touch, base, storage (localStorage entries), seed (of Math.random), scale (share of the canvas
- * that is drawn), clock (whether the probe takes the clock over). Returns the page with a log of everything that went wrong in it. */
-export async function openBrowser({width=1280,height=720,touch=false,base='http://localhost:5176',storage={},seed=17,scale=.12,clock=true}={}){
+ * that is drawn), clock (whether the probe takes the clock over),
+ * blind (the world is never drawn, for tests of the rules alone). Returns the page with a log of everything that went wrong in it. */
+export async function openBrowser({width=1280,height=720,touch=false,base='http://localhost:5176',storage={},seed=17,scale=.12,clock=true,blind=false}={}){
  const browser=await playwright().chromium.launch({args:ARGS});
  try{
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,...(touch?{isMobile:true,hasTouch:true,userAgent:PHONE}:{})}),page=await context.newPage(),cdp=await context.newCDPSession(page),troubles=[];
@@ -36,7 +37,7 @@ export async function openBrowser({width=1280,height=720,touch=false,base='http:
   // Thread time, not wall time: on a busy machine half of a wall millisecond belongs to somebody else.
   await cdp.send('Performance.enable',{timeDomain:'threadTicks'});
   const insets=touch?insetsOf(width,height):null;if(insets)await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets}).catch(()=>{});
-  await page.addInitScript(probe,{seed,scale,clock,storage});
+  await page.addInitScript(probe,{seed,scale,clock,storage,blind});
   return {browser,context,page,cdp,troubles,base,width,height,touch,insets,cpu:cpuMeter(cdp),close:()=>browser.close()};
  }catch(e){await browser.close();throw e;}
 }
@@ -48,7 +49,7 @@ export async function openBench(o){
  const it=await openBrowser({...o,clock:false,scale:1});
  try{
   await it.page.route('**/__bench',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><script>window.process={env:{}}</script><body style="margin:0;background:#000"></body>'}));
-  await it.page.goto(it.base+'/__bench',{timeout:90000});return it;
+  await it.page.goto(it.base+'/__bench',{timeout:600000});return it;
  }catch(e){await it.close();throw e;}
 }
 /** Lays pictures out in a labelled grid, drawn by the browser itself. pictures: {label, data (png buffer)}[]. */
@@ -63,12 +64,15 @@ export async function contactSheet(context,pictures,{columns=3,width=480,file}){
 }
 
 /** Runs in the page before anything else. It must not refer to anything outside itself. */
-export function probe({seed,scale,clock,storage}){
+export function probe({seed,scale,clock,storage,blind}){
  const STEP=1000/60,real={now:performance.now.bind(performance),raf:window.requestAnimationFrame.bind(window),caf:window.cancelAnimationFrame.bind(window),setTimeout:window.setTimeout.bind(window),clearTimeout:window.clearTimeout.bind(window),setInterval:window.setInterval.bind(window),clearInterval:window.clearInterval.bind(window)};
  try{if(!sessionStorage.getItem('qa-stored')){for(const [k,v] of Object.entries(storage??{}))localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));sessionStorage.setItem('qa-stored','1');}}catch{/* no storage, no settings */}
  // Whoever saves a file while the robot plays would reload its page: the development server's line stays silent.
  const Socket=window.WebSocket;window.WebSocket=function(url,protocols){if([protocols].flat().some(p=>/^vite-/.test(p??'')))return Object.assign(new EventTarget(),{readyState:0,url,send(){},close(){}});return new Socket(url,protocols);};Object.assign(window.WebSocket,{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3});
  let dice=seed>>>0;Math.random=()=>{dice=(dice+0x6d2b79f5)>>>0;let t=Math.imul(dice^dice>>>15,1|dice);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+
+ // Nobody listens. A low rate leaves the sound's own code as it is and saves the time of mixing it.
+ if(clock&&window.AudioContext){const Sound=window.AudioContext;window.AudioContext=class extends Sound{constructor(o){super({...o,sampleRate:8000});}};}
 
  // --- What the graphics card is asked to build, whoever asks -------------------------------------------------------
  const links=[];let where='start';
@@ -121,7 +125,7 @@ export function probe({seed,scale,clock,storage}){
  let world=null,share=scale;const shell=()=>window.__yukyo??null,find=()=>shell()?.world??window.__yukyoWorld??null;
  const hook=()=>{
   const w=find();if(!w||w===world)return;world=w;route=null;
-  const {render}=w;w.render=function(...a){if(driven&&!draw)return;return render.apply(w,a);};
+  const {render}=w;w.render=function(...a){if(blind||driven&&!draw)return;return render.apply(w,a);};
   const {renderer}=w,ratio=renderer.setPixelRatio;renderer.setPixelRatio=function(r){return ratio.call(renderer,r*share);};w.resize?.();
  };
  const canvasShare=s=>{share=s;world?.resize?.();};
@@ -137,14 +141,14 @@ export function probe({seed,scale,clock,storage}){
  // --- What the robot sees -------------------------------------------------------------------------------------------
  const NONE={blue:0,red:0,gold:0},call=(name,fallback=null)=>{try{return typeof world?.[name]==='function'?world[name]():fallback;}catch{return fallback;}};
  const phase=()=>{
-  const s=shell()?.store?.get?.();if(s?.phase)return s.phase;const q=c=>document.querySelector(c);
+  const s=shell()?.flow?.phase??shell()?.store?.get?.()?.phase;if(s)return s;const q=c=>document.querySelector(c);
   return q('.notice[role=alert]')?'fault':q('.clear-screen')?'result':q('.settings-dialog')?'pause':q('.archive')?'archive':q('.title-splash')?'title':q('.stage-select')?q('button[data-mode]:not(:disabled)')?'select':'veil':document.documentElement.dataset.shrinePlaying==='true'?'play':'veil';
  };
  const snapshot=()=>{
   hook();const s=shell()?.store?.get?.()??null,out={t:Math.round(now()),frames:count,phase:phase(),device:document.documentElement.dataset.device??s?.device??null,locked:!!document.pointerLockElement,share,links:links.length,shakes};
-  if(!world)return out;const p=world.camera.position,r=world.camera.rotation,run=call('runStatus',{}),bag=call('collection',{...NONE}),focus=call('focus');
+  if(!world)return out;const p=world.camera.position,r=world.camera.rotation,run=call('runStatus',{}),bag=call('collection',{...NONE}),focus=call('focus'),tools=call('abilities');
   return {...out,x:p.x,y:p.y,z:p.z,yaw:r.y,pitch:r.x,stage:world.stage,seed:world.seed,mode:world.playMode,threat:run.state,pressure:run.pressure,deaths:run.deaths,elapsed:run.elapsed,escapes:run.escapes,held:{blue:bag.blue,red:bag.red,gold:bag.gold},offered:{blue:bag.blueOffered,red:bag.redOffered},dropped:bag.dropped??0,unlocked:!!bag.unlocked,
-   finale:world.finale??null,omen:call('omenRemaining',0),rite:call('riteStatus'),completed:!!world.completed,riding:!!world.riding,light:!!world.flashlight?.visible,crouching:!!world.crouching,burst:world.burstCooldown,stop:world.timeStopRemaining,stopWait:world.timeStopCooldown,items:call('itemStatus',{}),mirror:call('mirrorStatus',{}),notes:call('noteStatus',{found:[]}).found.length,
+   finale:world.finale??null,omen:call('omenRemaining',0),rite:call('riteStatus'),completed:!!world.completed,riding:!!world.riding,light:!!(world.lit??world.flashlight?.visible),crouching:!!world.crouching,burst:tools?.burst.left??world.burstCooldown,stop:tools?.stop.active??world.timeStopRemaining,stopWait:tools?.stop.left??world.timeStopCooldown,items:call('itemStatus',{}),mirror:tools?{count:tools.mirror.count,remaining:tools.mirror.active}:call('mirrorStatus',{}),notes:call('noteStatus',{found:[]}).found.length,
    focus:focus?.kind??(call('nearAltar',false)?'altar':call('nearDoor',false)?'door':null),mechanism:call('mechanismNear','')||'',steer:steer()};
  };
 

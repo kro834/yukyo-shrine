@@ -1,4 +1,5 @@
 import {STAIRS,UPPER_HEIGHT,stairRails,upperBarriers,upperPartitions} from './annex.ts';
+import {LEASH} from './enemy-rules.ts';
 import {guardPost} from './guard-post.ts';
 import {hotelLiftBlockers} from './hotel-layout.ts';
 import {placeItemPickups} from './item-bag.ts';
@@ -6,13 +7,13 @@ import {LORE,placeNotes} from './lore.ts';
 import {chooseReadableMagatama,placeMagatama,placeRedMagatama} from './magatama.ts';
 import type {MirrorPickup} from './mirror-inventory.ts';
 import type {Obstacle,Position} from './movement.ts';
-import {NavField} from './nav-field.ts';
 import type {NotePickup} from './note-mesh.ts';
 import type {createSectorLayout} from './sector-layout.ts';
 import {seededRandom} from './seeded-random.ts';
 import type {ShrineGoal} from './shrine-goal.ts';
 import {Enemies,type Doors} from './shrine-gameplay.ts';
 import {SPAWN} from './shrine-layout.ts';
+import {pointHits} from './spatial.ts';
 import type {StageId} from './stage-profile.ts';
 import {SECOND_DECK,THIRD_DECK,deckFurnitureWalls,highCaps,highRails} from './vertical-layout.ts';
 /** Who walks a stage, where it is not the usual company. */
@@ -23,23 +24,30 @@ export type PlacementSite={stage:StageId;seed:number;layout:ReturnType<typeof cr
 /** Who walks the house and what lies in it, chosen from the seed alone. Every `yield` lets the browser draw a frame. */
 export function* placeEverything({stage,seed,layout,doors,obstacles,goal,random}:PlacementSite){
   const hotel=stage==='ultrareal',lift=hotel?hotelLiftBlockers():[];
-  const enemyWalls=[...obstacles,...STAIRS],enemies=new Enemies(layout.cells,enemyWalls,COMPANY[stage]);enemies.humanMotion=hotel;
+  const enemyWalls=[...obstacles,...STAIRS];
+  // The first question makes the index of thousands of walls: asked apart, it does not lengthen the next step.
+  pointHits(enemyWalls,SPAWN.x,SPAWN.z,0);
+  yield 'walls';
+  const enemies=new Enemies(layout.cells,enemyWalls,COMPANY[stage]);enemies.humanMotion=hotel;
   const upperFixed=[...lift,...SECOND_DECK.walls,...deckFurnitureWalls(4.8),...highRails,...upperPartitions,...upperBarriers,...stairRails,...doors.framesFor(UPPER_HEIGHT)];
   const thirdFixed=[...lift,...THIRD_DECK.walls,...deckFurnitureWalls(9.6),...highRails,...highCaps];
   yield 'enemies';
-  const beads=[...placeMagatama(layout.rooms,obstacles,upperFixed),...placeRedMagatama(layout.cells,enemies.nodes.values(),obstacles,seededRandom(seed^0x5231))];
-  const goldPoints=[...enemies.nodes.values()].filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!obstacles.some(o=>p.x>o.minX-1&&p.x<o.maxX+1&&p.z>o.minZ-1&&p.z<o.maxZ+1));
+  const beads=placeMagatama(layout.rooms,obstacles,upperFixed);
+  yield 'blue beads';
+  beads.push(...placeRedMagatama(layout.cells,enemies.nodes.values(),obstacles,seededRandom(seed^0x5231)));
+  yield 'red beads';
+  const goldPoints=[...enemies.nodes.values()].filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!pointHits(obstacles,p.x,p.z,1));
   if(!goldPoints.length)throw new Error('No accessible gold location');
   const goldPosition=chooseReadableMagatama(goldPoints,enemies.nodes.values(),obstacles,random);
+  yield 'gold';
   // The strongest walker keeps the gold: near enough to be met there, never on top of it. Where no such post exists it
   // starts at the far end of the gold alleys.
   const pursuer=enemies.actors.find(e=>e.kind==='danger')??enemies.actors.find(e=>e.kind==='errorWeep'&&e.homeFloor===0)??enemies.actors[0],fromSpawn=(p:Position)=>Math.hypot(p.x-SPAWN.x,p.z-SPAWN.z);
-  const nav=new NavField(enemies.nodes,enemies.graph),fromGold=nav.distances(Math.round(goldPosition.x/4)+','+Math.round(goldPosition.z/4));
-  const home=guardPost(goldPosition,enemies.nodes,p=>nav.at(fromGold,p),SPAWN,goal.altar)??goldPoints.reduce((a,b)=>fromSpawn(a)>fromSpawn(b)?a:b);
-  pursuer.home={...home};pursuer.position={...home};
+  const home=guardPost(goldPosition,enemies.nodes,enemies.pathsTo(goldPosition),SPAWN,goal.altar)??goldPoints.reduce((a,b)=>fromSpawn(a)>fromSpawn(b)?a:b);
+  pursuer.home={...home};pursuer.position={...home};pursuer.leash={home:pursuer.home,metres:LEASH};
   beads.push({id:'gold-yokocho',position:goldPosition,floor:0,color:'gold',collected:false,offered:false,home:{...goldPosition,floor:0}});
   enemies.addPatrolTargets([...beads.map(b=>({id:'room:'+b.id,position:b.position,floor:b.floor})),...layout.expansionAreas.map(r=>({id:r.id,position:{x:(r.x1+r.x2)*2,z:(r.z1+r.z2)*2},floor:0}))]);
-  yield 'beads';
+  yield 'post';
   const mirrorPoints=enemies.patrolTargets.filter(t=>t.floor>0||Math.hypot(t.point.x-goal.altar.x,t.point.z-goal.altar.z)>8).map(t=>({...t,random:random()})).sort((a,b)=>a.random-b.random);
   const mirrorPickups:MirrorPickup[]=[];
   for(const floor of [0,4.8,9.6])for(const t of mirrorPoints.filter(t=>Math.abs(t.floor-floor)<.3)){

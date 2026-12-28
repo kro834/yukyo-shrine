@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import {HOLE,WARA} from '../palette.ts';
 import {line,mound,pit} from '../relief.ts';
 import {mix,noise,smooth,type Bind,type Layer,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
-import {FACE} from './_errorWeep-robe.ts';
+import {FACE,large} from './_errorWeep-robe.ts';
 
 /** The face is measured in centimetres from its middle: x to its own left, y up, depth outwards. It is a mask in two pieces,
  * sawn apart along one straight line, so its mouth is that cut and can open farther than a face allows. */
-const WHITE:Stuff={color:'#d2c8b4',rough:.55,grain:.5,mottle:.22},WOOD:Stuff={color:'#5a4b3a',rough:.82,grain:.75,mottle:.4},INK:Stuff={color:'#14110f',rough:.34,wet:.5,mottle:.1},GRIME:Stuff={color:'#6b5d4b',rough:.7,grain:.5};
+const WHITE:Stuff={color:'#d2c8b4',rough:.55,grain:.62,mottle:.22},WOOD:Stuff={color:'#5a4b3a',rough:.82,grain:.75,mottle:.4},INK:Stuff={color:'#14110f',rough:.34,wet:.5,mottle:.1},GRIME:Stuff={color:'#6b5d4b',rough:.7,grain:.5};
 export const CUT=-4.5,SLOT=.8,CHIN=-13.7;
 const cm=.01,clamp=(x:number)=>x<0?0:x>1?1:x,both=(f:(side:number)=>number)=>f(1)+f(-1);
 /** Half width of the upper piece: broad over the cheekbones, thin towards the saw cut. */
-const width=(y:number)=>y>3?8*Math.max(0,1-((y-3)/9.05)**2.5)**.46:8*Math.sqrt(1-((3-y)/16.4)**2);
+const width=(y:number)=>y>3?8*Math.max(0,1-((y-3)/9.05)**2.5)**.46:8*Math.sqrt(1-((3-y)/12.4)**2);
 /** How the wood curves back round the head. */
 const bowl=(x:number,y:number)=>-4.9*(1-Math.sqrt(Math.max(0,1-(x/8.75)**2)))/(1-Math.sqrt(1-(8/8.75)**2))-2.6*Math.max(0,(y-4)/8)**2.4-.8*Math.max(0,(1-y)/6)**2;
 /** Where the lids have closed: almost level, a little lower on the side that lies to the ground. */
@@ -27,7 +27,7 @@ const upper=(x:number,y:number)=>
   +1.10*both(k=>mound(x,y,k*3.72,3.55,2.75,1.75))-.95*lids(x,y,.34)-.16*both(k=>line(x,y,[[k*1.9,4.7],[k*3.7,5.0],[k*5.9,4.35]],.32))
   -.22*both(k=>line(x,y,[[k*2.0,2.0],[k*3.8,1.35],[k*5.6,2.0]],.5))
   // A narrow nose, sharp from hunger.
-  +(.55+1.45*smooth(5.0,-.2,y))*smooth(-1.25,-.55,y)*smooth(6.2,4.6,y)*Math.exp(-((x/mix(.98,.80,smooth(-.5,4,y)))**2))+.62*both(k=>mound(x,y,k*.98,-.45,.75,.80))-.8*both(k=>pit(x,y,k*.52,-1.02,.34,.20))
+  +(.50+1.05*smooth(5.0,.4,y))*smooth(-1.3,-.2,y)*smooth(6.2,4.6,y)*Math.exp(-((x/mix(.92,.72,smooth(-.5,4,y)))**2))+.62*mound(x,y,0,-.35,.95,1.05)+.50*both(k=>mound(x,y,k*1.02,-.55,.70,.72))-.5*both(k=>pit(x,y,k*.48,-1.12,.30,.16))
   +.62*both(k=>mound(x,y,k*5.0,1.0,2.7,1.9,-k*.25))-1.05*both(k=>mound(x,y,k*5.3,-2.6,2.3,3.0,k*.12))-.45*both(k=>mound(x,y,k*7.0,4.6,1.5,2.6))
   -.30*both(k=>line(x,y,[[k*1.45,-.2],[k*2.35,-1.9],[k*2.75,-4.5]],.65))+.75*mound(x,y,0,-3.5,3.0,2.4)-.20*line(x,y,[[0,-1.4],[0,-3.4]],.42)
   +.42*line(x,y,[[-3.0,-4.7],[-1.1,-3.75],[0,-4.05],[1.1,-3.75],[3.0,-4.7]],.55)-.72*tears(x,y,.52);
@@ -46,13 +46,13 @@ export function mask(s:Sculpt,broken:boolean){
  const spot=(u:number,v:number)=>{const e=(u*2-1)*1.045,q=Math.max(-1,Math.min(1,e)),t=Math.min(1,v*1.03),y0=t<.80?mix(CUT,6.2,t/.80):mix(6.2,12.02,((t-.80)/.20)**1.0),x=width(y0)*(.80*q+.20*q*q*q),over=Math.max(0,(Math.abs(e)-1)/.045,(v*1.03-1)/.03),a=Math.abs(x),y=y0+(lash(x)-3.15)*Math.exp(-(((y0-3.15)/.95)**2))*smooth(.6,1.7,a)*smooth(7.6,6,a);return [x,y,Math.min(1,over)] as const;};
  const layers=(wear:number):readonly Layer[]=>[
   [GRIME,(_p,u,v)=>{const [x,y]=spot(u,v);return .62*dirt(x,y);}],
-  [WOOD,(_p,u,v)=>{const [x,y,over]=spot(u,v);return Math.max(over,smooth(.10,.42,tears(x,y,.60))*wear,smooth(.62,.80,noise(x*2.2+9,y*2.2+4,2))*smooth(-3.6,-4.4,y),.9*smooth(.55,.75,noise(x*1.7+2,y*1.7+8))*smooth(.93,1,Math.abs(x)/Math.max(.5,width(y))));}],
-  [INK,(_p,u,v)=>{const [x,y]=spot(u,v);return Math.max(smooth(.50,.86,tears(x,y,.50))*(.55+.6*noise(x*3,y*1.3)),.9*smooth(.25,.7,lids(x,y,.40)),.55*both(k=>mound(x,y,k*3.2,2.7,1.3,.8)));}],
-  [HOLE,(_p,u,v)=>{const [x,y]=spot(u,v);return Math.max(smooth(.35,.75,lids(x,y,.30)),both(k=>pit(x,y,k*.52,-1.02,.34,.20)));}]];
- s.net({nu:36,nv:40,flip:true,stuff:WHITE,bind:'head',blend:layers(1),occlusion:.9,at:(u,v,out)=>{const [x,y,over]=spot(u,v);place(x*(1-.02*over),y,front(x,y)-.9*over,out);}});
+  [WOOD,(_p,u,v)=>{const [x,y,over]=spot(u,v);return Math.max(over,smooth(.05,.30,tears(x,y,.66))*wear,smooth(.62,.80,noise(x*2.2+9,y*2.2+4,2))*smooth(-3.6,-4.4,y),.9*smooth(.55,.75,noise(x*1.7+2,y*1.7+8))*smooth(.93,1,Math.abs(x)/Math.max(.5,width(y))));}],
+  [INK,(_p,u,v)=>{const [x,y]=spot(u,v);return Math.max(smooth(.12,.50,tears(x,y,.50))*(.62+.55*noise(x*3,y*1.3)),.9*smooth(.25,.7,lids(x,y,.40)),.55*both(k=>mound(x,y,k*3.2,2.7,1.3,.8)));}],
+  [HOLE,(_p,u,v)=>{const [x,y]=spot(u,v);return Math.max(smooth(.35,.75,lids(x,y,.30)),both(k=>pit(x,y,k*.48,-1.12,.30,.16)));}]];
+ s.net({nu:large(s,36),nv:large(s,40),flip:true,stuff:WHITE,bind:'head',blend:layers(1),occlusion:.9,at:(u,v,out)=>{const [x,y,over]=spot(u,v);place(x*(1-.02*over),y,front(x,y)-.9*over,out);}});
  // Lower piece, clean: nothing has ever run down so far.
  const chin=(u:number,v:number)=>{const e=(u*2-1)*1.08,q=Math.max(-1,Math.min(1,e)),t=Math.min(1,v*1.07),y=mix(CUT-SLOT,CHIN,t);return [jawWide(y)*q,y,Math.min(1,Math.max(0,(Math.abs(e)-1)/.08,(v*1.07-1)/.07))] as const;};
- s.net({nu:22,nv:16,stuff:WHITE,bind:'jaw',occlusion:.7,blend:[[GRIME,(_p,u,v)=>{const [x,y]=chin(u,v);return .55*clamp(.8*smooth(.7,1,Math.abs(x)/jawWide(y))+.5*mound(x,y,0,-7.4,2.6,.8)+.7*smooth(-11.6,-13.4,y))*(.4+noise(x+7,y+2));}],[WOOD,(_p,u,v)=>{const [x,y,over]=chin(u,v);return Math.max(over,.8*smooth(.60,.74,noise(x*2+1,y*2+6))*smooth(-6.0,-5.4,y));}]],
+ s.net({nu:large(s,22),nv:large(s,16),stuff:WHITE,bind:'jaw',occlusion:.7,blend:[[GRIME,(_p,u,v)=>{const [x,y]=chin(u,v);return .55*clamp(.8*smooth(.7,1,Math.abs(x)/jawWide(y))+.5*mound(x,y,0,-7.4,2.6,.8)+.7*smooth(-11.6,-13.4,y))*(.4+noise(x+7,y+2));}],[WOOD,(_p,u,v)=>{const [x,y,over]=chin(u,v);return Math.max(over,.8*smooth(.60,.74,noise(x*2+1,y*2+6))*smooth(-6.0,-5.4,y));}]],
   at:(u,v,out)=>{const [x,y,over]=chin(u,v);place(x*(1-.03*over),y+.25*over*smooth(-12,CHIN,y),chinZ(x,y)-(.9+1.6*smooth(-9,CHIN,y))*over,out);}});
  // Both saw cuts, eight millimetres of bare wood; the plane has torn a few fibres out.
  const cut=(y:number,half:number,z:(x:number)=>number,bone:string,down:boolean)=>s.net({nu:34,nv:1,flip:down,stuff:WOOD,bind:bone,occlusion:.6,shade:(_p,u)=>.75+.5*noise(u*40,2),at:(u,v,out)=>{const x=(u*2-1)*half;place(x,y+(down?1:-1)*.05*noise(u*37,v),z(x)-.85*v,out);}});

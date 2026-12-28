@@ -29,10 +29,6 @@ test('one swell per heartbeat, and none for sensitive eyes',()=>{
  const at=(o:Partial<MoodInput>,age:number)=>settle({state:'chase',distance:3,beatAge:age,...o}).edge[3];
  assert.ok(at({},0)>at({},.9)*1.4);for(const o of [{lessMotion:true},{softFlash:true}])assert.equal(at(o,0),at(o,.9));
 });
-test('the burst never blinds: at most half as bright again, gone in a quarter of a second, nothing when softened',()=>{
- for(const hit of [true,false]){const m=new ScreenMood();m.flash(hit);let top=0;for(let i=0;i<15;i++)top=Math.max(top,m.step(1/60,calm).exposure);assert.ok(top>1.15&&top<=1.5,String(top));assert.ok(m.step(1/60,calm).exposure<1.01);}
- for(const o of [{softFlash:true},{lessMotion:true}]){const m=new ScreenMood();m.flash(true);for(let i=0;i<5;i++)assert.equal(m.step(1/60,{...calm,...o}).exposure,1);}
-});
 test('dark adaptation comes from the eyes and stays when the torch is no question',()=>{
  assert.ok(Math.abs(settle({eyes:1}).exposure-1.22)<1e-6);assert.equal(settle({eyes:0}).exposure,1);assert.ok(Math.abs(settle({eyes:9}).exposure-1.22)<1e-6);
 });
@@ -42,8 +38,6 @@ test('stopped time drains the colour, sends one ring and freezes the film',()=>{
  assert.ok(settle({timeStop:1.5},m).sat>later.sat+.1,'colour breathes back');assert.equal(settle({timeStop:1.5,softFlash:true}).sat,settle({timeStop:5,softFlash:true}).sat);
  const soft=new ScreenMood();assert.equal(soft.step(1/60,{...calm,timeStop:5,lessMotion:true}).ripple,0);
 });
-test('the terms the world used before still work, and nonsense does no harm',()=>{
- const m=new ScreenMood();for(let i=0;i<80;i++)m.step(.05,{state:'quiet',gaze:0,timeStop:0,gallery:false,reducedMotion:false,torch:false,menu:true,beatAge:null});
- const v=m.step(.05,{state:'quiet',gaze:0,timeStop:0,gallery:false,reducedMotion:false,torch:false,menu:true,beatAge:null});assert.ok(Math.abs(v.exposure-1.22)<1e-6&&v.menu>.99);
+test('nonsense does no harm',()=>{
  const bad=new ScreenMood().step(NaN,{...calm,gaze:NaN,eyes:NaN,state:'chase',distance:-3,beatAge:NaN});assert.ok([bad.exposure,bad.sat,bad.vignette,...bad.wb,...bad.edge].every(Number.isFinite));
 });

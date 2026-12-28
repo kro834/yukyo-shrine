@@ -117,14 +117,15 @@ export function openings(list:readonly Frontier[]):{x:number;z:number;dir:0|1|2|
  }
  return out;
 }
-/** Where the sheet shows them, just beyond the edge. A room nobody has entered is one thing left to see however many doors it has: one mark, in the middle of the doors that are known. In cells. */
-export function signposts(list:readonly Frontier[],plan:MapPlan):{x:number;z:number}[]{
- const out:{x:number;z:number}[]=[],rooms=new Map<number,{x:number;z:number}[]>();
- for(const o of openings(list)){
-  const [dx,dz]=STEPS[o.dir],at={x:o.x+dx*.78,z:o.z+dz*.78},i=cellIndex(Math.floor(o.x)+dx,Math.floor(o.z)+dz),room=i<0?0:plan.room[i];
-  if(!room)out.push(at);else if(rooms.has(room))rooms.get(room)!.push(at);else rooms.set(room,[at]);
+/** Where the sheet shows them, just beyond the edge. A room nobody has entered is one thing left to see however many doors it has, and so is the place where sight ended however many ways it has: one mark
+ * in the middle of them. In cells. */
+export function signposts(ink:Ink):{x:number;z:number}[]{
+ const {plan,level}=ink,out:{x:number;z:number}[]=[],groups=new Map<string,{x:number;z:number}[]>();
+ for(const o of openings(ink.frontier())){
+  const [dx,dz]=STEPS[o.dir],at={x:o.x+dx*.78,z:o.z+dz*.78},x=Math.floor(o.x),z=Math.floor(o.z),from=cellIndex(x,z),to=cellIndex(x+dx,z+dz),room=to<0?0:plan.room[to],key=room?'room'+room:level[from]===1&&x===o.x&&z===o.z?'end'+from:null;
+  if(!key)out.push(at);else{const group=groups.get(key);if(group)group.push(at);else groups.set(key,[at]);}
  }
- for(const doors of rooms.values())out.push({x:doors.reduce((n,d)=>n+d.x,0)/doors.length,z:doors.reduce((n,d)=>n+d.z,0)/doors.length});
+ for(const g of groups.values())out.push({x:g.reduce((n,d)=>n+d.x,0)/g.length,z:g.reduce((n,d)=>n+d.z,0)/g.length});
  return out;
 }
 
@@ -132,15 +133,16 @@ export function signposts(list:readonly Frontier[],plan:MapPlan):{x:number;z:num
 export type MapMark={kind:'lantern';x:number;z:number;kana:string;colour:Hue;/** null: its name is known, but it was not lit or is dark again */count:number|null;lean:number|null}
  |{kind:'stairs'|'altar'|'bead'|'tool'|'mirror'|'note'|'bundle'|'station';x:number;z:number;colour?:Hue;up?:boolean}
  |{kind:'toll';x:number;z:number;radius:number}
+ /** A building or machine that moves or can be climbed: one kanji. */|{kind:'plate';x:number;z:number;sign:string;used:boolean}
  |{kind:'clue';x:number;z:number;kana:string;colour:'red'|'gold'};
 /** `inks` by storey; `rooms` is the number of rooms of the ground floor; `legible` false: no light falls on the sheet. */
 export type MapSource={inks:readonly [Ink,Ink,Ink];marks(floor:Floor):readonly MapMark[];player():{x:number;z:number;yaw:number;floor:Floor};place:string;rooms:number;legible:boolean};
 
-export type MapThing={id:string;kind:'altar'|'bead'|'tool'|'mirror'|'note'|'station';x:number;z:number;floor:number;colour?:Hue};
+export type MapThing={id:string;kind:'altar'|'bead'|'tool'|'mirror'|'note'|'station'|'plate';x:number;z:number;floor:number;colour?:Hue;/** plates only */sign?:string;used?:boolean};
 export type MapLantern={x:number;z:number;kana:string;colour:Hue};
 type Said={count:number|null;lean:number|null};type Point={x:number;z:number};
 /** How far a thing is recognised, in metres, and how far off the middle of the view. */
-export const NOTICED={altar:24,lantern:24,station:16,thing:14,view:.5,feel:2.5} as const;
+export const NOTICED={plate:40,altar:24,lantern:24,station:16,thing:14,view:.5,feel:2.5} as const;
 /** What was seen on the way, beside the ink itself. Things that are gone vanish by themselves: the caller only ever offers those that are still there. */
 export class MapMemory{
  private readonly lanterns:readonly MapLantern[];private readonly stairs:readonly (Point&{floor:Floor;up:boolean})[];
@@ -151,7 +153,7 @@ export class MapMemory{
  /** One glance, a few times a second. `burning` tells of each lantern whether it burns now; one that was put out is only noticed here. */
  look(view:Point&{yaw:number;floor:number},things:Iterable<MapThing>,burning:(index:number)=>boolean,clear:(a:Point,b:Point)=>boolean){
   const ax=-Math.sin(view.yaw),az=-Math.cos(view.yaw),sees=(p:Point,reach:number)=>{const dx=p.x-view.x,dz=p.z-view.z,d=Math.hypot(dx,dz);return d<=reach&&(d<NOTICED.feel||(ax*dx+az*dz)>=NOTICED.view*d)&&clear(view,p);};
-  for(const t of things)if(!this.seen.has(t.id)&&Math.abs(t.floor-view.floor)<1&&sees(t,t.kind==='altar'?NOTICED.altar:t.kind==='station'?NOTICED.station:NOTICED.thing))this.seen.add(t.id);
+  for(const t of things)if(!this.seen.has(t.id)&&Math.abs(t.floor-view.floor)<1&&sees(t,t.kind==='altar'||t.kind==='station'||t.kind==='plate'?NOTICED[t.kind]:NOTICED.thing))this.seen.add(t.id);
   if(view.floor<1)this.lanterns.forEach((l,i)=>{const old=this.said.get(i);if(old&&(old.count===null||burning(i))||!sees(l,NOTICED.lantern))return;this.said.set(i,{count:null,lean:null});});
  }
  /** A torn note named this district. */
@@ -164,7 +166,7 @@ export class MapMemory{
   if(!floor&&this.warned)out.push(this.warned);
   for(const s of this.stairs)if(s.floor===floor&&ink.level[cellAt(s.x,s.z)]>0)out.push({kind:'stairs',x:s.x,z:s.z,up:s.up});
   if(!floor){this.lanterns.forEach((l,i)=>{const s=this.said.get(i);if(s)out.push({kind:'lantern',x:l.x,z:l.z,kana:l.kana,colour:l.colour,count:s.count,lean:s.lean});});for(const c of this.clues.values())out.push(c);}
-  for(const t of things)if(storey(t.floor)===floor&&this.seen.has(t.id))out.push(t.kind==='bead'?{kind:'bead',x:t.x,z:t.z,colour:t.colour}:{kind:t.kind,x:t.x,z:t.z});
+  for(const t of things)if(storey(t.floor)===floor&&this.seen.has(t.id))out.push(t.kind==='plate'?{kind:'plate',x:t.x,z:t.z,sign:t.sign??'台',used:!!t.used}:t.kind==='bead'?{kind:'bead',x:t.x,z:t.z,colour:t.colour}:{kind:t.kind,x:t.x,z:t.z});
   if(bundle&&storey(bundle.floor)===floor)out.push({kind:'bundle',x:bundle.x,z:bundle.z});
   return out;
  }

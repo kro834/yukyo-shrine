@@ -42,12 +42,16 @@ export function fateOrder(lamps:readonly FateLamp[],nodes:ReadonlyMap<string,Pos
 export type NightBreath={state:'calm'|'warning'|'hunt'|'lull';/** Seconds left of that state. */left:number;phase:0|1|2;finale:boolean;/** Time stands still. */still:boolean;/** No swell. */lessMotion?:boolean};
 const LEVELS=[1,.94,.86] as const,DIP={to:.35,down:.4,up:2.5};
 const ease=(t:number)=>{const x=Math.min(1,Math.max(0,t));return x*x*(3-2*x);},seconds=(dt:number)=>Number.isFinite(dt)?Math.max(0,dt):0;
+const ROW=4096,NONE:readonly FateLamp[]=[],SPARED:readonly {id:number;seconds:number}[]=[];
 export class LampFate{
  private readonly lamps=new Map<number,FateLamp>();private readonly order:readonly number[];private readonly first:number;private readonly most:number;private readonly each:number;
+ /** The same lamps by their 4 m cell: every step asks what burns nearby, and a house has thousands. */
+ private readonly byCell=new Map<number,FateLamp[]>();
  private readonly out=new Set<number>();private readonly doomed:{id:number;taken:boolean}[]=[];private witnessed=0;private wait=0;
  private level=1;private swell=0;private turn=0;private rung=Infinity;private value=1;private warning=0;
  constructor(o:{lamps:readonly FateLamp[];order:readonly number[];dead:number;cap:number}){
-  for(const l of o.lamps)this.lamps.set(l.id,l);const count=(share:number)=>Math.round(o.lamps.length*Math.min(1,Math.max(0,Number.isFinite(share)?share:0)));
+  for(const l of o.lamps){this.lamps.set(l.id,l);const cell=Math.round(l.x/CELL)*ROW+Math.round(l.z/CELL),list=this.byCell.get(cell);if(list)list.push(l);else this.byCell.set(cell,[l]);}
+  const count=(share:number)=>Math.round(o.lamps.length*Math.min(1,Math.max(0,Number.isFinite(share)?share:0)));
   this.order=o.order.filter(id=>this.lamps.has(id));this.first=count(o.dead);this.most=Math.max(this.first,count(o.cap));this.each=count(TOLL_SHARE);
  }
  /** Lamps that are out, from the moment they begin to go. */
@@ -69,19 +73,23 @@ export class LampFate{
  }
  /** Lamps that go out now. A few gutter before the visitor's eyes after each toll; the others wait until nobody looks. */
  step(liveDt:number,seen:(lamp:FateLamp)=>boolean):readonly {id:number;seconds:number}[]{
-  const dt=seconds(liveDt);this.wait=Math.max(0,this.wait-dt);if(!this.doomed.length||this.wait>0||dt<=0)return [];
+  const dt=seconds(liveDt);this.wait=Math.max(0,this.wait-dt);if(!this.doomed.length||this.wait>0||dt<=0)return SPARED;
   let hidden=-1,next=-1,inView=false;
   for(let i=0;i<this.doomed.length;i++){
    const d=this.doomed[i],view=seen(this.lamps.get(d.id)!);if(view&&(d.taken||this.witnessed>0)){next=i;inView=true;break;}
    if(!view){if(d.taken){next=i;break;}if(hidden<0)hidden=i;}
   }
-  if(next<0)next=hidden;if(next<0)return [];
+  if(next<0)next=hidden;if(next<0)return SPARED;
   const [{id,taken}]=this.doomed.splice(next,1);if(inView&&!taken)this.witnessed--;
   this.out.add(id);this.wait=PACE;return [{id,seconds:inView?GUTTER:QUIET}];
  }
  /** The nearest lamp that burns on a floor. Without `clear` the caller has to look for walls in between. */
  nearest(p:Position,floor:number,radius:number,clear?:(lamp:FateLamp)=>boolean):FateLamp|null{
-  const band=floorBand(floor);let best:FateLamp|null=null,near=radius;for(const l of this.lamps.values()){if(this.out.has(l.id)||floorBand(l.floor)!==band)continue;const far=Math.hypot(l.x-p.x,l.z-p.z);if(far<=near&&(!clear||clear(l))){near=far;best=l;}}return best;
+  const band=floorBand(floor),x2=Math.round((p.x+radius)/CELL),z2=Math.round((p.z+radius)/CELL);let best:FateLamp|null=null,near=radius;
+  for(let x=Math.round((p.x-radius)/CELL);x<=x2;x++)for(let z=Math.round((p.z-radius)/CELL);z<=z2;z++)for(const l of this.byCell.get(x*ROW+z)??NONE){
+   if(this.out.has(l.id)||floorBand(l.floor)!==band)continue;const far=Math.hypot(l.x-p.x,l.z-p.z);if(far<=near&&(!clear||clear(l))){near=far;best=l;}
+  }
+  return best;
  }
  /** The bell itself: every flame ducks and comes back. */
  tolled(){this.rung=0;}

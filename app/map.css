@@ -1,8 +1,8 @@
-/* 絵図. Colours come from the tokens of the interface; the second value of each var() is what the sheet looks like without them. ink-raster.ts reads the --map-* names.
+/* 絵図. Every colour is a token of the interface (hud.css); ink-raster.ts reads the --map-* names.
    Not in a layer: it has to stand against the plain button rules of globals.css. Needs a size container round it (the root of the game). */
-.map{--map-ground:var(--konshi-0,#0a1120);--map-gold:var(--gilt,#e0bc72);--map-door:var(--washi,#f0e6d0);--map-red:#cd5c4c;--map-hatch:var(--shu-text,#f0866c);--map-opening:var(--gilt-hi,#f6e3b0);--map-mark:var(--washi,#f0e6d0);--map-name:var(--gilt-hi,#f6e3b0);--map-quiet:var(--washi-2,#aeb7c2);--map-way:var(--gilt-hi,#f6e3b0);--map-danger:var(--shu,#c23a26);--map-here:#fff;
- --map-bead-blue:var(--bead-blue,#7fc0ee);--map-bead-red:var(--bead-red,#ef8089);--map-bead-gold:var(--bead-gold,#efc86a);--map-serif:var(--serif,'Yukyo Mincho','Hiragino Mincho ProN','Yu Mincho',serif);
- --map-paper:var(--konshi-1,#0c1424);--map-rule:var(--gilt,#e0bc72);--map-rule-2:var(--gilt-2,#8e7341);
+.map{--map-ground:var(--konshi-0);--map-gold:var(--gilt);--map-door:var(--washi);--map-hatch:var(--shu-text);--map-opening:var(--gilt-hi);--map-mark:var(--washi);--map-name:var(--gilt-hi);--map-quiet:var(--washi-2);--map-way:var(--gilt-hi);--map-danger:var(--shu);
+ --map-bead-blue:var(--bead-blue);--map-bead-red:var(--bead-red);--map-bead-gold:var(--bead-gold);--map-serif:var(--serif);
+ --map-paper:var(--konshi-1);--map-rule:var(--gilt);--map-rule-2:var(--gilt-2);
  --map-u:clamp(1px,min(100cqw/1280,100cqh/720),2.25px);--map-letter:calc(max(12px,14*var(--map-u))*min(var(--ts,1),1.25));
  box-sizing:border-box;color:var(--map-mark);font-size:var(--map-letter);line-height:1.5}
 .map *{box-sizing:border-box;margin:0;padding:0}
@@ -14,29 +14,30 @@
 .map-north{position:absolute;z-index:1;left:0;top:0;padding:0 .4em;font:600 1.05em/1.25 var(--map-serif);color:var(--map-name);background:var(--map-paper);pointer-events:none}
 
 .map-carried{position:absolute;left:calc(env(safe-area-inset-left,0px) + 24*var(--map-u));bottom:calc(env(safe-area-inset-bottom,0px) + 24*var(--map-u));width:calc(300*var(--map-u));pointer-events:none;user-select:none;-webkit-user-select:none}
-.map-carried .map-sheet{opacity:.94}
+.map-carried .map-sheet{opacity:.97}
 /* 畳んだ紙を開く: two covers draw back to the sides */
 .map-carried::before,.map-carried::after{content:'';position:absolute;z-index:1;top:0;bottom:0;width:50%;background:var(--map-paper);transform:scaleX(0);animation:map-open 200ms cubic-bezier(.3,.7,.2,1) backwards}
 .map-carried::before{left:0;transform-origin:0 50%;border-right:1px solid var(--map-rule)}.map-carried::after{right:0;transform-origin:100% 50%;border-left:1px solid var(--map-rule)}
 @keyframes map-open{from{transform:none}}
 
-.map-whole{display:flex;flex-wrap:wrap;gap:calc(20*var(--map-u)) calc(28*var(--map-u));align-items:flex-start;justify-content:center;width:100%;font-family:var(--sans,'Yukyo UI','Hiragino Sans','Noto Sans JP',sans-serif)}
+.map-whole{display:flex;flex-wrap:wrap;gap:calc(20*var(--map-u)) calc(28*var(--map-u));align-items:flex-start;justify-content:center;width:100%;font-family:var(--sans)}
 .map-whole .map-sheet{flex:0 1 auto;width:min(100%,var(--map-size,100cqh - 190*var(--map-u)));min-width:200px}
-.map-whole .map-north{left:50%;transform:translate(-50%,0)}
+.map-whole .map-north{left:50%;transform:translate(-50%,0);font-size:1em;line-height:1.1}
+.map-top{display:grid;gap:calc(8*var(--map-u));min-width:0}
 .map-side{flex:1 1 12em;max-width:24em;min-width:min(100%,12em);display:grid;gap:calc(14*var(--map-u));align-content:start;font-size:calc(max(12px,14*var(--map-u))*var(--ts,1))}
 /* Names on the sheet stop growing at 125 %: larger ones would cover the way they name. */
 .map-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.2em 1em;padding-bottom:.5em;border-bottom:1px solid var(--map-rule-2)}
 .map-place{font:600 1.5em/1.35 var(--map-serif);letter-spacing:.1em;color:var(--map-mark);word-break:keep-all;overflow-wrap:anywhere}
 .map-rooms{color:var(--map-quiet);font-variant-numeric:tabular-nums;white-space:nowrap}.map-rooms b{font-size:1.35em;font-weight:600;color:var(--map-name)}
-.map-floors{display:flex}
+.map-floors{display:flex;border:0;min-width:0}
 .map-floor{position:relative;flex:1;min-width:44px;min-height:max(44px,calc(44*var(--map-u)));border:0;background:none;color:var(--map-quiet);font:600 1.1em/1 var(--map-serif);letter-spacing:.12em;cursor:pointer}
-.map-floor::before{content:'';position:absolute;inset:auto .5em 0;height:max(2px,calc(2*var(--map-u)));background:var(--map-rule);transform:scaleX(0)}
-.map-floor:hover{color:var(--map-name)}.map-floor[aria-pressed=true]{color:var(--map-mark);background:linear-gradient(transparent,#22304e80)}.map-floor[aria-pressed=true]::before{transform:none}
+.map-floor::before{content:'';position:absolute;inset:0 0 auto;height:max(3px,calc(3*var(--map-u)));background:var(--map-rule);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--t-draw) var(--ease)}
+.map-floor:hover{color:var(--map-name)}.map-floor[aria-pressed=true]{color:var(--map-mark);background:var(--konshi-3)}.map-floor[aria-pressed=true]::before{transform:none}
 .map-floor:focus-visible{outline:2px solid var(--map-name);outline-offset:2px}
-.map-key{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(8.4em,1fr));gap:.5em 1em;color:var(--map-quiet)}
+.map-key{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(8em,1fr));gap:.5em .6em;color:var(--map-quiet)}
 .map-key li{display:flex;align-items:center;gap:.55em;white-space:nowrap}
 .map-key svg{flex:none;width:1.35em;height:1.35em;fill:none;stroke:currentColor;color:var(--map-mark);overflow:visible}.map-key svg [data-fill]{fill:currentColor;stroke:none}
-.map-key [data-kind=opening] svg{width:.9em;margin:0 .225em;color:var(--map-opening)}.map-key [data-kind=altar] svg{color:var(--map-way)}.map-key [data-kind=bead] svg{color:var(--map-bead-blue)}.map-key [data-kind=clue] svg{color:var(--map-bead-gold)}.map-key [data-kind=clue] path{fill:none;stroke:currentColor;stroke-width:2}.map-key [data-kind=toll] svg{color:var(--shu-text,#f0866c)}
+.map-key [data-kind=opening] svg{width:.9em;margin:0 .225em;color:var(--map-opening)}.map-key [data-kind=altar] svg{color:var(--map-way)}.map-key [data-kind=bead] svg{color:var(--map-bead-blue)}.map-key [data-kind=clue] svg{color:var(--map-bead-gold)}.map-key [data-kind=clue] path{fill:none;stroke:currentColor;stroke-width:2}.map-key [data-kind=toll] svg{color:var(--shu-text)}
 
 @container (aspect-ratio<3/4){
  .map-carried{--map-carried:clamp(200px,min(300px,100cqw - 24px,100cqh - 438px - env(safe-area-inset-top,0px)),300px);width:var(--map-carried);left:50%;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 112px);margin-left:calc(var(--map-carried)/-2)}
@@ -44,5 +45,5 @@
 @container (height<480px) and (aspect-ratio>=3/4){
  .map-carried{--map-carried:min(256px,100cqh - 60px);width:var(--map-carried);left:50%;bottom:auto;top:52px;margin-left:calc(var(--map-carried)/-2)}
  .map-whole{flex-wrap:nowrap}.map-whole .map-sheet{width:min(56%,var(--map-size,100cqh - 88px))}}
-@media (prefers-reduced-motion:reduce){.map-carried::before,.map-carried::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.map-carried::before,.map-carried::after{animation:none}.map-floor::before{transition:none}}
 @media (forced-colors:active){.map-floor[aria-pressed=true]{outline:2px solid Highlight}}

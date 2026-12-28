@@ -88,7 +88,8 @@ for(const stage of stages){
   leaves.traverse(o=>{if(!o.isInstancedMesh)return;const source=o.geometry.getAttribute('position'),index=o.geometry.index?.array??Uint32Array.from({length:source.count},(_,i)=>i);
    // Leaves hang a finger above the sill. Nobody looks through that gap, so here they reach the floor.
    for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix);const position=new Float32Array(source.count*3),box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let k=0;k<source.count;k++){v.fromBufferAttribute(source,k).applyMatrix4(matrix);position[k*3]=v.x;position[k*3+1]=v.y<.03?-.02:v.y;position[k*3+2]=v.z;box[0]=Math.min(box[0],v.x);box[1]=Math.min(box[1],v.y);box[2]=Math.min(box[2],v.z);box[3]=Math.max(box[3],v.x);box[4]=Math.max(box[4],v.y);box[5]=Math.max(box[5],v.z);}
-    const spec=inReach[i].spec;doors.push({name:o.name,position,index,start:0,count:index.length,box,two:false,clear:false,region:-1,seen:sight.sees(spec.x,spec.z,0),cell:spec});}});
+    // Handles are packed for near doors only, so the door of an instance is known by its place and not by its number.
+    const [px,,pz]=matrix.elements.slice(12),{spec}=inReach.find(({spec:d,progress})=>[0,progress*3.02].some(t=>Math.hypot(d.x+(d.alongX?t:0)-px,d.z-(d.alongX?0:t)-pz)<.01))??inReach[i];doors.push({name:o.name,position,index,start:0,count:index.length,box,two:false,clear:false,region:-1,seen:sight.sees(spec.x,spec.z,0),cell:spec});}});
   const all=[...items,...doors].map((item,i)=>{const b=item.box,d=Math.hypot(Math.max(b[0]-x,0,x-b[3]),Math.max(b[2]-z,0,z-b[5]));return {item,i,d,seen:item.region<0?item.seen:field.shown[item.region]===1};}).filter(o=>o.item.region<0||field.regions[o.item.region].wide||o.d<=REACH).sort((p,q)=>p.d-q.d);
   for(const o of all){if(o.item.region<0)continue;allTriangles+=o.item.count/3;if(o.seen)shownTriangles+=o.item.count/3;}
   const where=new Map();let lost=0,point='';

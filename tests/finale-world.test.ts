@@ -18,21 +18,21 @@ test('finale inventory, freeze, threat and death reset remain synchronized in th
  const w=createWorld(canvas as unknown as HTMLCanvasElement,renderer,17);
  try{
   w.setMode('normal');const gold=points.find(p=>p.floor===0&&p.id.includes('gold-'))!;
-  assert.ok(gold);w.camera.position.set(gold.position.x,1.68,gold.position.z);w.step(.05);
-  assert.ok(w.finale);assert.equal(enemies!.actors.length,1);assert.equal(w.mirrorStatus().count,2);
+  assert.ok(gold);w.camera.position.set(gold.position.x,1.68,gold.position.z);assert.equal(w.press(),'gold');w.step(.05);
+  assert.ok(w.finale);assert.equal(enemies!.actors.length,1);assert.equal(w.abilities().mirror.count,2);
   const boss=enemies!.actors[0];boss.brain.mode='chase';w.step(.05);
   const distantPressure=w.runStatus().pressure;assert.ok(distantPressure>0&&distantPressure<1);
   boss.position={x:w.camera.position.x+5,z:w.camera.position.z};boss.floor=0;w.step(.05);
   assert.ok(w.runStatus().pressure>distantPressure&&w.runStatus().pressure<1,'final pursuit pressure must respond to distance');
-  assert.equal(w.useMirror(),true);assert.equal(w.mirrorStatus().count,1);
+  assert.equal(w.useMirror(),true);assert.equal(w.abilities().mirror.count,1);
   assert.equal(w.stopTime(),true);const beforeCalls=calls,position={...boss.position};
   for(let i=0;i<199;i++)w.step(.05);
   assert.equal(calls,beforeCalls);assert.deepEqual(boss.position,position);assert.equal(w.runStatus().state,'frozen');assert.equal(w.runStatus().pressure,0);
-  w.step(.06);assert.equal(calls,beforeCalls+1);assert.equal(w.runStatus().state,'chase');assert.equal(w.mirrorStatus().count,1);
+  w.step(.06);assert.equal(calls,beforeCalls+1);assert.equal(w.runStatus().state,'chase');assert.equal(w.abilities().mirror.count,1);
   boss.brain.stun();w.step(.05);assert.equal(w.runStatus().state,'stunned');assert.equal(w.runStatus().pressure,0);
-  forceCapture=true;w.step(.05);assert.equal(w.finale,null);assert.equal(enemies!.actors.length,12);assert.equal(w.phaseRevision,2);
+  forceCapture=true;w.step(.05);assert.equal(w.finale,null);assert.equal(enemies!.actors.length,12);
   const counts=w.collection();assert.equal(counts.blue+counts.red+counts.gold+counts.blueOffered+counts.redOffered,0);
-  assert.deepEqual(w.mirrorStatus(),{count:0,remaining:0});assert.equal(w.runStatus().pressure,0);assert.equal(w.runStatus().state,'quiet');assert.equal(w.runStatus().deaths,1);
-  forceCapture=false;w.step(.05);assert.equal(w.mirrorStatus().count,0);assert.equal(w.phaseRevision,2);
+  assert.deepEqual(w.abilities().mirror,{count:0,active:0});assert.equal(w.runStatus().pressure,0);assert.equal(w.runStatus().state,'quiet');assert.equal(w.runStatus().deaths,1);
+  forceCapture=false;w.step(.05);assert.equal(w.abilities().mirror.count,0);
  }finally{w.dispose();}
 });

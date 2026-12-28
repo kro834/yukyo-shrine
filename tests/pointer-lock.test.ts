@@ -46,3 +46,6 @@ test('Esc is held in fullscreen where the browser lets us',()=>{
  const calls:string[]=[];const nav={keyboard:{lock:(c:string[])=>{calls.push(c.join());return Promise.reject(new Error('x'));},unlock:()=>{calls.push('free');}}};
  keepEscape(true,nav);keepEscape(false,nav);keepEscape(true,{});assert.deepEqual(calls,['Escape','free']);
 });
+test('a refusal from before the menu does not use up the next press',()=>{
+ const f=new LockFlow();f.request(0);f.failed(1);f.lost(true,2);f.request(9000);assert.equal(f.failed(9001),'retry');assert.equal(f.failed(10400),'drag');
+});

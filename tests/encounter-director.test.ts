@@ -98,6 +98,29 @@ test('a mask in clear line counts only after a second, one that notices at once'
  const e=new EncounterDirector(TEMPO.normal);e.step(input({contact:true}));assert.equal(e.state,'contact');
 });
 
+test('an encounter ends two seconds after the last look, however long the look was',()=>{
+ for(const seen of [1.2,8,40]){const d=new EncounterDirector(TEMPO.normal);for(let t=0;t<seen;t+=DT)d.step(input({sighted:true,chase:t<seen/2}));let t=0;while(d.state==='contact'&&t<100){d.step(input());t+=DT;}assert.ok(Math.abs(t-2)<=DT+1e-6,`${seen} s in sight, over after ${t}`);}
+});
+
+test('a glimpse does not cut short the calm a capture or an escape has earned',()=>{
+ for(const mode of MODES){
+  const d=new EncounterDirector(TEMPO[mode]);d.captured();let t=0;for(;t<3;t+=DT)d.step(input());d.step(input({contact:true}));t+=DT;assert.equal(d.state,'contact');
+  while(d.state!=='quiet'&&t<200){d.step(input());t+=DT;}assert.ok(Math.abs(t-TEMPO[mode].capture)<=2*DT+1e-6,mode+' '+t);
+  // One that comes near the end still earns its own.
+  const e=new EncounterDirector(TEMPO[mode]);e.captured();for(t=0;t<TEMPO[mode].capture-1;t+=DT)e.step(input());e.step(input({contact:true}));while(e.state==='contact')e.step(input());for(t=0;e.state==='relief'&&t<200;t+=DT)e.step(input());assert.ok(Math.abs(t-TEMPO[mode].glimpse)<=DT+1e-6,mode+' '+t);
+ }
+});
+
+test('the second mask keeps its distance to the first, even if the first came late',()=>{
+ for(const [free,firstBeat] of [[0,0],[60,0],[0,70]]){
+  const d=new EncounterDirector(TEMPO.normal,{firstBeat}),masks=[mask(1,-110,12,{free:false}),mask(2,130,12,{free:false})],stops=grid(),orders=new Map<number,Order>(),left:number[]=[];let there=Infinity;
+  for(let t=0;t<160&&left.length<2;t+=DT){if(t>=free)for(const m of masks)m.free=true;const got=d.step(input({masks,stops}));for(const o of got)if(o.stop&&!orders.has(o.mask))left.push(t);obey(orders,got);walk(masks,stops,orders,DT);if(there===Infinity&&Math.hypot(masks[0].position.x-12,masks[0].position.z-12)<=DIRECTOR.cross)there=t;}
+  assert.equal(left.length,2);assert.ok(Math.abs(left[1]-there-TEMPO.normal.second)<=3,`free from ${free}, first beat ${firstBeat}: ${left}, there at ${there}`);
+ }
+});
+
+test('a step of any length is over at once',()=>{const d=new EncounterDirector(TEMPO.normal),from=process.cpuUsage().user;d.step(input({dt:5e8}));assert.ok(process.cpuUsage(undefined).user-from<2e6);});
+
 test('after an encounter everybody near is sent well away, by their own pace',()=>{
  const d=new EncounterDirector(TEMPO.normal),stops=grid(),masks=[mask(0,20,20),mask(1,-30,10),mask(2,10,30,{free:false}),mask(3,200,0)];let given:readonly Order[]=[];
  for(let t=0;t<15;t+=DT)d.step(input({contact:true,chase:true,masks,stops}));for(let t=0;t<3&&!given.length;t+=DT)given=d.step(input({masks,stops}));
@@ -117,4 +140,56 @@ test('only an idle mask on its own storey is free',()=>{
  assert.ok(directorMasks([base],9,out)[0].free);const kept=out[0];
  for(const e of [{...base,dormant:true},{...base,brain:{mode:'chase'}},{...base,brain:{mode:'stunned'}},{...base,investigate:{x:0,z:0}},{...base,alert:.3},{...base,hunting:4},{...base,wakeTurn:.4},{...base,floor:2},{...base,manner:{phase:'giveup'}},{...base,id:9}])assert.equal(directorMasks([e],9,out)[0].free,false,JSON.stringify(e));
  assert.equal(out[0],kept,'records are reused');assert.equal(directorMasks([],9,out).length,0);
+});
+
+/** Stands still for `seconds` and lists what is ordered, by the second. */
+const watch=(d:EncounterDirector,o:Partial<DirectorInput>,seconds:number)=>{const log:(Order&{at:number})[]=[];for(let t=0;t<seconds;t+=DT)for(const g of d.step(input(o)))log.push({...g,at:t});return log;};
+const stop=(id:string,x:number,z:number,visits=0):DirectorStop=>({id,point:{x,z},floor:0,visits});
+
+test('only a mask far enough away and near enough to walk is sent, and the reach grows by two metres a second',()=>{
+ const stops=[stop('here',12,12)];
+ assert.equal(watch(new EncounterDirector(TEMPO.normal),{stops,masks:[mask(1,12,12+TEMPO.normal.near-1)]},120).length,0,'too close');
+ assert.ok(watch(new EncounterDirector(TEMPO.normal),{stops,masks:[mask(1,12,12+TEMPO.normal.near+1)]},120).length>0);
+ const far=(reach?:number)=>watch(new EncounterDirector(TEMPO.normal,reach?{reach}:{}),{stops,masks:[mask(1,12+(reach??TEMPO.normal.far)+40,12)]},120)[0].at;
+ for(const reach of [undefined,54])assert.ok(Math.abs(far(reach)-(TEMPO.normal.first+20))<=1.5,String(far(reach)));
+ assert.equal(watch(new EncounterDirector(TEMPO.normal,{pace:1.45}),{stops,masks:[mask(1,12,90)]},60)[0].pace,1.45,'the hotel walks');
+});
+
+test('after the first encounter the shorter quiet of the mode counts',()=>{
+ for(const mode of MODES){const d=new EncounterDirector(TEMPO[mode]),masks=[mask(1,12,12+60)],o={masks,stops:[stop('here',12,12)]};watch(d,o,14);d.step(input({...o,contact:true}));while(d.state!=='quiet')d.step(input(o));const at=watch(d,o,60)[0].at;assert.ok(Math.abs(at+4/SWEEP_PACE-TEMPO[mode].quiet)<=1.2,mode+' '+at);}
+});
+
+test('it crosses ahead of the old way, not where the visitor has been, and two never share a stop',()=>{
+ // East along one corridor to 204,12. The masks reach that place when it is old news, and then go on from there.
+ const lane=(stops:DirectorStop[],...at:P[])=>{const d=new EncounterDirector(TEMPO.nightmare),masks=at.map((p,k)=>mask(k+1,300,p.z)),log:Order[]=[];
+  for(let t=0;t<75;t+=DT){if(t>33)at.forEach((p,k)=>{masks[k].position=p;masks[k].arrived=t>40&&!log.some(o=>o.mask===k+1);});for(const g of d.step(input({player:{x:Math.min(204,12+t*8),z:12},masks,stops})))if(t>40&&g.stop!=='here')log.push(g);}return log;};
+ const here=stop('here',204,12),fore=stop('fore',240,12);
+ assert.equal(lane([here,stop('aft',168,40),fore],{x:204,z:60})[0].stop,'fore');
+ assert.equal(lane([here,stop('been',168,12)],{x:204,z:60}).filter(o=>o.stop).length,0);
+ const two=lane([here,fore,stop('side',204,-24)],{x:204,z:60},{x:204,z:-36});assert.deepEqual(two.slice(0,2).map(o=>o.mask),[1,2]);assert.deepEqual(two.slice(0,2).map(o=>o.stop).sort(),['fore','side']);
+});
+
+test('an order dies of age, of a change of storey, and with the encounter it led to',()=>{
+ const stops=[stop('here',12,12)],masks=[mask(1,150,12)],o={masks,stops};
+ const d=new EncounterDirector(TEMPO.normal),log=watch(d,o,200),sent=log.find(g=>g.stop)!,dropped=log.find(g=>g.stop===null)!;assert.ok(Math.abs(dropped.at-sent.at-DIRECTOR.life)<=.3,String(dropped.at-sent.at));
+ const up=new EncounterDirector(TEMPO.normal);watch(up,o,40);const after=watch(up,{...o,floor:4.8},16).filter(g=>g.stop===null);assert.equal(after.length,1);assert.ok(Math.abs(after[0].at-DIRECTOR.late)<=1.1,'it learns of the storey as late as of the place');
+ const met=new EncounterDirector(TEMPO.normal);watch(met,o,40);met.step(input({...o,contact:true}));const end=watch(met,o,TEMPO.normal.glimpse);assert.deepEqual(end.map(g=>g.stop),[null],'released once, and not again in the calm');
+});
+
+test('a capture and a restart forget the way so far',()=>{
+ for(const act of [(d:EncounterDirector)=>d.captured(),(d:EncounterDirector)=>d.reset()]){
+  const d=new EncounterDirector(TEMPO.normal),masks=[mask(1,20,20)],stops=grid();watch(d,{masks,stops},20);act(d);d.step(input({contact:true,masks,stops}));
+  assert.equal(watch(d,{masks,stops},5).length,0,'no place to send anybody away from');
+ }
+ const used=new EncounterDirector(TEMPO.hard),fresh=new EncounterDirector(TEMPO.hard),masks=[mask(1,12,110),mask(2,-90,12)];watch(used,{masks,contact:true},7);watch(used,{masks},130);used.reset();assert.deepEqual(watch(used,{masks},90),watch(fresh,{masks},90));
+});
+
+test('it asks for the way to every new goal',()=>{
+ const d=new EncounterDirector(TEMPO.normal),stops=grid(),asked:string[]=[],ask=(from:P,floor:number)=>{asked.push(from.x+','+from.z);return field(from);};
+ for(let t=0;t<90;t+=DT)d.step(input({player:{x:t<45?0:100,z:0},stops,field:ask}));assert.equal(new Set(asked).size,2);assert.equal(asked.length,2,'and once only for each');
+});
+
+test('whoever is sent away gets the stop least visited, within a walk of its own',()=>{
+ const o=(stops:DirectorStop[])=>{const d=new EncounterDirector(TEMPO.normal),masks=[mask(0,20,20)];watch(d,{masks,stops},14);d.step(input({contact:true,masks,stops}));return watch(d,{masks,stops},3).map(g=>g.stop);};
+ assert.deepEqual(o([stop('near',90,12,2),stop('seldom',112,12)]),['seldom']);assert.deepEqual(o([stop('near',90,12,2),stop('too far',170,12)]),['near']);assert.deepEqual(o([stop('too close',70,12)]),[]);
 });

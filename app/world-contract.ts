@@ -24,6 +24,8 @@ export type Tint=readonly [number,number,number];
 /** What the picture must hear in the moment it happens. Everything else it reads when it draws. */
 export type Signals={
   burst?:(hits:number)=>void;
+  /** 0–1: lamplight a little above a floor, for the director, who lets a mask cross it. Nobody answers where there is no picture. */
+  lit?:(at:Position,floor:number)=>number;
   mode?:(mode:PlayMode)=>void;
   /** One lamp of the house, by its index in `House.lamps`: the share of its own power it goes to within `seconds`. */
   lamp?:(id:number,share:number,seconds:number)=>void;

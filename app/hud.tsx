@@ -4,11 +4,13 @@ import {BearingStrip} from './bearing-strip.tsx';
 import type {ActionId} from './bindings.ts';
 import {LESSON_TEXT} from './capture-cause.ts';
 import {GazeEye} from './gaze-eye.tsx';
-import {BEADS,Captive,GlyphMark,Relic,Slash,type RelicName} from './glyph.tsx';
+import {BEADS,Captive,GlyphMark,Relic,Slash} from './glyph.tsx';
 import {slot,stepLevel,type MotionFrame} from './hud-motion.ts';
 import {hudBit,type HudPart} from './hud-rules.ts';
 import type {BeadCount,Phase} from './hud-store.ts';
 import {noteById} from './lore.ts';
+import {Print} from './place-backdrop.tsx';
+import {cover,signature} from './seals.ts';
 import {STAGES} from './stage-profile.ts';
 import {useHud,useMotion} from './use-hud.ts';
 export {GlyphMark} from './glyph.tsx';
@@ -21,7 +23,7 @@ function Beads({colour}:{colour:(typeof ROWS)[number][0]}){
  const b=useHud(s=>s.beads[colour]),{d,hole}=BEADS[colour];
  return <span className="tray-group" data-c={colour} data-none={b.held+b.offered===0||undefined}>{Array.from({length:b.need},(_,i)=>{
   const state=i<b.offered?'offered':i<b.offered+b.held?'held':'empty';
-  return <span key={i} className="bead" data-s={state}><svg viewBox="0 0 24 24"><path d={d}/><circle cx={hole[0]} cy={hole[1]} r={hole[2]}/></svg>{state!=='empty'&&<Relic name={colour}/>}</span>;
+  return <span key={i} className="bead" data-s={state}>{state==='empty'?<svg viewBox="0 0 24 24"><path d={d}/><circle cx={hole[0]} cy={hole[1]} r={hole[2]}/></svg>:<Relic name={colour}/>}</span>;
  })}</span>;
 }
 const told=(name:string,b:BeadCount)=>`${name} ${b.held+b.offered}つ、うち奉納 ${b.offered}`;
@@ -67,12 +69,11 @@ export const CaughtOverlay=memo(function CaughtOverlay(){
  const lines=useHud(s=>s.caught);if(!lines)return null;
  return <div className="caught" role="alert"><Captive/><h2>囚われた</h2>{lines.map(l=><p key={l} data-lesson={LESSON_LINES.has(l)||undefined}>{l}</p>)}</div>;
 });
-/** Who wrote it decides the cover, as on the scroll that lay on the floor. */
-const cover=(author:string):{relic:RelicName;hand:string}=>author==='ひより'?{relic:'scroll1',hand:'girl'}:author.startsWith('調査員')?{relic:'scroll2',hand:'scholar'}:{relic:'scroll0',hand:'priest'};
+const HANDS=['priest','girl','scholar'] as const;
+/** A page of the scroll that hung there: headed in the colour of its cover, signed with the seal of its author. */
 export const NoteCard=memo(function NoteCard(){
  const n=useHud(s=>s.note),note=n&&noteById(n.id);if(!note)return null;
- const by=cover(note.author);
- return <aside className="note-card" data-hand={by.hand} role="status"><Relic name={by.relic}/><b>{note.title}</b><small>{note.author}</small>{n.clue&&<em>{n.clue}</em>}</aside>;
+ return <aside className="note-card" data-hand={HANDS[cover(note.author)]} role="status"><Print text={signature(note.author)}/><b>{note.title}</b><small>{note.author}</small>{n.clue&&<em>{n.clue}</em>}</aside>;
 });
 /** The name of the place, once, over the first steps. */
 export const Intro=memo(function Intro(){

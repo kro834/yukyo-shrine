@@ -28,6 +28,15 @@ void test('what a pose knows is what the being knows',()=>{
  e.seenLow=true;e.brain.lostFor=.2;f=play(fig,e,2,1.2);assert.ok(Math.abs(f.quarry!.y-1)<.02,'a crouching visitor is looked for low');assert.equal(f.lost,true);
  e.brain.mode='patrol';e.brain.lastSeen=null;e.manner={...freshManner(),phase:'trace',left:3} as Manner;f=play(fig,e,4,1);assert.equal(f.read,'trace');assert.equal(f.quarry,null);assert.ok(f.near<.01&&f.open>.99&&f.lost);
 });
+void test('attention that falls is as good as none: it has lost what it had half noticed',()=>{
+ const fig=figure(),e=being();e.alert=.4;let f=play(fig,e,1,.2);assert.equal(f.read,'suspect');assert.equal(f.lost,false);f=play(fig,e,1.2,.2,t=>{e.alert=.4+t*.4;});assert.equal(f.lost,false);
+ f=play(fig,e,1.4,.2,t=>{e.alert=.48-t*.3;});assert.equal(f.lost,true);f=play(fig,e,1.6,.1);assert.equal(f.lost,true,'and stays so while nothing changes');f=play(fig,e,1.7,.1,t=>{e.alert=.42+t*.3;});assert.equal(f.lost,false);
+});
+void test('a guest turns the head first: the body may hold back its turning, and the head is not kept near it then',()=>{
+ let back=1;const guest:Design={...POST,heights:[1],hold:()=>back},fig=new Figure('guest',guest,cast('guest',guest,1,0),4),e=being();assert.equal(fig.size,1);play(fig,e,1,.5);
+ e.facing=2.6;const f=play(fig,e,1.5,1);assert.ok(Math.abs(fig.root.rotation.y)<1e-6,'the body stands as it stood');assert.ok(Math.abs(f.lead-2.6)<1e-6);
+ back=0;play(fig,e,2.5,1);assert.ok(Math.abs(fig.root.rotation.y-2.6)<.01);assert.ok(Math.abs(seen.at(-1)!.lead)<.01);
+});
 void test('waking takes a second and a half and the sleeper holds perfectly still',()=>{
  const fig=figure(),e=being({dormant:true});let f=play(fig,e,1,2);assert.equal(f.sleep,1);assert.equal(f.read,'sleep');assert.ok(f.idle<.01);
  e.dormant=false;e.wakeTurn=.6;f=play(fig,e,3,.75);assert.ok(Math.abs(f.sleep-.5)<.03,'half way '+f.sleep);f=play(fig,e,3.75,.8);assert.equal(f.sleep,0);
@@ -60,6 +69,12 @@ void test('flurry and glide: five footfalls, then both feet trail above the floo
  assert.ok(runs>=5,'glides '+runs);assert.ok(counts.slice(1).every(n=>n===5),counts.join());assert.ok(held/60/runs>.45&&held/60/runs<.62);
  // It never glides on the spot.
  for(let i=600;i<700;i++)s.sample(e,i*1000/60);assert.equal(s.gliding,0);assert.ok(s.feet.every(f=>f.load===1));
+});
+void test('slips of paper carry the share at which they fall, in every corner alike, and nothing else reads as paper',()=>{
+ const s=new Sculpt();s.bone('b',null,[0,0,0]);s.ball([0,0,0],[.1,.1,.1],{stuff:SUMI,bind:'b'});const plain=s.vertices;
+ for(const slip of [0,.5,1])s.net({nu:1,nv:2,exact:true,at:(u,v,out)=>out.set(u*.055,-v*.16,.2),stuff:{...MOMEN,weave:0,slip},bind:'b'});
+ const uv=s.geometry().getAttribute('uv');for(let i=0;i<plain;i++)assert.ok(uv.getX(i)<99);
+ for(let k=0;k<3;k++)for(let i=0;i<6;i++){const x=uv.getX(plain+k*6+i),y=uv.getY(plain+k*6+i);assert.equal(Math.floor(x-100),[0,32,63][k]);assert.equal(Math.floor(y),Math.floor(uv.getY(plain+k*6)));assert.ok(Math.abs(x%1-(i%2?.99:.01))<1e-3);}
 });
 void test('a dragged hem is wet below, has a dried line above, and nobody but the white is pale',()=>{
  const s=new Sculpt();s.bone('b',null,[0,0,0]);s.loft([{at:[0,0,0],rx:.2},{at:[0,1.2,0],rx:.2}],{around:40,steps:120,level:true,exact:true,stuff:{...SUMI,mottle:0},blend:hem({...SUMI,mottle:0},{top:.3}),bind:'b'} as Parameters<Sculpt['loft']>[1]);

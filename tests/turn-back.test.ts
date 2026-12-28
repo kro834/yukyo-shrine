@@ -45,3 +45,10 @@ test('with the body: a glance costs no metre, a commit throws no step',()=>{
  for(let i=0;i<30;i++){const old=r.heading,s=r.step();if(s.committed)l.turnBy(s.heading-old);if(r.commits)break;}
  const after=worldVelocity(l.step(0,1,true,true,0),r.heading);near(after.x,before.x,1e-9);near(after.z,before.z,1e-9);
 });
+test('the swing takes .22 s along t²(3−2t), the way back .20 s',()=>{
+ const t=new TurnBack();t.press(0,0,0);assert.ok(Math.abs(t.step(.055,0,0,false).view-Math.PI*.15625)<1e-6);assert.ok(t.step(.16,0,0,false).view<Math.PI-1e-4);near(t.step(.006,0,0,false).view,Math.PI);t.step(.2,0,0,false);
+ t.release();t.step(.19,0,0,false);assert.equal(t.active,true);near(t.step(.011,0,0,false).view,0);assert.equal(t.active,false);
+});
+test('letting go and pressing again before the next frame does not throw the eyes',()=>{
+ const t=new TurnBack();t.press(0,0,0);for(let i=0;i<60;i++)t.step(1/60,0,.02,false);const at=t.step(0,0,0,false).view;near(at,Math.PI+TURN.limit);t.release();t.press(0,0,0);near(t.step(0,0,0,false).view,at);
+});

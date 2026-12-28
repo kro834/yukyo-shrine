@@ -17,10 +17,10 @@ function harness(config:NightConfig=EXACT,dt=.5){
 }
 const at=(log:{t:number;event:NightEvent}[],kind:NightEvent['kind'])=>log.filter(l=>l.event.kind===kind).map(l=>l.t);
 test('night config: toll period, hunters and wake batches per mode; omens scale only the night',()=>{
- const expected={normal:[150,2,[3,2]],hard:[130,3,[2,2]],nightmare:[110,4,[2,1]]} as const;
- for(const [mode,[toll,hunters,sleepers]] of Object.entries(expected) as [keyof typeof expected,(typeof expected)[keyof typeof expected]][]){
+ const expected={normal:[150,2,[3,2],45,.25],hard:[130,3,[2,2],35,.35],nightmare:[110,4,[2,1],25,.45]} as const;
+ for(const [mode,[toll,hunters,sleepers,calm,capture]] of Object.entries(expected) as [keyof typeof expected,(typeof expected)[keyof typeof expected]][]){
   const c=nightConfig(mode);assert.equal(c.tollSeconds,toll);assert.equal(c.hunters,hunters);assert.deepEqual(c.sleepers,sleepers);
-  assert.deepEqual({warn:c.warnSeconds,hunt:c.huntSeconds,lull:c.lullSeconds,defer:c.deferMax,first:c.firstWarningAfter,calm:c.calmAfterCapture,capture:c.capture,start:c.startTolls},{warn:12,hunt:35,lull:20,defer:30,first:25,calm:25,capture:.6,start:0});
+  assert.deepEqual({warn:c.warnSeconds,hunt:c.huntSeconds,lull:c.lullSeconds,defer:c.deferMax,first:c.firstWarningAfter,calm:c.calmAfterCapture,capture:c.capture,start:c.startTolls},{warn:12,hunt:35,lull:20,defer:30,first:25,calm,capture,start:0});
   assert.deepEqual(c.pickup,{blue:.1,red:.25});assert.deepEqual(c.purify,{blue:.15,red:.4});assert.deepEqual(c.blueBalance,[0,.25,.55]);assert.deepEqual(c.fog,[1,1.2,1.45]);
  }
  near(nightConfig('normal',{tollScale:1.25}).tollSeconds,187.5);near(nightConfig('normal',{tollScale:.8}).tollSeconds,120);near(nightConfig('nightmare',{tollScale:.8}).tollSeconds,88);
@@ -45,18 +45,18 @@ test('the incense burns only on live time; pickups push it, offerings pull it ba
  for(let i=0;i<1000;i++)assert.deepEqual(h.step({liveDt:0}),[]);
  for(const liveDt of [-1,NaN,Infinity])assert.deepEqual(h.step({liveDt}),[]);
  assert.equal(h.clock.fraction,f);assert.equal(h.clock.revision,rev);
- h.clock.captured();for(let i=0;i<1000;i++)h.step({liveDt:0});assert.equal(h.clock.calmHold,25,'time stop pauses the post-capture calm');
+ h.clock.captured();for(let i=0;i<1000;i++)h.step({liveDt:0});assert.equal(h.clock.calmHold,45,'time stop pauses the post-capture calm');
  const c=new NightClock(nightConfig('hard'));c.pickup('blue');near(c.fraction,.1);c.pickup('red');near(c.fraction,.35);const r=c.revision;c.pickup('gold');near(c.fraction,.35);assert.equal(c.revision,r);
  for(let i=0;i<10;i++)c.pickup('red');assert.equal(c.fraction,.999);
  c.fraction=.5;near(c.purify({blue:1,red:0}),.15);near(c.fraction,.35);
  near(c.purify({blue:0,red:1,gold:1}),.35);assert.equal(c.fraction,0);const before=c.revision;assert.equal(c.purify({blue:2,red:2}),0);assert.equal(c.revision,before);
  c.fraction=.9;near(c.purify({blue:2,red:1}),.7);near(c.fraction,.2);assert.equal(c.purify({blue:-3,red:-1}),0);near(c.fraction,.2);
 });
-test('a capture jumps the bar by .6 (never past .95) and holds every warning for 25 s',()=>{
- const c=new NightClock(nightConfig('normal'));c.fraction=.1;c.captured();near(c.fraction,.7);assert.equal(c.calmHold,25);
- c.fraction=.5;c.captured();assert.equal(c.fraction,.95);
+test('a capture jumps the bar by .25 (never past .95) and holds every warning for 45 s',()=>{
+ const c=new NightClock(nightConfig('normal'));c.fraction=.1;c.captured();near(c.fraction,.35);assert.equal(c.calmHold,45);
+ c.fraction=.8;c.captured();assert.equal(c.fraction,.95);
  const h=harness();h.clock.fraction=.5;h.step();h.clock.captured();const captured=h.t;
- const warning=h.until('warning',{elapsed:1000});assert.equal(h.t-captured,25);assert.equal(warning.first,true);
+ const warning=h.until('warning',{elapsed:1000});assert.equal(h.t-captured,45);assert.equal(warning.first,true);
 });
 test('exactly one warning and one toll per crossing at any frame size; windows keep their length',()=>{
  for(const dt of [1/60,.25,1,5]){
@@ -84,7 +84,7 @@ test('the toll waits out a chase, a ride or the post-capture calm, but never lon
   const h=harness();h.until('warning');const w=h.t;h.until('toll',held);assert.equal(h.t-w,42,JSON.stringify(held));
  }
  const brief=harness();brief.until('warning');const w=brief.t;brief.until('toll',t=>({chasing:t-w<20}));assert.equal(brief.t-w,20.5);assert.equal(brief.clock.left,34.5);
- const capture=harness();capture.until('warning');const cw=capture.t;capture.clock.captured();capture.until('toll');assert.equal(capture.t-cw,25,'the calm after a capture holds the bell');
+ const capture=harness();capture.until('warning');const cw=capture.t;capture.clock.captured();capture.until('toll');assert.equal(capture.t-cw,42,'the calm after a capture holds the bell as long as anything may');
  const twice=harness();twice.until('warning');const tw=twice.t;twice.run(11.5);twice.clock.captured();twice.run(18.5);twice.clock.captured();
  twice.until('toll');assert.equal(twice.t-tw,42,'deferral is capped even while the calm is renewed');
  const coarse=harness(nightConfig('normal'),7);coarse.until('warning');assert.equal(coarse.t,140);near(coarse.clock.left,10,1e-6);

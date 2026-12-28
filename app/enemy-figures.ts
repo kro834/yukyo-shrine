@@ -21,7 +21,7 @@ export type EnemyLook={
  later?:readonly string[];
 };
 /** Nearer than this a body stays although a corner hides it: a lamp may throw its shadow into view. */
-const SHADE=16,ARRIVE=1.5;
+const SHADE=16,ARRIVE=4;
 /** Bodies of everything that hunts. Yields after each shape, because modelling one takes a noticeable moment. */
 export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
  const aura=new THREE.MeshBasicMaterial({name:'enemy-echo',color:'#a7c4c0',transparent:true,opacity:.23,depthWrite:false,depthTest:false,fog:false});
@@ -53,10 +53,11 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
    show(false);if(!enabled)return;
    for(const e of enemies.actors as Being[]){
     const b=bodies.get(key(e.id,e.kind));if(!b)continue;
-    const away=viewer?Math.hypot(e.position.x-viewer.x,e.position.z-viewer.z):0,here=1-(e.wakeIn??0)/ARRIVE;
-    const drawn=here>0&&away<range&&(reveal||away<SHADE||sees(e.position.x,e.position.z,e.floor));
+    const away=viewer?Math.hypot(e.position.x-viewer.x,e.position.z-viewer.z):0,ring=enemies.ring;
+    e.inRing=!!ring&&Math.hypot(e.position.x-ring.center.x,e.position.z-ring.center.z)<ring.radius;
+    const drawn=(e.wakeIn??0)<ARRIVE&&away<range&&(reveal||away<SHADE||sees(e.position.x,e.position.z,e.floor));
     // Hidden ones keep their footsteps and clocks, so that nobody replays a whole journey on coming back into view.
-    b.figure.animate(e,time,drawn,look.ground);b.figure.root.visible=drawn;b.echo.visible=reveal;b.figure.uniforms.presence.value=Math.min(1,here);
+    b.figure.animate(e,time,drawn,look.ground);b.figure.root.visible=drawn;b.echo.visible=reveal;
    }
   },
   dispose(){surfaces.dispose();aura.dispose();for(const b of all){b.figure.root.removeFromParent();b.figure.mesh.geometry.dispose();b.figure.dispose();}},

@@ -12,10 +12,10 @@ const TAU=Math.PI*2;
 /** Index to little finger: place across the palm (towards the thumb), height of the knuckle, lengths of the three links and
  * the bearing of each from the palm. No two bend alike: it has held them there for years. */
 const FINGERS=[
- {a:.0315,b:.086,links:[.078,.052,.040],bend:[.58,1.20,1.62],lean:-.05,wide:.0096},
- {a:.0105,b:.093,links:[.086,.060,.043],bend:[.50,1.12,1.60],lean:-.01,wide:.0100},
- {a:-.0105,b:.089,links:[.080,.056,.042],bend:[.55,1.22,1.74],lean:.03,wide:.0095},
- {a:-.0300,b:.079,links:[.064,.042,.036],bend:[.46,1.02,1.50],lean:.09,wide:.0083},
+ {a:.0315,b:.086,links:[.078,.052,.040],bend:[.58,1.20,1.62],lean:-.075,wide:.0099},
+ {a:.0105,b:.093,links:[.086,.060,.043],bend:[.50,1.12,1.60],lean:-.02,wide:.0103},
+ {a:-.0105,b:.089,links:[.080,.056,.042],bend:[.55,1.22,1.74],lean:.04,wide:.0098},
+ {a:-.0300,b:.079,links:[.064,.042,.036],bend:[.46,1.02,1.50],lean:.13,wide:.0087},
 ] as const;
 /** A hand cupped behind an ear: palm to the front, fingers arching over the ear, thumb below it. Everything is measured
  * from the wrist: `a` towards the thumb, `b` along the hand, `c` out of the palm. */
@@ -39,7 +39,7 @@ export function cuppedHand(s:Sculpt,k:'L'|'R',wrist:Vec,turn:Vec){
   const p=paths[i],w=f.wide,on=(n:number,t:number,lift=0):Vec=>{const m=p[n].map((x,j)=>mix(x,p[n+1][j],t)),bend=f.bend[n];return at(m[0],m[1]+Math.sin(bend)*lift,m[2]-Math.cos(bend)*lift);},[one,two]=i<2?[b.near,b.nearTips]:[b.far,b.farTips],whole=f.links[0]+f.links[1]+f.links[2]+.012;
   const bind:Bind=(_p,_u,t)=>{const x=t*whole-.012,k1=smooth(-.012,.012,x),k2=smooth(-.012,.012,x-f.links[0]);return [[parent,1-k1],[one,k1*(1-k2)],[two,k2]];};
   // Knuckles are thicker than what lies between them; without that a finger is a sausage.
-  s.loft([{at:at(f.a,f.b-.012,-.001),rx:w*.95,rz:w*.92},{at:on(0,.10,.001),rx:w*1.06,rz:w*1.02},{at:on(0,.52),rx:w*.86,rz:w*.86},{at:on(0,.97,.0022),rx:w*1.08,rz:w*1.03},{at:on(1,.5),rx:w*.82,rz:w*.80},{at:on(1,.98,.0012),rx:w*.94,rz:w*.86},{at:on(2,.5),rx:w*.80,rz:w*.74},{at:on(2,.86),rx:w*.62,rz:w*.56},{at:on(2,1),rx:w*.22,rz:w*.22}],{around:lean(s,7),steps:lean(s,10),ends:[false,true],stuff:HADA,bind,blend:soiled(.55),shade:(_p,_u,t)=>1-.25*bell((t*whole-.012-f.links[0])/.006)});
+  s.loft([{at:at(f.a,f.b-.012,-.001),rx:w*.95,rz:w*.92},{at:on(0,.10,.001),rx:w*1.06,rz:w*1.02},{at:on(0,.52),rx:w*.91,rz:w*.86},{at:on(0,.97,.0022),rx:w*1.07,rz:w*1.03},{at:on(1,.5),rx:w*.88,rz:w*.80},{at:on(1,.98,.0012),rx:w*.96,rz:w*.86},{at:on(2,.5),rx:w*.86,rz:w*.74},{at:on(2,.86),rx:w*.72,rz:w*.58},{at:on(2,1),rx:w*.34,rz:w*.28}],{around:lean(s,7),steps:lean(s,9),ends:[false,true],stuff:HADA,bind,blend:soiled(.55),shade:(_p,_u,t)=>1-.25*bell((t*whole-.012-f.links[0])/.006)});
   s.limb([on(2,.55,w*.60),on(2,1.02,w*.42)],[w*.64,w*.46],{around:4,steps:1,flat:.36,stuff:TSUME,bind:two});
  });
  s.limb([at(.018,.004,.004),at(.034,.012,.020),at(.039,.004,.052),at(.041,.000,.066),at(.040,-.010,.090),at(.038,-.013,.104)],[.0150,.0138,.0104,.0116,.0094,.0040],{around:lean(s,7),steps:lean(s,8),ends:[false,true],stuff:HADA,blend:soiled(.6),bind:(_p,_u,t)=>{const x=smooth(.12,.36,t);return [[parent,1-x],[b.thumb,x]];}});

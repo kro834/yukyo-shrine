@@ -2,9 +2,7 @@ import {memo,useEffect,useRef,useState,type CSSProperties} from 'react';
 import {brushName,layPapers,placePainter,placeShapes,PLACE_SEED,seal,STEPS,type PlaceView} from './place-picture';
 import {STAGE_ORDER,type StageId} from './stage-profile';
 import type {Rank} from './records';
-/** One character per place, on tiles, crests and leaves of the book. */
-export const CREST:Readonly<Record<StageId,string>>={shrine:'殿',outer:'縁',abyss:'淵',circus:'幕',orchestra:'楽',mountain:'霧',parallel:'隙',ultrareal:'宿',error:'面'};
-export const RANK_WORD:Readonly<Record<Rank,string>>={S:'極',A:'優',B:'良',C:'可',D:'還'};
+import {RANK} from './seals';
 /** T: the vertical of a brush, 2 wide. t: the horizontal, 1 wide. f: scales, dots and flames. 24-unit grid, drawn for this game. */
 type Ink={T?:string;t?:string;f?:string};
 const INK={
@@ -27,6 +25,8 @@ const INK={
  keys:{T:'M3 6.4V17.6M21 6.4V17.6',t:'M3 6.4H21M3 17.6H21M7.6 14.8H16.4',f:'M6 9H8V11H6ZM11 9H13V11H11ZM16 9H18V11H16Z'},
  touch:{T:'M9.4 14.6V5.6C9.4 3.4 12.6 3.4 12.6 5.6V11.4',t:'M12.6 11.4L18 12.6C20 13.2 19.6 15 18.8 18.2L18 21.4H10.6L6 15.6C5 14 7 12.8 8.2 14L9.4 15.2M5.6 8.4C4.8 3.6 8 1.6 11 1.6C14 1.6 17.2 3.6 16.4 8.4'},
  toll:{T:'M7 18.6C6.4 11 7 6.4 12 5.2C17 6.4 17.6 11 17 18.6',t:'M5.4 18.6H18.6M7 14.8H17M7.4 9H16.6M12 5.2V2.4M10.4 2.4H13.6',f:'M12 13.2a1.3 1.3 0 1 0 0-2.6a1.3 1.3 0 0 0 0 2.6Z'},
+ crossing:{T:'M7.6 8.2V17.8M16.4 8.2V17.8',t:'M7.6 8.2H16.4M7.6 17.8H16.4M9.2 17.8L7.4 21.6M14.8 17.8L16.6 21.6',f:'M12 2.4L19.2 6.8H4.8ZM12.2 9.8C14.4 12 14 15.8 12 15.8C9.9 15.8 9.7 13.4 11 12.2C11.8 11.5 12.3 10.8 12.2 9.8Z'},
+ flame:{f:'M12.6 2.2C18.6 8.4 18.2 21.4 11.8 21.4C5.6 21.4 5 14 8.8 10.4C11.2 8.1 12.8 5.8 12.6 2.2ZM12.2 12.6C10.4 14.4 9.8 18.8 12 18.8C14.2 18.8 14 15 12.2 12.6Z'},
  torch:{T:'M10.8 7.4V16.6',t:'M3.2 9.6H10.8M3.2 14.4H10.8M3.2 9.6V14.4M10.8 7.4H13.6V16.6H10.8M16.6 8.2L20.6 6.2M17 12H21.4M16.6 15.8L20.6 17.8',f:'M6 11H8.2V13H6Z'},
  steps:{f:'M7.6 21.4C6 21.4 5.5 19.9 5.5 18.2C5.5 16.7 4.6 15.4 4.6 13.2C4.6 10.8 5.8 9.3 7.6 9.3C9.4 9.3 10.4 10.9 10.4 13.2C10.4 15.2 9.7 16.4 9.7 18C9.7 20 9.2 21.4 7.6 21.4ZM16.4 14.7C14.8 14.7 14.3 13.3 14.3 11.3C14.3 9.7 13.6 8.5 13.6 6.5C13.6 4.2 14.6 2.6 16.4 2.6C18.2 2.6 19.4 4.1 19.4 6.5C19.4 8.7 18.5 10 18.5 11.5C18.5 13.2 18 14.7 16.4 14.7Z'},
  ring:{T:'M5.4 12.6V9.2M12 10.6V6.8M18.6 12.6V9.2',t:'M12 10.4C17.2 10.4 21.2 12.8 21.2 15.6C21.2 18.4 17.2 20.8 12 20.8C6.8 20.8 2.8 18.4 2.8 15.6C2.8 12.8 6.8 10.4 12 10.4Z',f:'M5.6 4.2C7 5.8 6.6 8 5.4 8C4.1 8 3.9 6.6 4.7 5.8C5.2 5.3 5.6 4.9 5.6 4.2ZM12.2 1.6C13.7 3.3 13.3 5.6 12 5.6C10.6 5.6 10.4 4.1 11.2 3.3C11.8 2.7 12.2 2.3 12.2 1.6ZM18.8 4.2C20.2 5.8 19.8 8 18.6 8C17.3 8 17.1 6.6 17.9 5.8C18.4 5.3 18.8 4.9 18.8 4.2Z'},
@@ -51,6 +51,8 @@ function Painted({className,ratio,paint,id,style}:{className:string;/** Height o
 /** 印: `solid` leaves the characters white in red ground, otherwise red lines on the paper. */
 export const Print=memo(({text,solid,round,className='',style}:{text:string;solid?:boolean;round?:boolean;className?:string;style?:CSSProperties})=><Painted className={'print '+className} style={style} ratio={1} id={text+(solid?1:0)+(round?1:0)} paint={w=>seal(text,w,{solid,round,seed:text.charCodeAt(0)})}/>);
 Print.displayName='Print';
+/** The seal of a rank; a place that was only walked through has none and gets 済. */
+export const RankSeal=({rank,className}:{rank:Rank|null;className?:string})=>{const r=rank?RANK[rank]:{sign:'済'} as (typeof RANK)[Rank];return <Print key={r.sign} text={r.sign} solid={r.solid} round={r.round} className={className}/>;};
 /** The name of the game in gold, written with nine and fourteen strokes. */
 export const BrushName=memo(()=><Painted className="brush-name" ratio={2.058} id="name" paint={w=>brushName(w/1.04)}/>);
 BrushName.displayName='BrushName';
@@ -61,6 +63,7 @@ type Mode='title'|'select'|'veil'|'result';
 function viewOf(mode:Mode,w:number,h:number):Pick<PlaceView,'vx'|'vy'|'near'>{
  const shape=w/h<.8?2:h<480?1:0;
  if(mode==='select')return ([{vx:.235,vy:.50,near:1.16},{vx:.21,vy:.44,near:1.05},{vx:.5,vy:.175,near:.40}] as const)[shape];
+ if(mode==='veil'&&shape)return ([{vx:.32,vy:.41,near:1.0},{vx:.46,vy:.54,near:.50}] as const)[shape-1];
  if(mode==='result')return ([{vx:.70,vy:.56,near:1.4},{vx:.66,vy:.56,near:1.4},{vx:.5,vy:.58,near:.80}] as const)[shape];
  return ([{vx:.36,vy:.52,near:1.24},{vx:.35,vy:.54,near:1.24},{vx:.47,vy:.425,near:.74}] as const)[shape];
 }

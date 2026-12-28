@@ -93,3 +93,25 @@ test('the door in front: near beats far, looked at beats beside, walls and backs
  assert.equal(frontDoor([ahead],p,0,0,no,4.8),null);assert.equal(frontDoor([leaf({z:0,alongX:true})],p,0,NaN,no)?.spec.z,0);
 });
 test('broken numbers move no door',()=>{const r=openDoor(-1);r.leaves[0].open=false;r.leaves[0].progress=0;assert.equal(r.hands.step(NaN,{player:r.p,wish:{x:NaN,z:0},floor:0,crouching:false,held:true,leaves:r.leaves,bodies:[],blocked:()=>false}),null);});
+test('a press just before the plane is kept for the far side, however short the tap',()=>{
+ for(const x of [-.7,-.5,-.1])for(const fps of [20,60,144]){const r=openDoor(x,1/fps);r.step(heading(0,WALK_SPEED),{press:true});for(let i=0;i<fps;i++)r.step(heading(0,WALK_SPEED));assert.deepEqual(r.events.map(e=>[e.open,e.force]),[[false,'slide']],x+' at '+fps);}
+});
+test('the limits of leaning on a door and of bursting it',()=>{
+ const lean=(p:Position,deg:number,o:Partial<HandsInput>={})=>{const r=rig([spec()],p,1/60);for(let i=0;i<14;i++){r.step(heading(deg,1),o);r.p={...p};}return r.events.length;};
+ assert.equal(lean({x:-.7,z:0},0),1);assert.equal(lean({x:-.73,z:0},0),0,'.18 m of air');assert.equal(lean({x:-.6,z:0},49),1);assert.equal(lean({x:-.6,z:0},52),0,'too steep');
+ assert.equal(lean({x:-.6,z:1.15},0),1);assert.equal(lean({x:-.6,z:1.25},0),0,'beside the leaf');assert.equal(lean({x:-.6,z:0},0,{blocked:()=>true}),0);
+ for(const [z,n] of [[1.25,1],[1.35,0]] as const){const h=new DoorHands(),leaf:DoorLeaf={spec:spec(),open:false,progress:0,speed:2};assert.equal(Number(!!h.step(1/60,{player:{x:-1,z},wish:heading(0,SPRINT_SPEED),floor:0,crouching:false,held:false,leaves:[leaf],bodies:[],blocked:()=>false})),n);}
+});
+test('.74 m, 3.6 m, .30 s, 200 ms and 2.5 m, each from both sides',()=>{
+ const past=(x:number)=>{const r=openDoor(-.05);r.step(heading(0,6.1));r.p={x,z:0};r.step(heading(0,6.1),{held:true});return r;};
+ assert.equal(past(.73).events.length,0);assert.equal(past(.75).events.length,1);assert.equal(HANDS.behind.far,3.6);
+ for(const [x,seen] of [[2.4,true],[3.55,true],[3.65,false]] as const){const r=openDoor(-.01);r.step(heading(0,2));r.step(heading(0,2));for(const at of [1.8,x]){r.p={x:at,z:0};r.hands.step(1/60,{player:r.p,wish:{x:0,z:0},floor:0,crouching:false,held:false,leaves:r.leaves,bodies:[],blocked:()=>false});}assert.equal(r.hands.behind!==null,seen,x+' m');}
+ const slow=past(.75),idle=()=>slow.hands.step(.01,{player:slow.p,wish:{x:0,z:0},floor:0,crouching:false,held:false,leaves:slow.leaves,bodies:[],blocked:()=>false});
+ for(let i=0;i<29;i++)idle();assert.equal(slow.hands.pace,.55);idle();assert.equal(slow.hands.pace,1);
+ const kept=new DoorHands(),empty={player:{x:0,z:0},wish:{x:0,z:0},floor:0,crouching:false,held:false,leaves:[],bodies:[],blocked:()=>false};kept.press(empty,null);for(let i=0;i<19;i++)kept.step(.01,empty);assert.equal(kept.waiting,true);kept.step(.011,empty);assert.equal(kept.waiting,false);
+ const lift=openDoor(-1.5);lift.step({x:0,z:0});lift.p={x:1.5,z:0};lift.step({x:0,z:0});assert.equal(lift.hands.behind,null,'3 m in one step is no stride');
+});
+test('reach: 3.4 m at rest, 60° of view, or closer than 1.4 m',()=>{
+ const leaf=(x:number,z:number):DoorLeaf=>({spec:spec({x,z,alongX:true}),open:false,progress:0,speed:2}),at=(x:number,z:number,yaw=0)=>frontDoor([leaf(x,z)],{x:0,z:0},yaw,0,()=>false)!==null;
+ assert.equal(at(0,-3.35),true);assert.equal(at(0,-3.45),false);assert.equal(at(0,-2,58*Math.PI/180),true);assert.equal(at(0,-2,62*Math.PI/180),false);assert.equal(at(0,1.35),true);assert.equal(at(0,1.45),false);
+});

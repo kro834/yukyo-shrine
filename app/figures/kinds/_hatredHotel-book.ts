@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {dice,mix,noise,smooth,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
+import {dice,mix,noise,smooth,type Bind,type Sculpt,type Stuff,type Vec} from '../sculpt.ts';
 import {mound} from '../relief.ts';
 import {part} from './_hatredHotel-head.ts';
 
@@ -16,35 +16,37 @@ export function book(s:Sculpt){
  for(const [k,d] of [['L',1],['R',-1]] as const){
   const bind='book'+k,X=(x:number)=>bx+d*x;
   // Cover board, its corners rubbed to the bare leather, then the block of leaves with a curved top.
-  s.slab([X(HALF/2+.004),by-.0042,bz],[HALF+.004,.0052,TALL+.012],{bevel:.0018,stuff:LEATHER,bind,blend:[WORN,p=>.85*smooth(.105,.125,Math.abs(p.z-bz))*smooth(HALF-.030,HALF,Math.abs(p.x-bx))+.35*noise(p.x*60,p.z*40)]});
-  const top=part(s,9,6),section=(i:number):[number,number]=>i<=top?[HALF*(i/top)**1.35*.985,leaf(HALF*(i/top)**1.35)]:i===top+1?[HALF-.001,-.0012]:[.002,-.0012];
-  s.net({nu:top+3,nv:part(s,4),exact:true,closed:true,flip:d>0,ends:[true,true],stuff:PAGE,bind,at:(u,v,out)=>{const [x,y]=section(Math.round(u*(top+3))%(top+3));out.set(X(x),by+y+.0008*Math.sin(v*9+d)*smooth(.05,.16,x),bz+(v-.5)*TALL);},
+  s.slab([X(HALF/2+.004),by-.0042,bz],[HALF+.004,.0052,TALL+.012],{bevel:.0018,stuff:LEATHER,bind,blend:[WORN,p=>.7*smooth(.112,.126,Math.abs(p.z-bz))*smooth(HALF-.022,HALF,Math.abs(p.x-bx))+.18*noise(p.x*60,p.z*40)]});
+  const cuts=[0,.006,.014,.024,.045,.080,.120,.1575],top=cuts.length-1,section=(i:number):[number,number]=>i<=top?[cuts[i],leaf(cuts[i])]:i===top+1?[HALF-.001,-.0012]:[.002,-.0012];
+  s.net({nu:top+3,nv:part(s,4),exact:true,closed:true,flip:d<0,ends:[true,true],stuff:PAGE,bind,at:(u,v,out)=>{const [x,y]=section(Math.round(u*(top+3))%(top+3));out.set(X(x),by+y+.0008*Math.sin(v*9+d)*smooth(.05,.16,x),bz+(v-.5)*TALL);},
    shade:p=>mix(.52,1,smooth(.0,.020,Math.abs(p.x-bx))),blend:[[EDGE,p=>Math.max(1-smooth(-.0005,.003,p.y-by),.9*smooth(.996,1,Math.abs(p.z-bz)/(TALL/2)))],[EDGE,p=>.45*smooth(.105,.150,Math.abs(p.x-bx))*smooth(.06,.118,Math.abs(p.z-bz))+.20*noise(p.x*30,p.z*30,2)]]});
-  // Ruled lines, and what the guests wrote: every line but the very last. He holds it upside down to himself.
-  const over=(x:number)=>by+leaf(x)+.0007,quad=(x0:number,x1:number,z:number,h:number,stuff:Stuff)=>s.net({nu:part(s,4),nv:1,exact:true,flip:d<0,stuff,bind,occlusion:.4,at:(u,v,out)=>{const x=mix(x0,x1,u);out.set(X(x),over(x)-.0003,z+(v-.5)*h);}});
-  for(let i=0;i<=LINES;i++)quad(.014,HALF-.008,bz+FIRST+i*STEP-STEP*.5,.0009,RULE);
+  // Ruled lines, and what the guests wrote: every line but the very last. He carries it upside down to himself.
+  const over=(x:number)=>by+leaf(Math.abs(x-bx))+.0007,rule=[2,4,5,6,7];
+  for(let i=0;i<=LINES;i++)s.net({nu:rule.length-1,nv:1,exact:true,flip:d<0,stuff:RULE,bind,occlusion:.4,at:(u,v,out)=>{const x=cuts[rule[Math.round(u*(rule.length-1))]];out.set(X(x),by+leaf(x)+.0004,bz+FIRST+(i-.5)*STEP+(v-.5)*.0008);}});
   for(let i=0;i<LINES;i++){
-   if(d<0&&i===LINES-1)continue;
-   // Reading direction: the reader's left is his left. Each guest has a hand of his own: size, slant, haste, ink.
-   const base=bz+FIRST+i*STEP+.0032,size=mix(.0026,.0046,r()),slant=mix(-.3,.8,r()),pace=mix(.0030,.0046,r()),ink=INKS[Math.floor(r()*INKS.length)],words:[number,number][]=[];
-   let at=.004+.004*r();words.push([at,at+.012+.004*r()]);at+=.024;const name=mix(.036,.056,r());words.push([at,at+name*.45],[at+name*.55,at+name]);at+=name+.010;while(at<.128){const w=mix(.010,.026,r());words.push([at,Math.min(.137,at+w)]);at+=w+.005;}
-   for(const [a,b] of words){
-    const n=Math.max(3,Math.round((b-a)/pace*(s.detail<1?1.1:2))),points=Array.from({length:n+1},(_,j)=>{const t=j/n,up=j%2?size*(.45+1.1*r()*r()):-size*.30*r();return [mix(a,b,t)+up*slant*.4,up] as const;});
-    s.net({nu:1,nv:n,exact:true,flip:d<0,stuff:ink,bind,occlusion:.3,at:(u,v,out)=>{const j=Math.round(v*n),[px,pz]=points[j],w=.00055+.00035*Math.abs(Math.sin(j*2.3+i)),x=d>0?HALF-.010-px:.012+px;out.set(X(x),over(x),base-pz+(u-.5)*2*w);}});
-   }
+   if(d>0&&i===LINES-1)continue;
+   // Each guest has a hand of his own: size, slant, haste, ink. The strokes make no letter; at arm's length they are names.
+   const left=d>0?bx+.014:bx-HALF+.010,base=bz+FIRST+i*STEP+.0040,size=mix(.0074,.0098,r()),slant=mix(-.12,.30,r()),ink=INKS[Math.floor(r()*INKS.length)],thin=mix(.8,1.25,r());
+   const stroke=(x0:number,y0:number,x1:number,y1:number,w:number)=>{const l=Math.hypot(x1-x0,y1-y0),nx=-(y1-y0)/l,ny=(x1-x0)/l;s.net({nu:1,nv:1,exact:true,stuff:ink,bind,occlusion:.3,at:(u,v,out)=>{const t=mix(1,.45,v)*w*thin*(u-.5),x=mix(x0,x1,v)+nx*t,y=mix(y0,y1,v)+ny*t;out.set(x,over(x),base-y);}});};
+   // Number, name, where from: groups of signs, the names heavier than the rest.
+   let x=left+.003*r();for(const [count,scale,gap,strokes] of [[1+Math.round(r()),.55,.010,1],[3+Math.floor(r()*2.4),1,.012,s.detail<1?2:4],[3+Math.floor(r()*3),.78,0,s.detail<1?1:2]] as const){
+    for(let n=0;n<count;n++){const h=size*scale*mix(.86,1.08,r()),wide=h*mix(.80,1.0,r()),y=(size-h)*.3+.0008*(r()-.5),q=(a:number,b:number):[number,number]=>[x+wide*a+slant*h*b,y+h*b];
+     for(let j=0;j<strokes;j++){const kind=(j+Math.floor(r()*2.2))%5,a=mix(.05,.30,r()),b=mix(.70,1,r()),c=mix(.15,.95,r()),[p0,p1]=kind===0?[q(a,c),q(b,c+.06)]:kind===1?[q(mix(.35,.65,r()),1),q(mix(.35,.6,r()),mix(-.05,.3,r()))]:kind===2?[q(.55,.75*c+.2),q(.02,.02)]:kind===3?[q(.45,.55*c+.2),q(1,.02)]:[q(b,.86),q(b-.05,.08)];stroke(p0[0],p0[1],p1[0],p1[1],.0011);}
+     x+=wide+.0016;}
+    x+=gap;}
   }
  }
  // The pen lies in the fold, its nib towards the empty line.
  s.limb([[bx-.004,by+.0140,bz-.050],[bx-.004,by+.0150,bz+.030],[bx-.005,by+.0138,bz+.072]],[.0036,.0044,.0034],{around:8,steps:5,stuff:PEN,bind:'book'});
  s.limb([[bx-.005,by+.0138,bz+.071],[bx-.0056,by+.0122,bz+.088]],[.0024,.0005],{around:5,steps:2,stuff:NIB,bind:'book'});
  // One leaf that is loose at the fold: it lies still until the gale at the altar takes hold of it.
- s.net({nu:part(s,8),nv:part(s,5),exact:true,flip:true,stuff:PAGE,bind:'leaf',occlusion:.4,at:(u,v,out)=>{const x=u*(HALF-.004);out.set(bx+x,by+leaf(x)-.0010-.0012*u,bz+(v-.5)*(TALL-.006));}});
+ for(const under of [false,true])s.net({nu:5,nv:2,exact:true,flip:under,stuff:PAGE,bind:'leaf',occlusion:.4,at:(u,v,out)=>{const x=u*(HALF-.004);out.set(bx+x,by+leaf(x)-(under?.0028:.0022)-.0016*u,bz+(v-.5)*(TALL-.006));}});
 }
 
 const SKIN:Stuff={color:'#b9ae9c',rough:.56,mottle:.25},BONE:Stuff={color:'#a3978a',rough:.58,mottle:.3},NAIL:Stuff={color:'#c2b4a2',rough:.30};
 /** Where the wrist is while he carries the book, and the way his fingers point under its cover: for his left hand. */
 export const WRIST:Vec=[.204,1.166,.262];
-const AHEAD=new THREE.Vector3(-.88,.05,.47).normalize(),THUMB=new THREE.Vector3(.47,0,.88).normalize(),PALM=new THREE.Vector3().crossVectors(THUMB,AHEAD).normalize();
+const AHEAD=new THREE.Vector3(-.88,.05,.47).normalize(),THUMB=new THREE.Vector3(.47,0,.88).normalize(),PALM=new THREE.Vector3().crossVectors(AHEAD,THUMB).normalize();
 export const GRIP={ahead:AHEAD,thumb:THUMB,palm:PALM} as const;
 /** Long, dry, careful hands. The palm lies under the cover, the fingers along it, the thumb over the edge on the page. */
 export function hand(s:Sculpt,k:'L'|'R',d:number){
@@ -52,21 +54,25 @@ export function hand(s:Sculpt,k:'L'|'R',d:number){
  s.bone(wrist+'-fingers',wrist,V(.094,.002,.001));s.bone(wrist+'-tips',wrist+'-fingers',V(.141,.002,-.001));s.bone(wrist+'-thumb',wrist,V(.024,.026,.004));
  // Measures of the back of the hand along its length: half width, half thickness, shift towards the thumb.
  const rows:readonly (readonly [number,number,number,number])[]=[[-.034,.0255,.0190,0],[-.012,.0265,.0180,0],[.010,.0300,.0175,.001],[.032,.0365,.0170,.003],[.054,.0405,.0155,.002],[.074,.0415,.0138,0],[.090,.0410,.0118,-.001],[.102,.0385,.0080,-.002]];
- const knuckles=[[.0300,.094],[.0100,.099],[-.0098,.095],[-.0282,.086]] as const,nu=part(s,20,12);
- s.net({nu,nv:rows.length-1,exact:true,closed:true,flip:d>0,ends:[false,true],stuff:SKIN,bind:p=>{const a=(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z,t=smooth(.078,.104,a),w=smooth(-.030,-.004,a);return [['fore'+k,1-w],[wrist,w*(1-t)],[wrist+'-fingers',w*t]];},
+ const knuckles=[[.0300,.094],[.0100,.099],[-.0098,.095],[-.0282,.086]] as const,nu=part(s,16,11);
+ s.net({nu,nv:rows.length-1,exact:true,closed:true,flip:d<0,ends:[false,true],stuff:SKIN,bind:p=>{const a=(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z,t=smooth(.078,.104,a),w=smooth(-.030,-.004,a);return [['fore'+k,1-w],[wrist,w*(1-t)],[wrist+'-fingers',w*t]];},
   at:(u,v,out)=>{const [a,w,h,m]=rows[Math.round(v*(rows.length-1))],b=u*Math.PI*2,si=Math.sin(b),co=Math.cos(b),x=Math.sign(si)*Math.abs(si)**.85*w+m;let y=Math.sign(co)*Math.abs(co)**.8*h;
    // Back of the hand (towards the floor here): tendons and knuckles. Inside: the ball of the thumb and a hollow.
    if(co<0)for(const [kx,ka] of knuckles)y-=.0024*mound(x,a,kx*mix(.55,1,smooth(.02,.09,a)),.056,.0042,.050)+.0040*mound(x,a,kx,ka-.004,.0088,.014);else y+=.0080*mound(x,a,.021,.030,.018,.034)-.0050*mound(x,a,-.004,.055,.020,.030);
    at(a,x,y,out);},shade:(_p,u)=>1-.10*Math.max(0,Math.cos(u*Math.PI*2)),blend:[BONE,(_p,u,v)=>.7*smooth(.7,1,v)*smooth(.1,-.5,Math.cos(u*Math.PI*2))]});
- const finger=(points:readonly Vec[],r:number,bind:Parameters<Sculpt['limb']>[2]['bind'],nail:readonly [Vec,Vec,number],on:string)=>{
-  const [a,b,c,e]=points,m=(p:Vec,q:Vec,t:number):Vec=>[mix(p[0],q[0],t),mix(p[1],q[1],t),mix(p[2],q[2],t)];
-  s.limb([a,m(a,b,.55),b,m(b,c,.5),c,m(c,e,.6),e],[r*1.10,r*.94,r*1.08,r*.90,r*.96,r*.88,r*.46],{around:part(s,9,6),steps:part(s,12,8),stuff:SKIN,bind,blend:[BONE,p=>.6*Math.max(0,1-Math.min(...[b,c].map(q=>Math.hypot(p.x-q[0],p.y-q[1],p.z-q[2])))/(r*1.5))]});
-  s.limb([nail[0],nail[1]],[nail[2],nail[2]*.62],{around:6,steps:2,flat:.42,stuff:NAIL,bind:on});
+ // A finger is a row of rings: bony at the joints, soft between them, round at its end. `up` is the side of the nail.
+ const RINGS=[[0,0,1.10],[0,.40,.97],[0,.78,.96],[1,0,1.10],[1,.38,.94],[1,.78,.90],[2,0,.99],[2,.40,.94],[2,.74,.86],[2,.93,.60],[2,1,.22]] as const,ROWS=RINGS.filter((_,j)=>s.detail>=1||![1,4,7].includes(j)),p0=new THREE.Vector3(),p1=new THREE.Vector3(),way=new THREE.Vector3(),side=new THREE.Vector3(),top=new THREE.Vector3();
+ const digit=(points:readonly THREE.Vector3[],r:number,up:THREE.Vector3,bind:Bind,on:string)=>{
+  const row=(j:number)=>{const [seg,t,k]=ROWS[j];p0.copy(points[seg]).lerp(points[seg+1],t);way.copy(points[seg+1]).sub(points[seg]);if(t<.2&&seg)way.add(p1.copy(points[seg]).sub(points[seg-1]));way.normalize();side.crossVectors(up,way).normalize();top.crossVectors(way,side);return k*r;},nu=part(s,7,5);
+  s.net({nu,nv:ROWS.length-1,exact:true,closed:true,ends:[false,true],stuff:SKIN,bind,at:(u,v,out)=>{const j=Math.round(v*(ROWS.length-1)),k=row(j),a=u*Math.PI*2,c=Math.cos(a),tip=ROWS[j][0]===2&&ROWS[j][1]>.3,pad=tip&&ROWS[j][1]<.9?1+.14*Math.max(0,-c):1;out.copy(p0).addScaledVector(side,Math.sin(a)*k*(tip?1.04:1)).addScaledVector(top,c*k*pad*(tip?.92:1));},
+   blend:[BONE,(_p,u,v)=>{const j=Math.round(v*(ROWS.length-1));return (ROWS[j][1]===0&&ROWS[j][0]?.6:.12)*(.5+.5*Math.cos(u*Math.PI*2));}]});
+  s.net({nu:3,nv:s.detail<1?1:3,exact:true,stuff:NAIL,bind:on,at:(u,v,out)=>{const from=.48,t=mix(from,.985,v);p0.copy(points[2]).lerp(points[3],t);way.copy(points[3]).sub(points[2]).normalize();side.crossVectors(up,way).normalize();top.crossVectors(way,side);const a=(u-.5)*2.0,k=r*mix(.93,.80,v);out.copy(p0).addScaledVector(side,Math.sin(a)*k*(1-.30*Math.max(0,v-.6)*2)).addScaledVector(top,Math.cos(a)*k*mix(.93,.80,v)+.0004);}});
  };
+ const back=PALM.clone().negate();back.x*=d;
  for(let i=0;i<4;i++){
-  const [b,a]=knuckles[i],r=[.0083,.0087,.0083,.0071][i],l=[[.045,.027,.021],[.050,.031,.022],[.046,.029,.021],[.035,.022,.019]][i],fan=(1.5-i)*.06,c=-.001;let x=a-.006,y=b,z=c,up=[-.05,-.03,.0,.04][i];const points:Vec[]=[V(x,y,z)],bends=[.10+.03*i,.13+.05*i,.10];
-  for(let j=0;j<3;j++){up+=j?bends[j]:0;x+=Math.cos(up)*l[j];z+=Math.sin(up)*l[j]*(j?1:.6);y+=fan*l[j];points.push(V(x,y,z));}
-  const cut=a+l[0]*.92;finger(points,r,p=>{const q=(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z,t=smooth(cut-.010,cut+.010,q);return [[wrist+'-fingers',1-t],[wrist+'-tips',t]];},[V(x-.012,y-fan*.012,z-r*.66),V(x-.001,y,z-r*.36),r*.66],wrist+'-tips');
+  const [b,a]=knuckles[i],r=[.0080,.0084,.0080,.0068][i],l=[[.046,.028,.024],[.052,.033,.025],[.047,.030,.024],[.036,.023,.021]][i],fan=(1.5-i)*.06,bends=[.06+.03*i,.11+.05*i,.12];let x=a-.006,y=b,z=-.0010,rise=[-.05,-.03,.0,.04][i];const points=[at(x,y,z)];
+  for(let j=0;j<3;j++){rise+=j?bends[j]:0;x+=Math.cos(rise)*l[j];z+=Math.sin(rise)*l[j]*(j?1:.6);y+=fan*l[j];points.push(at(x,y,z));}
+  const cut=a+l[0]*.92;digit(points,r,back,p=>{const q=(p.x*d-WRIST[0])*AHEAD.x+(p.y-WRIST[1])*AHEAD.y+(p.z-WRIST[2])*AHEAD.z,t=smooth(cut-.010,cut+.010,q);return [[wrist+'-fingers',1-t],[wrist+'-tips',t]];},wrist+'-tips');
  }
- finger([V(.014,.022,.004),V(.046,.049,.018),V(.076,.050,.037),V(.103,.040,.0440)],.0104,p=>{const b=(p.x*d-WRIST[0])*THUMB.x+(p.y-WRIST[1])*THUMB.y+(p.z-WRIST[2])*THUMB.z,t=smooth(.024,.040,b);return [[wrist,1-t],[wrist+'-thumb',t]];},[V(.090,.0445,.0500),V(.102,.0405,.0475),.0066],wrist+'-thumb');
+ digit([at(.016,.020,.002),at(.050,.047,.020),at(.080,.045,.0400),at(.112,.033,.0435)],.0100,PALM.clone().multiply(new THREE.Vector3(d,1,1)).addScaledVector(THUMB.clone().multiply(new THREE.Vector3(d,1,1)),.35).normalize(),p=>{const b=(p.x*d-WRIST[0])*THUMB.x+(p.y-WRIST[1])*THUMB.y+(p.z-WRIST[2])*THUMB.z,t=smooth(.022,.038,b);return [[wrist,1-t],[wrist+'-thumb',t]];},wrist+'-thumb');
 }

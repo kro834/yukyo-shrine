@@ -1,5 +1,5 @@
 export type ThreatState='quiet'|'hidden'|'noticed'|'search'|'chase'|'frozen'|'stunned';
-export type ThreatStatus={chasing:boolean;searching:boolean;hidden:boolean;frozen:boolean;burden:number;stunned?:boolean;finale?:boolean;distance?:number;noticed?:number;remembered?:number};
+export type ThreatStatus={chasing:boolean;searching:boolean;hidden:boolean;frozen:boolean;stunned?:boolean;finale?:boolean;distance?:number;noticed?:number;remembered?:number};
 const noticedLevel=(status:ThreatStatus)=>Number.isFinite(status.noticed)?Math.max(0,Math.min(1,status.noticed!)):0;
 /** `remembered` (1 → 0) is the aftermath of a pursuit whose mask is out of sight: danger without a distance. */
 const REMEMBERED=.3,CALMING=2.5,CALM=.01;
@@ -42,8 +42,9 @@ export class RunProgress {
  }
  private calm(){this.pressure=0;this.threatened=false;}
  pickup(color:'blue'|'red'|'gold'){this.pickups++;this.lastPickup=color;}
- beginFinale(){this.wasChased=false;this.safeFor=0;this.calm();this.state='quiet';}
- defeated(){this.deaths++;this.calm();this.wasChased=false;this.safeFor=0;this.state='quiet';}
+ /** Whatever hunted the visitor is no longer there: a capture, the last pursuer that takes the place of all others, another night. */
+ settle(){this.calm();this.wasChased=false;this.safeFor=0;this.state='quiet';}
+ defeated(){this.deaths++;this.settle();}
  snapshot(){return {elapsed:Math.floor(this.elapsed),deaths:this.deaths,pickups:this.pickups,stuns:this.stuns,freezes:this.freezes,escapes:this.escapes,hunts:this.hunts,pressure:this.pressure,state:this.state,lastPickup:this.lastPickup};}
 }
 export const formatRunTime=(seconds:number)=>Math.floor(seconds/60).toString().padStart(2,'0')+':'+Math.floor(seconds%60).toString().padStart(2,'0');

@@ -1,0 +1,73 @@
+import {floorHeightAt} from './annex.ts';
+import {noiseHear} from './attention.ts';
+import {QuietSteps,RunningSteps} from './footsteps.ts';
+import {worldVelocity} from './locomotion.ts';
+import {SPRINT_SPEED,WALK_SPEED,movePlayer,type Position} from './movement.ts';
+import {CROUCH_PACE} from './posture.ts';
+import type {RunDoors} from './run-doors.ts';
+import type {Ground} from './run-ground.ts';
+import {riding,type Moment,type Place} from './run-state.ts';
+import {Stamina} from './stamina.ts';
+import {surfaceFor} from './world-cues.ts';
+type Placed=Position&{y:number};
+/** Below this speed (m/s) a wish to run does not make a crouched visitor stand up. */
+const MOVING=.17;
+/** Share of the ordinary pace in the hotel, whose guests stroll. */
+const STROLL={walk:.5,run:.48,glide:12} as const;
+/** The visitor's own body: how it walks, runs and ducks, and what its feet give away. */
+export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
+  const {stage,camera,layout,goal,enemies,elevator,circus,cues}=place,{posture}=now,hotel=stage==='ultrareal';
+  const stamina=new Stamina(),loud=new RunningSteps(),quiet=new QuietSteps(),glide={x:0,z:0};
+  /** What the legs have done since the last step: `wish` is how far they were asked to go, 0–1. And what they did in it. */
+  const legs={moving:false,running:false,wish:0},gait={moving:false,running:false};
+  const kindHere=()=>layout.grid.get(Math.round(camera.position.x/4)+','+Math.round(camera.position.z/4))?.kind;
+  /** At a standstill, also inside: the hotel's glide would carry on after a ride. */
+  const halt=()=>{legs.moving=legs.running=false;legs.wish=0;glide.x=glide.z=0;};
+  const spent=()=>{legs.moving=legs.running=false;legs.wish=0;};
+  const stay=(p:Placed)=>({x:p.x,y:p.y,z:p.z,running:false});
+  /** Where somebody is who does not walk: through the gate, on the lift, on the cart. */
+  const carried=(dt:number)=>{
+    if(goal.completed)return stay(camera.position);
+    if(!riding(place))return null;
+    posture.reset();stamina.step(dt,false,false,false);halt();hands.release();return stay(elevator?.riding?camera.position:circus!.snapshot().cart);
+  };
+  const arrive=(to:Position,asked:boolean,allowed:boolean,wish:number,dt:number)=>{
+    legs.moving=Math.hypot(to.x-camera.position.x,to.z-camera.position.z)>.0001;legs.running=allowed&&legs.moving;legs.wish=Math.min(1,wish);
+    stamina.step(dt,asked,legs.moving,legs.running);now.elevation=floorHeightAt(to,now.elevation);
+    return {x:to.x,y:now.elevation+posture.step(dt),z:to.z,running:legs.running};
+  };
+  return {
+    stamina,legs,gait,kindHere,halt,
+    /** By input −1…1. The hotel walks through here, and so does whoever has no use for a body with mass. */
+    move(x:number,z:number,yaw:number,sprint:boolean,dt:number){
+      const ride=carried(dt);if(ride)return ride;
+      ground.refresh();if(hands.waiting)hands.walk({x:0,z:0},dt);
+      const wish=Math.hypot(x,z),allowed=posture.resolve(sprint,wish>.05)&&stamina.canSprint;let pace=posture.crouching?CROUCH_PACE:1;
+      if(hotel){const blend=1-Math.exp(-dt*STROLL.glide);glide.x+=(x-glide.x)*blend;glide.z+=(z-glide.z)*blend;x=glide.x;z=glide.z;pace*=allowed?STROLL.run:STROLL.walk;}
+      return arrive(movePlayer(camera.position,x,z,yaw,allowed,dt*pace,now.walls),sprint,allowed,wish,dt);
+    },
+    /** By velocity: `v` in m/s, seen from the view. Doors answer this body. */
+    travel(v:Position,heading:number,running:boolean,dt:number){
+      const ride=carried(dt);if(ride)return ride;
+      ground.refresh();
+      const speed=Math.hypot(v.x,v.z),allowed=posture.resolve(running,speed>MOVING)&&stamina.canSprint,slow=posture.crouching?CROUCH_PACE:1,wish=worldVelocity({x:v.x*slow,z:v.z*slow},heading);
+      hands.walk(wish,dt);
+      const k=(allowed?hands.pace:1)/SPRINT_SPEED;
+      return arrive(movePlayer(camera.position,wish.x*k,wish.z*k,0,true,dt,now.walls),running,allowed,speed/WALK_SPEED,dt);
+    },
+    /** Lift or cart have set the visitor down on a floor. */
+    carry(to:Placed,floor:number){camera.position.set(to.x,to.y,to.z);now.elevation=floor;halt();},
+    /** The steps of this moment: what the visitor hears of them, and what the masks do. */
+    step(dt:number){
+      enemies.playerMoving=legs.moving;enemies.playerRunning=legs.running;enemies.playerCrouching=posture.crouching;
+      const heard=loud.update(dt,legs.running,legs.moving);
+      if(heard&&now.awake)enemies.hear(camera.position,now.elevation,noiseHear('steps',now.hearers,enemies.difficulty.search,now.omen.runHearing));
+      if(quiet.update(dt,legs.moving&&!legs.running,posture.crouching)||heard)cues.push({kind:'step',surface:surfaceFor(stage,kindHere(),now.elevation),pace:heard?'run':posture.crouching?'crouch':'walk'});
+      gait.moving=legs.moving;gait.running=legs.running;spent();
+    },
+    toggleCrouch(){if(!goal.completed&&!riding(place))posture.toggle();return posture.crouching;},
+    /** On its feet and rested, as after a capture and at the start of a run. */
+    reset(){posture.reset();stamina.reset();halt();gait.moving=gait.running=false;},
+  };
+}
+export type Body=ReturnType<typeof createBody>;

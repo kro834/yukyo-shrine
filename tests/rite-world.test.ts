@@ -31,7 +31,7 @@ function riteWorld(t:TestContext,seed:number){
  const step=()=>{const caught=w.step(STEP);cues.push(...w.drainCues());return caught;};
  const take=()=>cues.splice(0);
  const front=()=>{w.camera.position.set(altar.x,1.68,altar.z-2);w.camera.rotation.y=Math.PI;};
- const takeGold=()=>{w.camera.position.set(gold.position.x,1.68,gold.position.z);step();};
+ const takeGold=()=>{w.camera.position.set(gold.position.x,1.68,gold.position.z);w.press();step();};
  const capture=()=>{forceCapture=true;try{return step();}finally{forceCapture=false;}};
  // The closed seal across the gate opening (ShrineGoal's CLOSED blocker, shifted and scaled with the goal).
  const sealed=()=>w.obstacles.some(o=>Math.abs(o.minZ-(gate.z-.1))<1e-6&&Math.abs(o.maxZ-(gate.z+.15))<1e-6&&Math.abs((o.minX+o.maxX)/2-gate.x)<1e-6&&o.maxX-o.minX>2);
@@ -52,7 +52,7 @@ test('an unlocking offering during the finale starts the rite on the next step, 
   const offerCues=w.drainCues();
   assert.deepEqual(offerCues.filter(c=>c.kind==='offer'),[{kind:'offer',unlocked:true,rite:true}]);
   assert.deepEqual(riteBeats(offerCues),[],'interact() itself does not emit the start cue');
-  assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS});
+  assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS,breath:0});
   assert.equal(sealed(),true);assert.equal(w.completed,false);
   assert.equal(w.interact(),'empty');assert.deepEqual(riteBeats(w.drainCues()),[],'a second interact() cannot restart the rite');
   const beats:{beat:string;at:number}[]=[];let n=0;
@@ -155,7 +155,7 @@ test('an offering made in the grace after a capture still demands the rite, whic
   assert.equal(w.collection().gold,1);assert.equal(w.finale,null,'recovering the gold inside the grace does not re-arm early');
   front();assert.equal(w.nearAltar(),true);
   assert.equal(w.interact(),'offered');assert.equal(w.collection().unlocked,true);assert.equal(w.finale,null);
-  assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS},'the rite is demanded although no pursuer exists');
+  assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS,breath:0},'the rite is demanded although no pursuer exists');
   assert.equal(sealed(),true);assert.deepEqual(riteBeats(w.drainCues()),[]);
   step();n++;assert.deepEqual(riteBeats(take()),['start'],'the start cue follows on the next step');
   const check=()=>{n++;if(w.finale)return;assert.equal(w.riteStatus()!.progress,0,'no accrual before the re-arm (step '+n+')');assert.equal(w.completed,false);assert.equal(sealed(),true,'the gate stays closed through the grace (step '+n+')');};

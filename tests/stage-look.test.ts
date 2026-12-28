@@ -32,6 +32,15 @@ test('neither fill nor lamp turns plaster or timber green',()=>{
   }
  }
 });
+test('plaster and timber are no longer one orange-brown',()=>{
+ // Mean of the two photographs in linear light, blue as the unit: equally dark, equally orange.
+ const photo={plaster:[.170,.103,.045],wood:[.188,.098,.041]} as Record<string,Rgb>,Y=[.2126,.7152,.0722],light=(c:Rgb)=>c.reduce((a,v,i)=>a+v*Y[i],0);
+ const paint=(stage:StageId,name:string)=>{const [tint,grey,lift=1]=TONES[stage][name],c=photo[name],l=light(c);return times(c.map(v=>lift*(v+(l-v)*grey)) as Rgb,linear(tint));};
+ for(const stage of stages)if(TONES[stage].plaster&&TONES[stage].wood){
+  const wall=paint(stage,'plaster'),beam=paint(stage,'wood');assert.ok(light(wall)>light(beam)*1.8,stage+': walls are lighter than beams');assert.ok(beam[0]/beam[2]>wall[0]/wall[2]*1.2,stage+': and beams are warmer');
+  for(const c of [wall,beam])for(const from of ['above','lamp'] as const){const h=hue(times(c,linear(stageLook(stage)[from])));assert.ok(h===null||h<95||h>170,`${stage} ${from} ${h?.toFixed(0)}`);}
+ }
+});
 test('a grey ramp never falls and black stays black in every grade',()=>{
  for(const stage of stages){
   const s=stageLook(stage);assert.ok(Math.max(...gradeColor([0,0,0],1.012,s))<=3.5,stage);

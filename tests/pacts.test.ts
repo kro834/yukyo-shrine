@@ -50,6 +50,8 @@ test('a held bead that makes a question possible is announced once per colour, n
  const d=new PactBook();d.offered({blue:0,red:1},false);assert.equal(d.possible({blue:0,red:0},{blue:0,red:1}),null,'already asked');
  const e=new PactBook();assert.equal(e.possible({blue:6,red:0},none),null);assert.equal(e.possible({blue:2,red:2},none),null);assert.equal(e.possible({blue:2,red:NaN},none),'blue');
  const f=new PactBook();assert.equal(f.possible({blue:0,red:0},{blue:3,red:0}),null,'nothing in the hand');
+ // Gold opens the gate alone, so the altar would not ask; the summons waits until it no longer does.
+ const g=new PactBook();assert.equal(g.possible({blue:2,red:0,gold:1},none),null);assert.equal(g.possible({blue:2,red:0},{blue:0,red:0,gold:1}),null,'the gate is open');assert.equal(g.possible({blue:2,red:0,gold:0},none),'blue');
 });
 test('the doll is spent once and nothing here ever draws a random number',()=>{
  const draw=Math.random;Math.random=()=>{throw new Error('a pact must not draw');};
@@ -74,6 +76,7 @@ test('a door left open calls once, only after eight live seconds and from eight 
  w.closed('a');w.opened('a',{x:0,z:0},0);assert.deepEqual(w.step(7.9,gone,0),[]);assert.deepEqual(w.step(0,gone,0),[],'a time stop does not count');assert.deepEqual(w.step(NaN,gone,0),[]);
  w.closed('a');assert.deepEqual(w.step(1,gone,0),[],'shut in time');
  w.opened('b',{x:0,z:0},0);w.opened('c',{x:4,z:0},0);assert.equal(w.step(8,{x:4,z:0},4.8).length,2,'another storey is away');w.reset();w.opened('d',here,0);w.reset();assert.deepEqual(w.step(99,gone,0),[]);
+ w.opened('e',here,0);assert.deepEqual(w.step(9,{x:NaN,z:0},0),[]);assert.deepEqual(w.step(9,here,NaN),[]);assert.equal(w.step(.1,gone,0).length,1,'an unknown place is not a visitor who left');
  const o=openDoorHear(2,1);assert.equal(o.radius(),OPEN_DOOR.reach);assert.deepEqual([o.limit,o.budget,o.cause,o.sameFloor],[1,2,'door',true]);assert.equal(o.search(null,0),16);assert.ok(o.search(null,60)>28);
 });
 const walker=(id:number,over:object={})=>({id,kind:'normal',floor:0,position:{x:0,z:0},dormant:false,brain:{mode:'patrol'},...over}) as unknown as Enemy;
@@ -89,9 +92,16 @@ test('the net widens the bag, binds walkers and gives burnt wards back; without 
  for(let i=0;i<4;i++)assert.equal(wards.place({x:i*2,z:0},0,false),'placed');assert.equal(wards.place({x:20,z:0},0,false),'full');
  wards.reset();assert.deepEqual([wards.max,wards.bindsPatrol,wards.returns,wards.placed.length],[2,false,0,0]);
 });
+test('a new night knows nothing of the last: no open question, no silent summons, no ward still on its way back',()=>{
+ const book=new PactBook(),none={blue:0,red:0};book.possible({blue:2,red:0},none);book.offered({blue:2,red:1},false);book.reset();
+ assert.equal(ask(book),null);assert.equal(book.possible({blue:2,red:0},none),'blue');
+ const wards=new Wards(),burn=()=>{wards.place({x:0,z:0},0,false);assert.equal(wards.step(1,1,[walker(1,{brain:{mode:'chase'}})],()=>{}).length,1);};
+ burn();wards.step(99,99,[],()=>{});assert.equal(wards.returned(),0,'without the pact a burnt ward is gone');
+ wards.returns=30;burn();wards.reset();wards.step(99,99,[],()=>{});assert.equal(wards.returned(),0);
+});
 test('a flash can cost more than the ordinary wait',()=>{
  const r=new BurstRecharge();assert.equal(r.use(),true);assert.equal(r.remaining,14);assert.equal(r.use(40),false);r.step(14);assert.equal(r.use(40),true);assert.equal(r.total,40);r.step(14);assert.equal(r.remaining,26);
- for(const bad of [NaN,0,-3]){const b=new BurstRecharge();b.use(bad);assert.equal(b.remaining,14);}
+ for(const bad of [NaN,0,-3]){const b=new BurstRecharge();b.use(bad);assert.equal(b.remaining,14);b.step(bad);assert.equal(b.remaining,14);assert.equal(b.use(),false);}
 });
 test('one press at the altar offers everything and asks for what it reached',()=>{
  const goal=new ShrineGoal(),book=new PactBook(),held={blue:2,red:1,gold:0};

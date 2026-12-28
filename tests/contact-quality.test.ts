@@ -1,37 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {SSAOPass} from 'three/addons/postprocessing/SSAOPass.js';
-import {ContactOcclusion,contactDistances} from '../app/contact-occlusion.ts';
 import {surfaceUV} from '../app/surface-uv.ts';
 import {createWorld} from '../app/shrine-world.ts';
 import {DEFAULTS} from '../app/preferences.ts';
-
-test('contact thresholds retain centimetre-scale crevices regardless of view distance',()=>{
- for(const far of [50,180,500]){const near=.08,p=contactDistances(near,far);assert.ok(Math.abs(p.minDistance*(far-near)-.018)<1e-10);assert.ok(Math.abs(p.maxDistance*(far-near)-.55)<1e-10);assert.ok(.025/(far-near)>p.minDistance);assert.ok(.8/(far-near)>p.maxDistance);assert.equal(p.kernelRadius,.5);}
-});
-
-test('contact pass excludes overlays, restores state after exceptions, and follows changing camera settings',t=>{
- const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(70,1,.08,180),solid=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());
- const translucent=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false})),hidden=translucent.clone(),points=new THREE.Points(),reflection=new THREE.Mesh();
- Object.assign(reflection,{isReflector:true});hidden.visible=false;scene.add(solid,translucent,hidden,points,reflection);
- const pass=new ContactOcclusion(scene,camera,1280,720),override=new THREE.MeshNormalMaterial();scene.overrideMaterial=override;
- let target=new THREE.WebGLRenderTarget(8,8),color=new THREE.Color('#123456'),alpha=.6;const originalTarget=target,originalColor=color.clone();
- const renderer={autoClear:true,shadowMap:{autoUpdate:true,needsUpdate:true},getRenderTarget:()=>target,setRenderTarget(v:THREE.WebGLRenderTarget){target=v;},getClearColor:(v:THREE.Color)=>v.copy(color),getClearAlpha:()=>alpha,setClearColor(v:THREE.Color,a:number){color.copy(v);alpha=a;}} as unknown as THREE.WebGLRenderer;
- t.mock.method(SSAOPass.prototype,'render',()=>{
-  assert.equal(solid.visible,true);for(const o of [translucent,hidden,points,reflection])assert.equal(o.visible,false);
-  assert.equal(renderer.shadowMap.autoUpdate,false);assert.equal(renderer.shadowMap.needsUpdate,false);
-  renderer.autoClear=false;renderer.setRenderTarget(null);renderer.setClearColor('#ffffff',1);scene.overrideMaterial=null;throw new Error('render failure');
- });
- camera.far=250;camera.fov=90;camera.updateProjectionMatrix();
- try{
-  assert.throws(()=>pass.render(renderer,originalTarget,originalTarget),/render failure/);
-  assert.equal(target,originalTarget);assert.deepEqual(color,originalColor);assert.equal(alpha,.6);assert.equal(renderer.autoClear,true);assert.equal(renderer.shadowMap.autoUpdate,true);assert.equal(renderer.shadowMap.needsUpdate,true);assert.equal(scene.overrideMaterial,override);
-  assert.equal(hidden.visible,false);for(const o of [solid,translucent,points,reflection])assert.equal(o.visible,true);
-  assert.deepEqual(pass.ssaoMaterial.uniforms.cameraProjectionMatrix.value,camera.projectionMatrix);assert.deepEqual(pass.blurMaterial.uniforms.cameraInverseProjectionMatrix.value,camera.projectionMatrixInverse);assert.equal(pass.blurMaterial.uniforms.cameraFar.value,250);
-  pass.setSize(1920,1080);assert.equal(pass.normalRenderTarget.width,960);assert.equal(pass.normalRenderTarget.height,540);
- }finally{pass.dispose();pass.ssaoMaterial.dispose();pass.noiseTexture.dispose();originalTarget.dispose();}
-});
 
 test('pipes and curved timber have continuous, translation-invariant texture scale',()=>{
  const geometries=[new THREE.CylinderGeometry(.28,.28,3,12),new THREE.ConeGeometry(.22,1.1,7),new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0),new THREE.Vector3(1,1,0),new THREE.Vector3(3,1,0)]),12,.055,6,false)];

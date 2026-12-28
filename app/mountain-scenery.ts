@@ -79,7 +79,9 @@ export function buildMountainLandscape(grid:Map<string,Cell>,add:MountainAdd,see
   const peaks=75+25*Math.sin(a*5+.8)+17*Math.sin(a*11+seed*.1)+8*Math.sin(a*23+2);
   const fracture=Math.sin(a*37+r*1.8)*2.3+Math.cos(a*53-r*.6)*1.4;
   const radius=rr+Math.sin(a*7)*8*Math.sin(Math.PI*r/rings);
-  ridgeP.push(Math.cos(a)*radius,-15+profile*peaks+fracture*profile,Math.sin(a)*radius);ridgeUV.push(a*80,r*5);
+  ridgeP.push(Math.cos(a)*radius,-15+profile*peaks+fracture*profile,Math.sin(a)*radius);
+  // Seen from two hundred metres a picture two metres wide turns into a weave: here one stone is a cliff, and the rows wander.
+  ridgeUV.push(j/angles*72+.4*Math.sin(a*9+r*.9),r*.75+.5*Math.sin(a*13));
  }
  for(let r=0;r<rings;r++)for(let j=0;j<angles;j++){const i=r*(angles+1)+j;ridgeI.push(i,i+1,i+angles+1,i+1,i+angles+2,i+angles+1);}
  const ridge=new THREE.BufferGeometry();ridge.setAttribute('position',new THREE.Float32BufferAttribute(ridgeP,3));ridge.setAttribute('uv',new THREE.Float32BufferAttribute(ridgeUV,2));ridge.setIndex(ridgeI);ridge.computeVertexNormals();ridge.userData.surfaceUV='authored';add(ridge,'rock');

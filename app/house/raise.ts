@@ -25,11 +25,13 @@ import type {createSectorLayout} from '../sector-layout.ts';
 import {ShrubMeshes} from '../shrub-meshes.ts';
 import {shrubPlacements} from '../shrub-placement.ts';
 import type {StageId} from '../stage-profile.ts';
+import {needsTiles} from '../static-batch.ts';
 import {StaticField} from '../static-field.ts';
 import {SECOND_DECK} from '../vertical-layout.ts';
 import {createWallPostCollector} from '../wall-posts.ts';
 import {waterFinish} from '../water-finish.ts';
 import {createWorldMaterials,type MaterialKey} from '../world-materials.ts';
+import {fogReach} from '../world-sight.ts';
 import {buildCell,buildThresholds,fieldCells} from './cells.ts';
 import {buildCloister,buildPaddies} from './courts.ts';
 import {buildNarrow} from './narrows.ts';
@@ -50,9 +52,9 @@ export function* raiseHouse({stage,seed,scene,layout,obstacles,mobile,offline,al
   const cave=createCaveSurfaces(layout.cells,layout.walls,seed,{detail:mobile?'low':'high',ceilingLimit:caveDeckLimit(SECOND_DECK.cells)});
   const landforms=stage==='outer'?createOuterLandformSurfaces(layout.grid,layout.landforms,{belowUpperDeck,subdivisions:mobile?4:6}):undefined;
   yield;const civicSites=createCivicSites(layout);
-  // How far a tile may be drawn depends on the quality and on the open land the visitor stands in: the view fills this in.
-  const seen={quality:null as Preferences['quality']|null,area:undefined as string|undefined};
-  const {mats,waterClock,waterReflection,syncBankPath}=createWorldMaterials(stage,stage==='outer'&&!mobile&&!offline);
+  // How far a surface is worth drawing depends on the air and on what the visitor's machine can carry: the view fills this in.
+  const seen={quality:null as Preferences['quality']|null,density:0};
+  const {mats,waterClock,waterReflection,syncBankPath}=createWorldMaterials(stage==='outer'&&!mobile&&!offline);
   const kit=createBuildKit({stage,seed,layout,mobile,obstacles,site:{cave,landforms,civic:civicSites}}),{add,box,fixture,circusFixture,batch}=kit,isFieldCell=fieldCells(kit);
   if(stage==='outer')box(0,-2.75,0,440,.3,440,'earth');
   if(landforms)for(const surface of landforms.surfaces)add(surface.geometry,surface.material);
@@ -90,13 +92,16 @@ export function* raiseHouse({stage,seed,scene,layout,obstacles,mobile,offline,al
   const staticTiles:{mesh:THREE.Mesh;region:number;material:MaterialKey}[]=[];
   for(const deck of DECKS){kit.floor=deck[1];for(const c of deck[0].cells){yield;buildDeckCell(kit,deck,c);}buildDeckWalls(kit,deck);}
   buildDeckFurniture(kit);buildHighStairs(kit);
-  yield 'batch';const field=new StaticField(batch.regions),farTerrain=(m:MaterialKey)=>mountain&&m==='rock';
-  const reach=(m:MaterialKey)=>farTerrain(m)?300:m==='grass'?(seen.quality==='low'?36:seen.quality==='ultra'?72:60):seen.quality==='low'?(seen.area==='field'?85:72):110;
+  yield 'batch';const field=new StaticField(batch.regions);
+  const reach=(m:MaterialKey)=>{
+    const far=fogReach(stage,seen.density,m),low=seen.quality==='low';if(mountain&&m==='rock')return far;
+    return m==='grass'?Math.min(far,low?36:seen.quality==='ultra'?72:60):low?Math.min(far,72):far;
+  };
   // Glass, light pools and foliage need back-to-front order or their own range: they stay in tiles.
-  for(const {material,geometry,ranges} of batch.build(m=>{const x=mats[m as MaterialKey];return x.transparent||x.side===THREE.DoubleSide||m==='grass'||m==='water';})){
-    yield;const m=material as MaterialKey,mesh=new THREE.Mesh(geometry,mats[m]);mesh.name='static-'+m;mesh.castShadow=!['light','coolLight','grass'].includes(m);mesh.receiveShadow=mesh.castShadow||m==='grass';
+  for(const built of batch.packing(m=>needsTiles(m,mats[m as MaterialKey]))){
+    yield;if(!built)continue;const {material,geometry,ranges}=built,m=material as MaterialKey,mesh=new THREE.Mesh(geometry,mats[m]);mesh.name='static-'+m;mesh.castShadow=!['light','coolLight','grass'].includes(m);mesh.receiveShadow=mesh.castShadow||m==='grass';
     mesh.updateMatrixWorld(true);mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.userData.mountainTerrain=mountain;geometry.computeBoundingSphere();scene.add(mesh);
-    const x=mats[m];if(x.transparent||x.side===THREE.DoubleSide||m==='grass'||m==='water')staticTiles.push({mesh,region:ranges[0].region,material:m});else field.add(mesh,ranges,()=>reach(m));
+    if(needsTiles(m,mats[m]))staticTiles.push({mesh,region:ranges[0].region,material:m});else field.add(mesh,ranges,()=>reach(m));
   }
   kit.dispose();
   const circusMeshes=circusPlan?createCircusDynamics(circusPlan,mountain?{...mats,circusPaint:mats.rust,circusBrass:mats.steel,circusDark:mats.steel}:mats):undefined;if(circusMeshes){scene.add(circusMeshes.group);if(mountain){const cart=circusMeshes.group.getObjectByName('circus-rideable-cart');if(cart){circusMeshes.group.remove(cart);scene.add(cart);}circusMeshes.group.userData.mountainTerrain=true;}}

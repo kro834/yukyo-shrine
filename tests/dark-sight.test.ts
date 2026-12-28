@@ -41,6 +41,8 @@ void test('reading takes a moment, a clear line and dark eyes, and is told once'
  let r=new DoorReader();assert.deepEqual(read(r,.55),[]);assert.deepEqual(read(r,.1),[{room:0,colour:'blue'}]);assert.deepEqual(read(r,3),[]);assert.deepEqual(read(r,1,none),[{room:0,colour:null}]);r.reset();assert.equal(read(r,1).length,1);
  for(const o of [{yaw:0},{eyes:.89},{clear:()=>false},{open:()=>.3},{at:{x:4,z:-9.1}}])assert.deepEqual(read(new DoorReader(),2,blue,o),[],JSON.stringify(o));
  r=new DoorReader();read(r,.5);read(r,.05,blue,{yaw:0});assert.deepEqual(read(r,.5),[],'looking away starts over');
+ r=new DoorReader();read(r,.5);read(r,.05,blue,{eyes:.5});assert.deepEqual(read(r,.5),[],'so does a flash of light');
+ assert.equal(read(new DoorReader(),1,blue,{yaw:yaw+58*Math.PI/180}).length,1);assert.equal(read(new DoorReader(),1,blue,{yaw:yaw+62*Math.PI/180}).length,0);
 });
 void test('the glow is one draw that vanishes in the light',()=>{
  for(const paper of [true,false]){

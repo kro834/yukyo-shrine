@@ -31,7 +31,7 @@ export class LampStreaks{
   for(const s of this.slots)if(s.next>=0&&!chosen.has(s.next))s.next=-1;else chosen.delete(s.next);
   // A lamp that is only just fading keeps its place; others wait for one that is already dark if they can.
   const open=this.slots.slice(0,this.count).filter(s=>s.next<0),take=(i:number,fits:(s:Slot)=>boolean)=>{const at=open.findIndex(fits);if(at<0)return false;open.splice(at,1)[0].next=i;chosen.delete(i);return true;};
-  for(const i of [...chosen])take(i,s=>s.lamp===i);for(const i of [...chosen])if(!take(i,s=>s.gain===0))take(i,()=>true);
+  for(const i of chosen)take(i,s=>s.lamp===i);for(const i of chosen)if(!take(i,s=>s.gain===0))take(i,()=>true);
  }
  step(dt:number){
   const fade=Math.min(.1,Math.max(0,dt||0))/FADE,{u,slots,lamps}=this;let last=0;
@@ -39,8 +39,8 @@ export class LampStreaks{
    const s=slots[k];
    if(s.lamp!==s.next){s.gain=Math.max(0,s.gain-fade);if(s.gain===0)s.lamp=s.next;}else if(s.lamp>=0)s.gain=Math.min(1,s.gain+fade);
    const l=lamps[s.lamp],place=u.streakLamp.value[k],light=u.streakColor.value[k];if(!l||s.gain===0){place.w=0;continue;}
-   const now=this.burning(s.lamp),power=typeof now==='number'?Math.max(0,now):now?l.power:0,peak=Math.max(...l.color,1e-6),pull=(c:number)=>(c/peak+(1-c/peak)*this.pale)*peak*power;
-   place.set(l.x,l.y+(this.lift?.(l.x,l.z)??0),l.z,s.gain);light.setRGB(pull(l.color[0]),pull(l.color[1]),pull(l.color[2]));last=k+1;
+   const now=this.burning(s.lamp),power=typeof now==='number'?now>0?now:0:now?l.power:0,[r,g,b]=l.color,white=this.pale,keep=(1-white)/Math.max(r,g,b,1e-6);
+   place.set(l.x,l.y+(this.lift?.(l.x,l.z)??0),l.z,s.gain);light.setRGB((r*keep+white)*power,(g*keep+white)*power,(b*keep+white)*power);last=k+1;
   }
   u.streakCount.value=last;
  }

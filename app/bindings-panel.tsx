@@ -15,8 +15,11 @@ export function usePadFamily(choice:'auto'|PadFamily):PadFamily{
 }
 /** What the hands can do, in the order in which a night needs it. */
 const GUIDE:readonly (ActionId|'move'|'look')[]=['move','look','use','light','sprint','crouch','turn','burst','timeStop','item','mirror','map'];
+/** A hand on glass finds no names on it: said in what the fingers do. */
+const FINGERS=[['左の親指','歩く。輪の外まで押すと走る'],['右の余白','見回す。中ほどを軽く触れると使う'],['道具','押したまま滑らせて選ぶ'],['方位の帯','触れると絵図']] as const;
 export function Controls({device,bindings,family}:{device:Device;bindings:Bindings;family:PadFamily}){
- return <dl className="controls">{GUIDE.map(a=><div key={a}><dt><KeySign glyph={actionGlyph(a,device,bindings,family)}/></dt><dd>{a==='move'?'歩く':a==='look'?'見回す':ACTION_NAMES[a]}</dd></div>)}</dl>;
+ if(device==='touch')return <dl className="controls controls-touch">{FINGERS.map(([what,does])=><div key={what}><dt>{what}</dt><dd>{does}</dd></div>)}</dl>;
+ return <dl className="controls">{GUIDE.map(a=>{return <div key={a}><dt><KeySign glyph={actionGlyph(a,device,bindings,family)}/></dt><dd>{a==='move'?'歩く':a==='look'?'見回す':ACTION_NAMES[a]}</dd></div>;})}</dl>;
 }
 type Slot={family:Family;action:ActionId;at:0|1};
 const same=(a:Slot|null,b:Slot)=>a?.family===b.family&&a.action===b.action&&a.at===b.at;
@@ -43,11 +46,11 @@ export function BindingsPanel({bindings,onBindings,devices,nav,family}:{bindings
  },[slot,nav,family]);
  const families=(['keys','pad'] as const).filter(f=>devices.has(f==='keys'?'kbm':'pad'));if(!families.length)return null;
  const cell=(f:Family,a:ActionId,at:0|1)=>{const s:Slot={family:f,action:a,at},t=bindings[f][a]?.[at],waiting=same(slot,s);
-  return <td key={f+at}><button type="button" className="bind" data-waiting={waiting||undefined} disabled={!bindable(f,a)} aria-label={ACTION_NAMES[a]+' '+(f==='keys'?'キー':'パッド')+(at+1)+' '+(t?tokenGlyph(t,family).aria:'空')} onClick={()=>{setWord('');setSlot(waiting?null:s);}}>{waiting?<span>押す…</span>:t?<KeySign glyph={tokenGlyph(t,family)}/>:bindable(f,a)?<span aria-hidden="true">＋</span>:<span aria-hidden="true">スティック</span>}</button></td>;};
+  return <td key={f+at}><button type="button" className="bind" data-waiting={waiting||undefined} aria-label={ACTION_NAMES[a]+' '+(f==='keys'?'キー':'パッド')+(at+1)+' '+(t?tokenGlyph(t,family).aria:'空')} onClick={()=>{setWord('');setSlot(waiting?null:s);}}>{waiting?<span>押す…</span>:t?<KeySign glyph={tokenGlyph(t,family)}/>:<span aria-hidden="true">＋</span>}</button></td>;};
  return <section><h3>割り当て</h3>
   <p className="settings-word" role="status" data-strong={!!(slot||word)||undefined}>{slot?(slot.family==='keys'?'使うキーかマウスのボタンを押す。':'使うボタンを押す。')+'いまと同じなら外れる。':word||'枠を選び、使いたいものを押す。'}</p>
   <table className="bindings" data-families={families.length}><thead><tr><th scope="col"><span className="sr">動き</span></th>{families.map(f=><th key={f} scope="colgroup" colSpan={2}>{f==='keys'?'キーとマウス':'コントローラー'}</th>)}</tr></thead>
-   <tbody>{ACTIONS.filter(a=>families.some(f=>bindable(f,a))).map(a=><tr key={a}><th scope="row">{ACTION_NAMES[a]}</th>{families.map(f=>([0,1] as const).map(at=>cell(f,a,at)))}</tr>)}</tbody></table>
+   <tbody>{ACTIONS.filter(a=>families.some(f=>bindable(f,a))).map(a=><tr key={a}><th scope="row">{ACTION_NAMES[a]}</th>{families.map(f=>bindable(f,a)?([0,1] as const).map(at=>cell(f,a,at)):<td key={f} colSpan={2}><span className="bind" data-stick="">スティック</span></td>)}</tr>)}</tbody></table>
   {devices.has('pad')&&<Segments name="menuSwap" label="決定と戻るを入れ替える" value={bindings.menuSwap} options={[[false,'切'],[true,'入']]} onChange={menuSwap=>onBindings({...bindings,menuSwap})}/>}
   <div className="row row-acts"><button type="button" className="quiet" onClick={()=>{onBindings(DEFAULT_BINDINGS);setWord('割り当てを初めに戻した');}}>割り当てを初めに戻す</button></div>
  </section>;

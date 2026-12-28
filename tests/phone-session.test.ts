@@ -26,8 +26,8 @@ test('the screen stays awake, also after the page was hidden, and may sleep when
  new WakeHold({} as Navigator,p.page).set(true);
 });
 test('fullscreen: asked for without bars, also in the old spelling, and a refusal is only a no',async()=>{
- const page={} as {fullscreenElement?:unknown},asked:unknown[]=[];const el=(o:object)=>({ownerDocument:page,...o}) as unknown as HTMLElement;
+ const page={} as {fullscreenElement?:unknown},asked:unknown[]=[];let calls=0;const el=(o:object)=>({ownerDocument:page,...o}) as unknown as HTMLElement;
  assert.equal(await enterFullscreen(el({requestFullscreen:async(o:unknown)=>{asked.push(o);}})),true);assert.deepEqual(asked,[{navigationUI:'hide'}]);
- assert.equal(await enterFullscreen(el({requestFullscreen:async()=>{throw new Error('no gesture');}})),false);assert.equal(await enterFullscreen(el({webkitRequestFullscreen(){asked.push('old');}})),true);assert.equal(await enterFullscreen(el({})),false);
+ assert.equal(await enterFullscreen(el({requestFullscreen:async()=>{throw new Error('no gesture');}})),false);assert.equal(await enterFullscreen(el({webkitRequestFullscreen(){calls++;}})),true);assert.equal(calls,1);assert.equal(await enterFullscreen(el({})),false);
  page.fullscreenElement={};assert.equal(await enterFullscreen(el({})),true);
 });

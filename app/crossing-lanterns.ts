@@ -116,7 +116,8 @@ export class CrossingLanterns{
  private send(n:number,say:(e:LanternEvent)=>void){
   const site=this.sites[n],lean=this.home!.lean(site);if(this.site===site){this.site=null;this.share=0;}
   this.state[n]='homeward';this.threat[n]=0;this.read[n]={colour:site.district.colour,count:0,lean,upstairs:false};
-  if(lean!==null)say({kind:'home',site,lean});
+  // At the altar's own door there is no way left to point: its light still has to change.
+  say(lean===null?{kind:'changed',site,reading:this.read[n]!}:{kind:'home',site,lean});
  }
  /** A mask that lingers beside a flame puts it out. Nothing announces it. */
  private haunt(liveDt:number,masks:readonly {position:Position;floor:number;awake:boolean}[],say:(e:LanternEvent)=>void){

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createSectorLayout} from '../app/sector-layout.ts';
-import {STAGES,stageRules,canTransitionStage,type StageId} from '../app/stage-profile.ts';
+import {STAGES,stageRules,type StageId} from '../app/stage-profile.ts';
 import {Doors,Enemies,segmentBlocked} from '../app/shrine-gameplay.ts';
 import {createWorld} from '../app/shrine-world.ts';
 import {RADIUS,type Obstacle,type Position} from '../app/movement.ts';
@@ -10,16 +10,9 @@ import {SPAWN} from '../app/shrine-layout.ts';
 import {RED_AREAS} from '../app/area-rules.ts';
 import {SurfaceLibrary} from '../app/surface-library.ts';
 import {DEFAULTS,startupPreferences} from '../app/preferences.ts';
-import {ContactOcclusion} from '../app/contact-occlusion.ts';
 import {buildYokochoFront} from '../app/yokocho-front.ts';
 import {MirrorInventory} from '../app/mirror-inventory.ts';
 
-test('completed runs can select any stage while an active run cannot transition',()=>{
- for(const current of Object.keys(STAGES) as StageId[])for(const next of Object.keys(STAGES) as StageId[])for(const mode of ['gallery','normal','hard'] as const){
-  assert.equal(canTransitionStage(mode,false,current,next),false);
-  assert.equal(canTransitionStage(mode,true,current,next),true);
- }
-});
 
 function navigation(input:Map<string,Position>,walls:Obstacle[]){
  const expanded=walls.map(w=>({...w,minX:w.minX-RADIUS,maxX:w.maxX+RADIUS,minZ:w.minZ-RADIUS,maxZ:w.maxZ+RADIUS}));
@@ -66,11 +59,16 @@ test('new furnished stages can collect and offer every route, then physically en
    assert.ok(nav.reaches({x:w.altarPosition.x,z:w.altarPosition.z-2}));
    const selected=ground.filter(p=>color==='gold'?p.id.includes('gold-'):color==='red'?p.id.includes('red-'):p.id.includes('expansion-')).slice(0,color==='blue'?6:color==='red'?2:1);
    assert.equal(selected.length,color==='blue'?6:color==='red'?2:1);
-   for(const [i,p] of selected.entries()){w.camera.position.set(p.position.x,1.68,p.position.z);w.step(.05);assert.equal(!!w.finale,i===selected.length-1);}
+   for(const [i,p] of selected.entries()){
+    w.camera.position.set(p.position.x,1.68,p.position.z);w.step(.05);
+    // Gold wants to be taken by hand: it wakes the last pursuer.
+    if(color==='gold'){assert.equal(w.finale,null);assert.equal(w.press(),'gold');w.step(.05);}
+    assert.equal(!!w.finale,i===selected.length-1);
+   }
    assert.equal(w.collection()[color],selected.length);
-   assert.equal(actual!.actors.length,1);assert.equal(w.mirrorStatus().count,2);assert.equal(w.phaseRevision,1);
-   assert.equal(w.useMirror(),true);for(let i=0;i<10;i++)w.step(.05);assert.equal(w.mirrorStatus().count,1);assert.equal(w.phaseRevision,1);
-   w.camera.position.set(w.altarPosition.x,1.68,w.altarPosition.z-2);w.camera.rotation.y=Math.PI;assert.equal(w.interact(),'offered');
+   assert.equal(actual!.actors.length,1);assert.equal(w.abilities().mirror.count,2);
+   assert.equal(w.useMirror(),true);for(let i=0;i<10;i++)w.step(.05);assert.equal(w.abilities().mirror.count,1);assert.ok(w.finale);
+   w.camera.position.set(w.altarPosition.x,1.68,w.altarPosition.z-2);w.camera.rotation.y=Math.PI;assert.equal(w.press(),'offer');
    for(let i=0;i<200;i++)w.step(.05);w.camera.position.set(w.goalPosition.x,1.68,w.goalPosition.z-1.5);
    for(let i=0;i<(stage==='ultrareal'?17:8);i++){const p=w.move(0,1,0,true,.05);w.camera.position.set(p.x,p.y,p.z);w.step(.05);}
    assert.equal(w.completed,true,stage+'/'+color);
@@ -86,7 +84,6 @@ test('Ultra maps are opt-in and late 2K downloads cannot override a newer Low ch
  const full=new THREE.Texture({width:2048}),normal=new THREE.Texture();callbacks.get('2k')!(full);callbacks.get('n2k')!(normal);assert.notEqual(m.map,full);assert.equal(m.normalMap,null);
  lib.setQuality('ultra');assert.equal(m.map,full);assert.equal(m.normalMap,normal);assert.equal(full.anisotropy,16);lib.setQuality('high');assert.notEqual(m.map,full);lib.dispose();
  assert.equal(startupPreferences({...DEFAULTS,quality:'ultra'},true).quality,'low');assert.equal(startupPreferences({...DEFAULTS,quality:'ultra'},false).quality,'ultra');
- const pass=new ContactOcclusion(new THREE.Scene(),new THREE.PerspectiveCamera(),1280,720,true);pass.setSize(1920,1080);assert.equal(pass.normalRenderTarget.width,1440);assert.equal(pass.normalRenderTarget.height,810);assert.equal(pass.kernel.length,32);pass.dispose();
 });
 test('yokocho lower storefronts stay inside all four solid wall planes with overhead awning clearance',()=>{
  for(const alongX of [true,false])for(const sign of [-1,1])for(let v=0;v<6;v++)buildYokochoFront((x,y,z,w,h,d)=>{const front=(alongX?z:x)*sign+(alongX?d:w)/2;if(y-h/2<2.4)assert.ok(front<.001,'front must not project into walking clearance');else assert.ok(y-h/2>2.4);},0,0,alongX,alongX?0:sign,alongX?sign:0,v);

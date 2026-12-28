@@ -32,10 +32,12 @@ test('it follows the way you ran and never guesses round a corner',()=>{
  for(const [x,z] of [[0,0],[1,0],[2,0],[3,0],[0,1],[3,1]])nodes.set(x+','+z,{x:x*4,z:z*4});join('0,0','1,0');join('1,0','2,0');join('2,0','3,0');join('0,0','0,1');join('3,0','3,1');
  assert.deepEqual(traceHop('0,0',{x:1,z:0},nodes,graph),{x:8,z:0},'two cells where the corridor runs on');assert.deepEqual(traceHop('2,0',{x:1,z:0},nodes,graph),{x:12,z:0},'one where it bends');
  assert.equal(traceHop('3,0',{x:1,z:0},nodes,graph),null);assert.equal(traceHop('0,0',null,nodes,graph),null);assert.equal(traceHop('9,9',{x:1,z:0},nodes,graph),null);
+ nodes.set('4,1',{x:17,z:9});join('3,0','4,1');assert.deepEqual(traceHop('2,0',{x:1,z:0},nodes,graph),{x:12,z:0},'a slanting way on is not straight on');
+ const near=freshManner();mannerSeen(near,{x:0,z:0},0);mannerSeen(near,{x:.2,z:0},.2);assert.equal(heading(near),null,'a sway is no direction');
  const still=freshManner();for(let t=0;t<1;t+=.1)mannerSeen(still,{x:1,z:1},t);assert.equal(heading(still),null);
 });
 
-test('samples stay few and refuse nonsense',()=>{const m=freshManner();for(let t=0;t<60;t+=.05)mannerSeen(m,{x:t,z:0},t);assert.equal(m.seen.length,6);mannerSeen(m,{x:NaN,z:0},99);assert.ok(m.seen.every(s=>Number.isFinite(s.x)));});
+test('samples stay few and refuse nonsense',()=>{const m=freshManner();for(let t=0;t<60;t+=.05)mannerSeen(m,{x:t,z:0},t);assert.equal(m.seen.length,6);assert.ok(m.seen[5].t-m.seen[0].t>=.5-1e-6,'half a second of the way');mannerSeen(m,{x:NaN,z:0},99);assert.ok(m.seen.every(s=>Number.isFinite(s.x)));});
 
 test('the search owes nine seconds, looks to both sides at each stop, and ends in a deaf, bowed two seconds',()=>{
  const r=mannerRules('normal'),m=freshManner();mannerSpotted(m,r,0,9);mannerLost(m,r,1);m.hops=0;assert.equal(mannerArrived(m,r),'look');

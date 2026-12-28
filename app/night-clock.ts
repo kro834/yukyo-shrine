@@ -30,14 +30,14 @@ export class NightClock{
  private advance(amount:number){this.fraction=Math.max(0,Math.min(MAX_FRACTION,this.fraction+amount));}
  private calm(){this.state='calm';this.left=0;this.origin=null;this.deferred=0;this.huntBroken=false;}
  step(input:NightInput):NightEvent[]{
-  const events:NightEvent[]=[],c=this.config,dt=Number.isFinite(input.liveDt)?Math.max(0,input.liveDt):0;
+  const events:NightEvent[]=[],c=this.config,dt=Number.isFinite(input.liveDt)?Math.max(0,input.liveDt):0,elapsed=Number.isFinite(input.elapsed)?input.elapsed:0;
   if(this.stopped||dt<=0||!Number.isFinite(c.tollSeconds))return events;
   const hold=this.calmHold;this.calmHold=Math.max(0,hold-dt);this.advance(dt/c.tollSeconds);
   // Every window carries the part of the frame after its true start, so the timeline does not depend on frame size.
   let time=dt;
   if(this.state==='calm'){
-   if(this.fraction<this.threshold||input.elapsed<c.firstWarningAfter||this.calmHold>0||input.riding)return events;
-   time=Math.max(0,Math.min(dt,dt-hold,(this.fraction-this.threshold)*c.tollSeconds,input.elapsed-c.firstWarningAfter));
+   if(this.fraction<this.threshold||elapsed<c.firstWarningAfter||this.calmHold>0||input.riding)return events;
+   time=Math.max(0,Math.min(dt,dt-hold,(this.fraction-this.threshold)*c.tollSeconds,elapsed-c.firstWarningAfter));
    this.state='warning';this.left=c.warnSeconds;this.deferred=0;this.origin={x:input.player.x,z:input.player.z};this.originFloor=floorBand(input.floor);this.revision++;
    events.push({kind:'warning',origin:{...this.origin},floor:this.originFloor,first:this.warnings++===0});
   }
@@ -62,7 +62,7 @@ export class NightClock{
  /** An offering that drops the bar below the warning line silences a pending (not yet rung) bell. */
  purify(used:{blue:number;red:number;gold?:number}){
   if(this.stopped)return 0;
-  const before=this.fraction;this.advance(-(Math.max(0,used.blue)*this.config.purify.blue+Math.max(0,used.red)*this.config.purify.red));
+  const before=this.fraction;this.advance(-((Math.max(0,used.blue)||0)*this.config.purify.blue+(Math.max(0,used.red)||0)*this.config.purify.red));
   const removed=before-this.fraction;
   if(removed>0){if(this.state==='warning'&&this.fraction<this.threshold)this.calm();this.revision++;}
   return removed;
@@ -72,7 +72,7 @@ export class NightClock{
  /** Incense paid away at once. The hold keeps the bell from answering before the visitor has left the altar. */
  burn(amount:number){if(this.stopped||!(amount>0)||!Number.isFinite(this.config.tollSeconds))return;this.fraction=Math.max(this.fraction,Math.min(CAPTURE_CEILING,this.fraction+amount));this.calmHold=Math.max(this.calmHold,BURN_HOLD);this.revision++;}
  /** Quiet granted from outside: no warning for this long. It never shortens a calm already given. */
- rest(seconds:number){if(this.stopped||!(seconds>this.calmHold))return;this.calmHold=seconds;this.revision++;}
+ rest(seconds:number){if(this.stopped||!Number.isFinite(seconds)||seconds<=this.calmHold)return;this.calmHold=seconds;this.revision++;}
  /** Live seconds until the next warning if nothing else happens; 0 while one is pending, Infinity without a bell. */
  warningIn(elapsed:number){
   const c=this.config;if(this.stopped||!Number.isFinite(c.tollSeconds))return Infinity;

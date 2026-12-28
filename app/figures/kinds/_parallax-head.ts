@@ -6,11 +6,11 @@ import {cut,HAIR,SKIN,through,web,type Page} from './_parallax-body.ts';
  * its own lines (jaw, lips, lids), so that an edge is an edge of the net and not a step in it. */
 export const FACE=1.90;
 /** Rings from the collar to the crown: height in front, half width, depth forward and back, and how far the ring rises to the ear and to the nape. */
-const RINGS=[[-20,5.4,4.9,6.6,0,0],[-15.6,5.4,4.7,6.5,.3,.4],[-14.1,5.35,4.5,6.4,1.8,1.3],[-13.5,5.5,5.8,6.5,3.1,2.0],[-13.05,5.9,8.4,6.7,4.1,2.5],[-12.3,6.25,9.75,7.0,4.4,2.8],[-10.9,6.45,10.2,7.4,4.1,3.0],[-9.3,6.7,9.65,8.0,3.4,3.1],[-7.0,7.05,10.15,9.0,2.2,2.6],[-4.8,7.35,10.2,10.0,1.1,1.7],[-2.0,7.65,10.0,10.8,.3,.7],[.5,7.6,9.8,11.0,0,.2],[2.8,7.55,10.75,11.1,0,0],[5.5,7.85,10.95,10.8,0,0],[8.4,7.8,9.9,9.9,0,0],[10.8,6.6,7.5,8.0,0,0],[12.3,4.4,4.6,5.2,0,0],[13,.05,.05,.05,0,0]] as const;
+const RINGS=[[-20,5.4,4.9,6.6,0,0],[-15.6,5.4,4.7,6.5,.3,.4],[-14.1,5.35,4.5,6.4,1.8,1.3],[-13.5,5.5,5.8,6.5,3.1,2.0],[-13.05,5.5,8.4,6.7,4.2,2.5],[-12.3,5.75,9.75,7.0,4.5,2.8],[-10.9,6.2,10.2,7.4,4.2,3.0],[-9.3,6.7,9.65,8.0,3.4,3.1],[-7.0,7.05,10.15,9.0,2.2,2.6],[-4.8,7.35,10.2,10.0,1.1,1.7],[-2.0,7.65,10.0,10.8,.3,.7],[.5,7.6,9.8,11.0,0,.2],[2.8,7.55,10.75,11.1,0,0],[5.5,7.85,10.95,10.8,0,0],[8.4,7.8,9.9,9.9,0,0],[10.8,6.6,7.5,8.0,0,0],[12.3,4.4,4.6,5.2,0,0],[13,.05,.05,.05,0,0]] as const;
 const ring=(n:1|2|3|4|5)=>through(RINGS.map(r=>[r[0],r[n]] as const)),wide=ring(1),fore=ring(2),aft=ring(3),toEar=ring(4),toNape=ring(5);
 /** A point of the skull at a height and a bearing; the face itself is level, only jaw and neck climb. */
 const skull=(h:number,a:number,out=0):[number,number,number]=>{
- const sn=Math.sin(a),cs=Math.cos(a),start=mix(.10,.72,smooth(-10.2,-8.2,h)),y=h+(a<1.5?toEar(h)*smooth(start,1.45,a):mix(toEar(h),toNape(h),smooth(1.5,Math.PI,a)));
+ const sn=Math.sin(a),cs=Math.cos(a),y=h+(a<1.5?toEar(h)*smooth(.30,1.45,a):mix(toEar(h),toNape(h),smooth(1.5,Math.PI,a)));
  return [(wide(h)+out)*sn,y,((cs>0?fore(h):aft(h))+out)*cs];
 };
 /** The ridge of the nose from the brow to the lip, and how wide it stands. */
@@ -19,7 +19,7 @@ const ridge=through([[-5.05,0],[-4.75,.25],[-4.45,1.15],[-4.1,1.95],[-3.7,2.25],
 const EYE={x:3.65,y:.45,from:1.95,to:5.35,z:6.62};
 const along=(x:number)=>Math.max(0,Math.min(1,(x-EYE.from)/(EYE.to-EYE.from))),arc=(t:number,p:number,q:number)=>Math.max(0,Math.sin(Math.PI*t**p))**q;
 const corner=(x:number)=>EYE.y-.06+.16*along(x),upper=(x:number,low:number)=>corner(x)+(.74-low)*arc(along(x),.80,.72),lower=(x:number)=>corner(x)-.50*arc(along(x),1.15,.8),crease=(x:number)=>corner(x)+.34+.86*arc(along(x),.86,.6)*(x>EYE.from&&x<EYE.to?1:0);
-const lidded=(x:number)=>smooth(EYE.from-.35,EYE.from+.12,x)*(1-smooth(EYE.to-.12,EYE.to+.45,x)),globe=(x:number,y:number,r:number)=>EYE.z+r*Math.sqrt(Math.max(.04,1-((x-EYE.x)/(r*1.52))**2-((y-EYE.y)/(r*1.24))**2));
+const lidded=(x:number)=>smooth(EYE.from-.30,EYE.from+.12,x)*(1-smooth(EYE.to-.22,EYE.to+.16,x)),globe=(x:number,y:number,r:number)=>EYE.z+r*Math.sqrt(Math.max(.04,1-((x-EYE.x)/(r*1.52))**2-((y-EYE.y)/(r*1.24))**2));
 const relief=(x:number,y:number)=>{
  const q=Math.min(1,x/spread(y)),nose=ridge(y)*(1-smooth(.10,1,q));
  return nose+.50*mound(x,y,1.55,-3.80,.68,.95)-.20*line(x,y,[[1.55,-2.6],[2.15,-3.3],[2.2,-4.1],[1.75,-4.6]],.42)-.35*mound(x,y,.85,-4.55,.55,.40)
@@ -30,6 +30,8 @@ const relief=(x:number,y:number)=>{
 };
 /** Bearing of the last point the light of the plate could reach; beyond it even the pale page is black. */
 const REACH=.90;
+/** No edge of a print is quite straight. */
+const waver=(a:number,h:number)=>Math.abs(a-REACH)<.05?.055*(noise(h*.55,7.7)-.5)+.018*(noise(h*2.1,1.2)-.5):0;
 type Row={h:(x:number)=>number;lid?:number;deep?:number;tie?:number};
 const at=(h:number,more:Omit<Row,'h'>={}):Row=>({h:()=>h,...more});
 
@@ -40,17 +42,17 @@ export function head(g:Page){
   at(-6.5),at(-6.1),...(plain?[]:[at(-5.6)]),at(-5.1),...(few?[]:[at(-4.8)]),at(-4.55),...(few?[]:[at(-4.25)]),at(-3.95),...(plain?[]:[at(-3.6)]),at(-3.2),...(plain?[]:[at(-2.65)]),at(-2.1),...(few?[]:[at(-1.5)]),at(-.95),
   {h:x=>lower(x)-.34,lid:1.50,tie:.55},{h:x=>lower(x)-.03,lid:1.56},{h:lower,lid:1.28},{h:x=>upper(x,low),lid:1.28},{h:x=>upper(x,low)+.035,lid:1.62},...(few?[]:[{h:(x:number)=>mix(upper(x,low)+.035,crease(x),.55),lid:1.60}]),{h:crease,lid:1.50,tie:.8},{h:x=>crease(x)+.17,tie:.0},
   at(2.05),at(2.42),...(few?[]:[at(2.75)]),at(3.1),...(plain?[]:[at(3.5)]),at(4.2),...(plain?[]:[at(5.0)]),at(5.9),...(plain?[]:[at(6.9)]),at(8.3),at(10.8),at(12.3),at(13)];
- const degrees=few?[0,3.4,8.2,13.2,17.5,22.6,27.8,33,38.5,45,51.5,54,75,100,140,180]:g.pale?[0,1.5,3.2,5.2,7.8,10.4,12.8,14.9,17.4,20,22.6,25.2,27.8,30.4,33,35.8,38.8,42,45.4,48.6,51.5,53,62,75,90,112,135,158,180]:[0,2.2,5.2,8.6,12,14.9,18,21.5,25,28.5,32,35.8,40,45.4,51.5,58,72,90,115,145,180];
+ const degrees=few?[0,3.4,8.2,13.2,17.5,22.6,27.8,33,38.5,45,51.5,54,75,100,140,180]:g.pale?[0,1.5,3.2,5.2,7.8,10.4,12.8,14.9,17.4,20,22.6,25.2,27.8,30.4,33,35.8,38.8,42,45.4,48.6,51.5,53,65,83,108,142,180]:[0,2.2,5.2,8.6,12,14.9,18,21.5,25,28.5,32,35.8,40,45.4,51.5,62,82,108,142,180];
  const m=degrees.length-1,n=rows.length-1,turn=degrees.map(x=>x*Math.PI/180);
  const skin=(i:number,j:number):Vec=>{
-  const a=turn[i],r=rows[j],x0=wide(EYE.y)*Math.sin(a),h=r.h(a<1.6?x0:9),[x,y,z]=skull(h,a),face=1-smooth(.95,1.35,a),up=face?relief(x,y)*face:0;
+  const r=rows[j],a=turn[i]+waver(turn[i],r.h(0)),x0=wide(EYE.y)*Math.sin(a),h=r.h(a<1.6?x0:9),[x,y,z]=skull(h,a),face=1-smooth(.95,1.35,a),up=face?relief(x,y)*face:0;
   const mouth=(r.deep??0)*(1-smooth(2.35,3.1,x)),sn=Math.sin(a)*.5,cs=Math.cos(a),len=Math.hypot(sn,cs)||1;let deep=z+(up-mouth)*cs/len;const side=x+(up-mouth)*sn/len;
   if(r.lid&&a<1.2)deep=mix(deep,globe(x,y,r.lid),lidded(x)*(r.tie??1));
   return [side/100,FACE+y/100,deep/100];
  };
  const tie=(h:number):readonly (readonly [string,number])[]=>{const up=smooth(-15.6,-13.4,h),root=1-smooth(-19,-16,h);return [['chest'+k,root*.6],['neck'+k,(1-up)*(1-root*.6)],['head'+k,up*(1-root*.6)]];};
  // Skin that looks at the floor was in shadow when he was printed.
- const lit=(i:number,j:number)=>{const h=rows[j].h(0);if(turn[i]>REACH+.012*(noise(j*1.7,3)-.5))return 0;return h<-12.9&&h>-14.6?0:1;};
+ const lit=(i:number,j:number)=>{const h=rows[j].h(0);return turn[i]>REACH||h<-12.9&&h>-14.6?0:1;};
  const shade=(i:number,j:number)=>{const [x,y]=skin(i,j),cx=x*100,cy=(y-FACE)*100;return (1-.55*line(cx,cy,[[1.35,2.42],[3.1,3.05],[5.4,2.55]],.5,true))*(1-.92*mound(cx,cy,.88,-4.50,.62,.42))*(rows[j].deep===.42?1-.75*(1-smooth(2.3,2.9,cx)):1);};
  web(g,m,n,skin,{ink:SKIN,bind:(_i,j)=>tie(rows[j].h(0)),print:lit,shade});
  eye(g,few);ear(g);
@@ -68,11 +70,12 @@ function ear(g:Page){
 }
 /** Short hair, parted where he is parted, combed down flat with water. Returns its outline in the cut. */
 function hair(g:Page){
- const edge=through([[0,7.7],[18,8.1],[34,8.5],[45,7.4],[53,5.6],[62,3.9],[70,1.4],[76,-.6],[82,-.2],[88,2.2],[98,4.4],[110,3.2],[122,-.6],[136,-3.0],[160,-4.6],[180,-5.0]]),few=g.few,
-  degrees=few?[-1,0,22,45,51.5,54,75,90,120,150,180,181]:[-1,0,6,14,23,32,41,47,51.5,53,60,68,76,82,90,100,112,125,140,160,180,181],rows=few?[0,.05,.25,.6,.88,1]:[0,.03,.12,.26,.44,.62,.78,.90,1],m=degrees.length-1,n=rows.length-1;
- const top=(v:number,a:number)=>{const q=a*180/Math.PI;return mix(0,mix(.75,1.05,smooth(.1,.6,v))+.45*mound(q,v,24,.22,30,.34)-.30*(1-smooth(2,9,q))*smooth(.02,.12,v)*(1-v*.6),smooth(0,.10,v)**.6)+.20*smooth(.02,.2,v)*(1-smooth(.75,1,v))*(noise(a*8+v*3.2,v*2.1,5)-.5);};
- const lock=(i:number,j:number):Vec=>{const inner=i===0||i===m,q=Math.max(0,Math.min(180,degrees[i])),a=q*Math.PI/180,v=rows[j],from=edge(q)+(j===0||j===1?.55*(noise(q*.35,2.6)-.5):0),h=mix(from,13,v),t=top(v,a),over=smooth(8.5,12.8,h),p=skull(h,a,inner?-.15:j===0?-.12:t*(1-over)),lift=inner||j===0?0:t*over;return [p[0]/100,FACE+(p[1]+lift)/100,p[2]/100];};
- web(g,m,n,lock,{ink:HAIR,bind:'head'+g.k,print:i=>degrees[i]*Math.PI/180<=REACH?1:0,shade:(i,j)=>.70+.42*noise(degrees[i]*.31,rows[j]*2.4,1.5)});
+ const edge=through([[0,7.7],[18,8.1],[34,8.5],[45,7.5],[53,5.9],[61,4.4],[66,2.6],[70,-.9],[77,-1.7],[83,-1.5],[86,1.2],[91,3.6],[99,4.4],[110,3.2],[122,-.6],[136,-3.0],[160,-4.6],[180,-5.0]]),few=g.few,
+  degrees=few?[-1,0,22,45,51.5,54,75,90,120,150,180,181]:[-1,0,4,8,12,17,22,27,32,37,42,47,51.5,53,59,65,70,77,83,91,101,113,126,142,161,180,181],rows=few?[0,.05,.25,.6,.88,1]:[0,.07,.17,.30,.46,.63,.79,.91,1],m=degrees.length-1,n=rows.length-1;
+ // It lies flat where it starts and is fullest a hand behind the brow; every comb stroke leaves a ridge that runs with it.
+ const top=(v:number,a:number)=>{const q=a*180/Math.PI,comb=noise(q*.42-v*2.6,v*.9,5)-.5;return (.10+.90*smooth(0,.34,v))*(.88+.34*mound(q,v,27,.30,32,.30))*smooth(0,.05,v)-.34*(1-smooth(2,8,q))*smooth(.05,.2,v)*(1-v*.6)+.30*comb*smooth(.02,.16,v)*(1-smooth(.80,1,v));};
+ const lock=(i:number,j:number):Vec=>{const inner=i===0||i===m,q=Math.max(0,Math.min(180,degrees[i])),v=rows[j],a=q*Math.PI/180+waver(q*Math.PI/180,mix(7,13,v)),from=edge(q)+(j===0?1.1*(noise(q*.63,2.6)-.5)+(i%2?.16:-.16):0),h=mix(from,13,v),t=top(v,a),over=smooth(8.5,12.8,h),p=skull(h,a,inner?-.15:j===0?-.12:t*(1-over)),lift=inner||j===0?0:t*over;return [p[0]/100,FACE+(p[1]+lift)/100,p[2]/100];};
+ web(g,m,n,lock,{ink:HAIR,bind:'head'+g.k,print:i=>degrees[i]*Math.PI/180<=REACH?1:0,shade:(i,j)=>.66+.24*noise(degrees[i]*.42-rows[j]*2.6,rows[j]*.9,5)+(i%2?.12:0)});
  const outline=(i:number)=>through(rows.map((_,j)=>{const p=lock(i,j);return [p[1],p[2]] as const;})),front=outline(1),back=outline(m-1),peak=lock(1,n)[1];
  return (h:number):[number,number,number]=>{const y=FACE+h/100+(peak-FACE-.13)*smooth(8,13,h);return [y,front(y),back(y)];};
 }

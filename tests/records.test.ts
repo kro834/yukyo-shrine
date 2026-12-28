@@ -36,8 +36,8 @@ test('the objective advances from collecting to offering to the gate, naming the
  const {objective,routePips}=await import('../app/objective.ts');
  const base={blue:0,red:0,gold:0,blueOffered:0,redOffered:0,unlocked:false,finale:null};
  assert.equal(objective('gallery',base).step,'explore');assert.equal(objective('normal',base).step,'collect');
- assert.equal(objective('hard',{...base,blue:4,blueOffered:2}).step,'offer');assert.equal(objective('normal',{...base,red:2,finale:'wrath'}).detail,'憤怒から逃れながら祭壇へ');
- assert.equal(objective('nightmare',{...base,unlocked:true,finale:'hatred'}).title,'封門をくぐる');assert.match(objective('normal',{...base,unlocked:true,finale:'hatred'}).detail,/憎悪/);
+ assert.equal(objective('hard',{...base,blue:4,blueOffered:2}).step,'offer');assert.equal(objective('normal',{...base,red:2,finale:'wrath'}).detail,'憤怒が追ってくる');
+ assert.equal(objective('nightmare',{...base,unlocked:true,finale:'hatred'}).title,'封門をくぐれ');assert.match(objective('normal',{...base,unlocked:true,finale:'hatred'}).detail,/祭壇の奥/);
  assert.deepEqual(routePips(3,2,6),['offered','offered','held','held','held','empty']);assert.deepEqual(routePips(9,0,2),['held','held']);assert.deepEqual(routePips(1,5,2),['offered','offered']);
 });
 test('without the new fields the score keeps exactly the four original lines',()=>{
@@ -75,7 +75,7 @@ test('the rank reflects the bonuses, so risk is what lifts a clean run to S',()=
 });
 test('run progress counts survived tolls and shows a faint 気配 state below a search',async()=>{
  const {RunProgress,threatTarget}=await import('../app/run-progress.ts');
- const quiet={chasing:false,searching:false,hidden:false,frozen:false,burden:0,distance:5};
+ const quiet={chasing:false,searching:false,hidden:false,frozen:false,distance:5};
  const p=new RunProgress();assert.equal(p.snapshot().hunts,0);p.hunts+=2;p.defeated();assert.equal(p.snapshot().hunts,2,'captures do not erase survived tolls');
  assert.equal(threatTarget(quiet),0);assert.equal(threatTarget({...quiet,noticed:0}),0);
  assert.ok(Math.abs(threatTarget({...quiet,noticed:.5})-.14)<1e-12);assert.ok(Math.abs(threatTarget({...quiet,noticed:1})-.28)<1e-12);

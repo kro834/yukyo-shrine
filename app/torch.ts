@@ -12,6 +12,8 @@ const SPILL=.025;
 const STEADY=.4,LAG=6*Math.PI/180;
 /** Close to a wall the eye would adapt; the lamp gives way instead, so paper at arm's length is not burnt out. */
 export function torchPower(free:number){return Number.isFinite(free)?Math.min(POWER,Math.max(16,POWER*(Math.max(0,free)/2.6)**1.4)):POWER;}
+/** A share between 0 and 1, or what holds when nobody knows. */
+const share=(v:number|undefined,otherwise:number)=>v===undefined||!Number.isFinite(v)?otherwise:Math.min(1,Math.max(0,v));
 const spent=(t:number)=>t>=0&&t<FLASH_END?Math.exp(-t/FLASH):0;
 /** The burst `t` seconds after it fired, with the flashlight on. `exposure` is a factor for the whole picture. */
 export function flashAt(t:number,soft:boolean){const k=spent(t);return {candela:POWER+((soft?240:520)-POWER)*k,angle:CONE+(BURST-CONE)*k,exposure:soft||!(t>=0&&t<.08)?1:2**(.6*(1-t/.08))};}
@@ -46,7 +48,7 @@ export class Torch{
   * `still`; without it the lag stays under 2.5°. `free` is the distance to the first wall along the beam, `dim` turns the
   * lamp down, `lift` is the ground's height where the picture adds one. */
  update(camera:THREE.Camera,dt:number,o:{sway?:number;stride?:number;free?:number;dim?:number;still?:boolean;lift?:number}={}){
-  const beam=this.beam,step=Number.isFinite(dt)?Math.max(0,dt):0,sway=o.still?0:Math.min(1,Math.max(0,o.sway??STEADY)),body=Math.max(0,(sway-STEADY)/(1-STEADY)),stride=o.stride??0;
+  const beam=this.beam,step=Number.isFinite(dt)?Math.max(0,dt):0,sway=o.still?0:share(o.sway,STEADY),body=Math.max(0,(sway-STEADY)/(1-STEADY)),stride=Number.isFinite(o.stride)?o.stride!:0;
   const jump=!(this.from.distanceToSquared(camera.position)<4);this.from.copy(camera.position);camera.getWorldQuaternion(want);
   if(jump||!sway)this.aim.copy(want);
   else{this.aim.slerp(want,1-Math.exp(-step*(18-6*sway)));if(this.aim.angleTo(want)>LAG*sway){late.copy(this.aim);this.aim.copy(want).rotateTowards(late,LAG*sway);}}
@@ -55,7 +57,7 @@ export class Torch{
   const free=o.free===undefined||!Number.isFinite(o.free)?NaN:Math.min(REACH,Math.max(0,o.free)),power=torchPower(free);
   if(jump||Number.isNaN(this.hold))this.hold=power;else this.hold+=(power-this.hold)*(1-Math.exp(-step/HOLD));
   if(jump||Number.isNaN(this.land)||Number.isNaN(free))this.land=free;else this.land+=(free-this.land)*(1-Math.exp(-step/.06));
-  const burst=spent(this.fired),steady=this.hold*this.level*Math.min(1,Math.max(0,o.dim??1));this.fired+=step;
+  const burst=spent(this.fired),steady=this.hold*this.level*share(o.dim,1);this.fired+=step;
   beam.intensity=steady+(Math.max(steady,this.soft?240:520)-steady)*burst;beam.angle=CONE+(BURST-CONE)*burst;
   right.set(1,0,0).applyQuaternion(camera.quaternion);beam.position.copy(camera.position).addScaledVector(right,.16+.012*body*Math.sin(stride));beam.position.y-=.20+.010*body*Math.cos(stride*2);
   ahead.set(0,0,-1).applyQuaternion(this.aim);

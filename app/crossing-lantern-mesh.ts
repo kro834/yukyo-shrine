@@ -288,11 +288,11 @@ export function createCrossingLanterns(scene:THREE.Scene,sites:readonly Site[],o
  const fire=flameMaterial(time);const mesh=new THREE.Mesh(flames,fire);mesh.name='crossing-flames';mesh.renderOrder=3;own(mesh);
  // Everything that is seen moves toward what the rules say; nothing here decides anything.
  const life=sites.map(()=>({power:0,since:0,burst:0,flames:new Float32Array(FLAMES+1),x:0,z:0,size:.16,/** What it last burned with: a flame dies in its own colour. */tone:DARKNESS,bright:0}));let last=NaN,frames=0;
- const matrix=new THREE.Matrix4();
+ const matrix=new THREE.Matrix4(),first=sites[0];
  return {
   /** `seconds` is the clock of the world: while time stands still, so do the flames. */
   update(l:CrossingLanterns,seconds:number,sees:(x:number,z:number,floor:number)=>boolean){
-   const dt=Number.isFinite(last)?Math.max(0,Math.min(.1,seconds-last)):0,opening=!Number.isFinite(last);last=seconds;time.value=seconds%4096;frames++;let n=0;
+   const dt=Number.isFinite(last)?Math.max(0,Math.min(.1,seconds-last)):0,/** Without a flame lit in this run there is nothing to fade from: a new run must not begin with the last one dying down. */opening=!Number.isFinite(last)||!l.lit;last=seconds;time.value=seconds%4096;frames++;let n=0;
    const put=(x:number,y:number,z:number,h:number,offset:number,seed:number,power:number,lx:number,lz:number,bob:number,rise:number,c:THREE.Color,core:number,rx=0,rz=0)=>{at.setXYZ(n,x,y,z);shape.setXYZW(n,h,offset,seed,power);lean.setXYZW(n,lx,lz,bob,rise);colour.setXYZW(n,c.r,c.g,c.b,core);rows.setXY(n,rx,rz);n++;};
    for(let i=0;i<sites.length;i++){
     const v=life[i],state=l.states[i],r=l.readings[i],home=state==='homeward',on=home||state==='lit',instant=opening?9:0;
@@ -313,7 +313,7 @@ export function createCrossingLanterns(scene:THREE.Scene,sites:readonly Site[],o
     }
    }
    // One dark flame in the first frames lets the warm-up build the shader and fill the buffers.
-   if(!n&&frames<9)put(sites[0]?.corner.x??0,0,sites[0]?.corner.z??0,.1,0,0,0,0,0,0,0,pale,0);
+   if(!n&&first&&frames<9)put(first.corner.x,0,first.corner.z,.1,0,0,0,0,0,0,0,pale,0);
    flames.instanceCount=n;mesh.visible=n>0;if(n)for(const b of [at,shape,lean,colour,rows]){b.clearUpdateRanges();b.addUpdateRange(0,n*b.itemSize);b.needsUpdate=true;}
    for(const b of bodies){
     let k=0;for(const {s,n:i} of b.members){

@@ -10,7 +10,7 @@ const SMALL=64;
 export function combineObstacles(...parts:Obstacle[][]){const result=parts.flat();groups.set(result,parts);return result;}
 function indexOf(items:Obstacle[]):Index{
   const held=cache.get(items);if(held&&held.length===items.length)return held;
-  const bins:(Obstacle[]|undefined)[]=new Array(SIZE*SIZE);
+  const bins:(Obstacle[]|undefined)[]=Array.from({length:SIZE*SIZE});
   for(const o of items){const x2=bin(o.maxX),z2=bin(o.maxZ);for(let x=bin(o.minX);x<=x2;x++)for(let z=bin(o.minZ);z<=z2;z++)(bins[x*SIZE+z]??=[]).push(o);}
   const entry={length:items.length,bins};cache.set(items,entry);return entry;
 }

@@ -11,7 +11,7 @@ test('hatred gathers only while it is near, and cruises otherwise',()=>{
  close(run(6,true,12),18);close(run(18,true,20),18,1e-6);
  close(run(12,false,1.5),12);close(run(12,false,3.5),9);close(run(12,false,30),6);close(finaleSpeed('hatred',6),9.6,1e-9);
  for(const dt of [1/20,1/30,1/144])close(run(12,false,3.5,0,dt),9,.09);
- for(const dt of [0,-1,NaN])assert.equal(stepHatredClock(7,true,0,dt),7);assert.equal(stepHatredClock(NaN,true,0,1),1);
+ for(const dt of [0,-1,NaN])assert.equal(stepHatredClock(7,true,0,dt),7);assert.equal(stepHatredClock(NaN,true,0,1),1);assert.equal(stepHatredClock(9,false,NaN,1),9);
  assert.ok(hatredNear(13.9,false));assert.ok(!hatredNear(14,false));assert.ok(hatredNear(39.9,true));assert.ok(!hatredNear(40,true));
 });
 

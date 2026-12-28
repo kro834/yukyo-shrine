@@ -13,10 +13,9 @@ import {agedFinish} from './surface-finish.ts';
 import {fabricFinish} from './fabric-finish.ts';
 import {terrainFinish} from './terrain-finish.ts';
 import {lampFinish} from './lamp-finish.ts';
-import type {StageId} from './stage-profile.ts';
 
 /** Every shared surface of a place with its own finish. Photographs are added later by the surface library. */
-export function createWorldMaterials(stage:StageId,reflections:boolean){
+export function createWorldMaterials(reflections:boolean){
   const mats={
     ...Object.fromEntries(Object.entries(HOTEL_MATERIALS).map(([key,p])=>[key,new THREE.MeshStandardMaterial(p)])) as Record<keyof typeof HOTEL_MATERIALS,THREE.MeshStandardMaterial>,
     parallelPaint:new THREE.MeshStandardMaterial(PARALLEL_MATERIALS.parallelPaint),
@@ -50,6 +49,7 @@ export function createWorldMaterials(stage:StageId,reflections:boolean){
     rope:new THREE.MeshStandardMaterial({color:'#b19d78',roughness:1}),
     tatami:new THREE.MeshStandardMaterial({color:'#727253',roughness:.95}),
     tatamiTrim:new THREE.MeshStandardMaterial({color:'#243421',roughness:1}),
+    linen:new THREE.MeshStandardMaterial({color:'#8f8570',roughness:1}),
     concrete:new THREE.MeshStandardMaterial({color:'#454946',roughness:.94}),
     concreteWall:new THREE.MeshStandardMaterial({color:'#b4b6ad',roughness:1}),
     civicPaint:new THREE.MeshStandardMaterial({color:'#414b47',roughness:.76,metalness:.04}),
@@ -76,6 +76,7 @@ export function createWorldMaterials(stage:StageId,reflections:boolean){
   for(const [name,material] of Object.entries(mats))material.name=name;
   agedFinish(mats.wood,'wood');agedFinish(mats.dark,'wood');agedFinish(mats.paper,'paper');agedFinish(mats.plaster,'plaster');agedFinish(mats.tatami,'tatami');
   fabricFinish(mats.tatamiTrim,false,true);mats.tatamiTrim.color.set('#243421');
+  fabricFinish(mats.linen,false,true);mats.linen.color.set('#8f8570');
   agedFinish(mats.concreteWall,'plaster');agedFinish(mats.civicPaint,'lacquer');agedFinish(mats.civicEnamel,'lacquer');
   agedFinish(mats.red,'lacquer');agedFinish(mats.tile,'tile');agedFinish(mats.planks,'wood');agedFinish(mats.pavement,'stone');
   terrainFinish(mats.earth);terrainFinish(mats.rock);terrainFinish(mats.bank);bankShoreFinish(mats.bank);
@@ -83,7 +84,6 @@ export function createWorldMaterials(stage:StageId,reflections:boolean){
   const waterClock={value:0};waterFinish(mats.water,waterClock);
   const waterReflection=waterReflectionUniforms();
   if(reflections)reflectedWaterFinish(mats.water,waterReflection);
-  if(stage==='outer')mats.water.envMapIntensity=0;
   lampFinish(mats.light,'paper');lampFinish(mats.washiLit,'paper');lampFinish(mats.coolLight,'diffuser');
   lampFinish(mats.circusGlow,'diffuser');
   for(const m of [mats.circusRed,mats.circusIvory])circusFabric(m);

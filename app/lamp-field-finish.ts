@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {composeFinish} from './material-finish.ts';
+import {LAMP_CONE} from './fixture-shadow.ts';
 import {LAMP_SOFTNESS,type LampField,type Region} from './lamp-field.ts';
 
 /** Uniforms shared by every material of a world. */
@@ -56,8 +57,10 @@ function lightLoop(sag:boolean){
  if(lampLit>.0005){
   vec3 lampOffset=lampSample.xyz/lampSample.w,lampPlace=vec3(lampFrom.x+lampOffset.x,lampLow+lampUv.z*4.8+lampOffset.z,lampFrom.z+lampOffset.y),lampVector=lampPlace-lampAt;
   ${sag?'lampLit*=lampVoltage(lampPlace);':''}
-  // One lamp nearby is drawn as a real light with shadows; the map steps back around it.
-  float lampSquare=dot(lampVector,lampVector),lampShare=1.0-lampOwner.w*(1.0-smoothstep(.8,3.0,distance(lampPlace,lampOwner.xyz)));vec3 lampColor=lampHue.rgb*lampHue.rgb*lampTone*lampLit;
+  // One lamp nearby is drawn as a real light with shadows; the map steps back around it, but only within that light's
+  // cone, or the walls beside the lamp would darken as one walks up to it.
+  vec3 lampUnder=lampOwner.xyz-vec3(0.0,${LAMP_CONE.drop.toFixed(2)},0.0)-lampAt;float lampCone=smoothstep(${Math.cos(LAMP_CONE.angle).toFixed(4)},${Math.cos(LAMP_CONE.angle*(1-LAMP_CONE.penumbra)).toFixed(4)},lampUnder.y*inversesqrt(dot(lampUnder,lampUnder)+1e-4));
+  float lampSquare=dot(lampVector,lampVector),lampShare=1.0-lampOwner.w*lampCone*(1.0-smoothstep(.8,3.0,distance(lampPlace,lampOwner.xyz)));vec3 lampColor=lampHue.rgb*lampHue.rgb*lampTone*lampLit;
   lampBounce=lampColor*lampMix.y/(lampSquare+5.0);
   directLight.direction=normalize((viewMatrix*vec4(lampVector,0.0)).xyz);directLight.color=lampColor*lampShare/(lampSquare+${(LAMP_SOFTNESS**2).toFixed(4)});directLight.visible=true;
   ${direct}
@@ -93,9 +96,8 @@ const patched=new Map<boolean,string>();let physical:string|undefined;
 export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/** `LampField.liftLayer`. */lift?:number|null};
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
-export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,o:LampFinishOptions|boolean={}):void{
- const {sag=false,lift=null}=typeof o==='boolean'?{sag:o}:o;
- composeFinish(material,'lamp-field-v4'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
+ composeFinish(material,'lamp-field-v5'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
   Object.assign(shader.uniforms,uniforms);let loop=patched.get(sag);if(!loop)patched.set(sag,loop=lightLoop(sag));
   // A shade finish that ran before this one asks how brightly the lamp inside burns.
   const shade=shader.fragmentShader.includes('LAMP_SHADE');

@@ -8,12 +8,8 @@ export function adjustRange(p:Preferences,key:RangeKey,direction:number):Prefere
   const r=RANGE_LIMITS[key];
   return {...p,[key]:Math.round(Math.max(r.min,Math.min(r.max,p[key]+direction*r.step))*100)/100};
 }
-/** Radians for one mouse count or one CSS pixel of a finger. The stick has its own response in look-response.ts. */
-export function viewDelta(source:'gamepad'|'touch'|'mouse',x:number,y:number,dt:number,p:Preferences){
-  const scale=source==='gamepad'?p.stickSensitivity:source==='touch'?p.touchSensitivity:p.mouseSensitivity;
-  const unit=source==='gamepad'?Math.max(0,Math.min(dt,.15)):1;
-  const horizontal=source==='gamepad'?1.65:source==='touch'?.0045:.0014;
-  const vertical=source==='gamepad'?1.3:horizontal;
-  return {yaw:-x*unit*horizontal*scale,pitch:-y*unit*vertical*scale*(p.invertY?-1:1)};
+/** Radians for mouse counts or CSS pixels of a finger. The stick has its own response in look-response.ts. */
+export function viewDelta(source:'touch'|'mouse',x:number,y:number,p:Preferences){
+  const scale=source==='touch'?.0045*p.touchSensitivity:.0014*p.mouseSensitivity;
+  return {yaw:-x*scale,pitch:-y*scale*(p.invertY?-1:1)};
 }
-export const hidePlayCursor=(settingsOpen:boolean)=>!settingsOpen;

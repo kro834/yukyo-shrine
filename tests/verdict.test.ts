@@ -11,6 +11,7 @@ test('the sentence names the fewest changes that reach the next rank',()=>{
  assert.equal(step({escapes:0,notes:3}),'Sまであと100点 — 鐘をあと一度凌ぐ');
  assert.equal(step({elapsed:700,deaths:1,escapes:3}),'Sまであと1472点 — 囚われずに');
  assert.equal(step({elapsed:1100,escapes:4}),'Sまであと611点 — 六分早く');
+ const slow=run({elapsed:1100,escapes:4});assert.equal(nextRankPlan(slow,scoreRun(slow))!.run.elapsed,1100-6*60,'the minutes it names are the minutes it counts');
  assert.equal(step({deaths:5,escapes:7}),'Bまであと50点 — 囚われるのは四度まで');
  assert.equal(step({elapsed:1200,escapes:0,hunts:5}),'Sまであと683点 — 六分早く');
 });

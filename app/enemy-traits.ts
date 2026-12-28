@@ -52,7 +52,7 @@ export function stepHatredClock(time:number,near:boolean,unseenFor:number,dt:num
  if(near)return Math.min(top,clock+dt);
  if(clock<c.cruise)return Math.min(c.cruise,clock+c.gather*dt);
  // Only the part of the step after the grace counts, so the clock does not depend on the frame rate.
- return Math.max(c.cruise,clock-c.fade*Math.max(0,Math.min(dt,unseenFor-c.hold)));
+ return Math.max(c.cruise,clock-c.fade*(unseenFor>c.hold?Math.min(dt,unseenFor-c.hold):0));
 }
 /** Integrate phase boundaries, so a frame ending at rush onset cannot steal
  * movement from the advertised windup or shorten the recovery interval. */

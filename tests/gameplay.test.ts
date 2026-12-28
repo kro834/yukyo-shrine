@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createLayout} from '../app/shrine-layout.ts';
 import {Doors,Enemies,EnemyBrain,segmentBlocked,STUN_SECONDS,LOSE_SIGHT_SECONDS} from '../app/shrine-gameplay.ts';
 import {movePlayer} from '../app/movement.ts';
-import {ButtonEdges} from '../app/input-actions.ts';
+import {padPresses} from './pad-presses.ts';
 import type {Pad} from '../app/gamepad-input.ts';
 const layout=createLayout();
 test('expanded traversable circulation has no dead ends and every room has multiple real doors',()=>{
@@ -61,10 +61,9 @@ test('burst reaches nearby visible enemies, but not through walls or across dist
 });
 test('R2 and circle are edge-triggered and independent of R1',()=>{
  const pad=(pressed:number[]):Pad=>({mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:pressed.includes(i)}))});
- const edges=new ButtonEdges();const first=edges.update(pad([7,1]));
- assert.ok(first.burst&&first.back);assert.equal(first.flashlight,false);
- for(let i=0;i<300;i++){const held=edges.update(pad([7,1]));assert.equal(held.burst,false);assert.equal(held.back,false);}
- edges.update(pad([]));assert.ok(edges.update(pad([7])).burst);
+ const pressed=padPresses();assert.deepEqual([...pressed(pad([7,1]))].sort(),['burst','use']);
+ for(let i=0;i<300;i++)assert.deepEqual(pressed(pad([7,1])),[]);
+ pressed(pad([]));assert.deepEqual(pressed(pad([7])),['burst']);
 });
 
 

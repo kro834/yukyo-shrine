@@ -33,7 +33,7 @@ test('a place is handed over in the dark, within .18 s each way, and holds again
 
 test('light, colour and height follow the lamp as it burns now',()=>{
  const u=lampFieldUniforms(),s=new LampStreaks(u,{pale:.25,lift:(_x,z)=>z}),lamps=[lamp(6,12)];let power=7;s.select(eye,0,lamps,()=>power,always);settle(s);
- const c=u.streakColor.value[0];assert.ok(Math.abs(u.streakLamp.value[0].y-14.7)<1e-6);assert.ok(Math.abs(c.r-7)<1e-6&&Math.abs(c.g-7*.625)<1e-6);power=2;s.step(.016);assert.ok(Math.abs(c.r-2)<1e-6);s.step(NaN);assert.ok(Number.isFinite(u.streakLamp.value[0].w));
+ const c=u.streakColor.value[0];assert.ok(Math.abs(u.streakLamp.value[0].y-14.7)<1e-6);assert.ok(Math.abs(c.r-7)<1e-6&&Math.abs(c.g-7*.625)<1e-6);power=2;s.step(.016);assert.ok(Math.abs(c.r-2)<1e-6);s.step(NaN);assert.ok(Number.isFinite(u.streakLamp.value[0].w));power=NaN;s.step(.016);assert.equal(c.r,0,'an unknown power is no light, not a hole in the picture');
 });
 
 test('ahead comes before behind',()=>{

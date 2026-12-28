@@ -49,7 +49,7 @@ test('the running world places three scrolls; walking over one records it and em
   const scrolls=world.scene.children.filter(o=>o.name==='note-pickup');assert.equal(scrolls.length,3);assert.deepEqual(world.noteStatus(),{found:[],total:3});
   const ground=scrolls.find(o=>o.position.y<2)!;world.camera.position.set(ground.position.x,1.68,ground.position.z);world.step(.05);
   const found=world.noteStatus().found;assert.equal(found.length,1);assert.ok(found[0].startsWith('abyss-'));
-  const cues=world.drainCues();assert.deepEqual(cues.filter(c=>c.kind==='note'),[{kind:'note',id:found[0]}]);
+  const cues=world.drainCues().filter(c=>c.kind==='note');assert.equal(cues.length,1);assert.equal(cues[0].id,found[0]);assert.match(cues[0].clue??'',/^余白に/,'something is scribbled in its margin');
   world.step(.05);assert.equal(world.drainCues().filter(c=>c.kind==='note').length,0);world.render(100);assert.equal(ground.visible,false);
   assert.equal(world.stopTime(),true);assert.ok(world.drainCues().some(c=>c.kind==='time-stop'));
   for(let i=0;i<201;i++)world.step(.05);assert.ok(world.drainCues().some(c=>c.kind==='time-resume'));

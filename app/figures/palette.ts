@@ -9,8 +9,8 @@ export const SUMI=of('#29221d',.88,{weave:1}),SHIBU=of('#2a1a12',.86,{weave:1}),
 export const URUSHI=of('#241a14',.34,{grain:.7}),URUSHI_WORN=of('#4a2417',.7,{grain:.7}),KOBOKU=of('#3a3029',.82,{grain:.8}),SHIRAKI=of('#6e655a',.90,{grain:.9});
 /** Bodies: dead skin, the same in shadow and underfoot, nails, hair. */
 export const HADA=of('#6e655a',.55,{mottle:.35}),HADA_K=of('#57504a',.60),TSUME=of('#1a1512',.30,{mottle:0}),KAMI_NO_KE=of('#1a1512',.38,{wet:.3,grain:.45,mottle:.2});
-/** Whites. One patch per being, and it shows only from where that being can see: shell white on wood, cotton, silk one step down. */
-export const GOFUN=of('#d2c8b4',.50,{grain:.55}),MOMEN=of('#d2c8b4',.94,{weave:.6}),KINU=of('#a89e8a',.72,{weave:.5});
+/** Whites. One patch per being, and it shows only from where that being can see: shell white on wood, cotton, silk one step down, ash and burnt gesso. */
+export const GOFUN=of('#d2c8b4',.50,{grain:.55}),MOMEN=of('#d2c8b4',.94,{weave:.6}),KINU=of('#a89e8a',.72,{weave:.5}),HAI=of('#cfc8ba',.96,{grain:.6});
 /** Dirt: soot, wet mud, dried mud. */
 export const SUSU=of('#1d1917',.96),DORO_WET=of('#241c15',.24,{wet:.7}),DORO_DRY=of('#4a4136',.96);
 /** Bronze and its verdigris, the concrete of the stage itself, dirty straw. */

@@ -41,7 +41,7 @@ export class SurfaceLibrary {
   /** What a material will need once everything has arrived. */
   private expected=new Map<THREE.MeshStandardMaterial,SurfaceOptions>();
   add(url:string,targets:THREE.MeshStandardMaterial[],options:SurfaceOptions={}){
-    for(const material of targets)this.expected.set(material,options);this.apply();
+    for(const material of targets)this.expected.set(material,options);this.apply(targets);
     this.load(url,full=>{
       if(!this.own(full,true))return;
       const canvas=document.createElement('canvas'),size=options.lowSize??(options.normal?256:128);canvas.width=canvas.height=size;canvas.getContext('2d')?.drawImage(full.image,0,0,size,size);
@@ -52,24 +52,26 @@ export class SurfaceLibrary {
       if(photographic){let requested=false;const loadDetails=()=>{
         if(requested||this.disposed)return;requested=true;
         for(const [map,path] of [['normal',options.normal],['roughness',options.roughness],['metalness',options.metalness]] as const)if(path)this.load(path,texture=>{
-          if(!this.own(texture))return;surface[map]=texture;this.apply();
+          if(!this.own(texture))return;surface[map]=texture;this.apply(targets);
         });
       };this.details.push(loadDetails);if(this.quality==='high'||this.quality==='ultra')loadDetails();}
       if(options.ultra){let requested=false;const loadUltra=()=>{
         if(requested||this.disposed)return;requested=true;
         for(const map of ['full','normal','roughness'] as const)this.load(options.ultra![map],texture=>{
-          if(!this.own(texture,map==='full'))return;surface.ultra[map]=texture;this.apply();
+          if(!this.own(texture,map==='full'))return;surface.ultra[map]=texture;this.apply(targets);
         });
       };this.ultraDetails.push(loadUltra);if(this.quality==='ultra')loadUltra();}
-      this.apply();
+      this.apply(targets);
     });
   }
   setQuality(quality:Preferences['quality']){this.quality=quality;if(quality==='high'||quality==='ultra')for(const load of this.details)load();if(quality==='ultra')for(const load of this.ultraDetails)load();this.apply();}
   setLightingFinish(finish:(material:THREE.MeshStandardMaterial)=>void){this.lightingFinish=finish;this.apply();}
-  preserveBaseFinish(...materials:THREE.MeshStandardMaterial[]){for(const m of materials)this.baseFinishes.add(m);this.apply();}
-  private apply(){
+  preserveBaseFinish(...materials:THREE.MeshStandardMaterial[]){for(const m of materials)this.baseFinishes.add(m);this.apply(materials);}
+  /** A picture that arrives concerns its own materials only; a hundred of them must not each touch every material. */
+  private apply(only:Iterable<THREE.MeshStandardMaterial>=this.programs.keys()){
     const ultra=this.quality==='ultra',high=this.quality==='high'||ultra,low=this.quality==='low',plain=this.plain;
-    for(const [m,program] of this.programs){
+    for(const m of only){
+      const program=this.programs.get(m);if(!program)continue;
       const surface=this.surfaces.get(m),options=this.expected.get(m),photographic=!!options?.normal,procedural=this.baseFinishes.has(m)||high&&(!photographic||!!options?.preserveFinish);
       let changed=this.variants.get(m)!==procedural;
       if(changed){m.onBeforeCompile=procedural?program.compile:()=>{};m.customProgramCacheKey=()=>procedural?program.key():'surface-albedo-v20';this.variants.set(m,procedural);}

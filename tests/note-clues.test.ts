@@ -17,3 +17,6 @@ void test('a colour with nothing left gives way to the other, then to silence',(
  assert.equal(noteClue(1,{x:0,z:0},[beads[0],{...beads[1],offered:true,collected:true}],new Set(),at)!.colour,'gold');
  assert.equal(noteClue(1,{x:0,z:0},[{...beads[0],dropped:true},{...beads[1],collected:true}],new Set(),at),null);
 });
+void test('the second note already speaks of red, and never of what lies upstairs',()=>{
+ const beads=[bead('gold','gold',0),bead('up','red',150,{floor:4.8}),bead('r','red',76)];assert.equal(noteClue(1,{x:150,z:0},beads,new Set(),at)!.colour,'red');assert.equal(noteClue(1,{x:150,z:0},beads,new Set(),at)!.kana,'れ');
+});

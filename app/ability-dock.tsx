@@ -45,7 +45,7 @@ export const AbilityDock=memo(function AbilityDock({press}:{press:(a:ActionId)=>
 /** Under a thumb one key holds all the things. */
 const SLOT:Readonly<Record<SealId,string>>={burst:'[data-slot=burst]',stop:'[data-slot=stop]',item:':is([data-slot=item],[data-slot=kit])',mirror:':is([data-slot=mirror],[data-slot=kit])'};
 /** A refused press: the seal shakes its head, in the dock or in the ring, without a render. `root` holds both. */
-export function shakeSeal(root:ParentNode|null,id:SealId,still=matchMedia('(prefers-reduced-motion:reduce)').matches):void{
+export function shakeSeal(root:Pick<ParentNode,'querySelector'>|null,id:SealId,still=matchMedia('(prefers-reduced-motion:reduce)').matches):void{
  const el=root?.querySelector<HTMLElement>('.seal'+SLOT[id]);if(!el)return;
  for(const a of el.getAnimations())if(a.id==='refuse')a.cancel();
  const frames:Keyframe[]=still?[{opacity:1},{opacity:.35},{opacity:1}]:[0,-5,4,-3,1.5,0].map(x=>({transform:`translate3d(${x}%,0,0)`}));

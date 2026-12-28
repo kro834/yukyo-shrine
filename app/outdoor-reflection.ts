@@ -52,21 +52,29 @@ export class OutdoorReflection{
   this.reflector.rotation.x=-Math.PI/2;this.reflector.visible=false;
   uniforms.waterReflectionMap.value=this.reflector.getRenderTarget().texture;
  }
- update(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.PerspectiveCamera,time:number,enabled:boolean,excluded:readonly THREE.Object3D[]){
+ /** The water in front of the visitor. */
+ private nearest(camera:THREE.PerspectiveCamera){
   let nearest:WaterTile|undefined,best=26*26;
-  if(enabled)for(const tile of this.tiles){
+  for(const tile of this.tiles){
    if(tile.waterY===null||camera.position.y<tile.waterY+.2)continue;
    const dx=Math.max(0,Math.abs(camera.position.x-tile.x*4)-2),dz=Math.max(0,Math.abs(camera.position.z-tile.z*4)-2),d=dx*dx+dz*dz;
    if(d<best){best=d;nearest=tile;}
   }
+  return nearest;
+ }
+ private stale(level:number,camera:THREE.PerspectiveCamera,time:number){return !this.captured||this.reflector.position.y!==level||time-this.last>90||camera.position.distanceToSquared(this.position)>.0009||camera.quaternion.angleTo(this.rotation)>.002;}
+ /** Whether `update` would draw a new picture. */
+ due(camera:THREE.PerspectiveCamera,time:number,enabled:boolean){const level=enabled?this.nearest(camera)?.waterY:undefined;return level!==undefined&&level!==null&&this.stale(level,camera,time);}
+ /** Without `may` the frame has nothing left for another look at the scene, and the last picture stays. */
+ update(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.PerspectiveCamera,time:number,enabled:boolean,excluded:readonly THREE.Object3D[],may=true){
+  const nearest=enabled?this.nearest(camera):undefined;
   this.uniforms.waterReflectionGain.value=0;
   if(!nearest){if(this.active)this.reflector.getRenderTarget().setSize(1,1);this.active=this.captured=false;return false;}
-  const changed=!this.active||this.reflector.position.y!==nearest.waterY;
-  if(changed)this.captured=false;
+  const stale=this.stale(nearest.waterY!,camera,time);if(!this.active||this.reflector.position.y!==nearest.waterY)this.captured=false;
   if(!this.active)this.reflector.getRenderTarget().setSize(512,512);this.active=true;
   this.reflector.position.y=nearest.waterY!;this.reflector.updateMatrixWorld();
-  if(changed||time-this.last>90||camera.position.distanceToSquared(this.position)>.0009||camera.quaternion.angleTo(this.rotation)>.002){
-   if(renderer.shadowMap.enabled&&!reflectionShadowsReady(scene)){
+  if(stale){
+   if(!may||renderer.shadowMap.enabled&&!reflectionShadowsReady(scene)){
     // The normal render below will allocate the missing atlas. Reuse only a
     // completed capture at this same water level, never an uninitialized target.
     if(this.captured){this.uniforms.waterReflectionLevel.value=nearest.waterY!;this.uniforms.waterReflectionGain.value=.85;}

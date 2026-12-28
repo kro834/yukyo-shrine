@@ -41,3 +41,13 @@ test('never on for more than 40 % of any two seconds, whatever happens at once (
   assert.ok(calls.length>60);}
 });
 test('broken numbers reach no motor',()=>{const {h,calls}=player('pad');h.play(of('burst'),NaN);h.beat(NaN,120,0);h.beat(1,NaN,0);assert.equal(calls.length,0);assert.ok(of('bell',{beat:'toll',count:NaN}));});
+test('the table of the hand, word for word: rank, pulses, phone',()=>{
+ const rows:readonly [WorldCue,number,number[][],number[]?][]=[
+  [{kind:'door',open:true},1,[[0,90,0,.22]],[18]],[{kind:'door',open:true,force:'shoulder'},3,[[0,130,.75,.45],[150,60,.25,.2]],[45]],[{kind:'door',open:false,force:'slam'},3,[[0,110,.55,.25]],[35]],
+  [CUES.find(c=>c.kind==='lantern')!,1,[[0,120,.1,.4]],[20]],[{kind:'pickup',color:'blue'},2,[[0,60,0,.35]],[18,60,30]],[{kind:'pickup',color:'red'},2,[[0,60,.15,.4],[150,60,.15,.4]],[18,60,30]],
+  [{kind:'note',id:'a'},1,[[0,45,0,.25]],[20]],[{kind:'offer',unlocked:false},2,[[0,160,.3,.5]],[30,70,60]],[{kind:'offer',unlocked:true},2,[[0,160,.3,.5],[240,260,.7,.5]],[30,70,60]],
+  [{kind:'burst',hits:2},3,[[0,180,.8,.9]],[26]],[{kind:'time-stop'},3,[[0,320,.6,.1]],[26]],[{kind:'time-resume'},1,[[0,120,.3,.3]]],[{kind:'chase'},3,[[0,110,.85,.35],[200,110,.85,.35]],[45,60,80]],[{kind:'escape'},1,[[0,240,0,.2]]],
+  [{kind:'caught'},4,[[0,700,1,.8]],[160,70,320]],[{kind:'bell',beat:'warning',count:0},2,[[0,400,.3,.05]],[40,180,40]],[{kind:'bell',beat:'toll',count:1},2,[[0,600,.7,.1]],[90]],[{kind:'breath',count:1,knelt:false},3,[[0,300,.5,.3]],[60]],[{kind:'rite',beat:'complete'},3,[[0,500,.6,.6]]]];
+ for(const [cue,rank,pulses,vibrate] of rows){const p=hapticFor(cue)!;assert.equal(p.rank,rank,cue.kind);assert.deepEqual(p.pulses.map(q=>[q.at,q.ms,q.strong,q.weak]),pulses,cue.kind);assert.deepEqual(p.vibrate,vibrate,cue.kind);}
+ const gold=of('pickup',{color:'gold'})!;assert.deepEqual([gold.rank,gold.pulses.map(q=>[q.at,q.ms])],[2,[[0,60],[100,60],[200,140]]]);assert.equal(of('clear')!.rank,4);assert.deepEqual([DUTY.window,DUTY.limit],[2,.4]);
+});

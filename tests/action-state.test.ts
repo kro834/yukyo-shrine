@@ -87,3 +87,8 @@ test('raw sticks are centred, without a dead zone, and absent pads stay neutral'
  assert.deepEqual(mappedInput(null,null).raw,{mx:0,my:0,lx:0,ly:0});assert.deepEqual(normalizePad({...p,connected:false}),values({}));
  assert.equal(normalizePad({...p,buttons:[{pressed:false,value:0},{pressed:true}]}).length,18);
 });
+test('the PS button belongs to the console: it starts nothing',()=>{const s=make();s.pad(values({16:1}));assert.equal(s.anyDown(),false);s.endFrame();s.pad(values({16:1,1:1}));assert.equal(s.anyDown(),true);});
+test('a half pressed button is none, and every modifier belongs to the browser',()=>{
+ const s=make();s.pad(values({1:.5}));assert.equal(s.pressed('use'),false);s.pad(values({1:.51}));assert.equal(s.pressed('use'),true);
+ for(const k of ['ctrlKey','altKey','metaKey'])assert.equal(keyToken({code:'KeyR',ctrlKey:false,altKey:false,metaKey:false,[k]:true}),null,k);
+});

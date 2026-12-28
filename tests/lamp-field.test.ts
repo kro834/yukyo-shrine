@@ -6,6 +6,9 @@ import {LAMP_NOTES,lampFieldFinish,lampFieldTextures,lampFieldUniforms,lampLevel
 import {lampFinish,lampHaloFinish} from '../app/lamp-finish.ts';
 import {wornFloor} from '../app/worn-floor.ts';
 import {floorSheen,floorMirrorUniforms,mirrorWanted} from '../app/floor-mirror.ts';
+import {FixtureLighting} from '../app/fixture-lighting.ts';
+import {FixtureShadow,handover} from '../app/fixture-shadow.ts';
+import {PassSlot,type SlotUser} from '../app/pass-slot.ts';
 import {Sightlines,type SightWall} from '../app/sightlines.ts';
 import {createSectorLayout} from '../app/sector-layout.ts';
 import {createLampSight} from '../app/world-sight.ts';
@@ -20,6 +23,7 @@ function corridor(length:number,doorsAt:number[]=[]){
 }
 const lamp=(x:number,z=0,power=7,y=2.7,floor=0):FieldLamp=>({x,y,z,floor,color:amber,power});
 const settle=(field:LampField,states:{progress:number}[]=[],viewer={x:0,z:0})=>{for(let i=0;i<200;i++)field.follow(states,viewer,.02);};
+const halfAt=(f:LampField,p:number)=>THREE.DataUtils.fromHalfFloat(f.light[p]);
 const halfSteps=(a:Uint16Array,b:Uint16Array)=>{let worst=0;for(let i=0;i<a.length;i++)worst=Math.max(worst,Math.abs(a[i]-b[i]));return worst;};
 
 test('a lamp put out and lit again leaves the baked map as it was',()=>{
@@ -41,6 +45,34 @@ test('a lamp behind a closed door gives nothing until it opens, and nothing agai
  // A lamp that dies while the door stands open must not leave its light behind when the door shuts.
  field.setPower(0,2);settle(field,states);assert.ok(Math.abs(field.levelAt(10,0,0)/open-2/7)<.001);
  states[0].progress=0;settle(field,states);assert.ok(field.levelAt(10,0,0)<1e-6);
+});
+
+test('a lamp asked again in the middle of a fade goes on from where it stands',()=>{
+ const viewer={x:8,z:0},build=()=>new LampField(corridor(8).sight,[lamp(8),lamp(12)]),run=(f:LampField,seconds:number,each=()=>{})=>{for(let t=0;t<seconds;t+=1/60){f.follow([],viewer,1/60);each();}};
+ for(const seconds of [0,.55]){
+  const f=build(),full=f.levelAt(8,0,0),light=f.light.slice();f.setPower(0,0,1.6);run(f,.2);const low=f.powerOf(0);assert.ok(low>1&&low<7);
+  f.setPower(0,7,seconds);let last=low;run(f,2,()=>{const p=f.powerOf(0);assert.ok(p>=last-1e-6&&p<=7+1e-6,`${last} -> ${p}`);last=p;assert.ok(f.levelAt(8,0,0)<=full*1.001);});
+  assert.equal(last,7);assert.ok(halfSteps(f.light,light)<=1);
+ }
+ const f=build(),alone=new LampField(corridor(8).sight,[lamp(8,0,0),lamp(12)]).levelAt(10,0,0);f.setPower(0,0,0);run(f,.1);f.setPower(0,7,2);run(f,.3);f.setPower(0,0,0);
+ run(f,1,()=>assert.ok(f.levelAt(10,0,0)>=alone-1e-4,'a lamp put out takes nothing from its neighbour'));
+ // The door closes between the two wishes.
+ const {sight,doors}=corridor(8,[14]),d=new LampField(sight,[lamp(18)],doors),states=[{progress:1}];settle(d,states);d.setPower(0,0,1.6);d.follow(states,viewer,.3);states[0].progress=0;d.follow(states,viewer,.05);d.setPower(0,7,.2);settle(d,states);
+ assert.ok(d.levelAt(10,0,0)<1e-5);assert.ok(d.levelAt(18,0,0)>1);
+});
+
+test('colours are copied, and nonsense changes nothing',()=>{
+ const {sight}=corridor(8),f=new LampField(sight,[lamp(8),lamp(12)]),light=f.light.slice(),hue:[number,number,number]=[.2,.5,1];
+ const level=f.levelAt(8,0,0);f.setPower(0,5,0,hue);settle(f);hue.fill(9);f.setPower(0,7,0,[...amber]);settle(f);assert.ok(halfSteps(f.light,light)<=1);assert.ok(Math.abs(f.levelAt(8,0,0)-level)<1e-4);
+ f.setPower(0,NaN);f.setPower(9,3);f.setPower(0,3,1,[NaN,1,1]);assert.equal(f.follow([],{x:0,z:0},.02),false);f.setPower(0,3,Infinity);settle(f);assert.equal(f.powerOf(0),3);assert.equal(f.follow([],{x:0,z:0},.02),false);
+});
+
+test('paper follows its own lamp: a dead neighbour does not darken it, and a new night starts as the first',()=>{
+ const paper=(f:LampField,x:number)=>f.notes[(Math.floor(-f.minZ*2)*f.width+Math.floor((x-f.minX)*2))*2+1];
+ const twins=new LampField(corridor(8).sight,[lamp(8),{...lamp(8),y:3.1},lamp(9.5)]);twins.setPower(1,0,0);settle(twins);assert.equal(paper(twins,8),255,'two lanterns in one spot');
+ twins.setPower(0,0,0);settle(twins);assert.equal(paper(twins,8),0);assert.equal(paper(twins,9.6),255,'the lantern a step further');
+ assert.equal(paper(new LampField(corridor(8).sight,[lamp(8),lamp(8,0,0)]),8),255,'one that never burned');
+ const altar=new LampField(corridor(8).sight,[lamp(8,0,2.2)]),first=paper(altar,8);altar.setPower(0,7,0);settle(altar);altar.setPower(0,2.2,0);settle(altar);assert.equal(paper(altar,8),first);
 });
 
 test('a lamp over the border of two cells lights both sides alike',()=>{
@@ -83,6 +115,9 @@ test('on a mountain side the storey is counted from the ground below, not from t
  assert.ok(high>1000,'without the lift most of the mountain would read an upper storey');
  const flat=layout.cells.find(c=>c.z===40)!,l=lamps.reduce((a,b)=>Math.hypot(a.x-flat.x*4,a.z-flat.z*4)<Math.hypot(b.x-flat.x*4,b.z-flat.z*4)?a:b);assert.ok(field.levelAt(l.x,l.z,0)>1);
  assert.equal(new LampField(sight,[]).liftLayer,null);
+ // On an even slope a lamp hangs as much higher over a place as that place lies below its feet.
+ const slope=(x:number)=>x*.1,hill=new LampField(corridor(8).sight,[lamp(16)],[],8,0,undefined,slope);
+ for(const x of [8.25,12.25,20.25]){const p=(Math.floor((.25-hill.minZ)*2)*hill.width+Math.floor((x-hill.minX)*2))*4;assert.ok(Math.abs(halfAt(hill,p+2)/halfAt(hill,p+3)-(2.7+slope(16)-slope(x)))<.02,`${x}`);}
 });
 
 test('boards are worn along corridors, round bends and up to doors, not across rooms',()=>{
@@ -109,10 +144,10 @@ test('the anchors in the renderer\'s shader text are all there, once, and finish
   assert.match(text,/textureLod\(lampField,vec3\(\(p\.xz-lampGrid\.xy\)\*lampGrid\.zw,3\.0\),0\.0\)/);
  }
  const shade=new THREE.MeshStandardMaterial();lampFinish(shade,'paper');lampFieldFinish(shade,u);assert.match(compile(shade).fragmentShader,/#define LAMP_SHADE \(lampNote/);
- const plain=new THREE.MeshStandardMaterial();lampFieldFinish(plain,u,true);const text=compile(plain).fragmentShader;assert.ok(!text.includes('lampNotes'),'other surfaces do not spend a sampler on it');assert.match(text,/lampVoltage\(streakLamp/);
+ const plain=new THREE.MeshStandardMaterial();lampFieldFinish(plain,u,{sag:true});const text=compile(plain).fragmentShader;assert.ok(!text.includes('lampNotes'),'other surfaces do not spend a sampler on it');assert.match(text,/lampVoltage\(streakLamp/);assert.ok(text.includes('smoothstep(9.0,49.0,r2)*streakLamp[i].w'),'the map alone draws what is near');
  const halo=(w?:typeof u)=>{const m=new THREE.PointsMaterial();lampHaloFinish(m,w,w?3:null);const s={uniforms:{} as Record<string,THREE.IUniform>,vertexShader:THREE.ShaderLib.points.vertexShader,fragmentShader:THREE.ShaderLib.points.fragmentShader};m.onBeforeCompile(s as unknown as Parameters<typeof m.onBeforeCompile>[0],undefined as unknown as THREE.WebGLRenderer);return s;};
  assert.match(halo(u).vertexShader,/lampHaloBurn=lampNote\(/);assert.match(halo(u).fragmentShader,/lampHaloDistance\)\*lampHaloBurn;/);assert.equal(halo(u).uniforms.lampNotes,u.lampNotes);assert.ok(!halo().vertexShader.includes('lampNote'));
- assert.equal(wornFloor(plain,u),false);assert.ok(lampLevelGLSL(null).includes('return 0.0'));assert.ok(LAMP_NOTES.includes('#ifndef'));
+ assert.equal(wornFloor(plain,u),false);assert.ok(lampLevelGLSL(null).includes('return 0.0'));assert.match(lampLevelGLSL(3),/float lampLevel\(vec3 p\)\{return lampStorey\(p\.y-lampGround\(p\)\);\}/);assert.ok(LAMP_NOTES.includes('#ifndef'));
 });
 
 test('the card receives each changed box once from the array it came from',()=>{
@@ -127,4 +162,30 @@ test('a second look at the scene is spent on standing water only, and never on a
  assert.equal(mirrorWanted('high','shrine',near('yokocho',9)),true);assert.equal(mirrorWanted('high','shrine',near('yokocho',13)),false);assert.equal(mirrorWanted('high','shrine',near('bath',2)),false);
  assert.equal(mirrorWanted('high','ultrareal',near('field',2)),false);assert.equal(mirrorWanted('high','circus',near('yokocho',2)),false);assert.equal(mirrorWanted('high','orchestra',near('hall',2)),true);
  assert.equal(mirrorWanted('ultra','ultrareal',[]),true);assert.equal(mirrorWanted('ultra','mountain',near('field',2)),false);for(const q of ['low','medium'] as const)assert.equal(mirrorWanted(q,'shrine',near('yokocho',1)),false);
+});
+
+test('the real light gives what the map leaves to it, at every moment of the change and of a lamp that sinks',()=>{
+ const at=(id:number,x:number,power:number)=>({id,position:{x,y:2.7,z:0},floor:0,color:'#ffffff',shadowPosition:{x,y:2.4,z:0},power}),slot=(f:ReturnType<typeof at>)=>({current:f,target:f,gain:1}),viewer=new THREE.Vector3(0,1.68,2);
+ const shadow=new FixtureShadow(new THREE.Scene()),lampPower=5.46,mapGain=2.6*.86;shadow.configure('high',false);shadow.gain=handover(mapGain,lampPower);shadow.tone.set(1,.9,.8);
+ for(const [power,level] of [[7,1],[7,.4],[3.5,1],[7,0]]){for(let i=0;i<12;i++){shadow.update([slot(at(power*10,1,power))],viewer,.05,i*50,false,()=>level);assert.ok(Math.abs(shadow.light.intensity-shadow.share*mapGain*lampPower*power/7*level)<1e-9);}}
+ assert.ok(Math.abs(shadow.light.color.g-.9)<1e-6);
+ for(const nonsense of [NaN,Infinity,-1]){shadow.update([slot(at(70,1,7))],viewer,.05,900,false,()=>nonsense);assert.equal(shadow.light.intensity,0);}
+ // Walking from one lamp to the next, with the slots fading at their own pace.
+ const lights=new FixtureLighting(),pair=[at(1,1,7),at(2,9,7)];let owners=0,last=-1;for(let i=0;i<120;i++){
+  viewer.x=i*.1;if(i%13===0)lights.select(viewer,0,pair,[],1);lights.step(1/60);shadow.update(lights.slots,viewer,1/60,i*1000/60,false);
+  assert.ok(Math.abs(shadow.light.intensity-shadow.share*mapGain*lampPower)<1e-9,`frame ${i}`);const id=shadow.owned?.id??last;if(id!==last){owners++;last=id;}
+ }
+ assert.ok(owners>=2);
+});
+
+test('a lamp without a shadow of its own stays with the map until a pass is free, and nobody waits for long',()=>{
+ const f={id:1,position:{x:1,y:2.7,z:0},floor:0,color:'#ffffff',shadowPosition:{x:1,y:2.4,z:0}},slots=[{current:f,target:f,gain:1}],viewer=new THREE.Vector3(0,1.68,2),shadow=new FixtureShadow(new THREE.Scene()),pass=new PassSlot();shadow.configure('high',false);
+ let drawn=false,mirrors=0,lamps=0;for(let i=0;i<120;i++){
+  shadow.update(slots,viewer,1/60,i*1000/60,true);const want=shadow.want,first=i===0,winner=pass.next(i,[...(want?[want]:[]),'mirror'] as SlotUser[]);if(winner!==want)shadow.defer();
+  if(shadow.light.shadow.needsUpdate){drawn=true;lamps++;assert.ok(first||winner!=='mirror','one extra pass a frame');}if(winner==='mirror')mirrors++;
+  if(shadow.light.intensity>0)assert.ok(drawn&&shadow.share>0);
+ }
+ assert.ok(shadow.share>.7);assert.ok(lamps>20&&mirrors>40,`${lamps} ${mirrors}`);
+ // Turned down by a colleague pass from the start: dark and with the map.
+ const late=new FixtureShadow(new THREE.Scene());late.configure('high',false);late.update([],viewer,.016,0,false);for(let i=1;i<9;i++){late.update(slots,viewer,.016,i*16,false);if(late.want){assert.equal(late.want,'lamp-new');late.defer();assert.equal(late.light.intensity,0);assert.equal(late.share,0);assert.equal(late.light.shadow.needsUpdate,false);}}
 });

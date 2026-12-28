@@ -8,7 +8,7 @@ import type {Enemies,Enemy} from '../app/shrine-gameplay.ts';
 (globalThis as unknown as Record<string,unknown>).document={createElementNS:()=>({addEventListener(){},removeEventListener(){},set src(_:string){}})};
 const built:string[]=[];
 /** A post: one bone, one box, two variants that differ in height. */
-const post=(name:string):Design=>({variants:2,build(s,variant){built.push(name+variant);s.bone('hips',null,[0,.1,0]);s.limb([[0,.02,0],[0,1.5-variant*.2,0]],[.1,.1],{around:6,stuff:{color:'#302822'},bind:'hips'});},pose(f){f.rig.bone('hips').rotation.y=.1*f.open;f.rig.solve();}});
+const post=(name:string):Design=>({variants:2,build(s,variant){built.push(name+variant);s.bone('hips',null,[0,.1,0]);s.limb([[0,.02,0],[0,1.5-variant*.2,0]],[.1,.1],{around:6,stuff:{color:'#302822',rough:.9},bind:'hips'});},pose(f){f.rig.bone('hips').rotation.y=.1*f.open;f.rig.solve();}});
 const designs=new Map<string,Design>(),design=(kind:string)=>{let d=designs.get(kind);if(!d)designs.set(kind,d=post(kind));return d;};
 const enemy=(id:number,kind:string,x=0,z=5):Enemy=>({id,kind,position:{x,z},home:{x,z},homeFloor:0,facing:0,floor:0,destinationFloor:0,lastSeenFloor:0,brain:{mode:'patrol',lastSeen:null,lostFor:0,stunRemaining:0},alert:0,suspect:null,investigate:null,searchTime:0,hunting:0,dormant:false,traitTime:0,riftWindup:0,route:[],visits:new Map(),wakeIn:0} as unknown as Enemy);
 const raise=(actors:Enemy[],finish:(m:THREE.MeshStandardMaterial)=>void=()=>{})=>{
@@ -37,11 +37,17 @@ test('the gallery has no bodies, and a pass without actors gives back exactly th
  assert.throws(()=>w.bodies.withoutActors(()=>{throw new Error('lost context');}));assert.equal(w.root('normal').visible,true);
  w.bodies.setEnabled(false);w.bodies.update(32,{x:0,z:0});assert.ok(w.scene.children.every(o=>!o.visible));w.bodies.setEnabled(true);w.bodies.update(48,{x:0,z:0});assert.equal(w.root('normal').visible,true);w.bodies.dispose();
 });
-test('a pursuer bound to an omen comes out of nothing during its last second and a half',()=>{
- const w=raise([enemy(0,'normal',0,10)]),e=w.enemies.actors[0] as Enemy&{wakeIn:number},presence=()=>{const m=(w.root('normal').getObjectByName('figure') as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial,s={uniforms:{} as Record<string,{value:number}>,vertexShader:'',fragmentShader:THREE.ShaderLib.standard.fragmentShader};m.onBeforeCompile(s as never,null as never);return s.uniforms.figurePresence.value;};
- e.wakeIn=20;w.bodies.update(16,{x:0,z:0});assert.equal(w.root('normal').visible,false);
- e.wakeIn=.75;w.bodies.update(32,{x:0,z:0});assert.equal(w.root('normal').visible,true);assert.ok(Math.abs(presence()-.5)<1e-6);
- e.wakeIn=0;w.bodies.update(48,{x:0,z:0});assert.equal(presence(),1);w.bodies.dispose();
+test('a pursuer of the finale is seen from its last four seconds on, and its own pose says how much of it is there',()=>{
+ const told:number[]=[],arriving:Design={...post('normal'),variants:1,pose(f){told.push(f.arrive);f.presence=1-f.arrive/4;f.ember=9;f.shed=f.arrive/2;f.rig.solve();}};designs.set('arriving',arriving);
+ const w=raise([enemy(0,'arriving',0,10)]),e=w.enemies.actors[0] as Enemy&{wakeIn:number},value=(name:string)=>{const m=(w.root('arriving').getObjectByName('figure') as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial,s={uniforms:{} as Record<string,{value:number}>,vertexShader:'',fragmentShader:THREE.ShaderLib.standard.fragmentShader};m.onBeforeCompile(s as never,null as never);return s.uniforms[name].value;};
+ e.wakeIn=20;w.bodies.update(16,{x:0,z:0});assert.equal(w.root('arriving').visible,false);assert.equal(told.length,0);
+ e.wakeIn=1;w.bodies.update(32,{x:0,z:0});assert.equal(w.root('arriving').visible,true);assert.equal(told.at(-1),1);assert.equal(value('figurePresence'),.75);assert.equal(value('figureShed'),.5);assert.equal(value('figureEmber'),.35,'a glow, never a light');
+ e.wakeIn=0;w.bodies.update(48,{x:0,z:0});assert.equal(value('figurePresence'),1);assert.equal(value('figureShed'),0);w.bodies.dispose();
+});
+test('a pursuer knows when it pushes against the ring round the altar',()=>{
+ let ring=0;const pushing:Design={...post('normal'),variants:1,pose(f){ring=f.ring;f.rig.solve();}};designs.set('pushing',pushing);const w=raise([enemy(0,'pushing',0,3)]),e=w.enemies.actors[0];
+ const run=(from:number)=>{for(let i=1;i<=60;i++)w.bodies.update(from+i*16,{x:0,z:0});return ring;};assert.equal(run(0),0);
+ (w.enemies as {ring:unknown}).ring={center:{x:0,z:0},radius:4,scale:.5};assert.ok(run(1000)>.95);e.position.z=9;assert.ok(run(2000)<.05);w.bodies.dispose();
 });
 test('the rehearsal stands everybody before the camera and leaves nobody behind',()=>{
  const w=raise([enemy(0,'normal',0,300),enemy(1,'listener',0,300)]),camera=new THREE.PerspectiveCamera(70,1.7,.1,100);camera.position.set(40,1.7,-20);camera.rotation.y=1;camera.updateMatrixWorld(true);camera.updateProjectionMatrix();

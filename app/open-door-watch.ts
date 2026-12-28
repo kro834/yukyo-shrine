@@ -16,7 +16,7 @@ export class OpenDoorWatch{
    if(d.called)continue;
    d.open+=liveDt;
    // Standing by an open door is not leaving it open: the call waits until the visitor has gone.
-   if(d.open<OPEN_DOOR.seconds-1e-6||Math.abs(floor-d.floor)<1&&Math.hypot(player.x-d.at.x,player.z-d.at.z)<OPEN_DOOR.away)continue;
+   if(d.open<OPEN_DOOR.seconds-1e-6||!(Math.abs(floor-d.floor)>=1||Math.hypot(player.x-d.at.x,player.z-d.at.z)>=OPEN_DOOR.away))continue;
    d.called=true;(calls??=[]).push({at:{...d.at},floor:d.floor});
   }
   return calls??NONE;

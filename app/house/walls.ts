@@ -1,7 +1,7 @@
 import type {Wall} from '../shrine-layout.ts';
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../static-batch.ts';
 import {STAIRS} from '../annex.ts';
-import {belowUpperDeck} from '../ground-clearance.ts';
+import {underUpperDeck,UNDER_DECK} from '../ground-clearance.ts';
 import {buildYokochoFront} from '../yokocho-front.ts';
 import {outdoorTimberBay} from '../outdoor-timber.ts';
 import {buildGothicWall} from '../gothic-architecture.ts';
@@ -23,7 +23,7 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
   const kind=w.kind??'hall';
   if(gothic){
     box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,'concrete');
-    const top=belowUpperDeck(w.x-2,w.x+2,w.z-2,w.z+2)?Math.min(w.h,4.5):w.h;
+    const top=underUpperDeck(w.x-2,w.x+2,w.z-2,w.z+2)?Math.min(w.h,UNDER_DECK):w.h;
     buildGothicWall({...w,h:top},add,box);
     if(w.twoSided)buildGothicWall({...w,h:top,insideX:-w.insideX,insideZ:-w.insideZ},add,box);
     return;
@@ -123,7 +123,9 @@ export function buildPosts(kit:Kit,posts:ReturnType<typeof createWallPostCollect
 export function buildTransoms(kit:Kit){
   const {layout,hotel,mountain,parallel,circus,gothic,box}=kit;
   if(!circus)for(const d of layout.doors){
-    const top=Math.max(...layout.rooms.filter(r=>(d.rooms??[d.room]).includes(r.id)).map(r=>r.h));
+    // Some stages raise the cells of a room but not its own height: the beam must meet the lower of the two real ceilings.
+    const side=(s:number)=>{const c=layout.grid.get(Math.round((d.x+(d.alongX?0:s*2))/4)+','+Math.round((d.z+(d.alongX?s*2:0))/4));return !c||c.kind==='field'&&!gothic&&kit.stage!=='abyss'?0:c.h;},drawn=hotel||parallel||mountain?0:Math.min(side(1),side(-1));
+    const top=Math.max(drawn,...layout.rooms.filter(r=>(d.rooms??[d.room]).includes(r.id)).map(r=>r.h));
     const frameTop=hotel?3.1:parallel||mountain?2.93:3.40;if(top>frameTop+.01)box(d.x,(top+frameTop)/2,d.z,d.alongX?4:.30,top-frameTop,d.alongX?.30:4,parallel?'parallelPaint':gothic?'concrete':'dark');
   }
 }

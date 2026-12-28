@@ -49,7 +49,7 @@ export function createCaveSurfaces(
   options:CaveOptions={},
 ){
   const cells=allCells.filter(c=>c.kind==='cave');
-  const grid:(CaveCell|undefined)[]=new Array(SPAN*SPAN);for(const c of cells)grid[slot(c.x,c.z)]=c;
+  const grid:(CaveCell|undefined)[]=Array.from({length:SPAN*SPAN});for(const c of cells)grid[slot(c.x,c.z)]=c;
   const walls=allWalls.filter(w=>w.kind==='cave'&&!w.twoSided);
   const roofSegments=options.detail==='low'?4:6;
   const wallSegments=options.detail==='low'?4:6;
@@ -83,7 +83,7 @@ export function createCaveSurfaces(
       run.end=t+HALF;run.walls.push(w);wallRuns.set(w,run);
     }
   }
-  const runBins:(Run[]|undefined)[]=new Array(SPAN*SPAN);
+  const runBins:(Run[]|undefined)[]=Array.from({length:SPAN*SPAN});
   for(const w of walls){const run=wallRuns.get(w)!,list=runBins[slot(Math.floor(w.x/CELL),Math.floor(w.z/CELL))]??=[];if(!list.includes(run))list.push(run);}
   // The roof extends .24m into the surrounding rock at real exterior walls.
   // Its parameter-domain border stays on the layout grid, so adjoining roof
@@ -104,7 +104,7 @@ export function createCaveSurfaces(
 
   // Boundaries include portals: the rock ceiling returns to a plain opening
   // edge at material transitions. Boundary distance is world-space, not per-cell.
-  const boundaryBins:(Edge[]|undefined)[]=new Array(SPAN*SPAN);
+  const boundaryBins:(Edge[]|undefined)[]=Array.from({length:SPAN*SPAN});
   for(const c of cells)for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
     if(grid[slot(c.x+dx,c.z+dz)])continue;
     const edge={x:c.x*CELL+dx*HALF,z:c.z*CELL+dz*HALF,alongX:!!dz};

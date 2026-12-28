@@ -43,19 +43,21 @@ export class EncounterDirector{
  private ago(seconds:number){const t=this.trail[(this.head-1-seconds+KEEP*2)%KEEP];return t.known?t:null;}
  private forget(){for(const t of this.trail)t.known=false;this.been.clear();this.since=0;}
  private drop(s:Sweep){s.mask=-1;s.stop=null;s.crossing=false;s.left=0;}
- private relieve(seconds:number){this.phase='relief';this.left=seconds;this.quiet=0;this.clearFor=0;this.sightedFor=0;this.chased=false;this.met=true;}
+ /** A glimpse on the way out never shortens the calm that a capture or an escape has earned. */
+ private relieve(seconds:number){this.phase='relief';this.left=Math.max(seconds,this.left);this.quiet=0;this.clearFor=0;this.sightedFor=0;this.chased=false;this.met=true;}
  step(i:DirectorInput):readonly Order[]{
   const dt=Number.isFinite(i.dt)?Math.max(0,i.dt):0;if(dt<=0)return NONE;
   const tick=this.remember(dt,i.player,i.floor);
-  this.sightedFor=i.sighted?this.sightedFor+dt:Math.max(0,this.sightedFor-dt);
-  if(i.chase||i.contact||this.sightedFor>=DIRECTOR.glimpse){this.phase='contact';this.clearFor=0;this.chased||=i.chase;return NONE;}
+  // Full after a second: a long look must not have to be paid back before the encounter can end.
+  this.sightedFor=i.sighted?Math.min(DIRECTOR.glimpse,this.sightedFor+dt):Math.max(0,this.sightedFor-dt);if(!i.held&&this.phase!=='quiet')this.left-=dt;
+  if(i.chase||i.contact||this.sightedFor>=DIRECTOR.glimpse-1e-9){this.phase='contact';this.clearFor=0;this.chased||=i.chase;return NONE;}
   if(this.phase==='contact'){
    this.clearFor+=dt;if(this.clearFor<DIRECTOR.clear)return NONE;
-   const chased=this.chased;this.relieve(chased?this.tempo.escape:this.tempo.glimpse);if(chased)this.rest=this.left;
+   const chased=this.chased;this.relieve(chased?this.tempo.escape:this.tempo.glimpse);if(chased)this.rest=this.tempo.escape;
    return this.disperse(i);
   }
   if(i.held)return NONE;
-  if(this.phase==='relief'){this.left-=dt;if(this.left<=0){this.phase='quiet';this.quiet=0;}return NONE;}
+  if(this.phase==='relief'){if(this.left<=0){this.phase='quiet';this.quiet=this.left=0;}return NONE;}
   this.quiet+=dt;
   const a=this.ago(DIRECTOR.late);if(!a)return NONE;
   let orders:Order[]|null=null;
@@ -78,7 +80,8 @@ export class EncounterDirector{
  private find(masks:readonly DirectorMask[],id:number){for(const m of masks)if(m.id===id)return m;return null;}
  /** One district centre per live second; true on the frame that wrote one. */
  private remember(dt:number,player:Position,floor:number){
-  this.live+=dt;this.since+=dt;let wrote=false;
+  // More seconds than the trail holds would only write the same place over itself.
+  this.live+=dt;this.since=Math.min(KEEP,this.since+dt);let wrote=false;
   while(this.since>=1-1e-9){
    this.since-=1;const t=this.trail[this.head];this.head=(this.head+1)%KEEP;t.x=centre(player.x);t.z=centre(player.z);t.floor=band(floor);t.known=Number.isFinite(player.x+player.z);wrote=true;
    const a=this.ago(DIRECTOR.late);if(a)this.been.add(sectorKey(a,a.floor));
@@ -130,7 +133,8 @@ export class EncounterDirector{
    const d=this.way.path(m.position);if(d<=reach&&(d<least||d===least&&best&&m.id<best.id)){best=m;least=d;}
   }
   if(!best||alone&&Math.max(0,least-DIRECTOR.cross)/this.pace<due)return null;
-  if(alone)this.round=beat;
+  // The second follows the first as it really comes, or two would arrive together whenever the first had to wait.
+  if(alone)this.round=Math.max(beat,this.quiet+Math.max(0,least-DIRECTOR.cross)/this.pace);
   this.met=true;slot.mask=best.id;slot.stop=goal;slot.crossing=false;slot.left=DIRECTOR.life;
   return {mask:best.id,stop:goal.id,pace:this.pace};
  }

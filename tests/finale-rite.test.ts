@@ -19,9 +19,9 @@ test('the rite constants match the balance table',()=>{
 test('the ring keeps both pursuers below a sprinting visitor at every difficulty',()=>{
  assert.ok(Math.abs(finalePeakSpeed('hatred',1.2)-13.68)<1e-9);assert.ok(Math.abs(finalePeakSpeed('wrath',1.2)-19.44)<1e-9);
  assert.equal(finalePeakSpeed('hatred',.1),finalePeakSpeed('hatred',.85),'difficulty is clamped like finaleSpeed');assert.equal(finalePeakSpeed('wrath',9),finalePeakSpeed('wrath',1.2));
- assert.equal(ringScale('hatred',.85),.6);assert.equal(ringScale('hatred',1.2),.6);
+ assert.equal(ringScale('hatred',.85),.45);assert.equal(ringScale('hatred',1.2),.45);
  assert.ok(Math.abs(ringScale('wrath',1.2)-.97*9.2/19.44)<1e-12);assert.ok(Math.abs(finalePeakSpeed('wrath',1.2)*ringScale('wrath',1.2)-8.924)<1e-9);
- assert.ok(Math.abs(finalePeakSpeed('hatred',1.2)*ringScale('hatred',1.2)-8.208)<1e-9);
+ assert.ok(Math.abs(finalePeakSpeed('hatred',1.2)*ringScale('hatred',1.2)-6.156)<1e-9);
  for(const kind of KINDS)for(const d of [.5,.85,1,1.1,1.2,3]){
   const scale=ringScale(kind,d);
   assert.ok(scale>0&&scale<=.6,kind+' '+d);
@@ -118,21 +118,21 @@ test('surplus beads are accepted only after the unlock and become score',()=>{
  assert.deepEqual(lines.at(-1),{label:'余剰奉納',detail:'青2・赤2',points:1200});
 });
 
-test('the objective names the omen and the rite before the gate, and points surplus beads at the altar',()=>{
+test('the objective names the omen and the rite before the gate, in the few words the picture has room for',()=>{
  const base={blue:0,red:0,gold:0,blueOffered:0,redOffered:0,unlocked:false,finale:'hatred' as const};
- assert.deepEqual(objective('normal',{...base,red:2,omen:true}),{step:'offer',title:'何かが来る — 祭壇へ向かえ',detail:'鐘が三つ鳴る前に、祭壇への道を思い出せ'});
+ assert.deepEqual(objective('normal',{...base,red:2,omen:true}),{step:'offer',title:'祭壇へ走れ',detail:'憎悪が目を覚ます'});
  assert.equal(objective('hard',{...base,unlocked:true,omen:true}).step,'gate','a re-armed omen after the unlock still leads to the gate');
  assert.equal(objective('gallery',{...base,omen:true}).step,'explore');
  const rite=(r:{progress:number;remaining?:number},patch={})=>objective('normal',{...base,unlocked:true,rite:r,...patch});
- assert.deepEqual(rite({progress:0,remaining:8}),{step:'gate',title:'封門の儀 · 祭壇の輪の中で耐えよ',detail:'憎悪が輪の中では遅くなる · 8秒'});
- assert.equal(rite({progress:.6,remaining:3.2}).detail,'憎悪が輪の中では遅くなる · 4秒');
- assert.equal(rite({progress:.625,remaining:3.0000000001}).detail,'憎悪が輪の中では遅くなる · 3秒','float noise does not add a second');
- assert.equal(rite({progress:.5}).detail,'憎悪が輪の中では遅くなる · 4秒','remaining defaults from progress');
- assert.equal(rite({progress:0,remaining:8},{finale:'wrath'}).detail,'憤怒が輪の中では遅くなる · 8秒');
- assert.equal(rite({progress:0,remaining:8},{blue:1}).detail,'憎悪が輪の中では遅くなる · 8秒 · 余った勾玉は祭壇で点になる');
- assert.equal(objective('normal',{...base,unlocked:true,omen:true,rite:{progress:.5,remaining:4}}).title,'何かが来る — 祭壇へ向かえ','the omen outranks the rite');
- assert.deepEqual(objective('normal',{...base,unlocked:true,rite:null}),{step:'gate',title:'封門をくぐる',detail:'憎悪を振り切り、祭壇の奥の扉へ'});
- assert.equal(objective('normal',{...base,unlocked:true,red:1}).detail,'憎悪を振り切り、祭壇の奥の扉へ · 余った勾玉は祭壇で点になる');
- assert.equal(objective('normal',{...base,unlocked:true,finale:null,gold:1}).detail,'祭壇の奥の扉が開いています · 余った勾玉は祭壇で点になる');
- assert.equal(objective('normal',{...base,blue:7,omen:false,rite:null}).detail,'憎悪から逃れながら祭壇へ','no surplus hint before the unlock');
+ assert.deepEqual(rite({progress:0,remaining:8}),{step:'gate',title:'輪の中で耐えろ',detail:'あと 8 秒'});
+ assert.equal(rite({progress:.6,remaining:3.2}).detail,'あと 4 秒');
+ assert.equal(rite({progress:.625,remaining:3.0000000001}).detail,'あと 3 秒','float noise does not add a second');
+ assert.equal(rite({progress:.5}).detail,'あと 4 秒','remaining defaults from progress');
+ assert.equal(rite({progress:0,remaining:8},{finale:'wrath'}).detail,'あと 8 秒');
+ assert.equal(rite({progress:0,remaining:8},{blue:1}).detail,'あと 8 秒');
+ assert.equal(objective('normal',{...base,unlocked:true,omen:true,rite:{progress:.5,remaining:4}}).title,'祭壇へ走れ','the omen outranks the rite');
+ assert.deepEqual(objective('normal',{...base,unlocked:true,rite:null}),{step:'gate',title:'封門をくぐれ',detail:'祭壇の奥へ'});
+ assert.equal(objective('normal',{...base,unlocked:true,red:1}).detail,'祭壇の奥へ');
+ assert.equal(objective('normal',{...base,unlocked:true,finale:null,gold:1}).detail,'祭壇の奥へ');
+ assert.equal(objective('normal',{...base,blue:7,omen:false,rite:null}).detail,'憎悪が追ってくる','the detail names the pursuer until the gate is open');
 });

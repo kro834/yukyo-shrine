@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {KNOWN,KnownThreat,type Foe} from '../app/known-threat.ts';
+import {RunProgress,threatTarget,type ThreatStatus} from '../app/run-progress.ts';
 const foe=(o:Partial<Foe>={}):Foe=>({id:1,distance:12,clear:false,inView:false,pursuing:false,searching:false,...o}),read=(k:KnownThreat,dt:number,...foes:Foe[])=>({...k.step(dt,foes)});
 
 test('a searcher behind a wall, behind the back or far away is nobody\'s business',()=>{
@@ -32,4 +33,18 @@ test('a stunned or sleeping mask drops out at once; the nearest pursuer speaks',
  assert.equal(read(k,.1,foe({pursuing:true,clear:true,distance:20}),foe({id:2,pursuing:true,clear:true,distance:8})).distance,8);
  k.reset();assert.deepEqual(read(k,.1,foe()),{state:'none',remembered:0,distance:null});
  assert.equal(read(k,NaN,foe({pursuing:true,distance:NaN})).distance,KNOWN.unknown);
+});
+
+const calm={chasing:false,searching:false,hidden:false,frozen:false} as ThreatStatus,hunted=():RunProgress=>{const r=new RunProgress();for(let t=0;t<30;t++)r.step(.1,{...calm,chasing:true,distance:4});return r;};
+test('after a hunt the bar ebbs away over 2.5 seconds and ends at nothing',()=>{
+ for(const dt of [1/20,1/60,1/144]){const r=hunted(),full=r.pressure;assert.ok(full>.8);let t=0,last=full;for(;t<2.5-1e-9;t+=dt){r.step(dt,calm);assert.ok(r.pressure<last);last=r.pressure;}assert.ok(Math.abs(r.pressure-full*Math.exp(-t/2.5))<1e-6);for(;t<30&&r.pressure>0;t+=dt){last=r.pressure;r.step(dt,calm);}assert.equal(r.pressure,0);assert.ok(last>=.01&&last<.011,String(last));}
+});
+
+test('what the visitor did themselves, a capture and the finale clear the bar at once',()=>{
+ for(const end of [(r:RunProgress)=>r.step(.01,{...calm,chasing:true,frozen:true}),(r:RunProgress)=>r.step(.01,{...calm,stunned:true}),(r:RunProgress)=>r.defeated(),(r:RunProgress)=>r.settle()]){const r=hunted();end(r);assert.equal(r.pressure,0);r.step(.1,calm);assert.equal(r.pressure,0);}
+});
+
+test('the memory of a hunt weighs three tenths at most, tells no distance and yields to a mask in view',()=>{
+ for(const remembered of [1,.5,.1])assert.ok(Math.abs(threatTarget({...calm,searching:true,remembered})-.3*remembered)<1e-9);
+ assert.ok(Math.abs(threatTarget({...calm,searching:true,remembered:.1,distance:5})-.45*Math.exp(-.25))<1e-9);assert.equal(threatTarget({...calm,remembered:NaN}),0);assert.equal(threatTarget({...calm,chasing:true,distance:14,remembered:1}),.56);
 });

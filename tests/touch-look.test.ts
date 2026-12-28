@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {SwipeLook} from '../app/touch-look.ts';import {viewDelta} from '../app/view-controls.ts';import {DEFAULTS} from '../app/preferences.ts';
-const DEG=180/Math.PI,turned=(x:number)=>viewDelta('touch',x,0,0,DEFAULTS).yaw*DEG;
+const DEG=180/Math.PI,turned=(x:number)=>viewDelta('touch',x,0,DEFAULTS).yaw*DEG;
 const swipe=(points:number,ms:number,hz=60)=>{const l=new SwipeLook();l.begin(0);let sum=0;const n=Math.max(1,Math.round(ms/1000*hz));for(let i=1;i<=n;i++){l.move(-points/n,0,i/hz);sum+=turned(l.take(1/hz).x);}for(let i=0;i<30;i++)sum+=turned(l.take(1/hz).x);return sum;};
 test('slow swipes aim, two fast ones turn right round, at 60 and 120 Hz alike',()=>{
  for(const hz of [60,120]){assert.ok(Math.abs(swipe(160,900,hz)-41.25)<2);assert.ok(swipe(160,115,hz)*2>=170,`${swipe(160,115,hz)}`);}

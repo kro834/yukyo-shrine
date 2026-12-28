@@ -40,6 +40,9 @@ const KEEP=10;
 /** A new moon takes this share of the lamps on top of what the stage takes. */
 const NEW_MOON=.08;
 const EYES=1.5,LIVE=1e-6;
+/** Lamps on a wall sit a hand deep inside its footprint. A look that comes this close has reached the flame, and no wall is
+ * so thin that it could come this close from behind. */
+const GLOBE=.35;
 const around=(p:Position,half:number):Obstacle=>({minX:p.x-half,maxX:p.x+half,minZ:p.z-half,maxZ:p.z+half});
 /** Rails and machines sweep over ground that looks free while the place is being built. */
 const swept=(plan?:CircusPlan):Obstacle[]=>plan?[...plan.track.map(p=>around(p,.75)),...plan.devices.flatMap(d=>[around(d.position,1.7),around(d.control,.6)]),...plan.stations.map(s=>around(s.exit,.6))]:[];
@@ -75,15 +78,19 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   const eyes=new NightEyes(),reader=new DoorReader(),glow={doors:openings,data:new Float32Array(DARK.capacity*3),count:0};
   let gallery=false,fate=nightOf([]),breath=1,beadKey=NaN,lit=roomBeads(beads,rooms);
   // What the lantern in reach is called, and whether it burned before; `offered` is the one a press would light.
-  const prompt={id:'',again:false,progress:0};let offered:Site|null=null,struck=false;
+  const prompt={id:'',again:false,progress:0};let offered:Site|null=null;
   const named=new Set<number>(),clues=new Map<string,NoteClue>(),calls:Site[]=[],masks:{position:Position;floor:number;awake:boolean}[]=[];
-  const here={x:0,z:0},eye={x:0,y:0,z:0},spot={kana:'',colour:'blue' as District['colour'],floor:0 as 0|1|2};
+  // Asked in every step and therefore made only once.
+  const here={x:0,z:0},eye={x:0,y:0,z:0},flame={x:0,y:0,z:0},cover={torch:false,running:false,lamp:false},moment={position:here,floor:0,move:0,running:false,struck:false,finale:false,touching:null as Site|null,masks,beads},spot={kana:'',colour:'blue' as District['colour'],floor:0 as 0|1|2};
 
   // Where the visitor stands in the current step. The tests of what is in sight read these, so that none is made anew.
   let walls:Obstacle[]=site.obstacles,band=0;
-  const stand=(p:Position,elevation:number,around:Obstacle[])=>{here.x=eye.x=p.x;here.z=eye.z=p.z;eye.y=elevation+EYES;band=floorBand(elevation);walls=around;};
+  const stand=(s:Pick<SearchStep,'position'|'elevation'|'walls'>)=>{here.x=eye.x=s.position.x;here.z=eye.z=s.position.z;eye.y=s.elevation+EYES;band=floorBand(s.elevation);walls=s.walls;};
   const clear=(a:Position,b:Position)=>!segmentHits(walls,a.x,a.z,b.x,b.z);
-  const shines=(l:FateLamp)=>!lightBlocked(eye,lamps[l.id].position,walls);
+  const shines=(l:FateLamp)=>{
+    const {x,y,z}=lamps[l.id].position,way=Math.max(0,1-GLOBE/Math.hypot(x-eye.x,y-eye.y,z-eye.z));
+    flame.x=eye.x+(x-eye.x)*way;flame.y=eye.y+(y-eye.y)*way;flame.z=eye.z+(z-eye.z)*way;return !lightBlocked(eye,flame,walls);
+  };
   /** How far a lamp is made out through the haze of this stage, and whether its storeys look down on each other. */
   const reach=Math.min(80,1/STAGES[stage].density),terraced=stage==='mountain'||stage==='parallel';
   const inSight=(l:FateLamp)=>Math.hypot(l.x-here.x,l.z-here.z)<reach&&(floorBand(l.floor)===band?shines(l):terraced);
@@ -97,7 +104,6 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   const watch=()=>{
     masks.length=enemies.actors.length;
     for(let i=0;i<masks.length;i++){const e=enemies.actors[i],m=masks[i]??={position:e.position,floor:0,awake:false};m.position=e.position;m.floor=e.floor;m.awake=!e.dormant&&!isFinale(e.kind)&&e.brain.mode!=='stunned';}
-    return masks;
   };
   const answer=(e:LanternEvent,yaw:number)=>{
     const i=sites.indexOf(e.site);shine(i,e.kind==='snuffed'?.8:.5);
@@ -115,19 +121,22 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
     sites,lanterns,glow,
     get eyes(){return eyes.level;},get breath(){return breath;},get dead(){return fate.dead;},
     expose(s){
-      stand(s.position,s.elevation,s.walls);
-      const seen=exposure({torch:s.torch,running:s.running,lamp:!s.torch&&!s.running&&(!!fate.nearest(here,s.elevation,LAMP_LIT.radius,shines)||!!lanterns.flameNear(here,s.elevation,clear))});
-      eyes.step(s.dt,seen===0);return seen;
+      stand(s);
+      cover.torch=s.torch;cover.running=s.running;
+      // Whoever carries light or runs is seen as it is: only the others have to know which flame they stand beside.
+      cover.lamp=!s.torch&&!s.running&&(!!fate.nearest(here,s.elevation,LAMP_LIT.radius,shines)||!!lanterns.flameNear(here,s.elevation,clear));
+      const seen=exposure(cover);eyes.step(s.dt,seen===0);return seen;
     },
     look(s){
-      stand(s.position,s.elevation,s.walls);countRooms();
+      stand(s);countRooms();
       glow.count=doorGlow(openings,lit,here,band,eyes.level,ajar,glow.data);
       for(const r of reader.step(s.dt,here,s.yaw,band,eyes.level,openings,lit,clear,ajar))map.read(r.room,r.colour);
       map.look(s.dt,s,burning,clear);
     },
     burn(s){
-      stand(s.position,s.elevation,s.walls);struck=s.struck;
-      for(const e of lanterns.step(s.dt,s.liveDt,{position:here,floor:s.elevation,move:s.move,running:s.running,struck,finale:s.finale,touching:s.finale?lanterns.passing(here,s.elevation,clear):null,masks:watch(),beads}))answer(e,s.yaw);
+      stand(s);
+      moment.floor=s.elevation;moment.move=s.move;moment.running=s.running;moment.struck=s.struck;moment.finale=s.finale;moment.touching=s.finale?lanterns.passing(here,s.elevation,clear):null;watch();
+      for(const e of lanterns.step(s.dt,s.liveDt,moment))answer(e,s.yaw);
       // Nobody hears a flame that was lit while time stood still before it goes on.
       if(calls.length&&s.liveDt>LIVE){for(const from of calls)enemies.hear(from.position,0,fireHear(s.night.phase,s.hearers,enemies.difficulty.search));calls.length=0;}
       if(gallery)return;
@@ -142,9 +151,13 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
     },
     tolled(at){if(at){fate.toll();fate.tolled();}map.toll(at);},
     finale(from){map.toll(null);calls.length=0;lanterns.homeward(from,s=>homeLean(wayHome,s.cell));if(lanterns.lit)cues.push({kind:'homeward',count:lanterns.lit});},
-    captured(){lanterns.cancelHome(beads);eyes.reset();map.toll(null);calls.length=0;shineAll();},
+    captured(){
+      lanterns.cancelHome(beads);eyes.reset();map.toll(null);calls.length=0;shineAll();
+      // Flames that led home speak of beads again, on the sheet as well.
+      sites.forEach((s,i)=>{if(lanterns.states[i]==='lit')map.changed(s,lanterns.readings[i]!);});
+    },
     reset(mode,omens){
-      const before=fate.dead;gallery=mode==='gallery';fate=nightOf(omens);breath=1;struck=false;offered=null;calls.length=0;
+      const before=fate.dead;gallery=mode==='gallery';fate=nightOf(omens);breath=1;moment.struck=false;offered=null;calls.length=0;
       for(const id of fate.dead)signals.lamp?.(id,0,0);for(const id of before)if(!fate.dead.has(id))signals.lamp?.(id,1,0);
       lanterns.reset();eyes.reset();reader.reset();glow.count=0;named.clear();clues.clear();map.reset({whole:gallery,needsLight:mode==='nightmare'});
       if(gallery){lanterns.lightAll(beads);sites.forEach((s,i)=>map.changed(s,lanterns.readings[i]!));}
@@ -152,7 +165,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
     },
     lantern(s){
       // Whoever is hunted has no time for it: the press belongs to a door.
-      stand(s.position,s.elevation,s.walls);offered=s.finale||struck?null:lanterns.active??lanterns.near(here,s.yaw,s.elevation,clear);if(!offered)return null;
+      stand(s);offered=s.finale||moment.struck?null:lanterns.active??lanterns.near(here,s.yaw,s.elevation,clear);if(!offered)return null;
       if(offered!==lanterns.active)prompt.again=lanterns.states[sites.indexOf(offered)]==='snuffed';
       prompt.id=offered.district.kana;prompt.progress=lanterns.progress;return prompt;
     },

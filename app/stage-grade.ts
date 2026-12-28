@@ -1,8 +1,6 @@
 import type {Rgb,StageLook} from './stage-look.ts';
 /** The film: three's AgX with the stage's grade between its curve and its outset. The numbers live in stage-look.ts. */
 export type Development=Pick<StageLook,'exposure'|'contrast'|'satLo'|'satHi'|'shadow'|'high'>;
-/** Everything has moved into the look; only the world still asks. */
-export const stageGrade=(_stage:string):null=>null;
 type M3=number[][];
 const IN:M3=[[.856627153315983,.0951212405381588,.0482516061458583],[.137318972929847,.761241990602591,.101439036467562],[.11189821299995,.0767994186031903,.811302368396859]],TO2020:M3=[[.6274,.3293,.0433],[.0691,.9195,.0113],[.0164,.0880,.8956]];
 const OUTSET:M3=[[1.1271005818144368,-.11060664309660323,-.016493938717834573],[-.1413297634984383,1.157823702216272,-.016493938717834257],[-.14132976349843826,-.11060664309660294,1.2519364065950405]],TO709:M3=[[1.6605,-.5876,-.0728],[-.1246,1.1329,-.0083],[-.0182,-.1006,1.1187]];

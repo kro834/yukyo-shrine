@@ -52,23 +52,11 @@ export function mappedInput(pad: Pad | null, mapping: PadMapping | null): PadInp
   return withRaw({move:stick(axes[0],axes[1]),look:stick(axes[2],axes[3]),sprint:!!pad.buttons[mapping.sprint]?.pressed},{mx:axes[0],my:axes[1],lx:axes[2],ly:axes[3]});
 }
 
-export function readGamepad(pad: Pad | null) { return mappedInput(pad,pad?defaultMapping(pad):null); }
-export function canNavigate(hidden:boolean,focused:boolean,guideOpen:boolean) { return !hidden&&focused&&!guideOpen; }
-
+/** Which of several pads is in use, and how its sticks are read. */
 export class GamepadSession {
-  mode: 'touch' | 'gamepad' = 'touch';
-  selected: number | null = null;
-  mappings = new Map<string,PadMapping|null>();
+  private selected: number | null = null;
+  private mappings = new Map<string,PadMapping|null>();
   private samples = new Map<number,number[]>();
-  private controllerActive=false;
-  allowsMenuPointer() { return !this.controllerActive; }
-  useTouch() {
-    // A controller/OS can emit mouse events while a stick is held. Those events
-    // must not reveal the on-screen controls or cursor during navigation.
-    if(this.controllerActive)return false;
-    this.mode='touch';
-    return true;
-  }
   setMapping(pad:Pad,mapping:PadMapping) { if(validMapping(mapping,pad))this.mappings.set(mappingKey(pad),mapping); }
   poll(pads: readonly (Pad|null)[]) {
     const connected=pads.filter((p):p is Pad=>!!p&&p.connected!==false);
@@ -84,20 +72,17 @@ export class GamepadSession {
       return {pad,index,input,mapping,active,intent};
     });
     for(const index of this.samples.keys())if(!candidates.some(c=>c.index===index))this.samples.delete(index);
-    if(this.selected!==null&&!candidates.some(c=>c.index===this.selected)){this.selected=null;this.mode='touch';}
     const current=candidates.find(c=>c.intent)
       ?? candidates.find(c=>c.index===this.selected)
       ?? candidates.find(c=>c.active)
       ?? candidates.find(c=>c.mapping)
       ?? candidates[0];
-    this.controllerActive=candidates.some(c=>c.mapping&&c.active);
-    if(current){this.selected=current.index;if(this.controllerActive)this.mode='gamepad';}
-    else this.mode='touch';
-    return {pad:current?.pad??null,input:current?.input??neutral(),mapping:current?.mapping??null,mode:this.mode};
+    this.selected=current?.index??null;
+    return {pad:current?.pad??null,input:current?.input??neutral()};
   }
 }
 
-// Guided calibration is available only in the guide, for unusual USB drivers.
+/** Learns the four directions of a pad with an unusual driver, one after the other; any button ends it. */
 export class PadCalibration {
   step=0;
   waitingForRelease=false;

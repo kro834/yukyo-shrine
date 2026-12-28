@@ -75,7 +75,7 @@ void test('only a waking mask that lingers snuffs a flame, and never while time 
  l=lit();run(l,2.1,{masks:mask()});assert.equal(l.near({x:1.55,z:.4},0,0,clear),sites[0]);l.begin(sites[0]);const [again]=run(l,1.3);assert.ok(again.kind==='lit'&&again.again);
 });
 void test('a lantern is offered from in front, close by, on its floor and without a wall between',()=>{
- const l=new CrossingLanterns(sites,at),p={x:1.55,z:.5};assert.equal(l.near(p,0,0,clear),sites[0]);assert.equal(l.near(p,Math.PI,0,clear),null);assert.equal(l.passing(p,0,clear),sites[0]);
+ const l=new CrossingLanterns(sites,at),p={x:1.55,z:.5};assert.equal(l.near(p,0,0,clear),sites[0]);assert.equal(l.near(p,Math.PI,0,clear),null);assert.equal(l.near(p,Math.PI/180*58,0,clear),sites[0]);assert.equal(l.near(p,Math.PI/180*62,0,clear),null);assert.equal(l.passing(p,0,clear),sites[0]);
  assert.equal(l.near({x:1.55,z:.95},0,0,clear),null);assert.equal(l.near(p,0,4.8,clear),null);assert.equal(l.near(p,0,0,()=>false),null);assert.equal(l.near({x:NaN,z:0},0,0,clear),null);
  let end={x:0,z:0};l.near(p,0,0,(_,b)=>{end=b;return true;});const b=lanternBlocker(sites[0]);assert.ok(end.z>b.maxZ+.05,'its own body never hides it');
  assert.equal(l.flameNear(p,0),null);l.lightAll([]);assert.equal(l.near(p,0,0,clear),null,'nothing to do at a burning one');assert.equal(l.flameNear(p,0),sites[0]);assert.equal(l.flameNear(p,0,()=>false),null);assert.equal(l.flameNear(p,4.8),null);assert.equal(l.flameNear({x:1.55,z:1},0),null);
@@ -92,6 +92,9 @@ void test('in the finale flames light in passing, burn in order of distance and 
 void test('a flame that is called home while a passer-by relights it answers once',()=>{
  const l=new CrossingLanterns(sites,at);l.begin(sites[0]);run(l,1.3);run(l,2.1,{masks:[{position:sites[0].corner,floor:0,awake:true}]});assert.equal(l.states[0],'snuffed');
  l.homeward({x:0,z:0},()=>3);assert.equal(l.step(1/60,1/60,input({finale:true,touching:sites[0]})).length,1);assert.deepEqual(run(l,1,{finale:true}),[]);assert.equal(l.states[0],'homeward');assert.equal(l.active,null);
+});
+void test('a lantern with no way left to walk still changes its light',()=>{
+ const l=new CrossingLanterns(sites,at);l.begin(sites[0]);run(l,1.3);l.homeward({x:0,z:0},()=>null);const events=run(l,.2,{finale:true});assert.equal(events.length,1);assert.equal(events[0].site,sites[0]);assert.equal(l.states[0],'homeward');assert.equal(l.readings[0]!.lean,null);
 });
 void test('broken clocks change nothing',()=>{
  const l=new CrossingLanterns(sites,at);l.begin(sites[0]);for(const dt of [NaN,-1])l.step(dt,dt,input());assert.equal(l.progress,0);assert.ok(run(l,1.3).length===1);
@@ -114,6 +117,22 @@ void test('all lanterns are few draws of few triangles, drawn only where they ar
  const leans=l.readings.filter(r=>r!.lean!==null).length;assert.equal(flames.geometry.instanceCount,2+1+2+leans);
  for(let i=1;i<12;i++)mesh.update(l,i/60,x=>x<10);assert.deepEqual(bodies.map(b=>b.count),[1,0,0,1]);for(let i=0;i<3;i++)mesh.update(l,1,()=>false);assert.equal(flames.visible,false);assert.ok(bodies.every(b=>!b.visible));
  mesh.dispose();assert.equal(scene.children.length,0);
+});
+void test('a new run begins dark and a house without lanterns draws nothing',()=>{
+ const scene=new THREE.Scene(),l=new CrossingLanterns(sites,at),mesh=createCrossingLanterns(scene,sites,{finish(){}}),flames=scene.children.find(c=>c.name==='crossing-flames') as THREE.Mesh<THREE.InstancedBufferGeometry>,glow=(scene.children.find(c=>c instanceof THREE.InstancedMesh) as THREE.InstancedMesh).geometry.getAttribute('lanternGlow');
+ l.lightAll([bead('a',5,5)]);for(let i=0;i<20;i++)mesh.update(l,i/60,()=>true);assert.ok(flames.visible&&glow.getX(0)>0);
+ l.reset();mesh.update(l,20/60,()=>true);assert.equal(flames.visible,false,'the last run does not die down in the new one');assert.equal(glow.getX(0),0);mesh.dispose();
+ const none=new THREE.Scene(),empty=createCrossingLanterns(none,[],{finish(){}});empty.update(new CrossingLanterns([],at),0,()=>true);assert.ok(none.children.every(c=>!c.visible));empty.dispose();
+});
+void test('flames catch one after the other, lean by 35 degrees and leave no texture behind',()=>{
+ const scene=new THREE.Scene(),one=sites.slice(0,1),l=new CrossingLanterns(one,()=>list[0]);let material:THREE.MeshStandardMaterial|null=null;const mesh=createCrossingLanterns(scene,one,{finish:m=>{material=m;}}),flames=(scene.children.find(c=>c.name==='crossing-flames') as THREE.Mesh<THREE.InstancedBufferGeometry>).geometry;
+ const beads=[bead('a',5,5),bead('b',6,6)],shader={uniforms:{} as Record<string,{value:unknown}>,vertexShader:'',fragmentShader:''};material!.onBeforeCompile(shader as never,null as never);const gone:string[]=[];for(const k of ['lanternGrain','lanternInk'])(shader.uniforms[k].value as THREE.Texture).addEventListener('dispose',()=>gone.push(k));
+ let t=0;const show=(seconds:number)=>{for(let i=0;i<Math.round(seconds*60);i++)mesh.update(l,t+=1/60,()=>true);return flames.instanceCount;};show(.5);l.begin(one[0]);run(l,1.3,{beads});assert.equal(show(.3),1);assert.equal(show(.4),2);
+ l.readings[0]!.lean=2;show(3);const lean=flames.getAttribute('flameLean');assert.ok(Math.abs(lean.getX(0)-35*Math.PI/180)<.01&&Math.abs(lean.getY(0))<.01,'east');mesh.dispose();assert.deepEqual(gone.sort(),['lanternGrain','lanternInk']);
+});
+void test('four builds follow the kind of the district, equal crossings are settled from the west',()=>{
+ const build=(kind:string)=>{const sector=[{id:'a',row:0,col:0,x1:-8,x2:8,z1:-8,z2:8,kind}],cells=[[2,0],[0,2],[0,-2],[-2,0]],nodes=new Map(cells.map(([x,z])=>[x+','+z,{x:x*4,z:z*4}]));return lanternSites(districts(sector),sector,nodes,new Map([...nodes.keys()].map(k=>[k,['','','']])),()=>false,[])[0];};
+ assert.deepEqual(['hall','passage','stone','cave','field','factory','bath','cistern','shop','yokocho'].map(k=>build(k).family),['wood','wood','stone','stone','stone','iron','iron','iron','paper','paper']);assert.equal(build('hall').cell,'-2,0');
 });
 void test('the cue tells an empty district from one whose beads lie upstairs',()=>{
  const cue=(o:object,again=false)=>lanternCue({kind:'lit',site:sites[0],again,reading:{colour:'blue',count:0,lean:null,upstairs:false,...o}});

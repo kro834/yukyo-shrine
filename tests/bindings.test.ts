@@ -44,3 +44,15 @@ test('glyphs name what this hand holds',()=>{
  for(const a of [...ACTIONS,'move','look','confirm','cancel'] as const)for(const d of ['touch','kbm','pad'] as const)for(const f of ['playstation','letters','place'] as const){const v=g(a,d,f);assert.ok(v.aria,a+d);assert.ok(v.label||v.shape==='place',a+d+f);}
  for(let i=0;i<18;i++)for(const f of ['playstation','letters','place'] as const)assert.ok(tokenGlyph('Pad'+i,f).aria.length>1);
 });
+test('the one input table, word for word',()=>{
+ assert.deepEqual(DEFAULT_BINDINGS.pad,{sprint:['Pad4'],sprintLock:['Pad10'],crouch:['Pad3','Pad11'],use:['Pad1'],light:['Pad5'],burst:['Pad7'],timeStop:['Pad6'],mirror:['Pad2'],item:['Pad17','Pad12'],bell:['Pad14'],ward:['Pad15'],turn:['Pad0'],map:['Pad8','Pad13'],menu:['Pad9']});
+ assert.deepEqual(DEFAULT_BINDINGS.keys,{forward:['KeyW'],back:['KeyS'],left:['KeyA'],right:['KeyD'],sprint:['ShiftLeft','ShiftRight'],sprintLock:[],crouch:['KeyC'],use:['KeyE','Mouse0'],light:['KeyF'],burst:['KeyQ','Mouse2'],timeStop:['KeyT'],mirror:['KeyV'],item:['KeyR'],bell:['Digit1'],ward:['Digit2'],turn:['Space','Mouse1'],map:['Tab','KeyM'],menu:['KeyP']});
+});
+test('no stored table, however broken, leaves an indispensable action without a key or a key with two',()=>{
+ // The default of `use` is taken back from `forward`, which had already been checked.
+ const b=sanitizeBindings({keys:{forward:['KeyE'],use:[]}});assert.deepEqual([b.keys.forward,b.keys.use],[['KeyW'],['KeyE']]);
+ let seed=1;const r=(n:number)=>Math.floor((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296*n),some=['KeyW','KeyA','KeyS','KeyD','KeyE','KeyP','Mouse0','Escape','Pad1','Pad9','Pad3',5,null,'KeyZ'];
+ for(let n=0;n<4000;n++){const family=()=>Object.fromEntries(ACTIONS.filter(()=>r(2)).map(a=>[a,Array.from({length:r(4)},()=>some[r(some.length)])])),t=sanitizeBindings({keys:family(),pad:family()});
+  for(const f of ['keys','pad'] as const){const all=tokens(t,f);assert.equal(new Set(all).size,all.length);assert.ok(!all.some(x=>isReserved(f,x)));for(const a of f==='keys'?[...walk,'use','menu'] as ActionId[]:['use','menu'] as const)assert.ok(t[f][a]?.length,f+' '+a);}
+  assert.deepEqual(sanitizeBindings(JSON.parse(JSON.stringify(t))),t);}
+});

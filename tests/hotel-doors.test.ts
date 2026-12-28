@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {hotelDoors} from '../app/hotel-doors.ts';
-import {Doors,hotelLeafBounds,type DoorSpec} from '../app/shrine-gameplay.ts';
+import {Doors,hotelLeafBounds} from '../app/shrine-gameplay.ts';
+import type {DoorSpec} from '../app/shrine-layout.ts';
 
 const specs:DoorSpec[]=[{x:0,z:4,alongX:true},{x:8,z:0,alongX:false},{x:0,z:60,alongX:true,floor:4.8}].map((d,i)=>({id:'d'+i,material:'wood',opening:1.35,...d}) as unknown as DoorSpec);
 const raise=()=>{const scene=new THREE.Scene(),doors=new Doors(specs),paint=new THREE.MeshStandardMaterial(),leaves=hotelDoors(scene,doors,paint,paint,paint),mesh=(name:string)=>scene.getObjectByName(name) as THREE.InstancedMesh;return {scene,doors,leaves,mesh};};

@@ -2,11 +2,14 @@
  *
  *   node scripts/playthrough.mjs [--view 1280x720,390x844,…] [--device kbm|pad|touch] [--switch pad,kbm]
  *        [--stage shrine] [--mode normal] [--route gold|red|blue] [--caught] [--tour] [--all] [--hud] [--text 1.5]
- *        [--quality high] [--sharp] [--seed 17] [--base http://localhost:5176] [--out folder] [--budget 330] [--pictures off]
+ *        [--quality high] [--sharp] [--seed 17] [--base http://localhost:5176] [--out folder] [--budget 330] [--pictures off] [--blind]
  *
  * It needs a development server: it reads the world through window.__yukyo, but it only ever acts through the devices.
  * --tour opens every screen and tries every tool, but does not walk the night to its end. --all plays the three main
- * windows in full and tours the other six. Behind the page the world is drawn at half size, with --sharp at full size. The exit code is 1 when a promise is broken; report.json holds everything. */
+ * windows in full and tours the other six. Behind the page the world is drawn at half size, with --sharp at full size.
+ * --blind never draws the world at all: for the rules and the shell, when no shader and no picture matter. --budget counts the page's own working
+ * seconds, so that a machine busy with other things does not end the run. The exit code is 1 when a promise is broken;
+ * report.json holds everything. */
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {loadavg} from 'node:os';
 import path from 'node:path';
@@ -39,12 +42,14 @@ const FULL=['1280x720','390x844','844x390'],TOUR=['1920x1080','320x568','568x320
 // --- Options ---------------------------------------------------------------------------------------------------------
 const args=process.argv.slice(2),flag=n=>args.includes('--'+n),opt=(n,d)=>{const i=args.indexOf('--'+n);return i<0||i+1>=args.length?d:args[i+1];};
 if(flag('help')){console.log('See the head of scripts/playthrough.mjs.');process.exit(0);}
-const o={base:opt('base',process.env.BASE??'http://localhost:5176').replace(/\/$/,''),stage:opt('stage','shrine'),mode:opt('mode','normal'),route:opt('route','gold'),device:opt('device',null),change:opt('switch','').split(',').filter(Boolean),caught:flag('caught'),tour:flag('tour'),hud:flag('hud'),text:Number(opt('text','1')),quality:opt('quality',null),seed:Number(opt('seed','17')),out:opt('out',path.join(process.cwd(),'work','playthrough')),budget:Number(opt('budget','330')),pictures:opt('pictures','on')!=='off'};
+const o={base:opt('base',process.env.BASE??'http://localhost:5176').replace(/\/$/,''),stage:opt('stage','shrine'),mode:opt('mode','normal'),route:opt('route','gold'),device:opt('device',null),change:opt('switch','').split(',').filter(Boolean),caught:flag('caught'),tour:flag('tour'),hud:flag('hud'),text:Number(opt('text','1')),quality:opt('quality',null),seed:Number(opt('seed','17')),out:opt('out',path.join(process.cwd(),'work','playthrough')),budget:Number(opt('budget','330')),pictures:opt('pictures','on')!=='off'&&!flag('blind')};
 const views=flag('all')?[...FULL,...TOUR]:opt('view','1280x720').split(',');
 for(const d of [o.device,...o.change])if(d&&!['kbm','pad','touch'].includes(d)){console.error('Unknown device '+d+'.');process.exit(2);}
 if(!['gold','red','blue'].includes(o.route)){console.error('Unknown route '+o.route+'.');process.exit(2);}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),round=(v,n=0)=>Number(v.toFixed(n));
 class Stop extends Error{}
+/** Whoever ends the robot from outside still gets the report of what it has seen. */
+let ended=null;for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{if(ended)process.exit(1);ended='ended from outside';});
 
 // --- One night -------------------------------------------------------------------------------------------------------
 async function play(view,{tour}){
@@ -53,17 +58,20 @@ async function play(view,{tour}){
  const r={view,device:first,stage:o.stage,mode:o.mode,finished:false,reached:'start',steps:[],checks:[],screens:{},hitches:[],pictures:[]};
  // The first night draws no omen, so every run starts from the same rules; a phone always starts on its own quality.
  const prefs={revision:2,stickSensitivity:1,touchSensitivity:1,mouseSensitivity:1,textScale:o.text,...(o.quality?{quality:o.quality}:{})};
- const b=await openBrowser({width,height,touch:first==='touch',base:o.base,seed:o.seed,storage:{'yukyo-preferences-v1':prefs}}),{page,cdp}=b;let device=null,s={},lastSlow=0,fresh=true;
- const seconds=()=>round((Date.now()-began)/1000,1),say=t=>{r.steps.push({at:seconds(),t});if(!flag('quiet'))console.log(('  '+seconds()).slice(-7)+' s  '+t);},check=(name,ok,detail='')=>{r.checks.push({name,ok:!!ok,detail:String(detail)});if(!ok)say('FAIL '+name+(detail?' ('+detail+')':''));return !!ok;};
- const qa=(name,...a)=>page.evaluate(({name,a})=>window.__qa[name](...a),{name,a}),late=()=>(Date.now()-began)/1000>o.budget;
+ const b=await openBrowser({width,height,touch:first==='touch',base:o.base,seed:o.seed,storage:{'yukyo-preferences-v1':prefs},blind:flag('blind')}),{page,cdp}=b;let device=null,s={},seen=0,open=[],fresh=true;
+ let worked=0;const seconds=()=>round((Date.now()-began)/1000,1),say=t=>{r.steps.push({at:seconds(),t});if(!flag('quiet'))console.log(('       '+seconds()).slice(-7)+' s  '+t);},check=(name,ok,detail='')=>{r.checks.push({name,ok:!!ok,detail:String(detail)});if(!ok)say('FAIL '+name+(detail?' ('+detail+')':''));return !!ok;};
+ const qa=(name,...a)=>page.evaluate(({name,a})=>window.__qa[name](...a),{name,a}),late=()=>!!ended||worked/1000>o.budget;
+ /** A frame counts as slow only if the thread was really busy that long; the rest was the machine working for others. */
+ const settle=busy=>{worked+=busy;for(const f of open)r.hitches.push({...f,cpu:Math.round(Math.min(busy,f.ms)),stood:f.stood&&busy>50});open=[];};
  const step=async(n=1,render=false)=>{
-  if(late())throw new Stop('out of time after '+o.budget+' s');s=await page.evaluate(({n,render})=>window.__qa.advance(n,{render}).then(s=>({...s,slow:window.__qa.slow.length})),{n,render});
-  // A frame counts as slow only if the thread was really busy that long; the rest was the machine working for others.
-  const busy=await b.cpu();if(s.slow>lastSlow){const list=await page.evaluate(i=>window.__qa.slow.slice(i),lastSlow);lastSlow=s.slow;for(const f of list)r.hitches.push({...f,cpu:Math.round(Math.min(busy,f.ms)),stood:!fresh&&busy>50});}
-  return s;
+  if(late())throw new Stop(ended??'still not done after '+o.budget+' s of work');
+  // The meter is read on the way to the next frames and so tells about the last ones: one journey to the page instead of two.
+  const [busy,now]=await Promise.all([b.cpu(),page.evaluate(({n,render,seen})=>window.__qa.advance(n,{render}).then(s=>({...s,slow:window.__qa.slow.slice(seen)})),{n,render,seen})]);
+  settle(busy);seen+=now.slow.length;open=now.slow.map(f=>({...f,stood:!fresh}));s=now;return s;
  };
  const find=async list=>{for(const q of list){const hit=await qa('locate',q);if(hit)return {...hit,q};}return null;};
- const wait=async(test,ms,what)=>{const from=Date.now();for(;;){const v=await test();if(v)return v;if(Date.now()-from>ms)throw new Stop('waited '+Math.round(ms/1000)+' s for '+what);await sleep(120);}};
+ // Whatever is waited for takes longer where other programs want the processor too.
+ const wait=async(test,ms,what)=>{const from=Date.now();ms*=clamp(loadavg()[0]/4,1,20);for(;;){const v=await test();if(v)return v;if(Date.now()-from>ms)throw new Stop('waited '+Math.round(ms/1000)+' s for '+what);await sleep(120);}};
  const idle=n=>step(n);
 
  /** Photographs a screen at full size and measures what is written and pressed on it. */
@@ -72,9 +80,9 @@ async function play(view,{tour}){
   r.screens[name]={words:a.words,controls:a.controls,nodes:a.nodes,faults:a.faults};
   if(!o.pictures)return;
   const file=path.join(out,String(r.pictures.length).padStart(2,'0')+'-'+name+'.png');
-  try{await qa('canvasShare',flag('sharp')?1:.5);const before=fresh;fresh=true;await step(1,true);fresh=before;const data=await page.screenshot({path:file,timeout:60000});r.pictures.push({label:name,file,data});}
+  try{await qa('canvasShare',flag('sharp')?1:.5);const before=fresh;fresh=true;await step(1,true);fresh=before;const data=await page.screenshot({path:file,timeout:600000});r.pictures.push({label:name,file,data});}
   catch(e){if(e instanceof Stop)throw e;r.pictures.push({label:name,file:null});say('no picture of '+name+': '+e.message.split('\n')[0]);}
-  finally{await qa('canvasShare',.12);await b.cpu();}
+  finally{await qa('canvasShare',.12);settle(await b.cpu());}
  };
 
  // Devices: what a hand does, as events of the browser ---------------------------------------------------------------
@@ -197,7 +205,7 @@ async function play(view,{tour}){
    if(w.still>2600){tries++;if(tries>5)return 'lost';await device.stop();if(w.door?.shut&&Math.abs(w.door.turn)<1)await device.tap('use');else for(let i=0;i<3;i++)await move({turn:tries%2?1:-1,forward:-1},5);p=await plan();if(!p)return 'lost';await step(1);continue;}
    // Doors that give way to the body need no key; the others are asked for it once, standing close enough that no neighbour answers.
    if(w.door?.shut&&w.door.away<2.1&&Math.abs(w.door.turn)<.5&&paces-pressed>12&&(s.focus==='door'||s.focus===null)&&w.still>60){pressed=paces;await device.tap('use');}
-   const turn=w.turn,sharp=Math.abs(turn);await move({turn,forward:sharp<.75?1:0,run:run&&sharp<.45&&(w.rest>2.2||close>1)&&!(w.door?.shut)},sharp>.75?4:w.rest<2?3:6,paces%24===0);paces++;
+   const turn=w.turn,sharp=Math.abs(turn);await move({turn,forward:sharp<.75?1:0,run:run&&sharp<.45&&(w.rest>2.2||close>1)&&!(w.door?.shut)},sharp>.75?4:w.rest<2?3:sharp<.06&&w.rest>5&&!w.door?12:6,paces%24===0);paces++;
   }
  };
 
@@ -290,7 +298,7 @@ async function play(view,{tour}){
 
  // From the title to the result --------------------------------------------------------------------------------------------
  try{
-  say(view+', '+first+', load '+loadavg()[0].toFixed(1));await page.goto(b.base+'/',{waitUntil:'load',timeout:90000});
+  say(view+', '+first+', load '+loadavg()[0].toFixed(1));await page.goto(b.base+'/',{waitUntil:'load',timeout:900000});
   await wait(()=>page.evaluate(()=>!!window.__qa&&!!document.querySelector('button')&&['title','select'].includes(window.__qa.snapshot().phase)),90000,'the title');r.reached='title';say('title');
   await page.evaluate(()=>document.fonts.ready);
   await step(2,true);await use(first);await idle(20);await screen('title');
@@ -303,14 +311,14 @@ async function play(view,{tour}){
   const tasks=await page.evaluate(()=>{window.__qa.mark('veil');return window.__qa.tasks.length;}),chosen=await find(UI.mode(o.mode));if(!chosen)throw new Stop('cannot find the mode '+o.mode);await device.press(chosen);await idle(3);
   const enter=await find(UI.enter);if(enter)await device.press(enter);const pressed=Date.now();await page.evaluate(()=>window.__qa.release());
   if(await page.evaluate(()=>!!window.__yukyo?.store)){
-   await sleep(900);r.reached='veil';if(o.pictures)await page.screenshot({path:path.join(out,String(r.pictures.length).padStart(2,'0')+'-veil.png'),timeout:60000}).then(data=>r.pictures.push({label:'veil',data}),()=>say('no picture of the veil'));
+   await sleep(900);r.reached='veil';if(o.pictures)await page.screenshot({path:path.join(out,String(r.pictures.length).padStart(2,'0')+'-veil.png'),timeout:600000}).then(data=>r.pictures.push({label:'veil',data}),()=>say('no picture of the veil'));
    await wait(()=>page.evaluate(()=>['ready','play','fault'].includes(window.__qa.snapshot().phase)),150000,'the end of the veil');
    const long=await page.evaluate(i=>Math.max(0,...window.__qa.tasks.slice(i).map(t=>t.ms)),tasks);r.veil={seconds:round((Date.now()-pressed)/1000,1),longest:Math.round(long),load:round(loadavg()[0],1)};
    check('no task over 50 ms behind the veil',long<=50||loadavg()[0]>5,Math.round(long)+' ms at load '+r.veil.load);await step(2,true);await screen('ready');
   }
   await step(2,true);if(!await regain())throw new Stop('play does not begin, the phase is '+s.phase);r.reached='play';say('play, seed '+s.seed);
   if(device.kind==='kbm')check('the mouse is captured',s.locked);
-  await step(4,true);await step(4,true);deaths=s.deaths;const ready=await page.evaluate(()=>{window.__qa.mark('play');return window.__qa.links.length;});fresh=false;await b.cpu();lastSlow=await page.evaluate(()=>window.__qa.slow.length);r.hitches=[];
+  await step(4,true);await step(4,true);deaths=s.deaths;const ready=await page.evaluate(()=>{window.__qa.mark('play');return window.__qa.links.length;});settle(await b.cpu());fresh=false;r.hitches=[];
   await idle(30);await screen('play');await tools();if(o.hud)await profile();await menus();
   if(o.caught)await beCaught();
   if(!tour){
@@ -332,27 +340,27 @@ async function play(view,{tour}){
    await device.stop();await idle(30);r.finished=check('the result appears',s.completed&&s.phase==='result',s.phase);r.reached=s.phase;await screen('result');
    const buttons=await find(UI.resultButtons);check('the result offers a way on',!!buttons);if(buttons&&device.kind==='pad'){await qa('padSet',{buttons:{[PAD.down]:1}});await step(3);await qa('padSet',{buttons:{[PAD.down]:0}});await step(3);check('the pad moves on the result',await page.evaluate(()=>document.activeElement?.tagName==='BUTTON'));}
   }else r.finished=true;
-  const links=await page.evaluate(i=>window.__qa.links.slice(i),ready),bad=r.hitches.filter(h=>h.stood);r.links=links;r.drawn=await page.evaluate(()=>{const d=window.__qa.lengths.filter(l=>l.drawn&&!['start','veil'].includes(l.where)).map(l=>l.ms).sort((a,b)=>a-b);return {frames:d.length,p50:d[d.length>>1],p95:d[Math.floor(d.length*.95)]};});
+  settle(await b.cpu());const links=await page.evaluate(i=>window.__qa.links.slice(i),ready),bad=r.hitches.filter(h=>h.stood);r.links=links;r.drawn=await page.evaluate(()=>{const d=window.__qa.lengths.filter(l=>l.drawn&&!['start','veil'].includes(l.where)).map(l=>l.ms).sort((a,b)=>a-b);return {frames:d.length,p50:d[d.length>>1],p95:d[Math.floor(d.length*.95)]};});
   check('no shader is built after the veil',!links.length,links.length+': '+[...new Set(links.map(l=>l.name))].slice(0,6).join(', '));check('no frame over 50 ms after the veil',!bad.length,bad.length+', worst '+Math.max(0,...bad.map(h=>h.cpu))+' ms');
  }catch(e){
   r.stopped=e.message.split('\n')[0];check('the run is not interrupted',false,r.stopped);if(!(e instanceof Stop))r.stack=e.stack;
-  try{fresh=true;const budget=o.budget;o.budget=1e9;await screen('stopped');o.budget=budget;r.state=s;}catch{/* the page is gone */}
+  try{fresh=true;const late=worked;worked=-1e9;const why=ended;ended=null;await screen('stopped');worked+=late+1e9;ended=why;r.state=s;}catch{/* the page is gone */}
  }finally{
   // A broken shader or a lost module shows in the log even when the robot went on.
   r.rejections=await page.evaluate(()=>window.__qa.rejections).catch(()=>[]);r.troubles=b.troubles;const errors=b.troubles.filter(t=>t.kind!=='warning');check('no error in the console',!errors.length,errors.length+': '+(errors[0]?.text??''));check('no unhandled rejection',!r.rejections.length,r.rejections[0]);
   for(const kind of ['small text','small target','outside the window','cut off','overlap','page scrolls']){const all=Object.entries(r.screens).flatMap(([n,x])=>x.faults.filter(f=>f.kind===kind).map(f=>n+': '+(f.text||f.at)+' '+f.detail));check('nothing with '+kind,!all.length,all.length+', '+all[0]);}
   const kept=r.pictures.filter(p=>p.data);if(kept.length)await contactSheet(b.context,kept,{columns:width>height?4:6,width:width>height?480:260,file:path.join(out,'sheet.png')}).then(f=>{r.sheet=f;},()=>{});
-  r.seconds=seconds();r.virtual=Math.round((s.t??0)/1000);r.replans=replans;for(const p of r.pictures)delete p.data;await b.close();
+  r.seconds=seconds();r.worked=Math.round(worked/1000);r.virtual=Math.round((s.t??0)/1000);r.replans=replans;for(const p of r.pictures)delete p.data;await b.close();
   writeFileSync(path.join(out,'report.json'),JSON.stringify(r,null,1));
  }
  return r;
 }
 
 let broken=0;const results=[];
-for(const [i,view] of views.entries()){const tour=o.tour||flag('all')&&i>=FULL.length;let r=await play(view,{tour});
+for(const [i,view] of views.entries()){if(ended)break;const tour=o.tour||flag('all')&&i>=FULL.length;let r=await play(view,{tour});
  // Where many programs share the memory, the kernel takes the browser first. That says nothing about the game.
- for(let again=0;again<2&&r.troubles.some(t=>t.text==='the page crashed');again++){console.log('  the browser was killed, once more');r=await play(view,{tour});r.retried=again+1;}
+ for(let again=0;again<2&&!ended&&r.troubles.some(t=>t.text==='the page crashed');again++){console.log('  the browser was killed, once more');r=await play(view,{tour});r.retried=again+1;}
  results.push(r);const bad=r.checks.filter(c=>!c.ok);broken+=bad.length;
- console.log('\n'+r.view+' '+r.device+': '+(r.finished?'finished':'reached '+r.reached)+' in '+r.seconds+' s ('+r.virtual+' s of play), '+r.checks.length+' checks, '+bad.length+' broken'+(r.sheet?', '+r.sheet:''));for(const c of bad)console.log('  - '+c.name+(c.detail?': '+c.detail:''));}
+ console.log('\n'+r.view+' '+r.device+': '+(r.finished?'finished':'reached '+r.reached)+' in '+r.seconds+' s ('+r.worked+' s of work, '+r.virtual+' s of play), '+r.checks.length+' checks, '+bad.length+' broken'+(r.sheet?', '+r.sheet:''));for(const c of bad)console.log('  - '+c.name+(c.detail?': '+c.detail:''));}
 if(results.length>1)writeFileSync(path.join(o.out,'summary.json'),JSON.stringify(results.map(({view,device,finished,reached,seconds,checks})=>({view,device,finished,reached,seconds,broken:checks.filter(c=>!c.ok)})),null,1));
 void FRAME;process.exit(broken?1:0);

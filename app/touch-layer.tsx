@@ -22,10 +22,10 @@ const inPlay=(s:HudState)=>s.phase==='ready'||s.phase==='play';
 const seconds=(e:Event)=>{const now=performance.now();return (Math.abs(now-e.timeStamp)<1000?e.timeStamp:now)/1000;};
 const ownUi=(e:Event)=>e.target instanceof Element&&!!e.target.closest('[data-ui]');
 function usePick<S extends string|number|boolean|null>(store:Store<HudState>,pick:(s:HudState)=>S):S{const get=()=>pick(store.get());return useSyncExternalStore(store.subscribe,get,get);}
-/** 開ける: the sign that carries the meaning large, the rest small beside it. Four signs stand two and two. */
-const Word=({text,face}:{text:string;face?:KeyFace})=>text.length>3
+/** 開ける: the sign that carries the meaning large, the rest small beside it; a storey (2Fへ) keeps its F. Four signs stand two and two. */
+const Word=({text,face}:{text:string;face?:KeyFace})=>{const head=/^\d/.test(text)?2:1;return text.length>3
  ?<b className="seal-word" data-four="" data-word={face}><span>{text.slice(0,2)}</span><span>{text.slice(2)}</span></b>
- :<b className="seal-word" data-word={face} data-n={text.length}>{text[0]}<small>{text.slice(1)}</small></b>;
+ :<b className="seal-word" data-word={face} data-n={text.length}>{text.slice(0,head)}{text.length>head&&<small>{text.slice(head)}</small>}</b>;};
 type KeyProps={at:Circle;press:(id:SlotId)=>void;store:Store<HudState>};
 const hinted=(s:HudState,...names:string[])=>!!s.hand&&!s.hand.done&&s.hand.parts.some(p=>'glyph' in p&&names.includes(p.glyph));
 const sealState=(s:SealState)=>s.struck?'struck':s.active>0?'active':s.busy>0?'cooling':s.count===0?'empty':'ready';

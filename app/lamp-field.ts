@@ -47,7 +47,7 @@ export class LampField{
  readonly liftLayer:number|null;
  private readonly sight:Sightlines;private readonly lamps:readonly FieldLamp[];private readonly floors:readonly number[];private readonly texels:number;private readonly area:number;
  private readonly blocks:Blocks=new Map();private readonly doors:SightDoor[];private readonly pale:number;private readonly fades:Fade[]=[];
- /** What each lamp has been cast with, its colour, and the most it ever burned. */
+ /** What each lamp has been cast with, its colour, and what it burns with when it is first lit: the measure for its shade. */
  private readonly power:Float64Array;private readonly hues:Hue[];private readonly full:Float64Array;
  private readonly asked=new Map<number,{power:number;seconds:number;color:Hue}>();
  /** Metres the ground lies above the datum, per texel and under each lamp. */
@@ -65,7 +65,7 @@ export class LampField{
    const ground=this.ground=new Float32Array(plane),step=SIZE/texels,base=this.layers*plane*4;
    for(let j=0;j<height;j++)for(let i=0;i<width;i++){const h=lift(this.minX+(i+.5)*step,this.minZ+(j+.5)*step);ground[j*width+i]=h;this.light[base+(j*width+i)*4]=DataUtils.toHalfFloat(h);}
   }
-  this.power=Float64Array.from(lamps,l=>l.power>0?l.power:0);this.full=this.power.slice();this.hues=lamps.map(l=>l.color);
+  this.power=Float64Array.from(lamps,l=>l.power>0?l.power:0);this.full=this.power.slice();this.hues=lamps.map(({color:c})=>[c[0],c[1],c[2]]);
   lamps.forEach((_,i)=>this.cast(i,this.power[i],shed(this.power[i],this.hues[i]),this.blocks));
   for(const [at,block] of this.blocks)this.resolve(at,block);
   this.sky();this.wear();for(let i=0;i<lamps.length;i++)if(!this.power[i])this.shade(i);
@@ -133,17 +133,26 @@ export class LampField{
  }
  /** Paper glows as much as its lamp burns: writes the level around a lamp, on every storey its shade reaches into. */
  private shade(index:number){
-  const lamp=this.lamps[index],{texels,width,height,notes}=this,step=SIZE/texels,R=1.05,level=Math.round(255*(this.full[index]>0?Math.min(1,this.powerOf(index)/this.full[index]):0));
+  const lamp=this.lamps[index],{texels,width,height,notes}=this,step=SIZE/texels,R=1.05,glow=(i:number)=>Math.round(255*(this.full[i]>0?Math.min(1,this.powerOf(i)/this.full[i]):0));
+  // Lanterns hang in pairs, some of them in the very same spot: a dead one must not darken the paper of its neighbour.
+  const near:{l:FieldLamp;level:number}[]=[];this.lamps.forEach((l,i)=>{if(Math.hypot(l.x-lamp.x,l.z-lamp.z)<2*R)near.push({l,level:glow(i)});});
   const x1=Math.max(0,Math.floor((lamp.x-R-this.minX)/step)),x2=Math.min(width,Math.ceil((lamp.x+R-this.minX)/step)),z1=Math.max(0,Math.floor((lamp.z-R-this.minZ)/step)),z2=Math.min(height,Math.ceil((lamp.z+R-this.minZ)/step));if(x2<=x1||z2<=z1)return;
-  for(let layer=Math.min(storeyAt(lamp.y-.5),this.layers-1),top=Math.min(storeyAt(lamp.y+.5),this.layers-1);layer<=top;layer++){
-   for(let j=z1;j<z2;j++)for(let i=x1;i<x2;i++)if(Math.hypot(this.minX+(i+.5)*step-lamp.x,this.minZ+(j+.5)*step-lamp.z)<=R)notes[(layer*height*width+j*width+i)*2+1]=level;
+  const top=(y:number)=>Math.min(storeyAt(y),this.layers-1);
+  for(let layer=top(lamp.y-.5);layer<=top(lamp.y+.5);layer++){
+   for(let j=z1;j<z2;j++)for(let i=x1;i<x2;i++){
+    const x=this.minX+(i+.5)*step,z=this.minZ+(j+.5)*step;if(Math.hypot(x-lamp.x,z-lamp.z)>R)continue;let best=Infinity,level=0;
+    for(const n of near){if(top(n.l.y-.5)>layer||top(n.l.y+.5)<layer)continue;const far=Math.hypot(x-n.l.x,z-n.l.z);if(far<best-.05){best=far;level=n.level;}else if(far<best+.05)level=Math.max(level,n.level);}
+    notes[(layer*height*width+j*width+i)*2+1]=level;
+   }
    noteRegion(this.dirtyNotes,{layer,x1,z1,x2,z2});
   }
  }
  /** Changes what a lamp gives, by its place in the list the field was built with. The walls it lights are worked out in one
   * of the next calls of `follow`; the new light then takes `seconds` to arrive. */
  setPower(lamp:number,power:number,seconds=FADE,color?:Hue){
-  if(!this.lamps[lamp]||!Number.isFinite(power))return;const before=this.asked.get(lamp),next={power:Math.max(0,power),seconds:seconds>0?seconds:0,color:color??before?.color??this.hues[lamp]};
+  if(!this.lamps[lamp]||!Number.isFinite(power)||color&&!color.every(Number.isFinite))return;
+  // A copy: the caller may use one array for all its flames, and the light is later taken back with the colour it was given.
+  const before=this.asked.get(lamp),next={power:Math.max(0,power),seconds:seconds>0&&seconds<Infinity?seconds:0,color:color?[color[0],color[1],color[2]] as const:before?.color??this.hues[lamp]};
   if(!before&&next.power===this.power[lamp]&&next.color.every((v,k)=>v===this.hues[lamp][k]))return;
   this.asked.set(lamp,next);
  }
@@ -167,9 +176,16 @@ export class LampField{
   all(-1);door.progress=open?1:0;all(1);this.begin(change,door.spec.x,door.spec.z,FADE);
  }
  private change(lamp:number,ask:{power:number;seconds:number;color:Hue}){
-  const from=this.power[lamp],old=shed(from,this.hues[lamp]),next=shed(ask.power,ask.color),change:Blocks=new Map();
-  this.cast(lamp,ask.power-from,[next[0]-old[0],next[1]-old[1],next[2]-old[2]],change);
-  this.power[lamp]=ask.power;this.hues[lamp]=ask.color;this.full[lamp]=Math.max(this.full[lamp],ask.power);this.begin(change,this.lamps[lamp].x,this.lamps[lamp].z,ask.seconds,lamp,from,ask.power);
+  const from=this.powerOf(lamp),was=this.power[lamp],old=shed(was,this.hues[lamp]),next=shed(ask.power,ask.color),change:Blocks=new Map(),size=this.texels**2*CHANNELS;
+  this.cast(lamp,ask.power-was,[next[0]-old[0],next[1]-old[1],next[2]-old[2]],change);
+  // A lamp caught in the middle of an earlier fade goes on from where it stands. Side by side the two would add up: a
+  // dying lamp relit at once would burn twice as bright, one put out while it rises would take light from its neighbours.
+  const at=(blocks:Blocks,cell:number)=>{let b=blocks.get(cell);if(!b)blocks.set(cell,b=new Float32Array(size));return b;};
+  for(let i=this.fades.length-1;i>=0;i--){
+   const f=this.fades[i];if(f.lamp!==lamp)continue;this.fades.splice(i,1);
+   for(const [cell,rest] of f.change){const here=at(this.blocks,cell),ahead=at(change,cell);for(let o=0;o<size;o++){here[o]+=rest[o]*f.share;ahead[o]+=rest[o]*(1-f.share);}}
+  }
+  this.power[lamp]=ask.power;this.hues[lamp]=ask.color;if(!this.full[lamp])this.full[lamp]=ask.power;this.begin(change,this.lamps[lamp].x,this.lamps[lamp].z,ask.seconds,lamp,from,ask.power);
  }
  /** Follows the doors of the world and the lamps that were asked to change, the nearest first and at most one per call.
   * Returns whether any light moved. */

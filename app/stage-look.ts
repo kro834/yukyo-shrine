@@ -16,22 +16,21 @@ export type StageLook={
  /** Reach of the contact shade in metres. */contact:number;
  accent:string};
 type Own=Omit<StageLook,'reflection'|'eye'|'haze'|'extinction'|'beam'|'bloom'|'grain'|'contact'>&Partial<StageLook>;
-/** What all nine places share. */
-const HOUSE={reflection:.012,eye:1.6,haze:.0011,extinction:.045,beam:.32,bloom:.13,grain:.022,contact:.60};
+/** What all nine places share. Haze multiplies lamp strength and `beam`: with stronger lamps it has to be thin, or the
+ * air alone paints the whole picture in the colour of the lamps. */
+const HOUSE={reflection:.012,eye:1.6,haze:.00025,extinction:.045,beam:1.4,bloom:.13,grain:.022,contact:.60};
 const LOOKS:Record<StageId,Own>={
- shrine:{lamp:'#FFB066',lamps:2.6,above:'#5B6CA0',below:'#1E1610',ambient:4.6,fog:'#0D121C',density:.0205,exposure:1,contrast:1.10,satLo:.80,satHi:1.06,shadow:[-.012,.004,.022],high:[.012,.002,-.010],vignette:.34,accent:'#B3331F'},
- abyss:{lamp:'#E8B87E',lamps:2.6,above:'#3E7488',below:'#0A1E26',ambient:3.4,fog:'#061820',density:.034,exposure:1.10,contrast:1.12,satLo:.78,satHi:.95,shadow:[-.012,.007,.016],high:[.008,0,-.006],vignette:.36,accent:'#2E6F73'},
- outer:{lamp:'#FFB46E',lamps:2.8,above:'#6E8CC4',below:'#1A2030',ambient:2.4,fog:'#14243A',density:.012,exposure:1.05,contrast:1.10,satLo:.82,satHi:1.04,shadow:[-.010,.002,.022],high:[.014,.002,-.010],vignette:.30,accent:'#C9472B'},
- orchestra:{lamp:'#FFC27C',lamps:2.6,above:'#5F6A8E',below:'#1C1620',ambient:3,fog:'#0C0E18',density:.028,exposure:1.27,contrast:1.08,satLo:.70,satHi:1,shadow:[-.001,-.003,.014],high:[.012,0,-.008],vignette:.34,bloom:.15,accent:'#6E1420'},
- circus:{lamp:'#FFC670',lamps:2,above:'#62699C',below:'#241428',ambient:3.4,fog:'#130F1E',density:.022,exposure:.95,contrast:1.14,satLo:.84,satHi:1.14,shadow:[-.008,.007,.008],high:[.014,.002,-.010],vignette:.34,accent:'#2F7F7A'},
- error:{lamp:'#F2DCC4',lamps:2.9,above:'#6E6C7A',below:'#26080C',ambient:5,fog:'#110C0F',density:.028,exposure:1.05,contrast:1.18,satLo:.50,satHi:.74,shadow:[-.002,.003,.003],high:[.012,-.004,-.006],vignette:.42,bloom:.12,accent:'#C4161C'},
- parallel:{lamp:'#E4F0C4',lamps:2.2,above:'#6C7090',below:'#262230',ambient:3.1,fog:'#1A1B28',density:.010,exposure:1,contrast:1.10,satLo:.74,satHi:.90,shadow:[-.006,.007,.004],high:[.002,.004,-.003],vignette:.28,bloom:.12,accent:'#E0663A'},
- mountain:{lamp:'#FFE2B0',lamps:2.6,above:'#7C90B0',below:'#26241F',ambient:2.6,fog:'#3A4854',density:.030,exposure:1,contrast:1.08,satLo:.76,satHi:.95,shadow:[-.008,.002,.018],high:[.010,.002,-.006],vignette:.28,accent:'#8F4A28'},
- ultrareal:{lamp:'#FFD09A',lamps:2.4,above:'#60759A',below:'#1E1A24',ambient:2.5,fog:'#12161C',density:.012,haze:.0007,exposure:1.20,contrast:1.08,satLo:.85,satHi:.98,shadow:[-.004,.001,.008],high:[.006,.001,-.004],vignette:.34,accent:'#3FA36B'},
+ shrine:{lamp:'#FFC286',lamps:2.3,above:'#3A6EA6',below:'#1E1610',ambient:3.8,fog:'#0D121C',density:.0205,exposure:.94,contrast:1.26,satLo:.92,satHi:1.06,shadow:[-.012,.004,.022],high:[.012,.002,-.01],vignette:.34,accent:'#B3331F'},
+ abyss:{lamp:'#E8C08E',lamps:2.6,above:'#3E7488',below:'#0A1E26',ambient:7,fog:'#061820',density:.034,exposure:1.08,contrast:1.18,satLo:.88,satHi:.95,shadow:[-.012,.007,.016],high:[.008,0,-.006],vignette:.36,accent:'#2E6F73'},
+ outer:{lamp:'#FFBE80',lamps:2.2,above:'#6E8CC4',below:'#1A2030',ambient:2,fog:'#14243A',density:.012,exposure:1.04,contrast:1.16,satLo:.9,satHi:1.04,shadow:[-.01,.002,.022],high:[.014,.002,-.01],vignette:.3,accent:'#C9472B'},
+ orchestra:{lamp:'#FFC98E',lamps:2.2,above:'#5F6A8E',below:'#1C1620',ambient:9,fog:'#0C0E18',density:.028,exposure:1.2,contrast:1.14,satLo:.74,satHi:1,shadow:[-.001,-.003,.014],high:[.012,0,-.008],vignette:.34,accent:'#6E1420'},
+ circus:{lamp:'#FFC670',lamps:1.8,above:'#5A62A4',below:'#241428',ambient:5.5,fog:'#130F1E',density:.022,exposure:1,contrast:1.18,satLo:.9,satHi:1.14,shadow:[-.008,.007,.008],high:[.014,.002,-.01],vignette:.34,accent:'#2F7F7A'},
+ error:{lamp:'#F2DCC4',lamps:2.4,above:'#6E6C7A',below:'#26080C',ambient:3.6,fog:'#110C0F',density:.028,exposure:.94,contrast:1.28,satLo:.55,satHi:.8,shadow:[-.002,.003,.003],high:[.012,-.004,-.006],vignette:.42,accent:'#C4161C'},
+ parallel:{lamp:'#E4F0C4',lamps:1.5,above:'#6C7090',below:'#262230',ambient:2.4,fog:'#1A1B28',density:.01,exposure:.86,contrast:1.18,satLo:.78,satHi:.92,shadow:[-.006,.007,.004],high:[.002,.004,-.003],vignette:.28,accent:'#E0663A'},
+ mountain:{lamp:'#FFDCA6',lamps:2.8,above:'#7C90B0',below:'#26241F',ambient:3,fog:'#1E2A34',density:.03,exposure:.92,contrast:1.16,satLo:.7,satHi:.95,shadow:[-.008,.002,.018],high:[.01,.002,-.006],vignette:.28,accent:'#8F4A28'},
+ ultrareal:{lamp:'#FFD4A2',lamps:1.05,above:'#567098',below:'#1E1A24',ambient:2.8,fog:'#12161C',density:.012,exposure:1,contrast:1.2,satLo:.9,satHi:1,shadow:[-.004,.001,.008],high:[.006,.001,-.004],vignette:.34,accent:'#3FA36B'},
 };
-/** Names the world still uses for the light from above and below, and how far today's fixture colours are paled. */
-export type EarlierLook={sky:string;ground:string;pale:number};
-export function stageLook(stage:StageId):StageLook&EarlierLook{const own=LOOKS[stage]??LOOKS.shrine;return {...HOUSE,...own,shadow:[...own.shadow],high:[...own.high],sky:own.above,ground:own.below,pale:.25};}
+export function stageLook(stage:StageId):StageLook{const own=LOOKS[stage]??LOOKS.shrine;return {...HOUSE,...own,shadow:[...own.shadow],high:[...own.high]};}
 
 const clamp=(v:number)=>Math.min(1,Math.max(0,v));
 /** '#rrggbb' as linear light, and back. Mixing lamps by their screen codes would darken every blend. */
@@ -41,7 +40,7 @@ export const blend=(a:string,b:string,share:number)=>{const x=linear(a),y=linear
 
 /** What burns in each kind of quarter. In the shrine itself they are the quarters' own lamps; elsewhere the place has its
  * own light and the quarter only colours it. */
-const AREA_LAMPS:Record<string,string>={factory:'#FFB24D',bath:'#BFE6DA',cistern:'#8FD0CF',shop:'#FFB877',cave:'#FFB36B',yokocho:'#FF9E57'};
+const AREA_LAMPS:Record<string,string>={factory:'#FFBC58',bath:'#BFE6DA',cistern:'#8FD0CF',shop:'#FFC48C',cave:'#FFBE7E',yokocho:'#FFB070'};
 export function areaLamp(stage:StageId,kind:string):string{
  const base=stageLook(stage).lamp,own=Object.hasOwn(AREA_LAMPS,kind)?AREA_LAMPS[kind]:null;
  return !own?base:stage==='shrine'?own:blend(base,own,.6);

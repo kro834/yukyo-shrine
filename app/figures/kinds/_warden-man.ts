@@ -43,19 +43,20 @@ function hands(s:Sculpt){
    const [a,b,c,e]=joints(d,i),w=[.0100,.0104,.0101,.0087][i],finger=`finger${k}${i}`,tip=`tip${k}${i}`,at=(p:Vec,q:Vec,t:number):Vec=>[mix(p[0],q[0],t),mix(p[1],q[1],t),mix(p[2],q[2],t)];
    const root:Vec=[mix(a[0],d*GRIP.wrist[0],.16),a[1]+.013,a[2]-.011];
    // Thin shafts between thick joints: an old man's hands.
-   s.loft([[root,.80,.72],[a,1.16,1.10],[at(a,b,.45),.90,.90],[b,1.12,1.14],[at(b,c,.5),.86,.86],[c,1.0,1.02],[at(c,e,.55),.90,.84],[e,.56,.50]].map(([p,rx,rz])=>({at:p as Vec,rx:w*(rx as number),rz:w*(rz as number)})),{around:8,steps:11,ends:[false,true],stuff:PALE,occlusion:.10,
+   s.loft([[root,.80,.72],[a,1.08,1.04],[at(a,b,.45),.90,.90],[b,1.12,1.14],[at(b,c,.5),.86,.86],[c,1.0,1.02],[at(c,e,.55),.90,.84],[e,.56,.50]].map(([p,rx,rz])=>({at:p as Vec,rx:w*(rx as number),rz:w*(rz as number)})),{around:8,steps:11,ends:[false,true],stuff:PALE,occlusion:.10,
     bind:p=>{const near=(q:Vec)=>Math.hypot(p.y-q[1],p.z-q[2]),t=smooth(-.008,.008,near(a)-near(c)+(near(c)>near(b)*1.2?-.02:0)+.0),u=smooth(.010,-.010,p.y-a[1]);return p.y<b[1]+.004?[[tip,smooth(.006,-.006,p.y-b[1])*.999+.001],[finger,1-smooth(.006,-.006,p.y-b[1])]]:[[finger,Math.max(.25,u)],['hand'+k,1-Math.max(.25,u)],[tip,0*t]];},
-    shade:(p,u,v)=>{const fold=Math.max(0,1-Math.abs(v-.45)/.055,.7-Math.abs(v-.71)/.045),front=.5+.5*Math.cos(u*Math.PI*2);return (1-.17*fold*front)*(1-.30*smooth(.10,0,v))*(.94+.12*noise(p.x*90,p.y*70,i));},
-    blend:[[DIM,(_p,_u,v)=>1-smooth(0,.14,v)],[ROKUSHO,(p,_u,v)=>.34*smooth(.80,1,v)+.14*smooth(.55,.75,noise(p.x*80,p.y*50,3))]]});
+    shade:(p,u,v)=>{const fold=Math.max(0,1-Math.abs(v-.45)/.055,.7-Math.abs(v-.71)/.045),front=.5+.5*Math.cos(u*Math.PI*2);return (1-.17*fold*front)*(1-.25*smooth(.08,0,v))*(.94+.12*noise(p.x*90,p.y*70,i));},
+    blend:[[ROKUSHO,(p,_u,v)=>.34*smooth(.80,1,v)+.14*smooth(.55,.75,noise(p.x*80,p.y*50,3))]]});
    // The nail lies on the back of the last joint, below the beam and a little in front of it.
    const out=new THREE.Vector3(0,-(e[2]-c[2]),e[1]-c[1]).normalize().multiplyScalar(-1);if(out.y>0)out.negate();
-   s.net({nu:3,nv:3,exact:true,flip:true,stuff:NAIL,bind:tip,occlusion:.1,at:(u,v,o)=>{const p=at(c,e,mix(.34,1.12,v)),x=(u-.5)*2;o.set(p[0]+x*w*.60*(1-.25*v*v),p[1],p[2]).addScaledVector(out,w*(.93-.30*x*x-.22*v));},shade:(_p,_u,v)=>.75+.7*v});
+   s.net({nu:2,nv:s.detail<1?2:3,exact:true,flip:true,stuff:NAIL,bind:tip,occlusion:.1,at:(u,v,o)=>{const p=at(c,e,mix(.34,1.12,v)),x=(u-.5)*2;o.set(p[0]+x*w*.60*(1-.25*v*v),p[1],p[2]).addScaledVector(out,w*(.93-.30*x*x-.22*v));},shade:(_p,_u,v)=>.75+.7*v});
   }
   // Back of the hand: tendons stand up between hollows, and the paleness ends at the knuckles.
   const [wx,wy,wz]=wristOf(d),mid=d*(GRIP.x[1]+GRIP.x[2])/2,ky=RIM+BEAM.y+.057,kz=BEAM.z+.006;
   s.loft([{at:[wx-d*.002,wy+.030,wz-.016],rx:.0215,rz:.0165},{at:[wx,wy,wz],rx:.0245,rz:.0180},{at:[mix(wx,mid,.4),mix(wy,ky,.40),mix(wz,kz,.36)],rx:.040,rz:.0185},{at:[mix(wx,mid,.8),mix(wy,ky,.78),mix(wz,kz,.72)],rx:.054,rz:.0145},{at:[mid,ky+.002,kz-.003],rx:.0575,rz:.0105},{at:[mid,ky-.010,kz+.001],rx:.052,rz:.006}],{around:16,steps:6,ends:[true,false],stuff:DIM,occlusion:.5,bind:'hand'+k,
    push:(p,u,v)=>{const front=Math.max(0,Math.cos(u*Math.PI*2));let t=-1;for(const x of GRIP.x)t=Math.max(t,1-Math.abs(p.x-d*mix(GRIP.wrist[0]+(x-GRIP.wrist[0])*.35,x,smooth(.25,.85,v)))/.0085);const k=front*(.0035*t-.001)*smooth(.15,.45,v);p.z+=k*.86;p.y+=k*.4;},
-   blend:[PALE,(p,u,v)=>.75*smooth(.74,.95,v)*(.5+.5*Math.cos(u*Math.PI*2))*(.6+.4*noise(p.x*70,p.y*70))]});
+   shade:p=>{let gap=0;for(let i=0;i<3;i++)gap=Math.max(gap,1-Math.abs(p.x-d*(GRIP.x[i]+GRIP.x[i+1])/2)/.008);return 1-.45*Math.max(0,gap)*smooth(ky+.045,ky+.006,p.y);},
+   blend:[[ARM,(_p,_u,v)=>1-smooth(.18,.62,v)],[PALE,(p,u,v)=>.92*smooth(.50,.84,v)*smooth(-.4,.4,Math.cos(u*Math.PI*2))*(.75+.25*noise(p.x*70,p.y*70))]]});
   const tx=GRIP.x[0]+.018;s.limb([[d*(tx+.018),RIM+BEAM.y+.104,BEAM.z-.030],[d*tx,RIM+BEAM.y+.066,BEAM.z-.036],[d*(tx-.008),RIM+BEAM.y+.020,BEAM.z-.034],[d*(tx-.014),RIM+BEAM.y-.018,BEAM.z-.020]],[.0135,.0120,.0110,.0065],{around:6,steps:5,stuff:DIM,occlusion:.3,bind:handOver(['thumb'+k,'hand'+k],[RIM+BEAM.y+.088],.012),blend:[PALE,(_p,_u,v)=>.5*smooth(.4,.8,v)]});
  }
 }
@@ -64,11 +65,11 @@ function legs(s:Sculpt){
  const seep=(p:THREE.Vector3)=>smooth(.36,.07,p.y+.09*(noise(p.x*31,p.y*3,p.z*31)-.5)),grime=(p:THREE.Vector3)=>.72*seep(p)*smooth(.25,.6,noise(p.x*37,p.y*8,p.z*37)+.35*seep(p));
  for(const [k,d] of [['L',1],['R',-1]] as const){
   const x=d*STANCE,bind=handOver(['foot'+k,'shin'+k,'thigh'+k],[ANKLE+.012,KNEE],.05);
-  s.loft([{at:[x,.040,-.012],rx:.031,rz:.037},{at:[x,.085,-.006],rx:.0300,rz:.0365},{at:[x,.135,-.004],rx:.0255,rz:.0325},{at:[x+d*.005,.22,-.006],rx:.0295,rz:.0380},{at:[x+d*.011,.32,-.016],rx:.0415,rz:.0500},{at:[x+d*.010,.385,-.016],rx:.0435,rz:.0520},{at:[x+d*.003,.455,-.002],rx:.0385,rz:.0440},{at:[x,.512,.010],rx:.0490,rz:.0530},{at:[x+d*.003,.572,.006],rx:.0400,rz:.0470},{at:[x+d*.009,.66,.004],rx:.0460,rz:.0540},{at:[x+d*.008,.78,0],rx:.0545,rz:.0640},{at:[x-d*.004,.94,-.004],rx:.0650,rz:.0760}],{around:12,steps:18,stuff:SKIN,bind,
+  s.loft([{at:[x,.040,-.012],rx:.031,rz:.037},{at:[x,.085,-.006],rx:.0300,rz:.0365},{at:[x,.135,-.004],rx:.0255,rz:.0325},{at:[x+d*.005,.22,-.006],rx:.0295,rz:.0380},{at:[x+d*.011,.32,-.016],rx:.0415,rz:.0500},{at:[x+d*.010,.385,-.016],rx:.0435,rz:.0520},{at:[x+d*.003,.455,-.002],rx:.0385,rz:.0440},{at:[x,.512,.010],rx:.0490,rz:.0530},{at:[x+d*.003,.572,.006],rx:.0400,rz:.0470},{at:[x+d*.009,.66,.004],rx:.0460,rz:.0540},{at:[x+d*.008,.78,0],rx:.0545,rz:.0640},{at:[x-d*.016,.94,-.004],rx:.0520,rz:.0700}],{around:12,steps:18,stuff:SKIN,bind,
    push:(p,u)=>{const front=Math.cos(u*Math.PI*2),y=p.y,cap=mound(p.x-x,y,0,.522,.034,.040)*Math.max(0,front),shin=Math.max(0,front)**6*smooth(.10,.16,y)*(1-smooth(.38,.44,y)),calf=Math.max(0,-front)*(mound(0,y,0,.345,1,.105)),hollow=Math.abs(Math.sin(u*Math.PI*2))**3*(mound(0,y,0,.472,1,.030)+mound(0,y,0,.590,1,.045)),tendon=Math.max(0,-front)**5*(1-smooth(.12,.20,y))*smooth(.05,.09,y),thigh=Math.max(0,front)**4*mound(0,y,0,.68,1,.12);
     p.z+=.022*cap+.0085*shin-.012*calf-.010*tendon+.006*thigh;p.x-=Math.sign(p.x-x)*.0065*hollow;p.x+=d*.003*calf;p.z+=.0025*(noise(p.x*60,y*22,p.z*60)-.5);},
    shade:(p,u)=>{const front=Math.max(0,Math.cos(u*Math.PI*2)),side=Math.abs(Math.sin(u*Math.PI*2));return (1+.16*mound(0,p.y,0,.522,1,.035)*front)*(1-.34*mound(0,p.y,0,.474,1,.024))*(1-.22*side*mound(0,p.y,0,.56,1,.05))*mix(1,.30,smooth(.58,.82,p.y));},
-   blend:[[{...HADA_K,color:'#332d26'},p=>.65*smooth(.52,.74,noise(p.x*19,p.y*9,p.z*19)+.12*seep(p))],[ROKUSHO,grime],[{...DORO_DRY,rough:.9},p=>.7*smooth(.13,.04,p.y+.03*noise(p.x*40,p.z*40))*smooth(.3,.6,noise(p.x*50,p.y*30,p.z*50))],[{...HADA_K,cavity:INSIDE},p=>smooth(.76,.90,p.y)]]});
+   blend:[[{...HADA_K,color:'#2f2a22'},p=>.75*smooth(.50,.70,.6*noise(p.x*52,p.y*3.2,p.z*52)+.4*noise(p.x*17,p.y*9,p.z*17)+.10*seep(p))],[ROKUSHO,grime],[{...DORO_DRY,rough:.9},p=>.7*smooth(.13,.04,p.y+.03*noise(p.x*40,p.z*40))*smooth(.3,.6,noise(p.x*50,p.y*30,p.z*50))],[{...HADA_K,color:'#171008',cavity:DEEP},p=>smooth(.74,.82,p.y)]]});
   // Ankle bones, the outer one lower.
   for(const e of [1,-1])s.ball([x+e*.0275,.076+(e===d?-.004:.007),-.010-(e===d?.006:0)],[.0105,.0135,.0130],{around:5,steps:3,stuff:SKIN,bind:'foot'+k,blend:[ROKUSHO,()=>.45]});
   // The foot spreads under the load and the toes hold on to the floor.
@@ -79,34 +80,36 @@ function legs(s:Sculpt){
    s.limb([[tx,.0205,z],[tx-d*.001*i,.0285-(i?0:.004),z+l*.50],[tx-d*.0015*i,i?.0145:.0165,z+l]],[r,r*1.02,r*.70],{around:5,steps:3,ends:[false,true],stuff:SKIN,bind:'foot'+k,shade:(_p,_u,v)=>v>.7?.72:1,blend:[[ROKUSHO,p=>.7*grime(p)],[DORO_DRY,p=>.6*smooth(.016,.004,p.y)],[NAIL,(p,u,v)=>v>.72&&v<.98&&Math.abs(u-.5)<.2&&i<3?.8:0]]});}
  }
 }
-/** A robe tucked up for work: it ends at mid-thigh, one side higher, the tail pulled through the sash behind. */
+/** A robe tucked up for work, soaked and stuck to the thighs: it ends well above the knee, lower on one side, frayed where it was torn off. */
 function robe(s:Sculpt){
- const trunk=handOver(['hips','spine','chest'],[1.06,1.22],.06),shade:Stuff={...CLOTH,cavity:DEEP},ragged=(a:number)=>.075*noise(Math.sin(a)*1.7+3,Math.cos(a)*1.7)+.115*smooth(.50,.74,noise(Math.sin(a)*4.6+1,Math.cos(a)*4.6,2))+.045*noise(a*7.3,4)-.030;
- const skirt:Bind=p=>{const t=.92*smooth(1.0,.80,p.y),side=smooth(-.085,.085,p.x);return [['hips',1-t],['thighL',t*side],['thighR',t*(1-side)]];};
- s.loft([{at:[0,.645,.004],rx:.222,rz:.128},{at:[0,.76,.002],rx:.216,rz:.128},{at:[0,.88,0],rx:.194,rz:.118},{at:[0,1.0,-.004],rx:.158,rz:.098},{at:[0,1.05,-.008],rx:.146,rz:.090}],{around:34,steps:7,level:true,folds:{depth:.20,count:11,seed:3,to:.95,twist:.35,sharp:.9},stuff:CLOTH,bind:skirt,
-  push:(p,u,v)=>{p.y+=(1-v)**2*ragged(u*Math.PI*2);},shade:p=>.62+.42*noise(p.x*9,p.y*4,p.z*9),blend:[[{...CLOTH,rough:.42,wet:.5},(p,u)=>.85*smooth(.80,.70,p.y+.05*noise(u*21,2))],[shade,p=>smooth(.76,.93,p.y)]]});
+ const trunk=handOver(['hips','spine','chest'],[1.06,1.22],.06),shade:Stuff={...CLOTH,cavity:DEEP},frayed=(a:number)=>.050+.045*Math.sin(a-.5)+.030*noise(Math.sin(a)*2.4+3,Math.cos(a)*2.4)+.016*noise(a*6.1,4)+.012*noise(a*17,9);
+ const skirt:Bind=p=>{const t=smooth(1.0,.82,p.y),side=smooth(-.060,.060,p.x);return [['hips',1-t],['thighL',t*side],['thighR',t*(1-side)]];};
+ s.loft([{at:[0,.600,.004],rx:.207,rz:.097},{at:[0,.70,.003],rx:.220,rz:.106},{at:[0,.80,.002],rx:.229,rz:.115},{at:[0,.90,0],rx:.226,rz:.120},{at:[0,1.0,-.004],rx:.180,rz:.104},{at:[0,1.05,-.008],rx:.146,rz:.090}],{around:34,steps:8,level:true,folds:{depth:.13,count:13,seed:3,to:.95,twist:.55,sharp:.9},stuff:CLOTH,bind:skirt,
+  push:(p,u,v)=>{p.y+=(1-v)**3*frayed(u*Math.PI*2);p.z*=1-.42*Math.exp(-((p.x/.058)**2))*smooth(.92,.76,p.y);p.y+=(1-v)**3*.125*Math.exp(-((p.x/.062)**2));},
+  shade:(p,_u,v)=>(.50+.40*noise(p.x*9,p.y*4,p.z*9))*mix(1,.45,Math.exp(-((p.x/.045)**2)))*(v<.04?1.5:1),blend:[[{...CLOTH,rough:.40,wet:.55},(p,u)=>.9*smooth(.82,.70,p.y+.05*noise(u*21,2))],[{...CLOTH,cavity:.42},p=>smooth(.60,.70,p.y)],[shade,p=>smooth(.70,.86,p.y)]]});
  // The inside of the skirt is closed a hand's breadth up; the floor would look straight into it.
- s.loft([{at:[0,.80,0],rx:.200,rz:.112},{at:[0,.835,0],rx:.02,rz:.02}],{around:14,steps:2,level:true,ends:[false,true],flip:true,stuff:{...HOLE,cavity:0},bind:skirt});
- s.loft([{at:[0,1.02,-.006],rx:.150,rz:.092},{at:[0,1.14,-.014],rx:.150,rz:.094},{at:[0,1.30,-.036],rx:.166,rz:.098},{at:[0,1.42,-.038],rx:.178,rz:.088},{at:[0,1.485,-.032],rx:.142,rz:.066},{at:[0,1.52,-.026],rx:.070,rz:.052}],{around:14,steps:6,level:true,folds:{depth:.08,count:7,seed:6,twist:.8},stuff:shade,bind:trunk});
- s.strip([[-.045,.88,-.112],[-.058,.80,-.150],[-.050,.70,-.160],[-.066,.60,-.150]],v=>.085*(1-.35*v)+.03*noise(v*7,5),{across:[1,0,.15],thick:.009,steps:7,curl:.12,ragged:.35,stuff:CLOTH,bind:handOver(['hips','tail'],[.85],.03),blend:[{...CLOTH,rough:.4,wet:.5},(_p,_u,v)=>smooth(.4,1,v)]});
- s.strip([[.128,.93,.070],[.142,.86,.095],[.140,.76,.104],[.150,.665,.098]],v=>.034+.010*noise(v*9,2),{across:[.8,0,-.6],thick:.008,steps:6,curl:.08,ragged:.3,stuff:CLOTH,bind:handOver(['hips','sash'],[.89],.03)});
+ s.loft([{at:[0,.79,0],rx:.165,rz:.070},{at:[0,.87,0],rx:.09,rz:.03}],{around:12,steps:1,level:true,ends:[false,true],flip:true,stuff:HOLE,bind:skirt,push:p=>{p.z*=1-.5*Math.exp(-((p.x/.06)**2));}});
+ s.loft([{at:[0,1.02,-.006],rx:.150,rz:.092},{at:[0,1.14,-.014],rx:.150,rz:.094},{at:[0,1.30,-.036],rx:.166,rz:.098},{at:[0,1.42,-.038],rx:.178,rz:.088},{at:[0,1.485,-.032],rx:.142,rz:.066},{at:[0,1.52,-.026],rx:.070,rz:.052}],{around:12,steps:4,level:true,folds:{depth:.08,count:7,seed:6,twist:.8},stuff:shade,bind:trunk});
+ s.strip([[-.045,.88,-.112],[-.058,.80,-.132],[-.050,.70,-.138],[-.066,.60,-.130]],v=>.080*(1-.62*v*v)+.035*(noise(v*9,5)-.4),{across:[1,0,.15],thick:.008,steps:8,curl:.16,ragged:.5,stuff:CLOTH,shade:(_p,_u,v)=>.62-.25*v,bind:handOver(['tail','hips'],[.85],.03),blend:[{...CLOTH,rough:.4,wet:.5},(_p,_u,v)=>smooth(.4,1,v)]});
+ s.strip([[.128,.93,.070],[.142,.86,.095],[.140,.76,.104],[.150,.665,.098]],v=>.034+.010*noise(v*9,2),{across:[.8,0,-.6],thick:.008,steps:6,curl:.08,ragged:.3,stuff:CLOTH,bind:handOver(['sash','hips'],[.89],.03)});
  for(const [k,d] of [['L',1],['R',-1]] as const){const e=elbowOf(d),w=wristOf(d),m=(a:Vec,b:Vec,t:number):Vec=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)],sh:Vec=[d*SHOULDER[0],SHOULDER[1],SHOULDER[2]];
   const bind:Bind=p=>{const a=p.distanceTo(new THREE.Vector3(...sh)),b=p.distanceTo(new THREE.Vector3(...w)),t=smooth(-.05,.05,a-b),c=smooth(.05,.0,a)*.45;return [['chest',c],['arm'+k,(1-t)*(1-c)],['fore'+k,t]];};
-  s.loft([{at:[d*.118,1.478,-.024],rx:.052,rz:.050},{at:sh,rx:.047,rz:.050},{at:m(sh,e,.45),rx:.041,rz:.046},{at:m(sh,e,.62),rx:.040,rz:.047}],{around:8,steps:4,ends:[false,false],folds:{depth:.12,count:5,seed:4,from:.3},stuff:shade,bind});
-  s.limb([m(sh,e,.5),m(sh,e,.85),e,m(e,w,.25),m(e,w,.7),w],[.029,.0270,.0285,.0300,.0225,.0190],{around:7,steps:8,ends:[false,false],stuff:ARM,bind});
+  s.loft([{at:[d*.118,1.478,-.024],rx:.052,rz:.050},{at:sh,rx:.047,rz:.050},{at:m(sh,e,.45),rx:.041,rz:.046},{at:m(sh,e,.62),rx:.040,rz:.047}],{around:7,steps:3,ends:[false,false],folds:{depth:.12,count:5,seed:4,from:.3},stuff:shade,bind});
+  s.limb([m(sh,e,.5),m(sh,e,.85),e,m(e,w,.25),m(e,w,.7),w],[.029,.0270,.0285,.0300,.0225,.0190],{around:6,steps:5,ends:[false,false],stuff:ARM,bind});
  }
 }
 /** He reads the floor inside the rim and never looks up. Only water shows you this. */
 function head(s:Sculpt){
  const at:Vec=[.004,1.520,.112],nod=55*Math.PI/180,n=[0,-Math.sin(nod),Math.cos(nod)],up=[0,Math.cos(nod),Math.sin(nod)],put=(x:number,y:number,z:number):Vec=>[at[0]+x,at[1]+up[1]*y+n[1]*z,at[2]+up[2]*y+n[2]*z],bind=handOver(['neck','head'],[1.505],.02);
- const lid=(x:number,y:number,d:number)=>line(x,y,[[d*.016,.0125],[d*.026,.0085],[d*.038,.0095],[d*.050,.0150]],.0065,true),shut=(x:number,y:number)=>line(x,y,[[-.036,-.0695],[-.020,-.0655],[0,-.0672],[.020,-.0660],[.035,-.0710]],.0065,true);
- face(s,{at,width:.080,height:.110,curve:.052,turn:[nod,0,.03],nu:20,nv:27,rim:.03,edge:a=>1-.16*Math.max(0,-Math.cos(a))**3+.02*Math.abs(Math.sin(a*2)),stuff:DIM,bind:'head',
-  relief:(x,y)=>.010*mound(x,y,0,.070,.075,.045)+.011*(mound(x,y,-.034,.034,.034,.013,-.16)+mound(x,y,.035,.036,.034,.013,.20))-.014*(mound(x,y,-.034,.010,.026,.022)+mound(x,y,.034,.011,.026,.022))+.010*(mound(x,y,-.034,.013,.021,.013)+mound(x,y,.034,.014,.021,.013))-.007*(lid(x,y,1)+lid(x,y,-1))
-   +.026*mound(x,y,.001,-.012,.014,.050)+.010*mound(x,y,0,-.032,.022,.014)+.011*(mound(x,y,-.047,-.012,.024,.018)+mound(x,y,.047,-.013,.024,.018))-.013*(mound(x,y,-.045,-.052,.018,.032,.3)+mound(x,y,.046,-.052,.018,.032,-.3))-.005*(line(x,y,[[-.018,-.024],[-.030,-.046],[-.040,-.074]],.006)+line(x,y,[[.018,-.024],[.031,-.046],[.039,-.076]],.006))
-   +.007*mound(x,y,0,-.060,.034,.010)+.006*mound(x,y,0,-.080,.030,.012)-.009*shut(x,y)+.010*mound(x,y,0,-.098,.026,.014)-.004*(line(x,y,[[-.050,.062],[0,.056],[.050,.064]],.005,true)+line(x,y,[[-.046,.080],[0,.075],[.048,.081]],.005,true)+line(x,y,[[-.007,.044],[-.006,.030]],.0045)+line(x,y,[[.008,.044],[.007,.029]],.0045)),
-  shade:(x,y)=>1-.45*Math.max(lid(x,y,1),lid(x,y,-1),shut(x,y))-.25*(mound(x,y,-.034,.012,.028,.024)+mound(x,y,.034,.012,.028,.024)),
-  blend:[[{...ROKUSHO,cavity:INSIDE},(x,y)=>.85*line(x,y,[[.030,.110],[.034,.060],[.037,.012],[.043,-.030],[.041,-.066]],.012,true)],[{...HADA_K,cavity:INSIDE},(x,y)=>.6*smooth(-.075,-.105,y)]]});
- const skull=put(0,.006,-.082);s.ball(skull,[.0745,.080,.098],{around:12,steps:6,turn:[.35,0,0],stuff:{...HADA_K,cavity:.13},bind:'head',shade:p=>.8+.3*noise(p.x*30,p.y*30,p.z*30)});
+ // Eyes pressed shut under heavy lids, a mouth without teeth clamped until it turned inwards, everything drawn down by its own weight.
+ const both=(x:number,y:number,at:(x:number,y:number,side:number)=>number)=>at(x,y,-1)+at(x,y,1),lash=(x:number,y:number)=>both(x,y,(x,y,q)=>line(x,y,[[q*.015,.0085],[q*.026,.0045],[q*.039,.0050],[q*.052,.0110]],.0068,true)),bag=(x:number,y:number)=>both(x,y,(x,y,q)=>line(x,y,[[q*.014,-.004],[q*.028,-.0125],[q*.045,-.0080]],.0065,true)),shut=(x:number,y:number)=>line(x,y,[[-.038,-.0740],[-.022,-.0665],[0,-.0675],[.021,-.0670],[.037,-.0755]],.0072,true),
+  fold=(x:number,y:number)=>both(x,y,(x,y,q)=>line(x,y,[[q*.016,-.022],[q*.029,-.042],[q*.041,-.080]],.0078,true)),brow=(x:number,y:number)=>line(x,y,[[-.056,.058],[-.02,.053],[.004,.055],[.055,.060]],.006,true)+line(x,y,[[-.048,.075],[0,.071],[.050,.077]],.006,true)+.8*both(x,y,(x,y,q)=>line(x,y,[[q*.0065,.046],[q*.0060,.028]],.005));
+ face(s,{at,width:.080,height:.110,curve:.056,turn:[nod,0,.03],nu:s.detail<1?20:24,nv:s.detail<1?26:31,rim:.03,edge:a=>1-.17*Math.max(0,-Math.cos(a))**3+.02*Math.abs(Math.sin(a*2)),stuff:{...DIM,cavity:.36},bind:'head',
+  relief:(x,y)=>.010*mound(x,y,0,.074,.075,.044)+both(x,y,(x,y,q)=>.013*mound(x,y,q*.034,.033,.035,.013,q*.24)-.020*mound(x,y,q*.034,.010,.028,.024)+.0135*mound(x,y,q*.034,.0095,.0215,.0145)-.010*mound(x,y,q*.068,.038,.020,.030)+.013*mound(x,y,q*.049,-.012,.025,.019)-.016*mound(x,y,q*.047,-.053,.020,.034,-q*.3)+.0085*mound(x,y,q*.0135,-.031,.0095,.0085))
+   +.024*mound(x,y,.001,-.006,.0145,.050)+.010*mound(x,y,.001,-.027,.015,.014)-.0075*lash(x,y)-.004*bag(x,y)-.0065*fold(x,y)-.007*mound(x,y,0,-.066,.034,.014)+.0065*mound(x,y,0,-.055,.028,.009)+.0065*mound(x,y,0,-.080,.026,.009)-.008*shut(x,y)+.013*mound(x,y,0,-.099,.026,.015)-.0042*brow(x,y),
+  shade:(x,y)=>1-.72*Math.min(1,lash(x,y)+shut(x,y))-.30*Math.min(1,bag(x,y)+fold(x,y)+brow(x,y))-.20*both(x,y,(x,y,q)=>mound(x,y,q*.034,.020,.030,.016)+mound(x,y,q*.047,-.053,.020,.034)),
+  blend:[[{...ROKUSHO,cavity:.36},(x,y)=>.9*line(x,y,[[.030,.110],[.034,.060],[.036,.012],[.043,-.030],[.041,-.075]],.0125,true)],[{...HADA_K,cavity:.30},(x,y)=>.7*smooth(-.070,-.105,y)+.5*smooth(.55,.8,noise(x*60,y*60,2))]]});
+ const skull=put(0,.006,-.082);s.ball(skull,[.0745,.080,.098],{around:10,steps:5,turn:[.35,0,0],stuff:{...HADA_K,cavity:.13},bind:'head',shade:p=>.8+.3*noise(p.x*30,p.y*30,p.z*30)});
  for(const d of [1,-1])s.net({nu:6,nv:3,closed:true,exact:true,flip:true,stuff:DIM,bind:'head',ends:[false,true],shade:(_p,_u,v)=>v>.8?.5:1,at:(u,v,o)=>{const a=u*Math.PI*2,k=[.75,1,.72,.35][Math.round(v*3)],y=Math.cos(a)*.030*k-.004,z=Math.sin(a)*.015*k-.062;o.set(...put(d*(.073+[0,.008,.012,.004][Math.round(v*3)]),y,z));}});
  s.limb([[0,1.455,-.040],[0,1.505,-.026],[0,1.555,.010]],[.052,.047,.052],{around:8,steps:3,ends:[false,false],stuff:ARM,bind});
 }

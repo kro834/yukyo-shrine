@@ -18,3 +18,8 @@ void test('the lean looks a few cells ahead and survives a walled altar',()=>{
  const tree=homeTree(graph,'1,3');assert.equal(homeLean(tree,'0,0',1),2);assert.equal(homeLean(tree,'0,0'),4);assert.equal(homeLean(tree,'1,2'),4);assert.equal(homeLean(tree,'1,3'),null);assert.equal(homeLean(tree,'9,9'),null);
  assert.equal(homeTree(graph,'1,4').get('1,3'),null);assert.equal(homeTree(new Map(),'0,0').size,0);
 });
+void test('it looks five cells ahead unless told otherwise',()=>{
+ // Four cells east, then north for a long while: from five cells on the bend shows, the far end does not drown the start.
+ const cells=['0,0','1,0','2,0','3,0','4,0',...Array.from({length:12},(_,i)=>'4,'+-(i+1))],tree=homeTree(new Map(cells.map((c,i)=>[c,[cells[i-1],cells[i+1]].filter(Boolean)])),cells.at(-1)!);
+ assert.equal(homeLean(tree,'0,0'),2);assert.equal(homeLean(tree,'0,0',8),1);assert.equal(homeLean(tree,'0,0',16),0);
+});

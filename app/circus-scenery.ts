@@ -55,7 +55,7 @@ export function buildCircusCell(c:Cell,add:CircusAdd,fixture?:(x:number,y:number
 export function buildCircusWall(w:Wall,add:CircusAdd,lightweight=false){
  const tentBoundary=!w.twoSided&&circusCentral(w.x,w.z)&&Math.max(Math.abs(w.x),Math.abs(w.z))>=33.9;
  const top=tentBoundary?circusRoofHeight(w.x,w.z):Math.min(w.h,4.25);
- const g=hangingCanvas(4,top,w.x*.31+w.z*.17,.062,lightweight);
+ const g=hangingCanvas(4.06,top,w.x*.31+w.z*.17,.062,lightweight);
  if(!w.alongX)g.rotateY(Math.PI/2);
  g.translate(w.x,0,w.z);
  const stripe=((Math.round(w.x/4)+Math.round(w.z/4))%4+4)%4;add(g,stripe===0?'circusIvory':'circusRed');

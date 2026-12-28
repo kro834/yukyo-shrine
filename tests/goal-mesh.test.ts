@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';
-import {altarLamp,altarPower,createGoalMeshes,FLIGHT_ARC,FLIGHT_SECONDS,type AltarState,type BeadColor} from '../app/goal-mesh.ts';import {candlesLit,ringPoint,RING} from '../app/altar-ring.ts';import {BEAD_REQUIREMENTS} from '../app/goal-rules.ts';import {GOAL,ShrineGoal} from '../app/shrine-goal.ts';
+import {altarLamp,altarPower,createGoalMeshes,FLIGHT_ARC,FLIGHT_SECONDS,type AltarState,type BeadColor} from '../app/goal-mesh.ts';import {candlesLit,ringPoint,RING} from '../app/altar-ring.ts';import {BEAD_REQUIREMENTS} from '../app/goal-rules.ts';import {ShrineGoal} from '../app/shrine-goal.ts';
 const cold:AltarState={blue:0,red:0,gold:0,incense:.8,rite:null,riteSeconds:8,inRing:true,unlocked:false,progress:0};
 function shrine(o:{height?:number;still?:boolean;goal?:ShrineGoal}={}){
  const scene=new THREE.Scene(),goal=o.goal??new ShrineGoal({x:20,z:-30},.7),spots=Array.from({length:9},(_,i)=>ringPoint(goal.altar,RING.first+i*RING.step,4));
@@ -63,9 +63,7 @@ test('the leaves slide apart as far as before and leave the way open',()=>{
  assert.ok(Math.abs(shut[0]-open[0]-1.78*.7)<1e-6&&Math.abs(open[1]-shut[1]-1.78*.7)<1e-6);
  const inner=s.list.filter(m=>m.name==='gate-leaf').map(m=>{m.geometry.computeBoundingBox();return m.position.x<0?m.position.x+m.geometry.boundingBox!.max.x:-(m.position.x+m.geometry.boundingBox!.min.x);});for(const x of inner)assert.ok(x<=-.95,'clear way '+x);
 });
-test('it still works for a caller who knows nothing of candles, and copes with nonsense',()=>{
- const scene=new THREE.Scene(),goal=new ShrineGoal({x:4,z:-6},.7),old=createGoalMeshes(scene,goal);old.update();goal.offer({blue:0,red:0,gold:1});old.update();assert.equal((scene.getObjectByName('offered-gold') as THREE.InstancedMesh).count,1);
- const gate=scene.getObjectByName('goal-gate')!;assert.deepEqual([gate.position.x,gate.position.z],[GOAL.x+4,GOAL.z-6]);old.dispose();
+test('it copes with nonsense and hides as one',()=>{
  const s=shrine();s.run({});s.meshes.update({...cold,blue:99,incense:NaN,rite:NaN,riteSeconds:NaN,unlocked:true,progress:7},NaN);s.meshes.offer('blue',50,new THREE.Vector3(),1);s.meshes.update({...cold},.01);
  for(const m of s.list)for(const name of ['fire','place'])if(m.geometry.getAttribute(name))for(const v of m.geometry.getAttribute(name).array)assert.ok(Number.isFinite(v),m.name+' '+name);
  s.meshes.show(false);assert.ok(['goal-altar','goal-gate','goal-ring'].every(n=>!s.scene.getObjectByName(n)!.visible));

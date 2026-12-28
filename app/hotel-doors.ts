@@ -14,7 +14,7 @@ export function hotelDoors(scene:THREE.Scene,doors:Doors,paint:THREE.Material,wo
  const wall=merged([...sides.map(s=>[s*(width/2+span/2),1.55,0,span,3.1,.28] as const),[0,2.72,0,width,.76,.28]]);
  const frame=merged([...sides.map(s=>[s*(width/2+.037),1.15,.08,.075,2.30,.16] as const),[0,2.32,0,width+.15,.085,.22]]);
  // Leaves are modelled from the hinge, so opening is one rotation.
- const panel=merged([[width/2,1.13,0,width-.018,2.26,.065]]);
+ const panel=merged([[width/2,1.1375,0,width-.002,2.275,.065]]);
  const handle=merged([-.045,.045].flatMap(z=>[[width-.13,1.08,z,.045,.14,.03] as const,[width-.19,1.07,z*1.4,.15,.025,.027] as const]));
  const instanced=(g:THREE.BufferGeometry,m:THREE.Material,name:string)=>{const mesh=new THREE.InstancedMesh(g,m,Math.max(1,states.length));mesh.name=name;mesh.count=0;mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);return mesh;};
  const fixed=[instanced(wall,paint,'hotel-door-wall'),instanced(frame,wood,'hotel-door-frame')],moving=[instanced(panel,wood,'hotel-room-door'),instanced(handle,brass,'hotel-door-handle')];

@@ -6,7 +6,7 @@ import {RED_AREAS} from '../app/area-rules.ts';
 import {stairRails,upperDoors,upperPartitions} from '../app/annex.ts';
 import {SECOND_DECK,THIRD_DECK} from '../app/vertical-layout.ts';
 import {HALF,Ink,MapMemory,NOTICED,SPAN,STEPS,buildPlan,cellAt,cellIndex,districtCells,openings,signposts,walkGraph,type MapMark,type MapPlan,type MapSource} from '../app/ink-map.ts';
-import {MAP_SKIN,carriedView,inkTransform,northOf,readSkin,wholeView,type MapView} from '../app/ink-raster.ts';
+import {MAP_SKIN,carriedView,inkTransform,northOf,readSkin,bands,wholeView,type MapView} from '../app/ink-raster.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 
 const stages=Object.keys(STAGES) as StageId[],red=(k:string)=>k==='yokocho'||(RED_AREAS as readonly string[]).includes(k),shut=()=>false,ajar=()=>true;
@@ -15,7 +15,7 @@ const xz=(i:number)=>[i%SPAN-HALF,(i/SPAN|0)-HALF] as const;
 const marks=(ink:Ink)=>[...ink.frontier()].sort((a,b)=>a.z-b.z||a.x-b.x||a.dir-b.dir);
 /** A drawing: letters are cells, rooms are given apart. The top left cell is (0, 0). */
 const sketch=(rows:string[],rooms:MapPlan['rooms']=[],doors:{x:number;z:number;alongX:boolean}[]=[],shutOff:(a:string,b:string)=>boolean=()=>false)=>{
- const cells=rows.flatMap((r,z)=>[...r].flatMap((c,x)=>c===' '?[]:[{x,z,kind:c}])),keys=new Set(cells.map(c=>c.x+','+c.z));
+ const cells=rows.flatMap((r,z)=>r.split('').flatMap((c,x)=>c===' '?[]:[{x,z,kind:c}])),keys=new Set(cells.map(c=>c.x+','+c.z));
  const graph=new Map(cells.map(c=>{const k=c.x+','+c.z;return [k,STEPS.map(([a,b])=>(c.x+a)+','+(c.z+b)).filter(n=>keys.has(n)&&!shutOff(k,n)&&!shutOff(n,k))] as const;}));
  return buildPlan(0,cells,graph,doors,rooms,k=>k==='r');
 };
@@ -114,14 +114,16 @@ void test('openings side by side are one mark in their middle',()=>{
 });
 void test('a room nobody has entered is one mark, not one per door',()=>{
  const {layout,plan}=house('shrine'),ink=new Ink(plan),d=layout.sectors[12];ink.copy(districtCells(plan,12,(x,z)=>layout.sectors.findIndex(s=>x>=s.x1&&x<=s.x2&&z>=s.z1&&z<=s.z2)).cells);
- const inside=layout.rooms.filter(r=>r.x1>=d.x1&&r.x2<=d.x2&&r.z1>=d.z1&&r.z2<=d.z2),at=signposts(ink.frontier(),plan),here=(r:typeof inside[number])=>at.filter(p=>p.x>r.x1-1&&p.x<r.x2+1&&p.z>r.z1-1&&p.z<r.z2+1).length;
+ const inside=layout.rooms.filter(r=>r.x1>=d.x1&&r.x2<=d.x2&&r.z1>=d.z1&&r.z2<=d.z2),at=signposts(ink),here=(r:typeof inside[number])=>at.filter(p=>p.x>r.x1-1&&p.x<r.x2+1&&p.z>r.z1-1&&p.z<r.z2+1).length;
  assert.ok(inside.length>1&&openings(ink.frontier()).length>at.length);for(const r of inside)assert.equal(here(r),1);
- const r=inside[0];ink.visit(r.x1,r.z1,6,shut);assert.equal(signposts(ink.frontier(),plan).filter(p=>p.x>=r.x1&&p.x<=r.x2&&p.z>=r.z1&&p.z<=r.z2).length,0);
+ const r=inside[0];ink.visit(r.x1,r.z1,6,shut);assert.equal(signposts(ink).filter(p=>p.x>=r.x1&&p.x<=r.x2&&p.z>=r.z1&&p.z<=r.z2).length,0);
 });
 void test('a thousand steps cost less than the frames they fall into',()=>{
- const {layout,plan}=house('mountain'),ink=new Ink(plan),random=seededRandom(3);const from=performance.now();
+ const {layout,plan}=house('mountain'),ink=new Ink(plan),random=seededRandom(3);
+ // The processor's own time: how long it waits for others on a busy machine says nothing about this code.
+ const from=process.cpuUsage(),spent=()=>{const c=process.cpuUsage(from);return (c.user+c.system)/1000;};
  for(let n=0;n<1000;n++){const c=layout.cells[Math.floor(random()*layout.cells.length)];ink.visit(c.x,c.z,6,ajar);ink.frontier();ink.takeDirty();}
- assert.ok(performance.now()-from<400,String(performance.now()-from));
+ const ms=spent();assert.ok(ms<400,String(ms));
 });
 
 const lanterns=[{x:0,z:0,kana:'わ',colour:'blue'},{x:76,z:0,kana:'か',colour:'red'},{x:0,z:-76,kana:'ち',colour:'gold'}] as const,clear=()=>true,none=()=>false;
@@ -150,7 +152,7 @@ void test('the warned place and a note’s hint are marks of the ground floor',(
 void test('the sheet has no word for a mask',()=>{
  type Keys<T> = T extends unknown?keyof T:never;type Mask='enemy'|'enemies'|'actor'|'mask'|'masks'|'chasing'|'sleeper'|'hunter'|'snuffed'|'threat'|'dormant';
  type None<T> = [T] extends [never]?true:false;const words:None<Extract<Keys<MapSource>|Keys<MapMark>|MapMark['kind']|Keys<Ink>,Mask>> = true;assert.ok(words);
- const kinds:Record<MapMark['kind'],true>={lantern:true,stairs:true,altar:true,bead:true,tool:true,mirror:true,note:true,bundle:true,station:true,toll:true,clue:true};assert.equal(Object.keys(kinds).length,11);
+ const kinds:Record<MapMark['kind'],true>={lantern:true,stairs:true,altar:true,bead:true,tool:true,mirror:true,note:true,bundle:true,station:true,toll:true,clue:true,plate:true};assert.equal(Object.keys(kinds).length,12);
 });
 
 const near=(a:number,b:number,by=.02)=>assert.ok(Math.abs(a-b)<=by,a+' is not '+b);
@@ -173,4 +175,17 @@ void test('laid out whole, every cell of a storey is on the sheet, whatever its 
 });
 void test('a sheet without a style still has its colours',()=>{
  assert.deepEqual(readSkin({getPropertyValue:()=>''}),MAP_SKIN);assert.equal(readSkin({getPropertyValue:n=>n==='--map-gold'?' #fff ':''}).gold,'#fff');
+});
+void test('the first picture comes in strips, the visitor\'s own first, and leaves nothing out',()=>{
+ const ink=new Ink(house('shrine').plan);ink.all();
+ for(const z of [-46,0,31,NaN]){const list=bands(ink,z),all=list.flat();assert.ok(list.length>3);assert.equal(new Set(all).size,all.length);assert.equal(all.length,ink.plan.cell.filter(Boolean).length);assert.ok(list[0].some(i=>xz(i)[1]===(z||0)));}
+});
+void test('where sight ended there is one mark, on walked ground one for every way',()=>{
+ const ink=new Ink(sketch(['  .  ','.....','  .  ']));ink.visit(0,1,2,shut);assert.equal(ink.frontier().length,3);assert.deepEqual(signposts(ink).map(p=>[Math.round(p.x*100),Math.round(p.z*100)]),[[226,100]]);
+ ink.visit(2,1,0,shut);assert.equal(signposts(ink).length,3);
+});
+void test('a structure is a plate with one sign, seen from afar and pale until it was used',()=>{
+ const ink=new Ink(sketch(['....'])),memory=new MapMemory(),bell={id:'bell',kind:'plate' as const,x:0,z:-38,floor:0,sign:'鐘',used:false},view={x:0,z:0,yaw:0,floor:0};
+ memory.look(view,[bell],none,none);assert.deepEqual(memory.marks(0,ink,[bell]),[]);memory.look(view,[bell],none,clear);
+ assert.deepEqual(memory.marks(0,ink,[{...bell,used:true}]),[{kind:'plate',x:0,z:-38,sign:'鐘',used:true}]);assert.deepEqual(memory.marks(1,ink,[bell]),[]);
 });
