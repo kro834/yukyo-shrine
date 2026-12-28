@@ -128,7 +128,7 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   /** Names the lamp hung last. */
   const lampName=(name:string)=>{if(!hung.length)return;const list=named.get(name);if(list)list.push(hung.length-1);else named.set(name,[hung.length-1]);};
   const circusFixture=(x:number,y:number,z:number,color:string)=>fixture(x,y,z,color,kit.floor,.31);
-  const lanternTemplates=[lanternBody(),lanternBody(true)];
+  const round=mobile?14:24,lanternTemplates=[lanternBody(false,round),lanternBody(true,round)];
   const lantern=(x:number,y:number,z:number,large=false,power=ORDINARY_POWER)=>{
     const r=large?.42:.22,h=large?.95:.6;if(kit.ground&&y+h/2>4.5&&underUpperDeck(x-r,x+r,z-r,z+r))return;
     const template=lanternTemplates[large?1:0];

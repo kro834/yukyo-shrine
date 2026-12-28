@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {PARS_END} from './lamp-field-finish.ts';
 import {LEAF_CUT,LEAF_QUARTERS,leafPicture,type LeafKind} from './leaf-picture.ts';
 import {composeFinish} from './material-finish.ts';
+import {FIRST_SKY} from './open-sky.ts';
 import {skyNoise} from './sky-noise.ts';
 import type {BoxUV} from './static-batch.ts';
 
@@ -88,25 +89,30 @@ const SOIL=`{
  normal=normalize(normal+(viewMatrix*vec4(bend,0.0)).xyz*(1.0-smoothstep(.02,.35,soilFoot)*.7));
 }`;
 
+/** The hotel's lamps sag with its voltage. Only the key of the lamp field, which is added after this finish, tells of it. */
+const SAGS=/lamp-field-v\d+-sag/;
 /** Black water. It lights nothing and is lit by nothing; all one sees of it is what stands above it, upside down: the
  * night with its moon, the dark band of the houses, the glow of their walls, and the lamps, drawn out toward the eye. No
  * second look at the scene is taken for that. The lamp map knows for every spot which light arrives there, and its alpha
  * knows where the sky is open: both are asked at the spot over which the mirrored ray passes at the height of a lamp and
  * at the height of a ridge. */
 function pondFinish(material:THREE.MeshStandardMaterial,clock:{value:number},noise:{value:THREE.Texture},plain:boolean){
-  composeFinish(material,'garden-pond-v1'+(plain?'-plain':''),shader=>{
+  composeFinish(material,'garden-pond-v3'+(plain?'-plain':''),shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenTime:clock});
-    put(shader,'fragmentShader',PARS_END,PARS_END+'\n'+(plain?'#define POND_PLAIN\n':'')+POND_PARS);
+    put(shader,'fragmentShader',PARS_END,PARS_END+'\n'+(plain?'#define POND_PLAIN\n':'')+(SAGS.test(material.customProgramCacheKey())?'#define POND_BURNS(at) lampVoltage(at)\n':'#define POND_BURNS(at) 1.0\n')+POND_PARS);
     // The common light model must not add its own gloss: it only knows one lamp per spot, and not the right one.
     put(shader,'fragmentShader','#include <normal_fragment_maps>','#include <normal_fragment_maps>\n roughnessFactor=1.0;');
-    put(shader,'fragmentShader','#include <opaque_fragment>',' outgoingLight=totalDiffuse+pondMirror(POND_OPEN);\n#include <opaque_fragment>');
+    put(shader,'fragmentShader','#include <opaque_fragment>',' outgoingLight=totalDiffuse+pondMirror();\n#include <opaque_fragment>');
   });
 }
 const POND_PARS=`uniform sampler2D gardenNoise;uniform float gardenTime;
-#ifdef LAMP_STREAK_KEEP
-#define POND_OPEN lampOpen
+// Whether this place has a sky: only then does it have a moon, new moon or not. What the map says of the water itself must
+// not decide: it changes from one cell to the next, under a deck or in the shadow of a roof, and the edges of the cells
+// would be drawn on the water.
+#if NUM_DIR_LIGHTS>0
+#define POND_NIGHT true
 #else
-#define POND_OPEN 1.0
+#define POND_NIGHT false
 #endif
 /** One wave: way and number per metre, pace, slope. What a pixel cannot hold becomes roughness, not sparkle. */
 void pondWave(vec2 p,vec2 k,float pace,float steep,inout vec2 slope,inout float rough){
@@ -115,6 +121,9 @@ void pondWave(vec2 p,vec2 k,float pace,float steep,inout vec2 slope,inout float 
 /** How much a lamp at \`to\` shines in the water here: \`core\` squared slopes for its image, \`veil\` for the smear of all the
  * ripples too small to be seen. */
 float pondGlint(vec3 to,vec3 eye,vec2 slope,float core,float veil,float share,float far){
+ // What hangs lower than the water, on the next terrace down, has no image in it; the mirror of a line of sight that ran
+ // straight on to such a lamp would be nothing divided by nothing.
+ if(to.y<.02)return 0.0;
  float d2=dot(to,to),d=sqrt(d2);vec3 h=normalize(eye+to/d);vec2 miss=h.xz/max(h.y,.05)+slope;float m=-.5*dot(miss,miss),facing=1.0-clamp(dot(eye,h),0.0,1.0);core+=.02/(d2+1.0);
  float shape=exp(m/core)/core+share*exp(m/veil)/veil,bounce=.06+.94*facing*facing*facing*facing*facing;
  #ifdef FOG_EXP2
@@ -125,17 +134,17 @@ float pondGlint(vec3 to,vec3 eye,vec2 slope,float core,float veil,float share,fl
 #ifdef LAMP_STREAK_KEEP
 /** What the lamp map says about the light at a spot of the far shore: a broad smear of its lamp, and in \`wall\` the light
  * that lies on everything round about. Between two lamps the map names a place in the middle, so it may never draw an image. */
-vec3 pondShore(vec2 q,vec3 at,vec3 eye,vec2 slope,float far,float open,inout vec3 wall){
+vec3 pondShore(vec2 q,vec3 at,vec3 eye,vec2 slope,float far,inout vec3 wall){
  vec3 uv=vec3((q-lampGrid.xy)*lampGrid.zw,0.0);vec4 s=textureLod(lampField,uv,0.0);float power=s.w*lampMix.x;if(power<.003)return vec3(0.0);
  vec4 hue=textureLod(lampTint,uv,0.0);
  // Rooms behind their walls have lamps too, but whatever opens onto a garden has a little of its sky; under a roof
  // nothing tells the two apart, and all of it is fainter. Only close to a lamp may the map tell: farther off, the
  // shadows of posts and corners would lie on the water like oil.
- vec3 off=s.xyz/s.w;float near=1.0/(1.0+dot(off.xy,off.xy)*.18),seen=near*near*(open>0.0?min(1.0,hue.a*4.0):.45);vec3 light=hue.rgb*hue.rgb*lampTone*(power*seen);
- wall=max(wall,light*(.06/(dot(off,off)+1.0)));return light*pondGlint(vec3(q.x+off.x,at.y+.6+off.z,q.y+off.y)-at,eye,slope*.5,.040,.13,.6,far);
+ vec3 off=s.xyz/s.w;float near=1.0/(1.0+dot(off.xy,off.xy)*.18),seen=near*near*(POND_NIGHT?min(1.0,hue.a*4.0):.45);vec3 place=vec3(q.x+off.x,at.y+.6+off.z,q.y+off.y),light=hue.rgb*hue.rgb*lampTone*(power*seen*POND_BURNS(place));
+ wall=max(wall,light*(.06/(dot(off,off)+1.0)));return light*pondGlint(place-at,eye,slope*.5,.040,.13,.6,far);
 }
 #endif
-vec3 pondMirror(float open){
+vec3 pondMirror(){
  vec3 at=${AT},eye=cameraPosition-at;float far=length(eye);eye/=far;eye.y=max(eye.y,.012);
  // Breaths of air wander over it: here it is a mirror, there it is dull.
  float breath=smoothstep(.34,.72,texture2D(gardenNoise,at.xz*.021+gardenTime*vec2(.0016,-.0011)).b);
@@ -157,9 +166,9 @@ vec3 pondMirror(float open){
   dusk+=mix(hemisphereLights[0].skyColor,vec3(dot(hemisphereLights[0].skyColor,vec3(.3333))),.7)*.045;
  #endif
  // Under a roof there is no pale sky to stand out against, and the walls are all there is to be seen in the water.
- vec3 night=dusk*(1.35-.8*sqrt(ray.y)),moon=vec3(0.0),house=dusk*(open>0.0?.38:1.1),lamps=vec3(0.0);float sky=open>0.0?1.0:0.0;
+ vec3 night=dusk*(1.35-.8*sqrt(ray.y)),moon=vec3(0.0),house=dusk*(POND_NIGHT?.38:1.1),lamps=vec3(0.0);float sky=POND_NIGHT?1.0:0.0;
  #ifdef LAMP_STREAK_KEEP
-  // Over the ridges stands the sky, below them the dark of the houses.
+  // Over the ridges stands the sky, below them the dark of the houses; the underside of a deck hangs as high as a ridge.
   float across=min(4.4/ray.y,70.0);vec2 ridge=at.xz+ray.xz*across;
   #ifdef FOG_EXP2
    // Far houses drown in the haze, below as above: without it every gap between two roofs would be a hard patch.
@@ -169,22 +178,22 @@ vec3 pondMirror(float open){
   vec2 away=-eye.xz/eye.y;float reach=min(1.0,34.0/(3.1*length(away)+.01));
   away+=slope*6.0;
   #ifdef POND_PLAIN
-   lamps=.48*pondShore(at.xz+away*(2.4*reach),at,eye,slope,far,open,house);
+   lamps=.48*pondShore(at.xz+away*(2.4*reach),at,eye,slope,far,house);
   #else
-   lamps=.29*(pondShore(at.xz+away*(3.2*reach),at,eye,slope,far,open,house)+pondShore(at.xz+away*(1.7*reach),at,eye,slope,far,open,house));
+   lamps=.29*(pondShore(at.xz+away*(3.2*reach),at,eye,slope,far,house)+pondShore(at.xz+away*(1.7*reach),at,eye,slope,far,house));
   #endif
   // The lamps in sight that stand nearest have an image of their own, in the very place where it belongs.
-  for(int i=0;i<streakCount;i++)if(streakLamp[i].w>0.0)lamps+=streakColor[i]*lampTone*(lampMix.x*streakLamp[i].w*pondGlint(streakLamp[i].xyz-at,eye,slope,rough,.0085,.45,far));
+  for(int i=0;i<streakCount;i++)if(streakLamp[i].w>0.0)lamps+=streakColor[i]*lampTone*(lampMix.x*streakLamp[i].w*POND_BURNS(streakLamp[i].xyz)*pondGlint(streakLamp[i].xyz-at,eye,slope,rough,.0085,.45,far));
  #endif
  #if NUM_DIR_LIGHTS>0
   vec3 to=inverseTransformDirection(directionalLights[0].direction,viewMatrix),shine=directionalLights[0].color;float m=dot(ray,to);
-  float veil=smoothstep(.44,.72,texture2D(gardenNoise,ray.xz/(ray.y+.16)*.055+mod(gardenTime,20000.0)*vec2(.0011,.0004)).r*.62+.19);
+  float veil=smoothstep(.44,.72,texture2D(gardenNoise,ray.xz/(ray.y+.16)*.055+mod(gardenTime+${FIRST_SKY.toFixed(1)},20000.0)*vec2(.0011,.0004)).r*.62+.19);
   night=mix(night*.9,night*.9+shine*(.014+.10*exp((m-1.0)*30.0)),veil*.86)+shine*(.030*exp((m-1.0)*34.0)+.008*exp((m-1.0)*5.0));
   vec3 h=normalize(eye+to);vec2 miss=h.xz/h.y+slope;float w=.35*rough+.00004,k=dot(miss,miss);
   // Its image, and the broken path that the ripples draw from it toward the eye.
   moon=shine*(exp(-.5*k/w)*.0016/w+.10*exp(-.5*k/.0030));
   // The slopes of the roofs are the palest thing down there.
-  house+=shine*(.05*open*sky*(1.0-sky));
+  house+=shine*(.035*sky*(1.0-sky));
  #endif
  return bounce*mix(house,night,sky)+bounce*moon*sky+lamps;
 }

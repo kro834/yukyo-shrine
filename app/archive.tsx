@@ -20,7 +20,7 @@ export function Reader({page,nav,onClose}:{page:Page;nav:MenuNav;onClose:()=>voi
  const ref=useRef<HTMLDivElement>(null),text=useRef<HTMLDivElement>(null);
  const pull=(by:number)=>{text.current?.scrollBy({left:by});return true;};
  const page80=()=>(text.current?.clientWidth??0)*.8;
- useScope(ref,nav,{back:onClose,scroll:dy=>pull(-dy),take:m=>m==='left'||m==='down'?pull(-90):m==='right'||m==='up'?pull(90):m==='next'?pull(-page80()):m==='prev'?pull(page80()):false});
+ useScope(ref,nav,{back:onClose,...{scroll:(dy:number)=>pull(-dy)},take:m=>m==='left'||m==='down'?pull(-90):m==='right'||m==='up'?pull(90):m==='next'?pull(-page80()):m==='prev'?pull(page80()):false});
  return <div data-ui="" className="screen screen-over"><div ref={ref} className="view reader" role="dialog" aria-modal="true" aria-labelledby="reader-title">
   <Scroll page={page} box={text}/>
   <button type="button" className="quiet" data-first="" onClick={onClose}>巻き戻す</button>

@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Figure,cast,type Being,type Design,type Frame} from '../app/figures/figure.ts';
+import * as THREE from 'three';
+import {Figure,cast,castInSlices,type Being,type Design,type Frame} from '../app/figures/figure.ts';
 import {gait} from '../app/figures/gait.ts';
 import {MOMEN,SUMI,hem} from '../app/figures/palette.ts';
 import {Sculpt} from '../app/figures/sculpt.ts';
+import {figureShadow} from '../app/figures/skin.ts';
 import {Stride} from '../app/figures/stride.ts';
 import {freshManner,type Manner} from '../app/enemy-manner.ts';
 
@@ -47,8 +49,9 @@ void test('corners become turns, teleports do not',()=>{
  const fig=figure(),e=being();play(fig,e,1,.5);e.facing=Math.PI/2;let last=fig.root.rotation.y,most=0,over=0;
  play(fig,e,1.5,.6,()=>{most=Math.max(most,Math.abs(fig.root.rotation.y-last)*60);last=fig.root.rotation.y;over=Math.max(over,fig.root.rotation.y-Math.PI/2);});
  assert.ok(most<=8.01,'turn rate '+most);assert.ok(over<.01,'no overshoot '+over);assert.ok(Math.abs(fig.root.rotation.y-Math.PI/2)<.01);
- e.facing=-Math.PI/2;fig.animate(e,2110);assert.ok(seen.at(-1)!.lead<-1.1,'the head may be ahead of the body');
- e.position.x=30;fig.animate(e,2130);assert.ok(Math.abs(fig.root.rotation.y+Math.PI/2)<1e-6,'after a jump it simply stands there');
+ e.facing=-Math.PI/2;fig.animate(e,2110);const snap=seen.at(-1)!;assert.ok(snap.lead<0&&snap.lead>-.3,'no neck turns by a right angle in one picture: '+snap.lead);
+ assert.equal(snap.yaw,fig.root.rotation.y,'a pose knows its true heading');for(let i=1;i<=7;i++)fig.animate(e,2110+i*16);assert.ok(seen.at(-1)!.lead<-1.1,'but soon the head is ahead of the body');
+ e.position.x=30;fig.animate(e,2240);assert.ok(Math.abs(fig.root.rotation.y+Math.PI/2)<1e-6,'after a jump it simply stands there');
 });
 void test('two of a kind differ in height and shape, and a smaller one still plants its feet',()=>{
  assert.equal(cast('post',POST,1,0),cast('post',POST,1,2));assert.notEqual(cast('post',POST,1,0),cast('post',POST,1,1));assert.ok(figure(1).size<1&&figure(0).size===1);
@@ -82,4 +85,16 @@ void test('a dragged hem is wet below, has a dried line above, and nobody but th
  const mean=(a:number,b:number,read:(i:number)=>number)=>{let t=0,n=0;for(let i=0;i<p.count;i++)if(p.getY(i)>=a&&p.getY(i)<b){t+=read(i);n++;}return t/n;},light=(i:number)=>(tone[i*4]/255)**2,rough=(i:number)=>trait[i*4]/255;
  assert.ok(rough(0)<.4,'wet at the floor');assert.ok(mean(.9,1.2,rough)>.85,'dry above');assert.ok(mean(.02,.08,light)<mean(.9,1.2,light)*.85,'wet is darker');let line=0;for(let i=0;i<p.count;i++)line=Math.max(line,light(i));assert.ok(line>mean(.9,1.2,light)*1.6,'a tide line');
  const cotton=new Sculpt();cotton.bone('b',null,[0,0,0]);cotton.ball([0,0,0],[.1,.1,.1],{stuff:{...MOMEN,mottle:0},bind:'b'});const c=cotton.geometry().getAttribute('tone').array as Uint8Array;assert.ok((c[1]/255)**2>.5);
+});
+void test('a shape made in slices is the shape made at once, and is shared by all who ask for the same design',()=>{
+ const shape=(plain:boolean):Design=>({build:plain?s=>{for(const _ of parts(s));}:s=>parts(s),pose(){}}),parts=function*(s:Sculpt){s.bone('hips',null,[0,1,0]);s.bone('head','hips',[0,1.5,0]);s.loft([{at:[0,0,0],rx:.2},{at:[0,1.6,0],rx:.2}],{level:true,around:40,steps:40,stuff:{...SUMI,weave:1},bind:p=>[['hips',1-p.y/2],['head',p.y/2]]});yield;s.ball([0,1.7,0],.1,{stuff:MOMEN,bind:'head'});};
+ const one=shape(true),two=shape(false),whole=cast('whole',one),work=castInSlices('sliced',two);let pauses=0,step=work.next();while(!step.done){pauses++;step=work.next();}
+ assert.ok(pauses>4,'it pauses: '+pauses);for(const [name,a] of Object.entries(whole.geometry.attributes))assert.deepEqual(step.value.geometry.getAttribute(name).array,a.array,name);
+ assert.deepEqual(step.value.geometry.index!.array,whole.geometry.index!.array);assert.equal(cast('another name',two),step.value);assert.notEqual(cast('whole',two),whole,'two designs of one name are two shapes');
+});
+void test('shadows know what has fallen off and who is not there yet, with one program for everybody',()=>{
+ const fig=figure(),other=figure(1),depth=fig.mesh.customDepthMaterial as THREE.MeshDepthMaterial,shader={uniforms:{} as Record<string,unknown>,...THREE.ShaderLib.depth} as unknown as THREE.WebGLProgramParametersWithUniforms;shader.uniforms={};
+ assert.notEqual(depth,other.mesh.customDepthMaterial);assert.equal(depth.customProgramCacheKey(),figureShadow(fig.uniforms).customProgramCacheKey());depth.onBeforeCompile(shader,null as unknown as THREE.WebGLRenderer);
+ assert.equal(shader.uniforms.figurePresence,fig.uniforms.presence);assert.equal(shader.uniforms.figureShed,fig.uniforms.shed);assert.match(shader.fragmentShader,/figureHere\*1\.12\)discard/);assert.match(shader.vertexShader,/skinning_vertex>\s+if\(uv\.x>99\.5\)/);
+ const e=being();play(fig,e,1,.1);assert.ok(fig.mesh.castShadow);
 });

@@ -33,8 +33,8 @@ export type Front={
   /** No room for eaves beside a deck. */tight:boolean;hood:boolean;lit:'first'|'lit'|null;bay:string;/** The house behind it has an inside. */house:boolean};
 
 const UP:Point=[0,1,0],DOWN:Point=[0,-1,0];
-/** The face that looks into the garden, in front of whatever wall the stage builds inside. */
-export const FACE=2.17;
+/** The face that looks into the garden, a finger before the shared posts of the walls inside, which come out to 2.18. */
+export const FACE=2.19;
 const EAVE=.08,RIDGE=1.47,OVER=.35,HOOD={root:3.45,reach:.9,drop:.7},CORNER=4-FACE;
 
 /** Where a front has its end posts: the one round an outer corner covers both sides, in an inner corner the other wall stands before it. */
@@ -54,12 +54,16 @@ export function buildFront(kit:Kit,o:Front){
 export function buildFoot(kit:Kit,{f,level,drop,low,ends,skin}:Pick<Front,'f'|'level'|'drop'|'low'|'ends'|'skin'>){
   const high=drop-low;if(high<.02)return;kit.level(level-drop);
   const courses=Math.max(1,Math.ceil((high-.5)/1.15)),step=(high+.3)/courses,a=ends[0].turn==='out',b=ends[1].turn==='out';
+  // Two feet of one house meet in the line of the corner; only against something else does the end of a stone show.
+  const shows=(e:End)=>e.turn==='out'&&(e.rail||!!e.way||!e.same||low>.02);
   for(let i=0;i<courses;i++){
     // The top course carries the sill; each lower one stands a hand further out.
     const u=FACE+.06+(courses-1-i)*.07,y0=-.3+i*step,l=a?ends[0].way?FACE-2:u-2:0,r=b?ends[1].way?FACE-2:u-2:0;
-    f.box((r-l)/2,y0+step/2,u-.15,4+l+r,step,.3,skin.foot,f.OUT|PY|(a?f.LEFT:0)|(b?f.RIGHT:0));
+    f.box((r-l)/2,y0+step/2,u-.15,4+l+r,step,.3,skin.foot,f.OUT|PY|(shows(ends[0])?f.LEFT:0)|(shows(ends[1])?f.RIGHT:0));
   }
 }
+/** How far a post stands before the plaster: the rails between the posts lie at .055 and .06, and no two members may share a plane. */
+const PROUD=.065;
 /** Posts, rails and what fills them. */
 function buildFrame(p:Plate,o:Front){
   const {kit,SIDES,f}=p,{skin,top,low,ends,bay}=o,{mobile}=kit,{t,w}=spanOf(ends),wall=Math.min(top,o.hood?HOOD.root:top),variation=f.cx*3+f.cz*5+f.dir;
@@ -68,8 +72,8 @@ function buildFrame(p:Plate,o:Front){
     if(e.turn==='out'&&s<0&&!e.rail)continue;
     // Two bays of one front share a post as well.
     const shared=e.turn==='on'&&e.same&&!e.rail&&low<.02;if(shared&&s<0)continue;const width=e.turn==='out'?.5:shared?.26:.14;
-    p.bar(e.turn==='out'?s*(FACE+.05-.25):shared?s*2:postAt(e,s),(top-low)/2,.055,width,top+low,skin.frame,mobile?0:SIDES);
-    if(e.turn==='out')f.box(s*(FACE+.05-.02),(top-low)/2,FACE+.05-.25,.04,top+low,.5,skin.frame,s>0?f.RIGHT:f.LEFT);
+    p.bar(e.turn==='out'?s*(FACE+.05-.25):shared?s*2:postAt(e,s),(top-low)/2,PROUD,width,top+low,skin.frame,e.turn==='out'?s>0?f.LEFT:f.RIGHT:mobile?0:SIDES);
+    if(e.turn==='out')f.box(s*(FACE+.05-.02),(top-low)/2,FACE+PROUD-.25,.04,top+low,.5,skin.frame,s>0?f.RIGHT:f.LEFT);
   }
   if(low>.02)p.bar(t,-low/2,.02,w,low,skin.dado);
   p.bar(t,.08,.075,w,.16,skin.rail,PY);
@@ -102,7 +106,7 @@ function fill(p:Plate,bay:string,t:number,w:number,top:number,skin:FacadeSkin,va
   if(bay==='s'){
     // 雨戸: shutters that have been closed for a long time, one of them not quite.
     const gap=variation%3===0?.07:0;p.bar(0,1.2,.004,3.7,2.1,'black');
-    for(const [i,x] of [-1.2,0,1.2].entries())p.bar(x+(i===1?gap:0),1.2,.03,1.2-(i===1?gap:0),2.08,'wood');
+    for(const [i,x] of [-1.2,0,1.2].entries())p.bar(x+(i===1?gap/2:0),1.2,.03,1.2-(i===1?gap:0),2.08,'wood');
     if(!mobile)for(const y of [.55,1.2,1.85])p.bar(0,y,.045,3.6,.05,frame,NY);
     p.bar(t,2.3,.085,w,.12,rail,NY);return;
   }
@@ -127,7 +131,7 @@ function upperWall(p:Plate,{skin,top,ends}:Front,lid:number){
   if(lid-top<.04)return;const {t,w}=spanOf(ends),high=lid-top,belts=Math.floor(high/2.4),{mobile}=p.kit;
   p.bar(t,(top+lid)/2,.006,w,high,skin.upper);p.bar(t,top+.04,.12,w,.12,skin.cornice,PY|NY);
   for(let i=1;i<=belts;i++)p.bar(t,top+i*2.4,.05,w,.09,skin.cornice,NY);
-  if(!mobile&&high>1.2)for(const s of [-1,1])p.bar(s*1.93,(top+lid)/2,.05,.14,high,skin.frame,p.SIDES);
+  if(!mobile&&high>1.2)for(const s of [-1,1])p.bar(s*1.93,(top+lid)/2,.042,.14,high,skin.frame,p.SIDES);
 }
 function hood(kit:Kit,{f,ends,skin}:Front){
   if(!skin.hood)return;const {root,reach,drop}=HOOD;
@@ -192,16 +196,24 @@ export function fieldWall(kit:Kit,w:Wall){
   kit.level(level);
   for(const [x,z,s] of sides){
     const c=layout.grid.get(key(x,z));if(!c)continue;const f=edgeFrame(kit,x,z,dirOf(-w.insideX*s,-w.insideZ*s)),floor=layout.relief.plane(x,z),low=Math.max(0,level-Math.min(floor(...f.point(-2,1.9)),floor(...f.point(2,1.9))));
-    earthFace(plate(f,1.86),0,4,low,rocky?Math.max(c.h,w.h):PRECINCT,rocky,'dark');
+    // Round the free end of a wall its two faces meet in the line of the corner: they are longer there by the half of its thickness.
+    const [dx,dz]=DIR[f.dir],free=(e:number)=>{const rx=(-dz||0)*e,rz=dx*e;return layout.grid.has(key(x+rx,z+rz))&&layout.grid.has(key(x+rx+dx,z+rz+dz))&&!shut(layout).has((w.x+rx*4)+','+(w.z+rz*4))?.14:0;},a=free(-1),b=free(1);
+    earthFace(plate(f,1.86),(b-a)/2,4+a+b,low,rocky?Math.max(c.h,w.h):PRECINCT,rocky,'dark');
   }
   if(!rocky)laneCoping(kit,w,PRECINCT);
+}
+const shutEdges=new WeakMap<object,Set<string>>();
+/** Every edge between two cells that a wall or a door closes, by its middle in metres. */
+function shut(layout:Kit['layout']){
+  let set=shutEdges.get(layout.walls);if(!set)shutEdges.set(layout.walls,set=new Set([...layout.walls,...layout.doors].map(w=>w.x+','+w.z)));return set;
 }
 /** The little roof over a wall between two places that have none. */
 export function laneCoping(kit:Kit,w:Wall,top:number){
   const {layout}=kit,[cx,cz]=insideOf(w),dir=dirOf(-w.insideX,-w.insideZ),[dx,dz]=DIR[dir],has=(x:number,z:number)=>layout.grid.has(key(x,z)),height=crest(layout,cx,cz);
   const end=(s:number):End=>{
     const x=cx+(-dz||0)*s,z=cz+dx*s,there=has(x,z),same=!there||Math.abs(crest(layout,x,z)-height)<.02,rail=false,under=false;
-    return !there?{turn:'out',same:!w.twoSided,rail,under}:!w.twoSided&&has(x+dx,z+dz)?{turn:'in',same,rail,under}:{turn:'on',same,rail,under};
+    // Where another wall runs on from here the little roof runs on with it.
+    return !there?{turn:'out',same:!w.twoSided,rail,under}:!w.twoSided&&has(x+dx,z+dz)&&!shut(layout).has((w.x+(-dz||0)*s*4)+','+(w.z+dx*s*4))?{turn:'in',same,rail,under}:{turn:'on',same,rail,under};
   };
   coping(kit,{f:edgeFrame(kit,cx,cz,dir),top,ends:[end(-1),end(1)],skin:facadeSkin(kit.stage,'field')});
 }

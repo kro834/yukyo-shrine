@@ -8,7 +8,7 @@ import type {Kit} from '../build-kit.ts';
 
 /** One picture for all writing of a world: thirteen boards beside one another in two rows, below them eight hanging scrolls. */
 const SIZE=1024,COLUMNS=13,BOARD_W=SIZE/COLUMNS,BOARD_H=348,SCROLL_TOP=700,SCROLL_W=128,SCROLL_H=SIZE-SCROLL_TOP;
-export const SCROLLS=8,BOARD={width:.36,height:1.6,depth:.05,top:2.85,t:1.70,u:1.72} as const;
+export const SCROLLS=8,BOARD={width:.36,height:1.6,depth:.05,top:2.85,u:1.72} as const;
 /** An upright card with one part of the picture on it, its middle at the origin, to be looked at from +z. */
 function card(x:number,y:number,w:number,h:number,width:number,height:number){
   const g=new THREE.PlaneGeometry(width,height),uv=g.getAttribute('uv'),edge=1;
@@ -20,6 +20,17 @@ export const nameCard=(building:number,width:number,height:number)=>card(buildin
 export const scrollCard=(pick:number,width:number,height:number)=>card(pick%SCROLLS*SCROLL_W,SCROLL_TOP,SCROLL_W,SCROLL_H,width,height);
 
 export type Mouth={x:number;z:number;dir:Dir;/** The house that lies ahead for whoever walks onto the bridge, and the one behind him. */ahead:number;behind:number;gated:boolean};
+/** Where a board hangs in the frame of its mouth, and whether anybody can walk round it. In the open the landing's corner is free, and
+ * there nobody can brush past its edge; the rails and posts of a wall on that side would cover the last strokes, and before a gate the
+ * gate's own boards carry it. In a file of gates the last post stands right before that place: there it hangs on the post. */
+export function boardPlace({layout,mobile}:Pick<Kit,'layout'|'mobile'>,m:Mouth):{t:number;u:number;free:boolean}{
+  const {grid,walls,joined}=layout,open=(d:number)=>{const x=m.x+DIR[d][0],z=m.z+DIR[d][1];return grid.has(x+','+z)&&(!joined||joined(m.x,m.z,x,z));},[dx,dz]=DIR[m.dir];
+  // Sections sets the posts of a straight way closer together on phones.
+  if(grid.get(m.x+','+m.z)!.section==='torii'){const across=m.dir<2?2:0,straight=open(m.dir^1)&&!open(across)&&!open(across+1);return {t:1.64,u:(mobile&&straight?1:4/3)-.17,free:false};}
+  if(m.gated)return {t:1.55,u:1.875,free:false};
+  const right=DIR.findIndex(([x,z])=>x===-dz&&z===dx);
+  return {t:!open(right)||walls.some(w=>w.x===m.x*4-dz*2&&w.z===m.z*4+dx*2)?1.60:1.70,u:BOARD.u,free:true};
+}
 /** Both ends of every bridge, seen from the house that one leaves. */
 export function bridgeMouths({plan,movers,structures,grid}:Kit['layout']){
   const out:Mouth[]=[],gates=new Set(movers.gates.map(g=>g.x+','+g.z));
@@ -35,12 +46,12 @@ export function* raiseBoards(kit:Kit):Generator<void>{
   const lined=new Set(kit.layout.narrows.map(n=>n.x+','+n.z)),wood=kit.hotel?'hotelOak':kit.parallel?'steel':'wood';
   for(const m of bridgeMouths(kit.layout)){
     yield;const c=kit.layout.grid.get(m.x+','+m.z)!;if(lined.has(m.x*4+','+m.z*4))continue;
-    kit.stand(m.x,m.z);const f=edgeFrame(kit,m.x,m.z,m.dir),{IN,OUT,LEFT,RIGHT}=f,{width,height,depth,t}=BOARD;
-    const top=Math.min(BOARD.top,c.h-(boatCeiling(kit,c)?.56:.40)),y=top-height/2,u=m.gated?1.875:BOARD.u;
+    kit.stand(m.x,m.z);const f=edgeFrame(kit,m.x,m.z,m.dir),{IN,OUT,LEFT,RIGHT}=f,{width,height,depth}=BOARD,{t,u,free}=boardPlace(kit,m);
+    const top=Math.min(BOARD.top,c.h-(boatCeiling(kit,c)?.56:.40)),y=top-height/2;
     f.box(t,y,u,width,height,depth,wood,LEFT|RIGHT|PY|NY);
     f.put(nameCard(m.ahead,width,height).translate(t,y,-(u-depth/2)),'sign');
-    // Beside a gate its back lies on the boards; anywhere else it hangs free, on a post in the corner.
-    if(m.gated){if(!kit.mobile)f.box(t,top+.02,u-.012,width+.07,.035,depth+.05,wood,IN|LEFT|RIGHT|PY|NY);continue;}
+    // Beside a gate its back lies on the boards, or on a post; anywhere else it hangs free, on a post of its own in the corner.
+    if(!free){if(!kit.mobile)f.box(t,top+.02,u-.012,width+.07,.035,depth+.05,wood,IN|LEFT|RIGHT|PY|NY);continue;}
     f.put(nameCard(m.behind,width,height).rotateY(Math.PI).translate(t,y,-(u+depth/2)),'sign');
     f.box(t+width/2+.04,(top+.08)/2,u,.08,top+.08,.08,wood,IN|OUT|LEFT|RIGHT);
     if(!kit.mobile)f.box(t+.01,top+.025,u,width+.12,.05,.15,wood,IN|OUT|LEFT|PY|NY);

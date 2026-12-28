@@ -16,7 +16,7 @@ const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z);
 type Options={courts?:number;firstNight?:boolean;/** Where the mask of each court lives, in cells from its middle. */from?:readonly [number,number]};
 /** One mask for every court, a visitor who is moved by hand, and an hour that a test may change. */
 function night({courts=1,firstNight=false,from=[6,-10]}:Options={}){
- const {plan,walls,enemies}=courtHouse(courts),camera=new THREE.PerspectiveCamera(),now=createMoment(),clock={state:'calm'},tension={tempo:'quiet' as 'quiet'|'contact'|'relief',glimpses:0,glimpsed(){this.glimpses++;}};
+ const {plan,walls,enemies}=courtHouse(courts),camera=new THREE.PerspectiveCamera(),now=createMoment(),clock={state:'calm'},tension={tempo:'quiet' as 'quiet'|'contact'|'relief',glimpses:0,glimpsed(){this.glimpses++;},lent:[] as (number|null)[],lend(mask:number|null){if(this.lent.at(-1)!==mask)this.lent.push(mask);}};
  camera.rotation.order='YXZ';camera.position.set(0,EYE,88);now.walls=walls;
  enemies.actors=enemies.actors.filter(e=>e.homeFloor===0).slice(0,courts);enemies.notice=noticeRules('normal');enemies.manner=mannerRules('normal');enemies.playerExposure=0;
  enemies.actors.forEach((e,i)=>{e.kind='normal';e.home={x:(courtX(i,courts)+from[0])*4,z:from[1]*4};});enemies.addPatrolTargets(enemies.actors.map(e=>({id:'home'+e.id,position:e.home,floor:0})));
@@ -85,11 +85,11 @@ test('not during a chase, a toll, a search or a calm that was earned, and called
   chase:(n,on)=>{n.now.hunted=on;},toll:(n,on)=>{n.clock.state=on?'warning':'calm';},hunt:(n,on)=>{n.clock.state=on?'hunt':'calm';},
   search:(n,on)=>{n.tension.tempo=on?'contact':'quiet';},relief:(n,on)=>{n.tension.tempo=on?'relief':'quiet';},upstairs:(n,on)=>{n.now.elevation=on?4.8:0;}};
  for(const [name,set] of Object.entries(spoil)){
-  const n=night();set(n,true);settle(n);approach(n);assert.equal(n.stood.length,0,name);assert.ok(!n.beats.act,name);
-  const m=night();settle(m);approach(m,0,{until:()=>!!m.beats.act});assert.ok(m.beats.act,name);set(m,true);m.step();
-  // While somebody else is met, one that is already on its way may go on and wait, but it does not show itself.
-  if(name==='search'||name==='relief'){approach(m);assert.equal(m.stood.length,0,name);}
-  assert.ok(!m.beats.act,name);assert.ok(!m.enemies.actors[0].order,name+' leaves no order behind');
+  const n=night();set(n,true);settle(n);approach(n);assert.equal(n.stood.length,0,name);assert.ok(name==='relief'||!n.beats.act,name);
+  const m=night();settle(m);approach(m,0,{until:()=>!!m.beats.act});assert.ok(m.beats.act,name);set(m,true);
+  // One that is already on its way may go on and wait, but it does not show itself.
+  approach(m);assert.equal(m.stood.length,0,name);
+  m.wait(STAGING.wait+STAGING.stay);assert.ok(!m.beats.act,name);assert.ok(!m.enemies.actors[0].order,name+' leaves no order behind');
  }
  // What counts as the encounter is this very figure: that does not send it away.
  const n=night();settle(n);approach(n,0,{until:()=>n.beats.act?.phase==='stand'});n.tension.tempo='contact';n.step();assert.equal(n.beats.act?.phase,'stand');
@@ -113,13 +113,26 @@ test('its eyes are open while it stands: whoever comes close with a light is hun
 });
 
 test('whoever turns back finds nobody, and the place is not used up',()=>{
- const n=night();settle(n);approach(n,0,{until:()=>n.beats.act?.phase==='wait'});n.walk({x:0,z:88});assert.ok(!n.beats.act);assert.equal(n.stood.length,0);assert.equal(n.beats.count,0);
+ const n=night();settle(n);approach(n,0,{until:()=>n.beats.act?.phase==='wait'});n.walk({x:0,z:88});n.wait(STAGING.wait+20);assert.ok(!n.beats.act);assert.equal(n.stood.length,0);assert.equal(n.beats.count,0);
  n.wait(10);approach(n);assert.equal(n.stood.length,1);
 });
 
-test('nobody is taken who sleeps, keeps the gold, lives upstairs or obeys the director already',()=>{
- const not:Record<string,(n:Night,e:Enemy)=>void>={sleep:(_,e)=>{e.dormant=true;},leash:(_,e)=>{e.leash={home:e.home,metres:44};},order:(n,e)=>{const {patrolTargets}=n.enemies;if(patrolTargets.length<2)patrolTargets.push({id:'far',point:{x:-12,z:-12},floor:0,visits:0});n.enemies.command({mask:e.id,stop:'far',pace:0});}};
- for(const [name,occupy] of Object.entries(not)){const n=night();settle(n);const e=n.enemies.actors[0];occupy(n,e);approach(n,0,{until:()=>{if(name==='order'&&(!e.order||e.order.arrived))occupy(n,e);return !!n.beats.act;}});assert.ok(!n.beats.act,name);}
+test('nobody is taken who sleeps or keeps the gold',()=>{
+ const not:Record<string,(n:Night,e:Enemy)=>void>={sleep:(_,e)=>{e.dormant=true;},leash:(_,e)=>{e.leash={home:e.home,metres:44};}};
+ for(const [name,occupy] of Object.entries(not)){const n=night();settle(n);const e=n.enemies.actors[0];occupy(n,e);approach(n,0,{until:()=>!!n.beats.act});assert.ok(!n.beats.act,name);}
+});
+
+test('a mask on a sweep is left to it, and has one master once it has come to its end',()=>{
+ const n=night();settle(n);const e=n.enemies.actors[0],{patrolTargets}=n.enemies;patrolTargets.push({id:'far',point:{x:-12,z:-12},floor:0,visits:0});
+ n.enemies.command({mask:e.id,stop:'far',pace:0});approach(n,0,{until:()=>!!e.order?.arrived||!!n.beats.act});assert.ok(!n.beats.act,'not while it is on its way');
+ settle(n);approach(n,0,{until:()=>!!n.beats.act});assert.equal(n.tension.lent.at(-1),e.id);assert.equal(e.order?.stop,BEAT_ORDER);approach(n);n.wait(10);assert.equal(n.tension.lent.at(-1),null);
+});
+
+test('while a figure is out the director sends nobody else after the visitor, and goes on afterwards',()=>{
+ const d=new EncounterDirector(TEMPO.normal),mask=(id:number,x:number)=>({id,position:{x,z:0},floor:0,free:true,arrived:false}),stops=[0,40,80].map(x=>({id:'s'+x,point:{x,z:0},floor:0,visits:0}));
+ const hour={dt:.5,player:{x:0,z:0},floor:0,chase:false,contact:false,held:false,masks:[mask(1,120),mask(2,140)],stops,field:(a:Position)=>(b:Position)=>apart(a,b),lit:()=>0},sent=(seconds:number)=>{const out:string[]=[];for(let t=0;t<seconds;t+=.5)for(const o of d.step(hour))out.push(o.mask+' '+(o.stop?'goes':'free'));return out;};
+ assert.ok(sent(60).includes('1 goes'));d.lend(1);hour.masks[0].free=false;const calledOff=sent(1);assert.ok(!calledOff.some(o=>o.startsWith('1')),'the figure keeps the order it was given');assert.ok(!calledOff.some(o=>o.endsWith('goes')));
+ assert.deepEqual(sent(60),[]);hour.masks[0].free=true;d.lend(null);assert.ok(sent(30).some(o=>o.endsWith('goes')));
 });
 
 test('the director leaves a figure alone, and a figure that was seen is an encounter for it',()=>{

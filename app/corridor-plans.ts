@@ -304,6 +304,8 @@ function* draw(input:PlanInput):Generator<void,CorridorPlan>{
   for(const [e,dir] of [[i,d+1],[i+s*(n-1),d]] as [number,Dir][]){const beyond=e+STEP[dir];if(cellAt[beyond]||bay.has(e*4+dir))continue;ends.push({x:xOf(e),z:zOf(e),dir,run:n});}}
  // One lamp every third cell of a stretch and in every cell of the hall of moons; a bridge without a roof has only the two at its ends, and one in the middle where it is long.
  const dark=new Set<number>(),fixed=new Set(bridges.flatMap(b=>[b.cells[0],b.cells[b.cells.length-1],...(b.cells.length>BRIDGE_LONGEST?[b.cells[b.cells.length>>1]]:[])].map(([x,z])=>at(x,z))));for(const b of bridges)if(b.style==='bare'||b.style==='moon')for(const [x,z] of b.cells)if(!fixed.has(at(x,z)))dark.add(at(x,z));
+ // The door that one sees from the start behind the gate is the dark bay between the lit ones.
+ if(chosen[12]==='haiden')dark.add(at(0,-3));
  for(const c of grid.values()){const i=at(c.x,c.z);c.lamp=c.section!=='room'&&c.section!=='rail'&&!stairSide(c.x,c.z)&&!dark.has(i)&&((c.x+c.z)%3===0||fixed.has(i)||c.section==='lane'&&chosen[c.building]==='tsukimichi');}
  yield;
  // 9. The crossing that carries the lantern of each building: three ways or more, two cells from any door so that nobody steps out of a room into it, nearest to the middle.

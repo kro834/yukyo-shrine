@@ -27,7 +27,7 @@ const RAIL=1.1,SILL=.34,KNOBBED=1.25,LINTEL=.18;
 const CEILING:Partial<Record<StageId,number>>={abyss:8,orchestra:9,ultrareal:6};
 /** How an open side goes on at one of its ends. `out`: round an outer corner of the same cell; `in`: into a corner of the garden, where the next side looks across; `on`: straight; `gap`: a way leads through; `end`: against a wall. */
 type Turn='out'|'in'|'on'|'gap'|'end';
-type Bay={edge:OpenEdge;frame:EdgeFrame;cell:Cell;/** Left and right as one looks out. */ends:readonly [Turn,Turn];skin:Skin};
+type Bay={edge:OpenEdge;frame:EdgeFrame;cell:Cell;/** Left and right as one looks out. */ends:readonly [Turn,Turn];/** The side that goes on there, if there is one. */beside:readonly [OpenEdge|undefined,OpenEdge|undefined];skin:Skin};
 
 /** The open side of the house: rails, lattices, eaves and roofs of the galleries, and the bridges between the houses. */
 export function* raiseRails(kit:Kit):Generator<void>{
@@ -38,8 +38,8 @@ export function* raiseRails(kit:Kit):Generator<void>{
     if(!own&&!bridge||taken(cell.x,cell.z))continue;
     if(bridge)buildDeck(kit,cell);
     for(const edge of own??[]){
-      const bay:Bay={edge,frame:edgeFrame(kit,cell.x,cell.z,edge.dir),cell,ends:[turnAt(layout,edge,-1),turnAt(layout,edge,1)],skin};
-      if(cover||!cell.sky&&!openLane(stage,cell))buildBay(kit,bay);else if(edge.bay!=='mouth')buildParapet(kit,bay);
+      const l=turnAt(layout,edge,-1),r=turnAt(layout,edge,1),bay:Bay={edge,frame:edgeFrame(kit,cell.x,cell.z,edge.dir),cell,ends:[l[0],r[0]],beside:[l[1],r[1]],skin};
+      if(beamsAt(kit,edge))buildBay(kit,bay);else if(edge.bay!=='mouth')buildParapet(kit,bay);
       if(edge.bay!=='mouth'||cell.section!=='bridge')buildFoot(kit,bay);
     }
     if(cell.sky&&cell.lamp&&own)buildAndon(kit,edgeFrame(kit,cell.x,cell.z,own[0].dir),own[0].bay==='rail');
@@ -48,22 +48,22 @@ export function* raiseRails(kit:Kit):Generator<void>{
   }
 }
 const facing=(layout:Layout,x:number,z:number,dx:number,dz:number)=>openSides(layout).edges.get(x+','+z)?.find(e=>DIR[e.dir][0]===dx&&DIR[e.dir][1]===dz);
-function turnAt(layout:Layout,{x,z,dir}:OpenEdge,s:-1|1):Turn{
+function turnAt(layout:Layout,{x,z,dir}:OpenEdge,s:-1|1):readonly [Turn,OpenEdge?]{
   const [dx,dz]=DIR[dir],rx=(-dz||0)*s,rz=dx*s;
-  if(facing(layout,x,z,rx,rz))return 'out';if(facing(layout,x+dx+rx,z+dz+rz,-rx||0,-rz||0))return 'in';
-  const next=facing(layout,x+rx,z+rz,dx,dz);if(next)return next.bay==='mouth'?'gap':'on';
-  return layout.grid.has((x+rx)+','+(z+rz))&&layout.grid.has((x+rx+dx)+','+(z+rz+dz))?'gap':'end';
+  const out=facing(layout,x,z,rx,rz);if(out)return ['out',out];const across=facing(layout,x+dx+rx,z+dz+rz,-rx||0,-rz||0);if(across)return ['in',across];
+  const next=facing(layout,x+rx,z+rz,dx,dz);if(next)return [next.bay==='mouth'?'gap':'on',next];
+  return [layout.grid.has((x+rx)+','+(z+rz))&&layout.grid.has((x+rx+dx)+','+(z+rz+dz))?'gap':'end'];
 }
 const span=(a:number,b:number)=>({t:(a+b)/2,w:b-a}),turns=(t:Turn)=>t==='out'||t==='in';
-/** A beam over the edge, `inner` metres to the room and `outer` to the garden. Where two meet at a corner the one with its right end there covers it, the other one stops at its side. */
-const beamOf=({ends:[l,r]}:Bay,inner:number,outer=inner)=>span(l==='out'?-2+inner:l==='in'?-2+outer:-2,r==='out'?2+outer:r==='in'?2+inner:2);
+/** A beam over the edge, `inner` metres to the room and `outer` to the garden. Where two meet at a corner the one with its right end there covers it, the other one stops at its side, unless it is `alone` up there. */
+const beamOf=({ends:[l,r]}:Bay,inner:number,outer=inner,alone=false)=>span(l==='out'?-2+(alone?-outer:inner):l==='in'?-2+(alone?-inner:outer):-2,r==='out'?2+outer:r==='in'?2+inner:2);
 /** The ends of such a beam that show. */
 const stops=(t:Turn)=>t==='gap'||t==='end',tipsOf=({ends:[l,r],frame}:Bay)=>(turns(r)||stops(r)?frame.RIGHT:0)|(stops(l)?frame.LEFT:0);
 /** Longer by this much at each end, a face `off` metres outside the edge (inside, if negative) meets the next one exactly in the line of the corner. */
 const mitre=(t:Turn,off:number)=>t==='out'?off:t==='in'?-off:0;
 const faceOf=({ends:[l,r]}:Bay,off:number)=>span(-2-mitre(l,off),2+mitre(r,off));
 /** Corners and gaps need a post of their own; a corner gets it from the side whose right end it is. */
-const postsOf=({ends:[l,r]}:Bay)=>l==='gap'&&r==='gap'?[-1.92,0,1.92]:[l==='gap'?-1.92:-1,r==='gap'?1.92:1,...turns(r)?[2]:[]];
+const postsOf=([l,r]:Bay['ends'])=>l==='gap'&&r==='gap'?[-1.92,0,1.92]:[l==='gap'?-1.92:-1,r==='gap'?1.92:1,...turns(r)?[2]:[]];
 
 function post(kit:Kit,frame:EdgeFrame,t:number,u:number,bottom:number,top:number,skin:Skin,key=skin.post,girth=skin.girth,sides=skin.sides){
   const [x,z]=frame.point(t,u);kit.add(new THREE.CylinderGeometry(girth,girth,top-bottom,kit.mobile?5:sides,1,true).translate(x,(top+bottom)/2,z),key);
@@ -81,7 +81,8 @@ function buildParapet(kit:Kit,bay:Bay){
   const {frame:f,skin,edge}=bay,lacquer=LACQUERED.has(kit.stage),key:MaterialKey=lacquer?'vermilion':skin.post;
   kit.stand(f.cx,f.cz);if(edge.bay==='lattice'){buildLattice(kit,bay,2.75);return;}
   buildRail(kit,bay,lacquer);
-  for(const t of postsOf(bay)){if(t===-1||t===0)continue;const [x,z]=f.point(t,2);post(kit,f,t,2,RAIL-.02,KNOBBED,skin,key,.085,5);kit.add(knob(kit.mobile).translate(x,KNOBBED,z),skin.knob);}
+  // At a corner with a side that has a roof stands a post of that one.
+  for(const t of postsOf(bay.ends)){if(t===-1||t===0||t===2&&bay.beside[1]&&beamsAt(kit,bay.beside[1]))continue;const [x,z]=f.point(t,2);post(kit,f,t,2,RAIL-.02,KNOBBED,skin,key,.085,5);kit.add(knob(kit.mobile).translate(x,KNOBBED,z),skin.knob);}
 }
 /** 擬宝珠, the onion of bronze on the posts of a bridge. */
 function knob(plain:boolean){
@@ -89,6 +90,11 @@ function knob(plain:boolean){
 }
 /** Underside of the lintel. Halls look out higher than galleries, so that the moon stands free under their eaves. */
 const lintelOf=(kit:Kit,cell:Cell,edge:OpenEdge)=>Math.min(cell.section==='hall'&&edge.bay!=='lattice'?4.2:SKIN(kit.stage).hood?3.27:9,(openSides(kit.layout).covers.get(cell.x+','+cell.z)?.h??cell.h)-LINTEL);
+/** What a side carries above the hand: from its lintel up to the top of the wall under the roof. Nothing where the night or an alley's sky begins at the rail. */
+function beamsAt(kit:Kit,edge:OpenEdge){
+  const {layout,stage}=kit,cell=layout.grid.get(edge.x+','+edge.z)!,cover=openSides(layout).covers.get(edge.x+','+edge.z);if(!cover&&(cell.sky||openLane(stage,cell)))return null;
+  const under=lintelOf(kit,cell,edge);return {under,crown:Math.max((cover?.h??cell.h)+(cover?EAVE+.03:.04),under+LINTEL)};
+}
 /** The hood over one open side, its root in metres of the world. None hangs into a structure that fills the garden, except round the first court, which is water up to the rail, and it stays above the heads of those who walk out there. */
 function hoodOf(kit:Kit,edge:OpenEdge){
   const {layout,stage}=kit,cell=layout.grid.get(edge.x+','+edge.z)!;if(cell.sky||openLane(stage,cell)&&!openSides(layout).covers.has(edge.x+','+edge.z))return null;
@@ -98,11 +104,14 @@ function hoodOf(kit:Kit,edge:OpenEdge){
 }
 /** One bay between the floor and the roof: posts, rail or lattice, lintel, plaster, hood. */
 function buildBay(kit:Kit,bay:Bay){
-  const {layout}=kit,{frame:f,skin,cell,edge,ends}=bay,{IN,OUT}=f,cover=openSides(layout).covers.get(cell.x+','+cell.z),h=cover?.h??cell.h,lattice=edge.bay==='lattice',deck=cellUnderDeck(cell.x,cell.z);
-  const under=lintelOf(kit,cell,edge),root=under+LINTEL,bar=beamOf(bay,.07),wall=beamOf(bay,.053,.009),tips=tipsOf(bay),crown=Math.max(h+(cover?EAVE+.03:.04),root);
+  const {layout}=kit,{frame:f,skin,cell,edge,ends,beside}=bay,{IN,OUT}=f,h=openSides(layout).covers.get(cell.x+','+cell.z)?.h??cell.h,lattice=edge.bay==='lattice',deck=cellUnderDeck(cell.x,cell.z);
+  const {under,crown}=beamsAt(kit,edge)!;
+  // Where the next side has no beams, or higher or lower ones, one looks at the ends of these: they are closed, and a post of their own carries them.
+  const next=beside.map(e=>e&&beamsAt(kit,e)),shown=(i:0|1)=>!!beside[i]&&!(next[i]&&next[i].under<=under+.02&&next[i].crown>=crown-.02),alone=turns(ends[0])&&shown(0),bar=beamOf(bay,.07,.07,alone),wall=beamOf(bay,.053,.009,alone),tips=tipsOf(bay)|(shown(0)?f.LEFT:0)|(shown(1)?f.RIGHT:0);
+  const posts=postsOf([ends[0]==='on'&&!next[0]?'gap':ends[0],ends[1]==='on'&&!next[1]?'gap':ends[1]]);if(alone&&!next[0])posts.push(-2);
   kit.stand(f.cx,f.cz);
   if(lattice)buildLattice(kit,bay,Math.min(2.75,under));else if(edge.bay==='rail')buildRail(kit,bay,false);
-  if(edge.bay!=='mouth')for(const t of postsOf(bay))post(kit,f,t,2,lattice?0:RAIL-.02,under,skin);
+  if(edge.bay!=='mouth')for(const t of posts)post(kit,f,t,2,lattice?0:RAIL-.02,under,skin);
   f.box(bar.t,under+LINTEL/2,2,bar.w,LINTEL,.14,skin.lintel,IN|OUT|NY|tips);
   // Below the hood's root lies the lintel, above it the wall that carries the roof.
   const foot=lattice?Math.min(2.75,under):under+LINTEL;

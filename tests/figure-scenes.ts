@@ -41,9 +41,9 @@ class Stage{
 }
 /** How far a foot that bears weight slides. It counts wherever the being is, but only while the foot is really down: loaded, flat, and its ankle no higher than in rest. */
 function slips(figure:Figure){
- const planted=new Map<number,THREE.Vector3>(),v=new THREE.Vector3(),foot=new THREE.Vector3(),legs=['footL','footR'],has=legs.every(n=>figure.rig.has(n));
- return ()=>{let worst=0;if(has)figure.stride.feet.forEach((f,k)=>{
-  let best=9;for(const name of legs){figure.rig.at(name,v);const off=Math.hypot(v.x-f.x,v.z-f.z);if(off<best){best=off;foot.copy(v);}}
+ const planted=new Map<string,THREE.Vector3>(),v=new THREE.Vector3(),foot=new THREE.Vector3(),legs=['footL','footR'],has=legs.every(n=>figure.rig.has(n));
+ return ()=>{let worst=0;if(has)figure.stride.feet.forEach(f=>{
+  let best=9,k='';for(const name of legs){figure.rig.at(name,v);const off=Math.hypot(v.x-f.x,v.z-f.z);if(off<best){best=off;k=name;foot.copy(v);}}
   if(!f.load||f.pitch>.01||f.pitch<-.01||foot.y>figure.rig.joint('footL').y+f.y+.008){planted.delete(k);return;}
   foot.multiplyScalar(figure.size).applyAxisAngle(THREE.Object3D.DEFAULT_UP,figure.root.rotation.y).add(figure.root.position);const was=planted.get(k);if(was)worst=Math.max(worst,was.distanceTo(foot));planted.set(k,(was??new THREE.Vector3()).copy(foot));
  });return worst;};
@@ -77,6 +77,6 @@ export function bows(kind:string,design:Design,count=0){
  const [walk,run]=speedOf(kind),stage=new Stage(kind,design,count,60,900),{e,figure}=stage,r={high:0,low:9,jump:0,slip:0,wide:0,where:''},slip=slips(figure);let bend=0;
  const pass=(name:string,seconds:number,speed:number,goal:number,set:(e:Being)=>void)=>{for(let i=0;i<seconds*60;i++){set(e);bend=goal+(bend-goal)*Math.exp(-8/60);const under=goal===1&&bend>.995;let high=0;
   const jump=stage.step(speed,bend,v=>{if(!under)return;high=Math.max(high,v.y);r.low=Math.min(r.low,v.y);r.wide=Math.max(r.wide,Math.hypot(v.x,v.z));});if(high>r.high){r.high=high;r.where=name;}r.jump=Math.max(r.jump,jump);const s=slip();if(under)r.slip=Math.max(r.slip,s);}};
- pass('walk',.6,walk,0,calm);pass('walk',1.6,walk,1,calm);pass('halt',.7,0,1,suspect);pass('chase',1.2,run,1,x=>hunt(x,8));pass('near',.5,run*.5,1,x=>hunt(x,1));pass('walk',.8,walk,0,calm);
+ pass('walk',.6,walk,0,calm);pass('walk',1.6,walk,1,calm);pass('halt',.7,0,1,suspect);pass('chase',1.2,run,1,x=>hunt(x,8));pass('near',.5,run*.5,1,x=>hunt(x,1));pass('stunned',.5,0,1,x=>{x.brain.mode='stunned';x.brain.lastSeen=null;x.alert=0;x.brain.stunRemaining=1;});pass('walk',.8,walk,0,x=>{x.brain.stunRemaining=0;calm(x);});
  stage.dispose();return r;
 }

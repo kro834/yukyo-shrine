@@ -17,6 +17,8 @@ export const MOON=new THREE.Vector3(-.187,.438,-.879).normalize();
 export const CLOUD_DIM=.65;
 /** Seconds until the drift repeats exactly: every speed below is a whole number of tiles in this time. */
 const CLOUD_LOOP=20000;
+/** Seconds of drift that lie behind when a night begins. At 0 a thick cloud stands before the moon for a minute; from here on none comes for six and a half, and no thick one for ten. */
+export const FIRST_SKY=6080;
 /** The noise as the graphics card reads it. */
 export function skyTexture(data=skyNoise()):THREE.DataTexture{
  const side=Math.sqrt(data.length/4),t=new THREE.DataTexture(data as Uint8Array<ArrayBuffer>,side,side,THREE.RGBAFormat,THREE.UnsignedByteType);

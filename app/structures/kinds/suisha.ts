@@ -100,11 +100,11 @@ function water(out:MoverPart[],skin:Skin){
 }
 
 // ---- The house ---------------------------------------------------------------------------------------------------------
-type Dress={post:MaterialKey;wall:MaterialKey;inner:MaterialKey;dado:MaterialKey;roof:MaterialKey;floor:MaterialKey;kerb:MaterialKey;pit:MaterialKey;lamp:string;glow:MaterialKey};
+type Dress={post:MaterialKey;wall:MaterialKey;inner:MaterialKey;dado:MaterialKey;roof:MaterialKey;floor:MaterialKey;kerb:MaterialKey;pit:MaterialKey;lamp:string;/** behind the wheel, where it differs: against a cold way the warm one draws the eye */back?:string;glow:MaterialKey};
 const MILL:Dress={post:'dark',wall:'planks',inner:'plaster',dado:'wood',roof:'tile',floor:'planks',kerb:'stone',pit:'stone',lamp:'#ffb469',glow:'light'};
 const DRESSES:Record<StageId,Dress>={shrine:MILL,error:MILL,
   outer:{...MILL,post:'wood',roof:'roofMetal',inner:'planks'},
-  abyss:{...MILL,post:'rust',wall:'concrete',inner:'concrete',dado:'rust',roof:'roofMetal',floor:'concrete',kerb:'concrete',pit:'concrete',lamp:'#a4cfc2',glow:'coolLight'},
+  abyss:{...MILL,post:'rust',wall:'concrete',inner:'concrete',dado:'rust',roof:'roofMetal',floor:'concrete',kerb:'concrete',pit:'concrete',lamp:'#a4cfc2',back:'#ffa860',glow:'coolLight'},
   circus:{...MILL,post:'circusBrass',wall:'circusRed',inner:'circusIvory',dado:'circusPaint',roof:'circusRed',kerb:'circusPaint',pit:'circusDark',lamp:'#ffcb8c'},
   orchestra:{...MILL,wall:'wood',inner:'wood',dado:'dark',roof:'roofMetal',kerb:'dark',pit:'dark',lamp:'#ffbe85'},
   mountain:{...MILL,post:'rust',wall:'planks',inner:'planks',dado:'rust',roof:'roofMetal',kerb:'concrete',pit:'concrete'},
@@ -161,7 +161,9 @@ function outside(b:Bench,f:Faces,d:Dress,fine:boolean,top:(z:number)=>number,ope
   if(open(1,3)){b.box(0,3.12,-4.02,4,.3,.36,d.post,ALL&~PX&~NX);f.z(d.wall,-2,2,3.27,lay(4.1),-4.12,-1);f.z(d.inner,-2,2,3.27,top(3.9),-3.86,1);}
   for(const s of S){const at=s*6.1,mouth=open(s+1,s>0?0:2),out=s>0?PX:NX;
     f.x(d.wall,0,4.12,.3,lay(0),at,s,lay(4.1));b.box(s*6.18,.13,2.1,.3,.4,4.3,d.kerb,out|PY);
-    if(mouth){f.x(d.wall,-4.12,0,3.3,lay(4.1),at,s,lay(0));f.x(top(0)>SOOT?'dark':d.inner,-4,0,3.3,top(4),s*5.86,-s,top(0));b.box(s*5.98,3.18,-2,.38,.28,4.1,d.post,ALL&~PZ&~NZ);}
+    if(mouth){f.x(d.wall,-4.12,0,3.3,lay(4.1),at,s,lay(0));f.x(top(0)>SOOT?'dark':d.inner,-4,0,3.3,top(4),s*5.86,-s,top(0));b.box(s*5.98,3.18,-2,.38,.28,4.1,d.post,ALL&~PZ&~NZ);
+      // A small lamp on the post of the way in, so that one finds it from across the water. It shines, but lights nothing.
+      b.box(s*6.36,2.36,-.2,.2,.34,.2,d.back?'light':d.glow,UPRIGHT);for(const y of [2.17,2.55])b.box(s*6.36,y,-.2,.26,.045,.26,d.post);b.box(s*6.26,2.62,-.2,.26,.04,.05,d.post,ALL&~(s>0?NX:PX));}
     else{f.x(d.wall,-4.12,0,.3,lay(4.1),at,s,lay(0));b.box(s*6.18,.13,-2.1,.3,.4,4.2,d.kerb,out|PY);}
     for(const z of [-4.02,0,4.02])b.box(s*6.02,lay(z)/2,z,.3,lay(z),.3,d.post,UPRIGHT);
     if(fine){b.box(s*6.15,3.42,2.05,.09,.2,4.1,d.post,out|PY|NY);for(const z of [1.05,2.05,3.05])b.box(s*6.125,1.85,z,.05,3.1,.07,d.post,out|PZ|NZ);}
@@ -249,8 +251,8 @@ function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   if(floorAt(p,2,0)){if(works==='mill'||works==='pump')stones(b,fine);else if(works==='boiler')boiler(b,fine);else if(wet||works==='fan'||works==='cooler')crates(b,d.dado,d.post);}
   if(floorAt(p,0,0)&&(works==='mill'||works==='pump')&&!open(0,3))spares(b,fine);
   // One lamp for the way, one behind the spokes: that is the picture.
-  const hang=(x:number,y:number,z:number,k:number)=>{b.box(x,y,z,.24*k,.36*k,.24*k,d.glow,UPRIGHT);for(const s of S)b.box(x,y+s*.2*k,z,.30*k,.045,.30*k,d.post);b.box(x,(y+.2+top(z))/2,z,.022,top(z)-y-.2,.022,d.post,UPRIGHT);};
-  hang(0,2.9,-2,1);b.fixture(0,2.9,-2,d.lamp,5);hang(1.35,2.62,3.42,1.15);b.fixture(1.35,2.62,3.42,d.lamp,2.5);b.done();yield;
+  const hang=(x:number,y:number,z:number,k:number,glow=d.glow)=>{b.box(x,y,z,.24*k,.36*k,.24*k,glow,UPRIGHT);for(const s of S)b.box(x,y+s*.2*k,z,.30*k,.045,.30*k,d.post);b.box(x,(y+.2+top(z))/2,z,.022,top(z)-y-.2,.022,d.post,UPRIGHT);};
+  hang(0,2.9,-2,1);b.fixture(0,2.9,-2,d.lamp,6);hang(1.35,2.62,3.42,1.15,d.back?'light':d.glow);b.fixture(1.35,2.62,3.42,d.back??d.lamp,4.5);b.done();yield;
   outside(b,f,d,fine,top,open);
   if(flat)for(const x of S){b.box(x*3.3,4.36,0,6.6,.12,9.2,d.roof,ALL&~(x>0?NX:PX));}else roof(b,d,fine);
   b.done();

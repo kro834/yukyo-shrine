@@ -21,7 +21,7 @@ export type Carriage={/** Pelvis drop in metres. */low?:number;/** Rise and fall
 export function carry(f:Frame,c:Carriage){
  const h=f.rig.bone('hips'),w=f.stride,rest=f.rig.joint('hips').y;let y=rest-(c.low??0)+(c.bob??0)*w.wave(2,.12);
  // The pelvis never rises beyond what the loaded legs can span.
- const span=f.rig.span('legL')*.995,ankle=f.rig.joint('footL').y,drop=rest-f.rig.joint('thighL').y;w.feet.forEach((foot,i)=>{if(!foot.bear||c.order?.[i]==='')return;const flat=Math.hypot(foot.z,foot.x*.4),most=drop+ankle+foot.y+Math.max(0,foot.pitch)*.11+Math.sqrt(Math.max(.05,span*span-flat*flat));if(most<y)y+=(most-y)*foot.bear;});
+ const span=f.rig.span('legL')*.995,ankle=f.rig.joint('footL').y,drop=rest-f.rig.joint('thighL').y;w.feet.forEach((foot,i)=>{if(!foot.bear||c.order?.[i]==='')return;const flat=Math.sqrt(foot.z*foot.z+foot.x*foot.x*.16),most=drop+ankle+foot.y+Math.max(0,foot.pitch)*.11+Math.sqrt(Math.max(.05,span*span-flat*flat));if(most<y)y+=(most-y)*foot.bear;});
  h.position.y=y;h.position.x=(c.sway??0)*w.wave(1,.02);h.rotation.set((c.lean??0),(c.twist??0)*w.wave(1,.25),-(c.sway??0)*1.4*w.wave(1,.02));
 }
 const target=new THREE.Vector3(),pole=new THREE.Vector3(),hold=new THREE.Quaternion(),euler=new THREE.Euler();

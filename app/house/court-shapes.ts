@@ -82,7 +82,12 @@ export function boulder(w:number,h:number,d:number,random:()=>number,sides=9,rin
   const g=m.done(false).toNonIndexed();g.computeVertexNormals();return g;
 }
 /** A turned body about an upright axis, flattened to `deep` of its breadth. */
-export function turned(profile:readonly (readonly [r:number,y:number])[],sides:number,deep=1){const g=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),sides);if(deep!==1){g.scale(1,1,deep);g.computeVertexNormals();}return g;}
+export function turned(profile:readonly (readonly [r:number,y:number])[],sides:number,deep=1){const g=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),sides);
+  // Where the outline meets its axis every second triangle has no area.
+  const p=g.getAttribute('position'),i=g.index!,same=(a:number,b:number)=>Math.hypot(p.getX(a)-p.getX(b),p.getY(a)-p.getY(b),p.getZ(a)-p.getZ(b))<1e-6,kept:number[]=[];
+  for(let k=0;k<i.count;k+=3){const a=i.getX(k),b=i.getX(k+1),c=i.getX(k+2);if(!same(a,b)&&!same(b,c)&&!same(a,c))kept.push(a,b,c);}
+  g.setIndex(kept);
+  if(deep!==1){g.scale(1,1,deep);g.computeVertexNormals();}return g;}
 /** Paints a finished body for `outdoorTimber`. */
 export function dyed(g:THREE.BufferGeometry,paint:Paint){const p=g.getAttribute('position'),n=g.getAttribute('normal');g.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:p.count},(_,i)=>paint(p.getY(i),n.getY(i),0).map(v=>v*PALE)).flat(),3));return g;}
 /** A strip of paper or cloth seen from both sides, from its upper edge downwards. */

@@ -6,13 +6,15 @@ import {STANDS,floor,rolling,swell,type Court,type Spot,type Swell} from './cour
  * has fallen. In サーカス they are the hoops of a tiger act. */
 export type File={at:readonly Spot[];alongX:boolean;/** Half the breadth that is free beside the line. */half:number;/** From the first to the last: 1 or −1 along the axis. */way:number};
 /** Room for five in a row: the broadest first, then the longest stride. */
-export function fileOf({spots,clear,rails}:Court):File{
+export function fileOf({spots,clear,rails,mid}:Court):File{
   for(const half of [1.95,1.6,1.3])for(const step of [3.2,2.8,2.4,2,1.6]){
     let best:File|undefined,most=-Infinity;
     for(const s of spots)for(const alongX of [true,false]){
       const at=Array.from({length:5},(_,i)=>({x:s.x+(alongX?(i-2)*step:0),z:s.z+(alongX?0:(i-2)*step)}));
       const free=Math.min(...at.flatMap(p=>[-half,0,half].map(o=>clear(p.x+(alongX?0:o),p.z+(alongX?o:0)))),clear(s.x+(alongX?2.6*step:0),s.z+(alongX?0:2.6*step)),clear(s.x-(alongX?2.6*step:0),s.z-(alongX?0:2.6*step)));
-      if(free<.3)continue;const v=Math.min(free,1.5);if(v>most+1e-6){most=v;best={at,alongX,half,way:1};}
+      if(free<.3)continue;
+      // As near to the middle as may be: a broad court would otherwise push them into its first corner, where only one gallery sees them.
+      const v=Math.min(free,1.5)-.03*Math.hypot(s.x-mid.x,s.z-mid.z);if(v>most+1e-6){most=v;best={at,alongX,half,way:1};}
     }
     if(best){
       // One looks along the file from its whole end: that is the one nearer to a rail.

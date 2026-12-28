@@ -136,20 +136,17 @@ function promise(plan:StructurePlan,where:string,least=5){
   for(const p of plan.placed)for(const m of p.mouths)assert.ok(m.stub.length<=3&&plan.joined(...(m.stub.at(-1)??m.cell),...m.lane),`${where}: ${p.name} is not joined with its lane`);
 }
 
-// Whole worlds, as soon as the layout itself brings structures along: until then there is nothing to ask.
-type Layout=ReturnType<typeof createSectorLayout>&{structures?:StructurePlan;gardens?:unknown};
-const sample=(createSectorLayout as (seed:number,stage?:StageId)=>Layout)(1,'shrine').structures;
-test('nine stages, twenty nights: every way kept, every node reached',{skip:!sample&&'the layout has no structures yet'},()=>{
-  // The corridors with garden courts leave room for six and more; the older, denser ones do not, and then nothing is owed but the ways.
-  const roomy=!!(createSectorLayout(1,'shrine') as Layout).gardens,counts:number[]=[];
+// Whole worlds.
+test('nine stages, twenty nights: every way kept, every node reached',()=>{
+  const counts:number[]=[];
   for(const stage of STAGE_ORDER)for(let seed=1;seed<=20;seed++){
-    const layout=createSectorLayout(seed,stage) as Layout,plan=layout.structures!,own=new Set(plan.cells.map(c=>c.x+','+c.z)),bare=new Map([...layout.grid].filter(([k])=>!own.has(k)));
-    promise(plan,stage+' '+seed,roomy?5:2);counts.push(plan.placed.length);
+    const layout=createSectorLayout(seed,stage),plan=layout.structures,own=new Set(plan.cells.map(c=>c.x+','+c.z)),bare=new Map([...layout.grid].filter(([k])=>!own.has(k)));
+    promise(plan,stage+' '+seed,5);counts.push(plan.placed.length);
     // Without them: their floor gone, and a wall across every opening they made.
     const walls=[...layout.obstacles.filter(o=>!plan.boxes.includes(o)),...enclose(bare)];
     assert.deepEqual(prove(plan,{grid:bare,obstacles:walls},{grid:layout.grid,obstacles:layout.obstacles},cellCode(0,3)),[],stage+' '+seed);
   }
-  if(roomy)assert.ok(counts.filter(n=>n<FEWEST).length<=counts.length*.05,'too many poor worlds');
+  assert.ok(counts.filter(n=>n<FEWEST).length<=counts.length*.05,'too many poor worlds');
 });
 
 test('a mouth never opens at the end of a long straight way',()=>{

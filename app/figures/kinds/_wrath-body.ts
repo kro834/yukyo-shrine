@@ -50,7 +50,7 @@ export function skirt(s:Sculpt){
    column=(u:number)=>{const i=Math.round(u*n),j=Math.min(cut.length-2,Math.floor(i/section.length)),[t,f]=i===n?[1,0]:section[i%section.length],w=cut[j+1]-cut[j];return {q:mix(cut[j],cut[j+1],t),f,w};},
    // Long on its right, gone on its left; teeth of unequal length, because fire climbs in tongues,
    // but never up to the belt: a strip narrower than the cloth is thick would fold through itself.
-   low=(q:number)=>{const b=at+half*(2*q-1),gone=smooth(-.35,.75,Math.sin(b+.25));return Math.min(.955+.03*noise(b*6,1.9),mix(.615,.895,gone)+.08*(noise(b*2.3+4,2.3)-.5)+.16*smooth(.50,.78,noise(b*4.3+1.7,7.7))-.07*smooth(.55,.8,noise(b*3.1,3.1))*gone+.10*smooth(.86,1,-Math.cos(b)));},
+   low=(q:number)=>{const b=at+half*(2*q-1),gone=smooth(-.35,.75,Math.sin(b+.25));return Math.min(.955+.03*noise(b*6,1.9),mix(.635,.895,gone)+.08*(noise(b*2.3+4,2.3)-.5)+.16*smooth(.50,.78,noise(b*4.3+1.7,7.7))-.07*smooth(.55,.8,noise(b*3.1,3.1))*gone+.10*smooth(.86,1,-Math.cos(b)));},
    row=(v:number)=>{const j=Math.round(v*(m+3));return j<=m?{v:j/m,inner:0}:{v:[1,.62,.20][j-m-1],inner:1};};
   s.net({nu:n,nv:m+3,exact:true,stuff:CHAR,bind:'skirt-'+name,shade:(p,u,v)=>{const c=column(u),w=row(v);return w.inner?.45:scorched(p)*mix(.45,1.1,c.f)*mix(1,.42,smooth(.62,1,w.v));},
    blend:[[COAL,(p,_u,v)=>Math.max(burnt(p.x,p.y,p.z),smooth(.62,.98,row(v).v+.35*(noise(p.x*19,p.y*15,p.z*19)-.5)))],[ASH,(p,u,v)=>{const c=column(u),w=row(v);return w.inner?0:.36*c.f*smooth(.42,.72,noise(p.x*12,p.y*7,p.z*12+5))*(1-w.v*.6);}],[TONGUE,(_p,_u,v)=>row(v).inner]],
@@ -91,7 +91,7 @@ function foot(s:Sculpt,k:'L'|'R',d:number){
  for(let i=0;i<5;i++){const w=[.021,.0145,.0140,.0135,.0125][i],l=[.052,.048,.042,.034,.026][i],x=d*[-.043,-.012,.013,.036,.056][i],z=.138-[0,.0,.006,.016,.030][i],h=.8+.4*r();
   s.limb([place(x,.022,z-.012),place(x*1.03,.028*h+.002,z+l*.45),place(x*1.06,.013,z+l)],[w,w*1.02,w*.62],{around:s.detail<1?5:6,steps:3,flat:.95,stuff:CHAR,bind:'foot'+k,shade:()=>.8+.4*r(),blend:[ASH,p=>.45*smooth(.022+up,.036+up,p.y)*smooth(.3,.6,noise(p.x*40,p.z*40))]});}
  // Broken off, not cut to the foot: it stands out on the outer side and in front, and one corner is gone.
- const nr=along(s,9);if(d>0)facets(s,{nu:nr,nv:4,bind:'footL',seed:91,stuff:STONE,ash:0,shade:p=>.42+.5*smooth(-.005,.035,p.y)*noise(p.x*30,p.y*50,p.z*30),at:(i,j,p)=>{const a=i%nr/nr*Math.PI*2,k=[0,.88,1.05,.93,0][j],n=Math.min(1.04,.74+.56*noise(Math.sin(a)*2.9+4,Math.cos(a)*2.9,j*.5))-.20*Math.exp(-(((a-.9)/.35)**2)),bump=j===1?.007*(noise(i*1.7,3.3)-.5):0;p.set(x0+.016+Math.sin(a)*.106*k*n,[.041,.041,.019,.0,.0][j]+bump,.034+Math.cos(a)*.165*k*n);}});
+ const nr=along(s,9);if(d>0)facets(s,{nu:nr,nv:4,bind:'footL',seed:91,stuff:STONE,ash:0,shade:p=>.42+.5*smooth(-.005,.035,p.y)*noise(p.x*30,p.y*50,p.z*30),at:(i,j,p)=>{const a=i%nr/nr*Math.PI*2,k=[0,.88,1.05,.93,0][j],n=Math.min(1.04,.74+.56*noise(Math.sin(a)*2.9+4,Math.cos(a)*2.9,j*.5))-.20*Math.exp(-(((a-.9)/.35)**2)),bump=j===1?.007*(noise(i*1.7,3.3)-.5):0;p.set(x0+.016+Math.sin(a)*.106*k*n,[.041,.041,.019,.0,.0][j]+bump,.034+Math.cos(a)*(Math.cos(a)<0?.125:.165)*k*n);}});
 }
 /** The one arm that is left, and where the other one burnt through. */
 export function arms(s:Sculpt){

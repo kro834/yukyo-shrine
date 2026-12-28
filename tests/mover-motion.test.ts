@@ -37,6 +37,13 @@ test('one pair and up to four bodies that do what they like: none in a leaf, non
    for(const b of bodies)assert.ok([[1,0],[-1,0],[0,1],[0,-1]].some(([x,z])=>{const n=movePlayer(b,x,z,0,true,.01,now);return n.x!==b.x||n.z!==b.z;}),`run ${run}, step ${f}: held fast`);
   }
  }
+ // A mask that is stunned between the leaves pushes nothing any more: only the leaves themselves can spare it. When it is gone they shut.
+ const pair=new LeafPair({x:0,z:0,alongX:true}),b:Body={x:.3,z:1.4,vx:0,vz:-3.4,visitor:false};let stunned=0;
+ for(let t=0;t<9;t+=1/60){
+  if(b.z>.1||stunned>3){if(!pair.boxes().some(o=>inside({...b,z:b.z-3.4/60},o)))b.z-=3.4/60;b.still=false;}else{b.still=true;stunned+=1/60;}
+  pair.step(1/60,[b],{may:()=>true,ahead:false});assert.ok(!pair.boxes().some(o=>inside(b,o)),`${t.toFixed(2)} s: a leaf shuts on somebody who is stunned`);
+ }
+ assert.ok(stunned>3&&b.z<-5);assert.equal(pair.p,0);
  assert.ok(crossed>80,'they do pass: '+crossed);assert.ok(waited<=.75,`pushed for ${waited.toFixed(2)} s`);
 });
 test('all night long one bridge of every pair can be entered from both banks, and the masks count on no gate that is not open',()=>{
@@ -56,16 +63,19 @@ test('all night long one bridge of every pair can be entered from both banks, an
  }
 });
 test('beside a chased visitor nothing moves; when he is free the change is made up for',()=>{
- // Two gates of every pair, one of each colour.
- for(const g of movers.gates.filter((g,i,all)=>all.findIndex(o=>o.passage===g.passage)===i)){
-  const run=new MoverRuntime(movers),b:Body={x:g.x+g.out[0]*4,z:g.z+g.out[1]*4,vx:0,vz:0,visitor:true},near=run.gates.filter(q=>Math.hypot(q.gate.x-b.x,q.gate.z-b.z)<GATE.calm),was=near.map(q=>q.pair.p),slats=run.blinds.filter(q=>Math.hypot(q.blind.x-b.x,q.blind.z-b.z)<GATE.calm);assert.ok(near.length);
-  for(let t=0;t<10;t+=.05){
-   run.step(.05,.05,[b],night({live:300+t,tolls:t<1?0:1,origin:{x:b.x,z:b.z},chased:t<5}));
-   if(t<5){assert.deepEqual(near.map(q=>q.pair.p),was,`${g.id} at ${t.toFixed(1)} s`);assert.ok(slats.every(q=>q.roll===0),'a blind beside '+g.id);}
+ // Before two gates of every pair, one of each colour, and under the blinds that this bell would roll up.
+ const places=[...movers.gates.filter((g,i,all)=>all.findIndex(o=>o.passage===g.passage)===i).map(g=>({at:g.id,x:g.x+g.out[0]*4,z:g.z+g.out[1]*4})),...movers.blinds.filter(b=>b.lot===0).map(b=>({at:'the blind of building '+b.building,x:b.x,z:b.z}))];let slats=0;
+ for(const place of places){
+  const run=new MoverRuntime(movers),b:Body={x:place.x,z:place.z,vx:0,vz:0,visitor:true},near=run.gates.filter(q=>Math.hypot(q.gate.x-b.x,q.gate.z-b.z)<GATE.calm),was=near.map(q=>q.pair.p),above=run.blinds.filter(q=>q.blind.lot===0&&Math.hypot(q.blind.x-b.x,q.blind.z-b.z)<GATE.calm);slats+=above.length;assert.ok(near.length+above.length);
+  // The first slats would roll some five seconds after the bell: he is hunted for longer than that.
+  for(let t=0;t<30;t+=.05){
+   run.step(.05,.05,[b],night({live:300+t,tolls:t<1?0:1,origin:{x:b.x,z:b.z},chased:t<9}));
+   if(t<9){assert.deepEqual(near.map(q=>q.pair.p),was,`${place.at} at ${t.toFixed(1)} s`);assert.ok(above.every(q=>q.roll===0),`a blind rolls up over the chase, ${place.at} at ${t.toFixed(1)} s`);}
    for(const p of PAIRS)assert.ok(open(run,p,'white')||open(run,p,'black'),'both shut beside a chase, pair '+p);
   }
-  assert.equal(run.open,'black',g.id);for(const q of run.gates)assert.equal(q.pair.p,q.gate.colour==='black'?1:0,g.id+' leaves '+q.gate.id);
+  assert.equal(run.open,'black',place.at);for(const q of run.gates)assert.equal(q.pair.p,q.gate.colour==='black'?1:0,place.at+' leaves '+q.gate.id);assert.ok(above.every(q=>q.roll===1),place.at);
  }
+ assert.ok(slats>1);
 });
 test('the bell warns before anything moves: the leaves only lean, and nobody is shut out by that',()=>{
  const run=new MoverRuntime(movers);for(let t=0;t<GATE.warning;t+=.05)run.step(.05,.05,[HIM],night({warning:true}));

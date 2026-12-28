@@ -251,7 +251,7 @@ test('triangles, pieces, slices and lamps stay inside the figures in every house
     const p=stand(k,plan,{stage,x:0,z:stage==='mountain'?0:-20,turn:0}),c=measure(k,p,stage,mobile),most=court?{high:5000,phone:2400,crown:1600}:k.tris,where=`${k.id} ${plan.rows.length>1?plan.mouths[0][2]+'/'+plan.mouths[1][2]:''} ${stage} ${mobile?'phone':'high'}: ${c.total}`;
     rows.push(where);assert.ok(c.total>250&&c.total<=(mobile?most.phone:most.high),where);
     if(stage!=='mountain'){assert.ok(c.crown<=most.crown,`${where}, ${c.crown} above 4.5`);assert.ok(c.top<=(k===hoist?9.05:10.85),`${where}, top ${c.top}`);}
-    assert.ok(c.longest<=8,`${where}, a piece of ${c.longest} m`);assert.ok(c.slice<=1500,`${where}, ${c.slice} at one go`);assert.equal(c.lamps,k===hoist?1:3,where);
+    assert.ok(c.longest<=8,`${where}, a piece of ${c.longest} m`);assert.ok(c.slice<=1500,`${where}, ${c.slice} at one go`);assert.equal(c.lamps,k===hoist?1:4,where);
   }
   const p=lay(hoist,hoist.plans[0]),parts=hoist.movers!(p,{stage:'shrine',fine:true,random:()=>0});assert.ok(parts.filter(m=>m.part==='lathe').length<=1&&parts.length<=10);
 });

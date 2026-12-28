@@ -10,7 +10,7 @@ const parts=(s:string)=>{const out=[''];let deep=0;for(const c of s){if(c==='(')
 /** The smallest value a length can take: smallest unit of each format, text at 100 %. */
 const least=(v:string,u:number):number=>{v=v.trim();
  const f=/^(max|min|clamp|calc)\(([^]*)\)$/.exec(v);if(f&&f[1]!=='calc'){const n=parts(f[2]).map(p=>least(p,u));return f[1]==='max'?Math.max(...n):f[1]==='min'?Math.min(...n):Math.max(n[0],Math.min(n[1],n[2]));}
- const body=(f?f[2]:v).replace(/max\(12px,\s*([\d.]+)\*var\(--u\)\)/g,(_,n)=>String(Math.max(12,n*u))).replace(/min\(var\(--t[sxb]\),\s*[\d.]+\)|var\(--t[sxb]\)/g,'1').replace(/var\(--u\)/g,String(u)).replace(/([\d.]+)px/g,'$1');
+ const body=(f?f[2]:v).replace(/max\(12px,\s*([\d.]+)\*var\(--u\)\)/g,(_,n)=>String(Math.max(12,n*u))).replace(/min\(var\(--t[sxbc]\),\s*[\d.]+\)|var\(--t[sxbc]\)/g,'1').replace(/var\(--u\)/g,String(u)).replace(/([\d.]+)px/g,'$1');
  return /^[\d.*+() -]+$/.test(body)?Number(new Function('return '+body)()):Infinity;};
 test('nothing on a screen is written smaller than twelve pixels',()=>{
  const small:string[]=[],pictures=/print|sign|relic|mark|lanterns|goshuin h1|goshuin-rank b|key-sign i/;
@@ -32,8 +32,21 @@ test('every note is signed with one or two characters and lies on one of three s
  for(const a of authors){const n=[...signature(a)].length;assert.ok(n===1||n===2,a);}
  assert.deepEqual([...new Set(authors.map(cover))].sort(),[0,1,2]);
 });
-test('a long name breaks between its words and stays the same name',()=>{
- for(const s of STAGE_ORDER){const name=STAGES[s].name,cut=soft(name);assert.equal(cut.replace(/\u200b/g,''),name);for(const part of cut.split('\u200b'))assert.ok([...part].length<=8,part);}
+test('names of places break between their words and nowhere else',()=>{
+ for(const id of STAGE_ORDER){const name=STAGES[id].name,cut=soft(name);assert.equal(cut.replaceAll('\u200b',''),name);for(const part of cut.split('\u200b'))assert.ok(part.length<=7,name+': '+part);}
+ assert.match(css,/\.screen\{line-break:strict\}/);assert.match(css,/\.scroll-text p\{word-break:normal\}/);
+});
+test('the picture and the sheets of the style agree on where a page is held upright',()=>{
+ assert.deepEqual([...new Set([...css.matchAll(/aspect-ratio(?:<|>=)(\d+\/\d+)/g)].map(m=>m[1]))],['1/1','2/1']);assert.match(read('place-backdrop.tsx'),/const shape=w<h\?2:h<480\?1:0;/);
+});
+test('the reader hears the right stick and the wheel, although its lines run sideways; a reset asks the device again',()=>{
+ const archive=read('archive.tsx');assert.match(archive,/scroll:\(?dy\b/);assert.match(archive,/onWheel=/);
+ const panel=read('settings-panel.tsx');assert.match(panel,/startupPreferences\(null,/);assert.doesNotMatch(panel,/DEFAULTS/);
+});
+test('large letters keep their place on small screens',()=>{
+ // Seen at 150 %: words of the four qualities ran into each other, the nine places lay over the name of the one that was chosen, 左クリック over the next slot.
+ assert.match(css,/\.row\[data-many\]\{[^}]*flex-wrap:wrap/);assert.match(read('settings-panel.tsx'),/data-many=\{options\.length>3/);assert.match(css,/aspect-ratio<2\/1\)\{\s*\.tile\{min-width:0\}/);
+ assert.match(css,/\.ledger tbody th\{white-space:nowrap/);assert.match(css,/\.bind \.key-sign:is\(\[data-shape=wide\],\[data-shape=mouse\]\)/);
 });
 test('the sheet stays small and leans on names that exist',()=>{
  const whole=read('screens.css');assert.ok(Buffer.byteLength(whole)<=52*1024,Buffer.byteLength(whole)+' bytes');
@@ -45,4 +58,3 @@ test('the sheet stays small and leans on names that exist',()=>{
 test('no dash of a foreign script stands in a sentence',()=>{
  for(const f of ['front.tsx','veil.tsx','pause-book.tsx','pact-cards.tsx','result.tsx','archive.tsx','settings-panel.tsx','bindings-panel.tsx'])assert.doesNotMatch(read(f),/\u2014/,f);
 });
-test('four words in one row may leave the line of their name',()=>{assert.match(css,/\.row\[data-many\]\{[^}]*flex-wrap:wrap/);assert.match(read('settings-panel.tsx'),/data-many=\{options\.length>3/);});

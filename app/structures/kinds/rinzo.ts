@@ -255,7 +255,7 @@ function inside(kit:Kit,b:Bench,o:Sides,dress:Dress,skin:Skin,q:number,open:bool
   // Its two side walls, each seen in the frame of the direction it closes.
   for(const g of S){const f=q+(g>0?1:3)&3,s=(d:number)=>g>0?-d:d,a=Math.min(s(2.15),s(5.72)),e=Math.max(s(2.15),s(5.72));furnish(b,o,dress,skin,f,a,e,1.84,3.2,horse&&g>0);o.face(f,a,e,3.2,4.34,2.0,dress.wall,false);o.put(f,(a+e)/2,3.26,1.93,e-a,.13,.2,dress.post,o.front(f)|NY|PY);}
   const lamp=o.at(q,0,4,3.0);b.box(lamp[0],3.0,lamp[2],.28,.42,.28,dress.pane==='coolLight'?'coolLight':'light',UPRIGHT);for(const y of [2.77,3.23])b.box(lamp[0],y,lamp[2],.35,.05,.35,dress.beam);b.box(lamp[0],3.78,lamp[2],.025,1.06,.025,dress.beam,UPRIGHT);
-  b.fixture(lamp[0],3.0,lamp[2],dress.lamp,3);
+  b.fixture(lamp[0],3.0,lamp[2],dress.lamp,4.5);
 }
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   const b=bench(kit,p.centre.x,p.centre.z,p.turn),o=sides(b,kit.mountain),dress=HALLS[skin.stage],{fine}=skin,low=belowUpperDeck(p.centre.x-7,p.centre.x+7,p.centre.z-7,p.centre.z+7),top=low?4.42:5.28;

@@ -24,13 +24,14 @@ const POSES={
  loom:{...STAND,hip:.86,back:-.06,lean:.10,bend:.06,look:1,hx:-.43,hy:1.72,hz:.22,ex:-1,ey:-.9,ez:-.2,...palm(.12,0,Math.PI-.06),curl:-.1,shut:.2},
  /** Before it stands anywhere: a bar, half a face over it, a palm beside the face. */
  gather:{...STAND,hip:1.0,look:1,hx:-.39,hy:1.985,hz:.17,ex:-.35,ey:-.5,ez:.8,...palm(.06,0,Math.PI-.10),curl:-.1,shut:.3},
- windup:{...STAND,hip:.415,back:-.23,lean:.25,bend:.10,look:1,nod:0,hx:-.385,hy:2.02,hz:.10,ex:-1,ey:-.1,ez:-.45,...palm(.10,0,Math.PI+.03),curl:-.22,stance:1,rx:-.245,rz:.02,lx:.24,lz:.05,open:1,heat:1,shut:1},
- rush:{...STAND,hip:.72,back:-.255,lean:.37,bend:.22,look:1,hx:-.22,hy:1.93,hz:.36,ex:-1,ey:-.2,ez:-.1,...palm(.34,0,Math.PI-.10),curl:-.05,shut:0},
+ windup:{...STAND,hip:.415,back:-.23,lean:.25,bend:.10,look:1,nod:0,hx:-.385,hy:2.02,hz:.10,ex:-.5,ey:-.2,ez:-.8,...palm(.10,0,Math.PI+.03),curl:-.22,stance:1,rx:-.245,rz:.02,lx:.24,lz:.05,open:1,heat:1,shut:1},
+ /* The elbow already points back while the arm is up: bent in the rush it stays behind the shoulder and does not swing out into the wall. */
+ rush:{...STAND,hip:.72,back:-.255,lean:.36,bend:.21,twist:0,look:1,hx:-.22,hy:1.93,hz:.36,ex:-.5,ey:-.2,ez:-.8,...palm(.34,0,Math.PI-.10),curl:-.05,shut:0},
  /** It has thrown itself past you and stands beside itself for a second. */
  recover:{...STAND,hip:1.0,back:-.02,lean:-.03,bend:.02,tip:.05,nod:.35,turn:.78,cant:-.10,hx:-.46,hy:1.0,hz:.03,skew:1,shut:.55,curl:.75},
- trace:{...STAND,hip:.72,back:-.255,lean:.37,bend:.20,nod:-.30,hx:-.40,hy:1.02,hz:.20,ex:-1,ey:-.4,ez:-.4,...palm(-.5,1.1,0),shut:.2},
+ trace:{...STAND,hip:.72,back:-.255,lean:.36,bend:.19,twist:0,nod:-.30,hx:-.40,hy:1.02,hz:.20,ex:-1,ey:-.4,ez:-.4,...palm(-.5,1.1,0),shut:.2},
  giveup:{...STAND,hip:.90,back:-.08,lean:.14,bend:.16,tip:.06,nod:.58,hx:-.40,hy:.86,hz:.20,shut:.8},
- stun:{...STAND,hip:.52,back:-.235,lean:.24,bend:.22,tip:-.16,nod:.58,turn:.12,cant:.10,hx:-.37,hy:.36,hz:.22,ex:-1,ey:0,ez:-.5,...palm(-.15,1.5,-.05),curl:.8,stance:1,rx:-.215,ry:.185,rz:-.40,rp:1.10,lx:.235,lz:.09,gap:.012,skew:.5,shut:.35},
+ stun:{...STAND,hip:.52,back:-.235,lean:.24,bend:.22,tip:-.16,nod:.58,turn:.12,cant:.10,hx:-.37,hy:.36,hz:.22,ex:-.7,ey:0,ez:-.8,...palm(-.15,1.5,-.05),curl:.8,stance:1,rx:-.215,ry:.185,rz:-.40,rp:1.10,lx:.235,lz:.09,gap:.012,skew:.5,shut:.35},
 } satisfies Record<string,Pose>;
 type Name=keyof typeof POSES;
 const KEYS=Object.keys(STAND) as (keyof Pose)[],group=(...k:(keyof Pose)[])=>k;
@@ -43,7 +44,7 @@ const COURSE:Record<Name,Course>={stand:CALM,sleep:CALM,loom:CALM,gather:CALM,tr
  recover:{body:[0,.25],head:[.04,.34],arm:[.06,.42],wood:[0,.2],mouth:[.05,.4]},stun:{body:[0,.16],head:[0,.17],arm:[0,.18],wood:[0,.05],mouth:[0,.16]}};
 /** A palm turns the shorter way round, or half way it would spin on the spot. */
 const PALM=group('q0','q1','q2','q3'),short=(from:Pose,to:Pose)=>PALM.reduce((n,k)=>n+from[k]*to[k],0)<0?-1:1;
-const fallen=(t:number)=>t<=0?0:t>=1?1:t*t*(2.2-1.2*t),dropped=(t:number)=>mix(THREE.MathUtils.clamp(t,0,1),smooth(0,1,t),.4),eased=(t:number)=>smooth(0,1,t);
+const fallen=(t:number)=>t<=0?0:t>=1?1:t*t*(2.2-1.2*t),dropped=(t:number)=>mix(THREE.MathUtils.clamp(t,0,1),smooth(0,1,t),.15),eased=(t:number)=>smooth(0,1,t);
 type Memory={now:Pose;from:Pose;scene:string;yaw:number;pitch:number;hit:number;/** Where the elbow pointed last. */elbow:THREE.Vector3;/** Height of your eyes when it last saw them. */brow:number;feet:readonly Step[]};
 /** How far a foot is drawn from its footfall, and how much steeper; and where it was drawn last. */
 type Step={off:THREE.Vector4;last:THREE.Vector3};
@@ -68,7 +69,8 @@ export function pose(f:Frame){
  if(name==='loom'){const way=short(STAND,goal);for(const k of KEYS)p[k]=mix(STAND[k],goal[k]*(PALM.includes(k)?way:1),eased(f.open));Object.assign(m.from,p);}else{go(BODY,c.body,name==='windup'||name==='stun'?fallen:eased);go(HEAD,c.head,eased);go(ARM,c.arm,name==='stun'?dropped:eased);go(WOOD,c.wood,eased);go(MOUTH,c.mouth,eased);}
  // Where you are. In the last moments of the windup not even that moves it.
  if(f.quarry&&!(name==='windup'&&t>.34)){r.at('head',a);const dx=f.quarry.x-a.x,dy=f.quarry.y-a.y-.13,dz=Math.max(.3,f.quarry.z-a.z);m.yaw=THREE.MathUtils.clamp(Math.atan2(dx,dz),-.8,.8);m.pitch=THREE.MathUtils.clamp(-Math.atan2(dy,Math.hypot(dx,dz)),-.35,.5);}
- const haste=smooth(7,10,w.speed),own=p.stance*(1-haste),steps=1-p.stance,limp=(w.feet[1].bear-.5)*w.moving*steps*(1-w.run*.7),near=f.near*(f.beat==='windup'?0:1),rushing=name==='rush'||name==='trace'?eased(t/.12):name==='recover'?1-eased(t/.2):0;
+ // Struck down it has no speed left, though the footsteps still remember the last one; or its feet would stay in the air as they were.
+ const haste=name==='stun'?0:smooth(7,10,w.speed),own=p.stance*(1-haste),steps=1-p.stance,limp=(w.feet[1].bear-.5)*w.moving*steps*(1-w.run*.7),near=f.near*(f.beat==='windup'?0:1),rushing=name==='rush'||name==='trace'?eased(t/.12):name==='recover'?1-eased(t/.2):0;
  // In the last metre it draws itself up behind its hand.
  const hip=mix(p.hip,.88,near),back=mix(p.back,-.18,near),lean=mix(p.lean,.16,near),bend=mix(p.bend,.10,near);
  // Trunk. The left leg is the short one: it drops onto that side and heaves itself off again.
@@ -110,9 +112,9 @@ export function pose(f:Frame){
  * pushed: `slide` says how far it has taken up the stance, and -1 that it runs. Then a foot that bears weight stays as it stands,
  * and only finds back to its footsteps in the air. */
 function legs(f:Frame,p:Pose,slide:number,steps:readonly Step[]){
- const r=f.rig,w=f.stride,ankle=.09,toe=.15,swift=1-smooth(2,14,w.speed),own=Math.max(0,slide);
+ const r=f.rig,w=f.stride,ankle=.09,swift=1-smooth(2,14,w.speed),own=Math.max(0,slide);
  for(const [i,k,s] of [[0,'R',-1],[1,'L',1]] as const){
-  const foot=w.feet[i],step=steps[i],o=step.off,q=foot.pitch,back=q>0?toe:-.045,right=k==='R';a.set(foot.x,foot.y+ankle*Math.cos(q)+back*Math.sin(q),foot.z+back-back*Math.cos(q)+ankle*Math.sin(q));
+  const foot=w.feet[i],step=steps[i],o=step.off,q=foot.pitch,/* The rock under the left one reaches farther than the toes. */toe=k==='L'?.20:.15,back=q>0?toe:-.045,right=k==='R';a.set(foot.x,foot.y+ankle*Math.cos(q)+back*Math.sin(q),foot.z+back-back*Math.cos(q)+ankle*Math.sin(q));
   if(!foot.load||slide>=0){stray.set((right?p.rx:p.lx)-a.x,(right?p.ry:p.ly)-a.y,(right?p.rz:p.lz)-a.z,(right?p.rp:p.lp)-q).multiplyScalar(own).sub(o);const far=stray.length(),most=6*f.dt;o.addScaledVector(stray,far>most?most/far:1);}
   target.set(a.x+o.x,a.y+o.y,a.z+o.z);
   // At this speed a foot in the air would be left a whole step behind or be thrown one ahead; it stays under the body instead.

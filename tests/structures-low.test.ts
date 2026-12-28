@@ -5,11 +5,12 @@ import {UNDER_DECK,belowUpperDeck} from '../app/ground-clearance.ts';
 import {mannerRules} from '../app/enemy-manner.ts';
 import {movePlayer,RADIUS,type Obstacle,type Position} from '../app/movement.ts';
 import {noticeRules} from '../app/play-mode.ts';
+import {Posture} from '../app/posture.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {Enemies} from '../app/shrine-gameplay.ts';
 import {pointHits,segmentHits} from '../app/spatial.ts';
 import type {StageId} from '../app/stage-profile.ts';
-import {lowAt,maskPace} from '../app/structures/crouch.ts';
+import {LowPassage,lowAt,maskPace} from '../app/structures/crouch.ts';
 import azekura,{CLEAR,CREAK,DEN,Den,RIM_LOW} from '../app/structures/kinds/azekura.ts';
 import narabi,{BOOK,LATER,NEST,signOf} from '../app/structures/kinds/narabi.ts';
 import {stand} from '../app/structures/plan.ts';
@@ -76,6 +77,17 @@ test('a standing visitor stops outside the mouths, a crouched one does not',()=>
     assert.ok(Math.max(Math.abs(tall.x),Math.abs(tall.z))>6);assert.ok(near(walk(lane,cell,[...plan.boxes,...run.gates('visitor-low')],1.7),cell));
   }
   assert.equal(run.gates('masks').length,4);
+});
+
+test('a crouch key that is held, let go and held again under the floor is obeyed at the other side',()=>{
+  const p=lay(azekura,0),mouth=p.mouths[0],out={x:mouth.lane[0]*4,z:mouth.lane[1]*4},key=(low:LowPassage,on:boolean)=>low.toggle(on);
+  for(const [presses,after] of [[[true],true],[[true,false],false],[[true,false,true],true],[[true,false,true,false],false]] as const){
+    const posture=new Posture(),low=new LowPassage({placed:[p]},posture);key(low,presses[0]);low.step(p.centre.x,p.centre.z);
+    for(const on of presses.slice(1)){assert.equal(key(low,on),true);assert.ok(posture.crouching,'nobody stands up into the boards');}
+    low.step(out.x,out.z);assert.equal(posture.crouching,after,presses.join());
+  }
+  // The key that is pressed once for down and once for up does what it always did.
+  const posture=new Posture(),low=new LowPassage({placed:[p]},posture);assert.equal(low.toggle(),true);assert.equal(low.toggle(),false);
 });
 
 test('ten seconds, one creak, and nothing falls shut on a back',()=>{

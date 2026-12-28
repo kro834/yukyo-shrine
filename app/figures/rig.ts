@@ -8,16 +8,21 @@ const shoulder=new THREE.Vector3(),elbow=new THREE.Vector3(),hinge=new THREE.Vec
 /** A limb of two bones and an end, solved so that the end reaches a point. */
 type Limb={upper:number;lower:number;end:number;a:number;b:number;dirA:THREE.Vector3;dirB:THREE.Vector3;hinge:THREE.Vector3};
 export type SpringTuning={/** Pull back to the pose, per second. */stiff:number;/** Share of the speed kept each 1/60 s. */keep:number;gravity:number;/** Widest swing from the pose, radians. */limit:number;/** Lowest height the tip may reach. */floor?:number;/** Keeps the tip this far from the figure's axis. */clear?:number;/** Cloth over legs: hangs at least this far in front of (or behind) knees, shins and feet. */legs?:number};
-type Chain={bones:number[];offsets:THREE.Vector3[];lengths:number[];points:THREE.Vector3[];before:THREE.Vector3[];tune:SpringTuning;/** 1 hangs in front of the legs, -1 behind, 0 beside. */side:number;/** Bearing of its resting tip from the axis. */east:number;south:number;/** Which legs it covers. */covers:Limb[]};
+type Chain={bones:number[];offsets:THREE.Vector3[];lengths:number[];/** Resting direction of each link. */ways:THREE.Vector3[];points:THREE.Vector3[];before:THREE.Vector3[];tune:SpringTuning;/** 1 hangs in front of the legs, -1 behind, 0 beside. */side:number;/** Bearing of its resting tip from the axis. */east:number;south:number;/** Which legs it covers. */covers:Limb[]};
 const basis=(d:THREE.Vector3,h:THREE.Vector3,out:THREE.Matrix4)=>out.makeBasis(d,h,v4.crossVectors(d,h).normalize());
 
 /** The skeleton of one figure plus its solvers. A frame runs: `rest()`, turn bones, `solve()`, `reach(...)`, `settle(...)`. */
+/** The steepest way past a leg found so far, and the link that has to go that way: its upper end (z towards its own side, y), its side and
+ * its length. A list of numbers, because a closure over them would leave a box for every one, at every link in every picture. */
+const TANGENT=new Float64Array(5);
+/** Lets the link pass a point of the leg at distance `r`. */
+const tangent=(y:number,z:number,r:number)=>{const f=z*TANGENT[3]-TANGENT[1],d=TANGENT[2]-y,far=Math.sqrt(f*f+d*d);if(far>TANGENT[4]+r||far<.02)return;const need=Math.min(1.5,Math.atan2(f,d)+Math.asin(Math.min(.5,r/far)));if(need>TANGENT[0])TANGENT[0]=need;};
 export class Rig{
  readonly bones:THREE.Bone[]=[];readonly skeleton:THREE.Skeleton;readonly names:readonly string[];
 /** Number of each bone's parent, -1 for one that stands by itself. */ readonly parentage:readonly number[];private get parents(){return this.parentage;}private index=new Map<string,number>();private origin:THREE.Vector3[]=[];private joints:THREE.Vector3[];
  /** Bone matrices relative to the figure, kept beside three's own so solvers can read them mid-frame. */
  readonly frames:THREE.Matrix4[]=[];
- private limbs=new Map<string,Limb>();private chains:Chain[]=[];private world={x:0,y:0,z:0,sin:0,cos:1};private sprung=new Set<number>();private cold=true;private place=new THREE.Vector3();private heading=0;
+ /** Everything that hangs from a bone, found when it is first moved by itself. */private under:number[][]=[];private limbs=new Map<string,Limb>();private chains:Chain[]=[];private world={x:0,y:0,z:0,sin:0,cos:1};private sprung=new Set<number>();private cold=true;private place=new THREE.Vector3();private heading=0;
  constructor(s:Sculpt){
   this.names=s.names;this.parentage=s.parents;this.joints=s.joints;
   s.names.forEach((name,i)=>{const b=new THREE.Bone(),p=s.parents[i];b.name=name;b.position.copy(s.joints[i]);if(p>=0){b.position.sub(s.joints[p]);this.bones[p].add(b);}this.bones.push(b);this.origin.push(b.position.clone());this.index.set(name,i);this.frames.push(new THREE.Matrix4());});
@@ -39,7 +44,11 @@ export class Rig{
  private frame(i:number){const b=this.bones[i];b.matrix.compose(b.position,b.quaternion,ONE);const p=this.parents[i];if(p<0)this.frames[i].copy(b.matrix);else this.frames[i].multiplyMatrices(this.frames[p],b.matrix);}
  /** Works out where every bone is after posing. */
  solve(){for(let i=0;i<this.bones.length;i++)this.frame(i);}
- private below(i:number){for(let k=i+1;k<this.bones.length;k++){let p=this.parents[k];while(p>i)p=this.parents[p];if(p===i)this.frame(k);}}
+ private below(i:number){
+  let all=this.under[i];
+  if(!all){all=this.under[i]=[];for(let k=i+1;k<this.bones.length;k++){let p=this.parents[k];while(p>i)p=this.parents[p];if(p===i)all.push(k);}}
+  for(let k=0;k<all.length;k++)this.frame(all[k]);
+ }
  /** Where a point given in rest coordinates has moved to with its bone. */
  at(name:string,out=new THREE.Vector3(),from?:Vec){const i=this.index.get(name)!;if(from)out.set(...from).sub(this.joints[i]);else out.set(0,0,0);return out.applyMatrix4(this.frames[i]);}
  /** Declares a two-bone limb. `pole` is the direction its middle joint bends towards at rest: knees forward, elbows back. */
@@ -77,31 +86,36 @@ export class Rig{
   const ids=bones.map(b=>this.index.get(b)!),offsets=ids.map((id,i)=>(i+1<ids.length?this.joints[ids[i+1]].clone():new THREE.Vector3(...tip)).sub(this.joints[id]));ids.forEach(i=>this.sprung.add(i));
   const bearing=Math.hypot(tip[0],tip[2])||1,front=tip[2]/bearing,aside=tip[0]/bearing,covers:Limb[]=[];
   if(tune.legs!==undefined)for(const [name,x] of [['legL',1],['legR',-1]] as const){const l=this.limbs.get(name);if(!l)throw new Error('Declare the legs before the cloth that covers them');if(aside*x>-.25)covers.push(l);}
-  this.chains.push({bones:ids,offsets,lengths:offsets.map(o=>o.length()),points:ids.map(()=>new THREE.Vector3()),before:ids.map(()=>new THREE.Vector3()),tune,side:Math.abs(front)<.2?0:Math.sign(front),east:aside,south:front,covers});
+  this.chains.push({bones:ids,offsets,lengths:offsets.map(o=>o.length()),ways:offsets.map(o=>o.clone().normalize()),points:ids.map(()=>new THREE.Vector3()),before:ids.map(()=>new THREE.Vector3()),tune,side:Math.abs(front)<.2?0:Math.sign(front),east:aside,south:front,covers});
  }
+ /** Height above the soles that no free end sinks below in this picture, whatever its tuning says. Chains that hang clear of the
+  * floor when their body stands have no floor of their own; a bent back brings them down to it. */
+ least=-Infinity;/** The same for what is too low to pass under upright. */most=Infinity;
  /** Forgets all motion, for a figure that was moved or not drawn for a while. */
  still(){this.cold=true;}
  /** Swings a link outwards until thigh, knee, shin and toes lie behind it. The angle is the tangent from the link's upper
   * end to a circle around each point of the leg, so cloth drapes over a raised knee instead of being thrown up. */
  private clearLegs(c:Chain,anchor:THREE.Vector3,x:THREE.Vector3,old:THREE.Vector3,length:number){
-  const w=this.world,s=c.side,gap=c.tune.legs!,za=((anchor.x-w.x)*w.sin+(anchor.z-w.z)*w.cos)*s,ya=anchor.y-w.y,yt=x.y-w.y,zt=((x.x-w.x)*w.sin+(x.z-w.z)*w.cos)*s,now=Math.atan2(zt-za,ya-yt);let need=now;
-  const test=(y:number,z:number,r:number)=>{const f=z*s-za,d=ya-y,far=Math.hypot(f,d);if(far>length+r||far<.02)return;need=Math.max(need,Math.min(1.5,Math.atan2(f,d)+Math.asin(Math.min(.5,r/far))));};
-  for(const l of c.covers){
-   const h=this.frames[l.upper].elements,k=this.frames[l.lower].elements,a=this.frames[l.end].elements;
-   for(const t of [.45,.7])test(h[13]+(k[13]-h[13])*t,h[14]+(k[14]-h[14])*t,gap*1.1);test(k[13],k[14],gap);
-   for(const t of [.33,.67,1])test(k[13]+(a[13]-k[13])*t,k[14]+(a[14]-k[14])*t,gap*.8);
+  const w=this.world,s=c.side,gap=c.tune.legs!,za=((anchor.x-w.x)*w.sin+(anchor.z-w.z)*w.cos)*s,ya=anchor.y-w.y,yt=x.y-w.y,zt=((x.x-w.x)*w.sin+(x.z-w.z)*w.cos)*s,now=Math.atan2(zt-za,ya-yt);
+  TANGENT[0]=now;TANGENT[1]=za;TANGENT[2]=ya;TANGENT[3]=s;TANGENT[4]=length;
+  for(let i=0;i<c.covers.length;i++){
+   const l=c.covers[i],h=this.frames[l.upper].elements,k=this.frames[l.lower].elements,a=this.frames[l.end].elements,hy=h[13],hz=h[14],ky=k[13],kz=k[14],ay=a[13],az=a[14];
+   tangent(hy+(ky-hy)*.45,hz+(kz-hz)*.45,gap*1.1);tangent(hy+(ky-hy)*.7,hz+(kz-hz)*.7,gap*1.1);tangent(ky,kz,gap);
+   tangent(ky+(ay-ky)*.33,kz+(az-kz)*.33,gap*.8);tangent(ky+(ay-ky)*.67,kz+(az-kz)*.67,gap*.8);tangent(ay,az,gap*.8);
    // Heel and toe lie behind and in front of the ankle along the foot's own axis.
-   const toe=s>0?.13:-.06;test(a[13]+a[9]*toe-.04,a[14]+a[10]*toe,gap*.5);
+   const toe=s>0?.13:-.06;tangent(ay+a[9]*toe-.04,az+a[10]*toe,gap*.5);
   }
   // Being pushed is not being thrown: only a little of the push turns into speed.
-  if(need>now){const reach=Math.hypot(zt-za,ya-yt),d=(za+Math.sin(need)*reach-zt)*s,up=anchor.y-Math.cos(need)*reach-x.y;x.x+=w.sin*d;x.z+=w.cos*d;x.y+=up;old.x+=w.sin*d*.85;old.z+=w.cos*d*.85;old.y+=up*.85;}
+  const need=TANGENT[0];if(need>now){const reach=Math.sqrt((zt-za)*(zt-za)+(ya-yt)*(ya-yt)),d=(za+Math.sin(need)*reach-zt)*s,up=anchor.y-Math.cos(need)*reach-x.y;x.x+=w.sin*d;x.z+=w.cos*d;x.y+=up;old.x+=w.sin*d*.85;old.z+=w.cos*d*.85;old.y+=up*.85;}
  }
- /** A tip that meets the floor keeps its distance: what is left of the link lies down along it, away from the body rather than
+ /** A tip that meets the floor, or a low ceiling, keeps its distance: what is left of the link lies down along it, away from the body rather than
   * under it, and more so the deeper it would have gone. */
  private lay(c:Chain,anchor:THREE.Vector3,x:THREE.Vector3,floor:number,length:number){
-  const w=this.world,deep=Math.min(1,(floor-x.y)/length),drop=anchor.y-floor,flat=Math.sqrt(Math.max(0,length*length-drop*drop)),ex=c.east*w.cos+c.south*w.sin,ez=c.south*w.cos-c.east*w.sin;
-  let dx=x.x-anchor.x+ex*deep*length,dz=x.z-anchor.z+ez*deep*length;const far=Math.hypot(dx,dz);if(far<1e-4){dx=ex;dz=ez;}else{dx/=far;dz/=far;}
-  x.set(anchor.x+dx*flat,floor,anchor.z+dz*flat);
+  const w=this.world,deep=Math.min(1,Math.abs(floor-x.y)/length),drop=anchor.y-floor,flat=Math.sqrt(Math.max(0,length*length-drop*drop)),ex=c.east*w.cos+c.south*w.sin,ez=c.south*w.cos-c.east*w.sin;
+  let dx=x.x-anchor.x+ex*deep*length,dz=x.z-anchor.z+ez*deep*length;const far=Math.sqrt(dx*dx+dz*dz);if(far<1e-4){dx=ex;dz=ez;}else{dx/=far;dz/=far;}
+  // A link that only brushes the floor stays as it hangs: a long one would be thrown far aside by the last two centimetres.
+  const part=Math.min(1,deep*4),out=far+(flat-far)*part*part*(3-2*part);
+  x.set(anchor.x+dx*out,floor,anchor.z+dz*out);
  }
  /** Advances every chain in world space, so walking, turning and stopping swing cloth and hair by themselves.
   * `wind` is an extra acceleration. Call last. */
@@ -110,7 +124,7 @@ export class Rig{
   const steps=fresh?24:dt>0?Math.min(4,Math.max(1,Math.ceil(dt*60-.2))):0,h=fresh?1/60:steps?Math.min(dt,.08)/steps:0;
   // While time stands still, so does every thread.
   if(!steps)return;
-  for(const c of this.chains){const t=c.tune,keep=t.keep**(h*60),pull=1-Math.exp(-t.stiff*h);
+  for(let n=0;n<this.chains.length;n++){const c=this.chains[n],t=c.tune,keep=t.keep**(h*60),pull=1-Math.exp(-t.stiff*h);
    for(let k=0;k<steps;k++){
     const f=fresh?1:(k+1)/steps,angle=start+turned*f;world.makeRotationY(angle).setPosition(v1.copy(from).lerp(position,f));spin.setFromAxisAngle(UP,angle);
     const wx=world.elements[12],wy=world.elements[13],wz=world.elements[14],w=this.world;w.x=wx;w.y=wy;w.z=wz;w.sin=Math.sin(angle);w.cos=Math.cos(angle);
@@ -120,12 +134,12 @@ export class Rig{
      anchor.applyMatrix4(world);turn.premultiply(spin);pose.copy(c.offsets[i]).applyQuaternion(turn);
      if(fresh&&k===0){x.copy(anchor).add(pose);old.copy(x);}
      {v1.copy(x).sub(old).multiplyScalar(keep);old.copy(x);x.add(v1);x.y-=t.gravity*h*h;if(wind)x.addScaledVector(wind,h*h);x.lerp(v1.copy(anchor).add(pose),pull);}
-     dir.copy(x).sub(anchor);if(dir.lengthSq()<1e-10)dir.copy(pose);dir.normalize();v2.copy(pose).normalize();const swing=dir.angleTo(v2);if(swing>t.limit)dir.lerp(v2,1-t.limit/swing).normalize();
+     dir.copy(x).sub(anchor);if(dir.lengthSq()<1e-10)dir.copy(pose);dir.normalize();v2.copy(pose).divideScalar(len||1);const swing=dir.angleTo(v2);if(swing>t.limit)dir.lerp(v2,1-t.limit/swing).normalize();
      x.copy(anchor).addScaledVector(dir,len);
-     if(t.clear){const rx=x.x-wx,rz=x.z-wz,r=Math.hypot(rx,rz);if(r<t.clear){v2.set(anchor.x-wx,0,anchor.z-wz);if(r>.01)v2.set(rx,0,rz);v2.normalize();x.x=wx+v2.x*t.clear;x.z=wz+v2.z*t.clear;}}
+     if(t.clear){const rx=x.x-wx,rz=x.z-wz,r=Math.sqrt(rx*rx+rz*rz);if(r<t.clear){v2.set(anchor.x-wx,0,anchor.z-wz);if(r>.01)v2.set(rx,0,rz);v2.normalize();x.x=wx+v2.x*t.clear;x.z=wz+v2.z*t.clear;}}
      if(c.side&&c.covers.length)this.clearLegs(c,anchor,x,old,len);
-     if(t.floor!==undefined&&x.y<wy+t.floor)this.lay(c,anchor,x,wy+t.floor,len);
-     v1.copy(x).sub(anchor).normalize().applyQuaternion(turn.invert());this.bones[id].quaternion.setFromUnitVectors(v3.copy(c.offsets[i]).normalize(),v1);this.frame(id);
+     const floor=t.floor===undefined?this.least:Math.max(t.floor,this.least);if(x.y<wy+floor)this.lay(c,anchor,x,wy+floor,len);else if(x.y>wy+this.most)this.lay(c,anchor,x,wy+this.most,len);
+     v1.copy(x).sub(anchor).normalize().applyQuaternion(turn.invert());this.bones[id].quaternion.setFromUnitVectors(c.ways[i],v1);this.frame(id);
     }
    }
    this.below(c.bones[0]);

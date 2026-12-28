@@ -24,6 +24,7 @@ export type FaceOptions={
  /** 0…1 blends into a second material: soot, bare wood, blood-dark lacquer. Several lie on top of each other in order. */blend?:readonly [Stuff,Height]|readonly (readonly [Stuff,Height])[];
  /** Darkness of holes, 0…1. A hole reflects nothing whatever the lamp does. */hole?:Height;
  /** Brightness factor. */shade?:Height;
+ /** Scales the baked occlusion, 1 by default. Its cells are a fifth of a small face wide and can show as patches on it. */occlusion?:number;
  /** Leaves pieces out altogether. */cut?:(x:number,y:number)=>boolean;
  /** Net density across and down. The default is about 3 mm on a life-size face. */nu?:number;nv?:number;/** Depth of the rim that closes the mask behind its edge. */rim?:number;
 };
@@ -37,9 +38,9 @@ export function face(s:Sculpt,o:FaceOptions){
  };
  // Relief, shade, holes and every coat ask for the same point one after the other.
  let lastU=NaN,lastV=NaN,last:[number,number,number]=[0,0,0];const spot=(u:number,v:number)=>{if(u!==lastU||v!==lastV){lastU=u;lastV=v;last=plane(u*2-1,v*2-1);}return last;};
- s.net({nu:o.nu??54,nv:o.nv??72,flip:true,stuff:o.stuff,
+ s.net({nu:o.nu??54,nv:o.nv??72,flip:true,stuff:o.stuff,occlusion:o.occlusion,
   at:(u,v,out)=>{const [x,y,over]=spot(u,v),r=(x/o.width)**2+(y/o.height)**2;out.set(x*(1-.05*over),y*(1-.05*over),-curve*r+(1-over)*o.relief(x,y)-over*rim).applyQuaternion(q);out.x+=o.at[0];out.y+=o.at[1];out.z+=o.at[2];},
-  bind:typeof o.bind==='function'?o.bind:o.bind,
+  bind:o.bind,
   shade:(_p,u,v)=>{const [x,y]=spot(u,v);return (o.shade?.(x,y)??1)*(1-Math.min(1,o.hole?.(x,y)??0));},
   blend:!o.blend?undefined:(Array.isArray(o.blend[0])?o.blend as readonly (readonly [Stuff,Height])[]:[o.blend as readonly [Stuff,Height]]).map(([stuff,cover])=>[stuff,(_p,u,v)=>{const [x,y]=spot(u,v);return cover(x,y);}] as const),
   cut:o.cut?(u,v)=>{const [x,y]=spot(u,v);return o.cut!(x,y);}:undefined});

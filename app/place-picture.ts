@@ -31,7 +31,7 @@ export class Draw{
  /** Thicker at the head of a body, thinned with ink towards its foot. */
  fill(pts:readonly P[],pig:string,a=1,hole?:readonly P[]){
   const points=this.flat(pts);let top=Infinity,foot=-Infinity;for(let i=1;i<points.length;i+=2){top=Math.min(top,points[i]);foot=Math.max(foot,points[i]);}
-  const tall=foot-top>18*this.unit;this.out.push({points,fill:this.tone(pig,tall?a*1.10:a),alpha:1,step:this.step,...tall?{fade:[0,top,0,foot,this.tone(pig,a*.66),1] as const}:{},...hole?{hole:this.flat(hole)}:{}});}
+  const tall=foot-top>54*this.unit;this.out.push({points,fill:this.tone(pig,tall?a*1.10:a),alpha:1,step:this.step,...tall?{fade:[0,top,0,foot,this.tone(pig,a*.66),1] as const}:{},...hole?{hole:this.flat(hole)}:{}});}
  line(pts:readonly P[],w=1,o=1,closed=false){this.out.push({points:this.flat(pts),fill:'',alpha:o*(1-Math.max(0,(this.t-.84)/.16)*.35),line:Math.max(.6,(w*2.1*Math.pow(this.t,1.3)+.45)*this.unit),step:this.step,...closed?{closed}:{}});}
  body(pts:readonly P[],pig:string,a=1,w=1,hole?:readonly P[]){this.fill(pts,pig,a,hole);this.line(pts,w,1,true);if(hole)this.line(hole,w,1,true);}
  light(a:number,b:number,q:number,hue:string,o:number){this.glow(...this.p(a,b),q*this.s,hue,o);}
@@ -84,8 +84,8 @@ type Ink=string|CanvasPattern;type Inks={paper:Ink;gold:Ink;dust:Ink;pigment:Ink
 const inks=(x:C):Inks=>{if(typeof document==='undefined')return {paper:BASE,gold:'#E0BC72',dust:'#E0BC72',pigment:null};const of=(k:Parameters<typeof tile>[0],flat:string)=>x.createPattern(tile(k),'repeat')??flat;return {paper:of('konshi',BASE),gold:of('gold','#E0BC72'),dust:of('dust','#E0BC72'),pigment:of('pigment','#0000')};};
 const trace=(x:C,p:readonly number[],close:boolean)=>{for(let i=0;i<p.length;i+=2)if(i)x.lineTo(p[i],p[i+1]);else x.moveTo(p[i],p[i+1]);if(close)x.closePath();};
 const tint=(hue:string,o:number)=>{const [u,v,z]=rgb(hue);return `rgba(${u},${v},${z},${o})`;};
-function lay(x:C,s:Shape,ink:Inks){
- if(s.glow){const [X,Y]=s.points,R=s.glow,g=x.createRadialGradient(X,Y,0,X,Y,R);g.addColorStop(0,tint(s.fill,s.alpha));g.addColorStop(.35,tint(s.fill,s.alpha*.28));g.addColorStop(1,tint(s.fill,0));x.fillStyle=g;x.fillRect(X-R,Y-R,R*2,R*2);return;}
+function lay(x:C,s:Shape,ink:Inks,w:number,h:number){
+ if(s.glow){const [X,Y]=s.points,R=s.glow,g=x.createRadialGradient(X,Y,0,X,Y,R);g.addColorStop(0,tint(s.fill,s.alpha));g.addColorStop(.35,tint(s.fill,s.alpha*.28));g.addColorStop(1,tint(s.fill,0));const l=Math.max(0,X-R),t=Math.max(0,Y-R);x.fillStyle=g;x.fillRect(l,t,Math.min(w,X+R)-l,Math.min(h,Y+R)-t);return;}
  x.beginPath();trace(x,s.points,!s.line||!!s.closed);
  if(s.line){x.strokeStyle=ink.gold;x.globalAlpha=s.alpha;x.lineWidth=s.line;x.lineJoin='round';x.stroke();x.globalAlpha=1;return;}
  if(s.hole)trace(x,s.hole,true);
@@ -96,7 +96,7 @@ function lay(x:C,s:Shape,ink:Inks){
 /** Lays one step after the other; answers the last step laid. A step costs 1-3 ms at 1280 x 720, so the veil may paint while the world is built. */
 export function placePainter(x:C,stage:StageId,o:PlaceView):(upTo:number)=>number{
  const shapes=placeShapes(stage,o),ink=inks(x);let at=-1,i=0;
- return upTo=>{while(at<Math.min(STEPS,upTo)){at++;if(at===0){x.fillStyle=ink.paper;x.fillRect(0,0,o.w,o.h);}while(i<shapes.length&&shapes[i].step===at)lay(x,shapes[i++],ink);
+ return upTo=>{while(at<Math.min(STEPS,upTo)){at++;if(at===0){x.fillStyle=ink.paper;x.fillRect(0,0,o.w,o.h);}while(i<shapes.length&&shapes[i].step===at)lay(x,shapes[i++],ink,o.w,o.h);
   // One ground for the whole sheet, so that all pigments wear alike; a single rectangle, not one more fill for every body.
   if(at===STEPS&&ink.pigment){x.fillStyle=ink.pigment;x.fillRect(0,0,o.w,o.h);}}return at;};
 }

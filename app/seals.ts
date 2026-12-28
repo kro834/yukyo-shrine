@@ -10,3 +10,5 @@ export const soft=(name:string)=>name.replace(/^(パラレル|ウルトラ|夜�
 export const signature=(author:string)=>{if(author==='ひより')return '日和';const [office,name]=author.split('・');return name?[...name].slice(0,2).join(''):office.length<=2?office:[...office].at(-1)!;};
 /** Which of the three scrolls somebody wrote on: 0 the priests, 1 日和, 2 the field survey. The same rule as for the scrolls that hang in the night. */
 export const cover=(author:string):0|1|2=>author==='ひより'?1:author.startsWith('調査員')?2:0;
+/** Lanterns that burn after `share` of the work: each stands for a ninth that is done, so the ninth one waits for the end. */
+export const lanternsLit=(share:number)=>Number.isFinite(share)?Math.max(0,Math.min(9,Math.floor(share*9+1e-6))):0;

@@ -187,6 +187,9 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   // .60 m from the middle of the walls.
   for(const x of [-5.72,-2.32])b.box(x,1.55,2.12,.16,3.1,.16,s.post,ALL&~NY);b.box(-4.02,3.14,2.12,3.9,.16,.2,s.post);b.box(-4.02,2.86,2.12,3.32,.09,.1,s.post,ALL&~PX&~NX);
   b.box(-4.02,2.45,2.12,.32,.44,.32,skin.stage==='parallel'?'coolLight':'light',ALL&~PY&~NY);for(const y of [2.21,2.69])b.box(-4.02,y,2.12,.4,.05,.4,'dark');b.fixture(-4,2.6,3.2,stageLook(skin.stage).lamp,4);
+  // A lamp on the boards at the foot of the bell. What lies above the height of a storey has a light of its own in the field:
+  // without this one bell, posts and the inside of the roof hang black over their own lit deck.
+  {const glow=skin.stage==='parallel'?'coolLight':'light',[x,z]=[-1.3,1.3];b.box(x,DECK+.86,z,.3,.5,.3,glow,ALL&~PY&~NY);for(const y of [.58,1.14])b.box(x,DECK+y,z,.38,.05,.38,'dark');b.box(x,DECK+.28,z,.1,.56,.1,'dark',ALL&~PY&~NY);b.fixture(x,DECK+.95,z,stageLook(skin.stage).lamp,5);}
   b.done();yield;
   yield* raiseCrown(b,skin.stage,fine,skin.random);b.done();
 }

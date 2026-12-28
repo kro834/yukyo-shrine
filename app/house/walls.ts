@@ -49,8 +49,8 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
   if(kind==='yokocho'){
     const adjacent=!!inner&&lined(kit,inner.x,inner.z);
     const v=(Math.imul(Math.round(w.x),73856093)^Math.imul(Math.round(w.z),19349663)^seed)>>>0;
-    box(w.x,adjacent?2.85:4.6,w.z,w.alongX?4:.3,adjacent?5.7:2.2,w.alongX?.3:4,v%3===0?'plaster':'wood',f0(kit,w)|PY);
-    if(!adjacent)buildYokochoFront(box,w.x+w.insideX*.18,w.z+w.insideZ*.18,w.alongX,w.insideX,w.insideZ,v);
+    box(w.x,adjacent?2.85:4.6,w.z,w.alongX?4:.3,adjacent?5.7:2.2,w.alongX?.3:4,v%3===0?'plaster':'wood',adjacent?ALL&~NY:ALL);
+    if(!adjacent)buildYokochoFront(withinHouse(kit,w),w.x+w.insideX*.18,w.z+w.insideZ*.18,w.alongX,w.insideX,w.insideZ,v);
     // The upper storey of the alley: a papered window in its frame, and a tin sign on every seventh house.
     const face=plate(edgeFrame(kit,...insideOf(w),dirOf(-w.insideX,-w.insideZ)),1.85);
     face.bar(0,4.15,.06,1.65,1.15,'paper');for(const t of [-.82,0,.82])face.bar(t,4.15,.09,.07,1.25,'dark',face.SIDES);
@@ -58,7 +58,7 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
     return;
   }
   if(kind==='cave'){
-    add(cave.wall(w),'rock');return;
+    add(w.garden===undefined&&!besideGarden(kit,w)?cave.wall(w):shallow(kit,w,cave.wall(w)),'rock');return;
   }
   if(kind==='field'){
     if(w.h<2){
@@ -79,21 +79,21 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
     return;
   }
   // Behind an inner lining only the bare wall is left: nobody will ever see its face.
-  if(!w.twoSided&&inner&&lined(kit,inner.x,inner.z)){box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,'dark',f0(kit,w));return;}
+  if(!w.twoSided&&inner&&lined(kit,inner.x,inner.z)){box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,'dark',ROUND);return;}
   if(kind==='shop'){
     const h=w.h,top=Math.min(3,h-.14),face=plate(edgeFrame(kit,...insideOf(w),dirOf(-w.insideX,-w.insideZ)),1.85);
-    box(w.x,h/2,w.z,w.alongX?4:.3,h,w.alongX?.3:4,'wood',f0(kit,w));
+    box(w.x,h/2,w.z,w.alongX?4:.3,h,w.alongX?.3:4,'wood',ROUND);
     // Shelves behind paper: three wide panes in a frame, and over them the board that once carried the name.
     face.bar(0,(.6+top)/2,.06,3.6,top-.6,'paper');for(const y of [.6,(.6+top)/2+.25,top])face.bar(0,y,.10,4,.1,'dark',y>1.7?NY:PY);
-    for(const t of [-1.8,1.8])face.bar(t,h/2,.12,.12,h,'dark',face.SIDES);for(const t of [-.6,.6])face.bar(t,(.6+top)/2,.09,.07,top-.6,'dark',face.SIDES);
+    for(const t of [-1.8,1.8])face.bar(t,h/2,.12,.13,h,'dark',face.SIDES);for(const t of [-.6,.6])face.bar(t,(.6+top)/2,.09,.07,top-.6,'dark',face.SIDES);
     if(!mobile)for(let i=0;i<6;i++)face.bar(-1.5+i*.6,(.6+top)/2,.072,.02,top-.6,'dark');
     if(h>3.3){face.bar(0,h-.12,.11,4,.18,'dark',NY);if(h>4)for(const y of [3.25,4.4])if(y<h-.4)face.bar(0,y,.09,4,.14,'dark',NY);}
     return;
   }
   if(kind==='factory'||kind==='bath'||kind==='cistern'){
     const bath=kind==='bath',factory=kind==='factory',h=w.h,post=factory?'steel':'concrete',face=plate(edgeFrame(kit,...insideOf(w),dirOf(-w.insideX,-w.insideZ)),1.85);
-    box(w.x,h/2,w.z,w.alongX?4:.3,h,w.alongX?.3:4,bath?'tile':'concrete',f0(kit,w));
-    face.bar(0,.55,.065,4,1.1,bath?'tile':factory?'rust':'steel',PY);for(const t of [-1.9,1.9])face.bar(t,h/2,.12,.16,h,post,face.SIDES);
+    box(w.x,h/2,w.z,w.alongX?4:.3,h,w.alongX?.3:4,bath?'tile':'concrete',ROUND);
+    face.bar(0,.55,.065,4,1.1,bath?'tile':factory?'rust':'steel',PY);for(const t of [-1.9,1.9])face.bar(t,h/2,.12,.18,h,post,face.SIDES);
     // A high hall gets a second belt where its lower neighbours end.
     if(h>4)face.bar(0,3.3,.09,4,.18,post,PY|NY);
     if(factory){
@@ -105,6 +105,31 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
   // Between two rooms under the open sky there is no ceiling either: a wall of its own height, with a roof of its own.
   if(inner&&outer&&w.twoSided&&openLane(kit.stage,inner)&&openLane(kit.stage,outer)&&inner.kind==='field'){fieldWall(kit,w);return;}
   timberWall(kit,w,inner,outer,kind,posts);
+}
+/** A wall without posts shows its ends as well: at every corner one walks round, the open end of a hollow box would let the night in. */
+const ROUND=ALL&~PY&~NY;
+/** The back wall of a shop in the alley is forty centimetres deep and would stand in the garden before the outside of its own house: there it is a board. */
+function withinHouse({box}:Kit,w:Wall):Kit['box']{
+  return (x,y,z,width,h,depth,m,faces)=>{const deep=w.alongX?depth:width;if(m!=='dark'||deep!==.4||h<3)return box(x,y,z,width,h,depth,m,faces);box(x+w.insideX*.17,y,z+w.insideZ*.17,w.alongX?width:.06,h,w.alongX?.06:depth,m,faces);};
+}
+const rims=new WeakMap<object,Map<string,Wall>>();
+/** The cave walls that have a garden behind them, by their middle. */
+function rim({walls}:Kit['layout']){
+  let map=rims.get(walls);if(!map)rims.set(walls,map=new Map(walls.filter(w=>w.kind==='cave'&&!w.open&&!w.twoSided&&w.garden!==undefined).map(w=>[w.x+','+w.z,w] as const)));return map;
+}
+const beside=(kit:Kit,w:Wall,s:number)=>{const n=rim(kit.layout).get((w.x+(w.alongX?s*4:0))+','+(w.z+(w.alongX?0:s*4)));return !!n&&n.insideX===w.insideX&&n.insideZ===w.insideZ;};
+const besideGarden=(kit:Kit,w:Wall)=>beside(kit,w,-1)||beside(kit,w,1);
+/** The rock of a cave goes up to half a metre into the hill. Where there is no hill but the front of the house, it stays before that front, half of its relief to either side of the line; the bay next to it runs from one manner into the other. */
+function shallow(kit:Kit,w:Wall,g:THREE.BufferGeometry){
+  const p=g.getAttribute('position'),n=g.getAttribute('normal'),own=w.garden!==undefined,a=own||beside(kit,w,-1)?1:0,b=own||beside(kit,w,1)?1:0;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),deep=(w.x-x)*w.insideX+(w.z-z)*w.insideZ,t=Math.max(0,Math.min(1,((w.alongX?x-w.x:z-w.z)+2)/4)),share=a+(b-a)*t;if(deep<=0||!share)continue;
+    const q=Math.min(1,deep/.1),less=deep*.42+.13*q*q*(3-2*q),back=less*share;p.setX(i,x+w.insideX*back);p.setZ(i,z+w.insideZ*back);
+    // The normals follow the flatter relief instead of being worked out anew: those would show a seam at every bay.
+    const keep=1-share*(.42+7.8*q*(1-q)),lean=less*(b-a)/4,inwards=n.getX(i)*w.insideX+n.getZ(i)*w.insideZ,along=(w.alongX?n.getX(i):n.getZ(i))*keep-lean*inwards,up=n.getY(i)*keep,l=Math.hypot(along,up,inwards)||1;
+    n.setXYZ(i,(w.alongX?along:w.insideX*inwards)/l,up/l,(w.alongX?w.insideZ*inwards:along)/l);
+  }
+  g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
 /** The faces of a bare wall that anybody sees: its two sides, and not the ends that the posts cover. */
 const f0=(kit:Kit,w:Wall)=>{const f=edgeFrame(kit,0,0,dirOf(-w.insideX,-w.insideZ));return f.IN|f.OUT;};

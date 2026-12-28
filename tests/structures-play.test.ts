@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {CircusRuntime} from '../app/circus-runtime.ts';
+import {MirrorInventory} from '../app/mirror-inventory.ts';
+import {MINE_SPEED} from '../app/mountain-plan.ts';
+import {createRules} from '../app/world-rules.ts';
 import {RADIUS,SPRINT_SPEED,WALK_SPEED,type Position} from '../app/movement.ts';
 import {pointHits,segmentHits} from '../app/spatial.ts';
 import type {StageId} from '../app/stage-profile.ts';
@@ -7,7 +12,7 @@ import {DIR} from '../app/structures/plan.ts';
 import {cellCode} from '../app/structures/shell.ts';
 import type {Placed} from '../app/structures/types.ts';
 import {STAGES} from './house-bench.ts';
-import {raisedRun} from './raised-run.ts';
+import {raisedPlace} from './raised-place.ts';
 
 // Somebody who has never read a plan walks from the start through every structure of whole worlds, by the rules of the run and on
 // his own feet: in at each mouth and out at each other, over every floor, and whatever offers itself to the hand is pressed.
@@ -20,8 +25,14 @@ const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z),code=(p:Positio
 const cellOf=(c:number):Position=>({x:((c>>7)-64)*4,z:((c&127)-64)*4});
 const STEPS=[128,1,-128,-1];
 
+/** The run of raised-run.ts, with its machines within reach: the robot asks them where a gate stands just now. */
+function night(stage:StageId,seed:number){
+  const place=raisedPlace(stage,seed),{circusPlan,mirrorPickups}=place,camera=new THREE.PerspectiveCamera(),torch={visible:true};camera.rotation.order='YXZ';
+  const circus=circusPlan&&new CircusRuntime(circusPlan,stage==='mountain'?{maxSpeed:MINE_SPEED,acceleration:8,braking:10}:undefined);
+  const {surface,works}=createRules({...place,camera,mirrors:new MirrorInventory(mirrorPickups),torch,circus});return {place,w:surface,works,camera,torch};
+}
 function robot(stage:StageId,seed:number){
-  const {w,camera,place,view,torch}=raisedRun(stage,seed),{layout}=place,plan=layout.structures,works=view.works,here=()=>camera.position;
+  const {w,camera,place,works,torch}=night(stage,seed),{layout}=place,plan=layout.structures,here=()=>camera.position;
   const nodes=new Set<number>(),open=new Map<number,number>(),shut=new Map<number,number>();let clock=0,still=0,height=NaN,worst=0;
   for(const c of layout.walked)if(!pointHits(place.obstacles,c.x*4,c.z*4,RADIUS))nodes.add(cellCode(c.x,c.z));
   /** The sides on which a cell is open as the house was built; what moves is asked anew each time. */
@@ -77,7 +88,7 @@ function robot(stage:StageId,seed:number){
     return false;
   };
   const start=(mode:'gallery'|'normal')=>{w.setView({firstNight:false,textScale:1,lessMotion:false,softFlash:false});w.setMode(mode);height=NaN;camera.position.set(0,EYES,14);step();};
-  return {w,camera,place,view,torch,plan,works,here,go,route,tread,step,start,where,nodes,get worst(){return worst;},get clock(){return clock;},forget(){height=NaN;}};
+  return {w,camera,place,torch,plan,works,here,go,route,tread,step,start,where,nodes,get worst(){return worst;},get clock(){return clock;},forget(){height=NaN;}};
 }
 type Robot=ReturnType<typeof robot>;
 const lanes=(p:Placed)=>p.mouths.map(m=>cellCode(m.lane[0],m.lane[1]));
@@ -85,8 +96,8 @@ const own=(r:Robot,p:Placed)=>(c:number)=>r.plan.at((c>>7)-64,(c&127)-64)===p.in
 /** What the hand is offered where he stands, if it belongs to a structure. */
 const offered=(r:Robot)=>{const f=r.w.focus();return f?.kind==='mechanism'?f.detail:'';};
 /** Presses, rides to the end, and stands on a floor from which the whole house can be reached. */
-function use(r:Robot,home:number){
-  const {w}=r,before=offered(r);assert.equal(w.press(),'mechanism',r.where()+': '+before);
+function use(r:Robot,home:number,pressing=true){
+  const {w}=r,before=offered(r);if(pressing)assert.equal(w.press(),'mechanism',r.where()+': '+before);
   let t=0;do{r.step();t+=DT;assert.ok(t<20,r.where()+': a ride without an end');}while(w.riding);
   for(let n=0;n<14;n++)r.step();
   if(w.soundState().elevation<.5)assert.ok(r.route(code(r.here()),new Set([home])),`${r.where()}: no way home after ${before}`);
@@ -108,7 +119,13 @@ function explore(r:Robot,p:Placed,used:Set<string>){
     const {drop}=p.plan;if(!drop)continue;
     // The gap in the rail is no cell of its own.
     const [x,z,d]=drop.edge,brink=p.point(x-DIR[d][0]*1.2,z-DIR[d][1]*1.2);
-    if(!used.has(p.index+drop.prompt)&&r.go([code(brink)])){for(let n=0;n<60&&apart(r.here(),brink)>.25;n++)r.tread(brink,false);assert.equal(offered(r),drop.prompt,r.where());press();}
+    if(used.has(p.index+drop.prompt)||!r.go([code(brink)]))continue;
+    // Whoever is offered something else there (the bell, before the rope beside it) does that first; whoever is offered nothing leans on.
+    used.add(p.index+drop.prompt);let left=false;
+    for(let tries=0;tries<4&&!left;tries++){
+      for(let n=0;n<60&&apart(r.here(),brink)>.25;n++)r.tread(brink,false);const text=offered(r);if(!text)break;use(r,home);left=text===drop.prompt;
+    }
+    if(!left){const over=p.point(x+DIR[d][0]*2,z+DIR[d][1]*2);for(let n=0;n<80&&!r.w.riding;n++)r.tread(over,false);assert.ok(r.w.riding,r.where()+': no way down');use(r,home,false);}
   }
   // A machine that stood across the way lets everybody through in its next position.
   for(let turn=0;turn<4&&floors.some(c=>!met.has(c));turn++)for(const lane of mouths){if(!r.go([lane]))continue;for(const c of floors)if(!met.has(c)&&r.route(code(r.here()),new Set([c]),inside)&&r.go([c],inside))met.add(c);}

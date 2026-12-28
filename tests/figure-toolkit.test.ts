@@ -8,6 +8,8 @@ import {skirt} from '../app/figures/cloth.ts';
 import {bipedBones,bipedLimbs} from '../app/figures/biped.ts';
 import {face,mound} from '../app/figures/relief.ts';
 import {hand} from '../app/figures/hand.ts';
+import {Bend,outline} from '../app/figures/bend.ts';
+import type {Frame} from '../app/figures/figure.ts';
 
 const CLOTH={color:'#443c34',rough:.9,weave:1};
 const STATURE={hips:.98,spine:1.13,chest:1.36,neck:1.58,head:1.70,shoulder:[.185,1.53,0],elbow:[.215,1.20,0],wrist:[.225,.90,.04],stance:.095} as const;
@@ -78,4 +80,26 @@ void test('a planted foot does not slide, at any pace and while turning',()=>{
   assert.ok(together/all<.45,'legs alternate at '+speed+': '+together/all);
  }
  const s=new Stride([{x:-.1,z:0,phase:0},{x:.1,z:0,phase:.5}]),e={position:{x:0,z:0},facing:0,floor:0,brain:{mode:'patrol'}};s.sample(e,0);e.position.z=.05;s.sample(e,16);const before=JSON.stringify(s.feet);s.sample(e,16);assert.equal(JSON.stringify(s.feet),before,'a repeated clock value is a pause');
+});
+void test('whoever halts has both feet down within a quarter of a second, whatever the step was',()=>{
+ for(const speed of [1,3,8.5])for(let phase=0;phase<24;phase++){
+  const s=new Stride([{x:-.1,z:0,phase:0},{x:.1,z:0,phase:.5}]),e={position:{x:0,z:0},facing:0,floor:0,brain:{mode:'patrol'}};let i=0,rest=0;const old=[{x:0,z:0,y:0,pitch:0},{x:0,z:0,y:0,pitch:0}],keep=()=>s.feet.forEach((f,k)=>{old[k]={x:f.x,y:f.y,z:f.z,pitch:f.pitch};});
+  for(;i<60+phase;i++){e.position.z+=speed/60;s.sample(e,i*1000/60);}keep();
+  for(let k=1;k<=60;k++,i++){s.sample(e,i*1000/60);s.feet.forEach((f,n)=>{const o=old[n],way=Math.hypot(f.x-o.x,f.y-o.y,f.z-o.z);if(way>4e-4)rest=k/60;assert.ok(way<.30,`a foot jumps ${way} at ${speed}`);assert.ok(Math.abs(f.pitch-o.pitch)<.42);});keep();}
+  assert.ok(rest<=.25,`rest after ${rest} s at ${speed} m/s, phase ${phase}`);assert.ok(s.feet.every((f,n)=>Math.hypot(f.x-s.homes[n].x,f.z)<=.046&&f.load===1),'both feet are home');
+ }
+});
+void test('feet that were drawn in unseen start again from under the body',()=>{
+ const s=new Stride([{x:-.1,z:0,phase:0},{x:.1,z:0,phase:.5}]),e={position:{x:0,z:0},facing:0,floor:0,brain:{mode:'chase'}};for(let i=0;i<50;i++){e.position.z+=8/60;s.sample(e,i*1000/60);}
+ s.gather();assert.deepEqual(s.feet.map(f=>[f.x,f.y,f.z,f.load,f.pitch]),[[-.1,0,0,1,0],[.1,0,0,1,0]]);
+});
+void test('a chain too long for its place lies down on the floor, outwards',()=>{
+ const r=skeleton(),here=new THREE.Vector3(),low=new THREE.Vector3();for(let i=0;i<120;i++){r.rest();r.bone('hips').position.y=.62;r.solve();r.settle(here,0,1/60);}
+ r.at('hem0b',low,[0,.04,.22]);assert.ok(low.y>-.03,'under the floor '+low.y);assert.ok(low.z>.2,'it lies in front '+low.z);
+});
+void test('a bent back passes under a metre and a hand, keeps its feet and gives back what it took',()=>{
+ const s=new Sculpt();bipedBones(s,STATURE);s.bone('hat',null,[0,1.8,0]);s.ball([0,1.72,0],.11,{stuff:CLOTH,bind:'head'});s.ball([0,1.95,0],.15,{stuff:CLOTH,bind:'hat'});s.loft([{at:[0,.9,0],rx:.16},{at:[0,1.55,0],rx:.18}],{level:true,stuff:CLOTH,bind:handOver(['hips','spine','chest'],[1.1,1.3],.05)});for(const [k,x] of [['L',.095],['R',-.095]] as const)s.limb([[x,.95,0],[x,.5,.02],[x,.09,0]],[.06,.05,.04],{stuff:CLOTH,bind:handOver(['foot'+k,'shin'+k,'thigh'+k],[.12,.5],.03)});
+ const g=s.geometry(),r=new Rig(s);bipedLimbs(r);const bend=new Bend(r,outline(s,g)),stride=new Stride([{x:-.095,z:0,phase:0},{x:.095,z:0,phase:.5}]),f={rig:r,stride} as unknown as Frame,at=new THREE.Vector3(),pose=(k:number)=>{r.rest();r.solve();const before=r.at('footL',new THREE.Vector3()),bent=bend.apply(f,k,1);r.solve();return {bent,moved:before.distanceTo(r.at('footL',at)),top:Math.max(r.at('hat',new THREE.Vector3(),[0,2.1,0]).y,r.at('hat',new THREE.Vector3(),[0,1.95,-.15]).y,r.at('chest',new THREE.Vector3(),[0,1.55,-.18]).y),head:r.at('head',new THREE.Vector3())};};
+ const up=pose(0);assert.ok(!up.bent);const low=pose(1);assert.ok(low.top<1.05,'still '+low.top);assert.ok(low.moved<.002,'a foot moved '+low.moved);assert.ok(low.head.z>.25,'the head goes forward');
+ let last=up.head;for(let i=1;i<=50;i++){const now=pose(i/50).head;assert.ok(now.distanceTo(last)<.09,'no leap at '+i/50);last=now;}
 });

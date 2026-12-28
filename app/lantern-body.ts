@@ -6,8 +6,9 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
  * caps -> dark; ribs -> wood. Preserve authored UVs in the world add() adapter.
  * Translate the returned geometries to the existing fixture centre before add().
  */
-export function lanternBody(large=false){
- const r=large?.42:.22,h=large?.95:.6,segments=24;
+/** `segments` around the paper: 24 where one stands close to it on a large screen, fewer on a phone. */
+export function lanternBody(large=false,segments=24){
+ const r=large?.42:.22,h=large?.95:.6;
  const profile=[[-.5,.82],[-.4,.94],[-.2,1.015],[0,1.035],[.2,1.015],[.4,.94],[.5,.82]];
  const radius=(y:number)=>{
   const t=Math.max(-.5,Math.min(.5,y/h));

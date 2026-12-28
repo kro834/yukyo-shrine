@@ -46,7 +46,8 @@ const sides=(visit:(f:(along:number,out:number,y:number)=>P3,side:number,normal:
 const BED=-.2;
 function bed({b,kit,p,fine}:Work){
   plinth(kit,b,p,around(kit,p),fine,BED,.22);
-  for(const c of p.cells)if(c.i!==3||c.j!==1)b.box((c.i-3)*4,BED-.05,(c.j-1)*4,4,.1,4,stoneOf(kit),PY);
+  const sheet=(x0:number,x1:number,z0:number,z1:number)=>b.quad(stoneOf(kit),[x0,BED,z1],[x1,BED,z1],[x1,BED,z0],[x0,BED,z0]);
+  for(const x of [-6,0])for(const z of [-6,0])sheet(x,x+6,z,z+6);sheet(-14,-6,2,6);sheet(6,14,-6,-2);
 }
 /** The hall nobody enters: posts, a boarded foot, and paper with a lamp burning behind it. */
 function hall({b,look,fine}:Work){
@@ -96,7 +97,7 @@ function stairs(work:Work){
   for(const [i,j] of [[0,2],[1,2],[5,0],[6,0]] as const){
     const s=shapeAt(p.plan,i,j)!,cx=(i-3)*4,cz=(j-1)*4;
     if(s.k==='ramp'){
-      const n=Math.max(4,Math.round(Math.abs(s.h1-s.h0)/(fine?.2:.25))),up=s.h1>s.h0?1:-1;
+      const n=Math.max(4,Math.round(Math.abs(s.h1-s.h0)/(fine?.2:.3))),up=s.h1>s.h0?1:-1;
       for(let k=0;k<n;k++){
         // Each tread half above and half below the slope the eyes glide on.
         const u0=cx-2+4*k/n,u1=u0+4/n,y=s.h0+(s.h1-s.h0)*(k+.5)/n,below=y-Math.abs(s.h1-s.h0)/n;
@@ -159,7 +160,7 @@ function turret(work:Work){
     return;
   }
   const tent=head==='tent',cabin=head==='cabin';
-  b.roof({e:tent?2.7:3.05,ye:top+.08,i:.12,yi:tent?10.0:cabin?9.3:9.7,wall:TURRET-.1,lift:tent||cabin?0:.26,sag:tent?.10:cabin?0:.12,courses:cabin?2:4,across:tent||cabin?2:4,pitch:tent?.9:.5,skin:tent?'circusRed':look.skin,timber:look.timber,edge:look.edge,laps:false});
+  b.roof({e:tent?2.7:3.05,ye:top+.08,i:.12,yi:tent?10.0:cabin?9.3:9.7,wall:TURRET-.1,lift:tent||cabin?0:.26,sag:tent?.10:cabin?0:.12,courses:cabin?2:4,across:tent||cabin?2:4,pitch:tent?.9:fine?.5:1.5,skin:tent?'circusRed':look.skin,timber:look.timber,edge:look.edge,laps:false});
   if(head==='drum'){b.hoju(9.65,.5);for(const [x,z] of [[1,1],[1,-1],[-1,1],[-1,-1]] as const)if(fine)b.futaku(x*2.96,top+.22,z*2.96);}
   else if(tent){b.box(0,10.15,0,.05,.7,.05,'circusBrass',ALL&~NY);b.quad('circusIvory',[0,10.22,0],[.62,10.35,.04],[.62,10.35,.04],[0,10.48,0]);b.quad('circusIvory',[.62,10.35,.04],[0,10.22,0],[0,10.48,0],[.62,10.35,.04]);
     // Masts at the corners of the tent, guyed to its crown.

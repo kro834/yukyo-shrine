@@ -16,6 +16,7 @@ import {PACTS,type PactId} from './pacts';
 import {Sign,type SignName} from './place-backdrop';
 import {PLAY_MODES,modeAids} from './play-mode';
 import type {Preferences} from './preferences';
+import {REST,rested} from './press-clock';
 import type {Session} from './screen-flow';
 import {cover} from './seals';
 import {Segments,SettingsPanel} from './settings-panel';
@@ -28,9 +29,9 @@ const LESSON_SIGN:Readonly<Record<Exclude<LessonId,'bead'>,SignName>>={lantern:'
 const DEVICE_WORD:Readonly<Record<Device,string>>={kbm:'キーとマウス',pad:'コントローラー',touch:'指'};
 /** Leaves the run behind, so it asks once more, in its own words and in its own place. The question goes when the hand does. */
 function Twice({first,again,onSure}:{first:string;again:string;onSure:()=>void}){
- const [asked,setAsked]=useState(false);
+ const [asked,setAsked]=useState(false),since=useRef(0);
  useEffect(()=>{if(!asked)return;const t=setTimeout(()=>setAsked(false),5000);return()=>clearTimeout(t);},[asked]);
- return <button type="button" className="quiet twice" data-asked={asked||undefined} aria-live="polite" onBlur={()=>setAsked(false)} onClick={()=>{if(asked)onSure();else setAsked(true);}}>{asked?again:first}</button>;
+ return <button type="button" className="quiet twice" data-asked={asked||undefined} aria-live="polite" onBlur={()=>setAsked(false)} onClick={()=>{const now=performance.now();if(!asked){since.current=now;setAsked(true);}else if(rested(since.current,now,REST.again))onSure();}}>{asked?again:first}</button>;
 }
 type BookProps={session:Session;/** Why the night stopped, when nobody asked it to. */halt?:string|null;status:PauseStatus;map:()=>MapSource|null;notes:readonly NoteEntry[];prefs:Preferences;onPrefs:(p:Partial<Preferences>)=>void;bindings:Bindings;onBindings:(b:Bindings)=>void;devices:ReadonlySet<Device>;guidance:GuidanceStore;onHintsReset:()=>void;tuning:Tuning;/** Above zero while the browser does not give the pointer back yet. */resumeWait:number;onResume:()=>void;onRestart:()=>void;onTitle:()=>void;nav:MenuNav;/** The device in hand; without it the one seen last. */device?:Device};
 /** 控えの帖: four leaves. It opens on the map, with the way back to the night under the thumb. */
@@ -78,7 +79,7 @@ function NotesLeaf({notes,onOpen}:{notes:readonly NoteEntry[];onOpen:(p:Page)=>v
   <div className="note-slips" role="group" aria-label="手記">{notes.map(n=>n.open
    ?<button type="button" key={n.id} className="note-slip" aria-pressed={n.id===id} data-first={n.id===id?'':undefined} onClick={()=>{if(n.id===id)onOpen(n);else setId(n.id);}}><Relic name={`scroll${cover(n.author)}`}/><span className="v">{n.title}</span></button>
    :<p key={n.id} className="note-slip"><Sign name="scroll"/><span className="v">まだ見つからない</span></p>)}</div>
-  {shown?<Scroll page={shown}/>:<p className="pause-blank">手記は、夜のどこかに落ちている。</p>}
+  {shown?<Scroll page={shown}/>:<div className="pause-blank notes-none"><Relic name={`scroll${cover(notes[0]?.author??'')}`}/><p>手記は、夜のどこかに落ちている。</p></div>}
  </>;
 }
 function SettingsLeaf({session,prefs,onPrefs,devices,guidance,onHintsReset,bindings,onBindings,tuning,nav}:BookProps){

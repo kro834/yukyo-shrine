@@ -21,7 +21,7 @@
  /* 背後 is two full signs, not a sign and its ending. */
  .ring [data-word=turn] small{font-size:max(12px,.72em)}
 
- /* While something recovers the word gives its place to the seconds, over a level that sinks. */
+ /* While something recovers the seconds stand in for the word, over a level that sinks. */
  .ring .seal-well{position:absolute;inset:3px;overflow:hidden;border-radius:50%}
  .ring .seal-fill{position:absolute;inset:0;background:var(--gilt-veil);transform-origin:50% 100%;transform:scaleY(0)}
  .ring .seal-left{position:absolute;inset:0;display:grid;place-items:center;padding-top:.36em;font:600 calc(var(--d)*.42)/1 var(--sans);font-variant-numeric:tabular-nums}

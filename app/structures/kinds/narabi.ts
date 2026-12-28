@@ -230,6 +230,16 @@ function lodge(b:Bench,o:House,fine:boolean){
     if(fine){b.beam([o.x,1.3,d*(out+.03)],[o.x,1.86,d*(out+.03)],.04,.045,'steel',false);b.beam([o.x-.4,1.31,d*(out+.03)],[o.x+.4,1.31,d*(out+.03)],.09,.05,'steel');b.box(o.x,-.2,d*(o.c+.05),2*HALF+.3,.44,.3,'rock');}
   }
 }
+/** Between two huts the rock lies a step lower than their floors: trodden snow and gravel fill it up as far as one can walk,
+ * and fall off beyond the ropes. */
+function bank(b:Bench,x0:number,x1:number,fine:boolean){
+  const n=fine?3:1,top=-.012,edge=(i:number)=>1.62+(i&1?.07:-.05);
+  for(let i=0;i<n;i++){
+    const a=x0+(x1-x0)*i/n,e=x0+(x1-x0)*(i+1)/n,za=edge(i),ze=edge(i+1);
+    b.quad('rock',[a,top,za],[e,top,ze],[e,top,-ze],[a,top,-za]);
+    b.quad('rock',[a,-.42,1.99],[e,-.42,1.99],[e,top,ze],[a,top,za]);b.quad('rock',[e,-.42,-1.99],[a,-.42,-1.99],[a,top,-za],[e,top,-ze]);
+  }
+}
 /** Red poles in the snow, a rope from hut to hut at the height of a hand. */
 function guide(b:Bench,x0:number,x1:number,fine:boolean){
   const points=[x0,x0+(x1-x0)*.25,x0+(x1-x0)*.75,x1],n=fine?2:1;
@@ -242,7 +252,7 @@ function* huts(b:Bench,n:number,fine:boolean):Generator<void>{
   const row=hutsOf(n),detail=fine?2:1;
   for(const [k,o] of row.entries()){
     shell(b,o,REFUGE,detail);lodge(b,o,fine);for(const e of [-1,1])sign(b,o,e,signOf(k,row.length),fine);
-    b.fixture(o.x,1.92,0,'#ffc184',5,'narabi-'+(k+1));if(k)guide(b,row[k-1].x+HALF,o.x-HALF,fine);
+    b.fixture(o.x,1.92,0,'#ffc184',5,'narabi-'+(k+1));if(k){guide(b,row[k-1].x+HALF,o.x-HALF,fine);bank(b,row[k-1].x+HALF,o.x-HALF,fine);}
     b.done();yield;
   }
   for(let x=-2*n;x<2*n;x+=4)level(b,'planks',x,x+4,-.62,.62,.008);

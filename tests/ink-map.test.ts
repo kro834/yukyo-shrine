@@ -262,3 +262,29 @@ void test('a lantern shows its flames and leans the right way, however the sheet
  const icon=(m:MapMark)=>(draw(m).findLast(c=>c[0]==='fill')![1] as {d:string}[])[0].d;
  assert.equal(icon({kind:'stairs',x:0,z:0,up:true}),ICONS.up.f);assert.equal(icon({kind:'stairs',x:0,z:0,up:false}),ICONS.down.f);for(const colour of ['blue','red','gold'] as const)assert.equal(icon({kind:'bead',x:0,z:0,colour}),ICONS[colour].f);
 });
+void test('a lantern does not tell what lies behind a shut door in the way itself',()=>{
+ const plan=sketch(['......'],[],[{x:2*4+2,z:0,alongX:false}]);
+ assert.deepEqual(districtCells(plan,0,x=>x<2?0:x>4?1:-1),{cells:[0,1,2].map(x=>cellIndex(x,0)),linked:[]});
+ assert.deepEqual(districtCells(sketch(['......']),0,x=>x<2?0:x>4?1:-1),{cells:[0,1,2,3,4].map(x=>cellIndex(x,0)),linked:[1]});
+});
+void test('what a lantern said is not lost to a neighbour or to a look from above, and a new night knows nothing',()=>{
+ const ink=new Ink(sketch(['.'])),m=new MapMemory(lanterns),read=()=>m.marks(0,ink,[]).flatMap(k=>k.kind==='lantern'?[k.kana+k.count]:[]);
+ m.lit(1,{count:2,lean:null});m.lit(0,{count:3,lean:1},[1,2]);assert.deepEqual(read(),['わ3','か2','ちnull']);
+ m.look({x:0,z:20,yaw:0,floor:4.8},[],none,clear);assert.deepEqual(read(),['わ3','か2','ちnull']);
+ m.clue(2,'gold');m.toll({x:0,z:0});m.reset();assert.deepEqual(m.marks(0,ink,[]),[]);
+});
+void test('pushed off one mark, a thing does not come to lie under the next',()=>{
+ const ink=new Ink(sketch(['.'])),names:MapMark[]=[[0,0],[17,3]].map(([x,z])=>({kind:'lantern',x,z,kana:'い',colour:'blue',count:null,lean:null}));
+ const [[x,y]]=placed([...names.toReversed(),{kind:'note',x:-1,z:-1},{kind:'note',x:2,z:0}],ink,flat).slice(-1);
+ for(const m of names)if(m.kind==='lantern')assert.ok(Math.hypot(x-150-m.x*2,y-150-m.z*2)>=24.9);
+});
+void test('the frame of the sheet cuts nothing in half',()=>{
+ const ink=new Ink(sketch(['....']));ink.visit(1,0,1,shut);const inset=flat.pin*.55;let icons=0,diamonds=0;
+ for(let x=-24;x<=24;x+=.25)for(const cz of [6,150]){
+  const {calls,ctx}=recorder(),view={...flat,x,cz,cy:cz};paintMarks(ctx,[{kind:'note',x:4,z:0}],ink,view);
+  for(const [name,a] of calls){const [px,py]=a as number[];
+   if(name==='translate'&&px!==-12){icons++;assert.ok(Math.min(px,300-px,py,300-py)>=flat.pin/2+inset-.01,'icon at '+px);}
+   if(name==='lineTo'){diamonds++;assert.ok(Math.min(px,300-px,py,300-py)>=inset-.01,'opening at '+px);}}
+ }
+ assert.ok(icons>50&&diamonds>50);
+});

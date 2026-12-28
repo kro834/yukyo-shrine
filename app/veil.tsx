@@ -5,6 +5,7 @@ import type {MenuNav} from './menu-input';
 import {PlaceBackdrop,Sign} from './place-backdrop';
 import type {Preferences} from './preferences';
 import type {Session} from './screen-flow';
+import {lanternsLit} from './seals';
 import {Range,Segments} from './settings-panel';
 import {STAGES} from './stage-profile';
 const hand=():Device=>typeof matchMedia==='function'?firstDevice(matchMedia('(pointer:coarse)').matches,matchMedia('(any-pointer:fine)').matches):'kbm';
@@ -24,7 +25,7 @@ type CurtainProps=Pick<Parameters<typeof Veil>[0],'session'|'share'|'label'|'pro
 function Curtain({session,share,label,prologue,firstNight,prefs,onPrefs,onCancel,nav,ready}:CurtainProps){
  const ref=useRef<HTMLDivElement>(null);
  useScope(ref,nav,{back:()=>{if(!ready)onCancel();},take:()=>ready});
- const lit=share>=1?9:Math.floor(share*9);
+ const lit=lanternsLit(share);
  return <div ref={ref} className="view veil" data-lifting={ready||undefined} inert={ready}>
   <PlaceBackdrop stage={session.stage} mode="veil" lanterns={ready?9:share*9} still={prefs.lessMotion}/>
   <div className="cover-shade" aria-hidden="true"/>

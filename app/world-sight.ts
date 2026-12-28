@@ -52,12 +52,14 @@ const skyAbove=(stage:StageId,c:{x:number;z:number;kind:string})=>stage!=='abyss
 function grid(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean){
  const parallel=stage==='parallel',covered=stage==='abyss'||stage==='orchestra'||stage==='ultrareal',annex=[];for(let x=ANNEX.x1;x<=ANNEX.x2;x++)for(let z=ANNEX.z1;z<=ANNEX.z2;z++)annex.push({x,z});
  const well=(list:readonly {minX:number;maxX:number;minZ:number;maxZ:number}[])=>{const cells=[];for(let x=-50;x<=50;x++)for(let z=-50;z<=50;z++)if(list.some(s=>between(x*4,s.minX,s.maxX)&&between(z*4,s.minZ-2,s.maxZ+2)))cells.push({x,z});return cells;};
- const lower=well(STAIRS),upper=well(HIGH_STAIRS),tall=layout.cells.filter(c=>c.h>5.8&&c.kind!=='field'&&c.kind!=='yokocho');
+ const lower=well(STAIRS),upper=well(HIGH_STAIRS);
  // Eyes and lamps reach into the gardens over the rails, and end at their far sides.
  const sky=new Map(layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>[x+','+z,g.sky] as const))),gardens=layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>({x,z})));
  const outdoor=({x,z}:{x:number;z:number})=>{const k=x+','+z,c=layout.grid.get(k);return c?c.sky===true||(parallel?parallelOpen(c.kind):stage!=='circus'&&skyAbove(stage,c)):sky.get(k)??true;};
  // Under a deck a room of 4.5 m and more, or one without a roof, ends at the slab above; beside a deck it shows the edge.
  const beside=(c:{x:number;z:number})=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(SECOND_DECK.grid.has((c.x+dx)+','+(c.z+dz)))return true;return false;};
+ // The lamp map switches storeys at 4.62 m: under every ceiling above that, the light of its own floor is needed there.
+ const tall=layout.cells.filter(c=>!outdoor(c)&&c.h>(c.kind==='cave'?4:layout.plan.edges.length?4.5:5.8)&&!beside(c));
  const under=layout.cells.filter(c=>c.kind!=='cave'&&(c.h>=4.5||c.kind==='yokocho'||c.kind==='field')&&beside(c));
  return new Sightlines([
   // A circus has no transoms above its doors, so an opening there never blocks the view.

@@ -37,9 +37,11 @@ export function* tentPoles(court:Court):Generator<void>{
     kit.add(set(new THREE.SphereGeometry(.10,fine?8:5,fine?5:3),head[0],head[1]+.05,head[2]),'circusBrass');yield;
   }
   const line=(a:V3,b:V3,sag:number)=>kit.add(limb(slack(a,b,sag,fine?7:4),()=>.016,3,{coat:'metre'}),'rope');
+  /** Whether a rope between two heads stays over its own ground: round the corner of a court it would run through a roof. */
+  const own=(a:V3,b:V3)=>Array.from({length:9},(_,i)=>mix(a,b,i/8)).every(p=>clear(p[0],p[2])>=EAVES-.3);
   for(const [i,a] of heads.entries()){
     // From head to head, sagging as deep as one may without touching anybody's hair.
-    const b=heads.map((h,j)=>({h,j,d:Math.hypot(h[0]-a[0],h[2]-a[2])})).filter(q=>q.j>i&&q.d<7.5).sort((x,y)=>x.d-y.d)[0];if(b)line(a,b.h,.4+random()*Math.min(1.6,tall-3.4));
+    const b=heads.map((h,j)=>({h,j,d:Math.hypot(h[0]-a[0],h[2]-a[2])})).filter(q=>q.j>i&&q.d<7.5&&own(a,q.h)).sort((x,y)=>x.d-y.d)[0];if(b)line(a,b.h,.4+random()*Math.min(1.6,tall-3.4));
     const t=random()*Math.PI*2;let far=2.2;while(far>.4&&clear(a[0]+Math.cos(t)*far,a[2]+Math.sin(t)*far)<EAVES)far-=.3;const peg:V3=[a[0]+Math.cos(t)*far,.12,a[2]+Math.sin(t)*far];line(a,peg,.35);kit.box(peg[0],.08,peg[2],.06,.24,.06,'wood');yield;
   }
   kit.air=null;

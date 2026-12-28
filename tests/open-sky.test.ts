@@ -11,7 +11,7 @@ test('the noise is the same on every call, fills its range and closes without a 
  }
 });
 test('the moon shines where there is sky, never under a roof and never at a new moon',()=>{
- const roofed=new Set<StageId>(['abyss','orchestra','circus','ultrareal']),texture=skyTexture(noise),strength:Partial<Record<StageId,number>>={shrine:.6,outer:.9,mountain:.9,parallel:.6,error:.15};
+ const roofed=new Set<StageId>(['abyss','orchestra','ultrareal']),texture=skyTexture(noise),strength:Partial<Record<StageId,number>>={shrine:.6,outer:.9,mountain:.9,parallel:.6,error:.15,circus:.5};
  for(const stage of Object.keys(STAGES) as StageId[]){
   const sky=new OpenSky({noise:texture,stage});let low=Infinity,high=-Infinity;
   for(let t=0;t<20000;t+=97){sky.update(t,fog,{newmoon:false,visible:true});low=Math.min(low,sky.moon.intensity);high=Math.max(high,sky.moon.intensity);}

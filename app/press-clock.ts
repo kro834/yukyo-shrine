@@ -13,3 +13,6 @@ export function replay(from:number,now:number,events:readonly PressEvent[],was:b
  if(held&&!holding){held=false;if(step({at,press:'up'},false,0))return false;}
  held=holding;pass(now);return held;
 }
+/** The result arrives under thumbs that were still running: for this long a press only ends the entrance of the page. The second question of the book waits as well, or a double click would answer it. Seconds. */
+export const REST={result:.7,again:.3} as const;
+export const rested=(since:number,now:number,wait:number)=>now-since>=wait*1000;

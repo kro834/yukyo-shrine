@@ -66,7 +66,8 @@ function* half(b:Bench,s:Dress,fine:boolean):Generator<void>{
   const eave=(x:number,y:number,z:number):P3=>[x,y,z];
   b.quad(s.roof,eave(-7.15,2.92,-2.2),eave(-7.15,2.92,2.2),eave(-6,3.5,2.2),eave(-6,3.5,-2.2));b.quad(s.dark,eave(-7.15,2.86,2.2),eave(-7.15,2.86,-2.2),eave(-6,3.3,-2.2),eave(-6,3.3,2.2));
   b.beam([-7.12,2.88,-2.25],[-7.12,2.88,2.25],.08,.17,s.dark);for(const z of [-2.18,0,2.18])b.beam([-6,z?3.36:3.24,z],[-7.1,z?2.93:2.82,z],.1,.18,s.dark,true,z!==0);
-  b.box(-6.62,2.52,0,.28,.38,.28,s.shade,ALL&~PY&~NY);for(const y of [2.31,2.73])b.box(-6.62,y,0,.36,.04,.36,s.dark);b.fixture(-6.5,2.5,0,s.glow,4);
+  b.box(-6.62,2.52,0,.28,.38,.28,s.shade,ALL&~PY&~NY);for(const y of [2.31,2.73])b.box(-6.62,y,0,.36,.04,.36,s.dark);// The light is entered a step before its shade: from there it reaches the front of the house, not only its own doorstep.
+  b.fixture(-7.5,2.5,0,s.glow,6);
   b.done();yield;
   // The stair and its walls.
   stair(b,s,fine,-6,-2,[0,1],[1,0],0);stair(b,s,fine,-2,-2,[-1,0],[0,-1],STEP);stair(b,s,fine,-2,-2,[0,-1],[1,0],2*STEP);

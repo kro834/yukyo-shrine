@@ -96,8 +96,8 @@ test('no rock hangs into a bridge or before the face of somebody at a rail, and 
       if(p.deck||p.sky)continue;const low=lowest.get(p.x+','+p.z)!,own=layout.relief.gardens[p.garden.id].ground+CEILING[stage];
       if(p.bridge)assert.ok(low>=crest(layout,p.x,p.z)+layout.grid.get(p.x+','+p.z)!.h+.5,`${stage} ${seed} bridge ${p.x},${p.z} ${low}`);
       else for(const d of [0,1,2,3] as const){
-        const x=p.x+DIR[d][0],z=p.z+DIR[d][1],side=map.side(p,d),k=(p.x*4+DIR[d][0]*1.985).toFixed(1)+','+(p.z*4+DIR[d][1]*1.985).toFixed(1),q=map.at(x,z),top=lidOf(kit,p.garden);
-        if(q&&(q.deck?DECK:lidOf(kit,q.over))<top-.05||side==='structure')assert.ok((walls.get(k)??-9)>=top-.001,`${stage} ${seed} open step ${side} ${x},${z}`);
+        const x=p.x+DIR[d][0],z=p.z+DIR[d][1],side=map.side(p,d),k=(p.x*4+DIR[d][0]*1.985).toFixed(1)+','+(p.z*4+DIR[d][1]*1.985).toFixed(1),q=map.at(x,z),top=lidOf(kit,p.garden),house=side==='structure'?layout.structures.placed[layout.structures.at(x,z)]:undefined;
+        if(q&&(q.deck?DECK:lidOf(kit,q.over))<top-.05||house&&(house.level??0)+house.top+.1<top)assert.ok((walls.get(k)??-9)>=top-.001,`${stage} ${seed} open step ${side} ${x},${z}`);
         if(side!=='house'&&side!=='mass'&&side!=='grove')continue;
         if(layout.plan.edges.some(e=>e.x===x&&e.z===z&&e.dir===(d^1)&&e.bay==='rail'))assert.ok(low>=crest(layout,x,z)+3.8,`${stage} ${seed} rail ${x},${z} ${low}`);
         const lid=lidOf(kit,p.garden);if(lid<own+.05||layout.grid.has(x+','+z)&&cellUnderDeck(x,z))continue;raised_++;
@@ -125,6 +125,22 @@ test('every garden of this unit has a floor that looks up under every metre of i
       if(!p.sky)assert.ok(roof.get(k)?.some(y=>Math.abs(y-(p.deck?DECK:lidOf(kit,p.over)))<1.5),`${stage} ${mobile} roof ${k}`);
     }
   }
+});
+test('the garden of the broken house is everywhere the same, and in one of them the lantern is gone',()=>{
+  const {pieces,layout}=world('error',1),looks=new Set<string>(),near=pieces.filter(p=>p.garden);let lost=0,seen=0;
+  // Halves of a centimetre would fall to either side from one garden to the next.
+  const near_=(v:number)=>Math.round((v+.0023)*100);
+  for(const g of layout.plan.gardens){
+    if(g.motif!=='tsubo')continue;if(!g.lamp){lost++;continue;}seen++;const {x,z}=lanternPlace(g.lamp,false),ground=layout.relief.gardens[g.id].ground;
+    looks.add(near.filter(p=>Math.abs(p.lift-ground)<.01&&Math.abs((p.min[0]+p.max[0])/2-x)<1.6&&(p.min[2]+p.max[2])/2-z>-.3&&(p.min[2]+p.max[2])/2-z<1.8).map(p=>[p.material,...p.min.map((v,i)=>near_(v-[x,0,z][i])),...p.max.map((v,i)=>near_(v-[x,0,z][i]))].join()).sort().join('|'));
+  }
+  assert.ok(seen>20);assert.equal(lost,1);assert.equal(looks.size,1);assert.ok([...looks][0].split('|').length>=6);
+});
+test('every light well has its pale lamp overhead, and dressing is marked as dressing',()=>{
+  for(const stage of ['orchestra','ultrareal'] as const){
+    const {lamps,layout}=world(stage,1),map=survey(layout);for(const g of layout.plan.gardens)if(g.motif==='light'&&map.of.get(g.id)?.some(p=>!p.bridge&&!p.deck))assert.ok(lamps.some(l=>l.position.y>4&&map.at(Math.round(l.position.x/4),Math.round(l.position.z/4))?.garden===g),stage+' '+g.id);
+  }
+  for(const stage of GARDENED)for(const p of world(stage,1).pieces)if(p.material==='foliage'||p.material==='rope'||p.material==='paper')assert.ok(p.garden,stage+' '+p.material);
 });
 test('a dyke stands wherever a moat looks at lowered land, and nowhere else',()=>{
   const {pieces,layout}=world('outer',1),dykes=pieces.filter(p=>p.material==='stone'&&Math.abs(p.min[1]+2.6)<1e-6),want=layout.backs.filter(w=>w.open);assert.ok(want.length>50);assert.equal(dykes.length,want.length);

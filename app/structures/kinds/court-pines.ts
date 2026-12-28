@@ -3,6 +3,7 @@ import type {Kit} from '../../build-kit.ts';
 import type {MaterialKey} from '../../world-materials.ts';
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../../static-batch.ts';
 import {seededRandom} from '../../seeded-random.ts';
+import {leafCard} from '../../garden-materials.ts';
 import {areaLamp} from '../../stage-look.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
 import {box,openMouths,plan} from '../plan.ts';
@@ -40,14 +41,13 @@ const CLOUDS=[[-.20,.36,.27],[.22,.55,.25],[-.10,.74,.21],[.04,.93,.16]] as cons
 const pineAt=(z:number,off:number)=>half(z)+off+.35*scale(z);
 
 // ---- Body --------------------------------------------------------------------------------------------------------------
+/** White raked gravel, as round every stage of this kind; dry, so no lamp makes a glare of it. */
 function ground(b:Bench,p:Placed,skin:Skin){
-  for(const {i,j} of p.cells)b.box((i-2)*4,GRAVEL-.06,(j-2)*4,4,.12,4,'pavement',PY);
+  for(const {i,j} of p.cells)b.box((i-2)*4,GRAVEL-.06,(j-2)*4,4,.12,4,'gravel',PY);
   const rows=p.plan.rows.length;
   for(let k=0;k<5;k++)for(const s of [-1,1]){const at=(k-2)*4;if(k<rows)b.box(s*10.1,GRAVEL/2,at,.2,-GRAVEL,4,'stone',s>0?NX:PX);if(k!==2)b.box(at,GRAVEL/2,s>0?rows*4-9.9:-10.1,4,-GRAVEL,.2,'stone',s>0?NZ:PZ);}
   // Stepping stones to nowhere, set at the pace of the bridge: they carry the lie out into the open.
   const n=skin.fine?9:4;for(let k=0;k<n;k++){const z=seen(D0+1+(FAR-D0-2)*(k+.5)/n),s=scale(z);b.box(-pineAt(z,1.5*s)-.5*s,GRAVEL+.05*s,z,.95*s,.1*s,.62*s,'rock',ALL&~NY);}
-  // Raked lines, the same trick once more.
-  const lines=skin.fine?15:4;for(let k=0;k<lines;k++){const z=seen(D0+(FAR-D0)*(k+.5)/lines),s=scale(z);b.box(half(z)+.4+2.1*s,GRAVEL+.012,z,3.9*s,.024,.1*s,'pavement',PY|PZ);}
 }
 function landing(b:Bench,skin:Skin){
   b.box(0,-.06,8,4,.12,4,'pavement',PY);b.box(0,GRAVEL/2,8,4,-GRAVEL,4,'stone',PX|NX|NZ);
@@ -100,13 +100,22 @@ function curtain(b:Bench,skin:Skin){
   });
   b.box(0,top+.01,CURTAIN,w+.1,.05,.05,'black');
 }
+/** A clipped cloud of needles: a dome with lumps where the shears went round, and flat underneath. Moss is the picture nearest to
+ * needles that the house has. */
+function cloud(r:number,random:()=>number,fine:boolean){
+  const g=new THREE.SphereGeometry(r,fine?9:5,fine?5:3,random()*3),at=g.getAttribute('position'),lumps=3+Math.floor(random()*2),turn=random()*6;
+  for(let i=0;i<at.count;i++){const x=at.getX(i),y=at.getY(i),z=at.getZ(i),a=Math.atan2(z,x),k=1+.16*Math.sin(a*lumps+turn)*Math.min(1,Math.hypot(x,z)/r);at.setXYZ(i,x*1.12*k,y*(y<0?.16:.62+.12*Math.cos(a*lumps+turn)),z*.95*k);}
+  g.computeVertexNormals();return g;
+}
 /** A pine clipped into clouds. Its proportions never change, which is why the eye believes the distance. */
 function pine(b:Bench,h:number,x:number,z:number,skin:Skin,seed:number){
   const {fine}=skin,random=seededRandom(seed),y=GRAVEL,knee:P3=[x+.10*h,y+.32*h,z+.04*h],neck:P3=[x-.05*h,y+.62*h,z-.03*h];
-  b.beam([x,y-.02,z],knee,.085*h,.085*h,'rope',false,false);b.beam(knee,neck,.066*h,.066*h,'rope',false,false);b.beam(neck,[x+.03*h,y+.92*h,z],.045*h,.045*h,'rope',false,false);
+  b.beam([x,y-.02,z],knee,.085*h,.085*h,'earth',false,false);b.beam(knee,neck,.066*h,.066*h,'earth',false,false);b.beam(neck,[x+.03*h,y+.92*h,z],.045*h,.045*h,'earth',false,false);
   for(const [u,v,r] of CLOUDS){
-    const dz=(random()-.5)*.16*h,from:P3=v<.6?[knee[0]*.6+neck[0]*.4,y+(v-.09)*h,z]:[neck[0],y+(v-.09)*h,z];if(fine)b.beam(from,[x+u*h,y+(v-.03)*h,z+dz],.03*h,.03*h,'rope',false,false);
-    b.geometry(new THREE.SphereGeometry(r*h,fine?8:5,fine?4:3).scale(1.12,.36,.95).rotateY(random()*3).translate(x+u*h,y+v*h,z+dz),'parallelGreen');
+    const dz=(random()-.5)*.16*h,from:P3=v<.6?[knee[0]*.6+neck[0]*.4,y+(v-.09)*h,z]:[neck[0],y+(v-.09)*h,z];if(fine)b.beam(from,[x+u*h,y+(v-.03)*h,z+dz],.03*h,.03*h,'earth',false,false);
+    b.geometry(cloud(r*h,random,fine).translate(x+u*h,y+(v-.03)*h,z+dz),'moss');
+    // Shoots that have grown out since the shears were here.
+    if(fine&&h>1)for(let k=0;k<3;k++){const a=random()*Math.PI*2,w=r*h*1.1;b.geometry(leafCard('cedar',w,w*.7).rotateY(a).translate(x+u*h+Math.cos(a)*r*h*.35,y+(v+.02)*h,z+dz+Math.sin(a)*r*h*.35),'foliage');}
   }
   if(h>(fine?1:2))b.box(x,y+.05,z,.34*h,.12,.3*h,'rock',ALL&~NY);
 }

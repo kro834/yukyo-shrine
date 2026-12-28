@@ -13,7 +13,7 @@ export function greatGate(kit:Kit,x:number,z:number,zero:number,bed:number,k=1){
     const foot:V3=[x+s*(span+.10)*k,bed,z],head=at(s*(span-.10),top-.86,0),line=fine?[foot,mix(foot,head,.18),mix(foot,head,.6),head]:[foot,head];
     put(limb(line,i=>(GATE.foot+(GATE.head-GATE.foot)*i/(line.length-1))*k*(fine&&!i?1.06:1),fine?12:8,look(s>0?.21:.63)));
     // 藁座, the collar at the foot, and the wedges beside the tie beam.
-    if(fine){const ring=at(s*(span+.085),.30,0);put(limb([ring,[ring[0],ring[1]+.34*k,ring[2]],[ring[0]-s*.004,ring[1]+.36*k,ring[2]]],i=>(i<2?.40:.31)*k,12,look(.5)));
+    if(fine){const ring=at(s*(span+.085),.30,0);put(limb([ring,[ring[0],ring[1]+.34*k,ring[2]],[ring[0],ring[1]+.36*k,ring[2]]],i=>(i<2?.40:.31)*k,12,look(.5)));
       for(const o of [-1,1]){const c=at(s*(span-.05)+o*.33,tie+.18,0);put(member([[c[0]-.05*k,c[1],c[2]],[c[0]+.05*k,c[1],c[2]]],[[-.17*k,-.03*k],[.17*k,-.03*k],[.17*k,.07*k],[-.17*k,.07*k]],look(.8)));}}
   }
   const beam=(half:number,y:number,rise:number,section:readonly (readonly [number,number])[],plank:number,steps:number)=>put(member(Array.from({length:steps+1},(_,i)=>{const t=-1+2*i/steps;return at(half*t,y+rise*Math.pow(Math.abs(t),2.6),0);}),section.map(([a,b])=>[a*k,b*k] as const),look(plank)));

@@ -50,6 +50,8 @@ function seat(b:ReturnType<typeof bench>,s:Seat,fine:boolean){
     b.quad('dark',f(u-a,h+.03,.38),f(u+a,h+.03,.38),f(u+a,h+.03,-.06),f(u-a,h+.03,-.06));b.quad('dark',f(u-a,h-.02,.38),f(u+a,h-.02,.38),f(u+a,h+.03,.38),f(u-a,h+.03,.38));
   }
 }
+/** The boxes with a light on behind them, by tier: without any the two tiers were a black board in the sky. */
+const TAKEN=[[0,1,3,6],[2,3,5]] as const;
 /** Two tiers of seven boxes over the far gallery. Nobody can get there; it is only that one looks up. */
 function loges(b:ReturnType<typeof bench>,north:number,fine:boolean){
   const z=north-.7,w=1.96,deep=1.1;
@@ -58,7 +60,7 @@ function loges(b:ReturnType<typeof bench>,north:number,fine:boolean){
     // Breast of the box, swelling a little toward the hall, with a gilt line under the rest.
     b.quad('dark',[l,lo,z],[r,lo,z],[r,lo+.5,z+(fine?.16:0)],[l,lo+.5,z+(fine?.16:0)]);if(fine){b.quad('dark',[l,lo+.5,z+.16],[r,lo+.5,z+.16],[r,rail,z+.05],[l,rail,z+.05]);b.quad('gold',[l+.12,rail-.14,z+.10],[r-.12,rail-.14,z+.10],[r-.12,rail-.10,z+.10],[l+.12,rail-.10,z+.10]);}
     b.quad('red',[l,rail,z+(fine?.05:0)],[r,rail,z+(fine?.05:0)],[r,rail,z-.16],[l,rail,z-.16]);
-    b.quad('black',[l,lo,z-deep],[r,lo,z-deep],[r,hi,z-deep],[l,hi,z-deep]);
+    b.quad((TAKEN[lo<6?0:1] as readonly number[]).includes(i)?'washiLit':'black',[l,lo,z-deep],[r,lo,z-deep],[r,hi,z-deep],[l,hi,z-deep]);
     // Posts and a flat arch.
     b.quad('dark',[l-.09,rail,z],[l+.09,rail,z],[l+.09,hi,z],[l-.09,hi,z]);if(i===6)b.quad('dark',[r-.09,rail,z],[r+.09,rail,z],[r+.09,hi,z],[r-.09,hi,z]);
     for(let k=0;k<n;k++){const u=(q:number)=>l+.09+(w-.18)*q,y=(q:number)=>n===1?hi-.35:spring+.62*Math.sin(Math.PI*q),q0=k/n,q1=(k+1)/n;b.quad('dark',[u(q0),y(q0),z],[u(q1),y(q1),z],[u(q1),hi,z],[u(q0),hi,z]);if(fine)b.quad('gold',[u(q0),y(q0),z+.02],[u(q1),y(q1),z+.02],[u(q1),y(q1)+.045,z+.02],[u(q0),y(q0)+.045,z+.02]);}

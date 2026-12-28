@@ -26,7 +26,9 @@ export function buildMountainCell(c:Cell,grid:Map<string,Cell>,add:MountainAdd,f
   for(let row=0;row<3;row++)for(let j=0;j<=14;j++){const angle=j/14*Math.PI,t=Math.cos(angle)*2,y=2.35+Math.sin(angle)*1.45+Math.sin(j*2.7+c.x*.6+c.z*.9)*.09;pos.push(x+(ew?row*2-2:t),y,z+(ew?t:row*2-2));uv.push(angle*1.6,row*1.5);}
   for(let row=0;row<2;row++)for(let j=0;j<14;j++){const i=row*15+j;idx.push(i,i+15,i+1,i+1,i+15,i+16);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();add(g,'rock');
-  if((c.x+c.z)%2===0){const path=[];for(let j=0;j<=20;j++){const angle=j/20*Math.PI;path.push(new THREE.Vector3(x+(ew?0:Math.cos(angle)*1.84),2.28+Math.sin(angle)*1.40,z+(ew?Math.cos(angle)*1.84:0)));}add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),24,.065,6,false),'rust');for(const side of [-1,1])box(add,x+(ew?0:side*1.84),1.14,z+(ew?side*1.84:0),.10,2.28,.10,'rust');}
+  // Where the way goes on to a side, a post would stand in the middle of it; the ribs of the next cells carry the vault there.
+  const goesOn=[-1,1].some(side=>grid.has(ew?c.x+','+(c.z+side):(c.x+side)+','+c.z));
+  if((c.x+c.z)%2===0&&!goesOn){const path=[];for(let j=0;j<=20;j++){const angle=j/20*Math.PI;path.push(new THREE.Vector3(x+(ew?0:Math.cos(angle)*1.84),2.28+Math.sin(angle)*1.40,z+(ew?Math.cos(angle)*1.84:0)));}add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),24,.065,6,false),'rust');for(const side of [-1,1])box(add,x+(ew?0:side*1.84),1.14,z+(ew?side*1.84:0),.10,2.28,.10,'rust');}
   if(lamp(c,5)){box(add,x,2.96,z,.36,.13,.26,'steel');box(add,x,2.85,z,.23,.06,.18,'light');fixture(x,2.75,z,'#c6af83');}
  }else{
   box(add,x,3.90,z,4,.22,4,'roofMetal');

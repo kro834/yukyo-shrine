@@ -39,8 +39,8 @@
  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .afloat{padding:.35em 1em;border:0 solid transparent;border-image:var(--tex-stain) 40 fill/1.5em/.9em;word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
  .glyph{position:relative;display:inline-grid;place-items:center;min-width:1.75em;height:1.75em;font:600 max(12px,.9em)/1 var(--sans);vertical-align:middle;color:var(--washi);white-space:nowrap}
- .glyph[data-shape=key],.glyph[data-shape=wide],.glyph[data-shape=mouse]:not(:has(svg)){background:var(--plate);border:max(1px,.08em) solid var(--gilt);border-radius:.22em}.glyph[data-shape=wide]{padding:0 .5em}
- .glyph[data-shape=round],.glyph[data-shape=place]{background:var(--plate);border-radius:50%}
+ .glyph[data-shape=key],.glyph[data-shape=wide],.glyph:is([data-shape=mouse],[data-shape=round]):not(:has(svg)){background:var(--plate);border:max(1px,.08em) solid var(--gilt);border-radius:.22em}.glyph[data-shape=wide]{padding:0 .5em}
+ .glyph[data-shape]:is([data-shape=round],[data-shape=place]){background:var(--plate);border-radius:50%}
  .glyph svg{display:block;width:1.75em;height:1.75em;fill:currentColor}.glyph circle{fill:none;stroke:currentColor;stroke-width:1.3}.glyph circle[data-on]{fill:currentColor;stroke:none}
  .glyph-word{font-weight:600;color:var(--gilt-hi);white-space:nowrap}
 }
@@ -101,7 +101,7 @@
  .tell p{max-width:calc(100% - 48px);font-size:var(--fs-tell);letter-spacing:.14em;line-height:1.5}
  .tell-line[data-rank='3'] p{font-size:var(--fs-danger);letter-spacing:.18em}.slash{width:calc(230*var(--u));height:calc(23*var(--u));margin-top:calc(-7*var(--u));fill:var(--shu);transform-origin:0 50%;animation:draw var(--t-draw) var(--ease-in) both}
  /* 手元 */
- .hand{left:0;right:0;bottom:calc(var(--safe-b) + 72*var(--u));display:grid;justify-items:center}.hand p{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 .5em;max-width:calc(100% - 48px);font-size:var(--fs-label);line-height:1.75;word-break:auto-phrase;animation:bleed var(--t-in) var(--ease) both}
+ .hand{left:0;right:0;bottom:calc(var(--safe-b) + 72*var(--u));display:grid;justify-items:center}.hand p{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 .5em;text-align:center;max-width:calc(100% - 48px);font-size:var(--fs-label);line-height:1.75;word-break:auto-phrase;animation:bleed var(--t-in) var(--ease) both}
  .hand [data-kind=reply]{font-family:var(--serif);font-weight:600;letter-spacing:.1em}.hand [data-done]{color:var(--gilt)}
  .prompt{left:50%;top:calc(50% + 64*var(--u));transform:translateX(-50%);display:grid;justify-items:center;gap:.1em;width:max-content;max-width:calc(100% - 48px);text-align:center}
  .prompt>span{display:flex;align-items:center;gap:.6em;font:600 var(--fs-body)/1.5 var(--serif);letter-spacing:.12em}.prompt b{position:relative;font-weight:600}.prompt small{font-size:var(--fs-small);text-wrap:balance;word-break:auto-phrase}
@@ -112,13 +112,13 @@
  .eye-lids{position:relative;height:calc(18*var(--u))}.eye svg{position:absolute;left:0;width:100%;height:50%;overflow:visible;fill:none;stroke:currentColor;stroke-width:max(1.6px,calc(1.8*var(--u)));stroke-linecap:round}.eye path{vector-effect:non-scaling-stroke}.eye [data-lid=up]{top:0;transform-origin:50% 100%}.eye [data-lid=low]{top:50%;transform-origin:50% 0}
  .eye-look{position:absolute;inset:0;display:grid;place-items:center}.eye-look i{width:calc(9*var(--u));height:calc(9*var(--u));border-radius:50%;background:currentColor}.eye[data-search] .eye-look{animation:sweep 1.7s ease-in-out infinite alternate}
  .eye[data-tone=near]{color:var(--gilt)}.eye[data-tone=seen] .eye-look i{background:var(--shu-text)}.eye small{display:block;width:max-content;margin:4px 0 0 50%;transform:translateX(-50%);color:var(--washi);font-size:var(--fs-small);padding:0 .8em;border:0 solid transparent;border-image:var(--tex-stain) 40 fill/1em/.3em}
- /* What the hand can do lies below the eye; the word of the eye then goes above it */
+ /* With a prompt below the eye its word goes above it */
  .hud:has(.prompt) .eye small{position:absolute;bottom:100%;margin-bottom:2px}
  .stamina{left:50%;bottom:calc(var(--safe-b) + 74*var(--u) + 3.4*var(--fs-label));width:calc(160*var(--u));margin-left:calc(-80*var(--u));height:var(--rule);background:var(--gilt-veil);box-shadow:0 0 0 1.5px var(--under)}.stamina i{display:block;height:100%;background:var(--washi)}.stamina[data-empty] i{background:var(--shu-text)}
 
  /* 力と道具 */
  .dock{right:calc(var(--safe-r) + 24*var(--u));bottom:calc(var(--safe-b) + 24*var(--u));display:flex;gap:calc(9*var(--u));padding-bottom:calc(27*var(--u))}
- .dock .glyph-word{position:absolute;top:calc(100% + 5*var(--u));font-size:var(--fs-small)}.dock .glyph{position:absolute;top:calc(100% + 5*var(--u));height:1.6em;min-width:1.6em;font-size:var(--fs-small)}.dock .glyph svg{width:1.6em;height:1.6em}.dock .glyph[data-shape=wide]{padding:0 .35em}.dock .glyph:is([data-shape=key],[data-shape=wide]){border-color:var(--gilt-2)}
+ .dock .glyph-word{position:absolute;top:calc(100% + 5*var(--u));font-size:var(--fs-small)}.dock .glyph{position:absolute;top:calc(100% + 5*var(--u));height:1.6em;min-width:1.6em;font-size:var(--fs-small)}.dock .glyph svg{width:1.6em;height:1.6em}.dock .glyph[data-shape=wide]{padding:0 .35em}.dock .glyph{border-color:var(--gilt-2)}
  /* A power is a character, a thing is its picture. Gold line: it can be used. */
  .dock .seal{--d:calc(48*var(--u));border:0;background:none;font:inherit;position:relative;display:grid;place-items:center;width:var(--d);height:var(--d);color:var(--washi);flex:none}
  .dock .plate{position:absolute;inset:0;border:0 solid transparent;border-image:var(--iri-ready) 10 fill/calc(9*var(--u))}
@@ -156,16 +156,16 @@
   .strip{width:min(264px,100cqw - 124px);margin-left:calc(min(264px,100cqw - 124px)/-2)}
   .tray{--pitch:22px;--bead:28px;top:calc(var(--safe-t) + 66px);left:20px;height:34px;gap:8px}.place{top:calc(var(--safe-t) + 66px);right:10px}.place b{font-size:calc(18px*var(--ts-big))}
   .goal{top:calc(var(--safe-t) + 106px);left:8px;max-width:calc(100% - 100px)}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
-  .tell{top:calc(var(--safe-t) + 100px)}.tell p{max-width:calc(100% - 20px);padding-inline:.6em;letter-spacing:.03em}.hand{top:calc(var(--safe-t) + 176px);bottom:auto}.hud:has([data-rank='3']) .hand{top:calc(var(--safe-t) + 126px + 3.7*var(--fs-danger))}.hud:has(.note-card) .hand p{margin-right:110px}
-  .eye{top:min(50% + 38px,100% - var(--safe-b) - 350px)}.prompt{top:min(50% + 64px,100% - var(--safe-b) - 324px)}.captive{width:200px}.caught p{font-size:min(var(--fs-body),4.6cqw)}.note-card{top:calc(var(--safe-t) + 128px);right:14px;height:326px}.intro{top:30%}.intro>div{padding:30px 44px;border-width:0;border-image-width:44px 60px}.intro h2{font-size:min(calc(32px*var(--ts-big)),8cqw);letter-spacing:.18em;text-indent:.18em}
+  .tell{top:calc(var(--safe-t) + 100px)}.tell p{max-width:calc(100% - 20px);padding-inline:.6em;letter-spacing:.03em}.hand{top:calc(var(--safe-t) + 176px);bottom:auto}.hud:has([data-rank='3']) .hand{top:calc(var(--safe-t) + 126px + 3.7*var(--fs-danger))}.hud:has(.note-card) .goal{opacity:0}.hud:has(.note-card) .hand{right:calc(18px + 110px*var(--ts-big))}.hud:has(.note-card) .hand p{max-width:100%}
+  .eye{top:min(50% + 38px,100% - var(--safe-b) - 356px)}.prompt{top:min(50% + 64px,100% - var(--safe-b) - 330px)}.captive{width:200px}.caught p{font-size:min(var(--fs-body),4.6cqw)}.note-card{top:calc(var(--safe-t) + 128px);right:14px;height:326px}.intro{top:30%}.intro>div{padding:30px 44px;border-width:0;border-image-width:44px 60px}.intro h2{font-size:min(calc(32px*var(--ts-big)),8cqw);letter-spacing:.18em;text-indent:.18em}
  }
  @container stage (height<480px) and (aspect-ratio>=3/4){
   .strip{top:10px;width:260px;margin-left:-130px}.tray{--pitch:22px;--bead:28px;top:14px;left:calc(max(var(--safe-l),12px) + 8px);height:34px;gap:8px}.place{top:4px;right:calc(max(var(--safe-r),12px) + 60px);align-items:flex-end;padding:.5em .7em}.hud .place{writing-mode:horizontal-tb}.place b{font-size:min(calc(18px*var(--ts-big)),20px);letter-spacing:.06em}
-  .goal{top:56px;left:calc(max(var(--safe-l),12px) - 2px);max-width:calc(50cqw - 176px)}.tell{top:60px;left:176px;right:176px}.tell p{max-width:100%}.slash{width:190px;height:19px}
-  .hand{bottom:calc(var(--safe-b) + 14px)}.hand p{font-size:min(var(--fs-label),18px)}.hand p,.prompt{max-width:calc(100% - 400px)}.captive{width:150px}.caught{gap:3px}.intro{top:60px}.intro>div{padding:2px 44px;border-image-width:16px 44px}.intro h2{font-size:calc(24px*min(var(--ts-big),1.15));line-height:1.3;letter-spacing:.18em;text-indent:.18em}.intro p{display:none}.hud:has(.tell-line) .intro{visibility:hidden}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
+  .goal{top:56px;left:calc(max(var(--safe-l),12px) - 2px);max-width:calc(50cqw - 176px)}.tell{top:58px;left:176px;right:176px}.tell p{max-width:100%;letter-spacing:.06em;line-height:1.35}.slash{width:190px;height:19px}
+  .hand{bottom:calc(var(--safe-b) + 14px)}.hand p{font-size:min(var(--fs-label),18px)}.hand p,.prompt{max-width:calc(100% - 400px)}.captive{width:150px}.caught{gap:3px}.intro{top:66px}.intro>div{padding:2px 44px;border-image-width:16px 44px}.intro h2{font-size:calc(24px*min(var(--ts-big),1.15));line-height:1.3;letter-spacing:.18em;text-indent:.18em}.intro p{display:none}.hud:has(.tell-line) .intro{visibility:hidden}.hud:has(.tell-line) :is(.goal,.place){opacity:0}
  }
- /* 320 by 568: a line at the top stays one line, and what the hand is told ends above the eye */
- @container stage (height<600px) and (aspect-ratio<3/4){.hud .hand{top:calc(var(--safe-t) + 143px)}.hud:has(.prompt) .eye small{display:none}.hand p{font-size:min(var(--fs-label),16px);line-height:1.5}}
+ /* 360 by 640 and smaller: a line at the top stays one line, and what the hand is told ends above the eye */
+ @container stage (height<700px) and (aspect-ratio<3/4){.hud .hand{top:calc(var(--safe-t) + 143px)}.hud:has(.prompt) .eye small{display:none}.hand p{font-size:min(var(--fs-label),16px);line-height:1.3}}
  @container stage (width<360px) and (aspect-ratio<3/4){.place{top:calc(var(--safe-t) + 102px)}.place b{font-size:min(calc(18px*var(--ts-big)),20px);letter-spacing:.06em}.goal{max-width:calc(100% - 122px)}}
  /* 667 by 375 and smaller: a line at the top needs the room of the goal and of the place */
  @container stage (height<480px) and (aspect-ratio>=3/4) and (width<740px){
@@ -174,7 +174,7 @@
   .tell{left:120px;right:192px}.tell p{font-size:calc(17px*var(--ts-big));letter-spacing:.06em}.tell-line[data-rank='3'] p{font-size:calc(19px*var(--ts-big));letter-spacing:.08em}.hand p{max-width:calc(100% - 340px);font-size:min(var(--fs-label),15px);line-height:1.5}.prompt{max-width:calc(100% - 420px);left:calc(50% - 20px)}.prompt small{font-size:min(var(--fs-small),14px)}
  }
  /* Where height is short the slip lies on its side */
- @container stage (height<720px) and (aspect-ratio<3/4){.intro{top:auto;bottom:calc(var(--safe-b) + 276px)}.intro>div{padding:2px 44px;border-image-width:16px 44px}.intro h2{line-height:1.25}.intro p{display:none}.hand{top:calc(var(--safe-t) + 164px)}.hud:has(.note-card) .hand{top:calc(var(--safe-t) + 132px + 4.6*var(--fs-label))}.hud:has(.note-card) .hand p{margin-right:0}.note-card{top:calc(var(--safe-t) + 104px)}.note-card small{position:absolute;opacity:0}}
+ @container stage (height<720px) and (aspect-ratio<3/4){.intro{top:auto;bottom:calc(var(--safe-b) + 322px)}.intro>div{padding:2px 20px;border-image-width:16px 44px}.intro h2{line-height:1.25}.intro p{display:none}.hand{top:calc(var(--safe-t) + 164px)}.hud:has(.note-card) .hand{top:calc(var(--safe-t) + 132px + 4.6*var(--fs-label));right:0}.note-card{top:calc(var(--safe-t) + 104px)}.note-card small{position:absolute;opacity:0}}
  @container stage ((height<720px) and (aspect-ratio<3/4)) or ((height<480px) and (aspect-ratio>=3/4)){
   .hud:has(.note-card) .goal{opacity:0}.note-card{writing-mode:horizontal-tb;height:auto;width:262px;gap:0;padding:8px 56px 8px 24px}.note-card b{font-size:calc(16px*var(--ts-big))}.note-card small{align-self:auto}.note-card em{margin-right:-34px}.note-card::before{inset:0 auto 0 0;width:14px;height:auto;border:0;border-right:1px solid var(--gilt)}.note-card .print{left:auto;right:12px;bottom:auto;top:12px;width:30px}
  }

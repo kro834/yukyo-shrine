@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {DIR} from '../app/corridor-plans.ts';
-import {BOARD,bridgeMouths,nameCard,nameParts,raiseBoards,scrollCard,SCROLLS,signPicture} from '../app/house/boards.ts';
+import {BOARD,boardPlace,bridgeMouths,nameCard,nameParts,raiseBoards,scrollCard,SCROLLS,signPicture} from '../app/house/boards.ts';
 import {boatCeiling} from '../app/house/cells.ts';
 import {END_POWER,maskHomes,planEnds,raiseEnds,TWIN_CLEAR,TWINS} from '../app/house/ends.ts';
 import {buildNarrow,lampSide,NICHE_POWER} from '../app/house/narrows.ts';
@@ -89,7 +89,7 @@ test('a board hangs at the right hand of every mouth of a bridge and names the h
     const {pieces,layout,obstacles}=raised(stage,1,raiseBoards),mouths=bridgeMouths(layout),signs=pieces.filter(p=>p.material==='sign');assert.equal(obstacles.length,0);
     assert.ok(mouths.length>=layout.plan.bridges.length*2-4,`${stage}: ${mouths.length} mouths of ${layout.plan.bridges.length} bridges`);
     for(const m of mouths){
-      const [dx,dz]=DIR[m.dir],x=m.x*4+dx*BOARD.u-dz*BOARD.t,z=m.z*4+dz*BOARD.u+dx*BOARD.t;
+      const [dx,dz]=DIR[m.dir],{t,u}=boardPlace({layout,mobile:false},m),x=m.x*4+dx*u-dz*t,z=m.z*4+dz*u+dx*t;
       if(layout.narrows.some(n=>n.x===m.x*4&&n.z===m.z*4))continue;
       const s=signs.filter(p=>Math.hypot((p.min[0]+p.max[0])/2-x,(p.min[2]+p.max[2])/2-z)<.25);assert.ok(s.length>=1,stage+': no name at a mouth');for(const p of s)assert.ok(stage==='mountain'||p.min[1]>.6&&p.max[1]<=BOARD.top+.001,`${stage} ${layout.grid.get(m.x+','+m.z)!.section} ${p.min[1]} ${p.max[1]}`);
       assert.ok(m.ahead!==m.behind&&layout.plan.buildings[m.ahead]);

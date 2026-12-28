@@ -40,11 +40,12 @@ function* survey(kit:Kit):Generator<void,Map<string,Side>>{
   const taken=(x:number,z:number)=>(structures?.at(x,z)??-1)>=0;
   // A deck over either side of the wall ends it: over the garden it would stand in the deck, over the house there is no roof to build.
   const lidOver=(garden:number,gx:number,gz:number,x=gx,z=gz)=>{const g=plan.gardens[garden];return cellUnderDeck(x,z)||cellUnderDeck(gx,gz)?UNDER_DECK:g.sky?null:relief.gardens[garden].ground+(LID[stage]??4.5)+.05;};
+  let seen=0;
   for(const e of plan.edges){
-    const c=layout.grid.get(cellKey(e.x,e.z));if(!c)continue;const cover=covers.get(cellKey(e.x,e.z));
+    if(++seen%200===0)yield;const c=layout.grid.get(cellKey(e.x,e.z));if(!c)continue;const cover=covers.get(cellKey(e.x,e.z));
     sides.set(sideKey(e.x,e.z,e.dir),{x:e.x,z:e.z,dir:e.dir,garden:e.garden,what:'rail',level:cover?.level??crest(layout,e.x,e.z),top:cover?.h??(c.sky?0:c.h),roof:cover?'full':null,lid:null});
   }
-  yield;let seen=0;
+  yield;seen=0;
   for(const w of layout.walls){
     if(w.garden===undefined||w.open)continue;if(++seen%120===0)yield;const [x,z]=insideOf(w),dir=dirOf(-w.insideX,-w.insideZ),c=layout.grid.get(cellKey(x,z));if(!c||taken(x+DIR[dir][0],z+DIR[dir][1]))continue;
     const lane=openLane(stage,c),lid=lidOver(w.garden,x+DIR[dir][0],z+DIR[dir][1],x,z),level=crest(layout,x,z),
@@ -122,7 +123,8 @@ function grove(kit:Kit,sides:Sides,o:Side){
   for(let i=0;i<teeth;i++){const a=-2+4*i/teeth,b=a+4/teeth,m=(a+b)/2;out.face('black',[P(a,.3,DEEP),P(b,.3,DEEP),P(b,line(b)-.5,DEEP),P(m,line(m)+.75,DEEP),P(a,line(a)-.5,DEEP)],look);}
   for(const s of [-1,1] as const){
     const e=endAt(kit,sides,o,s),[dx,dz]=DIR[o.dir],n=e.turn==='on'?sides.get(sideKey(o.x+(-dz||0)*s,o.z+dx*s,o.dir)):undefined;if(e.turn==='out'||n?.what==='grove')continue;
-    out.face('black',[P(s*2,-.3,2.05),P(s*2,-.3,DEEP),P(s*2,line(s*2)-.5,DEEP),P(s*2,5.4,2.05)],[(dz||0)*s,0,-dx*s]);
+    // A finger inside the line of the bay, in which the gable of the house next door may stand.
+    const t=s*1.97;out.face('black',[P(t,-.3,2.05),P(t,-.3,DEEP),P(t,line(s*2)-.5,DEEP),P(t,5.4,2.05)],[(dz||0)*s,0,-dx*s]);
   }
   out.done();kit.air='garden';
   for(const [i,side] of [-1,1].entries()){

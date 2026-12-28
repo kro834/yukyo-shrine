@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {stairRails} from '../app/annex.ts';
 import {LANTERN} from '../app/crossing-lanterns.ts';
 import {LAMP_LIT} from '../app/exposure.ts';
+import {FINALE,homeLean,homePrice,homeTree} from '../app/finale-room.ts';
 import {lightBlocked} from '../app/flash-visibility.ts';
 import {GUARD_POST} from '../app/guard-post.ts';
 import {HALF,SPAN,cellIndex,type Ink} from '../app/ink-map.ts';
@@ -171,8 +172,12 @@ for(const stage of ['shrine','circus','parallel'] as StageId[])test('looking for
     search.tolled(sites[3].position);assert.ok(search.map()!.marks(0).some(m=>m.kind==='toll'));search.finale(v.position);assert.ok(!search.map()!.marks(0).some(m=>m.kind==='toll'));
     assert.deepEqual(cues.drain(),[{kind:'homeward',count:5}]);v.finale=true;live(place,v,2);assert.equal(search.lanterns.states.filter(s=>s==='homeward').length,5);
     // Following the flames leads to the altar.
-    const home=stepsFrom(enemies.graph,[cellOf(place.goal.altar)]);
-    for(const s of sites.slice(5,10)){const lean=search.reading(s.position)!.lean!,a=lean*Math.PI/4;assert.ok(enemies.graph.get(s.cell)!.some(k=>{const p=enemies.nodes.get(k)!,d=home.get(k)!;return d<home.get(s.cell)!&&Math.cos(a-Math.atan2(p.x-s.position.x,s.position.z-p.z))>.1;}),stage+' '+s.district.kana+' leans home');}
+    const {layout}=place,altar=place.goal.altar,least=stepsFrom(enemies.graph,[cellOf(altar)]),way=homeTree(enemies.graph,cellOf(altar),FINALE.turn,homePrice(layout.rooms,layout.structures.placed));
+    for(const s of sites.slice(5,10)){
+      assert.equal(search.reading(s.position)!.lean,homeLean(way,s.cell),stage+' '+s.district.kana+' leans home');
+      let at=s.cell,cells=0;for(let next=way.get(at);next;next=way.get(at)){assert.ok(enemies.graph.get(at)!.includes(next));at=next;cells++;}
+      const end=enemies.nodes.get(at)!;assert.ok(Math.hypot(end.x-altar.x,end.z-altar.z)<8&&cells<=least.get(s.cell)!*1.5+12,stage+' '+s.district.kana+': '+cells+' cells for '+least.get(s.cell));
+    }
     const sheet=inked(search.map()!.inks[0]);search.captured();v.finale=false;assert.equal(JSON.stringify(search.lanterns.readings),spoken);assert.equal(search.lanterns.states.filter(s=>s==='lit').length,5);assert.equal(search.eyes,0);assert.equal(inked(search.map()!.inks[0]),sheet,'what was seen stays known');
     for(const [i,m] of sites.entries())if(i>=5&&i<10){const mark=search.map()!.marks(0).find(x=>x.kind==='lantern'&&x.kana===m.district.kana) as {count:number};assert.equal(mark.count,search.lanterns.readings[i]!.count);}
     search.took(place.beads[0]);live(place,v,3);told.lamps.clear();night();assert.equal(traces(place),fresh);assert.equal(search.clue(note.id),null);

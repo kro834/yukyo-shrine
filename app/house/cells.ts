@@ -14,6 +14,7 @@ import {DIR,type Dir} from '../corridor-plans.ts';
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../static-batch.ts';
 import {bench,type Bench} from '../structures/joinery.ts';
 import type {Kit} from '../build-kit.ts';
+import {openSides} from './bridges.ts';
 import type {MaterialKey} from '../world-materials.ts';
 
 const narrowSets=new WeakMap<object,Set<string>>(),fieldSets=new WeakMap<object,(x:number,z:number)=>boolean>();
@@ -62,12 +63,14 @@ export function seam(kit:Kit,c:Cell):number{
 const portalTo=(kit:Kit,n:Cell):Cell=>planned(n)&&covered(kit,n)?{...n,kind:'hall',h:seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0)}:n;
 /** The wall between two ceilings of different height. It belongs to the higher cell and stands wholly inside it, so that no
  * face shares a plane with the lower ceiling. */
+/** The way goes on under the open sky, into the first court: gardens.ts draws lintel, hood and roof over it, and nothing may hang lower. */
+const leadsOut=({layout}:Kit,c:Cell,d:number)=>!!openSides(layout).edges.get(c.x+','+c.z)?.some(e=>e.dir===d&&e.bay==='mouth');
 function buildSteps(kit:Kit,c:Cell,w:Way){
   const {layout,box}=kit,over=covered(kit,c);if(vaulted(kit,c)||kit.mountain||c.section==='room'||!over&&c.section==='bridge'||kit.circus&&circusCentral(c.x*4,c.z*4))return;
-  const own=over?seam(kit,c):c.kind==='yokocho'?5.7:c.kind==='field'?8.2:0,x=c.x*4,z=c.z*4;
+  const own=over?seam(kit,c):c.kind==='yokocho'?5.7:c.kind==='field'?4.2:0,x=c.x*4,z=c.z*4;
   const key:MaterialKey=kit.hotel||kit.parallel?'parallelPaint':kit.circus?'circusRed':kit.gothic||c.kind==='factory'||c.kind==='cistern'?'concrete':c.kind==='bath'?'tile':c.kind==='field'||kit.stage==='abyss'&&c.kind==='yokocho'?'rock':c.kind==='yokocho'?'wood':'dark';
   DIR.forEach(([dx,dz],d)=>{
-    const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||!w.open[d]||n.section==='stair'||n.section==='land'||!over&&(n.section==='room'||!covered(kit,n))||vaulted(kit,n))return;
+    const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||!w.open[d]||n.section==='stair'||n.section==='land'||leadsOut(kit,c,d)||!over&&(n.section==='room'||!covered(kit,n))||vaulted(kit,n))return;
     const from=covered(kit,n)?seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0):n.h,rise=own-from;if(rise<.03)return;
     box(x+dx*1.87,from+rise/2,z+dz*1.87,dx?.26:4,rise,dx?4:.26,key,ALL&~PY&~(dx?PZ|NZ:PX|NX)&~(covered(kit,n)?OUT[d]:0));
     // A beam carries it: a high room begins with a threshold over one's head.

@@ -42,12 +42,14 @@ function night(stage:StageId,seed:number){
   }
   return {arrived:apart(here,to)<=.15,steps};
  };
- /** The same by the graph of the house, round corners and through doors. */
+ /** The same by the graph of the house, round corners and through doors. What turns out to be closed is tried another way. */
  const find=(to:Position,running=false)=>{
-  const way=enemies.pathsTo(to,0);
+  const way=enemies.pathsTo(to,0),refused=new Map<Position,number>();
   for(let n=0;n<160&&apart(here,to)>.2;n++){
-   let next=to,least=apart(here,to)<4.5?0:Infinity;if(least)for(const q of enemies.nodesNear(here,0,6.5)){const d=way(q)+apart(here,q)*.9;if(d<least&&apart(q,here)>.4){least=d;next=q;}}
-   if(!go(next,running).arrived)return false;
+   let next=to,least=apart(here,to)<4.5&&!refused.has(to)?0:Infinity;
+   if(least)for(const q of enemies.nodesNear(here,0,6.5)){const d=way(q)+apart(here,q)*.9+(refused.get(q)??0);if(d<least&&apart(q,here)>.4){least=d;next=q;}}
+   if(least===Infinity)return false;
+   if(!go(next,running).arrived){if(refused.size>12)return false;refused.set(next,(refused.get(next)??0)+30);}else if(refused.has(to)&&next!==to)refused.delete(to);
   }
   return apart(here,to)<=.2;
  };
@@ -75,7 +77,7 @@ function caughtWithin(n:Night,seconds:number){for(let i=0;i<seconds/DT;i++)if(n.
 /** The bells of a night, far from the place and unseen, as the rules want it. */
 function toll(n:Night,p:Placed,count:1|2|3){
  const back={x:n.here.x,z:n.here.z},far=n.enemies.patrolTargets.find(s=>s.floor===0&&p.cells.every(c=>Math.hypot(c.x*4-s.point.x,c.z*4-s.point.z)>FAR+12))!;
- n.stand(far.point);n.works.toll(count);for(let i=0;i<(UNSEEN+1)/DT;i++)n.step();n.stand(back);n.step();
+ n.stand(far.point);n.works.toll(count);assert.equal(n.works.snapshot().tolls,count);for(let i=0;i<(UNSEEN+1)/DT;i++)n.step();n.stand(back);n.step();
 }
 const WORLDS:readonly (readonly [StageId,number])[]=(process.env.WORLDS?.split(',').map(w=>w.split(':')) as [StageId,number][]|undefined)?.map(([s,k])=>[s,+k] as const)??[['shrine',7],['shrine',3],['parallel',7],['orchestra',7]];
 for(const [stage,seed] of WORLDS)test(`${stage} ${seed}: a night begins in the court, and nobody is lost in it or in the great room`,t=>{
@@ -86,7 +88,7 @@ for(const [stage,seed] of WORLDS)test(`${stage} ${seed}: a night begins in the c
   // ---- the first twenty metres, in the first night, the second and the third ----
   assert.ok(n.go({x:0,z:court.centre.z+court.plan.rows.length*2+2}).arrived,'from the bed to the edge');
   let ways=through(n,court,'at dusk');for(const count of [1,2,3] as const){toll(n,court,count);ways+=through(n,court,'after bell '+count,count===2);}
-  assert.equal(works.snapshot().tolls,3);w.toggleCrouch();ways+=through(n,court,'crouched');w.toggleCrouch();n.step();
+  w.toggleCrouch();ways+=through(n,court,'crouched');w.toggleCrouch();n.step();
   n.begin('normal');assert.deepEqual(works.snapshot().states.map(s=>s),placed.map(()=>0),'a new night finds everything as it was');
   // ---- time stands still over the water ----
   const mid=middle([court.cells.find(c=>c.floor&&c.x===0&&c.z===-1)!.x,-1]);n.stand(mid);n.step();assert.equal(w.stopTime(),true);assert.ok(n.go({x:0,z:-8}).arrived);assert.ok(n.go({x:0,z:4}).arrived);for(let i=0;i<20*20&&w.timeStopped;i++)n.step();assert.equal(w.timeStopped,false);assert.ok(n.go(mid).arrived,'time goes on under one who stands there');
@@ -127,4 +129,24 @@ for(const [stage,seed] of WORLDS)test(`${stage} ${seed}: a night begins in the c
   const boss=n.enemies.actors[0],mid={x:0,z:-4};boss.wakeIn=0;boss.position=middle(court.mouths[0].lane);boss.floor=0;n.stand(mid);let took=Infinity;for(let k=0;k<4&&took===Infinity;k++){n.stand(mid);took=caughtWithin(n,8);}
   assert.ok(took<Infinity,'the last pursuer reaches the middle of the court');
  }
+});
+
+test('the revolving door of the hotel lets everybody out again, with a mask beside it as well',t=>{
+ const n=night('ultrareal',7),{w,works,here,layout}=n,{placed}=layout.structures,door=placed[0],floor=new Set(door.cells.filter(c=>c.floor).map(c=>c.x+','+c.z)),pin=door.cells.find(c=>[[1,0],[-1,0],[0,1],[0,-1]].every(([x,z])=>floor.has(c.x+x+','+(c.z+z))))!,mid=middle([pin.x,pin.z]);
+ assert.equal(door.name,'回転扉');const quiet=still(n);n.begin('normal');let turns=0;
+ const ends=()=>door.mouths.map(m=>middle(m.lane)),slot=()=>works.snapshot().states[0]===0?{x:0,z:1}:{x:1,z:0};
+ for(let k=0;k<4;k++){
+  const s=slot();n.stand({x:mid.x+s.x*3.2,z:mid.z+s.z*3.2});n.step();assert.ok(n.go(mid).arrived,`into the door, turn ${k}`);
+  // Two of them wait beside it: it does not move, and one walks out as one came.
+  const [a,b]=n.enemies.actors.filter(e=>e.homeFloor===0&&!e.leash),homes=[a,b].map(e=>({...e.position}));a.position={x:mid.x+1.4,z:mid.z+1.4};b.position={x:mid.x-1.4,z:mid.z-1.4};a.floor=b.floor=0;n.step();
+  assert.equal(works.prompt(),'','not with a mask against it');assert.equal(works.snapshot().states[0],k%2);let steps=n.go({x:mid.x+s.x*3.2,z:mid.z+s.z*3.2}).steps;assert.ok(apart(here,mid)>3,'out by the way one came');steps+=n.go(mid).steps;assert.ok(steps*DT<30);
+  [a,b].forEach((e,i)=>{e.position=homes[i];});n.step();
+  // It may rest up to half a minute before it lets itself be turned again.
+  let wait=0;while(works.prompt()===''&&wait<30/DT){n.step();wait++;}assert.ok(wait*DT<30,`held for ${(wait*DT).toFixed(1)} s`);
+  assert.notEqual(w.press(),'nothing');let ride=0;do{const p=w.move(0,0,n.camera.rotation.y,false,DT);here.set(p.x,p.y,p.z);n.step();ride++;}while(works.snapshot().states[0]===2&&ride<200);
+  assert.ok(ride*DT<8,`a turn of ${ride*DT} s`);assert.ok(!pointHits(w.obstacles,here.x,here.z,RADIUS-.02),'not in the timber');const o=slot();assert.notEqual(o.x,s.x,'it opens to the other side');
+  assert.ok(n.go({x:mid.x+o.x*3.2,z:mid.z+o.z*3.2}).arrived,'and out at the other side');turns++;
+ }
+ for(const at of ends()){n.stand(at);n.step();assert.ok(n.find(ends()[0]),by(n,at));}
+ quiet();t.diagnostic(`${turns} quarter turns`);
 });

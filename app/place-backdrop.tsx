@@ -2,7 +2,7 @@ import {memo,useEffect,useRef,useState,type CSSProperties} from 'react';
 import {brushName,layPapers,placePainter,placeShapes,PLACE_SEED,seal,STEPS,type PlaceView} from './place-picture';
 import {STAGE_ORDER,type StageId} from './stage-profile';
 import type {Rank} from './records';
-import {RANK} from './seals';
+import {lanternsLit,RANK} from './seals';
 /** T: the vertical of a brush, 2 wide. t: the horizontal, 1 wide. f: scales, dots and flames. 24-unit grid, drawn for this game. */
 type Ink={T?:string;t?:string;f?:string};
 const INK={
@@ -94,12 +94,15 @@ const LAMP='#F0B45A';
 /** The painted picture of a place. Costs nothing once it stands: no loop runs, the lamps breathe as compositor layers. */
 export function PlaceBackdrop({stage,mode,lanterns,cleared,still}:{stage:StageId;mode:Mode;lanterns?:number;cleared?:ReadonlySet<StageId>;still:boolean}){
  const ref=useRef<HTMLCanvasElement>(null),want=useRef(STEPS),share=mode==='veil'?Math.round(Math.max(0,Math.min(9,lanterns??0))/9*STEPS):STEPS;
- const [lamps,setLamps]=useState<readonly {x:number;y:number;r:number}[]>([]);
+ const [lamps,setLamps]=useState<readonly {x:number;y:number;r:number}[]>([]),burning=lanternsLit((lanterns??0)/9);
+ // A picture is 7 MB, and phones give a canvas back late: the night needs that room.
+ useEffect(()=>{const el=ref.current;return()=>{if(el)el.width=el.height=0;};},[]);
  useEffect(()=>{layPapers();},[]);useEffect(()=>{want.current=share;},[share]);
  useEffect(()=>{
-  const el=ref.current,x=el?.getContext('2d');if(!el||!x)return;let frame=0,timer=0;
+  const el=ref.current,x=el?.getContext('2d');if(!el||!x)return;let frame=0,timer=0,aside:HTMLCanvasElement|null=null;
+  const put=()=>{cancelAnimationFrame(frame);if(aside)aside.width=aside.height=0;aside=null;};
   const start=()=>{
-   cancelAnimationFrame(frame);
+   put();
    const k=Math.min(devicePixelRatio,2,LONG/Math.max(1,el.clientWidth,el.clientHeight)),w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k);if(!w||!h)return;
    const fresh=el.width!==w||el.height!==h||mode==='veil',view:PlaceView={...viewOf(mode,el.clientWidth,el.clientHeight),w,h,seed:PLACE_SEED,figure:mode==='title'||mode==='veil',dawn:mode==='result'};
    if(fresh){el.width=w;el.height=h;}
@@ -110,11 +113,11 @@ export function PlaceBackdrop({stage,mode,lanterns,cleared,still}:{stage:StageId
     const run=()=>{if(at<want.current)at=paint(still?want.current:at+1);if(at<STEPS)frame=requestAnimationFrame(run);};run();return;
    }
    // Painted aside a few steps per frame, then laid over the old one: walking over nine tiles never stalls the hand.
-   const aside=document.createElement('canvas');aside.width=w;aside.height=h;const paint=placePainter(aside.getContext('2d')!,stage,view);let at=-1,k2=0;
+   const sheet=aside=document.createElement('canvas');sheet.width=w;sheet.height=h;const paint=placePainter(sheet.getContext('2d')!,stage,view);let at=-1,k2=0;
    const run=()=>{
-    if(fresh||still){paint(STEPS);x.drawImage(aside,0,0);aside.width=aside.height=0;return;}
+    if(fresh||still){paint(STEPS);x.drawImage(sheet,0,0);put();return;}
     if(at<STEPS)at=paint(at+3);
-    else{k2++;x.globalAlpha=Math.min(1,k2/8);x.drawImage(aside,0,0);x.globalAlpha=1;if(k2>=8){aside.width=aside.height=0;return;}}
+    else{k2++;x.globalAlpha=Math.min(1,k2/8);x.drawImage(sheet,0,0);x.globalAlpha=1;if(k2>=8){put();return;}}
     frame=requestAnimationFrame(run);
    };
    if(fresh)run();else frame=requestAnimationFrame(run);
@@ -122,11 +125,11 @@ export function PlaceBackdrop({stage,mode,lanterns,cleared,still}:{stage:StageId
   start();
   let w0=el.clientWidth,h0=el.clientHeight;
   const o=new ResizeObserver(()=>{if(el.clientWidth===w0&&el.clientHeight===h0)return;w0=el.clientWidth;h0=el.clientHeight;clearTimeout(timer);timer=window.setTimeout(start,60);});o.observe(el);
-  return()=>{cancelAnimationFrame(frame);clearTimeout(timer);o.disconnect();};
+  return()=>{put();clearTimeout(timer);o.disconnect();};
  },[stage,mode,still]);
  return <div className="backdrop" data-mode={mode} data-still={still||undefined} aria-hidden={cleared||lanterns!==undefined?undefined:true}>
   <div className="backdrop-drift"><canvas ref={ref} aria-hidden="true"/>{lamps.map((l,i)=><i key={i} className="backdrop-lamp" style={{left:l.x+'%',top:l.y+'%','--r':l.r+'cqh','--i':i} as CSSProperties}/>)}</div>
   {cleared&&<Lanterns lit={STAGE_ORDER.map(s=>cleared.has(s))} label={'踏破した場所 '+cleared.size+' / 9'}/>}
-  {mode==='veil'&&<Lanterns lit={STAGE_ORDER.map((_,i)=>i<(lanterns??0))} label={'灯り '+Math.floor(lanterns??0)+' / 9'}/>}
+  {mode==='veil'&&<Lanterns lit={STAGE_ORDER.map((_,i)=>i<burning)} label={'灯り '+burning+' / 9'}/>}
  </div>;
 }

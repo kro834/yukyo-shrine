@@ -21,7 +21,7 @@ export type DirectorStop={id:string;point:Position;floor:number;visits:number};
 export type DirectorInput={dt:number;player:Position;floor:number;chase:boolean;contact:boolean;sighted?:boolean;held:boolean;masks:readonly DirectorMask[];stops:readonly DirectorStop[];field:(from:Position,floor:number)=>(p:Position)=>number;lit:(p:Position,floor:number)=>number};
 /** stop null = released; pace 0 = the mask's own walk. */
 export type Order={mask:number;stop:string|null;pace:number};
-/** The stop of a mask that plays a 立ち姿: until it has walked off, the director has no say over it. */
+/** The stop of a mask that plays a 立ち姿: it is borrowed (`lend`), and until it has walked off the director has no say over it. */
 export const BEAT_ORDER='beat';
 type Sweep={mask:number;stop:DirectorStop|null;crossing:boolean;left:number};
 type Trail={x:number;z:number;floor:number;known:boolean};
@@ -31,7 +31,7 @@ const sectorKey=(p:Position,floor:number)=>(Math.round(band(floor)/4.8)*64+Math.
 const far=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z);
 export class EncounterDirector{
  private phase:'quiet'|'contact'|'relief'='quiet';
- private quiet=0;private left=0;private clearFor=0;private sightedFor=0;private chased=false;private met=false;private rest=0;private live=0;private since=0;private round=0;
+ private quiet=0;private left=0;private clearFor=0;private sightedFor=0;private chased=false;private met=false;private rest=0;private live=0;private since=0;private round=0;private lent=false;
  private readonly trail:Trail[]=Array.from({length:KEEP},()=>({x:0,z:0,floor:0,known:false}));private head=0;
  private readonly been=new Set<number>();
  private readonly sweeps:Sweep[]=[0,1].map(()=>({mask:-1,stop:null,crossing:false,left:0}));
@@ -60,9 +60,9 @@ export class EncounterDirector{
   }
   if(i.held)return NONE;
   if(this.phase==='relief'){if(this.left<=0){this.phase='quiet';this.quiet=this.left=0;}return NONE;}
-  this.quiet+=dt;
+  this.quiet+=dt;let orders:Order[]|null=null;
+  if(this.lent){for(const s of this.sweeps)if(s.mask>=0){(orders??=[]).push({mask:s.mask,stop:null,pace:0});this.drop(s);}return orders??NONE;}
   const a=this.ago(DIRECTOR.late);if(!a)return NONE;
-  let orders:Order[]|null=null;
   for(const s of this.sweeps)if(s.mask>=0){
    s.left-=dt;const mask=this.find(i.masks,s.mask);
    if(!mask||!mask.free||s.left<=0||band(mask.floor)!==band(a.floor)){(orders??=[]).push({mask:s.mask,stop:null,pace:0});this.drop(s);continue;}
@@ -76,11 +76,13 @@ export class EncounterDirector{
  }
  /** Live seconds of calm the bell owes after an escape; asked once per relief. */
  restFor(){const seconds=this.rest;this.rest=0;return seconds;}
+ /** 立ち姿: this mask goes in place of the next sweep, whether it was on one or not; until null is said nobody else is sent after the visitor. */
+ lend(mask:number|null){this.lent=mask!==null;if(this.lent)for(const s of this.sweeps)if(s.mask===mask)this.drop(s);}
  /** 立ち姿: somebody stood there and was seen, however far away. That is an encounter, and what follows it is calm. */
  glimpsed(){if(this.phase==='quiet'){this.phase='contact';this.clearFor=0;}}
  /** The bell keeps its own calm after a capture, so nothing is handed to it here. */
  captured(extra=0){for(const s of this.sweeps)this.drop(s);this.forget();this.rest=0;this.relieve(this.tempo.capture+(Number.isFinite(extra)?Math.max(0,extra):0));}
- reset(){for(const s of this.sweeps)this.drop(s);this.forget();this.phase='quiet';this.quiet=this.left=this.clearFor=this.sightedFor=this.rest=this.live=0;this.round=0;this.chased=this.met=false;this.way=null;}
+ reset(){for(const s of this.sweeps)this.drop(s);this.forget();this.phase='quiet';this.quiet=this.left=this.clearFor=this.sightedFor=this.rest=this.live=0;this.round=0;this.chased=this.met=this.lent=false;this.way=null;}
  private find(masks:readonly DirectorMask[],id:number){for(const m of masks)if(m.id===id)return m;return null;}
  /** One district centre per live second; true on the frame that wrote one. */
  private remember(dt:number,player:Position,floor:number){

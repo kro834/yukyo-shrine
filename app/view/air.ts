@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {createAirborneDust} from '../airborne-dust.ts';
-import {OpenSky,skyTexture} from '../open-sky.ts';
+import {FIRST_SKY,OpenSky,skyTexture} from '../open-sky.ts';
 import type {GraphicsQuality} from '../preferences.ts';
 import {areaLamp} from '../stage-look.ts';
 import type {OmenId} from '../run-omens.ts';
@@ -31,7 +31,7 @@ export function createAir({scene,look,stage,camera}:Stage){
       const turn=o.atOnce?1:1-Math.exp(-dt/COLOUR_TURN);fog.color.lerp(want,turn);background.copy(fog.color);
       thicker+=(o.scale-thicker)*(o.atOnce?1:1-Math.exp(-dt/DENSITY_TURN));fog.density=base*thicker;
       fill.intensity=look.ambient*o.share;
-      sky.update(o.seconds,fog.color,{newmoon:o.omens.includes('newmoon'),visible:o.skyOpen});if(moon)moon.intensity=sky.moon.intensity;
+      sky.update(FIRST_SKY+o.seconds,fog.color,{newmoon:o.omens.includes('newmoon'),visible:o.skyOpen});if(moon)moon.intensity=sky.moon.intensity;
     },
     /** Dust floats around the eye, wherever the picture has lifted it to. */
     float(milliseconds:number,torch:boolean,height:number){dust.update(milliseconds,camera,torch,height);},

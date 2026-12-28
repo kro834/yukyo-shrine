@@ -64,8 +64,8 @@ function thrifty(b:Bench):Bench{
   }};
 }
 /** A paper lamp in a frame. Its light is an entry of the field of its own. */
-function andon(b:Bench,x:number,y:number,z:number,s:number){
-  b.box(x,y,z,s,s*1.45,s,'washiLit',ALL&~(PY|NY));for(const h of [-.78,.78])b.box(x,y+h*s,z,s*1.25,s*.12,s*1.25,'dark');
+function andon(b:Bench,x:number,y:number,z:number,s:number,fine:boolean){
+  b.box(x,y,z,s,s*1.45,s,'washiLit',ALL&~(PY|NY));for(const h of fine?[-.78,.78]:[.78])b.box(x,y+h*s,z,s*1.25,s*.12,s*1.25,'dark',fine?ALL:ALL&~PY);
 }
 /** Rail between two points of the plan. It follows the floor beside it (`dx,dz` point to the walked side). */
 function rail(b:Bench,l:Look,fine:boolean,h:Ground,p:readonly [number,number],q:readonly [number,number],dx:number,dz:number,first=true,last=true){
@@ -216,12 +216,15 @@ function frame(b:Bench,l:Look,fine:boolean,brackets:boolean){
   // Bodies and eyes pass under the blinds in thought only: a mask in the lane behind sees what the rail lets it see.
   for(const x of [-3.86,-.14]){b.box(x,head-.62,3.68,3.3,.72,.03,l.back==='wood'?'rope':l.back,ALL&~(PX|NX));b.box(x,head-1.02,3.68,3.36,.1,.1,l.tie,ALL&~(PX|NX));}
 }
-function lamps(b:Bench,l:Look){
+function lamps(b:Bench,l:Look,fine:boolean){
   const cord=(x:number,y0:number,y1:number,z:number)=>b.box(x,(y0+y1)/2,z,.03,y1-y0,.03,'dark',ALL&~(PY|NY));
-  if(l.roof==='none'){b.box(-4,TOP+.8,3.5,.1,1.6,.1,l.post);andon(b,-4,TOP+1.85,3.5,.34);b.fixture(-4,5.6,1.6,l.light,5);}
-  else{andon(b,-4,5.72,.35,.42);cord(-4,6.05,6.75,.35);b.fixture(-4,5.6,0,l.light,5);}
-  andon(b,-4,3.02,-3.05,.26);cord(-4,3.2,3.6,-3.05);b.fixture(-4,3.3,-3,l.under,2.5);
-  andon(b,2.34,2.35,7.5,.26);b.box(2.2,2.68,7.7,.5,.06,.06,'dark');b.box(2.1,1.6,7.88,.12,2.4,.12,l.post);b.fixture(2.5,2.4,7.4,l.light,4);
+  if(l.roof==='none'){b.box(-4,TOP+.8,3.5,.1,1.6,.1,l.post);andon(b,-4,TOP+1.85,3.5,.34,fine);b.fixture(-4,5.6,1.6,l.light,5);}
+  else{andon(b,-4,5.72,.35,.42,fine);cord(-4,6.05,6.75,.35);b.fixture(-4,5.6,0,l.light,5);}
+  // The one on the front rail stands over the pool and not over the boards, and so it lights what is higher than a storey:
+  // posts, brackets, the inside of the roof, and the faces of those who look out.
+  b.box(-1.7,TOP+.62,-4.12,.1,1.24,.1,l.post,ALL&~(PY|NY));andon(b,-1.7,TOP+1.5,-4.12,.3,fine);b.fixture(-1.7,TOP+1.55,-4.15,l.light,5);
+  andon(b,-4,3.02,-3.05,.26,fine);cord(-4,3.2,3.6,-3.05);b.fixture(-4,3.3,-3,l.under,2.5);
+  andon(b,2.34,2.35,7.5,.26,fine);b.box(2.2,2.68,7.7,.5,.06,.06,'dark');b.box(2.1,1.6,7.88,.12,2.4,.12,l.post);b.fixture(2.5,2.4,7.4,l.light,4);
 }
 function* hall(b:Bench,l:Look,fine:boolean):Generator<void>{
   const {x,z,wx,wz,ye}=HALL;
@@ -274,7 +277,7 @@ function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   ground(b,l,p,fine,a);if(l.crag||columns(p.plan)===5)crag(kit,b,p,fine);rest();yield;
   stilts(b,l,fine,a.level);rest();yield;
   deck(b,l,fine);stair(b,l,p,fine,h,a.level);rest();yield;
-  rails(b,l,p,fine,h,Math.min(-.55,a.level-.25));lamps(b,l);extras(b,skin,l,fine);rest();yield;
+  rails(b,l,p,fine,h,Math.min(-.55,a.level-.25));lamps(b,l,fine);extras(b,skin,l,fine);rest();yield;
   for(const _ of hall(b,l,fine)){rest();yield;}
   rest();
 }

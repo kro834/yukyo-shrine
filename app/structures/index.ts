@@ -1,10 +1,14 @@
 import type {Kit} from '../build-kit.ts';
 import type {Cell,Room,Wall} from '../shrine-layout.ts';
+import type {StageId} from '../stage-profile.ts';
 import {seededRandom} from '../seeded-random.ts';
-import {bench} from './joinery.ts';
+import {bench,type P3} from './joinery.ts';
+import {belowUpperDeck} from '../ground-clearance.ts';
+import {lidOf} from '../house/ground-above.ts';
+import type {MaterialKey} from '../world-materials.ts';
 import {placeStructures,raisePlaces,type PlaceInput} from './place.ts';
 import {turned} from './lift.ts';
-import {SIZE} from './plan.ts';
+import {DIR,SIZE} from './plan.ts';
 import {StructureRuntime} from './runtime.ts';
 import {isRoom} from './shell.ts';
 import type {Kind,Placed,RuleContext,StructurePlan} from './types.ts';
@@ -40,6 +44,7 @@ export function* buildStructures(kit:Kit,plan:StructurePlan):Generator<void>{
     const own=p.fine===false?plain:kit;kit.level(p.level??0);
     yield* BY.get(p.kind)!.build(own,p,{stage:plan.stage,fine:!own.mobile,random:seededRandom((plan.seed^SKIN_STREAM^Math.imul(p.index+1,0x9e3779b1))>>>0)});
     if(p.mouths.some(m=>m.stub.length)){buildStubs(own,p);yield;}
+    const key=OVERHEAD[plan.stage];if(key&&p.kind!=='court'){hood(own,p,key);yield;}
   }
   kit.level(0);
 }
@@ -59,6 +64,28 @@ export type MapPlate={id:string;kind:'plate';x:number;z:number;floor:number;sign
 export const mapPlates=(plan:Pick<StructurePlan,'stage'|'placed'>):MapPlate[]=>plan.placed.map(p=>({
   id:'structure-'+p.index,kind:'plate',...p.centre,floor:0,sign:p.name.slice(0,1),name:p.name,mark:BY.get(p.kind)!.mark(plan.stage),used:false,
   way:p.plan.drop&&[2,4,6,0][turned(p.plan.drop.edge[2],p.turn)],cells:p.cells.filter(c=>c.floor)}));
+
+/** Where a garden has a ceiling instead of a sky. */
+const OVERHEAD:Partial<Record<StageId,MaterialKey>>={abyss:'rock',orchestra:'dark',ultrareal:'parallelWindow'};
+/** Rock hangs so far below the height that is given for it. */
+const LUMPS=1.5;
+/** The ceiling leaves out the cells of a building, and past its eaves one looked through that hole into the night sky. So a
+ * building brings its own piece: a shaft up from the ceiling round it, closed over its highest point. Seen from within only. */
+function hood(kit:Kit,p:Placed,key:MaterialKey){
+  const xs=p.cells.map(c=>c.x*SIZE),zs=p.cells.map(c=>c.z*SIZE);if(belowUpperDeck(Math.min(...xs)-2,Math.max(...xs)+2,Math.min(...zs)-2,Math.max(...zs)+2))return;
+  const own=new Set(p.cells.map(c=>c.x+','+c.z)),beside=kit.layout.plan.gardens.filter(g=>g.cells.some(([x,z])=>DIR.some(([dx,dz])=>own.has((x+dx)+','+(z+dz))))),level=p.level??0,lids=beside.map(g=>lidOf(kit,g)-level);
+  if(!lids.length)return;
+  const low=Math.min(...lids)-LUMPS,high=Math.max(...lids,p.top)+.05,b=bench(kit,0,0,0);
+  for(const c of p.cells){
+    const x=c.x*SIZE,z=c.z*SIZE;b.quad(key,[x-2,high,z-2],[x+2,high,z-2],[x+2,high,z+2],[x-2,high,z+2]);
+    for(const [dx,dz] of DIR){
+      if(own.has((c.x+dx)+','+(c.z+dz)))continue;
+      // From left to right for whoever stands inside and looks at this side.
+      const at=(s:number,y:number):P3=>[x+dx*2-dz*2*s,y,z+dz*2+dx*2*s];b.quad(key,at(-1,low),at(1,low),at(1,high),at(-1,high));
+    }
+  }
+  b.done();
+}
 
 /** The stepping cells between a structure and its lane: a plank way on short stones with a hand rail, the same everywhere. */
 function buildStubs(kit:Kit,p:Placed){

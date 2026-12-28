@@ -5,7 +5,7 @@ import {AMPLITUDE,FLAT,GENTLE,planRelief} from '../app/relief.ts';
 import {SECOND_DECK} from '../app/vertical-layout.ts';
 import {worlds,type World} from './corridor-bench.ts';
 /** The ground of all nine stages: what stands, opens or begins stands level, and nobody climbs a step that no eye can see. */
-const WORLDS=worlds([1,17],['parallel']),deck=(x:number,z:number)=>SECOND_DECK.grid.has(key(x,z)),SAME=1e-9;
+const /** In 外縁/11 a garden lies between a raised floor and lowered land. */WORLDS=worlds([11,1],['parallel']),deck=(x:number,z:number)=>SECOND_DECK.grid.has(key(x,z)),SAME=1e-9;
 const each=(test:(w:World,plan:World['layout']['plan'],relief:World['layout']['relief'])=>void)=>{for(const w of WORLDS)test(w,w.layout.plan,w.layout.relief);};
 
 test('the floor has no crack: at every border between two cells both sides meet',()=>each((w,plan,{lift})=>{

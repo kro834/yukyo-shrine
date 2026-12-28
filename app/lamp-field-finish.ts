@@ -47,8 +47,9 @@ const direct='RE_Direct( directLight, geometryPosition, geometryNormal, geometry
 export const SAG=`float lampVoltage(vec3 at){float s=abs(floor((at.x+2.)/16.)+floor((at.z+2.)/16.)*7.+floor(at.y/4.8)*13.),t=mod(lampSag.x+s*17.31,76.);return 1.-lampSag.y*.84*smoothstep(0.,1.6,t)*(1.-smoothstep(4.,6.8,t));}\n`;
 /** How much stronger the moon shines on a house with gardens than on open country, and on what lies under its eaves: boards
  * are three times darker than gravel, clouds and the low moon take most of it away, and a lantern always hangs beside them.
- * There it is bluer as well, because brown wood turns the colour of the moon into grey. */
-const MOON={garden:'2.0',boards:'vec3(15.0,22.0,34.0)'};
+ * There it is bluer as well, because brown wood turns the colour of the moon into grey. Chosen by pictures under a cloud that left
+ * .40 of the light (garden 2, boards 15 22 34), written here for the clear moon under which a night begins. */
+const MOON={garden:'0.8',boards:'vec3(6.0,8.8,13.6)'};
 /** Metres that a ray towards the moon climbs and drifts west for every metre it goes north. */
 const CLIMB=N.y/-N.z,DRIFT=N.x/N.z,HIGH=(lip:number,eaves:number)=>(lip-eaves*CLIMB).toFixed(3);
 /** Between a garden and a roof the map would mix two grounds, up to three metres apart, and the first hand of boards behind

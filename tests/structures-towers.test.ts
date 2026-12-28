@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import {createBuildKit} from '../app/build-kit.ts';
 import {movePlayer,type Obstacle,type Position} from '../app/movement.ts';
 import {NightClock,nightConfig,type NightEvent} from '../app/night-clock.ts';
-import {floorBand} from '../app/vertical-layout.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {pointHits} from '../app/spatial.ts';
 import {STAGE_ORDER,type StageId} from '../app/stage-profile.ts';
@@ -24,14 +23,7 @@ const lay=(k:Kind,turn=0,stage:StageId='shrine')=>stand(k,k.plans[0],{stage,x:10
 const kitFor=(stage:StageId='shrine',mobile=false)=>createBuildKit({stage,seed:7,layout:{} as never,mobile,obstacles:[],site:{} as never});
 
 // ---- the clock of the night
-type Struck=NightClock&{strike(origin:Position,floor:number):boolean};
-/** The method as handed over for night-clock.ts. Once the clock has its own, that one is tested and this one can go. */
-(NightClock.prototype as Partial<Struck>).strike??=function(this:NightClock,origin:Position,floor:number){
-  const c=this.config;if(this.stopped||this.state==='hunt'||!Number.isFinite(c.tollSeconds))return false;
-  if(this.state!=='warning'){this.state='warning';this.left=c.warnSeconds;this.deferred=0;this.fraction=Math.max(this.fraction,1-c.warnSeconds/c.tollSeconds);(this as unknown as {warnings:number}).warnings++;}
-  this.origin={x:origin.x,z:origin.z};this.originFloor=floorBand(floor);this.revision++;return true;
-};
-const FOOT={x:40,z:-76},clockOf=(mode:'normal'|'gallery'='normal')=>new NightClock(nightConfig(mode)) as Struck;
+const FOOT={x:40,z:-76},clockOf=(mode:'normal'|'gallery'='normal')=>new NightClock(nightConfig(mode));
 const run=(clock:NightClock,seconds:number,chasing=false)=>{const out:NightEvent[]=[];for(let t=0;t<seconds-1e-9;t+=.1)out.push(...clock.step({liveDt:.1,elapsed:60,chasing,riding:false,player:{x:0,z:0},floor:0}));return out;};
 
 test('a struck bell warns for the ordinary twelve seconds and calls to the tower',()=>{

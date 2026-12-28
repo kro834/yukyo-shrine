@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import {PY,PX,NX,PZ,NZ} from '../static-batch.ts';
 import {PALE,boulder,limb,set,strip,type Rgb,type V3} from './court-shapes.ts';
 import {floor,kerb,sidesOf,type Court,type Spot} from './court-ground.ts';
+import {underUpperDeck} from '../ground-clearance.ts';
 import {strew} from './court-stones.ts';
+import {lidOf} from './ground-above.ts';
 import type {MaterialKey} from '../world-materials.ts';
 /** 奈落 and 井戸: what goes down. */
 export const DEPTH=12,RING=1.5,LEDGE=.5;
@@ -28,6 +30,7 @@ function lining(along:boolean,out:readonly [number,number],x:number,z:number,fro
 export function* shaft(court:Court):Generator<void>{
   const {kit,garden,random,fine,cells,rails}=court,ground=kit.layout.relief.gardens[garden.id].ground,flooded=kit.stage==='outer',depth=flooded?ground-EARTH:DEPTH;
   kit.air='garden';kerb(court,LEDGE,-.02,.30,kit.hotel?'parallelTiles':'stone');yield;
+  if(court.lamp)bracket(court,kit.hotel?'parallelTiles':'stone');
   const sides=sidesOf(court,LEDGE);
   for(const s of sides){kit.add(lining(s.alongX,s.out,s.x,s.z,s.from,s.to,depth,fine||flooded?RING:RING*2,random()),'outdoorTimber');yield;}
   for(const [x,z] of cells)kit.box(x*4,-depth-.05,z*4,4,.1,4,flooded||garden.sky?'pond':'black',PY);yield;
@@ -41,6 +44,12 @@ export function* shaft(court:Court):Generator<void>{
     if(fine)ladder(court,sides[Math.floor(random()*sides.length)]);
   }
   kit.air=null;yield;
+}
+/** The stone lantern stands nearly a metre inside the rim, where a pit has no ground: a slab reaches out of the kerb for it,
+ * carried by two corbels. */
+function bracket({kit,lamp}:Court,key:MaterialKey){
+  const {x,z}=lamp!,rim=z-.95,from=rim+LEDGE-.02,to=z+.34;
+  kit.box(x,-.07,(from+to)/2,.84,.14,to-from,key,PX|NX|PY|PZ);for(const s of [-1,1])kit.box(x+s*.24,-.25,(from+to)/2-.10,.15,.22,to-from-.20,key,PX|NX|PZ);
 }
 /** The deepest beam on which half of those who stand at the rails across the pit can still see a light; it is gone for the
  * others. The rail stops the look down at `STEEP`: nobody ever sees the ground of the pit. */
@@ -67,7 +76,7 @@ function block(a0:number,a1:number,inner:number,outer:number,y0:number,y1:number
 }
 export const WELLS=['rope','crib','closed','broken'] as const;
 export function* well(court:Court):Generator<void>{
-  const {kit,garden,random,fine,clear,heart,roofed}=court,{x,z}=heart(),room=clear(x,z),kind=WELLS[Math.floor(random()*WELLS.length)],rough=kit.stage==='abyss'||kit.layout.plan!.buildings[garden.building]?.kind==='cave';
+  const {kit,garden,random,fine,clear,heart}=court,{x,z}=heart(),room=clear(x,z),kind=WELLS[Math.floor(random()*WELLS.length)],rough=kit.stage==='abyss'||kit.layout.plan!.buildings[garden.building]?.kind==='cave';
   const ground:MaterialKey=kit.hotel?'parallelTiles':kit.gothic?'stone':kit.circus?'earth':rough?'rock':'moss',stone:MaterialKey=kit.hotel?'parallelTiles':'stone',inner=.8,outer=1.02,n=fine?12:8,shift=random();
   floor(court,ground);yield;kit.air='garden';if(rough||kit.gothic)strew(court,.35);yield;
   const at=(g:THREE.BufferGeometry,key:MaterialKey,y=0)=>kit.add(g.translate(x,y,z),key),water=()=>at(new THREE.CircleGeometry(inner+.04,n).rotateX(-Math.PI/2),'pond',.05);
@@ -88,8 +97,9 @@ export function* well(court:Court):Generator<void>{
     const r=1.07,m=fine?14:8;kit.add(limb(Array.from({length:m+1},(_,i)=>{const a=i/m*Math.PI*2;return [x+Math.cos(a)*r,.44+.05*Math.sin(a*2+shift*6),z+Math.sin(a)*r] as V3;}),()=>.042,fine?5:3,{coat:'metre'}),'rope');
     for(let i=0;i<4;i++){const a=i*Math.PI/2+shift*3,c=Math.cos(a),s=Math.sin(a);kit.add(strip([[x+c*1.13,.43,z+s*1.13],[x+c*1.16-s*.03,.31,z+s*1.16+c*.03],[x+c*1.14+s*.02,.19,z+s*1.14-c*.02]],[-s*.045,0,c*.045]),'paper');}
   }else if(!garden.sky){
-    // The rope comes down out of the dark and is taut. Nobody has ever seen its upper end.
-    const top=roofed?4.5:8.6,a=random()*6.3;kit.add(limb([[x+Math.cos(a)*.08,top,z+Math.sin(a)*.08],[x,.03,z]],()=>.022,fine?4:3,{coat:'metre'}),kit.hotel?'steel':'rope');
+    // The rope comes down out of the dark and is taut. It ends in whatever hangs over it, and that is measured from the storey, not from the garden.
+    const a=random()*6.3,p=[x+Math.cos(a)*.08,z+Math.sin(a)*.08] as const,here=kit.layout.relief.gardens[garden.id].ground,top=underUpperDeck(x-.12,x+.12,z-.12,z+.12)?4.5:lidOf(kit,garden)+.02;
+    kit.level(0);kit.add(limb([[p[0],top,p[1]],[x,here+.03,z]],()=>.022,fine?4:3,{coat:'metre'}),kit.hotel?'steel':'rope');kit.level(here);
   }else{
     // The bucket stands beside the well, its rope goes over the rim and down.
     const a=random()*Math.PI*2,c=Math.cos(a),s=Math.sin(a),d=Math.min(room-.35,1.42),b:V3=[x+c*d,0,z+s*d];

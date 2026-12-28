@@ -1,3 +1,4 @@
+import {enemyDirection} from './enemy-direction.ts';
 import {RITE_CALL,ringScale} from './enemy-traits.ts';
 import {collectionReady} from './goal-rules.ts';
 import type {Altar} from './run-altar.ts';
@@ -14,18 +15,35 @@ const OMEN=6,REARMED=4;
 const GRACE=12;
 /** So long the pursuer kneels at each breath of the rite. */
 const KNEEL=1.2;
+/** The house opens its doors more slowly than a hand. */
+const BY_ITSELF=.7;
+/** Metres from which one hears a leaf slide. */
+const LEAF_HEARD=14;
 const NOWHERE={x:10000,z:10000};
 /** The last night: the pursuer that rises with the last bead, the rite in the ring, the open gate. */
-export function createFinale({camera,enemies,goal,mirrors,random,cues,search,works}:Place,now:Moment,{run,ground,night,tools,finds,altar}:{run:RunProgress;ground:Ground;night:RunNight;tools:Tools;finds:Finds;altar:Altar}){
+export function createFinale({camera,enemies,goal,mirrors,random,cues,search,works,layout,doors}:Place,now:Moment,{run,ground,night,tools,finds,altar}:{run:RunProgress;ground:Ground;night:RunNight;tools:Tools;finds:Finds;altar:Altar}){
   let grace=0,risen=0,ward=false,wasActive=false;
   const total={blue:0,red:0,gold:0},ring={center:goal.altar,radius:RITE_RADIUS,scale:1,call:1};
   const inRing=()=>Math.abs(now.elevation)<.4&&apart(camera.position,goal.altar)<RITE_RADIUS;
   const complete=()=>{const held=finds.inHand();total.blue=held.blue+goal.blueOffered;total.red=held.red+goal.redOffered;total.gold=held.gold+goal.goldOffered;return collectionReady(total);};
+  /** Nothing is hidden any more: the doors of the altar's room, and of the one in which the visitor stands, slide open. Only a hand
+   * shuts them again. The way home leads through no other room. */
+  const openRooms=()=>{
+    let near:ReturnType<typeof enemyDirection>|null=null;
+    for(const at of now.elevation<.5?[goal.altar,camera.position]:[goal.altar]){
+      const r=layout.expansionAreas.find(r=>at.x>=r.x1*4-2&&at.x<=r.x2*4+2&&at.z>=r.z1*4-2&&at.z<=r.z2*4+2);
+      if(r)for(const leaf of doors.states){
+        const {x,z,floor}=leaf.spec;if(floor||leaf.open||x<r.x1*4-2.3||x>r.x2*4+2.3||z<r.z1*4-2.3||z>r.z2*4+2.3)continue;
+        leaf.speed=BY_ITSELF;leaf.open=true;const heard=enemyDirection(camera.position,leaf.spec,camera.rotation.y);if(!near||heard.distance<near.distance)near=heard;
+      }
+    }
+    if(near&&near.distance<LEAF_HEARD)cues.push({kind:'mechanism',house:{what:'leaf',distance:near.distance,angle:near.angle}});
+  };
   const rise=()=>{
     const omen=risen++&&goal.unlocked?REARMED:OMEN;
     cues.push({kind:'finale',foe:enemies.beginFinale(camera.position,now.elevation,random,omen,goal.altar)});
     cues.push({kind:'bell',beat:'toll',count:omen>=OMEN?3:2});
-    night.finaleBegins();works?.finale();mirrors.grant(2);ward=tools.bag.grant('ward')>0;run.settle();altar.sync();finds.finaleBegan();search.finale(camera.position);
+    night.finaleBegins();works?.finale();openRooms();mirrors.grant(2);ward=tools.bag.grant('ward')>0;run.settle();altar.sync();finds.finaleBegan();search.finale(camera.position);
   };
   /** With every breath of the rite the pursuer goes down on its knees, if it stands in the ring. The third covers the second
    * in which the gate opens and is not told of: the gate itself is heard then. */

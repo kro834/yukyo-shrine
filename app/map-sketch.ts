@@ -26,14 +26,16 @@ const VIEW={reach:7,fade:3} as const;
 const STEEP=.2;
 const push=(map:Map<number,number[]>,key:number,value:number)=>{const list=map.get(key);if(!list)map.set(key,[value]);else if(!list.includes(value))list.push(value);};
 
-export function createSketch({plan,movers,relief,structures}:SketchSource):MapSketch{
+export function createSketch(source:SketchSource):MapSketch{const work=sketchWork(source);for(;;){const s=work.next();if(s.done)return s.value;}}
+/** The same a few milliseconds at a time, for a world that is raised behind a picture. */
+export function* sketchWork({plan,movers,relief,structures}:SketchSource):Generator<void,MapSketch>{
  const ground=new Uint8Array(SPAN*SPAN),gardens=new Uint16Array(SPAN*SPAN),long=new Uint8Array(plan.gardens.length),rims=plan.gardens.map(()=>new Set<number>()),numbers=new Map(plan.gardens.map((g,k)=>[g.id,k])),marks:SketchMark[]=[];
  const section=(x:number,z:number)=>plan.grid.get(x+','+z)?.section;
  plan.gardens.forEach((g,k)=>{long[k]=g.type==='moat'?1:0;const kind=WATER.has(g.motif)?1:HOLE.has(g.motif)?3:2;for(const [x,z] of g.cells){const i=cellIndex(x,z);if(i>=0){gardens[i]=k+1;ground[i]=kind;}}});
  for(const e of plan.edges)if(e.bay==='rail'){const k=numbers.get(e.garden);if(k!==undefined)rims[k].add(cellIndex(e.x,e.z));}
  // Open country has no rails: from its rim one looks over the dyke.
  plan.gardens.forEach((g,k)=>{if(!rims[k].size)for(const [x,z] of g.cells)for(const [dx,dz] of DIR)if(section(x+dx,z+dz))rims[k].add(cellIndex(x+dx,z+dz));});
- const rim=rims.map(r=>[...r]);
+ const rim=rims.map(r=>[...r]);yield;
  for(const c of plan.cells){
   const here=cellIndex(c.x,c.z);
   if(c.section==='torii'){
@@ -49,6 +51,7 @@ export function createSketch({plan,movers,relief,structures}:SketchSource):MapSk
   // A house may stand in the middle of the court by now; then its own plate says enough.
   if(structures.at(x,z)>=0||structures.at(Math.round(mx),Math.round(mz))>=0)return;marks.push({kind:'court',x,z,along:0,n,by:rim[k]});
  });
+ yield;
  const groves=new Map<number,{x:number;z:number;by:Set<number>}>();
  for(const b of plan.backs){
   const [dx,dz]=DIR[b.dir],x=b.x+dx,z=b.z+dz,k=numbers.get(b.garden),mx=corner(x),mz=corner(z);if(k===undefined||mx===null||mz===null)continue;
@@ -59,7 +62,8 @@ export function createSketch({plan,movers,relief,structures}:SketchSource):MapSk
  for(const m of movers.moons){const x=m.x/4,z=m.z/4;marks.push({kind:'moon',x,z,along:1,n:m.index,by:[cellIndex(x,Math.floor(z)),cellIndex(x,Math.ceil(z))]});}
  for(const g of movers.gates){const x=g.x/4,z=g.z/4,[dx,dz]=g.out;marks.push({kind:'gate',x,z,along:g.alongX?1:0,n:g.colour==='white'?0:1,by:[cellIndex(x+dx/2,z+dz/2),cellIndex(x-dx/2,z-dz/2)]});}
  const looks=new Map<number,number[]>(),shows=new Map<number,number[]>();rim.forEach((r,k)=>{for(const i of r)push(looks,i,k);});marks.forEach((m,k)=>{for(const i of m.by)push(shows,i,k);});
- return {ground,gardens,rim,long,marks,names:placeNames(plan,structures),looks,shows};
+ yield;const names=yield* placeNames(plan,structures);
+ return {ground,gardens,rim,long,marks,names,looks,shows};
 }
 /** The middle of the strip of four between two houses in which a cell lies; null inside a house. Houses stand 19 cells apart, the middle one round the origin. */
 const corner=(v:number)=>{const c=(Math.floor(v/19)+.5)*19;return Math.abs(v-c)<2&&Math.abs(c)<40?c:null;};
@@ -67,19 +71,24 @@ const corner=(v:number)=>{const c=(Math.floor(v/19)+.5)*19;return Math.abs(v-c)<
 export const nameColumns=(text:string):{place:string;what:string}=>{const cut=text.indexOf('・');return cut<0?{place:'',what:text}:{place:text.slice(0,cut),what:text.slice(cut+1)};};
 /** Cells a sign of a name takes on a sheet that shows the whole house. */
 const SIGN=1.9;
-function placeNames(plan:CorridorPlan,structures:SketchSource['structures']):SketchName[]{
- const cost=(x:number,z:number)=>plan.grid.has(x+','+z)?1:structures.at(x,z)>=0?1.6:0;
- return plan.buildings.map(b=>{
-  const {place,what}=nameColumns(b.name),h=what.length*SIGN,w=place?SIGN*1.6:SIGN,[lx,lz]=plan.lanterns[b.index]??[b.cx,b.cz],found:{x:number;z:number;c:number}[]=[];
+function* placeNames(plan:CorridorPlan,structures:SketchSource['structures']):Generator<void,SketchName[]>{
+ // What lies above and to the left of each corner, so that the floor under a sign is four numbers and not sixty cells.
+ const W=SPAN+1,sum=new Float64Array(W*W),names:SketchName[]=[];
+ for(let b=0;b<SPAN;b++)for(let a=0,row=0;a<SPAN;a++){const x=a-HALF,z=b-HALF;row+=plan.grid.has(x+','+z)?1:structures.at(x,z)>=0?1.6:0;sum[(b+1)*W+a+1]=sum[b*W+a+1]+row;}
+ const under=(x1:number,z1:number,x2:number,z2:number)=>{const l=Math.max(0,x1+HALF),t=Math.max(0,z1+HALF),r=Math.min(SPAN,x2+HALF+1),b=Math.min(SPAN,z2+HALF+1);return sum[b*W+r]-sum[t*W+r]-sum[b*W+l]+sum[t*W+l];};
+ yield;
+ for(const b of plan.buildings){
+  const {place,what}=nameColumns(b.name),h=Math.max(what.length,place.length*.74)*SIGN,w=place?SIGN*1.74:SIGN,[lx,lz]=plan.lanterns[b.index]??[b.cx,b.cz],found:{x:number;z:number;c:number}[]=[];
   for(let x=b.cx-7;x<=b.cx+7;x++)for(let z=Math.ceil(b.cz-9+h/2);z<=b.cz+9-h/2;z++){
-   let c=Math.hypot(x-b.cx,z-b.cz)*.22;for(let i=Math.round(x-w/2);i<=Math.round(x+w/2);i++)for(let j=Math.round(z-h/2);j<=Math.round(z+h/2);j++)c+=cost(i,j);
+   let c=Math.hypot(x-b.cx,z-b.cz)*.22+under(Math.round(x-w/2),Math.round(z-h/2),Math.round(x+w/2),Math.round(z+h/2));
    // The kana of the crossing, its flames and its stroke need their own ground.
    if(Math.abs(x-lx)<w/2+2.6&&Math.abs(z-lz)<h/2+3)c+=14;found.push({x,z,c});
   }
   found.sort((a,b)=>a.c-b.c||a.z-b.z||a.x-b.x);const [best]=found,also:[number,number][]=[];
   for(const f of found){if(also.length>2||f.c>best.c+16)break;if([[best.x,best.z],...also].every(([x,z])=>Math.abs(f.x-x)>=w+1||Math.abs(f.z-z)>=h))also.push([f.x,f.z]);}
-  return {x:best.x,z:best.z,text:b.name,building:b.index,by:cellIndex(lx,lz),also};
- });
+  names.push({x:best.x,z:best.z,text:b.name,building:b.index,by:cellIndex(lx,lz),also});
+ }
+ return names;
 }
 
 /** How well a cell of a garden is seen, 0 to 1. */

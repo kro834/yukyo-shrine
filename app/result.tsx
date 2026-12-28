@@ -1,9 +1,10 @@
-import {useRef,type CSSProperties,type ReactElement} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type ReactElement} from 'react';
 import {useScope} from './menu-focus';
 import type {MenuNav} from './menu-input';
-import {PlaceBackdrop,Print,RankSeal} from './place-backdrop';
+import {PlaceBackdrop,Print,RankSeal,Sign} from './place-backdrop';
 import {PLAY_MODES} from './play-mode';
 import type {ScoreResult} from './records';
+import {REST,rested} from './press-clock';
 import type {Session} from './screen-flow';
 import {RANK} from './seals';
 import {STAGES} from './stage-profile';
@@ -12,8 +13,12 @@ const points=(n:number)=>(n<0?'−':'')+Math.abs(n).toLocaleString('ja-JP');
 /** The page of the pilgrim's book that this night is worth, and what a next one could be. */
 export function Result({session,result,facts,best,next,onSame,onNext,onElsewhere,onTitle,nav,still}:{session:Session;result:ScoreResult;facts:readonly {label:string;value:string}[];best:'first'|'score'|'time'|null;next:string;onSame:()=>void;onNext:()=>void;onElsewhere:()=>void;onTitle:()=>void;nav:MenuNav;/** 動きを減らす */still?:boolean}):ReactElement{
  const ref=useRef<HTMLDivElement>(null),place=STAGES[session.stage],omen=result.omenMultiplier??1;
- useScope(ref,nav,{back:onTitle});
- return <div data-ui="" className="screen"><main ref={ref} className="view result" aria-labelledby="result-title" data-still={still||undefined}>
+ const opened=useRef(0),shy=useRef(false),[whole,setWhole]=useState(!!still);useEffect(()=>{opened.current=performance.now();},[]);
+ /** True while a press still belongs to the run; it shows the whole page and nothing more. */
+ const early=()=>{if(rested(opened.current,performance.now(),REST.result))return false;setWhole(true);return true;};
+ useScope(ref,nav,{back:onTitle,take:m=>{shy.current=false;return early()&&(m==='confirm'||m==='back');}});
+ return <div data-ui="" className="screen"><main ref={ref} className="view result" aria-labelledby="result-title" data-still={whole||undefined}
+  onPointerDownCapture={()=>{shy.current=early();}} onClickCapture={e=>{const no=shy.current||early();shy.current=false;if(no){e.preventDefault();e.stopPropagation();}}}>
   <PlaceBackdrop stage={session.stage} mode="result" still={!!still}/><div className="result-shade" aria-hidden="true"/>
   <section className="goshuin paper" aria-label="踏破のしるし"><p className="v goshuin-mode">踏破　{PLAY_MODES.find(m=>m.id===session.mode)!.name}</p><h1 id="result-title" className="v" style={{'--n':[...place.name].length} as CSSProperties}><Print text="幽境之印"/><span>{place.name}</span></h1>
    <span className="goshuin-rank" role="img" aria-label={result.rank?`位 ${RANK[result.rank].sign} (${result.rank})`:'踏破'}><RankSeal rank={result.rank}/>{result.rank&&<b aria-hidden="true">{result.rank}</b>}</span></section>
@@ -28,8 +33,8 @@ export function Result({session,result,facts,best,next,onSame,onNext,onElsewhere
  </main></div>;
 }
 const SILENT:MenuNav={subscribe:()=>()=>{},scroll:()=>()=>{},holding:false};
-/** Nothing can be shown, so nothing is drawn: a sentence and a way out. Without `nav` the keyboard still reaches the button by itself. */
+/** Nothing can be shown, so nothing is painted: a lamp that is out, a sentence and a way back. Without `nav` the keyboard still reaches the button by itself. */
 export function Fault({text,onBack,nav=SILENT}:{text:string;onBack:()=>void;nav?:MenuNav}):ReactElement{
  const ref=useRef<HTMLDivElement>(null);useScope(ref,nav,{back:onBack});
- return <div data-ui="" className="screen"><main ref={ref} className="view fault"><div role="alert"><p>{text}</p></div><button type="button" className="leaf" data-first="" onClick={onBack}>ステージ選択へ戻る</button></main></div>;
+ return <div data-ui="" className="screen"><main ref={ref} className="view fault"><Sign name="lantern"/><div role="alert"><p>{text}</p></div><button type="button" className="leaf" data-first="" onClick={onBack}>ステージ選択へ戻る</button></main></div>;
 }

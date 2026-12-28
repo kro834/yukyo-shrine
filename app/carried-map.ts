@@ -6,7 +6,7 @@ import {UPPER_ROOMS} from './dark-sight.ts';
 import type {Colour,District} from './districts.ts';
 import {areaTitle} from './hud-sample.ts';
 import {Ink,MapMemory,buildPlan,cellAt,cellIndex,districtCells,STEPS,walkGraph,walkWays,type MapPlan,type MapSource,type MapThing} from './ink-map.ts';
-import {createSketch} from './map-sketch.ts';
+import {sketchWork} from './map-sketch.ts';
 import type {Position} from './movement.ts';
 import type {Placement} from './placement.ts';
 import type {createSectorLayout} from './sector-layout.ts';
@@ -43,7 +43,7 @@ function* drawPlans({layout}:MapSite):Generator<string,readonly [MapPlan,MapPlan
   yield 'ways';
   const ground=buildPlan(0,layout.walked,step.value,layout.doors,layout.rooms,isRed);
   yield 'sheet';
-  ground.sketch=createSketch(layout);
+  const drawing=sketchWork(layout);let part=drawing.next();while(!part.done){yield 'sketch';part=drawing.next();}ground.sketch=part.value;
   yield 'sketch';
   const second=buildPlan(1,SECOND,walkGraph(SECOND,[...SECOND_DECK.walls,...upperPartitions,...stairRails,...highRails]),upperDoors,UPPER_ROOMS,never);
   const third=buildPlan(2,THIRD_DECK.cells,walkGraph(THIRD_DECK.cells,[...THIRD_DECK.walls,...highRails]),[],[],never);

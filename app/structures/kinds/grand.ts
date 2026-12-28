@@ -32,12 +32,14 @@ const SOFT=1.095;
 const HIDE=1.85;
 
 // ---- Colours -----------------------------------------------------------------------------------------------------------
-type Cloth={quilt:MaterialKey;tint:string;sheet:MaterialKey;pale:string;lacquer:MaterialKey;bowl:MaterialKey;cushion:MaterialKey;fire:MaterialKey;pull:MaterialKey;roof:MaterialKey};
-const HOUSE:Cloth={quilt:'circusRed',tint:'#6d2026',sheet:'linen',pale:'#8f8570',lacquer:'red',bowl:'pottery',cushion:'parallelGreen',fire:'wood',pull:'gold',roof:'tile'};
+type Cloth={/** what the six mats are woven of */mat:MaterialKey;quilt:MaterialKey;tint:string;sheet:MaterialKey;pale:string;lacquer:MaterialKey;bowl:MaterialKey;cushion:MaterialKey;fire:MaterialKey;pull:MaterialKey;roof:MaterialKey};
+const HOUSE:Cloth={mat:'tatami',quilt:'circusRed',tint:'#6d2026',sheet:'linen',pale:'#8f8570',lacquer:'red',bowl:'pottery',cushion:'parallelGreen',fire:'wood',pull:'gold',roof:'tile'};
 /** パラレル furnishes with plastic, the hotel with velvet; the farmhouse of 外縁 is thatched. */
 const CLOTHS:Partial<Record<StageId,Cloth>>={
-  parallel:{quilt:'candyPink',tint:'#b86a8c',sheet:'linen',pale:'#8f8570',lacquer:'candyYellow',bowl:'candyBlue',cushion:'candyBlue',fire:'candyRed',pull:'candyYellow',roof:'tile'},
+  parallel:{mat:'tatami',quilt:'candyPink',tint:'#b86a8c',sheet:'linen',pale:'#8f8570',lacquer:'candyYellow',bowl:'candyBlue',cushion:'candyBlue',fire:'candyRed',pull:'candyYellow',roof:'tile'},
   ultrareal:{...HOUSE,lacquer:'wood',cushion:'parallelVelvet'},
+  // There the house reads its own mats as stone.
+  orchestra:{...HOUSE,mat:'rope'},
   outer:{...HOUSE,roof:'rope'}};
 const clothOf=(stage:StageId)=>CLOTHS[stage]??HOUSE;
 
@@ -98,7 +100,7 @@ function* walls(b:Bench,bays:readonly Bay[],skin:Skin,cloth:Cloth):Generator<voi
 function floorAndCeiling(b:Bench,skin:Skin){
   // Six mats: drawn as sheets, because a box of this material is laid out in mats of the ordinary size.
   for(let i=0;i<3;i++)for(let j=0;j<2;j++){const u=(i-1)*3.94,v=(j-.5)*7.9,h=3.92/2,q=(x0:number,x1:number,y:number,key:MaterialKey)=>facing(b,key,[[x0,y,v-3.94],[x1,y,v-3.94],[x1,y,v+3.94],[x0,y,v+3.94]],[0,1,0]);
-    q(u-h,u+h,.004,'tatami');for(const s of [-1,1])q(u+s*h-(s>0?.2:0),u+s*h+(s>0?0:.2),.012,'tatamiTrim');}
+    q(u-h,u+h,.004,clothOf(skin.stage).mat);for(const s of [-1,1])q(u+s*h-(s>0?.2:0),u+s*h+(s>0?0:.2),.012,'tatamiTrim');}
   facing(b,'planks',[[-U,CEILING,-V],[U,CEILING,-V],[U,CEILING,V],[-U,CEILING,V]],[0,-1,0]);
   for(let k=1;k<(skin.fine?7:3);k++){const v=-V+2*V*k/(skin.fine?7:3);b.beam([-U,CEILING-.09,v],[U,CEILING-.09,v],.16,.18,'dark',false,false);}
 }
@@ -152,25 +154,32 @@ const MOUND:Record<string,Shape>=Object.fromEntries([1,2].flatMap(j=>[1,2].map(i
  * Its cross sections, from the floor in the west and in the north up to the brim. */
 const WEST=[[.36,0],[.47,.72],[.72,1.27],[1.1,1.52],[1.8,1.62],[2.6,1.57],[3.32,1.5]] as const,NORTH=[[-1.63,0],[-1.55,.7],[-1.38,1.28],[-1.02,1.53],[-.4,1.62],[.4,1.58],[1.1,1.64],[1.62,1.55]] as const,PAD=.24;
 function den(b:Bench,fine:boolean,cloth:Cloth){
+  // Its cover is a white frame with a coloured field, as every quilt in the country has one: at once it is bedding and not a tent.
   const thin=<T>(list:readonly T[])=>fine?list:list.filter((_,i)=>i!==4&&i!==(list===WEST as unknown?3:6)),us=thin(WEST),vs=thin(NORTH),n=us.length-1,m=vs.length-1;
   const over=(a:number,c:number):P3=>{const y=Math.min(us[a][1],vs[c][1]);return [us[a][0],y+(y>1?.05*((a+c)&1):0),vs[c][0]];},under=(a:number,c:number):P3=>{const [u,y,v]=over(a,c);return [a<3?u+PAD:u,Math.max(0,y-PAD),c<3?v+PAD:v];};
-  for(let a=0;a<n;a++)for(let c=0;c<m;c++){const out:P3=[a<3?-1:0,1,c<3?-1:0];facing(b,cloth.quilt,[over(a,c),over(a+1,c),over(a+1,c+1),over(a,c+1)],out);facing(b,cloth.sheet,[under(a,c),under(a+1,c),under(a+1,c+1),under(a,c+1)],[-out[0],-1,-out[2]]);}
-  for(let c=0;c<m;c++)facing(b,cloth.sheet,[over(n,c),over(n,c+1),under(n,c+1),under(n,c)],[1,0,0]);for(let a=0;a<n;a++)facing(b,cloth.quilt,[over(a,m),over(a+1,m),under(a+1,m),under(a,m)],[0,0,1]);
+  for(let a=0;a<n;a++)for(let c=0;c<m;c++){const out:P3=[a<3?-1:0,1,c<3?-1:0];facing(b,a===n-1||c===m-1?cloth.sheet:cloth.quilt,[over(a,c),over(a+1,c),over(a+1,c+1),over(a,c+1)],out);facing(b,cloth.sheet,[under(a,c),under(a+1,c),under(a+1,c+1),under(a,c+1)],[-out[0],-1,-out[2]]);}
+  for(let c=0;c<m;c++)facing(b,cloth.sheet,[over(n,c),over(n,c+1),under(n,c+1),under(n,c)],[1,0,0]);for(let a=0;a<n;a++)facing(b,cloth.sheet,[over(a,m),over(a+1,m),under(a+1,m),under(a,m)],[0,0,1]);
 }
 function* bed(b:Bench,p:Placed,skin:Skin,cloth:Cloth):Generator<void>{
   const {fine}=skin,lift=planLift(p.plan),ground=(u:number,v:number)=>lift(u,v)??0,{u,half,long}=BED;
   /** Cloth over the mound; `puff` is what the filling adds between two seams, `hem` how thick its northern edge is. */
-  const spread=(key:MaterialKey,v0:number,v1:number,over:number,puff:number,nu:number,nv:number,hem=.012)=>{
+  const spread=(key:MaterialKey,v0:number,v1:number,over:number,puff:number,nu:number,nv:number,hem=.012,frame=key)=>{
     const y=(a:number,c:number)=>{const e=Math.min(a,nu-a,1)*Math.min(c,nv-c,1);return ground(u-half+2*half*a/nu,v0+(v1-v0)*c/nv)+(e>0?over+puff*((a+c)&1):c?.012:hem);},at=(a:number,c:number):P3=>[u-half+2*half*a/nu,y(a,c),v0+(v1-v0)*c/nv];
-    for(let a=0;a<nu;a++)for(let c=0;c<nv;c++)facing(b,key,[at(a,c),at(a+1,c),at(a+1,c+1),at(a,c+1)],[0,1,0]);
+    for(let a=0;a<nu;a++)for(let c=0;c<nv;c++)facing(b,a%(nu-1)===0||c===nv-1?frame:key,[at(a,c),at(a+1,c),at(a+1,c+1),at(a,c+1)],[0,1,0]);
+    // とじ糸: where two seams meet, a knot of thread as long as a hand holds the filling.
+    if(fine&&puff)for(let a=2;a<nu-1;a+=2)for(let c=1;c<nv-1;c++)if((a+c)%2===0||puff<.05){const q=at(a,c);for(const s of [-1,1])b.beam([q[0]-.09,q[1]+.012,q[2]-.07*s],[q[0]+.09,q[1]+.012,q[2]+.07*s],.02,.02,cloth.sheet,false);}
   };
   // It ends just under the hem of the quilt: on a coarse mesh the two would cut through each other on top of the mound.
   spread(cloth.sheet,-long,1.72,.035,0,fine?6:4,fine?8:4);b.done();yield;
   // The foot of the quilt lies as it was left; its upper half is thrown back over the hollow.
-  spread(cloth.quilt,1.62,long+.1,.07,.07,fine?9:4,fine?6:3,.05);
+  spread(cloth.quilt,1.62,long+.1,.07,.07,fine?9:4,fine?6:3,.05,cloth.sheet);
   den(b,fine,cloth);
   // Pillow: the ends stay, the middle is a moving part.
-  for(const s of [-1,1])b.box(u+s*.72,.44,-3.3,.5,.4,.95,cloth.sheet,ALL&~NY);for(const s of [-1,1])b.box(u+s*.99,.44,-3.3,.06,.3,.8,cloth.quilt,ALL&~NY);
+  // It tapers toward them, as anything stuffed and sewn up does.
+  for(const s of [-1,1]){
+    const ring=(x:number,h:number,d:number):P3[]=>[[u+s*x,.44-h,-3.3-d],[u+s*x,.44+h,-3.3-d],[u+s*x,.44+h,-3.3+d],[u+s*x,.44-h,-3.3+d]],rings=[ring(.47,.21,.475),ring(.8,.19,.45),ring(1.02,.10,.33)];
+    for(let k=0;k<2;k++){const [i,o]=[rings[k],rings[k+1]],key=k?cloth.quilt:cloth.sheet;for(const [e,g,out] of [[0,1,[0,0,-1]],[1,2,[0,1,0]],[2,3,[0,0,1]]] as [number,number,P3][])facing(b,key,[i[e],i[g],o[g],o[e]],out);}
+    facing(b,cloth.sheet,rings[0],[-s,0,0]);facing(b,cloth.quilt,rings[2],[s,0,0]);}
   // 枕屏風 in two folds; a head board in the hotel. Behind it one is not seen from the northern door.
   const {v,w}=SCREEN,hotel=skin.stage==='ultrareal',high=hotel?2.6:2.3;
   for(const s of [-1,1]){const a:P3=[u,0,v+(hotel?0:.1)],c:P3=[u+s*w/2,0,v-(hotel?0:.1)];b.panel(a,c,high,high,.09,'paper');
@@ -198,7 +207,7 @@ function* things(b:Bench,skin:Skin,cloth:Cloth):Generator<void>{
     b.beam([u,1.45,v-.1],[u,2,v+.05],.05,.05,'steel');b.beam([u,2,v+.05],[u,2,v+.5],.05,.05,'steel');b.beam([u,2,v+.5],[u,1.45,v+.66],.05,.05,'steel');}
   // 座布団, a hand high, with a tuft in the middle.
   {const {u,v}=CUSHION,r=1.02,m:P3=[u,.22,v];for(let k=0;k<4;k++){const [a,c]=[k,k+1].map(n=>{const s=[[-1,-1],[1,-1],[1,1],[-1,1]][n%4];return [u+s[0]*r,.1,v+s[1]*r] as P3;}),out:P3=[(a[0]+c[0])/2-u,0,(a[2]+c[2])/2-v],top=(q:P3):P3=>[u+(q[0]-u)*.86,.3,v+(q[2]-v)*.86],low=(q:P3):P3=>[u+(q[0]-u)*.9,0,v+(q[2]-v)*.9];
-      facing(b,cloth.cushion,[low(a),low(c),c,a],out);facing(b,cloth.cushion,[a,c,top(c),top(a)],[out[0],1,out[2]]);facing(b,cloth.cushion,[top(a),top(c),m,m],[0,1,0]);}b.box(u,.25,v,.12,.1,.12,cloth.sheet,ALL&~NY);}
+      facing(b,cloth.cushion,[low(a),low(c),c,a],out);facing(b,cloth.cushion,[a,c,top(c),top(a)],[out[0],1,out[2]]);facing(b,cloth.cushion,[top(a),top(c),m,m],[0,1,0]);}for(const s of [-1,1])b.beam([u-.15,.235,v-.15*s],[u+.15,.235,v+.15*s],.03,.02,cloth.sheet,false);}
   // The lamp of the ceiling is out. Its cord hangs where a hand would find it in the dark: a hand four times as high as yours.
   {const {u,v}=CORD,y=2.15;b.lathe([[.1,.5],[.75,.12],[.82,0],[.72,0],[.09,.4]],8.4,skin.stage==='parallel'?'candyYellow':'plaster',fine?14:6,u,v);b.beam([u-.01,CEILING,v],[u+.01,8.85,v],.06,.06,'black',false);
     b.beam([u,y+.3,v+.3],[u,8.4,v+.3],.045,.045,'rope',false);b.lathe([[0,.62],[.07,.58],[.09,.4],[.05,.34],[.16,.08],[.13,0],[0,.02]],y-.28,skin.stage==='ultrareal'?'gold':cloth.lacquer,fine?10:5,u,v+.3);}

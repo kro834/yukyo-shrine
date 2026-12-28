@@ -13,7 +13,7 @@ export function rowsOf(court:Court):Placed[]{
       let free=9;for(const i of [-3,0,3])for(const j of [-1,1]){const a=i*step,b=j*deep;free=Math.min(free,clear(s.x+(alongX?a:b),s.z+(alongX?b:a)));}
       if(free<.65)continue;
       // In a large court they do not hide in the middle: whoever comes to a rail has them before him.
-      const w=watcher(s.x,s.z),worth=Math.min(free,1.8)-.05*Math.hypot(w.x-s.x,w.z-s.z);if(worth>most+1e-6){most=worth;best={s,alongX};}
+      const w=watcher(s.x,s.z),worth=Math.min(free,2.8)-.05*Math.hypot(w.x-s.x,w.z-s.z);if(worth>most+1e-6){most=worth;best={s,alongX};}
     }
     if(best)break find;
   }

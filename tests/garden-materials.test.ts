@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {GARDEN_UV,SWAY,createGardenMaterials,finishGardenMaterials,leafCard,type GardenMaterials} from '../app/garden-materials.ts';
 import {lampFieldFinish,lampFieldUniforms} from '../app/lamp-field-finish.ts';
+import {FIRST_SKY,OpenSky} from '../app/open-sky.ts';
 import {LEAF_CUT,LEAF_QUARTERS,leafPicture,type LeafKind} from '../app/leaf-picture.ts';
 
 type Program={uniforms:Record<string,{value:unknown}>;vertexShader:string;fragmentShader:string};
@@ -34,7 +35,7 @@ test('every finish finds its places in the shader of three, with and without the
   for(const lit of [false,true])for(const plain of [false,true]){
     const mats=dressed({value:0},plain);if(lit)for(const m of Object.values(mats))lampFieldFinish(m,lamps);
     const pond=program(mats.pond).fragmentShader,soil=program(mats.gravel).fragmentShader,leaves=program(mats.foliage);
-    assert.equal(count(pond,'vec3 pondMirror(float open)'),1);assert.equal(count(pond,'outgoingLight=totalDiffuse+pondMirror'),1);
+    assert.equal(count(pond,'vec3 pondMirror()'),1);assert.equal(count(pond,'outgoingLight=totalDiffuse+pondMirror'),1);
     assert.equal(count(soil,'uniform float gardenSoil;'),1);assert.equal(count(leaves.vertexShader,'uniform float gardenTime;'),1);
     // What asks the lamp map stands behind the lines that declare it.
     if(lit)for(const text of [pond,soil]){const map=text.indexOf('float lampGround(');assert.ok(map>=0&&map<text.indexOf('uniform sampler2D gardenNoise'));}
@@ -66,7 +67,7 @@ test('crowns keep their density in the distance, and the picture is the same eve
   const levels=leafPicture();assert.ok(levels[0].width<=512);assert.equal(levels.at(-1)!.width,1);
   /** Share of a quarter that passes the alpha test. */
   const covered=(level:typeof levels[number],kind:LeafKind)=>{const {data,width}=level,h=width/2,[u,v]=LEAF_QUARTERS[kind];let n=0;for(let y=0;y<h;y++)for(let x=0;x<h;x++)if(data[((v*width+y)*width+u*width+x)*4+3]>=LEAF_CUT*255)n++;return n/(h*h);};
-  for(const kind of KINDS){const full=covered(levels[0],kind);assert.ok(full>.2&&full<.5,kind+' '+full);for(const level of levels.filter(l=>l.width>=32))assert.ok(Math.abs(covered(level,kind)-full)<.03,`${kind} at ${level.width}: ${covered(level,kind)} instead of ${full}`);}
+  for(const kind of KINDS){const full=covered(levels[0],kind);assert.ok(full>.2&&full<.5,kind+' '+full);for(const level of levels.filter(l=>l.width>=32))assert.ok(Math.abs(covered(level,kind)-full)<.008,`${kind} at ${level.width}: ${covered(level,kind)} instead of ${full}`);}
   // Painted once for all worlds; and a second run of the game, which knows nothing of the first, paints the very same leaves.
   assert.equal(leafPicture(),levels);const anew='../app/leaf-picture.ts?anew',other=(await import(anew) as {leafPicture:typeof leafPicture}).leafPicture();
   assert.notEqual(other,levels);other.forEach((l,i)=>assert.ok(Buffer.compare(l.data,levels[i].data)===0,'level '+i));
@@ -74,4 +75,41 @@ test('crowns keep their density in the distance, and the picture is the same eve
 test('the noise of the water goes when the world goes',()=>{
   const mats=dressed(),noise=program(mats.pond).uniforms.gardenNoise.value as THREE.Texture;let gone=0;noise.addEventListener('dispose',()=>gone++);
   assert.equal(program(mats.moss).uniforms.gardenNoise.value,noise);mats.pond.dispose();assert.equal(gone,1);
+});
+test('a lamp that hangs lower than the water has no image in it, and no pixel divides nothing by nothing',()=>{
+  // Water on an upper terrace has lamps below it within sight: a shrine has some two hundred such pairs.
+  const text=program(dressed().pond).fragmentShader,glint=text.slice(text.indexOf('float pondGlint('),text.indexOf('return shape*bounce'));
+  const guard=glint.match(/if\(to\.y<([\d.]+)\)return 0\.0;/);assert.ok(guard,'no guard');assert.ok(+guard[1]>0&&+guard[1]<=.1);
+  // eye.y and to.y both above nothing: the half vector can no longer vanish.
+  assert.ok(guard.index!<glint.indexOf('normalize(eye+to/d)'));assert.match(text,/eye\.y=max\(eye\.y,\.0\d+\)/);
+});
+test('when the voltage of the hotel sags, the lamps in the water sag with those on the walls',()=>{
+  const lamps=lampFieldUniforms(),pond=(sag:boolean,plain=false)=>{const m=dressed({value:0},plain).pond;lampFieldFinish(m,lamps,{sag});return program(m).fragmentShader;};
+  for(const plain of [false,true]){
+    const text=pond(true,plain),at=text.indexOf('#define POND_BURNS(at) lampVoltage(at)');assert.ok(at>0);assert.ok(text.indexOf('float lampVoltage(vec3 at)')<at);
+    // Once for the smears of the map, once for the images of the nearest lamps.
+    assert.equal(count(text.slice(at+40),'POND_BURNS('),2);
+  }
+  assert.ok(!pond(false).includes('lampVoltage'));
+});
+test('no edge of a cell is drawn on the water: what the map says of the ground below it decides nothing',()=>{
+  // Under a deck and beside it, in the moon and in the shadow of a roof, neighbouring cells hold different values.
+  const lamps=lampFieldUniforms();for(const plain of [false,true]){
+    const m=dressed({value:0},plain).pond;lampFieldFinish(m,lamps,{lift:3});const text=program(m).fragmentShader,from=text.indexOf('uniform sampler2D gardenNoise'),pars=text.slice(from,text.indexOf('void main()',from));
+    assert.ok(pars.includes('vec3 pondMirror(){'));assert.doesNotMatch(pars+text.match(/outgoingLight=totalDiffuse[^;]*;/)![0],/\blamp(Open|Air|Moon|Hue|Earth|Low)\b/);
+  }
+});
+test('the clouds in the water are those overhead',()=>{
+  const sky=new OpenSky({noise:new THREE.Texture(),stage:'shrine'}),text=program(dressed().pond).fragmentShader,drift=text.match(/mod\(gardenTime\+([\d.]+),([\d.]+)\)\*(vec2\([^)]*\))/);assert.ok(drift);
+  assert.equal(+drift[1],FIRST_SKY);sky.update(FIRST_SKY+30000,new THREE.Color(),{newmoon:false,visible:true});assert.equal(sky.mesh.material.uniforms.clock.value,(30000+FIRST_SKY)%+drift[2]);
+  assert.ok(sky.mesh.material.fragmentShader.includes('uv*.055+clock*'+drift[3]));sky.dispose();
+});
+test('the pictures reach the graphics card as they were made',()=>{
+  const mats=dressed(),leaves=mats.foliage.map as THREE.DataTexture,levels=leafPicture();
+  // The card must not average for itself, or the crowns thin out after all; and the chain is complete, or it stays black.
+  assert.equal(leaves.generateMipmaps,false);assert.equal(leaves.mipmaps?.length,levels.length);assert.equal(levels.length,Math.log2(levels[0].width)+1);levels.forEach((l,i)=>assert.equal(l.width,levels[0].width>>i));
+  assert.equal(leaves.colorSpace,THREE.SRGBColorSpace);assert.equal(leaves.minFilter,THREE.LinearMipmapLinearFilter);
+  const noise=program(mats.gravel).uniforms.gardenNoise.value as THREE.DataTexture;assert.equal(noise.wrapS,THREE.RepeatWrapping);assert.equal(noise.wrapT,THREE.RepeatWrapping);assert.equal(noise.generateMipmaps,true);assert.ok(noise.image.width<=512);
+  // Where nothing grows the leaf colour goes on: black there would be a dark rim round every leaf.
+  for(const {data,width} of levels.slice(0,5)){let bare=0;for(let n=0;n<width*width;n++)if(!data[n*4+3]){bare++;assert.ok(data[n*4]+data[n*4+1]+data[n*4+2]>40,width+' px, texel '+n);}assert.ok(bare>0||width<=32);}
 });

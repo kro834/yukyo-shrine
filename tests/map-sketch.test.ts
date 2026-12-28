@@ -6,6 +6,9 @@ import {HALF,Ink,SPAN,buildPlan,cellIndex} from '../app/ink-map.ts';
 import {CELL_PX,MAP_SKIN,allCells,paintCells,paintMarks,type MapView} from '../app/ink-raster.ts';
 import {brushPath,createSketch,nameColumns,paintGate,seen,shown,spread,type MapSketch} from '../app/map-sketch.ts';
 import {KINDS} from '../app/structures/index.ts';
+import {raiseMap,type MapSite} from '../app/carried-map.ts';
+import {districts} from '../app/districts.ts';
+import {SECOND_DECK} from '../app/vertical-layout.ts';
 
 type Call=[string,...unknown[]];
 /** A canvas that only remembers. */
@@ -93,3 +96,13 @@ void test('a brushed mark keeps its picture',()=>{
  }}
 });
 void test('HALF of the raster holds every house',()=>{for(const stage of stages){const {sketch}=house(stage);for(const m of sketch.marks)assert.ok(Math.abs(m.x)<=HALF&&Math.abs(m.z)<=HALF);}});
+void test('a hoist has a plate on both sheets it joins, and both are pressed once somebody was lifted',()=>{
+ const {layout}=house('shrine'),lane=layout.walked.find(c=>!SECOND_DECK.grid.has(c.x+','+c.z)&&SECOND_DECK.grid.has((c.x+1)+','+c.z))!,stand={x:lane.x*4,z:lane.z*4};
+ const placed=[{...layout.structures.placed[0],index:0,kind:'hoist' as const,name:'水昇り',centre:stand,cells:[{x:lane.x,z:lane.z,floor:true}],plan:{...layout.structures.placed[0].plan,drop:undefined}}];
+ const site={layout:{...layout,structures:{...layout.structures,placed,at:layout.structures.at.bind(layout.structures)}},doors:{states:[]},goal:{altar:{x:0,z:0}},beads:[],notes:[],mirrorPickups:[],itemPickups:[],districts:districts(layout.sectors),sites:[],placeName:()=>'廊'} as unknown as MapSite;
+ const work=raiseMap(site);let step=work.next(),slices=0;while(!step.done){slices++;step=work.next();}const map=step.value,{source}=map;assert.ok(slices>9,'raised in slices');assert.equal(source.open,'white');
+ const look=(x:number,z:number,elevation:number)=>map.look(1,{position:{x,z},yaw:0,elevation,torch:true},()=>false,()=>false),plates=(floor:0|1)=>source.marks(floor).flatMap(m=>m.kind==='plate'?[[m.used,m.rise,m.way]]:[]);
+ look(stand.x+4,stand.z,4.8);assert.deepEqual(plates(0),[]);assert.deepEqual(plates(1),[[false,-1,undefined]],'seen from the gallery above');
+ look(stand.x,stand.z,0);assert.deepEqual(plates(0),[[true,1,undefined]]);assert.deepEqual(plates(1),[[true,-1,undefined]]);
+ map.reset({whole:false,needsLight:false});assert.deepEqual([plates(0),plates(1)],[[],[]]);
+});

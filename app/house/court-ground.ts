@@ -5,10 +5,14 @@ import {underUpperDeck} from '../ground-clearance.ts';
 import {seededRandom} from '../seeded-random.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
+import {lanternPlace} from './ground-lantern.ts';
+import {WET} from './ground-plan.ts';
 /** Where things may stand in one garden, and the ground they stand on. */
 export type Court=ReturnType<typeof courtOf>;
 export type Spot={x:number;z:number};
 const COURTS=0x2b7e15;
+/** The foot of a stone lantern: its plinth and a hand of free ground round it. */
+const FOOT=.35;
 /** What hangs higher than a visitor's head keeps this far from the rim: the eaves of the galleries reach .9 m into the garden. */
 export const EAVES=1.2;
 /** Lowest point of what hangs, and highest of what stands: nothing slender ends in between, or somebody takes it for a visitor. */
@@ -16,12 +20,14 @@ export const HANGS=2.6,STANDS=1.15;
 export function courtOf(kit:Kit,garden:Garden){
   const taken=(x:number,z:number)=>kit.layout.structures?.at(x,z)>=0,cells=garden.cells.filter(([x,z])=>!taken(x,z)),own=new Set(cells.map(([x,z])=>x+','+z)),has=(x:number,z:number)=>own.has(x+','+z);
   const known=new Map<number,number>();
-  /** Metres from a point to the rim of the garden, up to 9; 0 outside. */
+  /** Where garden-ground.ts sets the stone lantern of this court: nothing grows through it, and the ground lies level under it. */
+  const lamp=garden.lamp&&!taken(garden.lamp[0],garden.lamp[1])?lanternPlace(garden.lamp,WET.has(garden.motif)||garden.motif==='shaft'||garden.motif==='well'):null;
+  /** Metres from a point to the rim of the garden or to the foot of its lantern, up to 9; 0 outside. */
   const clear=(x:number,z:number)=>{
     const id=Math.round(x*20)*16384+Math.round(z*20),old=known.get(id);if(old!==undefined)return old;
     const cx=Math.round(x/4),cz=Math.round(z/4);let best=has(cx,cz)?9:0;
     if(best)for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)if(!has(cx+i,cz+j))best=Math.min(best,Math.hypot(Math.max(0,Math.abs(x-(cx+i)*4)-2),Math.max(0,Math.abs(z-(cz+j)*4)-2)));
-    known.set(id,best);return best;
+    if(best&&lamp)best=Math.min(best,Math.max(0,Math.hypot(x-lamp.x,z-lamp.z)-FOOT));known.set(id,best);return best;
   };
   /** How far one gets from a point in a direction before the rim is nearer than `margin`. */
   const reach=(x:number,z:number,angle:number,margin:number,most:number)=>{let r=0;while(r<most&&clear(x+Math.cos(angle)*(r+.25),z+Math.sin(angle)*(r+.25))>=margin)r+=.25;return r;};
@@ -34,7 +40,7 @@ export function courtOf(kit:Kit,garden:Garden){
   /** The nearest place from which somebody can look at this point. */
   const watcher=(x:number,z:number):Spot=>rails.reduce((a,b)=>Math.hypot(b.x-x,b.z-z)<Math.hypot(a.x-x,a.z-z)-.05?b:a,rails[0]??{x,z:z+9});
   const roofed=cells.some(([x,z])=>underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2));
-  return {kit,garden,cells,has,clear,reach,spots,mid,heart,rails,watcher,roofed,fine:!kit.mobile,random:seededRandom(kit.seed^COURTS^Math.imul(garden.id+1,0x9e3779b1))};
+  return {kit,garden,cells,has,lamp,clear,reach,spots,mid,heart,rails,watcher,roofed,fine:!kit.mobile,random:seededRandom(kit.seed^COURTS^Math.imul(garden.id+1,0x9e3779b1))};
 }
 /** One side of the garden, `inset` metres inside its rim, seen from the middle of its cell. */
 export type Side={x:number;z:number;out:readonly [number,number];alongX:boolean;/** Metres from the middle of the cell to both ends. */from:number;to:number;/** What happens there: −1 the rim turns inwards, 1 it goes round a corner outwards, 0 it runs on. */turns:readonly [number,number]};

@@ -6,7 +6,7 @@ export type HandOptions={
  stuff:Stuff;nail?:Stuff;/** Resting curl, 0 straight. */curl?:number;/** Spread between fingers. */spread?:number;/** Fingers that are missing, 0 index … 3 little. */missing?:readonly number[];
 };
 /** A jointed hand that hangs down with the thumb forward and the palm towards the body. Adds the bones `<parent>-fingers`,
- * `<parent>-tips` and `<parent>-thumb`; turning them about z by a positive `side*angle` closes the hand. */
+ * `<parent>-tips` and `<parent>-thumb`; turning them about z by a negative `side*angle` closes the hand. */
 export function hand(s:Sculpt,o:HandOptions){
  const k=o.size??1,f=o.reach??1,[x,y,z]=o.at,side=o.side,curl=o.curl??.12,spread=o.spread??1,at=(a:number,b:number,c:number):Vec=>[x+side*a*k,y+b*k,z+c*k],bones={fingers:o.parent+'-fingers',tips:o.parent+'-tips',thumb:o.parent+'-thumb'};
  const knuckle=-.088,mid=knuckle-.046*f;
