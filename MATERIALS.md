@@ -22,7 +22,7 @@
 | `hotel/dark_wood` | [Dark Wood](https://polyhaven.com/a/dark_wood)、Dimitrios Savva、Dario Barresi、Rico Cilliers | | ホテルの木部。WebP に変換しています |
 | `textile/rough_linen` | [Rough Linen](https://polyhaven.com/a/rough_linen)、colormass、Rico Cilliers | 0.27 m | 天幕、寝具、影の衣。明暗だけを使い、染め直しています |
 
-取得した日、元の URL、大きさ、MD5 は、それぞれのフォルダーの `provenance.json`、`SOURCES.md`、`*-files*.json` に残してあります。`ultra/` は、上の四つ（床板、土壁、錆、石畳）の 2K 版です。
+取得した日、元の URL、大きさ、MD5 は、それぞれのフォルダーの `provenance.json`、`SOURCES.md`、`*-files*.json` に残してあります。ただし `public/materials/` の直下にある六組の 1K の絵（2026-09-07 に取得）と `parallel/` には、大きさと MD5 の記録がありません。`ultra/` は、上の四つ（床板、土壁、錆、石畳）の 2K 版です。
 
 画質ごとに読み込む絵が違います。低は縮めた色の絵だけ、中は 1K の色の絵、高は 1K の色、法線、粗さ、最高は 2K までを使います。足りない絵は、選んだときに初めて読み込みます。
 
@@ -37,3 +37,7 @@
 - 建物、庭、影の体、顔、衣、空と月と雲は、すべてコードが組み立てる形と陰影です。写真や、ほかのゲームの画像は使っていません。
 - 書体は Noto Sans JP と Noto Serif JP から、使う文字だけを抜き出したものです（SIL Open Font License 1.1）。作り方は [public/fonts/SOURCES.md](public/fonts/SOURCES.md) にあります。文言を足したら `scripts/build-game-fonts.py` で作り直してください。
 - 音はすべてブラウザの中で合成しています。録音した素材はありません。
+
+## 同梱のライブラリ
+
+公開する JavaScript には three.js、React、vinext が入っています。どれも MIT ライセンスです。著作権の表示と全文は `public/licenses.txt` にあり、公開したページからも読めます。

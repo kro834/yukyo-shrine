@@ -1,3 +1,4 @@
+import {Session} from 'node:inspector/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Doors,Enemies,WAY_PLACES,type Enemy} from '../app/shrine-gameplay.ts';
@@ -63,13 +64,23 @@ test('a list whose last part is exchanged, and one without its stairs, are those
  for(let n=0;n<5;n++){const part=many(n*2);replaceLast(list,part);assert.deepEqual([...list],[...house,...few,...part]);same(list,combineObstacles(house,few,part),r,{x:0,z:0});}
  const stairs=[house[3],house[70],few[2]],rest=withoutBoxes(list,stairs);assert.deepEqual([...rest],list.filter(o=>!stairs.includes(o)));
 });
-/** Twice what the median step leaves today (14 KB, mostly numbers handed from one function to the next). It was 38 KB when every step wrote
- * its lists of walls anew: that is what this number is to catch. */
-const RUBBISH=28_000;
-test('a step on a quiet stretch of a night puts no lists together anew, and none looks at more places than it may',()=>{
- const {w,camera,enemies}=raisedRun('shrine',17);w.setView({firstNight:false,textScale:1,lessMotion:false,softFlash:false});w.setMode('normal');camera.position.set(0,1.68,14);
- const nodes=enemies.nodes.size,left:number[]=[];let most=0;
- for(let i=0;i<1600;i++){const a=process.memoryUsage().heapUsed;w.step(DT);const b=process.memoryUsage().heapUsed;w.drainCues();most=Math.max(most,enemies.looked);if(i>=600&&b>=a)left.push(b-a);}
- left.sort((a,b)=>a-b);const own=process.memoryUsage().heapUsed,price=process.memoryUsage().heapUsed-own,median=left[left.length>>1]-price;
- assert.ok(left.length>700);assert.ok(median<RUBBISH,median+' bytes in the median step');assert.ok(most<WAY_PLACES+nodes,most+' places in one step');
+/** Bytes a step leaves for the collector, all of them and those of the functions that put lists together. Asked of the engine itself: the size of
+ * the heap before and after a step depends on its version, and on which stretch of the night it is. */
+async function rubbish(steps:number,step:()=>void){
+ const engine=new Session();engine.connect();
+ try{
+  await engine.post('HeapProfiler.startSampling',{samplingInterval:512,includeObjectsCollectedByMajorGC:true,includeObjectsCollectedByMinorGC:true});
+  for(let i=0;i<steps;i++)step();
+  let all=0,lists=0;const add=(n:{callFrame:{functionName:string};selfSize:number;children:never[]})=>{all+=n.selfSize;if(LISTS.test(n.callFrame.functionName))lists+=n.selfSize;for(const c of n.children)add(c);};
+  add((await engine.post('HeapProfiler.stopSampling')).profile.head as never);return {all:all/steps,lists:lists/steps};
+ }finally{engine.disconnect();}
+}
+const LISTS=/^(combineObstacles|replaceLast|withoutBoxes|blockers|concat|slice|filter|map|flat|flatMap)$/;
+test('a step on a quiet stretch of a night puts no lists together anew, and none looks at more places than it may',async()=>{
+ const {w,camera,enemies,place}=raisedRun('shrine',17);w.setView({firstNight:false,textScale:1,lessMotion:false,softFlash:false});w.setMode('normal');camera.position.set(0,1.68,14);
+ const nodes=enemies.nodes.size;let most=0;const step=()=>{w.step(DT);w.drainCues();most=Math.max(most,enemies.looked);};
+ for(let i=0;i<600;i++)step();const quiet=await rubbish(1000,step);
+ assert.ok(quiet.lists<3000,quiet.lists.toFixed()+' bytes of lists in a step');assert.ok(quiet.all<72000,quiet.all.toFixed()+' bytes in a step');assert.ok(most<WAY_PLACES+nodes,most+' places in one step');
+ // The measure itself: a step that joins the walls of the house and its doors, as every one did once, is seen at once.
+ let kept:Obstacle[]=[];const wasteful=await rubbish(200,()=>{step();kept=combineObstacles(place.obstacles,place.doors.blockers(),[]);});assert.ok(kept.length>1000&&wasteful.lists>8000,wasteful.lists.toFixed()+' bytes when the lists are written anew');
 });

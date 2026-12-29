@@ -10,7 +10,7 @@ import {PactCards} from './pact-cards';
 import {PauseBook} from './pause-book';
 import {DEV} from './report';
 import {Fault,Result} from './result';
-import {createShell,type Shell} from './shell';
+import {createShell,NOT_HERE,type Shell} from './shell';
 import {STAGES} from './stage-profile';
 import {TouchLayer} from './touch-layer';
 import {HudContext} from './use-hud';
@@ -46,7 +46,7 @@ export default function Shrine(){
   {phase==='cards'&&ask&&<PactCards key={ask.colour} ask={ask} hold={HOLD} nav={menu} still={still} onAnswer={shell.answer}/>}
   {phase==='result'&&outcome&&<Result session={session} result={outcome.score} facts={outcome.facts} best={outcome.best} next={outcome.next} still={still} nav={menu}
    onSame={()=>shell.start({...session,replay:true})} onNext={()=>shell.start({stage:session.stage,mode:session.mode,replay:false})} onElsewhere={shell.choose} onTitle={shell.title}/>}
-  {phase==='fault'&&<Fault text={flow.fault??''} nav={menu} onBack={shell.choose}/>}
+  {phase==='fault'&&(flow.fault===NOT_HERE?<Fault text={NOT_HERE} act="開き直す" nav={menu} onBack={shell.reopen}/>:<Fault text={flow.fault??''} nav={menu} onBack={shell.choose}/>)}
   {phase==='play'&&grab?<p className="page-word" role="status">クリックしてカーソルを固定</p>:(phase==='ready'||phase==='play')&&word&&<p className="page-word" role="status">{word}</p>}
  </div>;
 }

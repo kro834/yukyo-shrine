@@ -126,7 +126,7 @@ pnpm build                    # 静的ビルド。出力は dist/client
 | 影の見た目 | `figures/kinds/<種類>.ts` | `KIND=<種類>` を付けて `tests/figure-kinds.test.ts` |
 | 道具の数や働き | `item-bag.ts`、`run-tools.ts` | 三つの操作方法すべてで使えるか |
 | 部屋の中身 | `rooms/`、`horror-areas.ts` | 扉と勾玉のまわりを空ける |
-| 建物を足す | `structures/kinds/` に一つ、`structures/types.ts`、`structures/plan.ts` | 出口が二つあるか、落ちて戻れるか |
+| 建物を足す | `structures/kinds/` に一つ、`structures/types.ts` の `KindId`、`structures/index.ts` の `KINDS`、`structures/place.ts`（どの夜のどこに建つか） | 出口が二つあるか、落ちて戻れるか |
 | 明るさ、色 | `stage-look.ts`、`stage-grade.ts` | 暗い所は深く、濁らせない。`scripts/picture-gate.py` |
 | 配置が崩れた画面 | 各 `.css` | `scripts/page-layout.mjs` で大きさごとに測る |
 | 公開の処理 | `.github/workflows/pages.yml`、`scripts/prepare-pages.mjs` | 公開先は `/yukyo-shrine` の下 |
@@ -154,6 +154,8 @@ pnpm build                    # 静的ビルド。出力は dist/client
 | `node scripts/bench-views.mjs --base … --stage all` | 描画の回数、三角形、時間を測る |
 | `node --experimental-transform-types scripts/night-sim.ts shrine normal typical 1 2 3` | 規則だけで夜を過ごし、出会いや時間を数える |
 | `python3 scripts/picture-gate.py <フォルダー>` | 写した絵の明るさが約束の範囲にあるか |
+| `node --experimental-transform-types scripts/search-walk.ts` | 九つの場所で、行灯、勾玉、手記、祭壇のすべてに歩いて届くかを確かめる |
+| `node scripts/build-home-icons.mjs` | ホーム画面の印を作り直す。字形の版を上げたら、この中の書体の名前も直す |
 
 ブラウザを使う道具には Playwright と、動いている開発サーバーが要ります。`pnpm dev` の画面では `window.__yukyo` から `store`、`world`、`flow` を読めます。
 

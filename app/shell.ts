@@ -22,6 +22,9 @@ import type {TouchLayerHandle} from './touch-layer.tsx';
 export type PageState={flow:Flow;/** Counts the nights of this visit: each has a canvas of its own. */run:number;device:Device;/** In order of appearance. */devices:readonly Device[];/** There is a glass that fingers could touch: everywhere else the thumb controls would only be dead weight. */glass:boolean;
  /** Only a click can give the hands the cursor back. */grab:boolean;/** Above zero while the browser does not give it back yet. */wait:number;
  map:boolean;ask:PactAsk|null;outcome:Outcome|null;/** A line of the page itself, for a moment. */word:string|null;/** Why the book lies open, when nobody has opened it. */halt:string|null;/** The very first night: the curtain asks for brightness and size of type. */easy:boolean};
+/** The night is a file of its own, a megabyte on its way while the title is read. It can be lost on a train, and a new edition of the game takes the
+ * file of the old one off the shelf. Not every browser asks twice for a file it did not get: the way on is to open the page anew. */
+export const NOT_HERE='夜を読み込めませんでした。通信を見直して、もう一度開いてください。';
 const NO_PICTURE='3D表示を開始できませんでした。',BROKEN='3D描画が中断されました。',LOST_PAD='コントローラーの接続が切れました',DRAG='ドラッグで見回す';
 const PUSHED=.35,WORD=4000,ECHO=250,LONGEST=.15,SILENCE:Mix={master:0,ambience:0,effects:0};
 const pollPads=():Pad[]=>{try{return Array.from(navigator.getGamepads?.()??[]).filter((p):p is Gamepad=>!!p);}catch{return [];}};
@@ -66,10 +69,11 @@ export function createShell(){
  const raise=async(el:HTMLCanvasElement)=>{
   due=false;const {signal}=life=new AbortController();
   el.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(phase()==='veil'?NO_PICTURE:BROKEN);},{signal});
+  const house=await theatre().catch((error:unknown)=>{console.error(error);return null;});if(signal.aborted)return;if(!house){fail(NOT_HERE);return;}
   try{
-   const {raiseNight}=await theatre();if(signal.aborted)return;
-   const built=await raiseNight(el,page.get().flow.session,dusk!,{root,hands,fingers,store,bus,memory,sound,phone},signal,(share,label)=>{if(!signal.aborted)work={share,label};});
-   if(!built)return;night=built;work=null;night.ready(true);send({type:'built'});
+   const built=await house.raiseNight(el,page.get().flow.session,dusk!,{root,hands,fingers,store,bus,memory,sound,phone},signal,(share,label)=>{if(!signal.aborted)work={share,label};});
+   // A phone that was turned or went full screen, and a slider that was moved, while the night was still being built: until now nobody was there to hear it.
+   if(!built)return;night=built;work=null;night.tune();night.resize();night.ready(true);send({type:'built'});
   }catch(error){if(signal.aborted)return;console.error(error);fail(NO_PICTURE);}
  };
  const cancel=()=>{if(send({type:'cancel'})){drop();release();}};
@@ -88,7 +92,7 @@ export function createShell(){
  const ask=()=>{if(!send({type:'cards'},{ask:night!.world.pact().ask,map:false}))return;hands.unlock();night!.rest();};
  const answer=(id:PactId|null)=>{if(phase()!=='cards')return;night!.world.pact().answer(id);hands.lock();send({type:'answered'},{ask:null});night!.rest();};
  const finish=()=>{
-  const {world}=night!,{session}=page.get().flow,run=summarize(world,session),{outcome,records}=judge(run,world.pactStatus().map(p=>p.id),memory.now());
+  const {world}=night!,{session}=page.get().flow,run=summarize(world,session),{outcome,records}=judge(run,world.pactStatus().map(p=>p.id),memory.reread());
   if(!session.replay)memory.cleared(records,run.road);
   send({type:'cleared'},{outcome,map:false});drop();release();
  };
@@ -148,8 +152,9 @@ export function createShell(){
    // Ctrl, Alt and their like belong to the browser, except where a slot waits: there they get the answer that they are taken.
    const held=(e.ctrlKey||e.metaKey||e.altKey)&&!(menu.asking&&/^(Control|Alt|Meta)/.test(e.code));
    if(e.isComposing||held||e.repeat&&e.code==='Escape')return;const mine=!open(),closes=phase()==='pause'&&!!memory.now().bindings.keys.menu?.includes(e.code);if(!menu.key(e.code,e.type==='keydown',closes))return;
-   // The press that closes the book must not reach the hands, to whom the night belongs by then: they would open it again.
-   e.preventDefault();if(mine)e.stopImmediatePropagation();
+   // The press that closes the book must not reach the hands, to whom the night belongs by then: they would open it again. The release has to: a
+   // key that went down in the night and came up over the book would count as held, and its next press for nothing.
+   e.preventDefault();if(mine&&e.type==='keydown')e.stopImmediatePropagation();
   };
   for(const type of ['keydown','keyup'] as const)window.addEventListener(type,key,{capture:true,signal});
   window.addEventListener('blur',()=>menu.clear(),{signal});
@@ -169,13 +174,14 @@ export function createShell(){
   return()=>{cancelAnimationFrame(frame);clearTimeout(wordTimer);drop();release();end.abort();hands.dispose();sound.dispose();back.dispose();pace?.remove();};
  };
  return {page,store,bus,memory,menu,fingers,canvas,mount,start,cancel,resume,title,answer,prefer,bind,press,
-  choose(){send({type:'choose'});},
+  choose(){send({type:'choose'});},/** The page once more from its beginning: records and settings are kept, the night was not there yet. */reopen(){location.reload();},
   /** Keys and fingers wake the sound by themselves, the button of a pad does not. */
   ui(k:'move'|'open'|'close'|'confirm'){void sound.unlock();sound.ui(k);},
   /** All hints from the beginning, in the night that is open too. */
   teachAgain(){memory.teachAgain();night?.loop.guidance.relearn();},
   /** Before the layer judges its first touch, so that a finger finds its controls at once. */
-  touched(){store.set({device:'touch'});},
+  /** A tap can be shorter than a frame: at the gate of the night it counts all the same. */
+  touched(){store.set({device:'touch'});if(phase()==='ready')knocked=true;},
   /** Unusual pads are shown once how their sticks lie. */
   tuning:{pad:()=>hands.pad,keep(pad:Pad,m:PadMapping){hands.session.setMapping(pad,m);memory.calibrate(mappingKey(pad),m);}},
   carried(){const bag=night?.world.abilities();return {bell:bag?.bell??0,ward:bag?.ward??0,mirror:bag?.mirror.count??0};},

@@ -28,3 +28,10 @@ test('what was chosen, found and won is there on the next visit; a replay change
  m.entered({stage:'outer',mode:'nightmare',replay:false});m.entered({stage:'abyss',mode:'hard',replay:true});m.found(note);m.found(note);m.cleared({},'red');m.cleared({},'red');
  const n=opened(s).now();assert.deepEqual(n.last,{stage:'outer',mode:'nightmare'});assert.equal(n.newcomer,false);assert.deepEqual(n.archive,[note]);assert.deepEqual(n.roads,['red']);
 });
+test('a night cleared in another tab meanwhile is not written over',()=>{
+ const s=shelf(),line={clears:1,bestTime:600,bestScore:5000,bestRank:'A' as const,fewestDeaths:0},here=opened(s),there=opened(s);
+ there.cleared({...there.reread().records,'abyss:hard':line},'blue');here.cleared({...here.reread().records,'shrine:normal':line},'red');
+ assert.deepEqual(Object.keys(opened(s).now().records).sort(),['abyss:hard','shrine:normal']);
+ // Where nothing is remembered, this visit still knows what it has seen.
+ const m=createMemory();m.load(null,desk);m.cleared({'shrine:normal':line});assert.deepEqual(m.reread().records,{'shrine:normal':line});
+});

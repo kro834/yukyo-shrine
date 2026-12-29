@@ -30,7 +30,11 @@ const find=async(text,css='button')=>{const at=await qa('locate',{css,text});if(
 const button=async(text,css)=>{await press(await find(text,css));await step(4);};
 const until=async(test,ms=150000)=>{await qa('release');for(const from=Date.now();Date.now()-from<ms;){const f=await flow();if(test(f)){await step(2);return f;}await sleep(150);}await step(1);ok('it takes too long',false,await flow());return flow();};
 /** A press after which a world is built. */
-const go=async text=>{const at=await find(text);await qa('release');await press(at);await sleep(300);const f=await flow();ok('the curtain falls',['veil','ready'].includes(f.phase),f);return until(f=>f.phase==='ready'||f.phase==='fault');};
+const go=async(text,behind)=>{const at=await find(text);await qa('release');await press(at);await sleep(300);const f=await flow();ok('the curtain falls',['veil','ready'].includes(f.phase),f);await behind?.();return until(f=>f.phase==='ready'||f.phase==='fault');};
+/** Another shape of the screen. The page may be in full screen, where a window cannot be resized; its metrics can. */
+const size=(width,height)=>cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:finger,screenOrientation:{type:width>height?'landscapePrimary':'portraitPrimary',angle:width>height?90:0}});
+/** Canvas, window and camera have to agree about it. */
+const fits=async name=>{const c=await page.evaluate(()=>{const r=document.querySelector('canvas[data-run]').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),innerWidth,innerHeight,window.__yukyo.world.camera.aspect];});return ok(name,c[0]===c[2]&&c[1]===c[3]&&Math.abs(c[4]-c[2]/c[3])<.03,c);};
 /** The first movement of a night. */
 const enter=async()=>{
  for(let i=0;i<6&&s.phase!=='play';i++){
@@ -56,7 +60,13 @@ const cases={
   if(finger)await press(await qa('locate',{css:'.veil-back'}));else await page.keyboard.press('Escape');await sleep(400);ok('the build can be called off',(await flow()).phase==='select',await flow());
   await sleep(2500);ok('and stays off',(await flow()).phase==='select'&&!await canvases(),await flow());await step(2);
  },
- async start(){await go('踏み入れる');await shot('ready');await enter();await step(30);await shot('play');},
+ /** Behind the curtain nobody hears a window change yet: a phone that is turned while it waits must not come up stretched. */
+ async start(){await go('踏み入れる',async()=>{await sleep(400);await size(H,W);});await fits('a screen turned behind the curtain');await size(W,H);await step(6);await shot('ready');await enter();await step(30);await shot('play');},
+ /** The key goes down in the night and comes up over the book, which the mouse then closes. */
+ async key(){
+  if(finger)return;const tap=async()=>{await page.keyboard.down('KeyP');await step(4);await page.keyboard.up('KeyP');await step(4);};
+  await tap();ok('the key opens the book',s.phase==='pause',s.phase);await back();await tap();ok('and opens it again at once',s.phase==='pause',s.phase);if(s.phase==='pause')await back();
+ },
  async held(){
   if(finger)return;
   await page.keyboard.down('KeyW');await step(40);const at={x:s.x,z:s.z};await step(20);ok('W walks',Math.hypot(s.x-at.x,s.z-at.z)>.3,s);
@@ -79,10 +89,7 @@ const cases={
   await qa('padOff');await step(6);ok('a lost pad pauses',s.phase==='pause',s.phase);ok('and the book says so',await page.evaluate(()=>document.body.innerText.includes('接続が切れました')));await shot('lost-pad');await back();
  },
  async turned(){
-  // The page may be in full screen, where a window cannot be resized; its metrics can.
-  const size=(width,height)=>cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:finger,screenOrientation:{type:width>height?'landscapePrimary':'portraitPrimary',angle:width>height?90:0}});
-  await size(H,W);await step(6);const c=await page.evaluate(()=>{const r=document.querySelector('canvas[data-run]').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),innerWidth,innerHeight,window.__yukyo.world.camera.aspect];});
-  ok('the picture follows the turned screen',c[0]===c[2]&&c[1]===c[3]&&Math.abs(c[4]-c[2]/c[3])<.03,c);ok('play goes on',s.phase==='play',s.phase);await shot('turned');await size(W,H);await step(6);
+  await size(H,W);await step(6);await fits('the picture follows the turned screen');ok('play goes on',s.phase==='play',s.phase);await shot('turned');await size(W,H);await step(6);
  },
  async quality(){await menu();await button('^設定','.pause-tabs button');await button('^標準','.pause label,.pause button');await sleep(500);await step(4);ok('another quality is kept',JSON.parse(await stored(PREFS)).quality==='medium',await stored(PREFS));await button('^絵図','.pause-tabs button');await back();await step(30);},
  async restart(){await menu();const old=(await flow()).seed;await twice('最初からやり直す');await shot('sure');const f=await go('もう一度押すと');ok('another night',f.seed!==old,[old,f.seed]);ok('time starts anew',s.elapsed<1,s.elapsed);ok('one canvas',await canvases()===1);await enter();},

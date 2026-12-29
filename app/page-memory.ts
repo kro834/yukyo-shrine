@@ -44,7 +44,9 @@ export function createMemory(){
   cleared(records:Records,road?:Road){
    const roads=!road||now().roads.includes(road)?now().roads:[...now().roads,road];store.set({records,roads});write(RECORDS_KEY,records);write(ROADS_KEY,roads);
   },
-  /** How the sticks of an unknown pad lie, as its owner once showed. */
+  /** The records as they lie on the shelf now: another tab may have cleared a night since this one was opened, and its lines are not to be written over. */
+  reread():Remembered{const raw=read(RECORDS_KEY);if(raw)store.set({records:sanitizeRecords(raw)});return now();},
+ /** How the sticks of an unknown pad lie, as its owner once showed. */
   calibration:(pad:string):unknown=>read('yukyo-pad:'+pad),
   calibrate(pad:string,mapping:PadMapping){write('yukyo-pad:'+pad,mapping);},
  };
