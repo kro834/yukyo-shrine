@@ -33,6 +33,8 @@ const INK={
  incense:{T:'M12 8V19',t:'M12 6.6C9.4 5 14.6 3.4 12 1.4M5.4 19H18.6L17 22H7Z',f:'M12 6.6a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 0 0 0-2.2Z'},
  mask:{T:'M6 4.6C5 9 5.4 16.4 12 21C18.6 16.4 19 9 18 4.6',t:'M6 4.6C9.6 3.2 14.4 3.2 18 4.6M12 10.4V14.4M9.8 17H14.2',f:'M7.6 9C8.6 8.2 10 8.3 10.8 9.4C9.7 10.1 8.5 10 7.6 9ZM16.4 9C15.4 8.2 14 8.3 13.2 9.4C14.3 10.1 15.5 10 16.4 9Z'}
 } as const satisfies Record<string,Ink>;
+/** What the system asks for, where nobody hands over the answer of the settings. */
+export const calm=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches;
 export type SignName=keyof typeof INK;
 export const Sign=memo(({name,className=''}:{name:SignName;className?:string})=>{const i:Ink=INK[name];return <svg className={'sign '+className} viewBox="0 0 24 24" aria-hidden="true">{i.t&&<path d={i.t} strokeWidth={1.3}/>}{i.T&&<path d={i.T} strokeWidth={2.1}/>}{i.f&&<path d={i.f} data-fill=""/>}</svg>;});
 Sign.displayName='Sign';

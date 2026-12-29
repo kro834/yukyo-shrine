@@ -30,7 +30,7 @@ function useHandle(shell:Shell){
 export default function Shrine(){
  const root=useRef<HTMLElement>(null),[shell]=useState(createShell),{flow,run,device,devices,glass,grab,wait,map,ask,outcome,word,halt,easy}=useStored(shell.page),{prefs,bindings,records,archive,guidance,last,newcomer}=useStored(shell.memory.store);
  const {phase,session}=flow,{menu,store,bus}=shell,still=prefs.lessMotion,night=phase==='ready'||phase==='play'||phase==='cards'||phase==='pause';
- const family=usePadFamily(prefs.padGlyphs),hud=useMemo(()=>({store,bus,bindings,family}),[store,bus,bindings,family]),hands=useMemo(()=>new Set(devices),[devices]),thumbs=useMemo(()=>({mirror:prefs.touchMirror,scale:prefs.touchScale,runMode:prefs.touchRun,text:prefs.textScale}),[prefs.touchMirror,prefs.touchScale,prefs.touchRun,prefs.textScale]);
+ const family=usePadFamily(prefs.padGlyphs),hud=useMemo(()=>({store,bus,bindings,family,turned:prefs.touchMirror}),[store,bus,bindings,family,prefs.touchMirror]),hands=useMemo(()=>new Set(devices),[devices]),thumbs=useMemo(()=>({mirror:prefs.touchMirror,scale:prefs.touchScale,runMode:prefs.touchRun,text:prefs.textScale}),[prefs.touchMirror,prefs.touchScale,prefs.touchRun,prefs.textScale]);
  useEffect(()=>shell.mount(root.current!),[shell]);useHandle(shell);
  return <div ref={root as React.RefObject<HTMLDivElement>} className="stage" data-device={device} data-phase={phase} data-grab={grab||undefined} style={{'--ts':prefs.textScale} as CSSProperties}>
   {(phase==='title'||phase==='select')&&<Front phase={phase} last={last} newcomer={newcomer} records={records} found={archive} nav={menu} still={still} sound={shell.ui} onStart={shell.start} onPhase={p=>p==='title'?shell.title():shell.choose()}/>}

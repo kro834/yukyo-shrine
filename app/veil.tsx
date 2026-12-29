@@ -16,7 +16,7 @@ export function Veil({session,share,label,prologue,ready,needsClick,firstNight,p
  const [curtain,setCurtain]=useState(!ready);
  useEffect(()=>{if(!ready||!curtain)return;const t=setTimeout(()=>setCurtain(false),prefs.lessMotion?0:700);return()=>clearTimeout(t);},[ready,curtain,prefs.lessMotion]);
  const line=needsClick?'クリックで、踏み入れる':(device??hand())==='touch'?'触れると動き出す':'動けば、始まる';
- return <div data-ui="" className="screen screen-clear" data-ready={ready||undefined}>
+ return <div data-ui="" className="screen screen-clear" data-ready={ready||undefined} data-still={prefs.lessMotion||undefined}>
   {curtain&&<Curtain {...{session,share,label,prologue,firstNight,prefs,onPrefs,onCancel,nav,ready}}/>}
   {ready&&<p className="ready-line" role="status">{line}</p>}
  </div>;

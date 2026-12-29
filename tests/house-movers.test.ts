@@ -150,6 +150,15 @@ test('a blind never jumps, wherever the eye goes, and one that was hardly touche
   for(const k of [1.6,1.47,1.6])pose(k,0);let sway=0;for(let k=0;k<90;k++)sway=Math.max(sway,Math.abs(pose(1.6,0)[1]));assert.ok(sway<.01,`${sway}`);
 });
 test('below an upper storey no board reaches into its floor',()=>{
-  const {pieces}=raised('orchestra',1,raiseGateFrames),/** The ends of the boards stick a finger into the joint of the walls. */finger=.06,under=pieces.filter(p=>underUpperDeck(p.min[0]+finger,p.max[0]-finger,p.min[2],p.max[2])&&underUpperDeck(p.min[0],p.max[0],p.min[2]+finger,p.max[2]-finger));assert.ok(under.length>20);
-  for(const p of under)assert.ok(p.max[1]<=UNDER_DECK+1e-6,`${p.material} ${p.max[1]}`);
+  for(const seed of [1,2]){const {pieces}=raised('orchestra',seed,raiseGateFrames),/** By their middle: the ends of the boards stick a finger into the joint of the walls. */mid=(p:typeof pieces[number],k:0|2)=>(p.min[k]+p.max[k])/2,under=pieces.filter(p=>underUpperDeck(mid(p,0)-.02,mid(p,0)+.02,mid(p,2)-.02,mid(p,2)+.02));assert.ok(under.length>20);
+  for(const p of under)assert.ok(p.max[1]<=UNDER_DECK+1e-6,`${p.material} ${p.max[1]}`);}
+});
+test('leaves stand on the ground of their place, moons grow from south to north, and the plates show which colour is open',()=>{
+  const {layout,runtime,leaves,at,mesh}=house('shrine',2),m=new THREE.Matrix4(),y=(name:string,slot:number)=>{mesh(name).getMatrixAt(slot,m);return m.elements[13];},leaf=(name:string)=>mesh(name).geometry.getAttribute('aLeaf');let high=0;
+  leaves.update(at());
+  layout.movers.moons.forEach((d,i)=>{about(y('moon-doors',i*2),layout.ground(d.x,d.z,0),1e-4);about(leaf('moon-doors').getX(i*2),d.index/11,1e-4);assert.equal(d.index,i);});
+  layout.movers.gates.forEach((g,i)=>{const h=layout.ground(g.x,g.z,0);high=Math.max(high,Math.abs(h));about(y('bell-gates',i*2+1),h,1e-4);assert.equal(leaf('bell-gates').getX(i*2),g.colour==='black'?1:0);});
+  layout.movers.blinds.forEach((b,i)=>about(y('blinds',i),layout.ground(b.x,b.z,0)+BLIND.maxY,1e-4));assert.ok(high>.4,'a world with terraces');
+  const lit=()=>[leaf('gate-plates').getX(0),leaf('gate-plates').getY(0)];assert.deepEqual(lit(),[1,0]);
+  runtime.open='black';for(let s=1;s<1.9;s+=.05)leaves.update(at({seconds:s}));assert.deepEqual(lit(),[0,1]);runtime.open='both';leaves.update(at({seconds:2,still:true}));assert.deepEqual(lit(),[1,1]);
 });

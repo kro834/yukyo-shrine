@@ -137,7 +137,8 @@ export function createShell(){
  const mount=(stage:HTMLElement)=>{
   root=stage;const end=new AbortController(),{signal}=end,coarse=matchMedia('(any-pointer:coarse)').matches,fine=matchMedia('(any-pointer:fine)').matches;phone=coarse&&!fine;
   let shelf:Storage|null=null;try{shelf=localStorage;}catch{/* forbidden: nothing is remembered */}
-  memory.load(shelf,{mobile:navigator.maxTouchPoints>1||/Android|iPhone|iPad/i.test(navigator.userAgent),lessMotion:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  const wish=matchMedia('(prefers-reduced-motion:reduce)');wish.addEventListener('change',()=>{memory.heard(wish.matches);night?.tune();},{signal});
+  memory.load(shelf,{mobile:navigator.maxTouchPoints>1||/Android|iPhone|iPad/i.test(navigator.userAgent),lessMotion:wish.matches});
   const {prefs,bindings,last}=memory.now();
   // Before the hands: in a menu a key belongs to the menu.
   const key=(e:KeyboardEvent)=>{

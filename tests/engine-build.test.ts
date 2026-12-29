@@ -27,3 +27,8 @@ test('a build that breaks off gives its context back wherever it breaks, and say
  try{await assert.rejects(buildWorld(canvas(stage.gl),{seed:18,stage:'parallel'}),/no page/);}finally{Object.defineProperty(globalThis,'devicePixelRatio',ratio);}
  assert.equal(stage.used.givenBack,1);
 });
+
+test('even a bar that breaks at its very last stroke leaves no world behind',async()=>{
+ const {used,gl}=silentContext();await assert.rejects(buildWorld(canvas(gl),{seed:18,stage:'parallel',slice:1e9,report:share=>{if(share===1)throw new Error('no veil');}}),/no veil/);
+ assert.equal(used.givenBack,1);await still(used);
+});

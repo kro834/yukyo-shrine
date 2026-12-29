@@ -29,6 +29,8 @@ export type Site={cave:ReturnType<typeof createCaveSurfaces>;landforms?:ReturnTy
 export type KitOptions={stage:StageId;seed:number;layout:ReturnType<typeof createSectorLayout>;mobile:boolean;obstacles:Obstacle[];site:Site};
 
 const EVEN=[0,0] as const;
+/** Takes any geometry and lets it go. `slab` is for plain boxes, which need none of their own. */
+type Add=((g:THREE.BufferGeometry,key:MaterialKey)=>void)&{slab?:(x:number,y:number,z:number,w:number,h:number,d:number,key:MaterialKey)=>void};
 /** Everything a piece of architecture needs: solid shapes, lamps and collision. A piece is written as if the floor were
  * flat; stage finishes, terrain and the ceiling under the upper decks are applied here. */
 export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOptions){
@@ -62,7 +64,7 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   const metreUV:Partial<Record<MaterialKey,BoxUV>>={...GARDEN_UV,pavement:{scale:1/2.4},rust:{scale:1/2.2},concreteWall:{scale:1/2.16},concrete:{scale:1/3},planks:{scale:1/1.5,grain:'floor'},rock:{scale:1/2.7},plaster:{scale:1/2},earth:{scale:1},wood:{scale:.38,grain:'timber-photo'},dark:{scale:.38,grain:'timber-photo'},red:{scale:.38,grain:'timber'},tile:{scale:.3},steel:{scale:.3},stone:{scale:.3},paper:{scale:.3},tatami:{scale:.3},circusRed:{scale:1},circusIvory:{scale:1},linen:{scale:1},
     ...(hotel||parallel?{parallelPaint:{scale:.5},parallelCarpet:{scale:1/.6},parallelVelvet:{scale:1/.6},parallelTiles:{scale:1/1.9},parallelBlue:{scale:.5},parallelCeiling:{scale:.5},parallelWindow:{scale:.5},parallelGreen:{scale:.5}}:{}),
     ...(hotel?Object.fromEntries(Object.keys(HOTEL_MATERIALS).map(key=>[key,{scale:key==='hotelLinen'?3.5:key==='hotelOak'?.35:1}])):{})};
-  const add=(g:THREE.BufferGeometry,key:MaterialKey)=>{
+  const add:Add=(g,key)=>{
     let m=finish(key);
     if(!gothic&&m==='concrete'){
       g.computeBoundingBox();const b=g.boundingBox!;
@@ -78,6 +80,13 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
     if(mountain){if(!g.index)g.setIndex(Array.from({length:g.getAttribute('position').count},(_,i)=>i));mountainGeometry(g);}
     g.computeBoundingBox();batch.geometry(m,g);g.dispose();
   };
+  /** `add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),key)` without the geometry, wherever nothing about it has to be bent. */
+  const slab=(x:number,y:number,z:number,w:number,h:number,d:number,key:MaterialKey)=>{
+    const m=finish(key),uv=metreUV[m];
+    if(mountain||m==='concrete'||uv?.grain||kit.ground&&y+h/2>UNDER_DECK-.01&&underUpperDeck(x-w/2-.001,x+w/2+.001,z-d/2-.001,z+d/2+.001)){add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),key);return;}
+    batch.slab(m,x,y,z,w,h,d,uv?.scale??null);
+  };
+  add.slab=slab;
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,key:MaterialKey,faces=ALL)=>{
     const finishedY=y+h/2;
     if(key==='planks'&&w>=1.5&&d>=1.5&&h<=.30&&finishedY>=-.001&&Math.abs(finishedY/4.8-Math.round(finishedY/4.8))<.003&&!mountain){

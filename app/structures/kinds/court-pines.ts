@@ -28,8 +28,8 @@ const lintel=(z:number)=>3.4-1.55*(START-z)/LENGTH;
 /** The far end seems to lie at this distance from the eye; a thing at apparent distance D stands at z = seen(D). */
 const FAR=(D0+LENGTH)/(1-SHRINK),seen=(D:number)=>EYE-D*(1+RATE*D0)/(1+RATE*D);
 const GRAVEL=-.55,CURTAIN=END+.45;
-/** From here on the curtain hangs aside for whoever comes; the metres count from the edge behind it. */
-const NEAR=1.6;
+/** From here on eyes pass the curtain; the metres count from the edge behind it. */
+const NEAR=3.6;
 const SEGMENTS=8;
 /** Rails as bodies: each piece as wide as its narrower end, so that nobody ever stands in the wood. */
 const rails=(shift:number)=>Array.from({length:SEGMENTS},(_,k)=>{const z=START-(k+.5)*LENGTH/SEGMENTS,near=half(z-LENGTH/SEGMENTS/2),w=2-near;return [-1,1].map(s=>box(s*(near+w/2),z+shift,w,LENGTH/SEGMENTS,Math.max(.5,1.05*scale(z))));}).flat();
@@ -91,31 +91,25 @@ function* bays(b:Bench,skin:Skin):Generator<void>{
   const s=1,z=START+.02,h=lintel(START);for(const e of [-1,1])b.beam([e*(half(START)+.8*s),h-.13,z],[0,ridge(START)+.04,z],.07,.24,'red',true);
   b.done();yield;
 }
-/** 揚幕: five cloths, weighted at the foot. They hide what is behind them and stop nobody. */
-function curtain(b:Bench,skin:Skin){
-  const colours:MaterialKey[]=['candyYellow','parallelGreen','candyRed','linen','parallelVelvet'],w=half(CURTAIN)*2,top=lintel(CURTAIN)-.02,n=colours.length,foot=.17,rows=skin.fine?3:1;
-  colours.forEach((key,k)=>{
-    const x0=-w/2+w*k/n+.006,x1=-w/2+w*(k+1)/n-.006,lean=(skin.random()-.5)*.05,at=(x:number,f:number,side:number):P3=>[x+lean*f*.4,top-(top-foot)*f,CURTAIN+side*.004+Math.sin(f*2.6+k*1.9)*.035*f+(x===x0?-.02:.02)*f];
-    for(let r=0;r<rows;r++){const f=r/rows,g=(r+1)/rows;for(const side of [-1,1])facing(b,key,[at(x0,f,side),at(x1,f,side),at(x1,g,side),at(x0,g,side)],[0,0,side]);}
-  });
-  b.box(0,top+.01,CURTAIN,w+.1,.05,.05,'black');
-}
+/** 揚幕: the rod it hangs from. The cloths themselves are moved, see below. */
+const TOP=lintel(CURTAIN)-.02;
+function rod(b:Bench){b.box(0,TOP+.01,CURTAIN,half(CURTAIN)*2+.1,.05,.05,'black');}
 /** A clipped cloud of needles: a dome with lumps where the shears went round, and flat underneath. Moss is the picture nearest to
  * needles that the house has. */
 function cloud(r:number,random:()=>number,fine:boolean){
-  const g=new THREE.SphereGeometry(r,fine?9:5,fine?5:3,random()*3),at=g.getAttribute('position'),lumps=3+Math.floor(random()*2),turn=random()*6;
+  const g=new THREE.SphereGeometry(r,fine?8:5,fine?5:3,random()*3),at=g.getAttribute('position'),lumps=3+Math.floor(random()*2),turn=random()*6;
   for(let i=0;i<at.count;i++){const x=at.getX(i),y=at.getY(i),z=at.getZ(i),a=Math.atan2(z,x),k=1+.16*Math.sin(a*lumps+turn)*Math.min(1,Math.hypot(x,z)/r);at.setXYZ(i,x*1.12*k,y*(y<0?.16:.62+.12*Math.cos(a*lumps+turn)),z*.95*k);}
   g.computeVertexNormals();return g;
 }
 /** A pine clipped into clouds. Its proportions never change, which is why the eye believes the distance. */
 function pine(b:Bench,h:number,x:number,z:number,skin:Skin,seed:number){
   const {fine}=skin,random=seededRandom(seed),y=GRAVEL,knee:P3=[x+.10*h,y+.32*h,z+.04*h],neck:P3=[x-.05*h,y+.62*h,z-.03*h];
-  b.beam([x,y-.02,z],knee,.085*h,.085*h,'earth',false,false);b.beam(knee,neck,.066*h,.066*h,'earth',false,false);b.beam(neck,[x+.03*h,y+.92*h,z],.045*h,.045*h,'earth',false,false);
+  b.beam([x-.02*h,y-.12*h,z-.01*h],knee,.085*h,.085*h,'dark',false,false);b.beam(knee,neck,.066*h,.066*h,'dark',false,false);b.beam(neck,[x+.03*h,y+.92*h,z],.045*h,.045*h,'dark',false,false);
   for(const [u,v,r] of CLOUDS){
-    const dz=(random()-.5)*.16*h,from:P3=v<.6?[knee[0]*.6+neck[0]*.4,y+(v-.09)*h,z]:[neck[0],y+(v-.09)*h,z];if(fine)b.beam(from,[x+u*h,y+(v-.03)*h,z+dz],.03*h,.03*h,'earth',false,false);
-    b.geometry(cloud(r*h,random,fine).translate(x+u*h,y+(v-.03)*h,z+dz),'moss');
+    const dz=(random()-.5)*.16*h,from:P3=v<.6?[knee[0]*.6+neck[0]*.4,y+(v-.09)*h,z]:[neck[0],y+(v-.09)*h,z];if(fine)b.beam(from,[x+u*h,y+(v-.03)*h,z+dz],.03*h,.03*h,'dark',false,false);
+    b.geometry(cloud(r*h,random,fine&&h>1).translate(x+u*h,y+(v-.03)*h,z+dz),'moss');
     // Shoots that have grown out since the shears were here.
-    if(fine&&h>1)for(let k=0;k<3;k++){const a=random()*Math.PI*2,w=r*h*1.1;b.geometry(leafCard('cedar',w,w*.7).rotateY(a).translate(x+u*h+Math.cos(a)*r*h*.35,y+(v+.02)*h,z+dz+Math.sin(a)*r*h*.35),'foliage');}
+    if(fine&&h>1)for(let k=0;k<2;k++){const a=random()*Math.PI*2,w=r*h*1.1;b.geometry(leafCard('cedar',w,w*.7).rotateY(a).translate(x+u*h+Math.cos(a)*r*h*.35,y+(v+.02)*h,z+dz+Math.sin(a)*r*h*.35),'foliage');}
   }
   if(h>(fine?1:2))b.box(x,y+.05,z,.34*h,.12,.3*h,'rock',ALL&~NY);
 }
@@ -132,21 +126,37 @@ function lanterns(b:Bench,skin:Skin){
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   const b=bench(kit,p.centre.x,p.centre.z+off(p),p.turn);
   ground(b,p,skin);if(p.plan.rows.length>4)landing(b,skin);shut(b,p);boards(b,skin);b.done();yield;yield* bays(b,skin);
-  curtain(b,skin);PINES.slice(0,3).forEach(([h,z,off],k)=>pine(b,h,pineAt(z,off),z,skin,0x9143+k*77));lanterns(b,skin);b.done();
+  rod(b);PINES.slice(0,3).forEach(([h,z,off],k)=>pine(b,h,pineAt(z,off),z,skin,0x9143+k*77));lanterns(b,skin);b.done();
 }
 
-// ---- The bells ---------------------------------------------------------------------------------------------------------
+// ---- The curtain and the bells -----------------------------------------------------------------------------------------
 /** The fourth, fifth and sixth pine are planted one by one: so small that boards will do for their clouds. */
-const movers=():MoverPart[]=>PINES.slice(3).flatMap(([h,z,off],k)=>{
+const planted=():MoverPart[]=>PINES.slice(3).flatMap(([h,z,off],k)=>{
   const group='pine'+(k+4),x=pineAt(z,off),parts:MoverPart[]=[{part:'beam',key:'wood',tint:'#5b4a38',size:[.07*h,.95*h,.07*h],at:[x,GRAVEL+.46*h,z],turn:[0,.4,.10],group}];
   for(const [u,v,r] of CLOUDS)for(const turn of k?[.5]:[.2,.98])parts.push({part:'beam',key:'wood',tint:'#253a2a',gloss:1,size:[r*1.85*h,r*.42*h,r*1.6*h],at:[x+u*h,GRAVEL+v*h,z],turn:[0,turn,0],group});
   return parts;
 });
-function rule(p:Placed,_ctx:RuleContext):Rule{
-  let tolls=0;
+/** The five colours of every such curtain, weighted at the foot; each hangs a little askew, so that the seams throw a shadow. */
+const COLOURS=['#a8822f','#24473a','#8a2a27','#a39c8a','#3d2a4a'],DROP=TOP-.17;
+const cloths=():MoverPart[]=>COLOURS.map((tint,k)=>{const w=half(CURTAIN)*2/5;return {part:'beam',key:'wood',tint,gloss:1,size:[w-.012,DROP,.012],at:[(k-2)*w,-DROP/2,(k%2-.5)*.02],turn:[0,(k%2-.5)*.16,0],group:'curtain'};});
+const movers=():MoverPart[]=>[...planted(),...cloths()];
+/** Nobody stands at its poles, and yet it is raised as for an actor: away from the visitor, in time for one who runs, and before a
+ * mask only when that one walks into it. The eyes are let through by the plan a little earlier, so nothing is missing behind it. */
+const RAISED=1.66,CALL=2.2,TOUCH=1.1,UP=.3,DOWN=.25;
+function rule(p:Placed,ctx:RuleContext):Rule{
+  let tolls=0,lift=0,way=1;
+  const hem=p.point(0,CURTAIN+off(p));
   return {state:()=>0,toll(count){tolls=Math.max(tolls,count);},
-    pose(group,out){out[14]=off(p);if(+group.slice(4)-3>tolls)gone(out);},
-    reset(){tolls=0;}};
+    step(dt,at,floor){
+      const near=floor<.5&&Math.hypot(at.x-hem.x,at.z-hem.z)<CALL;if(!lift)way=near&&p.local(at.x,at.z).z<CURTAIN+off(p)?-1:1;
+      lift=Math.min(1,Math.max(0,lift+(near||ctx.masksNear(hem,TOUCH)>0?dt/UP:-dt/DOWN)));return null;
+    },
+    pose(group,out){
+      out[14]=off(p);
+      if(group==='curtain'){const a=way*RAISED*lift*lift*(3-2*lift);out[5]=out[10]=Math.cos(a);out[6]=Math.sin(a);out[9]=-out[6];out[13]=TOP;out[14]+=CURTAIN;}
+      else if(+group.slice(4)-3>tolls)gone(out);
+    },
+    reset(){tolls=lift=0;}};
 }
 /** A bridge that grows narrow. */
 const MARK=['.....##.....','.....##.....','....#..#....','....#..#....','....####....','...#....#...','...#....#...','...######...','..#......#..','..#......#..','..########..','.#........#.'];

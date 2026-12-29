@@ -45,7 +45,8 @@ const menu=async()=>{if(finger)await press(await qa('locate',{css:'[data-slot=me
 const closed=async()=>{for(let i=0;i<20&&s.phase==='pause';i++){await sleep(120);await step(10);}ok('the book closes',s.phase!=='pause',s.phase);await enter();};
 const back=async()=>{await button('探索に戻る');await closed();};
 const stands=async(name,n=30)=>{const at={x:s.x,z:s.z};await step(n);ok(name,Math.hypot(s.x-at.x,s.z-at.z)<.05,[at,s.x,s.z]);};
-const twice=async first=>{await button(first);return find('もう一度押すと');};
+/** The second question of the book refuses the second half of a double click. */
+const twice=async first=>{await button(first);await step(20);return find('もう一度押すと');};
 
 // --- What can happen -------------------------------------------------------------------------------------------------
 const cases={

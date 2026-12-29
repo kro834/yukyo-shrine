@@ -8,9 +8,11 @@ import type {Rig} from './rig.ts';
  * knees fold and spread, hands go down to the floor. How far it leans follows from what is highest about it at the moment. */
 /** Metres that no part of a fully bent body rises above: a hand's breadth under the lowest lintel of the house. */
 export const BENT=1.01;
-const /** Directions, all in the plane in which a back bends, in which the farthest point of every bone is known: its height comes from them. */RAYS:readonly THREE.Vector3[]=Array.from({length:16},(_,i)=>new THREE.Vector3(0,Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8))),MOST=1.65,LEAST=.45;
+const /** Directions in which the farthest point of every bone is known: its height comes from them. Sixteen lie in the plane in which a back bends;
+ * a part that has turned aside, like the storeys of a house gone askew, is asked for the sixteen nearest to that plane out of eight such rings. */
+ RING=16,TURNS=8,RAYS:readonly THREE.Vector3[]=Array.from({length:RING*TURNS},(_,i)=>{const a=i%RING*Math.PI*2/RING,t=Math.floor(i/RING)*Math.PI/TURNS;return new THREE.Vector3(Math.sin(a)*Math.sin(t),Math.cos(a),Math.sin(a)*Math.cos(t));}),MOST=1.65,LEAST=.45;
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x,mix=(a:number,b:number,t:number)=>a+(b-a)*t,smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
-/** The outermost points of every bone's share of the surface, relative to its joint, sixteen for each; NaN where a bone carries nothing. */
+/** The outermost points of every bone's share of the surface, relative to its joint, one for every direction; NaN where a bone carries nothing. */
 export function outline(s:Sculpt,g:THREE.BufferGeometry){
  const n=s.names.length,out=new Float32Array(n*RAYS.length*3).fill(NaN),best=new Float32Array(n*RAYS.length).fill(-Infinity),p=g.getAttribute('position').array,index=g.getAttribute('skinIndex').array,weight=g.getAttribute('skinWeight').array;
  for(let i=0;i<p.length/3;i++)for(let c=0;c<4;c++){
@@ -26,12 +28,12 @@ type Reach={name:string;upper:number;lower:number;end:number;/** How far a hand 
 const at=new THREE.Vector3(),spot=new THREE.Vector3(),q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),lean=new THREE.Quaternion(),EAST=new THREE.Vector3(1,0,0);
 
 export class Bend{
- private rig:Rig;private points:Float32Array;private part:Uint8Array;private on:Int16Array;/** Order in which bones are carried along: whatever carries comes first. */private order:number[]=[];
+ private rig:Rig;private points:Float32Array;/** The ring of directions that lies in the plane of the bend, for every bone as it is turned now. */private ring:Uint8Array;private part:Uint8Array;private on:Int16Array;/** Order in which bones are carried along: whatever carries comes first. */private order:number[]=[];
  /** Share of the whole lean that a joint adds, for bones of the trunk, and whether one hangs and may not go through the floor. */private adds:Float32Array;private hangs:Uint8Array;/** The link that hangs from a hanging bone, or -1. */private next:Int16Array;private low=0;/** How far it bent in this picture, 0…1. */share=0;private first=-1;/** The bone between the shoulders. */private chest=-1;private hips=0;/** Length of a thigh: folded knees stand that much above the hips. */private thigh=0;private tall=0;private legs:Reach[]=[];private arms:Reach[]=[];
  /** Each bone's motion in the plane of the bend: an angle and a shift that take the straight body to the bent one. */private angle:Float32Array;private dy:Float32Array;private dz:Float32Array;
  /** `carries`: the kind itself sees to what stands beside its body, a staff for example. */
  constructor(rig:Rig,points:Float32Array,carries=false){
-  this.rig=rig;this.points=points;const n=rig.names.length,parents=rig.parentage,y=(i:number)=>rig.rested(i).y;this.part=new Uint8Array(n);this.on=new Int16Array(n).fill(-1);this.adds=new Float32Array(n);this.hangs=new Uint8Array(n);this.next=new Int16Array(n).fill(-1);this.angle=new Float32Array(n);this.dy=new Float32Array(n);this.dz=new Float32Array(n);
+  this.rig=rig;this.points=points;const n=rig.names.length,parents=rig.parentage,y=(i:number)=>rig.rested(i).y;this.part=new Uint8Array(n);this.ring=new Uint8Array(n);this.on=new Int16Array(n).fill(-1);this.adds=new Float32Array(n);this.hangs=new Uint8Array(n);this.next=new Int16Array(n).fill(-1);this.angle=new Float32Array(n);this.dy=new Float32Array(n);this.dz=new Float32Array(n);
   for(const l of rig.joined()){const r:Reach={...l,hang:0,target:new THREE.Vector3(),hold:new THREE.Quaternion(),pole:new THREE.Vector3(),side:rig.rested(l.end).x<0?-1:1};if(l.name.startsWith('leg')){this.legs.push(r);this.part[l.upper]=LEG;}else{this.arms.push(r);this.part[l.upper]=ARM;}}
   this.hips=this.legs.length?y(this.legs[0].upper):.45;if(this.legs.length)this.thigh=rig.rested(this.legs[0].upper).distanceTo(rig.rested(this.legs[0].lower));for(let i=0;i<n;i++)this.tall=Math.max(this.tall,y(i)+this.high(i));
   // What a bone rides on: its parent, or, when it stands on the floor by itself, the highest part of the trunk below it.
@@ -51,12 +53,12 @@ export class Bend{
  /** How much of the lean is reached at a height of the resting body: a good third in the hips, all of it below the shoulders.
   * Whoever has no legs is a column, whose foot stays flat on the floor. */
  private lean(y:number){return this.legs.length?mix(.42,1,smooth(0,.42,y-this.hips)):smooth(-.05,.42,y-this.hips);}
- private high(i:number){let y=-Infinity;for(let r=0;r<RAYS.length;r++){const v=this.points[(i*RAYS.length+r)*3+1];if(v>y)y=v;}return y;}
- private deep(i:number){let y=Infinity;for(let r=0;r<RAYS.length;r++){const v=this.points[(i*RAYS.length+r)*3+1];if(v<y)y=v;}return y;}
+ private high(i:number){let y=-Infinity;for(let r=0;r<RING;r++){const v=this.points[(i*RAYS.length+r)*3+1];if(v>y)y=v;}return y;}
+ private deep(i:number){let y=Infinity;for(let r=0;r<RING;r++){const v=this.points[(i*RAYS.length+r)*3+1];if(v<y)y=v;}return y;}
  /** Highest or lowest point of a bone after its part of the bend. */
  private edge(i:number,way:1|-1){
   const m=this.rig.frames[i].elements,c=Math.cos(this.angle[i]),s=Math.sin(this.angle[i]),a=c*m[1]-s*m[2],b=c*m[5]-s*m[6],d=c*m[9]-s*m[10],y=c*m[13]-s*m[14]+this.dy[i],p=this.points;let best=-Infinity;
-  for(let k=i*RAYS.length*3,end=k+RAYS.length*3;k<end;k+=3){const v=way*(a*p[k]+b*p[k+1]+d*p[k+2]);if(v>best)best=v;}return best===-Infinity?NaN:y+way*best;
+  for(let k=(i*TURNS+this.ring[i])*RING*3,end=k+RING*3;k<end;k+=3){const v=way*(a*p[k]+b*p[k+1]+d*p[k+2]);if(v>best)best=v;}return best===-Infinity?NaN:y+way*best;
  }
  /** Lowest point of a hanging part; the next link needs a little room to lie down in. */
  private under(i:number){
@@ -76,6 +78,7 @@ export class Bend{
  apply(f:Frame,share:number,size:number):boolean{
   const r=this.rig,frames=r.frames,most=BENT/size;if(this.first<0||this.tall<most)return false;
   for(const l of this.legs)this.note(l);for(const l of this.arms)this.note(l);
+  for(let i=0;i<this.ring.length;i++){const m=frames[i].elements;this.ring[i]=Math.round(Math.atan2(-m[8],m[0])/Math.PI*TURNS+TURNS)%TURNS;}
   // Who lies or squats already has nothing to bend.
   const top=this.bow(0,0,0),k=share*smooth(0,.12,top-most);if(k<=0)return false;
   // The hips sink as far as knees can fold, and go back as far as the feet let them.

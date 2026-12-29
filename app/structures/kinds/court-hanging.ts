@@ -196,7 +196,8 @@ function lamps(b:Bench,skin:Skin){
   b.box(2.75,FLOOR-2.2,DEEP+.16,.18,.26,.2,'light');b.fixture(2.6,FLOOR-2.3,DEEP+.75,color,3.5,'hang-porch');
   // Its light falls through the rafters: the field knows storeys, so the pool on your floor has a source of its own.
   b.fixture(x,4.4,z,color,6,'hang-low');
-  b.beam([LAST.x,roofAt(LAST.x)+.1,LAST.z],[LAST.x,2.78,LAST.z],.02,.02,'black',false);shade(b,LAST.x,2.6,LAST.z,1,.2,sides);b.fixture(LAST.x,2.5,LAST.z,color,5,'hang-last');
+  // Dark from the first picture on: only the last bell lights it, and the title is drawn before any rule has spoken.
+  b.beam([LAST.x,roofAt(LAST.x)+.1,LAST.z],[LAST.x,2.78,LAST.z],.02,.02,'black',false);shade(b,LAST.x,2.6,LAST.z,1,.2,sides);b.fixture(LAST.x,2.5,LAST.z,color,0,'hang-last');
 }
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   const b=bench(kit,p.centre.x,p.centre.z+off(p),p.turn);

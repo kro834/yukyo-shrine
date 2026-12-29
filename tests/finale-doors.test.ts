@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFinale} from '../app/run-finale.ts';
 import {createMoment} from '../app/run-state.ts';
-import {Doors,type DoorSpec} from '../app/shrine-gameplay.ts';
+import {Doors} from '../app/shrine-gameplay.ts';
+import type {DoorSpec} from '../app/shrine-layout.ts';
 
 const room=(x1:number,z1:number)=>({id:`room-${x1}`,x1,x2:x1+2,z1,z2:z1+2});
 const door=(x:number,z:number,alongX:boolean,floor=0):DoorSpec=>({x,z,alongX,floor} as DoorSpec);

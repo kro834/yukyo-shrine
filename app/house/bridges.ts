@@ -114,7 +114,7 @@ export function buildRoof(kit:Kit,cover:Cover,skin:RoofSkin){
     if(sides[d]!=='ridge'||sides[e]!=='ridge')return at(d,2,e,2,0);
     const diagonal=covers.get((cx+DIR[d][0]+DIR[e][0])+','+(cz+DIR[d][1]+DIR[e][1]));return at(d,2,e,2,like(diagonal)?H:faces(next(d),e)?valley:0);
   };
-  const middle=(d:Dir):Point=>runs(d)?at(d,2,d,0,H):at(d,far(d),d,0,0),centre=at(0,0,0,0,H),slope=(...p:Point[])=>out.face(skin.roof,p,UP);
+  const STEP=2.006,middle=(d:Dir):Point=>runs(d)?at(d,2,d,0,H):at(d,far(d),d,0,0),centre=at(0,0,0,0,H),slope=(...p:Point[])=>out.face(skin.roof,p,UP);
   const along=([0,2] as const).find(d=>runs(d)&&runs((d^1) as Dir)&&!runs((d^2) as Dir)&&!runs((d^3) as Dir));
   if(along!==undefined){const back=(along^1) as Dir;for(const e of [along^2,along^3] as Dir[])slope(middle(along),corner(along,e),corner(back,e),middle(back));}
   else for(const d of [0,1] as const)for(const e of [2,3] as const){const c=corner(d,e);slope(centre,middle(d),c);slope(centre,middle(e),c);}
@@ -122,12 +122,14 @@ export function buildRoof(kit:Kit,cover:Cover,skin:RoofSkin){
     const l=(d^2) as Dir,r=(d^3) as Dir,look:Point=[DIR[d][0],0,DIR[d][1]];
     if(sides[d]==='gable'||sides[d]==='step'){
       out.face(skin.gable,[corner(d,l),middle(d),corner(d,r)],look);
-      // Over the lower roof next door the step of the wall shows.
-      if(sides[d]==='step'){const drop=Math.min(height(cover)-height(next(d)!),2.6);out.face(skin.gable,[at(d,2,l,2,0),at(d,2,r,2,0),at(d,2,r,2,-drop),at(d,2,l,2,-drop)],look);}
+      // Over the lower roof next door the step of the wall shows, before the strip that the higher ceiling hangs down there.
+      if(sides[d]==='step'){const drop=Math.min(height(cover)-height(next(d)!),2.6);out.face(skin.gable,[at(d,STEP,l,2,0),at(d,STEP,r,2,0),at(d,STEP,r,2,-drop),at(d,STEP,l,2,-drop)],look);}
     }
     if(sides[d]!=='eave'||!over)continue;
     // In a corner of the garden the eaves of both sides meet in a valley over it, whatever closes the corner behind them: each ends where the other one begins.
     const turn=(e:Dir)=>{const n=covers.get((cx+DIR[e][0]+DIR[d][0])+','+(cz+DIR[e][1]+DIR[d][1]));return !faces(next(e),d)&&like(n)&&n!.tight===cover.tight&&faces(n,(e^1) as Dir);};
+    // The slope next door ends at the wall and is steeper for it: the wedge between the two is closed.
+    for(const e of [l,r])if(sides[e]==='ridge'&&!faces(next(e),d)&&!like(covers.get((cx+DIR[e][0]+DIR[d][0])+','+(cz+DIR[e][1]+DIR[d][1]))))out.face(skin.gable,[at(e,2,d,0,H),at(e,2,d,2+over,0),at(e,2,d,2,0)],[DIR[e][0],0,DIR[e][1]]);
     const [a,b]=[l,r].map(e=>({e,t:runs(e)?turn(e)?2-over:2:far(e)}));
     out.face(skin.soffit,[at(a.e,2,d,2,0),at(a.e,a.t,d,2+over,0),at(b.e,b.t,d,2+over,0),at(b.e,2,d,2,0)],DOWN,[DIR[l][0],0,DIR[l][1]]);
     out.face(skin.soffit,[at(a.e,a.t,d,2+over+.004,-.09),at(a.e,a.t,d,2+over+.004,.03),at(b.e,b.t,d,2+over+.004,.03),at(b.e,b.t,d,2+over+.004,-.09)],look,[DIR[l][0],0,DIR[l][1]]);

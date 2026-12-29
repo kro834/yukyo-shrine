@@ -40,13 +40,13 @@ export function PauseBook(p:BookProps):ReactElement{
  const resume=()=>{if(resumeWait<=0)onResume();};
  const turn=(step:number)=>{const to=LEAVES[LEAVES.findIndex(l=>l.id===leaf)+step];if(!to)return;setLeaf(to.id);ref.current?.querySelector<HTMLElement>(`[data-leaf=${to.id}]`)?.focus({preventScroll:true});};
  useScope(ref,nav,{back:resume,turn});
- return <><div data-ui="" className="screen screen-book" inert={page!==null}><div ref={ref} className="view pause" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+ return <><div data-ui="" className="screen screen-book" data-still={p.prefs.lessMotion||undefined} inert={page!==null}><div ref={ref} className="view pause" role="dialog" aria-modal="true" aria-labelledby="pause-title">
   <header className="pause-head"><h2 id="pause-title">{STAGES[session.stage].name}</h2><p>{PLAY_MODES.find(m=>m.id===session.mode)!.name}{session.replay&&'・再訪'}</p><button type="button" className="plain" aria-label="探索に戻る" onClick={resume}><Sign name="close"/></button>{p.halt&&<p className="pause-halt" role="status">{p.halt}</p>}</header>
   <div className="pause-tabs" role="tablist" aria-label="帖">{LEAVES.map(l=><button type="button" key={l.id} role="tab" data-leaf={l.id} aria-selected={l.id===leaf} aria-controls="pause-leaf" onClick={()=>setLeaf(l.id)}><Sign name={l.sign}/><span>{l.name}</span></button>)}</div>
   <section id="pause-leaf" key={leaf} role="tabpanel" className={'leaf-'+leaf} aria-label={LEAVES.find(l=>l.id===leaf)!.name} data-scroll="" tabIndex={-1}>
    {leaf==='map'?<MapLeaf {...p} onResume={resume}/>:leaf==='lore'?<LoreLeaf {...p}/>:leaf==='notes'?<NotesLeaf notes={p.notes} onOpen={setPage}/>:<SettingsLeaf {...p}/>}
   </section>
- </div></div>{page&&<Reader page={page} nav={nav} onClose={()=>setPage(null)}/>}</>;
+ </div></div>{page&&<Reader page={page} nav={nav} still={p.prefs.lessMotion} onClose={()=>setPage(null)}/>}</>;
 }
 function MapLeaf({session,status:s,map,resumeWait,onResume,onRestart,onTitle}:BookProps){
  // The night stands still while the book is open: its own bus tells the sheet once where the reader is.
@@ -69,7 +69,7 @@ function LoreLeaf({guidance,devices,device,bindings,prefs}:BookProps){
  const seen=[...devices],[hand,setHand]=useState<Device>(device??seen.at(-1)??'kbm'),family=usePadFamily(prefs.padGlyphs);
  return <>
   <ol className="lessons">{LESSONS.map(l=><li key={l.id} data-lived={guidance.lived.includes(l.id)||undefined}>{l.id==='bead'?<svg className="sign" viewBox="0 0 24 24" aria-hidden="true"><path d={BEADS.blue.d} strokeWidth={1.3}/><circle cx={BEADS.blue.hole[0]} cy={BEADS.blue.hole[1]} r={BEADS.blue.hole[2]} data-fill=""/></svg>:<Sign name={LESSON_SIGN[l.id]}/>}<div><h3>{l.title}</h3><p>{l.line}</p></div></li>)}</ol>
-  <div className="lore-hands"><h3 className="sr">操作</h3>{seen.length>1&&<Segments name="hand" label="手元" value={hand} options={seen.map(d=>[d,DEVICE_WORD[d]] as const)} onChange={setHand}/>}<Controls device={hand} bindings={bindings} family={family}/></div>
+  <div className="lore-hands"><h3 className="sr">操作</h3>{seen.length>1&&<Segments name="hand" label="手元" value={hand} options={seen.map(d=>[d,DEVICE_WORD[d]] as const)} onChange={setHand}/>}<Controls device={hand} bindings={bindings} family={family} turned={prefs.touchMirror}/></div>
  </>;
 }
 /** The chosen note lies open; pressing it once more spreads it over the whole screen. */

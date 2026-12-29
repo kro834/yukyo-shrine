@@ -8,10 +8,10 @@ import {agedFinish} from './surface-finish.ts';
 
 export const HOTEL_MATERIALS={hotelBulb:{color:'#c4b89d',emissive:'#e2b889',emissiveIntensity:1.5,roughness:1},hotelLampShade:{color:'#d2b99a',emissive:'#bf8851',emissiveIntensity:1.1,roughness:1,side:THREE.DoubleSide},hotelLinen:{color:'#d1cfc3',roughness:.96,side:THREE.DoubleSide},hotelOak:{color:'#51463b',roughness:.55},hotelLeather:{color:'#282a28',roughness:.54},hotelBrass:{color:'#95876b',roughness:.48,metalness:.8},hotelShade:{color:'#b7ada0',roughness:1},hotelPorcelain:{color:'#c5c4bc',roughness:.22},hotelGlass:{color:'#121920',roughness:.30,metalness:.12}} as const;
 type Mat=keyof typeof HOTEL_MATERIALS|'parallelPaint'|'parallelCarpet'|'parallelVelvet'|'parallelTiles'|'parallelCeiling'|'parallelGreen'|'steel'|'black'|'light'|'coolLight'|'concrete'|'earth'|'planks'|'water';
-export type HotelAdd=(g:THREE.BufferGeometry,m:Mat)=>void;
+export type HotelAdd=((g:THREE.BufferGeometry,m:Mat)=>void)&{/** Plain boxes without a geometry of their own. */slab?:(x:number,y:number,z:number,w:number,h:number,d:number,m:Mat)=>void};
 export type HotelFixture=(x:number,y:number,z:number,color:string)=>void;
 export type HotelBed={x:number;z:number;yaw:number;width:number;/** Height of its floor. */y?:number};
-const box=(add:HotelAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:Mat,round=0)=>add((round?chamferedBox(w,h,d,round):new THREE.BoxGeometry(w,h,d)).translate(x,y,z),m);
+const box=(add:HotelAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:Mat,round=0)=>!round&&add.slab?add.slab(x,y,z,w,h,d,m):add((round?chamferedBox(w,h,d,round):new THREE.BoxGeometry(w,h,d)).translate(x,y,z),m);
 export function hotelTextureUV(g:THREE.BufferGeometry,m:string){if(!m.startsWith('hotel')||g.userData.surfaceUV==='authored')return;surfaceUV(g,m==='hotelLinen'?3.5:m==='hotelOak'?.35:1);g.userData.surfaceUV='authored';}
 export function hotelLamp(add:HotelAdd,x:number,y:number,z:number,fixture:HotelFixture,floor=0){
  box(add,x,y+.015,z,.23,.03,.23,'hotelBrass',.01);box(add,x,y+.24,z,.028,.45,.028,'hotelBrass');

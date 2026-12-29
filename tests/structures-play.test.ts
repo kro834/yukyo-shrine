@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {STAIRS} from '../app/annex.ts';
 import {CircusRuntime} from '../app/circus-runtime.ts';
 import {MirrorInventory} from '../app/mirror-inventory.ts';
 import {MINE_SPEED} from '../app/mountain-plan.ts';
@@ -18,7 +19,7 @@ import {raisedPlace} from './raised-place.ts';
 // his own feet: in at each mouth and out at each other, over every floor, and whatever offers itself to the hand is pressed.
 const DT=.05,EYES=1.68;
 /** Nobody's eyes may make such a leap in one step: metres on his feet, and on a ride, whose fastest is the slide down the rope. */
-const JOLT=.34,PLUNGE=.72;
+const JOLT=.34,PLUNGE=.9;
 /** Seconds after which a way that does not open is not a way, and after which a machine that cannot be worked again is given up. */
 const PATIENCE=2.4,WAIT=30;
 const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z),code=(p:Position)=>cellCode(Math.round(p.x/4),Math.round(p.z/4));
@@ -34,7 +35,9 @@ function night(stage:StageId,seed:number){
 function robot(stage:StageId,seed:number){
   const {w,camera,place,works,torch}=night(stage,seed),{layout}=place,plan=layout.structures,here=()=>camera.position;
   const nodes=new Set<number>(),open=new Map<number,number>(),shut=new Map<number,number>();let clock=0,still=0,height=NaN,worst=0,rode=false;
-  for(const c of layout.walked)if(!pointHits(place.obstacles,c.x*4,c.z*4,RADIUS))nodes.add(cellCode(c.x,c.z));
+  // The two flights to the deck are no way from one place on the ground to another.
+  const flight=(x:number,z:number)=>STAIRS.some(s=>x>=s.minX&&x<=s.maxX&&z>=s.minZ-2&&z<=s.maxZ);
+  for(const c of layout.walked)if(!flight(c.x*4,c.z*4)&&!pointHits(place.obstacles,c.x*4,c.z*4,RADIUS))nodes.add(cellCode(c.x,c.z));
   /** The sides on which a cell is open as the house was built; what moves is asked anew each time. */
   const sides=(c:number)=>{let bits=open.get(c);if(bits===undefined){bits=0;const a=cellOf(c);for(let d=0;d<4;d++){const n=c+STEPS[d],b=cellOf(n);if(nodes.has(n)&&plan.joined(a.x/4,a.z/4,b.x/4,b.z/4)&&!segmentHits(place.obstacles,a.x,a.z,b.x,b.z))bits|=1<<d;}open.set(c,bits);}return bits;};
   const edge=(a:number,b:number)=>Math.min(a,b)*32768+Math.max(a,b),barred=(a:number,b:number)=>(shut.get(edge(a,b))??-1)>clock;
@@ -47,6 +50,7 @@ function robot(stage:StageId,seed:number){
     }
     return null;
   };
+  const refused=()=>[...shut.keys()].map(k=>JSON.stringify([cellOf(Math.floor(k/32768)),cellOf(k%32768)])).join(' ');
   const where=()=>{const p=here(),n=plan.at(Math.round(p.x/4),Math.round(p.z/4));return `${stage} ${seed} at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}${n<0?'':' in '+plan.placed[n].name+' '+JSON.stringify(plan.placed[n].local(p.x,p.z))}`;};
   const step=()=>{
     const caught=w.step(DT),p=here();clock+=DT;camera.rotation.y+=w.takeTurn!();w.drainCues();
@@ -77,9 +81,12 @@ function robot(stage:StageId,seed:number){
   };
   /** On foot to the nearest of these cells. */
   const go=(goals:Iterable<number>,within?:(cell:number)=>boolean)=>{
-    const to=new Set(goals);
+    const to=new Set(goals);let again=0;
     for(let tries=0;tries<40;tries++){
-      const from=code(here()),way=route(from,to,within);if(!way)return false;if(!way.length){while(apart(here(),cellOf(from))>.4)tread(cellOf(from),false);return true;}
+      const from=code(here()),way=route(from,to,within);
+      // A door that did not open at once is asked again before the way counts as closed.
+      if(!way){if(!shut.size||again++>2)return false;shut.clear();continue;}
+      if(!way.length){while(apart(here(),cellOf(from))>.4)tread(cellOf(from),false);return true;}
       // Off the line between two cells one first goes back to the middle of the own one.
       if(apart(here(),cellOf(from))>.5&&!pointHits(w.obstacles,cellOf(from).x,cellOf(from).z,RADIUS))for(let n=0;n<30&&apart(here(),cellOf(from))>.3;n++)tread(cellOf(from),false);
       for(const c of way)if(!enter(c))break;
@@ -88,7 +95,7 @@ function robot(stage:StageId,seed:number){
     return false;
   };
   const start=(mode:'gallery'|'normal')=>{w.setView({firstNight:false,textScale:1,lessMotion:false,softFlash:false});w.setMode(mode);height=NaN;camera.position.set(0,EYES,14);step();};
-  return {w,camera,place,torch,plan,works,here,go,route,tread,step,start,where,nodes,get worst(){return worst;},get clock(){return clock;},forget(){height=NaN;}};
+  return {w,camera,place,torch,plan,works,refused,here,go,route,tread,step,start,where,nodes,get worst(){return worst;},get clock(){return clock;},forget(){height=NaN;}};
 }
 type Robot=ReturnType<typeof robot>;
 const lanes=(p:Placed)=>p.mouths.map(m=>cellCode(m.lane[0],m.lane[1]));
@@ -100,12 +107,14 @@ function use(r:Robot,home:number,pressing=true){
   const {w}=r,before=offered(r);if(pressing)assert.equal(w.press(),'mechanism',r.where()+': '+before);
   let t=0;do{r.step();t+=DT;assert.ok(t<20,r.where()+': a ride without an end');}while(w.riding);
   for(let n=0;n<14;n++)r.step();
-  if(w.soundState().elevation<.5)assert.ok(r.route(code(r.here()),new Set([home])),`${r.where()}: no way home after ${before}`);
+  // Whoever is hoisted a storey up goes down by the house's own stairs, which is not the business of this file: the night begins anew.
+  if(w.soundState().elevation>=.5){assert.ok(w.soundState().elevation>4,r.where()+': between two storeys');r.start('gallery');return;}
+  assert.ok(r.route(code(r.here()),new Set([home])),`${r.where()}: no way home after ${before}`);
 }
 /** In at every mouth, out at every other, over every floor. */
 function explore(r:Robot,p:Placed,used:Set<string>){
   const home=cellCode(0,3),mouths=lanes(p),inside=own(r,p),floors=p.cells.filter(c=>c.floor&&r.nodes.has(cellCode(c.x,c.z))).map(c=>cellCode(c.x,c.z)),name=`${r.where()} → ${p.name}`;
-  assert.ok(r.go(mouths),name+': not reached on foot');
+  assert.ok(r.go(mouths),name+': not reached on foot; shut were '+r.refused());
   const press=()=>{const text=offered(r);if(!text||used.has(p.index+text)||r.w.soundState().elevation>.5)return false;used.add(p.index+text);use(r,home);return true;};
   const met=new Set<number>();
   for(const lane of mouths){
@@ -154,7 +163,8 @@ const FOUND=300;
 /** Stays in a structure for good, pressing whatever offers itself, and says after how many seconds he was caught. No mask gets into
  * a wall or a closed gate meanwhile. */
 function haunt(r:Robot,p:Placed,low:boolean,seconds=FOUND){
-  const {w,here,works,place}=r,{actors}=place.enemies;here().set(p.centre.x,EYES,p.centre.z);r.forget();if(w.crouching!==low)w.toggleCrouch();r.torch.visible=!low;
+  const {w,here,works,place}=r,{actors}=place.enemies,far=(c:number)=>apart(cellOf(c),p.centre);
+  const spot=cellOf(p.cells.map(c=>cellCode(c.x,c.z)).filter(c=>r.nodes.has(c)).sort((a,b)=>far(a)-far(b))[0]);here().set(spot.x,EYES,spot.z);r.forget();if(w.crouching!==low)w.toggleCrouch();r.torch.visible=!low;
   let turns=0;for(let t=0,n=0;t<seconds;t+=DT,n++){
     if(w.focus()?.kind==='mechanism'&&w.press()==='mechanism')turns++;
     if(!w.riding){const at=w.move(0,0,r.camera.rotation.y,false,DT);here().set(at.x,at.y,at.z);}

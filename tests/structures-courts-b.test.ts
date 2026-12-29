@@ -75,7 +75,7 @@ test('the bridge of 遠見の橋 narrows without ever holding a body, and only i
 });
 
 test('each bell plants one pine beside the bridge and moves nothing else',()=>{
-  const ctx=context(),p=court(pines,'error'),rule=pines.rule!(p,ctx),groups=[...new Set(pines.movers!(p,{stage:'error',fine:true,random:()=>0}).map(m=>m.group))];
+  const ctx=context(),p=court(pines,'error'),rule=pines.rule!(p,ctx),groups=[...new Set(pines.movers!(p,{stage:'error',fine:true,random:()=>0}).map(m=>m.group))].filter(g=>g!=='curtain');
   assert.equal(groups.length,3);const shown=()=>groups.map(g=>drawn(pose(rule,g)));
   assert.deepEqual(shown(),[false,false,false]);rule.toll!(1);assert.deepEqual(shown(),[true,false,false]);rule.toll!(3);assert.deepEqual(shown(),[true,true,true]);
   assert.equal(rule.state(),0);rule.reset!();assert.deepEqual(shown(),[false,false,false]);
@@ -98,7 +98,7 @@ test('the cord reaches every lamp the court brought along, at the strength it wa
   kit.fixture=((...a:Parameters<typeof fixture>)=>{built.push(a[6]??0);return fixture(...a);}) as typeof fixture;(kit as unknown as {lampName:(n:string)=>void}).lampName=n=>{named.set(n,built.at(-1)!);built[built.length-1]=-1;};
   for(const _ of hanging.build(kit,p,{stage:'parallel',fine:true,random:seededRandom(77)}));
   assert.ok(built.length>=6);assert.deepEqual(built.filter(cd=>cd>=0),[],'no lamp without a name');
-  const ctx=context(),rule=hanging.rule!(p,ctx);rule.reset!();for(const [name,cd] of lampsOf(ctx))assert.equal(cd,name==='hang-last'?0:named.get(name),name);assert.deepEqual([...lampsOf(ctx).keys()].sort(),[...named.keys()].sort());
+  const ctx=context(),rule=hanging.rule!(p,ctx);rule.reset!();for(const [name,cd] of lampsOf(ctx))assert.equal(cd,named.get(name),name);assert.deepEqual([...lampsOf(ctx).keys()].sort(),[...named.keys()].sort());
 });
 
 test('nothing is ever shown as its mirror image: movers are drawn from outside only',()=>{
@@ -113,7 +113,17 @@ test('the curtain shuts the eyes out until somebody is close to it, and never a 
     const p=court(pines,'error',plan);let mask=false;const ctx={...context(),masksNear:()=>mask?1:0},run=new StructureRuntime(assemble([p],{stage:'error',seed:3}),ctx,[asKind(pines)]),[cloth]=run.sightDoors,at=(z:number)=>({x:0,z});
     assert.equal(run.sightDoors.length,1);assert.deepEqual({...cloth.spec},{x:0,z:-10,alongX:true});assert.equal(cloth.progress,0);
     const look=(z:number)=>{run.step(1/60,at(z),0);return cloth.progress;};
-    assert.equal(look(-8),0);assert.equal(look(-8.5),1);assert.equal(look(-11.4),1);assert.equal(look(-13),0);mask=true;assert.equal(look(5),1);mask=false;assert.equal(look(5),0);assert.equal(run.gates('masks').length,0);
+    assert.equal(look(-6.2),0);assert.equal(look(-6.6),1);assert.equal(look(-13.4),1);assert.equal(look(-13.8),0);mask=true;assert.equal(look(5),1);mask=false;assert.equal(look(5),0);assert.equal(run.gates('masks').length,0);
+  }
+});
+
+test('the curtain is raised before whoever comes, away from them and over their eyes, and never while the eyes are still shut out',()=>{
+  for(const plan of pines.plans!)for(const pace of [WALK_SPEED,5.4])for(const to of [-1,1]){
+    const p=court(pines,'error',plan),run=new StructureRuntime(assemble([p],{stage:'error',seed:3}),context(),[asKind(pines)]),[cloth]=run.sightDoors,m=new Float32Array(16);
+    /** Points of the cloth, hem to rod, in local metres: how far each stays from the eye. */
+    const gap=(z:number)=>{m.set(IDENTITY);run.pose(0,'curtain',m);let least=9;for(let h=0;h<=1.7;h+=.1){const y=m[13]-h*m[5],at=p.point(0,m[14]-h*m[6]);least=Math.min(least,Math.hypot(y-1.68,at.z-z));}return least;};
+    let raised=0;for(let z=to<0?-5:-15;Math.abs(z+10)<=5.01;z+=to*pace/60){run.step(1/60,{x:0,z},0);assert.ok(gap(z)>.12,`${to} ${pace}: cloth in the face at ${z.toFixed(2)}`);m.set(IDENTITY);run.pose(0,'curtain',m);if(m[5]<.98)assert.ok(cloth.progress===1||m[5]>.9,`open at ${z.toFixed(2)} and nothing behind`);raised=Math.max(raised,Math.abs(m[6]));}
+    assert.ok(raised>.99);for(let i=0;i<60;i++)run.step(1/60,{x:0,z:5},0);m.set(IDENTITY);run.pose(0,'curtain',m);assert.equal(m[5],1);
   }
 });
 
@@ -156,6 +166,15 @@ test('the hollow under the quilt hides a crouched body until the second bell, th
   const [full,...rest]=run.gates('masks');assert.equal(rest.length,0);assert.ok(inside.x>full.minX&&inside.x<full.maxX&&inside.z>full.minZ&&inside.z<full.maxZ);
   assert.equal(lampsOf(ctx).get('grand'),5);const out=run.evict(inside,.1);assert.ok(out&&(out.x!==inside.x||out.z!==inside.z));
   run.reset();assert.equal(run.gates('masks').length,0);assert.equal(lampsOf(ctx).get('grand'),12);
+});
+
+test('every lamp of the giant room burns in its own storey: none of the upper ones hangs over the bed',()=>{
+  // The game counts a lamp over a floor with a height of its own to the ground storey, whatever height it hangs at. The walls went dark above 4.62 m.
+  for(let turn=0;turn<8;turn++){
+    const p=room('shrine',turn),lift=createStructureLift({placed:[p]}),kit=createBuildKit({stage:'shrine',seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile:false,obstacles:[],site:{} as never}),{fixture}=kit;let upper=0;
+    kit.fixture=((...a:Parameters<typeof fixture>)=>{if(a[1]>4.62){upper++;assert.equal(a[4],4.8);assert.equal(lift(a[0],a[2]),null,'turn '+turn);}return fixture(...a);}) as typeof fixture;
+    for(const _ of grand.build(kit,p,{stage:'shrine',fine:true,random:seededRandom(77)}));assert.equal(upper,3);
+  }
 });
 
 test('what the bells change in the giant room',()=>{

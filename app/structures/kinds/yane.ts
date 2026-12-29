@@ -140,7 +140,8 @@ function turret(work:Work){
   sides((f,k)=>{
     const face=(s0:number,s1:number,y0:number,y1:number,out:number,key:MaterialKey)=>b.quad(key,f(s0,out,y0),f(s1,out,y0),f(s1,out,y1),f(s0,out,y1)),w=TURRET-.12;
     face(-w,w,foot,sill,w-.02,look.post);face(-w,w,sill,top-.55,w-.10,look.turret);face(-w,w,top-.55,top+(head==='box'||head==='shaft'?0:.42),w-.02,look.turret==='plaster'?'dark':look.turret);
-    face(-1.02,1.02,sill+.12,top-.75,w-.07,look.glow);
+    // Paper is lost in the fog at thirty metres; a lamp behind it is not.
+    face(-1.02,1.02,sill+.12,top-.75,w-.07,look.glow==='washiLit'?'light':look.glow);
     for(const [y,h] of [[sill,.14],[top-.55,.18]])b.beam(f(-w,w,y),f(w,w,y),.16,h,look.post,false);
     const p=f(-w,w,0);b.box(p[0],(foot+top)/2+.1,p[2],.24,top-foot+.2,.24,look.post,ALL&~PY&~NY);
     if(fine)for(const s of [-1.05,1.05]){const q=f(s,w-.02,0);b.box(q[0],(sill+top-.55)/2,q[2],.13,top-.55-sill,.13,look.post,ALL&~PY&~NY);}

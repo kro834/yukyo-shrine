@@ -47,11 +47,12 @@ export type TatamiRectangle = {
   variation?: number;
 };
 
-type Buffer = { position: number[]; normal: number[]; uv: number[]; index: number[] };
+type Buffer = { position: Float32Array; normal: Float32Array; uv: Float32Array; index: Uint32Array; vertices: number; indices: number };
 type Point = readonly [number, number, number];
 type Normal = readonly [number, number, number];
 type QuadUV = readonly [number, number, number, number, number, number, number, number];
-const empty = (): Buffer => ({ position: [], normal: [], uv: [], index: [] });
+/** Room for a number of rectangles: how many a floor has is known before the first is laid. */
+const room = (quads: number): Buffer => ({ position: new Float32Array(quads * 12), normal: new Float32Array(quads * 12), uv: new Float32Array(quads * 8), index: new Uint32Array(quads * 6), vertices: 0, indices: 0 });
 
 /**
  * Whole-mat layout for a rectangular floor box. It leaves a continuous threshold
@@ -86,10 +87,10 @@ export function tatamiPlacementsForRectangle(rect: TatamiRectangle): TatamiPlace
 }
 
 function vertex(buffer: Buffer, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) {
-  const index = buffer.position.length / 3;
-  buffer.position.push(x, y, z);
-  buffer.normal.push(nx, ny, nz);
-  buffer.uv.push(u, v);
+  const index = buffer.vertices++, o = index * 3;
+  buffer.position[o] = x; buffer.position[o + 1] = y; buffer.position[o + 2] = z;
+  buffer.normal[o] = nx; buffer.normal[o + 1] = ny; buffer.normal[o + 2] = nz;
+  buffer.uv[index * 2] = u; buffer.uv[index * 2 + 1] = v;
   return index;
 }
 
@@ -102,17 +103,17 @@ function quad(
   vertex(buffer, ...b, ...normal, uv[2], uv[3]);
   vertex(buffer, ...c, ...normal, uv[4], uv[5]);
   vertex(buffer, ...d, ...normal, uv[6], uv[7]);
-  const ab=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),ac=new THREE.Vector3(c[0]-a[0],c[1]-a[1],c[2]-a[2]);
-  if(ab.cross(ac).dot(new THREE.Vector3(...normal))<0)buffer.index.push(base,base+2,base+1,base,base+3,base+2);
-  else buffer.index.push(base,base+1,base+2,base,base+2,base+3);
+  const px=b[0]-a[0],py=b[1]-a[1],pz=b[2]-a[2],qx=c[0]-a[0],qy=c[1]-a[1],qz=c[2]-a[2];
+  const turned=(py*qz-pz*qy)*normal[0]+(pz*qx-px*qz)*normal[1]+(px*qy-py*qx)*normal[2]<0,second=turned?2:1,third=turned?1:2,{index}=buffer;
+  let i=buffer.indices;buffer.indices+=6;index[i++]=base;index[i++]=base+second;index[i++]=base+third;index[i++]=base;index[i++]=base+second+1;index[i]=base+third+1;
 }
 
 function finish(buffer: Buffer) {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(buffer.position, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(buffer.normal, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(buffer.uv, 2));
-  geometry.setIndex(buffer.index);
+  geometry.setAttribute('position', new THREE.BufferAttribute(buffer.position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(buffer.normal, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(buffer.uv, 2));
+  geometry.setIndex(new THREE.BufferAttribute(buffer.index, 1));
   geometry.computeVertexNormals();
   geometry.userData.surfaceUV='authored';
   geometry.computeBoundingSphere();
@@ -127,7 +128,8 @@ function finish(buffer: Buffer) {
  * is never sampled by this geometry because cloth is a separate material.
  */
 export function createTatamiGeometry(placements: readonly TatamiPlacement[]): TatamiGeometry {
-  const reed = empty(), border = empty();
+  // 45 fields of straw and two folded ends; two strips of cloth with an edge each.
+  const reed = room(placements.length * 47), border = room(placements.length * 4);
   const hw = TATAMI.width / 2, hl = TATAMI.length / 2, b = TATAMI.border;
   const columns = 5, rows = 9; // 5 * 9 * 2 = 90 top triangles per mat.
 

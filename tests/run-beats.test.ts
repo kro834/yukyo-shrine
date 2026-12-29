@@ -112,6 +112,12 @@ test('its eyes are open while it stands: whoever comes close with a light is hun
  n.wait(2,()=>e.brain.mode==='chase');assert.equal(e.brain.mode,'chase');assert.ok(!n.beats.act);
 });
 
+test('one that nobody saw was none: the place and the night keep theirs',()=>{
+ const n=night();settle(n);approach(n,0,{until:()=>n.beats.act?.phase==='stand'});assert.equal(n.beats.act?.phase,'stand');assert.equal(n.beats.count,0);
+ n.walk({x:courtX(0,n.courts)*4,z:88});n.wait(STAGING.stay*2+4,()=>!n.beats.act);assert.ok(!n.beats.act);assert.equal(n.beats.count,0);assert.equal(n.tension.glimpses,0);
+ n.wait(10);approach(n);assert.equal(n.beats.count,1);
+});
+
 test('whoever turns back finds nobody, and the place is not used up',()=>{
  const n=night();settle(n);approach(n,0,{until:()=>n.beats.act?.phase==='wait'});n.walk({x:0,z:88});n.wait(STAGING.wait+20);assert.ok(!n.beats.act);assert.equal(n.stood.length,0);assert.equal(n.beats.count,0);
  n.wait(10);approach(n);assert.equal(n.stood.length,1);

@@ -38,7 +38,7 @@ export function createBeats(plan:CorridorPlan,relief:Pick<Relief,'blocked'|'lift
    // Over the garden, and for 双廊 a little ahead or behind, as if it kept pace.
    let over=0;const n=Math.max(ax,az);for(let i=1;i<n;i++)over+=green[(Math.round(w.x+(s.x-w.x)*i/n)+64)*128+Math.round(w.z+(s.z-w.z)*i/n)+64];if(!over)return 0;return kind==='level'?(s.section==='bridge'?0:1+over/4-Math.abs(m-15)/10):1+over-(ax&&az?1:0);};
   for(const w of cells){yield;for(const s of cells){const m=Math.hypot(w.x-s.x,w.z-s.z)*4;if(m<BEAT_REACH.near||m>BEAT_REACH.far)continue;const score=value(w,s,m);if(score<=0||score<=(many>1?best.get(s)?.score??0:top))continue;const from=[w.x,w.z] as const,to=[s.x,s.z] as const;if(!sees(from,to))continue;
-   const out=DIR.map(([a,c])=>[s.x+a,s.z+c] as const).find(([x,z])=>walk(x,z)&&joined(s.x,s.z,x,z)&&!sees(from,[x,z]));if(!out)continue;top=Math.max(top,score);best.set(s,{score,beat:{building:b.index,kind,watch:from,stand:to,leave:out,metres:Math.round(m*10)/10}});}}
+   const out=DIR.map(([a,c])=>[s.x+a,s.z+c] as const).find(([x,z])=>walk(x,z)&&joined(s.x,s.z,x,z)&&!sees(from,[x,z]));if(!out)continue;top=Math.max(top,score);/* Of equals the first to get there. */best.delete(s);best.set(s,{score,beat:{building:b.index,kind,watch:from,stand:to,leave:out,metres:Math.round(m*10)/10}});}}
   const list:Beat[]=[];for(const {beat} of [...best.values()].sort((p,q)=>q.score-p.score))if(list.length<many&&list.every(o=>Math.hypot(o.stand[0]-beat.stand[0],o.stand[1]-beat.stand[1])>=APART))list.push(beat);
   return list;}
  return Object.assign((building:number):Beat|null=>finish(search(building))[0]??null,{search});

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {atOnce} from './build-progress.ts';
 import {chamferedBox} from './chamfered-box.ts';
 import {composeFinish} from './material-finish.ts';
 import {KANA} from './districts.ts';
@@ -117,11 +118,13 @@ export function lanternGeometry(family:Family){
 
 /** Tileable grain, one material per channel: wood fibre, stone, rust, washi. A picture instead of noise in the shader,
  * because only a picture can be filtered at a distance. */
-function grainPicture(size=256){
- const data=new Uint8Array(size*size*4);
+const GRAIN=256;let grains:Uint8Array<ArrayBuffer>|undefined;
+/** Works out wood, stone, rust and paper of the lanterns, a few rows at a time: the same bytes in every world, so once for a page. */
+export function* raiseGrain():Generator<void,Uint8Array<ArrayBuffer>>{
+ if(grains)return grains;const size=GRAIN,data=new Uint8Array(size*size*4);
  const hash=(x:number,y:number,s:number)=>{let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(s,2246822519);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
  const noise=(u:number,v:number,fx:number,fy:number,s:number)=>{const x=u*fx,y=v*fy,i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,p=a*a*(3-2*a),q=b*b*(3-2*b),i1=(i+1)%fx,j1=(j+1)%fy;return (hash(i,j,s)*(1-p)+hash(i1,j,s)*p)*(1-q)+(hash(i,j1,s)*(1-p)+hash(i1,j1,s)*p)*q;};
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+ for(let y=0;y<size;y++){if(y%32===31)yield;for(let x=0;x<size;x++){
   const u=x/size,v=y/size,o=(y*size+x)*4,bend=(noise(u,v,3,3,1)-.5)*.05,w=((u+bend)%1+1)%1;
   const wood=.45*noise(w,v,26,2,2)+.33*noise(w,v,90,3,3)+.22*noise(w,v,128,9,4);
   const stone=.40*noise(u,v,7,7,5)+.30*noise(u,v,31,31,6)+.30*noise(u,v,128,128,7);
@@ -129,8 +132,11 @@ function grainPicture(size=256){
   // Long fibres lie in every direction in hand-made paper.
   const fibre=Math.max(noise(w,v,110,6,11),noise(u,((v+bend)%1+1)%1,6,110,12)),washi=.5*noise(u,v,8,8,13)+.5*Math.max(0,fibre-.45)/.55;
   data[o]=wood*255;data[o+1]=stone*255;data[o+2]=rust*255;data[o+3]=washi*255;
- }
- const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
+ }}
+ return grains=data;
+}
+function grainPicture(){
+ const t=new THREE.DataTexture(atOnce(raiseGrain()),GRAIN,GRAIN,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
 }
 const CELL=160,COLUMNS=5;
 /** The district's letter in ink, 25 in one picture. Drawn again once the game's own typeface has arrived. */

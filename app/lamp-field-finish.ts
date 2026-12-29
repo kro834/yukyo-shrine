@@ -68,6 +68,10 @@ const NIGHT=`
   }
   lampOpen=min(1.0,${N.sky}*lampAir+${(1-N.sky).toFixed(2)}*lampMoon);lampSilver=mix(${MOON.boards},vec3(${MOON.garden}),smoothstep(.4,.9,lampAir));
  }`;
+/** A lamp under a roof reaches the garden over the sill of a window or a rail, and the map knows no heights. Close to the house what
+ * stands upright lies in the shadow of the wall below that sill: there the lamp is seen steeper than .66 in 1, or one metre and a half
+ * lower at the edge of its own cell. */
+const SILL=(lift:number)=>`if(lampAir>.9&&lampFace.y<.5){float steep=lampVector.y-.66*max(abs(lampVector.x),abs(lampVector.z));if(steep>-.2&&textureLod(lampField,vec3((lampPlace.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0).a<.5)lampLit*=1.0-.9*smoothstep(-.2,.2,steep);}`;
 function lightLoop(sag:boolean,lift:number|null){
  // Most lights miss most pixels: skip the reflection model where a light contributes nothing.
  let chunk=begin.split(direct).join('if ( directLight.visible ) { '+direct+' }');
@@ -80,6 +84,7 @@ function lightLoop(sag:boolean,lift:number|null){
  float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x,lampMoon=lampOpen,lampAir=lampOpen;vec3 lampBounce=vec3(0.0),lampSilver=vec3(1.0);${lift===null?'':NIGHT}
  if(lampLit>.0005){
   vec3 lampOffset=lampSample.xyz/lampSample.w,lampPlace=vec3(lampFrom.x+lampOffset.x,lampLow+lampUv.z*4.8+lampOffset.z,lampFrom.z+lampOffset.y),lampVector=lampPlace-lampAt;
+  ${lift===null?'':SILL(lift)}
   ${sag?'lampLit*=lampVoltage(lampPlace);':''}
   // One lamp nearby is drawn as a real light with shadows; the map steps back around it, but only within that light's
   // cone, or the walls beside the lamp would darken as one walks up to it.
@@ -124,7 +129,7 @@ export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/**
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
 export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
- composeFinish(material,'lamp-field-v6'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+ composeFinish(material,'lamp-field-v7'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
   Object.assign(shader.uniforms,uniforms);const kind=sag+'|'+lift;let loop=patched.get(kind);if(!loop)patched.set(kind,loop=lightLoop(sag,lift));
   // A shade finish that ran before this one asks how brightly the lamp inside burns.
   const shade=shader.fragmentShader.includes('LAMP_SHADE');

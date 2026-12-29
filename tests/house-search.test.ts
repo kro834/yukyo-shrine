@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMountainPlan} from '../app/mountain-plan.ts';
 import {createCircusPlan} from '../app/circus-plan.ts';
+import {createSketch} from '../app/map-sketch.ts';
+import {createSectorLayout} from '../app/sector-layout.ts';
 import {lanternBlocker,lanternSites} from '../app/crossing-lanterns.ts';
 import {key,stairSide} from '../app/corridor-plans.ts';
 import {districts} from '../app/districts.ts';
@@ -78,4 +80,8 @@ test('a body goes wherever a mask goes, in a way of 1.2 m at least, and through 
 test('nobody starts inside something, shut in, or beside the visitor',()=>{
  for(const {id,enemies,enemyWalls,body} of HOUSES)for(const e of enemies.actors){if(e.homeFloor>=1)continue;const k=cellOf(e.home),who=`${id}: ${e.kind} at ${k}`;
   assert.ok(enemies.nodes.has(k),who);assert.ok(!pointHits(enemyWalls,e.home.x,e.home.z,R),who+' stands in something');assert.ok(body.near(e.home,.3),who+' is shut in');assert.ok(Math.hypot(e.home.x-SPAWN.x,e.home.z-SPAWN.z)>=18,who+' beside the start');}
+});
+test('a court that a building has swallowed whole keeps nobody from entering the house',()=>{
+ // 深淵/3: every cell of a well lies under a structure, and the map asked for the middle of nothing.
+ const layout=createSectorLayout(3,'abyss');assert.ok(layout.plan.gardens.some(g=>!g.cells.length&&g.motif==='well'),'the example has moved');assert.ok(createSketch(layout).marks.length);
 });

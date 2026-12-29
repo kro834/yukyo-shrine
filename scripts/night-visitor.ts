@@ -13,12 +13,12 @@ export const CHARACTERS:readonly Character[]=['careful','typical','runner'];
 /** What makes one of them: seconds until he understands, metres from which a mask worries him, how much of the way he runs, and when he
  * reaches for his tools. `misses`: how often he leaves a room or passes a thing without having looked. */
 export const TRAITS={
- careful:{startle:.4,wary:26,hide:9,runs:0,flash:8.5,stop:5.5,aim:.12,shuts:1,reads:.9,misses:.03,curious:.35,lanterns:1,bank:2,tools:.95,red:false},
- typical:{startle:.65,wary:16,hide:5,runs:.33,flash:5.5,stop:3.6,aim:.3,shuts:.75,reads:.35,misses:.15,curious:.6,lanterns:.8,bank:3,tools:.7,red:true},
- runner:{startle:.5,wary:8,hide:1,runs:.85,flash:4.5,stop:2.8,aim:.4,shuts:.2,reads:0,misses:.3,curious:.15,lanterns:.35,bank:9,tools:.35,red:true},
+ careful:{startle:.4,wary:26,hide:9,runs:0,flash:9,stop:5.5,aim:.12,shuts:1,reads:.9,misses:.03,curious:.35,lanterns:1,bank:2,tools:.95,red:false},
+ typical:{startle:.65,wary:16,hide:5,runs:.33,flash:7.5,stop:3.6,aim:.3,shuts:.75,reads:.35,misses:.15,curious:.6,lanterns:.8,bank:3,tools:.7,red:true},
+ runner:{startle:.5,wary:8,hide:1,runs:.85,flash:6.5,stop:2.8,aim:.35,shuts:.2,reads:0,misses:.3,curious:.15,lanterns:.35,bank:9,tools:.35,red:true},
 } as const;
 export type Seen=Sighting&{/** when last, when first in this meeting, and from how far */at:number;since:number;first:number;/** metres nearer than a second ago */nearing:number;was:number;wasAt:number};
-type Errand={kind:'bead'|'bundle'|'thing'|'lantern'|'door'|'way'|'altar'|'gold'|'stairs'|'plate'|'away'|'stroll';route:number[];end:Position|null;score:number;key:string;floor:Floor;run?:boolean};
+type Errand={kind:'bead'|'bundle'|'thing'|'lantern'|'door'|'way'|'altar'|'gold'|'stairs'|'plate'|'away'|'stroll';route:number[];end:Position|null;score:number;key:string;floor:Floor;run?:boolean;/** what is still to be looked at in a building */about?:Position[]};
 export type Use='flash'|'stop'|'ward'|'bell'|'mirror';
 const PURSUED=new Set(['chase','startle','trace']);
 export class Visitor{
@@ -29,13 +29,14 @@ export class Visitor{
  readonly mine=new Flood();readonly theirs=new Flood();private readonly last:Last;
  private errand:Errand|null=null;private wait=0;private spin=0;private startled=0;private fleeing=false;private safeFor=9;private hiding=0;private calmUntil=0;private halt=0;private toss:number|null=null;private aiming=-1;private glance=0;private glanceAt=0;
  private readonly refused=new Map<string,number>();private readonly machineAt=new Map<string,number>();private readonly kana=new Map<number,string>();private readonly told=new Map<string,{colour:string;count:number|null;lean:number|null}>();
- private here:Floor=0;private cell=-1;private room=0;private rethink=0;private wardAt=-9;private duck=0;private rode=0;private kindle=0;private scan=0;private readFor=0;private readKey='';private dodged=0;private pacing=0;private blockedAt=-9;private climb:Position|null=null;private flash:boolean;
+ private here:Floor=0;private cell=-1;private room=0;private rethink=0;private wardAt=-9;private duck=0;private rode=0;private kindle=0;private scan=0;private readFor=0;private readKey='';private dodged=0;private willing=true;private moved=0;private pacing=0;/** Where he came from, when he hides. */private watchful=0;private blockedAt=-9;private climb:Position|null=null;private flash:boolean;
  constructor(world:World,who:Character,seed:number,flash=true){
   this.world=world;this.who=who;this.traits=TRAITS[who];this.flash=flash;this.eyes=new Eyes(world);this.feet=new Feet(world,this.eyes);this.sheet=new Sheet(()=>world.w.mapSource()!);
   this.random=seededRandom((Math.imul(seed,7919)^0xabc^who.length*0x51d)>>>0);this.last=new Last(this);
  }
  get p():Position{return this.world.camera.position;}
- get chased(){return this.fleeing;}
+ /** What he is about, in more words: for the list of stands. */
+ get doing(){const e=this.errand,n=e?.route[0],m=n===undefined?e?.end:middle(n);return this.mood+(e?` ${e.kind} ${e.route.length} cells`+(m?` to ${m.x.toFixed(0)},${m.z.toFixed(0)}`:''):'')+(this.feet.stuck>.3?' held':'');}
 
  // ---- What he sees and hears
  private watch(){
@@ -63,7 +64,7 @@ export class Visitor{
   }
  }
  /** He wakes somewhere else, with empty hands and nothing left of his plan. */
- caught(){this.errand=null;this.seen.clear();this.inView.length=0;this.fleeing=false;this.toss=null;this.startled=this.hiding=this.wait=this.spin=this.halt=this.kindle=this.scan=this.readFor=0;this.aiming=-1;this.safeFor=9;this.calmUntil=0;this.climb=null;this.feet.dropped();this.last.reset();this.wait=1.2;}
+ caught(){this.errand=null;this.seen.clear();this.inView.length=0;this.fleeing=false;this.toss=null;this.startled=this.hiding=this.wait=this.spin=this.halt=this.kindle=this.scan=this.readFor=0;this.aiming=-1;this.moved=0;this.safeFor=9;this.calmUntil=0;this.climb=null;this.feet.dropped();this.last.reset();this.wait=1.2;}
 
  // ---- One moment
  act(dt:number){
@@ -97,9 +98,9 @@ export class Visitor{
  pursuer(within=4):Seen|null{let best:Seen|null=null;for(const s of this.seen.values())if(this.t-s.at<within&&PURSUED.has(s.read)&&Math.abs(s.floor-this.world.rules.view.elevation)<2&&(!best||s.distance<best.distance))best=s;return best;}
  /** What it costs him to enter a cell while he remembers whom he saw where, and where the bell has called them. */
  dearness(edge=14){
-  const {w}=this.world,spots=[...this.seen.values()].filter(s=>this.t-s.at<28&&s.read!=='stunned'&&(s.floor<2.4?0:s.floor<7?1:2)===this.here).map(s=>({x:s.x,z:s.z,near:s.read==='sleep'?5:edge,steep:s.read==='sleep'?20:4}));
-  const n=w.nightStatus(),toll=(n.state==='warning'||n.state==='hunt')&&w.marks().toll,spot=toll?this.along(toll.angle,toll.distance):null;
-  return (i:number)=>{const m=middle(i);let c=0;for(const s of spots){const d=Math.hypot(s.x-m.x,s.z-m.z);if(d<s.near)c+=(s.near-d)*s.steep+(d<4?60:0);}if(spot&&this.here===0&&Math.hypot(spot.x-m.x,spot.z-m.z)<26)c+=24;return c;};
+  const {w}=this.world,spots=[...this.seen.values()].filter(s=>this.t-s.at<28&&s.read!=='stunned'&&(s.floor<2.4?0:s.floor<7?1:2)===this.here).map(s=>({x:s.x,z:s.z,near:s.read==='sleep'?5:this.t-s.at<12?edge*1.6:edge,steep:s.read==='sleep'?20:4}));
+  const n=w.nightStatus(),toll=(n.state==='warning'||n.state==='hunt')&&w.marks().toll,spot=toll?this.along(toll.angle,toll.distance):null,out=!!toll&&toll.distance>27;
+  return (i:number)=>{const m=middle(i);let c=0;for(const s of spots){const d=Math.hypot(s.x-m.x,s.z-m.z);if(d<s.near)c+=(s.near-d)*s.steep+(d<4?60:0);}if(spot&&this.here===0&&Math.hypot(spot.x-m.x,spot.z-m.z)<31)c+=out?160:24;return c;};
  }
  private threatened(dt:number):boolean{
   const {w}=this.world,{traits:c,t}=this,known=w.known(),chase=known.state==='chase',n=w.nightStatus();
@@ -108,26 +109,35 @@ export class Visitor{
    if(!this.fleeing){
     // First a start, longer when it comes from behind.
     this.startled+=dt;const it=this.pursuer(1);this.mood='startled';
-    if(this.startled<c.startle+(it?0:.35)){this.feet.rest(dt,it?toward(this.p,it):null);return true;}
-    this.fleeing=true;this.errand=null;this.rethink=0;this.halt=0;this.kindle=0;if(w.crouching)w.toggleCrouch();
+    // Whom he has been watching startles him less.
+    const expected=!!it&&(this.t-it.since>1.5||this.hot()!==null);
+    if(this.startled<(expected?c.startle*.55:c.startle+(it?0:.35))){this.feet.rest(dt,it?toward(this.p,it):this.world.camera.rotation.y+1.5);return true;}
+    this.fleeing=true;this.willing=this.random()<c.tools;this.errand=null;this.rethink=0;this.halt=0;this.kindle=0;if(w.crouching)w.toggleCrouch();
    }
-  }else{this.startled=0;this.safeFor+=dt;if(this.fleeing&&this.safeFor>1&&(!this.errand||this.safeFor>3.5)){this.fleeing=false;this.errand=null;this.hiding=c.hide*(.7+this.random()*.6);}}
+  }else{this.startled=0;this.safeFor+=dt;if(this.fleeing&&this.safeFor>1&&(!this.errand||this.safeFor>3.5)){this.fleeing=false;this.errand=null;this.hiding=c.hide*(.7+this.random()*.6);this.watchful=turn(this.world.camera.rotation.y+Math.PI);}}
   if(this.fleeing){this.toss=null;this.flee(dt);return true;}
   // The bell flies to where he looks: he turns away from the mask first.
   if(this.toss!==null){this.feet.rest(dt,this.toss);if(Math.abs(turn(this.toss-this.world.camera.rotation.y))<.1){this.use('bell');this.toss=null;}return true;}
   const near=this.nearest(),warned=w.noticeLevel()>.4;
   if(near&&(near.read==='chase'||near.distance<3.2)&&near.read!=='sleep'&&this.halt<=0){this.dodge(dt,near,true);return true;}
-  if(this.errand?.kind==='away'){this.mood='away';this.light=this.who==='runner';if(this.follow(dt,!!this.errand.run))return true;this.errand=null;this.hiding=Math.max(this.hiding,Math.min(4,c.hide*.5));}
+  if(this.errand?.kind==='away'){this.mood='away';this.light=this.who==='runner';if(this.follow(dt,!!this.errand.run))return true;this.errand=null;
+   // Round one corner only, and it comes this way: farther.
+   const it=this.hot();if(it&&this.moved<3&&this.shelter(it,known.state==='search'&&this.who!=='careful')){this.moved++;return true;}
+   this.moved=0;this.hiding=Math.max(this.hiding,Math.min(4,c.hide*.5));this.watchful=turn(this.world.camera.rotation.y+Math.PI);}
   if(near&&near.read!=='sleep'&&near.distance<c.wary&&(t>this.calmUntil||near.distance<c.wary*.5&&near.nearing>.5||warned)){this.dodge(dt,near,warned);return true;}
-  if((n.state==='warning'||n.state==='hunt'&&this.who!=='runner')&&this.here===0){const toll=w.marks().toll;if(toll&&toll.distance<28&&this.leave(this.along(toll.angle,toll.distance),n.left)){this.follow(dt,!!this.errand!.run);return true;}}
+  // They look for him, and he knows from where they come.
+  if(known.state==='search'&&this.hiding<=0&&this.who!=='runner'){const it=this.hot();if(it&&this.shelter(it,this.who!=='careful')){this.moved=1;return true;}}
+  if((n.state==='warning'||n.state==='hunt'&&this.who!=='runner')&&this.here===0){const toll=w.marks().toll;if(toll&&toll.distance<27&&this.leave(this.along(toll.angle,toll.distance),n.left)){this.follow(dt,!!this.errand!.run);return true;}}
   if(this.hiding>0){
    this.hiding-=dt;this.mood='hide';this.light=this.who==='runner';if(this.who==='careful'&&!w.crouching&&this.hiding>2)w.toggleCrouch();
-   if(near&&near.distance<8&&near.nearing>.4){this.hiding=0;this.dodge(dt,near,true);return true;}
-   this.feet.rest(dt,this.world.camera.rotation.y+.5*Math.sin(t*1.3)*dt*4);if(this.hiding<=0||known.state==='none'&&this.hiding<c.hide*.3){this.hiding=0;if(w.crouching)w.toggleCrouch();}return true;
+   if(near&&near.distance<10&&near.nearing>.4){this.hiding=0;this.dodge(dt,near,true);return true;}
+   const hot=this.hot();this.feet.rest(dt,(hot?toward(this.p,hot):this.watchful)+.9*Math.sin(t*1.7));if(this.hiding<=0||known.state==='none'&&!hot&&this.hiding<c.hide*.3){this.hiding=0;if(w.crouching)w.toggleCrouch();}return true;
   }
   if(w.crouching&&t>this.duck)w.toggleCrouch();
   return false;
  }
+ /** Somebody awake who was close to him a few seconds ago and has not been seen to go away. */
+ private hot():Seen|null{let best:Seen|null=null,near=18;for(const s of this.seen.values()){const d=apart(this.p,s);if(this.t-s.at<9&&s.nearing>-.5&&s.read!=='sleep'&&s.read!=='stunned'&&Math.abs(s.floor-this.world.rules.view.elevation)<2&&d<near){best=s;near=d;}}return best;}
  private nearest(){let best:Seen|null=null;for(const s of this.inView){const m=this.seen.get(s.id)!;if(s.read!=='stunned'&&(!best||s.distance<best.distance))best=m;}return best;}
  /** A mask that has not found him yet: light out, let it pass, or out of its sight. */
  private dodge(dt:number,it:Seen,urgent:boolean){
@@ -145,8 +155,8 @@ export class Visitor{
  }
  /** The nearest known place that it cannot see from where it stands. */
  private shelter(it:Position,run:boolean){
-  const {mine}=this,ink=this.sheet.ink(this.here);mine.run(ink,this.cell,this.dearness(9),this.sheet.shut,160);let best=-1,least=Infinity;
-  for(let i=0;i<mine.price.length;i++){if(!mine.reaches(i)||mine.metres[i]<8||mine.metres[i]>52)continue;const m=middle(i),d=apart(m,it);if(d<8)continue;const s=mine.price[i]-Math.min(30,d)*.8;if(s<least&&!this.eyes.clear(m,it)){best=i;least=s;}}
+  const {mine}=this,ink=this.sheet.ink(this.here);mine.run(ink,this.cell,this.dearness(9),this.sheet.shut,160);let best=-1,least=Infinity;const from=Math.min(16,apart(this.p,it));
+  for(let i=0;i<mine.price.length;i++){if(!mine.reaches(i)||mine.metres[i]<8||mine.metres[i]>60)continue;const m=middle(i),d=apart(m,it);if(d<14||d<from+5)continue;const s=mine.price[i]-Math.min(40,d)*1.3+(this.sheet.ways(this.here,i)<2?14:0);if(s<least&&!this.eyes.clear(m,it)){best=i;least=s;}}
   if(best<0)return false;this.errand={kind:'away',route:mine.way(best),end:null,score:0,key:'away',floor:this.here,run};return true;
  }
  /** Out of the circle to which the bell calls. */
@@ -158,12 +168,18 @@ export class Visitor{
  }
  private flee(dt:number){
   const {w}=this.world,{traits:c}=this;this.mood='flee';const it=this.pursuer(),still=w.abilities().stop.active>0;w.hold(this.random()<c.shuts);
-  if(it&&it.at===this.t&&!still&&this.defend(dt,it))return;
-  this.rethink-=dt;if(this.rethink<=0||!this.errand){this.rethink=1.6;this.refuge(it);}
+  if(it&&!still&&(it.at===this.t||this.willing&&this.t-it.at<2.5&&it.distance<c.flash&&this.ready())&&this.defend(dt,it))return;
+  this.rethink-=dt;const ahead=this.barred();if(ahead&&this.rethink<1.1)this.rethink=0;
+  if(this.rethink<=0||!this.errand){this.rethink=1.6;if(!this.errand||ahead||it&&it.at===this.t||this.errand.route.length<3)this.refuge(it??this.pursuer(12));}
   // A look over the shoulder, as long as nobody is in sight.
   let gaze:number|null=null;if(this.who!=='runner'){if(this.t>this.glanceAt){this.glance=.35;this.glanceAt=this.t+2+this.random()*1.5;}if((this.glance-=dt)>0)gaze=it?toward(this.p,it):turn(this.world.camera.rotation.y+2.4);}
   const f=w.focus();if(f?.kind==='mechanism'&&/飛び降りる|つたう/.test(f.detail)&&this.random()<.5){w.press();this.machines++;return;}
   if(!this.errand||!this.follow(dt,true,gaze)){this.errand=null;if(!it)this.feet.rest(dt,turn(this.world.camera.rotation.y+2.4));else{const away=toward(it,this.p),p=this.p,to=[0,.7,-.7,1.4,-1.4].map(a=>({x:p.x-Math.sin(away+a)*4,z:p.z-Math.cos(away+a)*4})).find(q=>this.feet.open(p,q));if(to)this.feet.go([to],.4,true,dt);else{this.last_stand();this.feet.rest(dt,toward(p,it));}}}
+ }
+ private ready(){const {burst}=this.world.w.abilities();return this.flash&&burst.left<=0&&!burst.struck;}
+ /** Somebody awake stands where he is running to. */
+ private barred(){
+  const {route}=this.errand??{route:[]};for(const s of this.inView)if(s.read!=='sleep'&&s.read!=='stunned'&&s.distance<26)for(let k=0;k<Math.min(7,route.length);k++)if(apart(middle(route[k]),s)<7)return true;return false;
  }
  /** Nowhere to go: whatever is left in the hands. */
  private last_stand(){if(!this.use('flash'))if(!this.use('stop'))this.use('ward');}
@@ -171,7 +187,7 @@ export class Visitor{
  defend(dt:number,it:Seen):boolean{
   const {w}=this.world,a=w.abilities(),{traits:c}=this;
   if(a.ward>0&&it.distance>4&&it.distance<15&&this.t-this.wardAt>5){this.wardAt=this.t;if(this.random()<c.tools)this.use('ward');}
-  const ready=this.flash&&a.burst.left<=0&&!a.burst.struck;
+  const ready=this.ready();
   if(ready&&it.distance<c.flash){
    if(this.aiming<0)this.aiming=c.aim+this.random()*.35;this.aiming-=dt;const on=Math.abs(turn(toward(this.p,it)-this.world.camera.rotation.y))<.3;
    if(on&&this.aiming<=0){this.aiming=-1;this.use('flash');this.rethink=0;return false;}
@@ -182,7 +198,8 @@ export class Visitor{
  }
  /** Where to: far from it by its own feet, by a way that it does not cut off, better through doors, best not into a dead end. */
  refuge(it:Position|null,home?:Position){
-  const {mine,theirs,sheet}=this,ink=sheet.ink(this.here),near=it?(i:number)=>apart(middle(i),it)<5&&apart(this.p,it)>5?-1:0:()=>0;mine.run(ink,this.cell,near,sheet.shut,420);
+  const {mine,theirs,sheet}=this,ink=sheet.ink(this.here),others=[...this.seen.values()].filter(s=>this.t-s.at<6&&s.read!=='stunned'&&Math.abs(s.floor-this.world.rules.view.elevation)<2).map(s=>({m:s,far:apart(this.p,s)>5}));
+  const near=(i:number)=>{const m=middle(i);let c=0;for(const o of others){const d=apart(m,o.m);if(d<5&&o.far)return -1;if(d<13)c+=(13-d)*4;}return c;};mine.run(ink,this.cell,near,sheet.shut,520);
   const from=it?this.known(cellOf(it)):-1;if(from>=0)theirs.run(ink,from,()=>0,sheet.shut,520);const yaw=this.world.camera.rotation.y,p=this.p;
   const scored:{i:number;to:number;s:number}[]=[],ahead=(m:Position)=>(-Math.sin(yaw)*(m.x-p.x)-Math.cos(yaw)*(m.z-p.z))/Math.max(1,apart(m,p));
   const worth=(i:number)=>{const m=mine.metres[i],lead=from<0?12*ahead(middle(i)):Math.min(60,(theirs.reaches(i)?theirs.metres[i]:90)-m);return lead+mine.doors[i]*5*this.traits.shuts-Math.abs(m-46)*.25-(home?apart(middle(i),home)*.5:0);};
@@ -214,7 +231,7 @@ export class Visitor{
   }
   if((this.rethink-=dt)<=0&&this.errand&&!this.climb){this.rethink=2;if(this.stale(this.errand))this.errand=null;}
   if(!this.errand)this.choose();if(!this.errand){this.feet.rest(dt,camera.rotation.y+dt*2);return;}
-  const e=this.errand;
+  const e=this.errand;this.mood=e.kind;
   if(e.kind==='lantern'&&!e.route.length&&(!e.end||apart(this.p,e.end)<1)){
    // At the crossing: which of its corners is it in?
    if((this.scan+=dt)>2.4){this.scan=0;this.refused.set(e.key,this.t);this.errand=null;return;}this.feet.rest(dt,camera.rotation.y+dt*4);return;
@@ -259,10 +276,10 @@ export class Visitor{
    const i=cellOf(m),at={x:m.x,z:m.z},key=m.kind+Math.round(m.x*2)+','+Math.round(m.z*2);
    if(m.kind==='bundle')add('bundle',i,at,-70,key);
    else if(m.kind==='bead'&&(m.colour!=='gold'||this.who==='runner'))add(m.colour==='gold'?'gold':'bead',i,at,m.colour==='gold'?-90:c.red||m.colour==='blue'?-50:-20,key);
-   else if((m.kind==='tool'||m.kind==='mirror'||m.kind==='note')&&!missed(m.x,m.z))add('thing',i,at,-12,key);
+   else if((m.kind==='tool'||m.kind==='mirror'||m.kind==='note')&&!missed(m.x,m.z))add('thing',i,at,-30,key);
    else if(m.kind==='lantern'&&m.count===null&&!barred('L'+m.kana)&&c.lanterns>.5&&w.focus()?.kind!=='lantern')add('lantern',i,at,this.who==='careful'?-22:-10,key);
    else if(m.kind==='altar'&&this.holding()>=c.bank)add('altar',i,{x:m.x,z:m.z-1},-14*this.holding(),'altar');
-   else if(m.kind==='plate'&&!m.used&&this.who!=='runner')add('plate',i,null,this.who==='careful'?30:18,key);
+   else if(m.kind==='plate'&&!m.used&&this.who!=='runner')add('plate',i,null,this.who==='careful'?6:-8,key);
    else if(m.kind==='stairs'){const up=!!m.up,spent=own&&own.count===0&&own.lean===null;add('stairs',i,at,here===0?spent?0:c.curious>.5?46:70:up?60:34,'stairs'+here+up+Math.round(m.x));}
   }
   for(const [room,hue] of ink.glows){const r=ink.plan.rooms[room];if(this.entered.has(here+':'+(room+1))||hue==='gold'&&this.who!=='runner')continue;const x=r.x1+r.x2>>1,z=r.z1+r.z2>>1;add('door',cellIndex(x,z),null,-45,'R'+here+':'+room);}
@@ -293,6 +310,7 @@ export class Visitor{
   while(route.length&&(this.cell===route[0]&&(route.length>1||!e.end&&apart(p,middle(route[0]))<1.5)||route.length>1&&apart(p,middle(route[0]))<1.4))route.shift();
   // He may already have come farther than the next cell.
   for(let k=Math.min(3,route.length-1);k>0;k--)if(route[k]===this.cell){route.splice(0,k);break;}
+  if(e.kind==='plate'&&!route.length&&(!e.end||apart(p,e.end)<.5)){e.about??=this.inside();if(e.about.length){e.end=e.about.shift()!;return true;}}
   if(!route.length&&(!e.end||apart(p,e.end)<(e.kind==='lantern'||e.kind==='altar'?.45:e.kind==='stairs'?.9:.5))){
    if(e.kind==='stairs'){const m=this.sheet.marks(this.here).find(m=>m.kind==='stairs'&&Math.hypot(m.x-e.end!.x,m.z-e.end!.z)<.5);this.refused.set(e.key,this.t+60);if(m?.kind==='stairs'){this.climb={x:m.x,z:m.z+(m.up?22:-22)};this.blockedAt=this.t;return true;}}
    else if(e.kind!=='lantern'&&e.kind!=='altar')this.refused.set(e.key,this.t);
@@ -301,6 +319,11 @@ export class Visitor{
   const way=[...route.slice(0,4).map(middle),...route.length<4&&e.end?[e.end]:[]],stray=run?0:(this.who==='careful'?.45:.3)*Math.sin(this.t*1.1);
   if(this.feet.go(way,e.end&&route.length<2?.45:1.5,run,dt,gaze,stray)&&this.feet.stuck<1.1)return true;
   return this.balked(e,dt);
+ }
+ /** Round the floor of the building he has come to: whatever can be worked there hangs or stands somewhere on it. */
+ private inside():Position[]{
+  const {structures}=this.world.place.layout,n=structures.at(Math.round(this.p.x/4),Math.round(this.p.z/4)),left=n<0?[]:structures.placed[n].cells.filter(c=>c.floor).map(c=>({x:c.x*4,z:c.z*4})),out:Position[]=[];
+  for(let at:Position=this.p;left.length&&out.length<7;){left.sort((a,b)=>apart(a,at)-apart(b,at));at=left.shift()!;out.push(at);}return out;
  }
  /** Something that was not on the sheet stands in the way. */
  private balked(e:Errand,dt:number){

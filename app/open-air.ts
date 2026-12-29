@@ -1,3 +1,4 @@
+import {atOnce} from './build-progress.ts';
 import {DIR,band,type At,type CorridorPlan,type PlanCell} from './corridor-plans.ts';
 import type {Relief} from './relief.ts';
 import type {Placed} from './structures/types.ts';
@@ -32,12 +33,14 @@ export const moonAt=(n:NightAt,y:number)=>y>n.low&&y<n.high?1:0;
 export const nightShare=(n:NightAt,y:number)=>n.sky>=1?moonAt(n,y)?1:NIGHT_LIGHT.sky:n.sky>0?Math.min(1,n.sky+moonAt(n,y)*(1-NIGHT_LIGHT.inner)):0;
 /** One ray per question, from the ground towards the moon, cell by cell. It asks how high one would have to stand to see
  * the moon instead of whether one sees it from the floor, so a single answer holds for boards, walls and whoever walks there. */
-export function createNight(plan:CorridorPlan,relief:Pick<Relief,'lift'|'gardens'>,house:NightHouse={}):Night{
+export const createNight=(plan:CorridorPlan,relief:Pick<Relief,'lift'|'gardens'>,house:NightHouse={}):Night=>atOnce(raiseNight(plan,relief,house));
+/** The same, a few rows of cells at a time. */
+export function* raiseNight(plan:CorridorPlan,relief:Pick<Relief,'lift'|'gardens'>,house:NightHouse={}):Generator<void,Night>{
  const L=NIGHT_LIGHT,flat=Math.hypot(L.x,L.z),hx=L.x/flat,hz=L.z/flat,climb=L.y/flat,cells:(PlanCell|undefined)[]=new Array(SPAN*SPAN),top=new Float32Array(SPAN*SPAN).fill(-Infinity),floor=new Float32Array(SPAN*SPAN),bare=new Uint8Array(SPAN*SPAN),rail=new Uint8Array(SPAN*SPAN),lattice=new Uint8Array(SPAN*SPAN),garden=new Int16Array(SPAN*SPAN).fill(-1),body=new Uint8Array(SPAN*SPAN);
  const country=new Set(plan.lowered.map(c=>at(c.x,c.z)));for(const c of plan.cells)cells[at(c.x,c.z)]=c;for(const g of plan.gardens)for(const [x,z] of g.cells)garden[at(x,z)]=g.id;for(const e of plan.edges)(e.bay==='rail'?rail:lattice)[at(e.x,e.z)]|=1<<e.dir;
  let highest:number=L.grove;
- for(let x=-EDGE;x<=EDGE;x++)for(let z=-EDGE;z<=EDGE;z++){const i=at(x,z),c=cells[i];floor[i]=relief.lift(x*4,z*4);bare[i]=garden[i]>=0&&plan.gardens[garden[i]].sky||c&&(c.sky||house.open?.(x,z))||country.has(i)&&!house.deck?.(x,z)?1:0;if(bare[i])continue;
-  top[i]=garden[i]>=0||house.deck?.(x,z)?L.deck:c?floor[i]+c.h+.24:band(x)&&band(z)?L.grove:L.house;highest=Math.max(highest,top[i]);}
+ for(let x=-EDGE;x<=EDGE;x++){if(x%16===0)yield;for(let z=-EDGE;z<=EDGE;z++){const i=at(x,z),c=cells[i];floor[i]=relief.lift(x*4,z*4);bare[i]=garden[i]>=0&&plan.gardens[garden[i]].sky||c&&(c.sky||house.open?.(x,z))||country.has(i)&&!house.deck?.(x,z)?1:0;if(bare[i])continue;
+  top[i]=garden[i]>=0||house.deck?.(x,z)?L.deck:c?floor[i]+c.h+.24:band(x)&&band(z)?L.grove:L.house;highest=Math.max(highest,top[i]);}}yield;
  for(const s of house.structures??[])if(!AIRY.has(s.kind))for(const c of s.cells){const i=at(c.x,c.z);bare[i]=0;body[i]=1;top[i]=(s.level??0)+s.top;highest=Math.max(highest,top[i]);}
  // The ray runs north and a little west: only two of the four sides are ever crossed.
  const dx=hx>0?0:1,dz=hz>0?2:3,own:NightAt={low:0,high:0,sky:0};

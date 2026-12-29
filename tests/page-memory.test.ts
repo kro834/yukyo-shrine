@@ -21,6 +21,7 @@ test('preferences of an older release are converted alike on every visit, and on
 });
 test('a system that asks for less motion is heard until the visitor decides',()=>{
  const s=shelf({[PREFERENCES_KEY]:{fov:80}}),m=createMemory(),calm={mobile:false,lessMotion:true};m.load(s,calm);assert.equal(m.now().prefs.lessMotion,true);m.prefer({lessMotion:false});m.load(s,calm);assert.equal(m.now().prefs.lessMotion,false);
+ m.prefer({motionRule:'auto'});assert.equal(m.now().prefs.lessMotion,true);m.heard(false);assert.equal(m.now().prefs.lessMotion,false);m.prefer({motionRule:'less'});m.heard(false);assert.equal(m.now().prefs.lessMotion,true);
 });
 test('what was chosen, found and won is there on the next visit; a replay changes neither the offer nor the roads',()=>{
  const s=shelf(),m=opened(s),note=LORE.outer.notes[1].id;

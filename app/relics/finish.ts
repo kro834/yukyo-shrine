@@ -87,7 +87,7 @@ vec3 relicCorridor(vec3 p,vec3 d){bool alongX=abs(d.x)>abs(d.z);vec3 q=alongX?p.
   if(kind==9){float s=abs(vRest.z),eye=length(vec3(abs(vRest.x)-.0525,vRest.y+.0145,vRest.z));float slot=min(vRest.y<-.012?s-.0026:9.0,eye-.0088);if(slot<0.0)discard;
    if(vPaint.y>.10&&vPaint.y<.45){slope=-relicSlope(vec2(fract(vPaint.x*2.0)*.5,.1875-.125*(vPaint.y-.10)/.35),vec2(dpx.x,-dpx.y*.357),vec2(dpy.x,-dpy.y*.357),h)*.0011;}dent=-.0012*smoothstep(.0045,.0,slot);cavity=max(h,.7*smoothstep(.40,.47,vPaint.y)*smoothstep(.54,.47,vPaint.y));patina=clamp(patina*.55+h*.75+.55*smoothstep(.40,.47,vPaint.y)*smoothstep(.54,.47,vPaint.y),0.0,1.0);}
   worn=patina;base=mix(base*vec3(1.25,1.15,1.0),vec3(.030,.026,.017),patina*.72);base=mix(base,vec3(.060,.150,.112),smoothstep(.48,.80,FINE(vRest*820.0+2.0))*smoothstep(.40,.72,rn(vRest*34.0+6.0))*cavity*.55);rough=mix(rough,.78,patina);metal=mix(1.0,.25,patina);dent+=FINE(vRest*300.0)*.00012*near;
- }else if(kind==7){float spot=smoothstep(.66,.90,rn(vRest*46.0)*.55+rn(vRest*190.0)*.45),rim=smoothstep(.092,.1065,length(vRest.xy)+.007*rn(vRest*52.0));worn=clamp(spot*.8+rim,0.0,1.0);base=mix(base,vec3(.040,.032,.018),worn*.9);rough=mix(.09,.6,worn);metal=1.0-.5*worn;
+ }else if(kind==7){float spot=smoothstep(.66,.90,rn(vRest*46.0)*.55+rn(vRest*190.0)*.45),rim=smoothstep(.092,.1065,length(vRest.xy)+.007*rn(vRest*52.0));worn=clamp(spot*.8+rim,0.0,1.0);base=mix(base,vec3(.040,.032,.018),worn*.9);rough=mix(.09,.95,worn);metal=1.0-.5*worn;
  }else if(kind==0||kind==11){float f=FINE(vRest*vec3(820.0,300.0,820.0));base*=1.0+vTrait.z*(f-.5)*.6*near;if(kind==11)base*=mix(.30,1.0,fade);}
  diffuseColor=vec4(base,fade*opacity);`)
  .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(rough,.05,1.0);').replace('#include <metalnessmap_fragment>','float metalnessFactor=metal;')
@@ -99,7 +99,7 @@ vec3 relicCorridor(vec3 p,vec3 d){bool alongX=abs(d.x)>abs(d.z);vec3 q=alongX?p.
  if(kind==1||kind==2||kind==3){dent-=.0022*smoothstep(1.7,1.0,ring);ao*=mix(.45,1.0,smoothstep(1.0,1.55,ring));bore=smoothstep(2.6,1.1,ring)*(.35+.65*rn(vRest*190.0));}
  if(kind==1||kind==2){float pit=smoothstep(.78,.92,rn(vRest*150.0))*near;rough=mix(rough,.5,pit);if(kind==2)rough+=.10*smoothstep(.70,.86,FINE(vec3(dot(vRest,vec3(700.0,260.0,90.0)),dot(vRest,vec3(-30.0,95.0,40.0)),3.0)))*near;roughnessFactor=clamp(rough+.10*rn(vRest*24.0)+.34*bore,.05,1.0);}
  normal=rdent(-vViewPosition,normal,dent);if(slope!=vec2(0.0))normal=rdent2(-vViewPosition,normal,slope);diffuseColor.rgb*=ao;`)
- .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n float shut=smoothstep(0.0,.75,ao)*(kind==2?.55:1.0);material.specularColor*=shut;material.specularColorBlended*=shut;')
+ .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n float shut=smoothstep(0.0,.75,ao)*(kind==2?.55:kind==7?1.0-.88*worn:1.0);/* The torch would else light the stains of the mirror brighter than its glass. */material.specularColor*=shut;material.specularColorBlended*=shut;')
  .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n float beam=relicHeld<1.0?relicHeld:mix(.42,1.0,smoothstep(.7,4.0,far_));reflectedLight.directDiffuse*=beam;reflectedLight.directSpecular*=beam;')
  .replace('#include <emissivemap_fragment>',`
  // The rim never mirrors more than half of a lamp: far away it is one pixel wide and would glitter.
@@ -124,7 +124,7 @@ vec3 relicCorridor(vec3 p,vec3 d){bool alongX=abs(d.x)>abs(d.z);vec3 q=alongX?p.
 #ifndef RELIC_PHONE
   if(far_<4.0)image=mix(relicCorridor(vFar-modelMatrix[3].xyz+vec3(.45,1.35,0.0),back),image,smoothstep(2.6,4.0,far_));
 #endif
-  float line=smoothstep(.86,.9,FINE(vec3(vRest.x*900.0+vRest.y*140.0,vRest.y*18.0,1.0)))*near;totalEmissiveRadiance+=image*vec3(.98,.95,.82)*(1.0-.86*worn)*(1.0-.25*line)*gain*2.6;diffuseColor.rgb*=.35;
+  float line=smoothstep(.86,.9,FINE(vec3(vRest.x*900.0+vRest.y*140.0,vRest.y*18.0,1.0)))*near;totalEmissiveRadiance+=image*vec3(.98,.95,.82)*(1.0-.86*worn)*(1.0-.25*line)*gain*2.6;diffuseColor.rgb*=mix(.35,.08,worn);
  }else if(kind==3||kind==4||kind==8||kind==9)totalEmissiveRadiance+=seen*mix(diffuseColor.rgb,vec3(1.0),fres*.5)*metalnessFactor*(1.0-roughnessFactor*.75)*gain*(kind==3?1.3:2.6)*ao*ao+(kind==3?base*.070*gain*ao:vec3(0.0));
  else if(kind==5||kind==6)totalEmissiveRadiance+=diffuseColor.rgb*(relicNight(-wn)*.20+relicNight(wn)*.16+.055*ao)*gain*(kind==6?.55:1.0)*(1.0-char_)+vec3(1.0,.27,.045)*ember*3.2;
  else if(kind==11){float drop=0.0;if(relicCall>0.0&&vAux.z<99.0){float q=1.0-fract(relicTime/6.5+modelMatrix[3].x*.37)*5.909;if(q>0.0)drop=3.0*relicCall*exp(-pow(abs(vPaint.y-q)*16.0,2.0));}totalEmissiveRadiance+=diffuseColor.rgb*(relicNight(wn)*.14+.050)*gain*(1.0+drop)+relicTint*drop*.035*fade;}

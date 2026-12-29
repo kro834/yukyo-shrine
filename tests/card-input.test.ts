@@ -41,3 +41,14 @@ test('ends do not wrap, and seconds lost in a hidden tab are no hold',()=>{
  c.update({...IDLE,move:1},.01);c.update({...IDLE,move:1},.01);assert.equal(c.update({...IDLE,move:1},.01).moved,false);assert.equal(c.index,2);
  c.update({...IDLE,down:true,holding:true},.01);assert.equal(c.update({...IDLE,holding:true},60).confirmed,null);assert.equal(c.update({...IDLE,holding:true},NaN).confirmed,null);
 });
+test('a hold takes the same time at five frames a second as at a hundred and forty-four',()=>{
+ for(const fps of [5,8,20,60,144]){
+  const c=new CardInput(3,.45),dt=1/fps;for(let t=0;t<1;t+=dt)assert.equal(c.update(IDLE,dt).confirmed,null);
+  let held=0,r=c.update({...IDLE,down:true,holding:true},dt).confirmed;while(r===null&&held<3){held+=dt;r=c.update({...IDLE,holding:true},dt).confirmed;}
+  assert.ok(held>=.449&&held<.451+dt,fps+' fps: '+held);
+ }
+});
+test('the long frame that ends with the release is not the rest after it',()=>{
+ const c=new CardInput(3,.45);for(let i=0;i<5;i++)c.update({...IDLE,holding:true},.25);
+ c.update({...IDLE,up:true},.25);assert.equal(c.ready,false);c.update(IDLE,.2);assert.equal(c.ready,false);c.update(IDLE,.05);assert.equal(c.ready,true);
+});

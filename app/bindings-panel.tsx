@@ -16,9 +16,9 @@ export function usePadFamily(choice:'auto'|PadFamily):PadFamily{
 /** What the hands can do, in the order in which a night needs it. */
 const GUIDE:readonly (ActionId|'move'|'look')[]=['move','look','use','light','sprint','crouch','turn','burst','timeStop','item','mirror','map'];
 /** A hand on glass finds no names on it: said in what the fingers do. */
-const FINGERS=[['左の親指','歩く。輪の外まで押すと走る'],['右の余白','見回す。中ほどを軽く触れると使う'],['道具','押したまま滑らせて選ぶ'],['方位の帯','触れると絵図']] as const;
-export function Controls({device,bindings,family}:{device:Device;bindings:Bindings;family:PadFamily}){
- if(device==='touch')return <dl className="controls controls-touch">{FINGERS.map(([what,does])=><div key={what}><dt>{what}</dt><dd>{does}</dd></div>)}</dl>;
+const FINGERS=(turned:boolean)=>[[turned?'右の親指':'左の親指','歩く。輪の外まで押すと走る'],[turned?'左の余白':'右の余白','見回す。中ほどを軽く触れると使う'],['道具','押したまま滑らせて選ぶ'],['方位の帯','触れると絵図']] as const;
+export function Controls({device,bindings,family,turned}:{device:Device;bindings:Bindings;family:PadFamily;/** The touch layer is laid out for the left hand. */turned:boolean}){
+ if(device==='touch')return <dl className="controls controls-touch">{FINGERS(turned).map(([what,does])=><div key={what}><dt>{what}</dt><dd>{does}</dd></div>)}</dl>;
  return <dl className="controls">{GUIDE.map(a=>{return <div key={a}><dt><KeySign glyph={actionGlyph(a,device,bindings,family)}/></dt><dd>{a==='move'?'歩く':a==='look'?'見回す':ACTION_NAMES[a]}</dd></div>;})}</dl>;
 }
 type Slot={family:Family;action:ActionId;at:0|1};
@@ -40,7 +40,8 @@ export function BindingsPanel({bindings,onBindings,devices,nav,family}:{bindings
   };
   nav.capture?.(take);
   // Any press of the mouse is an answer while a key slot waits, also one beside the table; its click may not press what lies below.
-  const mouse=(e:PointerEvent)=>{if(e.pointerType!=='mouse')return end('');e.preventDefault();e.stopPropagation();take('Mouse'+e.button);const swallow=(c:Event)=>{c.preventDefault();c.stopPropagation();};for(const k of ['click','contextmenu','auxclick'])addEventListener(k,swallow,{capture:true,once:true});setTimeout(()=>{for(const k of ['click','contextmenu','auxclick'])removeEventListener(k,swallow,{capture:true});},400);};
+  // A finger on the slot itself is left to its click, which closes the slot; ended here, that click would open it again.
+  const mouse=(e:PointerEvent)=>{if(e.pointerType!=='mouse'){if(!(e.target as Element).closest('[data-waiting]'))end('');return;}e.preventDefault();e.stopPropagation();take('Mouse'+e.button);const swallow=(c:Event)=>{c.preventDefault();c.stopPropagation();};for(const k of ['click','contextmenu','auxclick'])addEventListener(k,swallow,{capture:true,once:true});setTimeout(()=>{for(const k of ['click','contextmenu','auxclick'])removeEventListener(k,swallow,{capture:true});},400);};
   addEventListener('pointerdown',mouse,{capture:true});const timer=setTimeout(()=>end(''),WAIT);
   return()=>{nav.capture?.(null);removeEventListener('pointerdown',mouse,{capture:true});clearTimeout(timer);};
  },[slot,nav,family]);

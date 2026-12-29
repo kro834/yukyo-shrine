@@ -58,3 +58,10 @@ test('the sheet stays small and leans on names that exist',()=>{
 test('no dash of a foreign script stands in a sentence',()=>{
  for(const f of ['front.tsx','veil.tsx','pause-book.tsx','pact-cards.tsx','result.tsx','archive.tsx','settings-panel.tsx','bindings-panel.tsx'])assert.doesNotMatch(read(f),/\u2014/,f);
 });
+test('less motion is one answer for every screen, and lines drawn before or after a thing obey it too',()=>{
+ // The sheet used to ask the system by itself: 切 and 入 of the settings changed nothing outside the night, and no pseudo element was ever still.
+ assert.doesNotMatch(css,/prefers-reduced-motion/);assert.match(css,/\.screen\[data-still\] \*,\.screen\[data-still\] ::before,\.screen\[data-still\] ::after\{[^}]*transition-duration:\.01ms!important;animation-duration:\.01ms!important/);
+ for(const f of ['front.tsx','veil.tsx','pause-book.tsx','pact-cards.tsx','result.tsx','archive.tsx'])for(const [tag] of read(f).matchAll(/<div data-ui="" className="screen[^>]*>/g))if(!tag.endsWith('"screen">'))assert.match(tag,/data-still=\{/,f+' '+tag);
+ assert.equal((read('result.tsx').match(/className="screen">/g)??[]).length,1,'only the fault page, on which nothing moves');assert.match(read('settings-panel.tsx'),/pick\('motionRule',/);
+});
+test('a finger closes the waiting slot it opened',()=>{assert.match(read('bindings-panel.tsx'),/pointerType!=='mouse'\)\{if\(!\(e\.target as Element\)\.closest\('\[data-waiting\]'\)\)end\(''\);return;\}/);});

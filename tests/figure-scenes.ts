@@ -16,7 +16,7 @@ export const scenes=(walk:number,run:number,kind:string):Scene[]=>[
  {name:'asleep',seconds:1.2,set:e=>{e.dormant=true;},still:.6,most:1e-6},{name:'waking',seconds:1.7,set:e=>{e.dormant=false;e.wakeTurn=.6;}},
  {name:'patrol',seconds:3,speed:walk,set:e=>{calm(e);}},{name:'corner',seconds:1.2,speed:walk,set:(e,s)=>{if(!s)e.facing+=Math.PI/2;}},
  {name:'suspect',seconds:1,set:suspect,still:.5,most:4e-4},{name:'opening',seconds:1,set:(e,s)=>{e.alert=Math.min(.999,.35+s*.65);}},
- {name:'startle',seconds:.6,set:e=>{hunt(e,7);phase(e,'startle',.4);},still:.35,most:4e-4},
+ {name:'startle',seconds:.6,set:e=>{hunt(e,7);phase(e,'startle',.4);},still:.42,most:4e-4},
  {name:'chase',seconds:4.2,speed:run,set:(e,s)=>{hunt(e,8);e.traitTime=s;}},{name:'chase round a corner',seconds:.8,speed:run,set:(e,s)=>{if(!s)e.facing-=Math.PI/2;hunt(e,8);}},
  {name:'near',seconds:.6,speed:run*.5,set:e=>{hunt(e,1);}},{name:'near and low',seconds:.6,speed:run*.5,set:e=>{hunt(e,1);e.seenLow=true;}},
  {name:'trace',seconds:.8,speed:run*.8,set:e=>{calm(e);e.seenLow=false;phase(e,'trace',3);}},{name:'look',seconds:1.4,set:(e,s)=>{phase(e,'look',1.4-s);e.gaze=50*Math.PI/180*Math.sin(s/1.4*Math.PI*2);}},

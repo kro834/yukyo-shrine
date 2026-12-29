@@ -1,6 +1,7 @@
 import type {createSectorLayout} from './sector-layout.ts';
 import type {StageId} from './stage-profile.ts';
-import {createNight,type Night} from './open-air.ts';
+import {atOnce} from './build-progress.ts';
+import {raiseNight,type Night} from './open-air.ts';
 import {Sightlines,type SightDoor} from './sightlines.ts';
 import {HIGH_STAIRS,SECOND_DECK,THIRD_DECK} from './vertical-layout.ts';
 import {STAIRS} from './annex.ts';
@@ -23,10 +24,11 @@ const ANNEX={x1:12,x2:23,z1:0,z2:8};
 /** Where moon and sky reach the ground: gardens, bridges and lanes without a roof, and the cells behind an open rail.
  * Null where no garden lies under the sky: without gardens the sky of `sight` alone decides, and under the rock of 深淵 or the
  * ceilings of オーケストラ and ウルトラリアル there is none. */
-export function nightOver(layout:Layout,sight:Sightlines):Night|null{
+export const nightOver=(layout:Layout,sight:Sightlines):Night|null=>atOnce(raiseNightOver(layout,sight));
+export function* raiseNightOver(layout:Layout,sight:Sightlines):Generator<void,Night|null>{
  const index=(x:number,z:number)=>(z-sight.minZ)*sight.columns+x-sight.minX,{plan}=layout;
  // A cloth hangs over the alleys and fields of サーカス.
- return plan.gardens.some(g=>g.sky)?createNight(plan,layout.relief,{structures:layout.structures.placed,open:(x,z)=>{const c=layout.grid.get(x+','+z);return !!c&&layout.stage!=='circus'&&skyAbove(layout.stage,c);},
+ return plan.gardens.some(g=>g.sky)?yield* raiseNight(plan,layout.relief,{structures:layout.structures.placed,open:(x,z)=>{const c=layout.grid.get(x+','+z);return !!c&&layout.stage!=='circus'&&skyAbove(layout.stage,c);},
   // A door is no wider than a man and stands under a lintel: for the moon it is wall like the rest.
   wall:(x,z,d)=>d===3?sight.walledSouth(index(x,z-1)):sight.walledEast(index(x-1,z)),
   deck:(x,z)=>x>=ANNEX.x1&&x<=ANNEX.x2&&z>=ANNEX.z1&&z<=ANNEX.z2||underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2)}):null;

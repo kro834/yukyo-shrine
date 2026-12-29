@@ -105,3 +105,16 @@ test('every name has its own part of the picture, and without a document there i
   parts.forEach((a,i)=>{assert.ok(a.every(v=>v>=0&&v<=1));parts.forEach((b,j)=>{if(j>i)assert.ok(a[1]<=b[0]||b[1]<=a[0]||a[3]<=b[2]||b[3]<=a[2],i+' over '+j);});});
   assert.deepEqual(nameParts('縁の下・一の渦'),{place:'縁の下',which:'一の',what:'渦'});assert.deepEqual(nameParts('はじまりの間'),{place:'',which:'',what:'はじまりの間'});
 });
+test('the boards are written anew when the font of the game arrives, stroke for stroke at the same place, and never after the world is gone',async()=>{
+  type Fonts={check:()=>boolean;load:()=>Promise<unknown[]>};const holder=globalThis as {document?:unknown},before=holder.document;
+  const write=async(fonts:Fonts|undefined,leave=false)=>{
+    const words:string[]=[],plain=()=>{},pen=new Proxy({} as Record<string,unknown>,{get:(own,k)=>k in own?own[k as string]:k==='fillText'?(...a:unknown[])=>{words.push(a.join());}:k==='createLinearGradient'?()=>({addColorStop:plain}):plain,set:(own,k,v)=>{own[k as string]=v;return true;}});
+    holder.document={fonts,createElement:()=>({width:0,height:0,getContext:()=>pen})};
+    const picture=signPicture(['拝殿','縁の下・一の渦'])!;assert.ok(picture);const first=words.length,version=picture.version;if(leave)picture.dispose();await new Promise(done=>setTimeout(done,0));
+    return {first:words.slice(0,first),later:words.slice(first),redrawn:picture.version>version};
+  };
+  try{
+    const late=await write({check:()=>false,load:async()=>[{}]});assert.ok(late.first.length>0);assert.deepEqual(late.later,late.first);assert.ok(late.redrawn);
+    for(const [fonts,leave] of [[{check:()=>true,load:async()=>[{}]},false],[{check:()=>false,load:async()=>[]},false],[{check:()=>false,load:async()=>{throw new Error('offline');}},false],[{check:()=>false,load:async()=>[{}]},true],[undefined,false]] as [Fonts|undefined,boolean][]){const once=await write(fonts,leave);assert.ok(once.first.length>0);assert.equal(once.later.length,0);}
+  }finally{if(before===undefined)delete holder.document;else holder.document=before;}
+});

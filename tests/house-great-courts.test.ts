@@ -34,7 +34,11 @@ test('every stage raises for a desktop and a phone, and stages without gardens s
   }
 });
 test('the same seed gives the same pieces',()=>{
-  for(const [stage,seed] of [['shrine',2],['circus',5],['abyss',1]] as const)assert.deepEqual(raised(stage,seed,raiseGreatCourts).pieces,world(stage,seed).pieces);
+  for(const [stage,seed] of [['shrine',2],['circus',5],['abyss',1]] as const){
+    // Piece by piece: to print the difference of two whole worlds takes the runner minutes.
+    const a=raised(stage,seed,raiseGreatCourts).pieces,b=world(stage,seed).pieces,other=a.findIndex((p,i)=>JSON.stringify(p)!==JSON.stringify(b[i]));
+    assert.equal(a.length,b.length);assert.ok(other<0,`${stage} ${seed}: piece ${other}, ${a[other]?.material}, differs`);
+  }
 });
 test('nothing leaves its garden below the eaves, and nothing stands where a building stands',()=>{
   for(const [stage,seed] of WORLDS){
@@ -200,4 +204,20 @@ test('a grove is as dense as it was drawn: 28 culms in nine cells',()=>{
   for(const [stage,seed] of WORLDS){if(stage==='circus')continue;const r=world(stage,seed);for(const g of gardens(r,'bamboo')){
     const cells=courtOf(r.kit,g).cells.length,n=inside(r,g).filter(p=>p.material==='outdoorTimber'&&p.max[1]>2).length;assert.ok(n>=.75*cells*28/9&&n<=cells*28/9+1,`${stage} ${seed} #${g.id} ${n} culms in ${cells} cells`);
   }}
+});
+test('no body is inside out: its faces look away from its middle',()=>{
+  // Normals that are worked out from the triangles turn round with them, so only the shape itself can tell.
+  for(const [stage,seed,mobile] of [['shrine',1,false],['shrine',2,true],['circus',5,false],['outer',2,false],['abyss',1,false],['ultrareal',1,false]] as const)raised(stage,seed,function*(kit){
+    const take=kit.batch.geometry;
+    kit.batch.geometry=(m,g)=>{
+      const p=g.getAttribute('position'),i=g.index,count=i?i.count:p.count,mid=new Vector3(),q=[0,1,2].map(()=>new Vector3()),at=(k:number)=>i?i.getX(k):k;let out=0,back=0;
+      for(let k=0;k<count;k++)mid.addScaledVector(q[0].fromBufferAttribute(p,at(k)),1/count);
+      for(let k=0;k<count;k+=3){for(let c=0;c<3;c++)q[c].fromBufferAttribute(p,at(k+c)).sub(mid);const v=q[0].dot(q[1].cross(q[2]));if(v>0)out+=v;else back-=v;}
+      g.computeBoundingBox();const b=g.boundingBox!;
+      // The walls of a pit are seen from inside; ground, sheets and strips have no inside.
+      if(kit.air&&b.min.y>-2&&out+back>1e-4)assert.ok(out>=back*.95,`${stage} ${seed} ${m} at ${b.min.toArray()}: ${out} outwards, ${back} inwards`);
+      take.call(kit.batch,m,g);
+    };
+    yield* raiseGreatCourts(kit);
+  },{mobile});
 });

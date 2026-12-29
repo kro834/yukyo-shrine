@@ -6,13 +6,14 @@ import {CELL_PX,ICONS,allCells,bands,carriedView,inkTransform,northOf,paintCells
 import {shown,type OpenGates} from './map-sketch.ts';
 type Floor=0|1|2;
 /** Signs that only the key has as icons: on the sheet they are drawn at once. */
-type KeySign='opening'|'gate'|'shut';
+type KeySign='opening'|'gate';
 /** What the sheet explains, in the order of its use; only what is on it. */
-export const MAP_KEY:readonly {id:string;icon:MapIcon|KeySign;word:string}[]=[{id:'opening',icon:'opening',word:'まだ見ぬ口'},{id:'altar',icon:'altar',word:'祭壇'},{id:'bead',icon:'blue',word:'勾玉'},{id:'bundle',icon:'bundle',word:'落とした勾玉'},{id:'clue',icon:'gold',word:'手記の一字'},{id:'toll',icon:'toll',word:'鐘の場所'},{id:'stairs',icon:'up',word:'階段'},{id:'station',icon:'station',word:'乗り場'},{id:'tool',icon:'tool',word:'道具'},{id:'mirror',icon:'mirror',word:'鏡'},{id:'note',icon:'note',word:'手記'},{id:'shut',icon:'shut',word:'閉じた戸'},{id:'gate',icon:'gate',word:'開いた戸'}];
-export const mapKey=(marks:readonly MapMark[],ink:Ink)=>{const has=new Set<string>(marks.map(m=>m.kind));if(ink.frontier().length)has.add('opening');if(ink.glows.size)has.add('bead');if(ink.plan.sketch?.marks.some(m=>m.kind==='gate'&&shown(ink,m)))has.add('gate').add('shut');return MAP_KEY.filter(k=>has.has(k.id));};
+export const MAP_KEY:readonly {id:string;icon:MapIcon|KeySign;word:string}[]=[{id:'opening',icon:'opening',word:'まだ見ぬ口'},{id:'altar',icon:'altar',word:'祭壇'},{id:'bead',icon:'blue',word:'勾玉'},{id:'bundle',icon:'bundle',word:'落とした勾玉'},{id:'clue',icon:'gold',word:'手記の一字'},{id:'toll',icon:'toll',word:'鐘の場所'},{id:'stairs',icon:'up',word:'階段'},{id:'station',icon:'station',word:'乗り場'},{id:'tool',icon:'tool',word:'道具'},{id:'mirror',icon:'mirror',word:'鏡'},{id:'note',icon:'note',word:'手記'},{id:'gate',icon:'gate',word:'戸の開閉'}];
+export const mapKey=(marks:readonly MapMark[],ink:Ink)=>{const has=new Set<string>(marks.map(m=>m.kind));if(ink.frontier().length)has.add('opening');if(ink.glows.size)has.add('bead');if(ink.plan.sketch?.marks.some(m=>m.kind==='gate'&&shown(ink,m)))has.add('gate');return MAP_KEY.filter(k=>has.has(k.id));};
 const FLOORS=['一層','二層','三層'] as const;
 function Sign({icon}:{icon:MapIcon|KeySign}){
- if(icon==='gate'||icon==='shut')return <svg viewBox="0 0 24 24" aria-hidden="true" data-icon={icon}><circle cx="12" cy="12" r="5.4" data-fill=""/>{icon==='gate'?<circle cx="12" cy="12" r="9.6" strokeWidth="1.6"/>:<path strokeWidth="3.4" d="M1.6 12H22.4"/>}</svg>;
+ // The open one and the shut one beside each other: the pair says which is which.
+ if(icon==='gate')return <svg viewBox="0 0 50 24" aria-hidden="true" data-icon={icon}><circle cx="12" cy="12" r="5.4" data-fill=""/><circle cx="12" cy="12" r="9.6" strokeWidth="1.6"/><circle cx="38" cy="12" r="5.4" data-fill=""/><path strokeWidth="3.4" d="M27.6 12H48.4"/></svg>;
  if(icon==='opening')return <svg viewBox="0 0 24 24" aria-hidden="true" data-icon={icon}><path data-fill="" d="M12 3.6L20.4 12L12 20.4L3.6 12Z"/></svg>;
  const d:{T?:string;t?:string;f?:string}=ICONS[icon];return <svg viewBox="0 0 24 24" aria-hidden="true" data-icon={icon}>{d.T&&<path strokeWidth="2.2" d={d.T}/>}{d.t&&<path strokeWidth="1.6" d={d.t}/>}{d.f&&<path data-fill="" d={d.f}/>}</svg>;
 }

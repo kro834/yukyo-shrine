@@ -6,7 +6,7 @@ import {createCircusDynamics} from '../circus-dynamics.ts';
 import type {CircusPlan} from '../circus-types.ts';
 import {buildCircusScenery} from '../circus-scenery.ts';
 import {createCivicSites} from '../civic-placement.ts';
-import {buildCivicScene} from '../civic-scene.ts';
+import {raiseCivicScene} from '../civic-scene.ts';
 import {exteriorRoof,exteriorRoofSites} from '../exterior-roofs.ts';
 import {fieldSurfaceHeight} from '../field-ground.ts';
 import {buildFieldFoliage} from '../field-landscape.ts';
@@ -16,7 +16,7 @@ import type {HotelElevator} from '../hotel-elevator.ts';
 import {createHotelElevatorMeshes} from '../hotel-scenery.ts';
 import {buildMountainLandscape,buildMountainRail} from '../mountain-scenery.ts';
 import type {Obstacle} from '../movement.ts';
-import {createOuterLandformSurfaces} from '../outer-landform-surfaces.ts';
+import {raiseOuterLandformSurfaces} from '../outer-landform-surfaces.ts';
 import {createParallelAnomalies} from '../parallel-anomalies.ts';
 import {buildParallelSkyline} from '../parallel-world.ts';
 import type {Preferences} from '../preferences';
@@ -26,6 +26,7 @@ import {ShrubMeshes} from '../shrub-meshes.ts';
 import {shrubPlacements} from '../shrub-placement.ts';
 import type {StageId} from '../stage-profile.ts';
 import {needsTiles} from '../static-batch.ts';
+import {raiseSkyNoise} from '../sky-noise.ts';
 import {StaticField} from '../static-field.ts';
 import {buildRoofscape,inSet,lookoutSets} from '../structures/look.ts';
 import type {StructurePlan} from '../structures/types.ts';
@@ -33,6 +34,7 @@ import {SECOND_DECK} from '../vertical-layout.ts';
 import {buildStructures,withoutStructures} from '../structures/index.ts';
 import {createWallPostCollector} from '../wall-posts.ts';
 import {waterFinish} from '../water-finish.ts';
+import {raiseLeaves} from '../leaf-picture.ts';
 import {createWorldMaterials,type MaterialKey} from '../world-materials.ts';
 import {fogReach} from '../world-sight.ts';
 import {buildCell,buildThresholds,fieldCells} from './cells.ts';
@@ -70,22 +72,26 @@ function letGo(this:THREE.BufferAttribute){this.array=new Float32Array(0);}
 export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offline,altarRoomId,lit,circusPlan,elevator,structures}:HouseSite){
   const gothic=stage==='orchestra',circus=stage==='circus',parallel=stage==='parallel',mountain=stage==='mountain',hotel=stage==='ultrareal';
   // A room that became a structure is drawn by that alone.
-  const layout=withoutStructures(place);
-  const cave=createCaveSurfaces(layout.cells,layout.walls,seed,{detail:mobile?'low':'high',ceilingLimit:caveDeckLimit(SECOND_DECK.cells)});
-  const landforms=stage==='outer'?createOuterLandformSurfaces(layout.grid,layout.landforms,{belowUpperDeck,subdivisions:mobile?4:6}):undefined;
-  yield;const civicSites=createCivicSites(layout);
+  yield;const layout=withoutStructures(place);
+  yield;
+  if(stage==='outer')yield 'land';const cave=createCaveSurfaces(layout.cells,layout.walls,seed,{detail:mobile?'low':'high',ceilingLimit:caveDeckLimit(SECOND_DECK.cells)});
+  const landforms=stage==='outer'?yield* raiseOuterLandformSurfaces(layout.grid,layout.landforms,{belowUpperDeck,subdivisions:mobile?4:6}):undefined;
+  yield;const civicSites=createCivicSites(layout);yield;
+  // What gardens, sky and air read, before anybody asks for it.
+  yield* raiseSkyNoise(128);yield* raiseSkyNoise();
   // How far a surface is worth drawing depends on the air and on what the visitor's machine can carry: the view fills this in.
   const seen={quality:null as Preferences['quality']|null,density:0};
+  yield* raiseLeaves();
   const {mats,waterClock,waterReflection,syncBankPath}=createWorldMaterials(stage==='outer'&&!mobile&&!offline,mobile);
   const kit=createBuildKit({stage,seed,layout,mobile,obstacles,site:{cave,landforms,civic:civicSites}}),{add,box,fixture,circusFixture,batch}=kit,isFieldCell=fieldCells(kit);
   const names=signPicture(layout.plan.buildings.map(b=>b.name));if(names){mats.sign.map=names;mats.sign.color.set('#ffffff');}
   if(stage==='outer')box(0,-2.75,0,440,.3,440,'earth');
   if(landforms)for(const surface of landforms.surfaces)add(surface.geometry,surface.material);
-  for(const c of layout.cells){yield;kit.stand(c.x,c.z);buildCell(kit,c);}
+  yield 'cells';for(const c of layout.cells){yield;kit.stand(c.x,c.z);buildCell(kit,c);}
   const posts=createWallPostCollector();
   // Where the house opens onto a garden there is no wall: rails and lattices come with their roofs.
   for(const w of layout.walls){if(w.open)continue;yield;kit.stand(...insideOf(w));buildWall(kit,w,posts);}
-  buildPosts(kit,posts);if(!circus)buildTransoms(kit);
+  yield;buildPosts(kit,posts);yield;if(!circus)buildTransoms(kit);
   for(const n of layout.narrows){yield;kit.stand(Math.round(n.x/4),Math.round(n.z/4));buildNarrow(kit,n);}
   kit.level(0);
   for(const raise of [raiseSections,raiseEnds,raiseBoards,raiseRails,raiseEaves,raiseGreatCourts,raiseGardenGround,raiseGateFrames]){yield* raise(kit);kit.level(0);kit.air=null;kit.ground=true;kit.floor=0;}
@@ -99,32 +105,32 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
     const roof=exteriorRoof((r.x2-r.x1+1)*4+.5,(r.z2-r.z1+1)*4+.5);kit.level(layout.land(x,z));
     add(roof.metal.translate(x,y,z),'roofMetal');add(roof.gables.translate(x,y,z),'wood');add(roof.trim.translate(x,y,z),'dark');
   }
-  for(const room of layout.rooms){yield;kit.level(layout.land((room.x1+room.x2)*2,(room.z1+room.z2)*2));buildRoom(kit,room,room.id===altarRoomId,furnishings);}
+  yield 'rooms';for(const room of layout.rooms){yield;kit.level(layout.land((room.x1+room.x2)*2,(room.z1+room.z2)*2));buildRoom(kit,room,room.id===altarRoomId,furnishings);}
   kit.level(0);
   if(!circus)for(const court of layout.courts){yield;buildCloister(kit,court);}
-  if(!circus)buildPaddies(kit);
-  if(!circus&&!parallel&&!mountain&&!hotel)buildWallFittings(kit);
+  yield;if(!circus)buildPaddies(kit);
+  yield;if(!circus&&!parallel&&!mountain&&!hotel)buildWallFittings(kit);
   yield;if(landforms){
-    obstacles.push(...buildCivicScene(civicSites,(g,m)=>add(g,m==='planks'?'wood':m==='dark'?'civicPaint':m==='enamel'?'civicEnamel':m==='glass'?'civicGlass':m),landforms.height));
+    obstacles.push(...yield* raiseCivicScene(civicSites,(g,m)=>add(g,m==='planks'?'wood':m==='dark'?'civicPaint':m==='enamel'?'civicEnamel':m==='glass'?'civicGlass':m),landforms.height));
     for(const s of civicSites)if(s.id==='railway-underpass-bay'){
       const a=s.quarterTurns*Math.PI/2;fixture(s.x+1.58*Math.cos(a),2.78,s.z+1.58*Math.sin(a),'#a0b6b8');
     }
   }
   yield;if(circusPlan&&!mountain)buildCircusScenery(circusPlan,layout,add,circusFixture);
-  yield;if(!circus&&!parallel&&!mountain&&!hotel)buildFieldFoliage(layout,seed,(x,z)=>fieldSurfaceHeight(x,z,seed,isFieldCell)+layout.land(x,z),obstacles,g=>add(g,'grass'),landforms?.height,!mobile);
-  yield;if(mountain){kit.ground=false;buildMountainRail(circusPlan!,add,(x,y,z,color)=>fixture(x,y,z,color,0,.14,7));buildMountainLandscape(new Map([...layout.grid,...SECOND_DECK.cells.map(c=>[c.x+','+c.z,c] as const)]),add,seed);}
+  yield;const plants=circus||parallel||mountain||hotel?undefined:yield* buildFieldFoliage(layout,seed,(x,z)=>fieldSurfaceHeight(x,z,seed,isFieldCell)+layout.land(x,z),obstacles,g=>add(g,'grass'),landforms?.height,!mobile);
+  yield;if(mountain){kit.ground=false;yield* buildMountainRail(circusPlan!,add,(x,y,z,color)=>fixture(x,y,z,color,0,.14,7));yield;yield* buildMountainLandscape(new Map([...layout.grid,...SECOND_DECK.cells.map(c=>[c.x+','+c.z,c] as const)]),add,seed);}
   if(parallel){kit.ground=false;buildParallelSkyline(add,seed);}
-  buildAnnexFloor(kit);for(const s of STAIRS){yield;buildAnnexStair(kit,s);}
-  buildAnnexWalls(kit);
-  kit.ground=true;kit.floor=0;buildThresholds(kit);kit.ground=false;
+  yield 'storeys';buildAnnexFloor(kit);for(const s of STAIRS){yield;buildAnnexStair(kit,s);}
+  yield;buildAnnexWalls(kit);
+  yield;kit.ground=true;kit.floor=0;buildThresholds(kit);kit.ground=false;
   const staticTiles:{mesh:THREE.Mesh;region:number;material:MaterialKey}[]=[];
   const hoist=structures?.placed.find(p=>p.kind==='hoist')?.point(0,2);
-  for(const deck of DECKS){kit.floor=deck[1];for(const c of deck[0].cells){yield;buildDeckCell(kit,deck,c);}buildDeckWalls(kit,deck,hoist);}
-  buildDeckFurniture(kit);buildHighStairs(kit);
+  for(const deck of DECKS){kit.floor=deck[1];for(const c of deck[0].cells){yield;buildDeckCell(kit,deck,c);}yield;yield* buildDeckWalls(kit,deck,hoist);yield;}
+  buildDeckFurniture(kit);yield;buildHighStairs(kit);yield;
   if(structures){kit.ground=true;kit.floor=0;yield* buildStructures(kit,structures);kit.ground=false;}
   const roofed=new Set(stage==='outer'?exteriorRoofSites(layout.rooms,layout.cells).flatMap(r=>{const out:string[]=[];for(let x=r.x1;x<=r.x2;x++)for(let z=r.z1;z<=r.z2;z++)out.push(x+','+z);return out;}):[]);for(const k of roofedCells(layout))roofed.add(k);
-  const lookouts=structures?lookoutSets(structures,layout,ROOF):[];
-  if(lookouts.length)for(const _ of buildRoofscape(kit,layout,(x,z)=>!roofed.has(x+','+z)&&lookouts.some(l=>inSet(l.cells,x,z))))yield;
+  yield;const lookouts=structures?lookoutSets(structures,layout,ROOF):[];
+  yield;if(lookouts.length)for(const _ of buildRoofscape(kit,layout,(x,z)=>!roofed.has(x+','+z)&&lookouts.some(l=>inSet(l.cells,x,z))))yield;
   yield 'batch';const field=new StaticField(batch.regions);if(mobile)field.gardens=GARDENS_ON_PHONES;
   const reach=(m:MaterialKey)=>{
     const far=fogReach(stage,seen.density,m),low=seen.quality==='low';if(mountain&&m==='rock')return far;
@@ -133,17 +139,17 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   // Glass, light pools and foliage need back-to-front order or their own range: they stay in tiles.
   for(const built of batch.packing(m=>needsTiles(m,mats[m as MaterialKey]))){
     yield;if(!built)continue;const {material,geometry,ranges}=built,m=material as MaterialKey,mesh=new THREE.Mesh(geometry,mats[m]);mesh.name='static-'+m;mesh.castShadow=!SHADOWLESS.has(m);mesh.receiveShadow=m!=='light'&&m!=='coolLight';
-    mesh.updateMatrixWorld(true);mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.userData.mountainTerrain=mountain;geometry.computeBoundingSphere();scene.add(mesh);
+    mesh.updateMatrixWorld(true);mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;mesh.userData.mountainTerrain=mountain;scene.add(mesh);
     for(const a of [...Object.values(geometry.attributes) as THREE.BufferAttribute[],geometry.index!])a.onUpload(letGo);
     if(needsTiles(m,mats[m]))staticTiles.push({mesh,region:ranges[0].region,material:m});else field.add(mesh,ranges,()=>reach(m));
   }
   kit.dispose();
-  const circusMeshes=circusPlan?createCircusDynamics(circusPlan,mountain?{...mats,circusPaint:mats.rust,circusBrass:mats.steel,circusDark:mats.steel}:mats):undefined;if(circusMeshes){scene.add(circusMeshes.group);if(mountain){const cart=circusMeshes.group.getObjectByName('circus-rideable-cart');if(cart){circusMeshes.group.remove(cart);scene.add(cart);}circusMeshes.group.userData.mountainTerrain=true;}}
+  const circusMeshes=circusPlan?yield* createCircusDynamics(circusPlan,mountain?{...mats,circusPaint:mats.rust,circusBrass:mats.steel,circusDark:mats.steel}:mats):undefined;if(circusMeshes){scene.add(circusMeshes.group);if(mountain){const cart=circusMeshes.group.getObjectByName('circus-rideable-cart');if(cart){circusMeshes.group.remove(cart);scene.add(cart);}circusMeshes.group.userData.mountainTerrain=true;}}
   yield 'fields';const anomalies=parallel?createParallelAnomalies(scene,layout.cells,mats.parallelWindow,layout.land):undefined;
   const hotelBeds=new HotelBeds(scene,furnishings.beds.map(b=>({...b,y:layout.land(b.x,b.z)})),mats.hotelLinen,mats.hotelOak,!offline);
   const elevatorMeshes=elevator?createHotelElevatorMeshes(scene,mats,elevator):undefined;
   yield 'dynamics';const scannedProps=new ScannedProps(scene,furnishings.scanned.map(p=>({...p,y:p.y+layout.land(p.x,p.z)})),!offline);
-  const shrubs=new ShrubMeshes(scene,landforms?shrubPlacements(layout,seed,landforms.height,obstacles):[],mobile,!offline,lit);
+  const shrubs=new ShrubMeshes(scene,landforms?shrubPlacements(layout,seed,landforms.height,obstacles,plants):[],mobile,!offline,lit);
   yield 'props';
   return {mats,waterClock,waterReflection,syncBankPath,water,landforms,field,staticTiles,tile:batch.tile,reach,seen,lamps:kit.lamps(),namedLamps:kit.named,shaded:kit.shaded(),circusMeshes,anomalies,hotelBeds,elevatorMeshes,scannedProps,shrubs,lookouts};
 }

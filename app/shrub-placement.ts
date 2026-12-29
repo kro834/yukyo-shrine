@@ -1,11 +1,12 @@
 import type {createSectorLayout} from './sector-layout.ts';
 import {fieldFoliageRoots} from './field-landscape.ts';
+type Roots=ReturnType<typeof fieldFoliageRoots>['roots'];
 import type {Obstacle} from './movement.ts';
 export type ShrubPlacement={x:number;y:number;z:number;yaw:number;variant:number};
 /** Ground cover stays outside the traversable grid, on stable, dry bank shoulders. */
-export function shrubPlacements(layout:ReturnType<typeof createSectorLayout>,seed:number,height:(x:number,z:number)=>number,obstacles:Obstacle[]){
+export function shrubPlacements(layout:ReturnType<typeof createSectorLayout>,seed:number,height:(x:number,z:number)=>number,obstacles:Obstacle[],/** What the foliage has found already, for the same ground and the same obstacles. */found?:Roots){
  if(layout.stage!=='outer')return [];
- const candidates=fieldFoliageRoots(layout,seed,()=>0,obstacles,height).roots.filter(r=>r.kind==='verge');
+ const candidates=(found??fieldFoliageRoots(layout,seed,()=>0,obstacles,height).roots).filter(r=>r.kind==='verge');
  const placed:ShrubPlacement[]=[];
  for(const p of candidates){
   if(placed.length>=120)break;

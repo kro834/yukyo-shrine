@@ -97,6 +97,8 @@ export interface Search{
   clue(note:string):NoteClue|null;
   /** The visitor has looked round from a high place. */
   survey(at:Position):void;
+  /** The rule of a structure turns a lamp down or up; one that is off gives nobody away. */
+  power(lamp:number,on:boolean):void;
   map():MapSource|null;
 }
 

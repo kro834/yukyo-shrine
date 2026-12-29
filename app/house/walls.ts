@@ -33,7 +33,7 @@ function litOver(kit:Kit,w:Wall,rise:number){
 export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostCollector>){
   const {seed,layout,mobile,hotel,mountain,parallel,circus,gothic,add,box,boards,rock,fixture,site}=kit;
   const {cave,landforms}=site;
-  if(hotel){const kind=w.kind??'hall';buildHotelWall(w,kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));if(w.twoSided)buildHotelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));litOver(kit,w,.15);return;}
+  if(hotel){const kind=w.kind??'hall',end=layout.plan?.ends.some(e=>e.x*4+DIR[e.dir][0]*2===w.x&&e.z*4+DIR[e.dir][1]*2===w.z);buildHotelWall(end?{...w,twoSided:true}:w,kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));if(w.twoSided)buildHotelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));litOver(kit,w,.15);return;}
   if(parallel){const cell=layout.grid.get(Math.round((w.x+w.insideX*2)/4)+','+Math.round((w.z+w.insideZ*2)/4));const kind=cell?.kind??'hall';buildParallelWall(w,kind,add);if(w.twoSided)buildParallelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add);return;}
   if(mountain){buildMountainWall(w,w.kind??'hall',add);return;}
   if(circus){buildCircusWall(w,add,mobile);litOver(kit,w,.12);return;}

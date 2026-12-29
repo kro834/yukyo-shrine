@@ -11,7 +11,7 @@ import {rayHits,segmentHits} from './spatial.ts';
 /** 立ち姿, played: an ordinary mask is where one sees it and does not meet it. It walks there by the order that every patrol
  * obeys, waits out of sight until the visitor is about to look that way, takes one step and stands; once it has been seen it
  * takes its step back and walks its round. Its eyes and ears are open all the while, and nobody is told anything. */
-export const STAGING={night:3,first:180,/** Seconds between two of them. */rest:45,/** Seconds before another try, when nobody got to stand. */again:2,seen:1.2,stay:8,/** For so long it waits out of sight beyond the hour it expected. */wait:60,/** Metres of way within which a visitor is on the way there. */from:8,to:200,/** The last metres, in which nobody else is sent after them. */hush:32,/** Cells by which another place must be nearer before the mask gives up the first. */detour:3} as const;
+export const STAGING={night:3,first:180,/** Seconds between two of them. */rest:45,/** Seconds before another try, when nobody was seen. */again:2,seen:1.2,stay:8,/** For so long it waits out of sight beyond the hour it expected. */wait:60,/** Metres of way within which a visitor is on the way there. */from:8,to:200,/** The last metres, in which nobody else is sent after them. */hush:32,/** Cells by which another place must be nearer before the mask gives up the first. */detour:3} as const;
 /** Half the view as a cosine, as everywhere in the rules; heights of the visitor's eyes and of a masked face; metres to which a face is made out. */
 const VIEW=Math.cos(.75),EYES=1.68,FACE=1.5,SIGHT=36;
 /** A held mask looks at a point so far ahead of it; within .45 m it would have arrived. */
@@ -158,7 +158,9 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
     let best:Act|null=null,soon=old?Math.min(rank(old.scene),STAGING.to)-STAGING.detour:Infinity;
     for(const scene of scenes){
       const r=rank(scene);if(scene===old?.scene||r>=soon)continue;const far=scene.view[at];if(far>=scene.view[past])continue;
-      const n=follow(scene.view,at);if(n<2)continue;foresee(scene,n);
+      const n=follow(scene.view,at);if(n<2)continue;
+      // Only where to hide from them: whether they will look that way is asked when they are there, for they may turn until then.
+      foresee(scene,n);
       const time=eta(far)*LOITER,mask=choose(scene,n,time),leave=mask&&wayOut(scene);if(!mask||!leave)continue;
       soon=r;best={scene,mask,leave,steps:plot.steps,first:middle(plot.first),then:middle(plot.then),phase:'walk',left:time+STAGING.wait,seen:0};
     }
@@ -213,7 +215,7 @@ export function createRunBeats(place:House,now:Pick<Moment,'mode'|'elevation'|'w
     }
   };
   return {
-    get scenes(){return scenes as readonly Scene[];},get act(){return act;},/** How many there were tonight. */get count(){return count;},get ended(){return ended;},
+    get scenes(){return scenes as readonly Scene[];},get act(){return act;},/** How many were seen tonight. */get count(){return count;},get ended(){return ended;},
     /** After the director, whose word goes first. `live`: seconds in which time was running. */
     step(live:number){
       if(!(live>0)||now.mode==='gallery')return;

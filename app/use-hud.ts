@@ -3,7 +3,7 @@ import type {Bindings} from './bindings.ts';
 import type {PadFamily} from './input-glyphs.ts';
 import {INITIAL_HUD,type HudState,type Store} from './hud-store.ts';
 import type {MotionBus,MotionFrame} from './hud-motion.ts';
-export const HudContext=createContext<{store:Store<HudState>;bus:MotionBus;bindings:Bindings;family:PadFamily}|null>(null);
+export const HudContext=createContext<{store:Store<HudState>;bus:MotionBus;bindings:Bindings;family:PadFamily;/** The touch layer is laid out for the left hand. */turned:boolean}|null>(null);
 const alone=()=>()=>{};
 /** `select` returns a primitive or an object that lies in the store, never a new one: identity is what decides about a render. */
 export function useHud<S>(select:(s:HudState)=>S):S{

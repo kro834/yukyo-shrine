@@ -23,7 +23,7 @@ test('憎悪 rears its many faces towards its prey while it hunts',()=>{
 test('憤怒 has visibly distinct windup, rush and recovery poses',()=>{
  const item=make('wrath'),b=FINALE_BALANCE.wrath;item.run(b.windupSeconds-.05,b.windupSpeed);const windup={head:item.at('head'),hand:item.at('handR')};
  item.run(b.rushSeconds*.6,b.rushSpeed);const rush={head:item.at('head'),hand:item.at('handR')};item.run(b.rushSeconds*.4+.05+b.recoverySeconds*.7,b.recoverySpeed);const recover={head:item.at('head'),hand:item.at('handR')};
- assert.ok(rush.head.z>windup.head.z+.10,'the head goes at least 10 cm towards the visitor between windup and rush');assert.ok(rush.hand.z>windup.hand.z+.15,'and the arm with it');
+ assert.ok(rush.head.distanceTo(windup.head)>.15&&rush.head.z>windup.head.z+.05,'out of its crouch the head comes up and towards the visitor');assert.ok(rush.hand.z>windup.hand.z+.15,'and the arm with it');
  assert.ok(recover.head.y>rush.head.y+.2,'it rises again');assert.ok(recover.hand.y<rush.hand.y-.4,'with its arm hanging');item.figure.dispose();
 });
 test('struck, all four pursuers of the finale hold perfectly still, carry no lamp and keep to their budget',()=>{

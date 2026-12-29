@@ -124,13 +124,15 @@ for(const [stage,seed] of WORLDS)test(`${stage} ${seed}: a night begins in the c
   n.begin('normal');n.calm();n.stand(grand.point(-4,2));n.step();hunt(n,grand.point(-4,-6));const took=caughtWithin(n,8);assert.ok(took<Infinity,'whoever stands in the great room is caught');
   t.diagnostic(`${grand.name}: ${doors.length} doors, ${left} ways out, caught after ${took.toFixed(1)} s`);
  }
- // ---- the last hour: the pursuer comes over the water as well ----
- if(court){
-  n.begin('normal');const gold=n.enemies.patrolTargets.find(s=>s.id==='room:gold-yokocho')!.point;n.stand(gold);n.step();assert.equal(w.press(),'gold');n.step();assert.ok(w.finale);
-  while(w.omenRemaining()>0){n.stand(gold);n.step();}
-  const boss=n.enemies.actors[0],mid={x:0,z:-4};boss.wakeIn=0;boss.position=middle(court.mouths[0].lane);boss.floor=0;n.stand(mid);let took=Infinity;for(let k=0;k<4&&took===Infinity;k++){n.stand(mid);took=caughtWithin(n,8);}
-  assert.ok(took<Infinity,'the last pursuer reaches the middle of the court');
- }
+});
+
+test('the last hour: the pursuer comes over the water of the first court as well',()=>{
+ // A house of its own, as the page raises one for every game.
+ const n=night('shrine',3),{w}=n,court=n.place.layout.structures.placed.find(p=>p.kind==='court')!;
+ n.begin('normal');const gold={...n.place.beads.find(b=>b.color==='gold')!.position};n.stand(gold);n.step();assert.equal(w.press(),'gold');n.step();assert.ok(w.finale);
+ for(let k=0;w.omenRemaining()>0&&k<900;k++){n.stand(gold);n.step();}
+ const boss=n.enemies.actors[0],mid={x:0,z:-4};boss.wakeIn=0;boss.position=middle(court.mouths[0].lane);boss.floor=0;n.stand(mid);let took=Infinity;for(let k=0;k<4&&took===Infinity;k++){n.stand(mid);took=caughtWithin(n,8);}
+ assert.ok(took<Infinity,'the last pursuer reaches the middle of the court');
 });
 
 test('the revolving door of the hotel lets everybody out again, with a mask beside it as well',t=>{

@@ -11,6 +11,9 @@ import type {StageId} from '../stage-profile.ts';
 
 /** The lamp map holds three storeys; the height of the land lies in the layer after them. */
 const GROUND_LAYER=3;
+/** `?cull=off&mirror=off&air=off&glow=off`: a report about load or a hole in the picture can leave out one part at a time. */
+export type Part='cull'|'mirror'|'air'|'glow';
+export const leftOut=(part:Part)=>typeof location!=='undefined'&&new URLSearchParams(location.search).get(part)==='off';
 /** The canvas, its budget and the empty scene. `offline` marks a renderer that a test brought along: it draws nothing and
  * fetches no pictures. */
 export function openStage(canvas:HTMLCanvasElement,rendererOverride:THREE.WebGLRenderer|undefined,stage:StageId,began?:(renderer:THREE.WebGLRenderer)=>void){

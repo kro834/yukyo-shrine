@@ -9,7 +9,7 @@ import type {StructurePlan} from '../structures/types.ts';
 import type {SightDoor} from '../sightlines.ts';
 import {createSight} from '../world-sight.ts';
 import type {House} from '../house/raise.ts';
-import type {Stage} from './stage.ts';
+import {leftOut,type Stage} from './stage.ts';
 
 const CELL=4,/** Cells around the visitor that a floor worth a mirror may lie in. */AROUND=3;
 /** The farthest that anything of the fixed world is drawn, and the ridges of the mountain. */
@@ -17,7 +17,7 @@ const REACH={house:110,mountain:300};
 export type Sees=(x:number,z:number,floor:number)=>boolean;
 /** What can be seen from where the visitor stands. Everything that is drawn asks here first. */
 export function createOutlook({open,layout,house,doors,structures,gates=[]}:{open:Stage;layout:ReturnType<typeof createSectorLayout>;house:House;doors:Doors;structures?:StructurePlan;/** Gates of the structures. */gates?:readonly SightDoor[]}){
-  const {stage,camera,scene}=open,{field,staticTiles,reach,seen}=house,sight=createSight(stage,layout,[...doors.states,...gates]);
+  const {stage,camera,scene}=open,{field,staticTiles,reach,seen}=house,sight=leftOut('cull')?null:createSight(stage,layout,[...doors.states,...gates]);
   const sees:Sees=(x,z,floor)=>!sight||sight.sees(x,z,floor>9?2:floor>4?1:0);
   // Whoever sees one of these sees the sky: alleys and fields, bare bridges, courts and moats, and the open country.
   const roofless:{x:number;z:number}[]=[...layout.walked.filter(c=>c.section==='structure'||c.sky||(stage==='parallel'?parallelOpen(c.kind):stage!=='circus'&&(c.kind==='field'||c.kind==='yokocho'))),

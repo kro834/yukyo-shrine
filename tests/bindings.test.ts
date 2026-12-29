@@ -39,6 +39,7 @@ test('glyphs name what this hand holds',()=>{
  assert.equal(padFamily('045e-02ea','auto'),'letters');assert.equal(padFamily('8BitDo','auto'),'place');assert.equal(padFamily(undefined,'auto'),'place');assert.equal(padFamily('xbox','playstation'),'playstation');
  assert.equal(g('use','kbm').label,'E');assert.equal(g('use','pad').label,'○');assert.equal(g('use','pad','letters').label,'B');assert.deepEqual([g('use','pad','place').shape,g('use','pad','place').place],['place',1]);
  assert.equal(g('item','pad').label,'タッチパッド');assert.equal(g('item','pad','letters').label,'↑');assert.equal(g('move','kbm').label,'WASD');assert.equal(g('move','pad').label,'Lスティック');
+ assert.equal(g('move','touch').label,'左の輪');assert.equal(actionGlyph('move','touch',DEFAULT_BINDINGS,'place',true).label,'右の輪');
  assert.equal(g('confirm','pad').label,'×');assert.equal(g('confirm','pad','playstation',{...DEFAULT_BINDINGS,menuSwap:true}).label,'○');assert.equal(g('cancel','pad','playstation',{...DEFAULT_BINDINGS,menuSwap:true}).label,'×');
  assert.equal(g('light','kbm','place',assign(DEFAULT_BINDINGS,'keys','light',0,'ShiftLeft').bindings).label,'Shift');assert.equal(g('sprintLock','kbm').label,'未設定');
  for(const a of [...ACTIONS,'move','look','confirm','cancel'] as const)for(const d of ['touch','kbm','pad'] as const)for(const f of ['playstation','letters','place'] as const){const v=g(a,d,f);assert.ok(v.aria,a+d);assert.ok(v.label||v.shape==='place',a+d+f);}

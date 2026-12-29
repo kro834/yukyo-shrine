@@ -38,7 +38,7 @@
 .map-key{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(8em,1fr));gap:.5em .6em;color:var(--map-quiet)}
 .map-key li{display:flex;align-items:center;gap:.55em;white-space:nowrap}
 .map-key svg{flex:none;width:1.35em;height:1.35em;fill:none;stroke:currentColor;color:var(--map-mark);overflow:visible}.map-key svg [data-fill]{fill:currentColor;stroke:none}
-.map-key [data-kind=opening] svg{width:.9em;margin:0 .225em;color:var(--map-opening)}.map-key [data-kind=altar] svg{color:var(--map-way)}.map-key [data-kind=bead] svg{color:var(--map-bead-blue)}.map-key [data-kind=clue] svg{color:var(--map-bead-gold)}.map-key [data-kind=clue] path{fill:none;stroke:currentColor;stroke-width:2}.map-key [data-kind=toll] svg{color:var(--shu-text)}
+.map-key [data-kind=gate] svg{width:2.6em}.map-key [data-kind=opening] svg{width:.9em;margin:0 .225em;color:var(--map-opening)}.map-key [data-kind=altar] svg{color:var(--map-way)}.map-key [data-kind=bead] svg{color:var(--map-bead-blue)}.map-key [data-kind=clue] svg{color:var(--map-bead-gold)}.map-key [data-kind=clue] path{fill:none;stroke:currentColor;stroke-width:2}.map-key [data-kind=toll] svg{color:var(--shu-text)}
 
 @container (aspect-ratio<3/4){
  .map-carried{--map-carried:clamp(200px,min(300px,100cqw - 24px,100cqh - 438px - env(safe-area-inset-top,0px)),300px);width:var(--map-carried);left:50%;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 112px);margin-left:calc(var(--map-carried)/-2)}

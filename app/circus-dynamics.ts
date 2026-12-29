@@ -11,7 +11,7 @@ type Materials=Record<CircusMaterial,THREE.Material>;
 /** Dynamic geometry uses the same local +Z/yaw convention as CircusRuntime.
  * This module owns/disposes geometry only; root retains the shared materials.
  */
-export function createCircusDynamics(plan:CircusPlan,materials:Materials){
+export function* createCircusDynamics(plan:CircusPlan,materials:Materials){
  const group=new THREE.Group();group.name='circus-mechanisms';
  const ownedGeometries=new Set<THREE.BufferGeometry>(),ownedMaterials=new Set<THREE.Material>();
  const box=(add:CircusAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:CircusMaterial)=>add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),m);
@@ -65,6 +65,7 @@ export function createCircusDynamics(plan:CircusPlan,materials:Materials){
  }
  const mechanisms=new Map<string,{root:THREE.Group;update:(progress:number,time:number)=>void}>();
  for(const device of plan.devices){
+  yield;
   const root=new THREE.Group();root.name=device.id;root.position.set(device.position.x,0,device.position.z);root.rotation.y=device.yaw;group.add(root);
   const dx=device.control.x-device.position.x,dz=device.control.z-device.position.z,c=Math.cos(device.yaw),s=Math.sin(device.yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   const handle=new THREE.Group();handle.position.set(u,1.35,v);root.add(handle);

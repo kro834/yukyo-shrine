@@ -64,14 +64,16 @@ export class Stride{
    if(this.halted===dt)for(const f of this.tracks)if(f.swing>=0){f.fx=f.wx;f.fz=f.wz;f.fy=f.gy;f.hang=f.y*size;f.left=f.pitch;f.swing=0;f.time=HALT;f.lead=0;}
   }
   for(let i=0;i<this.tracks.length;i++){
-   const f=this.tracks[i],h=this.homes[i],hx=p.x+h.x*c+h.z*s,hz=p.z-h.x*s+h.z*c,at=(this.phase+h.phase)%1;
+   const f=this.tracks[i],h=this.homes[i],hx=p.x+h.x*c+h.z*s,hz=p.z-h.x*s+h.z*c,at=(this.phase+h.phase)%1;let off=0;
    if(f.swing<0){
-    if(at<duty)f.armed=true;const off=span(f.wx-hx,f.wz-hz);
+    if(at<duty)f.armed=true;off=span(f.wx-hx,f.wz-hz);
     if(walking?f.armed&&at>=duty||off>reach*1.35||off>reach&&span(f.wx-p.x-this.vx*dt,f.wz-p.z-this.vz*dt)>ASTRAY*size:off>.045&&this.free(i,p,s,c)){
      f.swing=0;f.fx=f.wx;f.fz=f.wz;f.fy=f.gy;f.hang=0;f.left=f.pitch;f.off=off;f.time=walking?Math.max(.5*(1-duty),1-at)/beat:this.halted<.5?CLOSE:SHUFFLE;f.armed=false;f.lead=walking?f.lead:0;this.next=(i+1)%this.tracks.length;}
    }
    if(f.swing>=0)this.step(f,hx,hz,floor,dt,walking,walking?duty/beat*.5:0,ground);
-   else{f.y=f.gy-floor;f.load=f.bear=1;const raise=walking&&f.armed?(w.roll??0)*this.moving*smooth(clamp((at/duty-.62)/.38)):0;f.pitch=raise>f.pitch?raise:raise+(f.pitch-raise)*Math.exp(-dt*(walking?30:12));}
+   else{
+    // The heel comes up when the time comes, or when the body has gone on so far that the leg could not reach a flat foot.
+    const raise=walking?(w.roll??0)*Math.max(f.armed?this.moving*smooth(clamp((at/duty-.62)/.38)):0,smooth(clamp((off/reach-.75)/.45))):0;f.y=f.gy-floor;f.load=f.bear=1;f.pitch=raise>f.pitch?raise:raise+(f.pitch-raise)*Math.exp(-dt*(walking?30:12));}
    this.report(f,p,floor,s,c);
   }
   // The last foot of a flurry is down: both are drawn up and the body slides on.

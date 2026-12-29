@@ -1,6 +1,7 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {flow,initialFlow,readLast,VEIL_LABELS,type Flow,type FlowEvent} from '../app/screen-flow.ts';
+import {flow,initialFlow,lanternsLit,readLast,REST,rested,VEIL_LABELS,type Flow,type FlowEvent} from '../app/screen-flow.ts';
 const session={stage:'abyss',mode:'hard',replay:false} as const;
 const EVENTS:readonly FlowEvent[]=[{type:'choose'},{type:'title'},{type:'start',session},{type:'progress',share:.5,label:'x'},{type:'built'},{type:'cancel'},{type:'input'},{type:'pause'},{type:'resume'},{type:'cards'},{type:'answered'},{type:'cleared'},{type:'fault',text:'t'}];
 const LEGAL:Record<Flow['phase'],Record<string,string>>={
@@ -35,4 +36,16 @@ test('the last place is read from untrusted storage',()=>{
  assert.deepEqual(readLast({stage:'outer',mode:'nightmare'}),{stage:'outer',mode:'nightmare'});
  for(const raw of [null,undefined,7,'x',[],{stage:'__proto__',mode:'constructor'},{stage:'gone'}])assert.deepEqual(readLast(raw),{stage:'shrine',mode:'normal'});
  assert.deepEqual(readLast({stage:'error',mode:3}),{stage:'error',mode:'normal'});
+});
+test('a lantern burns for a ninth that is done: none at the start, never the last one before the end',()=>{
+ assert.deepEqual([0,.05,.11,.112,.62,.99,1].map(lanternsLit),[0,0,0,1,5,8,9]);
+ for(let n=0;n<=9;n++)assert.equal(lanternsLit(n/9),n);
+ for(const odd of [NaN,-1,Infinity])assert.equal(lanternsLit(odd),0);assert.equal(lanternsLit(3),9);
+});
+test('the result does not take the presses of the run, the book not the second half of a double click',()=>{
+ assert.equal(rested(1000,1000+REST.result*1000-1,REST.result),false);assert.equal(rested(1000,1000+REST.result*1000,REST.result),true);
+ assert.ok(REST.again>=.25&&REST.again<=.4,'longer than a double click, shorter than reading the question');
+ const read=(f:string)=>readFileSync(new URL('../app/'+f,import.meta.url),'utf8'),result=read('result.tsx');
+ assert.match(result,/return early\(\)&&\(m==='confirm'\|\|m==='back'\)/);assert.match(result,/onClickCapture=\{e=>\{const no=shy\.current\|\|early\(\)/);
+ assert.match(read('pause-book.tsx'),/rested\(since\.current,now,REST\.again\)\)onSure\(\)/);
 });

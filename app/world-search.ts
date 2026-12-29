@@ -78,10 +78,10 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   const siteAt=plots.map(d=>sites.findIndex(s=>s.index===d.index));
   yield 'lanterns';
   const map=yield* raiseMap({...site,districts:plots,sites});
-  const mortal=mortals(lamps,site.namedLamps,goal,sites),order=fateOrder(mortal,enemies.nodes,enemies.graph,seededRandom(seed^0x1a4b7));
+  yield;const mortal=mortals(lamps,site.namedLamps,goal,sites),order=fateOrder(mortal,enemies.nodes,enemies.graph,seededRandom(seed^0x1a4b7));
   yield 'fate';
-  const wayHome=homeTree(enemies.graph,Math.round(goal.altar.x/4)+','+Math.round(goal.altar.z/4),FINALE.turn,homePrice(layout.rooms,layout.structures.placed));
-  const rooms=[...layout.rooms,...UPPER_ROOMS],openings=glowDoors(doors.states.map(d=>d.spec),rooms),ajar=(door:number)=>doors.states[door].progress;
+  yield;const wayHome=homeTree(enemies.graph,Math.round(goal.altar.x/4)+','+Math.round(goal.altar.z/4),FINALE.turn,homePrice(layout.rooms,layout.structures.placed));
+  yield;const rooms=[...layout.rooms,...UPPER_ROOMS],openings=glowDoors(doors.states.map(d=>d.spec),rooms),ajar=(door:number)=>doors.states[door].progress;
   const eyes=new NightEyes(),reader=new DoorReader(),glow={doors:openings,data:new Float32Array(DARK.capacity*3),count:0};
   let gallery=false,fate=nightOf([]),breath=1,beadKey=NaN,lit=roomBeads(beads,rooms);
   // What the lantern in reach is called, and whether it burned before; `offered` is the one a press would light.
@@ -94,7 +94,10 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   let walls:Obstacle[]=site.obstacles,band=0;
   const stand=(s:Pick<SearchStep,'position'|'elevation'|'walls'>)=>{here.x=eye.x=s.position.x;here.z=eye.z=s.position.z;eye.y=s.elevation+EYES;band=floorBand(s.elevation);walls=s.walls;};
   const clear=(a:Position,b:Position)=>!segmentHits(walls,a.x,a.z,b.x,b.z);
+  /** Lamps that the rule of a structure has turned off. */
+  const unlit=new Set<number>();
   const shines=(l:FateLamp)=>{
+    if(unlit.has(l.id))return false;
     const {x,y,z}=lamps[l.id].position,way=Math.max(0,1-GLOBE/Math.hypot(x-eye.x,y-eye.y,z-eye.z));
     flame.x=eye.x+(x-eye.x)*way;flame.y=eye.y+(y-eye.y)*way;flame.z=eye.z+(z-eye.z)*way;return !lightBlocked(eye,flame,walls)&&!(layout.hill&&!band&&l.floor<UPSTAIRS&&layout.hill(eye.x,eye.z,eye.y,flame.x,flame.z,flame.y-(layout.raised(flame.x,flame.z)??0)));
   };
@@ -164,6 +167,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
       return clue;
     },
     survey(at){map.survey(at);},
+    power(lamp,on){if(on)unlit.delete(lamp);else unlit.add(lamp);},
     tolled(at){if(at){fate.toll();fate.tolled();}map.toll(at);},
     finale(from){map.toll(null);calls.length=0;lanterns.homeward(from,s=>homeLean(wayHome,s.cell));if(lanterns.lit)cues.push({kind:'homeward',count:lanterns.lit});},
     captured(){

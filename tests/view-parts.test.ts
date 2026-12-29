@@ -8,7 +8,8 @@ import {createAir} from '../app/view/air.ts';
 import {createHour} from '../app/view/hour.ts';
 import {createOutlook} from '../app/view/outlook.ts';
 import {createPasses} from '../app/view/passes.ts';
-import type {Stage} from '../app/view/stage.ts';
+import {leftOut,type Stage} from '../app/view/stage.ts';
+import {floorMirrorUniforms} from '../app/floor-mirror.ts';
 import type {House} from '../app/house/raise.ts';
 import type {Lamps} from '../app/view/lamps.ts';
 import type {StageId} from '../app/stage-profile.ts';
@@ -41,8 +42,31 @@ test('what can be seen is asked once per move, and the sky counts as open upstai
  assert.ok([...outlook.near()].some(c=>c.kind==='hall'&&c.distance===0));
  open.camera.position.x+=.1;outlook.look(0);assert.equal(looks,3);outlook.look(4.8);assert.ok(outlook.skyOpen);
 });
-test('a lamp that wants its shadow drawn waits when another pass has the frame',()=>{
- const open=stageOf('shrine'),deferred:string[]=[],shadow={want:null as string|null,defer(){deferred.push(shadow.want!);}},house={field:{sighted:new Set()},staticTiles:[],water:new THREE.Mesh()} as unknown as House;
- const passes=createPasses({open,house,outlook:{near:()=>[],cell:undefined} as never,lamps:{shadow} as unknown as Lamps});passes.configure('high');
- for(let i=0;i<9;i++){shadow.want=i%2?'lamp-moving':null;passes.allot(i*16,0);assert.equal(passes.draw(),false);}assert.deepEqual(deferred,[],'nobody else asks here');
+/** The passes of a place with a mirror, on a card that only counts what is asked of it. */
+const passesOf=(stage:StageId)=>{
+ const open=stageOf(stage),deferred:string[]=[],drawn:string[]=[],shadow={want:null as string|null,defer(){deferred.push(shadow.want!);shadow.want=null;}};
+ const renderer={autoClear:true,getDrawingBufferSize:(v:THREE.Vector2)=>v.set(1600,900),setRenderTarget(){},render(){drawn.push('mirror');}};
+ Object.assign(open,{offline:false,renderer,floorUniforms:floorMirrorUniforms()});
+ const house={field:{sighted:new Set()},staticTiles:[],water:new THREE.Mesh(),shrubs:{meshes:[]}} as unknown as House;
+ return {open,deferred,drawn,shadow,passes:createPasses({open,house,outlook:{near:()=>[{kind:'yokocho',distance:3}],cell:undefined} as never,lamps:{shadow} as unknown as Lamps})};
+};
+test('a lamp that wants its shadow drawn waits when the floor has the frame, and the other way round',()=>{
+ const {open,passes,shadow,deferred,drawn}=passesOf('shrine');passes.configure('high');passes.resize();let looks=0;
+ for(let i=0;i<40;i++){
+  shadow.want='lamp-moving';drawn.length=0;passes.allot(i*16,0);const mirror=passes.draw(),lamp=shadow.want!==null;
+  assert.equal(drawn.length,mirror?1:0);assert.notEqual(mirror,lamp,'exactly one of them looks');if(mirror)looks++;
+ }
+ assert.equal(looks,20,'they take turns');assert.equal(deferred.length,20);
+ // On a stair no floor is a plane.
+ shadow.want=null;passes.allot(999,2.4);assert.equal(passes.draw(),false);assert.equal(open.floorUniforms.floorPlane.value.y,0,'and what it saw last is gone');passes.dispose();
+});
+test('a report about load can leave out one part at a time',()=>{
+ const before=Object.getOwnPropertyDescriptor(globalThis,'location'),at=(search:string)=>Object.defineProperty(globalThis,'location',{value:{search},configurable:true,writable:true});
+ try{
+  const layout=createSectorLayout(17),doors=new Doors(layout.doors),house={field:{look(){},visible:()=>true},staticTiles:[],reach:()=>0,seen:{}} as unknown as House;
+  const sight=()=>createOutlook({open:stageOf('shrine'),layout,house,doors}).sight,mirrors=()=>{const p=passesOf('shrine');p.passes.configure('ultra');p.passes.allot(0,0);return p.passes.draw();};
+  at('');assert.ok(sight());assert.equal(mirrors(),true);
+  at('?cull=off');assert.equal(sight(),null);assert.equal(mirrors(),true);
+  at('?mirror=off&glow=off&air=on');assert.ok(sight());assert.equal(mirrors(),false);assert.deepEqual((['cull','mirror','air','glow'] as const).map(leftOut),[false,true,false,true]);
+ }finally{if(before)Object.defineProperty(globalThis,'location',before);else delete (globalThis as {location?:unknown}).location;}
 });

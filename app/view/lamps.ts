@@ -19,7 +19,7 @@ import {linear} from '../stage-look.ts';
 import {floorBand} from '../vertical-layout.ts';
 import type {RulesView,Search,Signals} from '../world-contract.ts';
 import type {SightDoor} from '../sightlines.ts';
-import {createLampSight,nightOver} from '../world-sight.ts';
+import {createLampSight,raiseNightOver} from '../world-sight.ts';
 import type {Sees} from './outlook.ts';
 import type {Stage} from './stage.ts';
 
@@ -53,7 +53,7 @@ export function* createLamps({open,layout,house,doors,goal,now,search,signals,ga
   // when the night begins lets the light through from the first frame.
   const hinged:readonly SightDoor[]=[...doors.states,...gates],leaves=hinged.map(d=>({spec:d.spec,progress:d.progress>.2?1:0}));
   const sight=createLampSight(stage,layout,leaves);yield;
-  const night=nightOver(layout,sight),field=new LampField(sight,lamps,leaves,budget.mobile?4:8,0,undefined,lift,night??undefined,true);yield* field.raise();
+  const night=yield* raiseNightOver(layout,sight);yield;const field=new LampField(sight,lamps,leaves,budget.mobile?4:8,0,undefined,lift,night??undefined,true);yield;yield* field.raise();
   if(field.liftLayer!==groundLayer)throw new Error('the shaders look for the ground in layer '+groundLayer+', it lies in '+field.liftLayer);
   const map=lampFieldTextures(u,field,look.lamps),nearest=new FixtureLighting(),shadow=new FixtureShadow(scene),streaks=new LampStreaks(u,{lift});u.lampMix.value.z=look.eye;
   if(night)u.lampSky.value.set(NIGHT_SKY).multiplyScalar(NIGHT_FILL);else u.lampSky.value.setScalar(0);
@@ -71,7 +71,7 @@ export function* createLamps({open,layout,house,doors,goal,now,search,signals,ga
     /** `stirring` tells whether something moves in the light of the lamp that casts shadows. */
     step(time:number,dt:number,sees:Sees,stirring:(from:THREE.Vector3)=>boolean){
       const eye=camera.position,walls=now.collision(),seconds=now.environmentTime/1000,live=now.mode!=='gallery',gain=look.lamps*search.breath;
-      if(time-looked>LOOK_EVERY){
+      if(Math.abs(time-looked)>LOOK_EVERY){
         // A guttering lamp keeps its shadow until it is out.
         looked=time;nearest.select(eye,floorBand(now.elevation),fixtures,walls,READY,f=>field.powerOf(f.id)>0);
         streaks.select(eye,now.elevation,lamps,i=>field.powerOf(i),l=>sees(l.x,l.z,l.floor)&&!lightBlocked(eye,l,walls)&&!(layout.hill&&now.elevation<UPSTAIRS&&l.floor<UPSTAIRS&&layout.hill(eye.x,eye.z,eye.y,l.x,l.z,l.y-(raised(l.x,l.z)??0))),{x:-Math.sin(camera.rotation.y),z:-Math.cos(camera.rotation.y)});

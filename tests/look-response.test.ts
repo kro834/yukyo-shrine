@@ -40,10 +40,10 @@ test('a tuned old setup keeps its speed, once; the untouched one gets the new de
 test('new options: bounded, chosen from their lists, and the system may ask for less motion',()=>{
  const p=sanitizePreferences({hud:'none',textScale:2,vibration:4,touchScale:.2,sprintMode:'toggle',crouchMode:'hold',padGlyphs:'letters',touchRun:'button',hints:'no',touchMirror:true});
  assert.deepEqual([p.hud,p.textScale,p.vibration,p.touchScale,p.sprintMode,p.crouchMode,p.padGlyphs,p.touchRun,p.hints,p.touchMirror],['auto',1,1,.8,'toggle','hold','letters','button',true,true]);
- assert.equal(startupPreferences(null,false).lessMotion,false);assert.equal(startupPreferences(null,true,true).lessMotion,true);assert.equal(startupPreferences({...DEFAULTS,lessMotion:false},false,true).lessMotion,false);
+ assert.equal(startupPreferences(null,false).lessMotion,false);assert.equal(startupPreferences(null,true,true).lessMotion,true);assert.equal(startupPreferences({lessMotion:false},false,true).motionRule,'full');
 });
 test('straight up is 1.8 rad/s, without the boost of the rim',()=>{const l=new LookResponse();let d={yaw:0,pitch:0};for(let i=0;i<60;i++)d=l.step(0,-1,1/60,plain);assert.ok(Math.abs(d.pitch*60-1.8)<1e-6);assert.equal(d.yaw,0);});
 test('the defaults of the new options',()=>{
- const {hud,textScale,hints,vibration,softFlash,lessMotion,sprintMode,crouchMode,touchMirror,touchScale,touchRun,padGlyphs,revision}=sanitizePreferences(null);
- assert.deepEqual({hud,textScale,hints,vibration,softFlash,lessMotion,sprintMode,crouchMode,touchMirror,touchScale,touchRun,padGlyphs,revision},{hud:'auto',textScale:1,hints:true,vibration:.7,softFlash:false,lessMotion:false,sprintMode:'hold',crouchMode:'toggle',touchMirror:false,touchScale:1,touchRun:'ring',padGlyphs:'auto',revision:2});
+ const {hud,textScale,hints,vibration,softFlash,lessMotion,motionRule,sprintMode,crouchMode,touchMirror,touchScale,touchRun,padGlyphs,revision}=sanitizePreferences(null);
+ assert.deepEqual({hud,textScale,hints,vibration,softFlash,lessMotion,motionRule,sprintMode,crouchMode,touchMirror,touchScale,touchRun,padGlyphs,revision},{hud:'auto',textScale:1,hints:true,vibration:.7,softFlash:false,lessMotion:false,motionRule:'auto',sprintMode:'hold',crouchMode:'toggle',touchMirror:false,touchScale:1,touchRun:'ring',padGlyphs:'auto',revision:2});
 });

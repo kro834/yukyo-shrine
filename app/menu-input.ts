@@ -29,10 +29,10 @@ export class MenuInput implements MenuNav{
  capture(fn:((token:string)=>void)|null){this.raw=fn;}
  /** Whatever is down now belongs to the screen before and says nothing until it has been let go. */
  block(){this.staleKeys=new Set(this.keys);this.latch=true;this.staleStick=true;this.dir=null;}
- /** The window lost focus: releases will never arrive. */
- clear(){this.keys.clear();this.staleKeys.clear();this.buttons.clear();this.staleButtons.clear();this.latch=false;this.dir=null;}
+ /** The window lost focus: releases of keys will never arrive. A pad is asked in every frame and tells its own; forgetting it would make a held button a fresh press. */
+ clear(){this.keys.clear();this.staleKeys.clear();}
  private say(m:NavMove){this.listeners.at(-1)?.(m);}
- /** `values`: the 18 of normalizePad. `now` in seconds. `look`: the right stick, which scrolls. Without a pad call it with an empty list, once is enough. */
+ /** `values`: the 18 of normalizePad. `now` in seconds. `look`: the right stick, which scrolls. Without a pad call it with an empty list all the same: only here does `block` learn that nothing is held. */
  pad(values:readonly number[],stick:{x:number;y:number},now:number,swap:boolean,look?:{x:number;y:number}):void{
   const dt=Number.isNaN(this.last)?0:Math.max(0,Math.min(.1,now-this.last));this.last=now;this.swap=swap;
   const before=this.buttons,down=new Set<number>();values.forEach((v,i)=>{if(v>=DOWN)down.add(i);});this.buttons=down;

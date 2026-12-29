@@ -3,14 +3,14 @@ import {CardInput} from './card-input';
 import {neighbour,useScope} from './menu-focus';
 import type {MenuNav} from './menu-input';
 import type {PactAsk,PactId} from './pacts';
-import {Print} from './place-backdrop';
+import {calm,Print} from './place-backdrop';
 import {replay,type PressEvent} from './press-clock';
 /** The one character that stands large at the foot of a card. */
 const MARK:Readonly<Record<PactId,string>>={bolt:'閂',doll:'形',seal:'閃',net:'札'};
 /** The seal is seen on the paper before the cards go; short enough that the press still counts as one when the pointer is asked back. */
 const STAMP=420;
 /** 契り: two cards of paper and a strip to refuse. A pact lasts the night, so it takes a held press or a second one. */
-export function PactCards({ask,hold,nav,onAnswer}:{ask:PactAsk;/** Seconds a press is held. */hold:number;nav:MenuNav;onAnswer:(id:PactId|null)=>void}):ReactElement{
+export function PactCards({ask,hold,nav,onAnswer,still=calm()}:{ask:PactAsk;/** Seconds a press is held. */hold:number;nav:MenuNav;onAnswer:(id:PactId|null)=>void;/** 動きを減らす; without it the system decides. */still?:boolean}):ReactElement{
  const ref=useRef<HTMLDivElement>(null),items=useRef<(HTMLButtonElement|null)[]>([]),[index,setIndex]=useState(0),[primed,setPrimed]=useState<number|null>(null),[bound,setBound]=useState<number|null>(null);
  const answer=useRef(onAnswer);useEffect(()=>{answer.current=onAnswer;});
  /** What arrived since the last frame. */
@@ -45,7 +45,7 @@ export function PactCards({ask,hold,nav,onAnswer}:{ask:PactAsk;/** Seconds a pre
   // A press without a hand behind it (a screen reader) is down and up at once.
   onClick:(e:{detail:number})=>{if(e.detail===0){tell({pick:i,press:'down'});tell({press:'up'});}}});
  const last=ask.cards.length;
- return <div data-ui="" className="screen screen-dim"><div ref={ref} className="view pacts" role="dialog" aria-modal="true" aria-labelledby="pact-title" aria-describedby="pact-how" data-colour={ask.colour}>
+ return <div data-ui="" className="screen screen-dim" data-still={still||undefined}><div ref={ref} className="view pacts" role="dialog" aria-modal="true" aria-labelledby="pact-title" aria-describedby="pact-how" data-colour={ask.colour}>
   <header><h2 id="pact-title">祭壇が問う</h2><p>何を得て、何を差し出す</p></header>
   <div className="pact-row">{ask.cards.map((c,i)=><button type="button" key={c.id} className="pact paper" {...part(i)}>
    <b className="pact-name">{c.name}</b><span className="pact-line"><i data-side="gives">授</i><span>{c.gives}</span></span><span className="pact-line"><i data-side="costs">代</i><span>{c.costs}</span></span>{c.small&&<small>{c.small}</small>}

@@ -17,7 +17,7 @@ export function Result({session,result,facts,best,next,onSame,onNext,onElsewhere
  /** True while a press still belongs to the run; it shows the whole page and nothing more. */
  const early=()=>{if(rested(opened.current,performance.now(),REST.result))return false;setWhole(true);return true;};
  useScope(ref,nav,{back:onTitle,take:m=>{shy.current=false;return early()&&(m==='confirm'||m==='back');}});
- return <div data-ui="" className="screen"><main ref={ref} className="view result" aria-labelledby="result-title" data-still={whole||undefined}
+ return <div data-ui="" className="screen" data-still={still||undefined}><main ref={ref} className="view result" aria-labelledby="result-title" data-still={whole||undefined}
   onPointerDownCapture={()=>{shy.current=early();}} onClickCapture={e=>{const no=shy.current||early();shy.current=false;if(no){e.preventDefault();e.stopPropagation();}}}>
   <PlaceBackdrop stage={session.stage} mode="result" still={!!still}/><div className="result-shade" aria-hidden="true"/>
   <section className="goshuin paper" aria-label="踏破のしるし"><p className="v goshuin-mode">踏破　{PLAY_MODES.find(m=>m.id===session.mode)!.name}</p><h1 id="result-title" className="v" style={{'--n':[...place.name].length} as CSSProperties}><Print text="幽境之印"/><span>{place.name}</span></h1>

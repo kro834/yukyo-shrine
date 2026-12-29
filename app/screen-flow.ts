@@ -33,6 +33,11 @@ export function flow(f:Flow,e:FlowEvent):Flow{
  if(e.type==='start')return {phase,session:e.session,share:0,label:VEIL_LABELS.start,fault:null};
  return {...f,phase,share:e.type==='built'?1:f.share,fault:e.type==='fault'?e.text:null};
 }
+/** Lanterns that burn after `share` of the work: each stands for a ninth that is done, so the ninth one waits for the end. */
+export const lanternsLit=(share:number)=>Number.isFinite(share)?Math.max(0,Math.min(9,Math.floor(share*9+1e-6))):0;
+/** The result arrives under thumbs that were still running: for this long a press only ends the entrance of the page. The second question of the book waits as well, or a double click would answer it. Seconds. */
+export const REST={result:.7,again:.3} as const;
+export const rested=(since:number,now:number,wait:number)=>now-since>=wait*1000;
 export const LAST_KEY='yukyo-last-v1';
 /** What はじめる offers. Storage is untrusted, and a stage may have been renamed since. */
 export function readLast(raw:unknown):{stage:StageId;mode:PlayMode}{

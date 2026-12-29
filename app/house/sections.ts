@@ -59,7 +59,10 @@ function buildHall(kit:Kit,c:Cell,red:boolean){
   }else{
     if(over)lid(kit,c,works?'concrete':kit.stage==='abyss'&&(c.kind==='yokocho'||c.kind==='field')?'rock':'dark',h);
     // Beams along x run through, those along z end at them and hang a finger higher: no two faces share a plane where they cross.
-    if(south)b.box(0,h-.16,2,4,.32,.24,beam,DOWN_Z);if(east)b.box(2,h-.15,0,.24,.30,3.76,beam,DOWN_X);
+    // Under the open sky the frame shows its upper side as well, to whoever stands on a higher terrace.
+    const top=over?0:PY;if(south)b.box(0,h-.16,2,4,.32,.24,beam,DOWN_Z|top);if(east)b.box(2,h-.15,0,.24,.30,3.76,beam,DOWN_X|top);
+    // Its lamp has no boards to hang from: one beam goes from side to side where both sides bear it.
+    if(!over&&c.lamp){const along=!(east&&hall(-1,0))&&(south&&hall(0,-1));b.box(0,h-.08,0,along?.12:3.76,.16,along?3.76:.12,beam,(along?DOWN_X:DOWN_Z)|PY);}
     if(fine&&over){b.box(0,h-.08,0,3.76,.16,.12,beam,DOWN_Z);for(const v of [-.97,.97])b.box(0,h-.07,v,.12,.14,1.82,beam,DOWN_X);}
     // Where the hall looks into a garden the last beam lies over the rail.
     DIR.forEach(([dx,dz],d)=>{if(bayOf(kit,c,d as 0|1|2|3))kit.box(x+dx*1.80,h-.15,z+dz*1.80,dx?.2:4,.30,dx?4:.2,beam,NY|(dx?PX|NX:PZ|NZ));});
@@ -205,10 +208,12 @@ const ALONG=[3,1,0,2] as const;
 const POST=1.64,STRIP={from:1.48,to:1.82,height:3.1} as const;
 function buildGates(kit:Kit,c:Cell){
   const w=wayOf(kit,c),x=c.x*4,z=c.z*4,fine=!kit.mobile;
+  // Before a bell gate the file leaves out its last gate, which would hang in front of the plate with the two discs.
+  const signs=kit.layout.movers.gates,clear=(b:Bench,v:number)=>{const [gx,,gz]=b.at([0,0,v]);return !signs.some(g=>Math.hypot(g.x-gx,g.z-gz)<1.2);};
   if(w.run>=0){
-    const b=bench(kit,x,z,w.turn&1);for(const v of fine?[-4/3,0,4/3]:[-1,1])gate(kit,b,c,v);
+    const b=bench(kit,x,z,w.turn&1);for(const v of fine?[-4/3,0,4/3]:[-1,1])if(clear(b,v))gate(kit,b,c,v);
     b.done();
-  }else DIR.forEach((_,d)=>{if(!w.open[d])return;const b=bench(kit,x,z,ALONG[d]);gate(kit,b,c,4/3);b.done();});
+  }else DIR.forEach((_,d)=>{if(!w.open[d])return;const b=bench(kit,x,z,ALONG[d]);if(clear(b,4/3))gate(kit,b,c,4/3);b.done();});
   // Between the posts and the wall nobody walks. Towards a rail the strip ends with the rail: eyes pass between the gates.
   DIR.forEach(([dx,dz],d)=>{
     if(w.open[d])return;const m=(STRIP.from+STRIP.to)/2,deep=STRIP.to-STRIP.from;

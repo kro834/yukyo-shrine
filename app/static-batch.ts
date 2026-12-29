@@ -136,6 +136,22 @@ export class StaticBatch{
   }
   this.settle(b,first);
  }
+ /** What `geometry` writes for `new THREE.BoxGeometry(w,h,d).translate(x,y,z)` with its pictures laid by the metre, to the
+  * last bit, but without the geometry: a hotel has fifteen thousand such boxes. `scale` null keeps the unit square. */
+ slab(material:string,x:number,y:number,z:number,w:number,h:number,d:number,scale:number|null){
+  const f=Math.fround,low=[f(f(-w/2)+x),f(f(-h/2)+y),f(f(-d/2)+z)],high=[f(f(w/2)+x),f(f(h/2)+y),f(f(d/2)+z)];
+  const b=this.at(material,low[0],low[1],low[2],high[0],high[1],high[2]),seed=Math.floor(pieceHash(low[0],low[1],high[2])*255),first=b.vertices;b.reserve(24,36);
+  for(const {axis,sign,u,v,du} of FACES){
+   const base=b.vertices,dv=axis===1?sign:-1,n=b.indices;
+   for(let k=0;k<4;k++){
+    const i=b.vertices++,o=i*3,p=b.position;p[o+axis]=sign>0?high[axis]:low[axis];p[o+u]=(k&1?1:-1)*du>0?high[u]:low[u];p[o+v]=(k>>1?1:-1)*dv>0?high[v]:low[v];b.normal[i*4+axis]=sign*127;
+    if(scale===null){b.uv[i*2]=k&1;b.uv[i*2+1]=k>>1?0:1;}else{b.uv[i*2]=p[o+(axis===0?2:0)]*scale;b.uv[i*2+1]=p[o+(axis===1?2:1)]*scale;}
+    b.box[i*4+2]=seed;
+   }
+   b.index[n]=base;b.index[n+1]=base+2;b.index[n+2]=base+1;b.index[n+3]=base+2;b.index[n+4]=base+3;b.index[n+5]=base+1;b.indices+=6;
+  }
+  this.settle(b,first);
+ }
  /** One visible board: an axis-aligned rectangle facing `sign` along `axis`, with its own UVs and the outline of the
   * complete board, which may be larger than the clipped rectangle. */
  board(material:string,axis:0|1|2,sign:1|-1,plane:number,min:readonly [number,number],max:readonly [number,number],outline:readonly [number,number,number,number],uvAt:(a:number,c:number)=>[number,number]){

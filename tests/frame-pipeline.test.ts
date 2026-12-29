@@ -41,6 +41,8 @@ test('the load governor changes what is drawn, never a texture, a sample count o
  assert.equal(s.log[0].area,'1120x630');assert.ok(s.log.some(p=>p.area==='560x315'));assert.equal(s.log.at(-1)!.area,'canvas');
  const u=s.log.at(-1)!.material!.uniforms,pane=u.picturePane.value as THREE.Vector4;assert.ok(Math.abs(pane.x-.7)<1e-9&&pane.z<.7&&pane.z>.699,'the filter never reaches the stale rest of the texture');assert.deepEqual((u.span.value as THREE.Vector2).toArray(),[1120,630]);
  s.pipeline.adapt(.7,3);assert.equal(s.frame().length,2,'air and glow are gone, the scene and the finish stay');
+ s.pipeline.adapt(1,0);s.pipeline.skip.air=true;assert.equal(s.frame().length,2*5-1+2,'a report leaves out the air');s.pipeline.skip.glow=true;assert.equal(s.frame().length,2);
+ s.pipeline.skip.air=false;assert.equal(s.frame().length,6);assert.deepEqual(s.materials().map(m=>m.version),versions);
 });
 test('a new page size or quality reallocates, and dispose releases everything once',()=>{
  const s=studio('ultra');s.frame();s.size.w=1000;s.size.h=701;s.pipeline.resize();assert.equal(s.frame()[0].area,'1000x701');assert.ok(s.log.some(p=>p.area==='500x351'),'odd sizes are covered to the last pixel');

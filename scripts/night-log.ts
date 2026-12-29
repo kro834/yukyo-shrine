@@ -10,24 +10,24 @@ const MET=28;
 const APART=20;
 export type Moment={t:number;x:number;z:number;floor:number;mood:string;known:string;/** nearest three masks, seen or not */masks:{id:number;x:number;z:number;d:number;mode:string;seen:boolean;first:number|null}[]};
 export type Capture={t:number;last:boolean;x:number;z:number;by:number|null;kind:string;cause:string;/** metres from which this mask was first seen in this meeting, and seconds before */seenFrom:number|null;seenBefore:number|null;hands:string;near:{doors:number;lanterns:number;bridges:number;structures:string[]};film:Moment[]};
-export type Stop={t:number;seconds:number;x:number;z:number;floor:number;mood:string};
+export type Stop={t:number;seconds:number;x:number;z:number;floor:number;/** what he was about meanwhile */mood:string};
 export type Row={kind:'night';t:number;cut:boolean;clear:number|null;first:number|null;sight:number|null;encounters:number;chases:number[];captures:number;last:number;tolls:number;rooms:number;lanterns:number;/** longest stretch without a mask, a sound of the house or a find, and that without a mask or a bell */longest:number;hush:number;empty:number;converging:number;metres:number;used:Record<Use,number>;machines:number;doors:number;beats:number|null;stops:Stop[];caught:Capture[];ms:number;ready:number|null;bead:number|null;final:number|null};
 /** What is news to a visitor who hears or finds it. His own feet and hands, and what only repeats itself, are none. */
 const news=(c:WorldCue)=>c.kind==='bell'||c.kind==='pickup'||c.kind==='mirror-pickup'||c.kind==='note'||c.kind==='recover'||c.kind==='lantern'||c.kind==='offer'||c.kind==='pact'||c.kind==='item'&&c.action==='pickup'||c.kind==='notice'||c.kind==='chase'||c.kind==='lamp'||c.kind==='mechanism'||c.kind==='structure'||c.kind==='finale'||c.kind==='rite';
 export class Night{
  readonly world:World;readonly visitor:Visitor;t=0;over=false;readonly caught:Capture[]=[];readonly chases:{start:number;end:number}[]=[];readonly stops:Stop[]=[];
  private readonly film:Moment[]=[];private filmAt=0;private second=0;private together=0;private quiet=0;private longest=0;private hush=0;private hushes=0;private hushed=0;private met=-99;private encounters=0;
- private sight:number|null=null;private first:number|null=null;private bead:number|null=null;private ready:number|null=null;private final:number|null=null;private bells=0;private anchor:Position&{t:number;floor:number;mood:string};private ms=0;private last=0;
+ private sight:number|null=null;private first:number|null=null;private bead:number|null=null;private ready:number|null=null;private final:number|null=null;private bells=0;private anchor:Position&{t:number;floor:number;mood:string[]};private ms=0;private last=0;
  /** What the visitor and everybody else does, folded into one number: equal for equal nights. */
  hash=0x811c9dc5;cues:readonly WorldCue[]=[];
- constructor(world:World,who:Character,flash=true,salt=world.seed){this.world=world;this.visitor=new Visitor(world,who,salt,flash);this.anchor={x:world.camera.position.x,z:world.camera.position.z,t:0,floor:0,mood:''};}
+ constructor(world:World,who:Character,flash=true,salt=world.seed){this.world=world;this.visitor=new Visitor(world,who,salt,flash);this.anchor={x:world.camera.position.x,z:world.camera.position.z,t:0,floor:0,mood:[]};}
  private fold(n:number){this.hash=Math.imul(this.hash^(Math.round(n*1000)|0),16777619)>>>0;}
  step():boolean{
   const {world:{w,camera,enemies,rules},visitor:v}=this,p=camera.position;
   v.act(DT);const c0=process.cpuUsage();const caught=w.step(DT),c=process.cpuUsage(c0);this.ms+=(c.user+c.system)/1000;this.t+=DT;const {t}=this;
   const cues=this.cues=w.drainCues();v.hear(cues);
   this.fold(p.x);this.fold(p.z);for(const e of enemies.actors){this.fold(e.position.x);this.fold(e.position.z);}this.fold(cues.length);
-  if(caught){this.seize(p);v.caught();this.anchor={x:p.x,z:p.z,t,floor:0,mood:''};}
+  if(caught){this.seize(p);v.caught();this.anchor={x:p.x,z:p.z,t,floor:0,mood:[]};}
   const chase=w.known().state==='chase',{chases}=this,open=chases.at(-1);
   if(chase){if(open&&t-open.end<DT*1.5)open.end=t;else chases.push({start:t,end:t});}
   const seen=v.inView.length>0,near=v.inView.some(s=>s.distance<=MET),contact=near||chase;
@@ -55,11 +55,11 @@ export class Night{
  }
  private linger(p:Position,floor:number){
   const {anchor:a,world:{w},t}=this;
-  if(Math.hypot(p.x-a.x,p.z-a.z)>1.5||Math.abs(floor-a.floor)>1||w.riding){if(t-a.t>=15)this.stops.push({t:+a.t.toFixed(1),seconds:+(t-a.t).toFixed(1),x:+a.x.toFixed(1),z:+a.z.toFixed(1),floor:a.floor,mood:a.mood});a.x=p.x;a.z=p.z;a.t=t;a.floor=floor;}
-  a.mood=this.visitor.mood;
+  if(Math.hypot(p.x-a.x,p.z-a.z)>1.5||Math.abs(floor-a.floor)>1||w.riding){if(t-a.t>=15)this.stops.push({t:+a.t.toFixed(1),seconds:+(t-a.t).toFixed(1),x:+a.x.toFixed(1),z:+a.z.toFixed(1),floor:a.floor,mood:a.mood.join(', ')});a.x=p.x;a.z=p.z;a.t=t;a.floor=floor;a.mood.length=0;}
+  const {doing}=this.visitor;if(a.mood.length<8&&!a.mood.includes(doing))a.mood.push(doing);
  }
  row(cut:boolean):Row{
-  const {t,visitor:v,world}=this,{captures,last}={captures:this.caught.filter(c=>!c.last).length,last:this.caught.filter(c=>c.last).length},a=this.anchor,stops=[...this.stops,...t-a.t>=15?[{t:+a.t.toFixed(1),seconds:+(t-a.t).toFixed(1),x:+a.x.toFixed(1),z:+a.z.toFixed(1),floor:a.floor,mood:a.mood}]:[]];
+  const {t,visitor:v,world}=this,{captures,last}={captures:this.caught.filter(c=>!c.last).length,last:this.caught.filter(c=>c.last).length},a=this.anchor,stops=[...this.stops,...t-a.t>=15?[{t:+a.t.toFixed(1),seconds:+(t-a.t).toFixed(1),x:+a.x.toFixed(1),z:+a.z.toFixed(1),floor:a.floor,mood:a.mood.join(', ')}]:[]];
   const beats=(world.rules as {beats?:{count?:number}}).beats?.count??null,hushed=this.hushed+(this.hush>=90?this.hush:0);
   return {kind:'night',t:+t.toFixed(1),cut,clear:this.over?+t.toFixed(1):null,first:this.first,sight:this.sight,encounters:this.encounters,chases:this.chases.map(c=>+(c.end-c.start).toFixed(1)),captures,last,tolls:this.bells,rooms:v.entered.size,lanterns:v.lanterns,longest:+Math.max(this.longest,this.quiet).toFixed(1),hush:+Math.max(this.hushes,this.hush).toFixed(1),empty:hushed/Math.max(1,t),converging:this.together/Math.max(1,t),metres:Math.round(v.feet.metres),used:{...v.used},machines:v.machines,doors:v.shut,beats,stops,caught:this.caught,ms:Math.round(this.ms),ready:this.ready,bead:this.bead,final:this.final};
  }

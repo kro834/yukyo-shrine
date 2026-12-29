@@ -49,32 +49,41 @@ export function buildMountainRoom(r:Room,add:MountainAdd,block:(x:number,z:numbe
  if(a==='shelter'){box(add,x,.30,z,2.3,.6,1.1,'wood');box(add,x,.65,z,2.2,.12,1,'planks');block(x,z,2.4,1.2,.8);}
  else{for(const dx of [-.45,.45]){box(add,x+dx,.43,z,.8,.86,.85,'rust');box(add,x+dx,.88,z,.83,.06,.88,'steel');}block(x,z,1.9,1.1,1);}
 }
-export function buildMountainRail(plan:CircusPlan,add:MountainAdd,fixture:Fixture){
+/** Sleepers, rows of ground and crags between two frames. */
+const AT_A_TIME=24;
+export function* buildMountainRail(plan:CircusPlan,add:MountainAdd,fixture:Fixture){
  const points=plan.track;
- for(let i=0;i<points.length;i+=2){const a=points[i],b=points[(i+2)%points.length],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);if(!l)continue;
+ for(let i=0;i<points.length;i+=2){if(i%(AT_A_TIME*2)===0)yield;const a=points[i],b=points[(i+2)%points.length],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);if(!l)continue;
   const nx=-dz/l,nz=dx/l;
   for(const side of [-1,1])rod(add,new THREE.Vector3(a.x+nx*.41*side,.075,a.z+nz*.41*side),new THREE.Vector3(b.x+nx*.41*side,.075,b.z+nz*.41*side),.026,'steel');
   const sleeper=new THREE.BoxGeometry(1.25,.07,.16).rotateY(Math.atan2(dx,dz)).translate(a.x,.014,a.z);add(sleeper,'wood');
  }
  for(const s of plan.stations){const x=s.exit.x,z=s.exit.z;box(add,x,.01,z,.55,.02,3,'gold');box(add,x,1.1,z+2,.08,2.2,.08,'steel');box(add,x,2.27,z+2,.40,.24,.3,'coolLight');fixture(x,2.12,z+2,'#b5cace');}
 }
-export function buildMountainLandscape(grid:Map<string,Cell>,add:MountainAdd,seed:number){
+/** Eight ways to look for the next cell of the house. */
+const AROUND=[[0,1],[0,-1],[1,0],[-1,0],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]] as const;
+export function* buildMountainLandscape(grid:Map<string,Cell>,add:MountainAdd,seed:number){
  const n=110,step=4,positions:number[]=[],uv:number[]=[],indices:number[]=[];
- const occupied=(x:number,z:number)=>grid.has(Math.round(x/4)+','+Math.round(z/4));
- for(let iz=0;iz<=n;iz++)for(let ix=0;ix<=n;ix++){
+ // Asked half a million times: by number, not by text.
+ const spot=(x:number,z:number)=>x*4096+z,cells=new Set<number>();for(const k of grid.keys()){const i=k.indexOf(',');cells.add(spot(+k.slice(0,i),+k.slice(i+1)));}
+ const occupied=(x:number,z:number)=>cells.has(spot(Math.round(x/4),Math.round(z/4)));let rows=0;
+ for(let iz=0;iz<=n;iz++){if(iz%8===7)yield;for(let ix=0;ix<=n;ix++){
   const x=(ix-n/2)*step,z=(iz-n/2)*step;let clearance=0;
-  for(let radius=0;radius<=24;radius+=4){if([[0,1],[0,-1],[1,0],[-1,0],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].some(([dx,dz])=>occupied(x+dx*radius,z+dz*radius)))break;clearance=radius;}
+  for(let radius=0;radius<=24;radius+=4){if(AROUND.some(([dx,dz])=>occupied(x+dx*radius,z+dz*radius)))break;clearance=radius;}
   const wave=Math.sin(x*.041+seed)*Math.cos(z*.036)+.45*Math.sin(x*.096+z*.073)+.20*Math.cos(x*.23-z*.19),edge=Math.min(1,clearance/16);
   positions.push(x,-.4+edge*(-10+wave*18),z);uv.push(x/2.7,z/2.7);
- }
+ }}
+ yield;
  for(let iz=0;iz<n;iz++)for(let ix=0;ix<n;ix++){const a=iz*(n+1)+ix;indices.push(a,a+n+1,a+1,a+1,a+n+1,a+n+2);}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();g.userData.surfaceUV='authored';add(g,'rock');
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();g.userData.surfaceUV='authored';add(g,'rock');yield;
  // Close crags occupy only voids. Radius tests keep every path and room clear.
  for(let x=-188;x<=188;x+=8)for(let z=-188;z<=188;z+=8){
+  if(++rows%(AT_A_TIME*4)===0)yield;
   if(Math.abs(Math.sin(x*1.17+z*.39+seed))<.86)continue;
   if(Array.from({length:16},(_,i)=>i*Math.PI/8).some(a=>occupied(x+Math.cos(a)*5,z+Math.sin(a)*5))||occupied(x,z))continue;
   const h=8+9*(.5+.5*Math.sin(x*.1-z*.17)),crag=new THREE.IcosahedronGeometry(1,1);crag.scale(3.25,h/2,3.25);crag.rotateY(x*.07+z*.1);crag.translate(x,h/2-2.5,z);surfaceUV(crag,.37);add(crag,'rock');
  }
+ yield;
  // A continuous fractured ridgeline avoids isolated cone-shaped mountains.
  const ridgeP:number[]=[],ridgeUV:number[]=[],ridgeI:number[]=[],angles=256,rings=12;
  for(let r=0;r<=rings;r++)for(let j=0;j<=angles;j++){

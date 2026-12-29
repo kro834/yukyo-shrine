@@ -4,6 +4,7 @@ import {BEAD_REQUIREMENTS} from './goal-rules.ts';
 import {RING,breathOf,candlesLit} from './altar-ring.ts';
 import {chamferedBox} from './chamfered-box.ts';
 import {composeFinish} from './material-finish.ts';
+import {atOnce} from './build-progress.ts';
 import {seededRandom} from './seeded-random.ts';
 import type {Position} from './movement.ts';
 
@@ -135,7 +136,7 @@ function seatAt(color:BeadColor,index:number):[number,number,number]{
  if(color==='gold')return [0,MIRROR.y,HOOP.z+.075];
  const a=(color==='red'?(index?-24:204):166-index*30.4)*Math.PI/180;return [Math.cos(a)*HOOP.r,HOOP.y+Math.sin(a)*HOOP.r-.055,HOOP.z+.048];
 }
-function forgeAltar(c:Palette,ceiling:number,wicks:THREE.Vector3[]){
+function* forgeAltar(c:Palette,ceiling:number,wicks:THREE.Vector3[]):Generator<void,THREE.BufferGeometry>{
  const f=new Forge(),z2=-.11,z3=-.235;
  // Dais: three lacquered steps on a low plinth, each with its moulded lip and a thread of brass.
  f.put(moulding(.595,.40,[[.055,0],[.055,.045],[.042,.055],[.042,.070],[.020,.090],[0,.100],[0,.125]]),c.black);
@@ -148,9 +149,10 @@ function forgeAltar(c:Palette,ceiling:number,wicks:THREE.Vector3[]){
   for(const sz of [1,-1])for(let i=0;i<panels;i++){const x=(i-(panels-1)/2)*(across+.044);f.put(sz>0?front:rear,c.red,at(x,y,z+sz*(d-.018)));if(i)f.box(x-(across+.044)/2,y,z+sz*(d-.022),.044,h,.044,c.red);if(sz>0)f.put(gilt,c.leaf,at(x,y-.004,z+d-.030));}
   for(const sx of [-1,1])for(let i=0;i<sides;i++)f.put(flank,c.red,new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(sx*(w-.018),y,z+(i-(sides-1)/2)*(deep+.044)));
  };
- step(.56,.37,0,.125,.5,3,2);step(.485,.25,z2,.5,.8,3,1);step(.42,.125,z3,.8,1.06,3,1);
+ yield;step(.56,.37,0,.125,.5,3,2);yield;step(.485,.25,z2,.5,.8,3,1);yield;step(.42,.125,z3,.8,1.06,3,1);
  // White cloth over the lowest step with a dyed hem.
  f.put(drape(1.10,.5,.407,.165,.15),c.cloth);{const hem=drape(1.104,.4995,.409,.167,.15),v=hem.getAttribute('uv'),k=hem.index!,keep:number[]=[];for(let i=0;i<k.count;i+=3)if(Math.min(v.getY(k.getX(i)),v.getY(k.getX(i+1)),v.getY(k.getX(i+2)))>.84)keep.push(k.getX(i),k.getX(i+1),k.getX(i+2));hem.setIndex(keep);f.put(hem,c.hem);}
+ yield;
  // Screen behind the mirror: worn gold leaf in a lacquered frame, planked on the back.
  f.box(0,1.49,-.345,.86,.80,.014,c.leaf,.002);for(let i=0;i<5;i++)f.box((i-2)*.172,1.49,-.358,.168,.80,.012,c.wood);for(const y of [1.25,1.73])f.box(0,y,-.370,.88,.045,.018,c.wood);
  for(const s of [-1,1]){f.box(s*.445,1.49,-.345,.036,.86,.036,c.red);f.put(lathe([[0,0],[.020,.004],[.024,.014],[.012,.026],[.015,.038],[0,.054]],10),c.brass,at(s*.445,1.92,-.345));}f.box(0,1.905,-.345,.93,.036,.040,c.red);f.box(0,1.078,-.345,.93,.036,.036,c.red);
@@ -159,16 +161,19 @@ function forgeAltar(c:Palette,ceiling:number,wicks:THREE.Vector3[]){
   f.put(new THREE.TorusGeometry(MIRROR.r+.006,.009,6,44),c.brass,at(0,MIRROR.y,MIRROR.z+.004));f.put(new THREE.CircleGeometry(MIRROR.r+.01,40).rotateY(Math.PI),c.dark,at(0,MIRROR.y,MIRROR.z-.011));
   const cloud=new THREE.Shape();cloud.moveTo(-.17,0);cloud.lineTo(.17,0);cloud.bezierCurveTo(.21,.035,.17,.085,.125,.070);cloud.bezierCurveTo(.150,.120,.120,.165,.075,.140);cloud.bezierCurveTo(.060,.185,.118,.215,.150,.262);cloud.bezierCurveTo(.055,.185,-.055,.185,-.150,.262);cloud.bezierCurveTo(-.118,.215,-.060,.185,-.075,.140);cloud.bezierCurveTo(-.120,.165,-.150,.120,-.125,.070);cloud.bezierCurveTo(-.17,.085,-.21,.035,-.17,0);
   f.put(extrude(cloud,.046,.006,7),c.black,at(0,1.06,MIRROR.z+.022));f.box(0,1.070,MIRROR.z+.022,.40,.022,.085,c.black);}
+ yield;
  // A hoop of straw around the mirror; the beads hang from it like fruit.
  const ring=new THREE.CatmullRomCurve3(Array.from({length:16},(_,i)=>new THREE.Vector3(Math.cos(i/8*Math.PI)*HOOP.r,HOOP.y+Math.sin(i/8*Math.PI)*HOOP.r,HOOP.z)),true);f.put(rope(ring,()=>.0185,26,96,true,9),c.straw);
  for(const color of COLORS)for(let i=0;i<BEAD_REQUIREMENTS[color];i++){const [x,y,z]=seatAt(color,i),top=y+SIZE[color]*.40,from=color==='gold'?HOOP.y+HOOP.r-.01:y+.055;
   f.put(new THREE.CylinderGeometry(.0022,.0022,Math.max(.01,from-top),5),c.hem,at(x,(from+top)/2,z-(color==='gold'?0:.016)));f.put(new THREE.TorusGeometry(.0085,.0022,6,14,Math.PI*1.5).rotateZ(-Math.PI*.75),c.brass,at(x,top-.006,z));
   if(color!=='gold'){const a=Math.atan2(y+.055-HOOP.y,x);f.put(new THREE.TorusGeometry(.0215,.0045,6,12).rotateY(Math.PI/2).rotateZ(a+Math.PI/2),c.hem,at(x,y+.055,HOOP.z));}}
+ yield;
  // Two posts carry a curved beam, a tie and the sacred rope.
  for(const s of [-1,1]){f.put(lathe([[.052,0],[.054,.020],[.044,.032],[.040,.075],[.034,.085],[.033,1.60],[.030,1.66]],16),c.red,at(s*.575,.5,-.02));f.put(lathe([[.044,.028],[.0435,.078],[.037,.088]],16),c.brass,at(s*.575,.5,-.02));f.put(lathe([[.036,0],[.0375,.006],[.0375,.034],[.036,.040]],16),c.brass,at(s*.575,1.985,-.02));f.box(s*.47,HOOP.y,HOOP.z+.105,.012,.012,.23,c.dark,.003,new THREE.Euler(0,s*.85,0));}
  {const beam=(half:number,low:number,high:number,rise:number)=>{const s=new THREE.Shape(),n=14;for(let i=0;i<=n;i++){const u=i/n*2-1,y=low+rise*Math.abs(u)**3;if(i)s.lineTo(u*half,y);else s.moveTo(u*half,y);}for(let i=n;i>=0;i--){const u=i/n*2-1;s.lineTo(u*(half+.015),high+rise*1.15*Math.abs(u)**3);}s.closePath();return s;};
   f.put(extrude(beam(.655,2.125,2.165,.045),.085,.004),c.red,at(0,0,-.02));f.put(extrude(beam(.690,2.167,2.192,.050),.125,.004),c.black,at(0,0,-.02));f.box(0,2.045,-.02,1.27,.040,.036,c.red);f.box(0,2.088,-.02,.075,.055,.030,c.black);for(const s of [-1,1])f.box(s*.637,2.045,-.02,.012,.046,.042,c.brass,.002);}
  f.put(rope(sag(.555,2.005,.022,.030),t=>.014+.022*Math.sin(Math.PI*t)**.8,13,60,false,9),c.straw);for(const x of [-.46,-.285,.285,.46])f.put(streamer(.062,.185),c.paper,at(x,1.985,.040));
+ yield;
  // Offerings: evergreen in white jars, the bowl of ash and its stick.
  const random=seededRandom(0x5a4a);
  for(const s of [-1,1]){const x=s*.405,z=.035;f.put(lathe([[0,0],[.026,0],[.028,.006],[.040,.040],[.043,.075],[.030,.115],[.019,.130],[.025,.148],[.021,.148],[.015,.130]],18),c.china,at(x,.8,z));
@@ -179,7 +184,7 @@ function forgeAltar(c:Palette,ceiling:number,wicks:THREE.Vector3[]){
  {const y=.504;f.put(lathe([[0,.018],[.040,.018],[.062,.030],[.074,.055],[.070,.080],[.063,.090],[.069,.100],[.066,.104],[.058,.098],[.055,.084]],24),c.dark,at(0,y,.285));f.put(lathe([[.057,.086],[.030,.091],[0,.094]].reverse() as [number,number][],20),c.ash,at(0,y,.285));for(let i=0;i<3;i++)f.put(new THREE.SphereGeometry(.013,8,6).scale(1,1.5,1),c.dark,at(Math.sin(i*2.094)*.045,y+.012,.285+Math.cos(i*2.094)*.045));
   f.put(new THREE.CylinderGeometry(.0024,.0024,STICK_LONG,6),c.stick,at(0,STICK_FOOT+STICK_LONG/2,.285));}
  WICKS.forEach(([x,y,z,tall],i)=>wicks.push(new THREE.Vector3(x,candle(f,c,x,y+.002,z,tall,i+1),z)));
- forgeLamp(f,c,ceiling);return f.build();
+ yield;forgeLamp(f,c,ceiling);return f.build();
 }
 const STICK_FOOT=.594,STICK_LONG=.17;
 /** Six-sided hanging lantern of dark bronze: paper behind a lattice, a roof with lifted corners. */
@@ -193,9 +198,10 @@ function forgeLamp(f:Forge,c:Palette,ceiling:number){
 
 /** Everything of the gate that stands still, front toward +z. `a`: half the opening, `b`: half the whole, `top`: clear height. */
 const LINTEL=2.48;
-function forgeGate(c:Palette,a:number,b:number,top:number,back:number){
+function* forgeGate(c:Palette,a:number,b:number,top:number,back:number):Generator<void,THREE.BufferGeometry>{
  const f=new Forge(),petal=extrude(cusp(new THREE.Shape(),.066,.09),.006,.002,3),shide=streamer(.095,.30),wing=[a+.30,b-.20] as const,mid=(wing[0]+wing[1])/2,wide=wing[1]-wing[0],deck=Math.min(top,3.5);
  for(const s of [-1,1]){
+  yield;
   // Round pillar on a stone, shod and collared in brass.
   const x=s*(a+.165);f.put(lathe([[.17,0],[.172,.03],[.158,.055],[.150,.06]],20),c.stone,at(x,0,.03));f.put(lathe([[.138,.05],[.140,.9],[.136,LINTEL+.30]],24),c.red,at(x,0,.03));
   f.put(lathe([[.143,.06],[.146,.30],[.150,.31],[.150,.335],[.143,.345]],24),c.brass,at(x,0,.03));for(let i=0;i<12;i++){const t=i*Math.PI/6;f.put(petal,c.brass,new THREE.Matrix4().makeRotationY(t).multiply(at(0,.385,.1435)).premultiply(at(x,0,.03)));}
@@ -205,6 +211,7 @@ function forgeGate(c:Palette,a:number,b:number,top:number,back:number){
   const n=Math.max(3,Math.round(wide/.165));for(let i=0;i<n;i++)f.box(s*(wing[0]+(i+.5)*wide/n),.53,-.012,wide/n-.004,.82,.028,c.wood,.004);f.box(s*mid,1.69,-.038,wide,1.34,.014,tint(c.wood,.55),.002);
   const bars=Math.max(5,Math.round(wide/.095));for(let i=0;i<bars;i++)f.box(s*(wing[0]+(i+.5)*wide/bars),1.69,.004,.032,1.34,.032,c.red,.003,new THREE.Euler(0,Math.PI/4,0));f.box(s*mid,1.69,.012,wide,.045,.036,c.black);
   for(const y of [.98,LINTEL-.09])for(const x of [wing[0]+.05,wing[1]-.05])f.put(stud(.024),c.brass,at(s*x,y,.055));
+  yield;
   // Chamber: boards between posts, seen from the room behind the gate as well.
   const deep=back-.25;for(let i=0;i<=3;i++)f.box(s*(b-.075),(LINTEL+.02)/2,-.25-i*deep/3+(i===3?.06:0),.15,LINTEL+.02,.12,c.black);for(let i=0;i<12;i++)f.box(s*(b-.085),1.24,-.25-(i+.5)*deep/12,.045,2.44,deep/12-.004,c.wood,0);for(const y of [.12,1.25,2.40])f.box(s*(b-.055),y,-.25-deep/2,.045,.12,deep,c.black,0);
   // Carved nose of the beam and its end cap.
@@ -215,6 +222,7 @@ function forgeGate(c:Palette,a:number,b:number,top:number,back:number){
  f.box(0,LINTEL+.155,0,b*2+.04,.27,.28,c.black,.014);f.box(0,LINTEL+.035,.143,b*2-.1,.018,.012,c.brass,.003);f.box(0,.02,-.02,a*2+.05,.04,.30,c.stone,.010);
  for(let i=0,n=Math.round(b*2/.20);i<n;i++)f.box(-b+(i+.5)*b*2/n,1.24,-back+.075,b*2/n-.004,2.44,.045,c.wood,0);for(const y of [.12,1.25,2.40])f.box(0,y,-back+.045,b*2,.12,.05,c.black,0);
  f.box(0,LINTEL+.06,-back/2-.10,b*2+.10,.05,back+.05,c.wood);
+ yield;
  // Inside, behind the leaves: a paper wall with morning in it.
  {const w=a*2+.5,y0=.10,h=2.26,z=-back+.115;f.put(own(new THREE.PlaneGeometry(w,h)),c.beyond,at(0,y0+h/2,z));for(let i=0;i<=8;i++)f.box(-w/2+i*w/8,y0+h/2,z+.02,i%8?.018:.05,h,.03,c.black,.002);for(let i=0;i<=6;i++)f.box(0,y0+i*h/6,z+.02,w,i%6?.018:.06,.028,c.black,.002);for(const s of [-1,1])f.box(s*(w/2+(b-.11-w/2)/2),1.24,z+.01,b-.11-w/2,2.44,.03,c.wood);}
  // What stands on the lintel depends on the room: struts, a second beam and a boarded eave where there is air.
@@ -226,6 +234,7 @@ function forgeGate(c:Palette,a:number,b:number,top:number,back:number){
   const slope=Math.atan2(.17,.62),n=Math.round(b*2/.215);for(let i=0;i<=n;i++){f.box(-b+i*b*2/n,deck-.150,.30,.050,.060,.62,c.wood,.004,new THREE.Euler(slope,0,0));f.box(-b+i*b*2/n,deck-.238,.602,.052,.062,.006,c.brass,.001,new THREE.Euler(slope,0,0));}
   f.box(0,deck-.095,.29,b*2+.36,.030,.70,tint(c.wood,.7),.004,new THREE.Euler(slope,0,0));f.box(0,deck-.186,.640,b*2+.38,.055,.045,c.black);
  }else f.put(moulding(b+.02,.16,[[0,0],[.03,.03],[.03,.06],[.07,Math.min(.12,Math.max(.07,deck-LINTEL-.36))]]),c.red,at(0,LINTEL+.29,0));
+ yield;
  // The great rope and its streamers.
  f.put(rope(sag(a+.20,LINTEL-.02,.178,.105),t=>.020+.044*Math.sin(Math.PI*t)**.9,17,96,false,9),c.straw);
  for(const [x,y] of [[-.72,.095],[-.24,.150],[.24,.150],[.72,.095]] as const){f.put(shide,c.paper,at(x*a/1.26,LINTEL-.04-y,.184));}
@@ -376,16 +385,18 @@ const ease=(from:number,to:number,dt:number,tau:number)=>to+(from-to)*Math.exp(-
 const ALTAR_CANDLES=WICKS.length,SMOKE_SECONDS=1.8,PALE_GATE=.85;
 /** Altar, gate and the ring of nine. Nothing here is a light of the scene: the lamp overhead belongs to the baked field
  * (`altarLamp`, `altarPower`), candles light their few square metres inside the surface's own shader. */
-export function createGoalMeshes(scene:THREE.Scene,goal:ShrineGoal,o:GoalOptions):GoalMeshes{
+export const createGoalMeshes=(scene:THREE.Scene,goal:ShrineGoal,o:GoalOptions):GoalMeshes=>atOnce(raiseGoalMeshes(scene,goal,o));
+/** The same, carved piece by piece. */
+export function* raiseGoalMeshes(scene:THREE.Scene,goal:ShrineGoal,o:GoalOptions):Generator<void,GoalMeshes>{
  const scale=goal.horizontalScale,half=GOAL_WALLS[1].minX*scale,outer=GOAL_WALLS[3].maxX*scale,back=GOAL_WALLS[4].maxZ-GOAL.z;
  const height=o.height??3.6,base=o.ground?.(goal.altar.x,goal.altar.z)??0,colors=palette(o.look.accent),fire=new THREE.Color(o.look.lamp).lerp(new THREE.Color('#ffc58a'),.5);
  const glow={value:new Float32Array(SLOTS)},near={value:Array.from({length:NEAR},()=>new THREE.Vector4(0,-99,0,0))},surface=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:0});surface.name='goal';surfaceFinish(surface,{goalGlow:glow,goalNear:near,goalFire:{value:fire}});o.finish(surface);
  const root=(name:string,x:number,z:number,turned=true)=>{const g=new THREE.Group();g.name=name;g.position.set(x,0,z);if(turned)g.rotation.y=Math.PI;scene.add(g);return g;};
  const solid=(parent:THREE.Object3D,geometry:THREE.BufferGeometry,name:string,shadow=true)=>{const m=new THREE.Mesh(geometry,surface);m.name=name;m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;};
  const altarRoot=root('goal-altar',goal.altar.x,goal.altar.z),gateRoot=root('goal-gate',GOAL.x+goal.offset.x,GOAL.z+goal.offset.z),ringRoot=root('goal-ring',goal.altar.x,goal.altar.z,false),roots=[altarRoot,gateRoot,ringRoot],wicks:THREE.Vector3[]=[],ringWicks:THREE.Vector3[]=[];
- solid(altarRoot,forgeAltar(colors,height,wicks),'altar');solid(gateRoot,forgeGate(colors,half,outer,height,back),'gate');
+ solid(altarRoot,yield* forgeAltar(colors,height,wicks),'altar');solid(gateRoot,yield* forgeGate(colors,half,outer,height,back),'gate');yield;
  const leaves=[-1,1].map(side=>{const m=solid(gateRoot,forgeLeaf(colors,half*.995,side),'gate-leaf');m.position.x=side*half/2;return m;});
- const spots=o.spots.slice(0,RING.count),lifts=spots.map(p=>(o.ground?.(p.x,p.z)??0)-base);if(spots.length)solid(ringRoot,forgeRing(colors,spots,goal.altar,lifts,ringWicks),'ring',false);
+ yield;const spots=o.spots.slice(0,RING.count),lifts=spots.map(p=>(o.ground?.(p.x,p.z)??0)-base);if(spots.length)solid(ringRoot,forgeRing(colors,spots,goal.altar,lifts,ringWicks),'ring',false);
  // Beads: one instanced mesh per colour; `seat` is where another hand may hang better ones.
  const shape=o.bead?null:plainBead(),plain:THREE.MeshStandardMaterial[]=[],beadLook={blue:['#2f74ad','#3a86bd',.42],red:['#a92a35','#c9303d',.46],gold:['#e0b254','#d99a2c',.50]} as const;
  const beads=COLORS.map(color=>{let look=o.bead?.(color);if(!look){const [c,e,k]=beadLook[color],m=new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:k,roughness:.18,metalness:color==='gold'?.8:.05});m.name='offering-'+color;o.finish(m);plain.push(m);look={geometry:shape!,material:m};}

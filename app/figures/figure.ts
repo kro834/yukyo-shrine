@@ -135,7 +135,9 @@ export class Figure{
   if(first)this.rig.still();this.drawn=true;
   const b=read==='startle'||read==='trace'?null:this.design.beat?.(e)??null;f.beat=b&&(mode==='chase'||(e.riftWindup??0)>0)?b.beat:null;f.into=b?.into??0;
   const known=seen??(alert>=.35?e.suspect??e.investigate:null);
-  if(known){const dx=known.x-e.position.x,dz=known.z-e.position.z,sin=Math.sin(this.yaw),cos=Math.cos(this.yaw),k=1/this.size;this.aim.set((dx*cos-dz*sin)*k,(e.seenLow?1:1.6)*k,(dx*sin+dz*cos)*k);if(!f.quarry||first)this.spot.copy(this.aim);else this.spot.lerp(this.aim,1-Math.exp(-dt*6));f.quarry=this.spot;}else f.quarry=null;
+  if(known){const dx=known.x-e.position.x,dz=known.z-e.position.z,sin=Math.sin(this.yaw),cos=Math.cos(this.yaw),k=1/this.size;this.aim.set((dx*cos-dz*sin)*k,(e.seenLow?1:1.6)*k,(dx*sin+dz*cos)*k);if(!f.quarry||first)this.spot.copy(this.aim);else this.spot.lerp(this.aim,1-Math.exp(-dt*6));f.quarry=this.spot;}
+  // Whoever was within its reach stays before its eyes for as long as it takes to draw the arm back.
+  else if(first||mode!=='patrol'||f.near<.01)f.quarry=null;
   // Struck beings and stopped time hold every joint, hair and hem included.
   if(!first&&(dt===0||this.caught||mode==='stunned'&&f.stun>.995))return;
   this.root.position.set(e.position.x,e.floor,e.position.z);this.root.rotation.y=this.yaw;

@@ -2,7 +2,7 @@ import {useMemo,useRef,useState,type ReactElement} from 'react';
 import {Archive} from './archive';
 import {useScope} from './menu-focus';
 import type {MenuNav} from './menu-input';
-import {BrushName,Lanterns,Miniature,PlaceBackdrop,Print,RankSeal,Sign} from './place-backdrop';
+import {BrushName,calm,Lanterns,Miniature,PlaceBackdrop,Print,RankSeal,Sign} from './place-backdrop';
 import {PLAY_MODES,type PlayMode} from './play-mode';
 import {recordKey,stageSummary,type Records} from './records';
 import {formatRunTime} from './run-progress';
@@ -12,7 +12,6 @@ import {STAGES,STAGE_ORDER,type StageId} from './stage-profile';
 type Sound=(k:'move'|'open'|'close'|'confirm')=>void;
 type Choice={stage:StageId;mode:PlayMode};
 const modeName=(m:PlayMode)=>PLAY_MODES.find(x=>x.id===m)!.name;
-const calm=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** Digits stand upright side by side in a vertical line. */
 export const Num=({n}:{n:number})=><b className="num">{n}</b>;
 /** Title and choice of place. Nothing here builds or draws a world: a place is a picture until somebody steps into it. */
@@ -20,10 +19,10 @@ export function Front({phase,last,newcomer,records,found,nav,onStart,onPhase,sou
  const [book,setBook]=useState(false),quiet=still??calm(),cleared=useMemo(()=>new Set(STAGE_ORDER.filter(s=>stageSummary(records,s).clears>0)),[records]);
  const open=()=>{sound('open');setBook(true);},shared={last,records,cleared,nav,onStart,sound,still:quiet,onBook:open};
  return <>
-  <div data-ui="" className="screen" inert={book}>{phase==='title'
+  <div data-ui="" className="screen" data-still={quiet||undefined} inert={book}>{phase==='title'
    ?<Title {...shared} found={found} newcomer={newcomer} onChoose={()=>{sound('open');onPhase('select');}}/>
    :<Select {...shared} onBack={()=>{sound('close');onPhase('title');}}/>}</div>
-  {book&&<Archive records={records} found={found} first={last.stage} nav={nav} sound={sound} onClose={()=>{sound('close');setBook(false);}}/>}
+  {book&&<Archive records={records} found={found} first={last.stage} nav={nav} sound={sound} still={quiet} onClose={()=>{sound('close');setBook(false);}}/>}
  </>;
 }
 type Shared={last:Choice;records:Records;cleared:ReadonlySet<StageId>;nav:MenuNav;onStart:(s:Session)=>void;sound:Sound;still:boolean;onBook:()=>void};

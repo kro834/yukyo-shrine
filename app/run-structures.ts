@@ -31,7 +31,7 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
     },
     strike:at=>own.night?.strike(at)??false,rest(seconds){own.night?.rest(seconds);},
     // A lamp that has gone out for good stays out.
-    power(lamp,candela,seconds){for(const id of house?.namedLamps.get(lamp)??[])if(!search.dead.has(id))signals.lamp?.(id,candela/(house!.lamps[id].power||1),seconds);},
+    power(lamp,candela,seconds){for(const id of house?.namedLamps.get(lamp)??[]){search.power(id,candela>0);if(!search.dead.has(id))signals.lamp?.(id,candela/(house!.lamps[id].power||1),seconds);}},
     cue(name:StructureCue,at){
       const dx=at.x-here.x,dz=at.z-here.z,distance=Math.hypot(dx,dz);if(distance>EARSHOT)return;
       const a=Math.atan2(dx,-dz)+camera.rotation.y;cues.push({kind:'structure',name,distance,angle:Math.atan2(Math.sin(a),Math.cos(a)),...(name==='creak'?{height:raised(at.x,at.z)??0}:{})});

@@ -130,3 +130,28 @@ test('a card too slow even for the smallest picture gets back whatever costs it 
   assert.ok(run.mean(60)<least*1.03,'the pace that was won stays');assert.equal(g.tier,0,'no pass is missing for nothing');assert.ok(cost(Math.min(1,g.scale+.1),0)>least,`${full} ms: ${g.scale} could be larger`);
  }
 });
+
+/** Frames as they really come: each a little longer or shorter than the last, and always the same ones. */
+const uneven=(by:number)=>{let seed=11;return ()=>1+by*(2*((seed=(seed*16807)%2147483647)/2147483647)-1);};
+
+test('where everything is slow, passes do not come and go: what turned out too much is tried ever more rarely, however late it showed',()=>{
+ for(const [hertz,full,by,min] of [[120,45.2,.03,.7],[60,79.5,.14,.6],[50,83.6,.12,.6],[75,44.6,.12,.7],[30,56,.08,.7]] as const){
+  const beat=1000/hertz,shake=uneven(by),cost=(s:number,t:number)=>Math.max(1,Math.ceil(full*(.12+.88*s*s)*(1-.06*t)*shake()/beat-.02))*beat;
+  const {frames,changes}=play(new FrameGovernor(min),900,cost);let flips=0;frames.reduce((a,b)=>{if(a.at>60&&a.tier!==b.tier)flips++;return b;});
+  assert.ok(flips<=14,`${hertz} Hz, ${full} ms: ${flips} passes came or went in a quarter of an hour`);assert.ok(changes.filter(at=>at>120).length<=30,`${changes.length} changes`);
+ }
+});
+
+test('a processor that is a hair too slow, or hitches on a slow screen, never cost the picture its sharpness for long',()=>{
+ for(const [name,frame,every,hitch] of [['20.5 ms of game logic',20.5,3000,124],['20.8 ms without a hitch',20.8,Infinity,0],['48 Hz, a hitch every three seconds',1000/48,3000,64]] as const){
+  const shake=uneven(name.startsWith('48')?0:.13);let clock=0,due=every;
+  const run=play(new FrameGovernor(),900,()=>{let ms=frame*shake();if(clock>due){due+=every*shake();ms+=hitch;}clock+=ms;return ms;}),whole=run.share(f=>f.scale>=.9&&!f.tier);
+  assert.ok(whole>.9,`${name}: whole picture for only ${(whole*100).toFixed(0)} % of the time`);
+ }
+});
+
+test('a pace learned from a busy processor is not taken for that of the screen: a card that is too slow later is still helped',()=>{
+ const g=new FrameGovernor(),both=(full:number,busy:number):Cost=>(s,t)=>Math.max(busy,card(full)(s,t));
+ for(const busy of [20.5,25]){play(g,15,both(busy*1.7,busy));play(g,200,both(8,busy));assert.ok(g.scale===1&&!g.tier,`${busy} ms of game logic: ${g.scale}/${g.tier}`);}
+ for(const full of [31,31.4]){const run=play(g,90,card(full));assert.ok(run.mean(45)<27,`a card of ${full} ms: ${run.mean(45).toFixed(1)} ms a frame`);}
+});

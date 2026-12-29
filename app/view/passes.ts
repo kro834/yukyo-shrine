@@ -8,7 +8,7 @@ import type {GraphicsQuality} from '../preferences.ts';
 import {floorBand} from '../vertical-layout.ts';
 import type {Lamps} from './lamps.ts';
 import type {Outlook} from './outlook.ts';
-import type {Stage} from './stage.ts';
+import {leftOut,type Stage} from './stage.ts';
 
 /** Width of the floor's picture as a share of the page's. */
 const MIRROR_SCALE=.45;
@@ -30,7 +30,7 @@ export function hideFromLampShadow(renderer:THREE.WebGLRenderer,lamp:THREE.SpotL
  * afford one of them; the others show what they saw last. */
 export function createPasses({open,house,outlook,lamps,court,relief,hand}:{/** What the visitor holds before the eye, which no mirror shows. */hand?:THREE.Object3D;open:Stage;relief?:Relief;house:House;outlook:Outlook;lamps:Lamps;/** Water of its own: no mirror inside a mirror. */court?:{readonly hidden:readonly THREE.Object3D[]}}){
   const {renderer,scene,camera,stage,budget,offline}=open,rich=!budget.mobile&&!offline,slot=new PassSlot();
-  const mirror=rich?new FloorMirror(open.floorUniforms):undefined,water=rich&&house.landforms?new OutdoorReflection(house.waterReflection,house.landforms.tilemetadata):undefined;
+  const mirror=rich&&!leftOut('mirror')?new FloorMirror(open.floorUniforms):undefined,water=rich&&house.landforms?new OutdoorReflection(house.waterReflection,house.landforms.tilemetadata):undefined;
   if(mirror)house.field.sighted.add(mirror.camera);
   // A mirror must not look at another one, and nobody misses blades and twigs in a puddle.
   const tiles=(m:string)=>house.staticTiles.filter(t=>t.material===m).map(t=>t.mesh),waters=[...court?.hidden??[],...tiles('water'),house.water,...hand?[hand]:[]],blades=tiles('grass');

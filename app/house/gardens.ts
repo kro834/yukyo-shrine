@@ -163,7 +163,9 @@ function buildLattice(kit:Kit,bay:Bay,top:number){
   for(const [i,s] of [-1,1].entries()){
     if(ends[i]==='end'||beside[i]?.bay==='lattice')continue;
     // At a corner it stands behind the flats of the post there, elsewhere before those of the last one.
-    const [near,far]=[turns(ends[i])?1.95:1.922,2.09];f.box(s*1.97,(top+low)/2,(near+far)/2,.06,top-low,far-near,skin.lintel,ALL&~(PY|NY));
+    const [near,far]=[turns(ends[i])?1.95:1.922,2.09],jamb=(from:number,to:number,material:typeof skin.lintel)=>f.box(s*1.97,(from+to)/2,(near+far)/2,.06,to-from,far-near,material,ALL&~(PY|NY));
+    // Below a sill no lamp of the house reaches its edge, which the map of the lamps cannot know.
+    if(beside[i]?.bay==='rail'&&top>1){jamb(low,1,'black');jamb(1,top,skin.lintel);}else jamb(low,top,skin.lintel);
   }
   // Without a roof above it the lattice ends in a cap of its own.
   if(bay.cell.sky||openLane(kit.stage,bay.cell)&&!openSides(kit.layout).covers.has(f.cx+','+f.cz))f.box(a.t,top+.05,2,a.w,.1,.2,skin.lintel,ALL&~((ends[0]==='on'?LEFT:0)|(ends[1]==='on'?RIGHT:0)));

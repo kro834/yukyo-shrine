@@ -28,7 +28,7 @@ test('every place keeps its promise: far enough, in view, and one step from bein
 
 test('searched in slices or at once, twice or once: the same places',()=>{
  const {plan,relief}=layouts.get('shrine')!,of=createBeats(plan,relief),again=createBeats(plan,relief);let slices=0;
- for(const b of plan.buildings){const work=again.search(b.index);let got:Beat|null=null;for(;;){const s=work.next();if(s.done){got=s.value;break;}slices++;}assert.deepEqual(got,of(b.index));}
+ for(const b of plan.buildings){const work=again.search(b.index);let got:Beat|null=null;for(;;){const s=work.next();if(s.done){got=s.value[0]??null;break;}slices++;}assert.deepEqual(got,of(b.index));}
  assert.ok(slices>300,slices+' slices');
 });
 
@@ -53,4 +53,13 @@ test('a scene knows from where its figure can be seen, and falls away where the 
  assert.equal(scene.home[cellAt(scene.stand)],0);
  const [wx,wz]=beat.watch,[sx,sz]=beat.stand,mx=(wx+sx)*2,mz=(wz+sz)*2,screen=[...walls,{minX:mx-1,maxX:mx+1,minZ:mz-1,maxZ:mz+1}];
  assert.equal(finish(raiseScene(beat,links,nodes,(a,b)=>!segmentHits(screen,a.x,a.z,b.x,b.z))),null);
+});
+
+test('one landmark offers several places, the best first and none beside another',()=>{
+ const {plan,relief}=layouts.get('shrine')!,beats=createBeats(plan,relief);let many=0;
+ for(const b of plan.buildings){
+  const list=finish(beats.search(b.index,6)),one=beats(b.index);assert.ok(list.length<=6);assert.equal(!!one,list.length>0);if(one)assert.deepEqual(list[0].stand.join(),one.stand.join());many=Math.max(many,list.length);
+  for(const [i,p] of list.entries())for(const q of list.slice(0,i))assert.ok(Math.hypot(p.stand[0]-q.stand[0],p.stand[1]-q.stand[1])>=2.5);
+ }
+ assert.ok(many>1);
 });

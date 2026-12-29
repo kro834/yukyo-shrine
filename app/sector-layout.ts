@@ -24,25 +24,35 @@ export type Sector={id:string;row:number;col:number;x1:number;x2:number;z1:numbe
 /** Triangles all structures of a world may have together. */
 const STRUCTURE_BUDGET=36000;
 const underDeck=(x:number,z:number)=>SECOND_DECK.grid.has(key(x,z));
+/** So many places are tried between two frames: one or two thousandths of a second. */
+const TRIES=2000;
+/** Gives 25 places their kinds, so many of each as the stage wants. Most houses are done after a hundred tries; a stage with
+ * many halls may need a quarter of a million, so the search keeps its own list of what is still open at each place and can
+ * stop anywhere. Every new arrival at a place mixes the kinds that are left once. */
+function* arrangeKinds(counts:Readonly<Partial<Record<Cell['kind'],number>>>,mix:<T>(input:readonly T[])=>T[]):Generator<undefined,Cell['kind'][]>{
+  const names=Object.keys(counts) as Cell['kind'][],left=names.map(name=>counts[name]!),hall=names.indexOf('hall');
+  const kinds:number[]=[],open:(number[]|undefined)[]=[];let tries=0;
+  for(let at=0;at<25;){
+    // The two places of the great stair stay halls; everywhere else no two neighbours are alike.
+    const stair=at===12||at===13;let choices=open[at];
+    if(choices){if(!stair)left[kinds[at]]++;}
+    else{
+      if(++tries%TRIES===0)yield;
+      if(stair)choices=[hall];else{choices=[];for(let k=0;k<left.length;k++)if(left[k]>0)choices.push(k);choices=mix(choices);}
+      open[at]=choices;
+    }
+    const next=choices.findIndex(k=>!(at%5&&at!==13&&kinds[at-1]===k||at>=5&&kinds[at-5]===k));
+    if(next<0){open[at]=undefined;if(--at<0)throw new Error('Cannot arrange stage sectors');continue;}
+    kinds[at]=choices[next];choices.splice(0,next+1);if(!stair)left[kinds[at]]--;at++;
+  }
+  return kinds.map(k=>names[k]);
+}
 /** Which kind of place lies where, which of them are joined and which have a fourth room. The room themes and the rooms with
  * a bead follow from the same stream, so nothing may be drawn in between. */
-function drawSectors(seed:number,stage:StageId){
-  const profile=STAGES[stage],random=seededRandom(seed^profile.salt),kinds:Cell['kind'][]=[],remaining=new Map<Cell['kind'],number>();
+function* drawSectors(seed:number,stage:StageId){
+  const profile=STAGES[stage],random=seededRandom(seed^profile.salt);
   const mix=<T>(input:readonly T[])=>{const a=[...input];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
-  for(const [kind,count] of Object.entries(profile.counts))remaining.set(kind as Cell['kind'],count);
-  // The two places of the great stair stay halls; everywhere else no two neighbours are alike.
-  const assign=(index:number):boolean=>{
-    if(index===25)return true;
-    const fixed=index===12||index===13,choices=fixed?['hall' as const]:mix([...remaining.keys()].filter(k=>remaining.get(k)!>0));
-    for(const kind of choices){
-      if(index%5&&kinds[index-1]===kind&&index!==13||index>=5&&kinds[index-5]===kind)continue;
-      kinds[index]=kind;if(!fixed)remaining.set(kind,remaining.get(kind)!-1);
-      if(assign(index+1))return true;
-      if(!fixed)remaining.set(kind,remaining.get(kind)!+1);
-    }
-    return false;
-  };
-  if(!assign(0))throw new Error('Cannot arrange stage sectors');
+  const kinds=yield* arrangeKinds(profile.counts,mix);
   const connections=sectorConnections(random,profile.links),fourRooms=new Set(mix(Array.from({length:25},(_,i)=>i).filter(i=>i!==13)).slice(0,12));
   return {kinds,connections,fourRooms,mix};
 }
@@ -68,7 +78,7 @@ type Landform=ReturnType<typeof raiseOuterLandforms<PlanCell>> extends Generator
 /** The ground storey of a world: 25 buildings in a dark garden, what stands between them, the walls around all of it and the
  * height of the ground. Every `yield` is a point where the browser may draw a frame. */
 export function* raiseSectorLayout(seed=1,stage:StageId='shrine'){
-  const {kinds,connections,fourRooms,mix}=drawSectors(seed,stage);let landforms:(Landform&{/** Gardens and dykes close it off: its terrain needs no rim of its own. */moated:true})[]=[];
+  const {kinds,connections,fourRooms,mix}=yield* drawSectors(seed,stage);let landforms:(Landform&{/** Gardens and dykes close it off: its terrain needs no rim of its own. */moated:true})[]=[];
   yield;const plan=yield* raiseCorridors({seed,salt:STAGES[stage].salt,stage,kinds,connections,fourRooms,deck:underDeck,land:stage==='outer'?function*(cells,fields,rooms){
     const opened=yield* raiseOuterLandforms(cells,fields.map(b=>({id:`sector-${b.row+1}-${b.col+1}`,x1:b.cx-8,x2:b.cx+8,z1:b.cz-8,z2:b.cz+8,kind:'field',rotation:b.index%4})),rooms,c=>underDeck(c.x,c.z));
     landforms=opened.regions.map(r=>({...r,moated:true}));return {grid:opened.grid,lowered:opened.regions.flatMap(r=>r.removed)};

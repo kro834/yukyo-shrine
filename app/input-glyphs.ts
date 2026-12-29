@@ -37,16 +37,17 @@ export function tokenGlyph(t:Token,f:PadFamily):Glyph{
  return {label,shape:label.length>1?'wide':'key',aria:label+'キー'};
 }
 const word=(label:string,aria=label):Glyph=>({label,shape:'word',aria});
-/** The words that stand on the touch layer, so that a hint names what the thumb can see. */
-const RING=word('左の輪','左の輪を倒す'),PAST=word('輪の外へ','左の輪の外へ押し出す');
-const TOUCH:Readonly<Record<ActionId|'move'|'look'|'confirm'|'cancel',Glyph>>={
- forward:RING,back:RING,left:RING,right:RING,move:RING,sprint:PAST,sprintLock:PAST,look:word('画面をなぞる'),
- crouch:word('屈む'),use:word('使う'),light:word('灯り'),burst:word('閃光'),timeStop:word('時止め'),mirror:word('鏡','道具の中の鏡'),item:word('道具'),bell:word('鈴','道具の中の鈴'),ward:word('御札','道具の中の御札'),
- turn:word('背後'),map:word('上の帯','画面上の帯に触れる'),menu:word('≡','メニュー'),confirm:word('触れる'),cancel:word('戻る'),
+/** The words that stand on the touch layer, so that a hint names what the thumb can see: the stick lies under the left one or, turned round, under the right one. */
+const touchWords=(side:'左'|'右'):Readonly<Record<ActionId|'move'|'look'|'confirm'|'cancel',Glyph>>=>{
+ const ring=word(side+'の輪',side+'の輪を倒す'),past=word('輪の外へ',side+'の輪の外へ押し出す');
+ return {forward:ring,back:ring,left:ring,right:ring,move:ring,sprint:past,sprintLock:past,look:word('画面をなぞる'),
+  crouch:word('屈む'),use:word('使う'),light:word('灯り'),burst:word('閃光'),timeStop:word('時止め'),mirror:word('鏡','道具の中の鏡'),item:word('道具'),bell:word('鈴','道具の中の鈴'),ward:word('御札','道具の中の御札'),
+  turn:word('背後'),map:word('上の帯','画面上の帯に触れる'),menu:word('≡','メニュー'),confirm:word('触れる'),cancel:word('戻る')};
 };
+const TOUCH=touchWords('左'),TOUCH_TURNED=touchWords('右');
 const UNSET=word('未設定');
-export function actionGlyph(a:ActionId|'move'|'look'|'confirm'|'cancel',d:Device,b:Bindings,f:PadFamily):Glyph{
- if(d==='touch')return TOUCH[a];
+export function actionGlyph(a:ActionId|'move'|'look'|'confirm'|'cancel',d:Device,b:Bindings,f:PadFamily,turned=false):Glyph{
+ if(d==='touch')return (turned?TOUCH_TURNED:TOUCH)[a];
  if(d==='pad'){
   if(a==='look')return word('Rスティック');
   if(a==='move'||a==='forward'||a==='back'||a==='left'||a==='right')return word('Lスティック');

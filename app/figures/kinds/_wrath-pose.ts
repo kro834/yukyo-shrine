@@ -45,7 +45,7 @@ const COURSE:Record<Name,Course>={stand:CALM,sleep:CALM,loom:CALM,gather:CALM,tr
 /** A palm turns the shorter way round, or half way it would spin on the spot. */
 const PALM=group('q0','q1','q2','q3'),short=(from:Pose,to:Pose)=>PALM.reduce((n,k)=>n+from[k]*to[k],0)<0?-1:1;
 const fallen=(t:number)=>t<=0?0:t>=1?1:t*t*(2.2-1.2*t),dropped=(t:number)=>mix(THREE.MathUtils.clamp(t,0,1),smooth(0,1,t),.15),eased=(t:number)=>smooth(0,1,t);
-type Memory={now:Pose;from:Pose;scene:string;yaw:number;pitch:number;hit:number;/** Where the elbow pointed last. */elbow:THREE.Vector3;/** How far the wrist is on its way round the shoulder. */past:number;/** Height of your eyes when it last saw them. */brow:number;feet:readonly Step[]};
+type Memory={now:Pose;from:Pose;scene:string;yaw:number;pitch:number;hit:number;/** Where the elbow pointed last. */elbow:THREE.Vector3;/** The two beams of the arm, upper and lower: where they pointed last, and where they did when it was struck. */beams:readonly THREE.Vector3[];struck:readonly THREE.Vector3[];/** How far the wrist is on its way round the shoulder. */past:number;/** Height of your eyes when it last saw them. */brow:number;feet:readonly Step[]};
 /** How far a foot is drawn from its footfall, and how much steeper; and where it was drawn last. */
 type Step={off:THREE.Vector4;last:THREE.Vector3};
 const memories=new WeakMap<Rig,Memory>();
@@ -62,8 +62,8 @@ function scene(f:Frame):Name{
 }
 export function pose(f:Frame){
  const r=f.rig,w=f.stride,name=scene(f),goal=POSES[name],key=name+(f.beat??'');let m=memories.get(r);
- if(!m)memories.set(r,m={now:{...goal},from:{...goal},scene:key,yaw:0,pitch:0,hit:9,elbow:new THREE.Vector3(),past:0,brow:1.6,feet:[0,1].map(()=>({off:new THREE.Vector4(0,0,0,0),last:new THREE.Vector3()}))});
- if(m.scene!==key){m.scene=key;Object.assign(m.from,m.now);m.hit=0;}else m.hit+=f.dt;
+ if(!m)memories.set(r,m={now:{...goal},from:{...goal},scene:key,yaw:0,pitch:0,hit:9,elbow:new THREE.Vector3(),beams:[new THREE.Vector3(),new THREE.Vector3()],struck:[new THREE.Vector3(),new THREE.Vector3()],past:0,brow:1.6,feet:[0,1].map(()=>({off:new THREE.Vector4(0,0,0,0),last:new THREE.Vector3()}))});
+ if(m.scene!==key){m.scene=key;Object.assign(m.from,m.now);m.hit=0;m.struck.forEach((d,i)=>d.copy(m.beams[i]));}else m.hit+=f.dt;
  // The clock of the attack counts by itself; everything else counts from the change. Startled it has only a third of a second.
  const t=f.beat?f.into:m.hit*(name==='windup'?1.5:1),c=COURSE[name],p=m.now,go=(keys:readonly (keyof Pose)[],[from,to]:readonly [number,number],how:(t:number)=>number)=>{const q=how((t-from)/(to-from)),way=short(m.from,goal);for(const k of keys)p[k]=mix(m.from[k],goal[k]*(PALM.includes(k)?way:1),q);};
  if(name==='loom'){const way=short(STAND,goal);for(const k of KEYS)p[k]=mix(STAND[k],goal[k]*(PALM.includes(k)?way:1),eased(f.open));Object.assign(m.from,p);}else{go(BODY,c.body,name==='windup'||name==='stun'?fallen:eased);go(HEAD,c.head,eased);go(ARM,c.arm,name==='stun'?dropped:eased);go(WOOD,c.wood,eased);go(MOUTH,c.mouth,eased);}
@@ -75,7 +75,9 @@ export function pose(f:Frame){
  const hip=mix(p.hip,.88,near),back=mix(p.back,-.18,near),lean=mix(p.lean,.16,near),bend=mix(p.bend,.10,near);
  // Trunk. The left leg is the short one: it drops onto that side and heaves itself off again.
  carry(f,{low:1.02-hip+.05*Math.max(0,limp)*(1-rushing),bob:.016*steps*(1-rushing)+.022*rushing,sway:-.02*steps*(1-rushing),twist:.10*steps});
- const h=r.bone('hips'),jolt=name==='windup'?Math.exp(-Math.max(0,t-.19)*16)*Math.sin(Math.max(0,t-.19)*55)*(t<.5?1:0):0;h.position.z=back;h.position.y-=.010*jolt;h.rotation.x+=lean;
+ // The footfall that still bears lies a whole step behind when the ground is suddenly fast; the foot is drawn under the body, so
+ // that footfall must not hold the pelvis down either: it would stay crouched for a tenth of a second and then leap.
+ const h=r.bone('hips');h.position.y=mix(h.position.y,r.joint('hips').y-(1.02-hip)+.022*w.wave(2,.12),rushing);const jolt=name==='windup'?Math.exp(-Math.max(0,t-.19)*16)*Math.sin(Math.max(0,t-.19)*55)*(t<.5?1:0):0;h.position.z=back;h.position.y-=.010*jolt;h.rotation.x+=lean;
  r.bone('spine').rotation.set(bend*.5,p.twist*.4,p.tip*.4-.05*limp);r.bone('chest').rotation.set(bend*.5,p.twist*.6+(.22*rushing+.07*(1-rushing)*steps)*w.wave(1,.30),p.tip*.6+.04*limp);
  // Joints: from the middle outward, or all alike; and out of true for as long as it has not collected itself.
  const wide=(late:number)=>.011*smooth(late,late+.48,p.open)+p.gap*.5;r.bone('chest').position.y+=2*wide(.1);r.bone('spine').position.y+=1.4*wide(0);r.bone('neck').position.y+=wide(.4);
@@ -89,25 +91,32 @@ export function pose(f:Frame){
  turn.setFromRotationMatrix(r.frames[r.names.indexOf('neck')]).invert();want.setFromEuler(euler.set(m.pitch,m.yaw+f.lead*.2,p.cant,'YXZ'));want.premultiply(turn);
  hold.setFromEuler(euler.set(p.nod*.65,p.turn*.65+(f.read==='look'?f.lead:0),p.cant*.6,'YXZ'));r.bone('head').quaternion.copy(hold).slerp(want,p.look);
  // Arm. In the last metre the palm comes down over your eyes, wherever they are.
- hold.set(p.q0,p.q1,p.q2,p.q3).normalize();target.set(p.hx,p.hy,p.hz);pole.set(p.ex,p.ey,p.ez);
+ hold.set(p.q0,p.q1,p.q2,p.q3).normalize();{const o=name==='stun'?goal:p;target.set(o.hx,o.hy,o.hz);pole.set(o.ex,o.ey,o.ez);}
  if(p.stance<1&&!rushing){const swing=.05*w.wave(1,.05)*steps;target.z+=swing;target.y+=.3*Math.abs(swing);}
  if(f.quarry)m.brow=f.quarry.y;if(near>0){a.set(-.06,THREE.MathUtils.clamp(m.brow-.11,.85,1.75),.42);target.lerp(a,near);quat.setFromEuler(euler.set(.30,0,Math.PI-.05));hold.slerp(quat,near);pole.lerp(b.set(-1,-.5,.1),near);}
  r.solve();
  // On its way up or down the wrist passes the shoulder in front and on the outside, not through it. It takes time to go round: an arm
  // that falls crosses that height within two frames, and in the rush, where the shoulder comes up to the hand, it has no business there.
- r.at('armR',a);{const aside=name==='rush'?0:smooth(0,.6,1-((target.y-a.y)/.30)**2)*(1-near);m.past+=THREE.MathUtils.clamp(aside-m.past,-f.dt/.07,f.dt/.07);}const past=m.past;target.x=mix(target.x,Math.min(target.x,a.x-.05),past);target.z=mix(target.z,Math.max(target.z,a.z+.25),past);
+ r.at('armR',a);{const aside=name==='rush'||name==='stun'?0:smooth(0,.6,1-((target.y-a.y)/.30)**2)*(1-near);m.past+=THREE.MathUtils.clamp(aside-m.past,-f.dt/.07,f.dt/.07);}const past=name==='stun'?0:m.past;target.x=mix(target.x,Math.min(target.x,a.x-.05),past);target.z=mix(target.z,Math.max(target.z,a.z+.25),past);
  // And a hand that turns over keeps its fingers within the width of the body.
  b.set(0,-.27,0).applyQuaternion(hold).add(target);const spread=Math.hypot(b.x,b.z),out=Math.max(0,spread-.50)/Math.max(spread,.01);target.x-=b.x*out;target.z-=b.z*out;r.reach('armR',target,pole,hold);
  // A corridor is narrow: an elbow that would swing out too far is drawn in towards the chest.
  for(let i=0;i<3;i++){r.at('foreR',a);const over=Math.hypot(a.x,a.z)-.45;if(over<=0)break;pole.normalize().addScaledVector(b.set(-a.x,-.25,-a.z).normalize(),over*4.5);r.reach('armR',target,pole,hold);}
  // The upper arm is a beam: its elbow swings round, it never changes sides from one moment to the next.
  r.at('armR',a);away.copy(target).sub(a).normalize();pole.addScaledVector(away,-pole.dot(away)).normalize();b.copy(m.elbow).addScaledVector(away,-m.elbow.dot(away));
- if(b.lengthSq()>.01){b.normalize();const wide=Math.atan2(a.crossVectors(b,pole).dot(away),b.dot(pole)),most=15*f.dt;if(Math.abs(wide)>most){pole.copy(b).applyAxisAngle(away,Math.sign(wide)*most);r.reach('armR',target,pole,hold);}}
- m.elbow.copy(pole);
+ if(name!=='stun'&&b.lengthSq()>.01){b.normalize();const wide=Math.atan2(a.crossVectors(b,pole).dot(away),b.dot(pole)),most=15*f.dt;if(Math.abs(wide)>most){pole.copy(b).applyAxisAngle(away,Math.sign(wide)*most);r.reach('armR',target,pole,hold);}}
+ // Struck, the arm falls as two beams on a hinge: the upper one round the back, the lower one after it in front. The straight way
+ // down for the wrist leads through the shoulder, and there an elbow snaps over from one side to the other.
+ if(name==='stun'){const q=dropped((t-c.arm[0])/(c.arm[1]-c.arm[0]));if(q<1){r.at('armR',a);r.at('foreR',b).sub(a);r.at('handR',away).sub(a).sub(b);const upper=b.length(),lower=away.length();fall(b,m.struck[0],q,-1);fall(away,m.struck[1],q,1);pole.copy(b);target.copy(a).addScaledVector(b,upper).addScaledVector(away,lower);r.reach('armR',target,pole,hold);}}
+ m.elbow.copy(pole);r.at('armR',a);r.at('foreR',b);r.at('handR',away);m.beams[1].copy(away).sub(b).normalize();m.beams[0].copy(b).sub(a).normalize();
  for(const [bone,k] of [['fingersA',1],['fingersB',1.15],['thumb',.6]] as const)r.bone(bone).rotation.set(-p.curl*k*(1-near)-.12*near,0,bone==='thumb'?-.35*p.curl:0);
  legs(f,p,name==='stun'||w.speed<2&&(name==='windup'||w.moving<.2)?own:-1,m.feet);plates(r);
  if(f.arrive>0)arrive(f,p);
  f.ember=.35*p.heat;
+}
+/** Turns `beam`, given as it comes to rest, back to where it is on its way there from `start`: past the `side` it swings through. */
+function fall(beam:THREE.Vector3,start:THREE.Vector3,q:number,side:number){
+ const over=1.57*(1-start.dot(beam.normalize()))*q*(1-q);beam.multiplyScalar(q).addScaledVector(start,1-q).z+=side*over;return beam.normalize();
 }
 /** Feet: on the footsteps, or in the stance it has dropped into. There the floor may slide by under it, as under anything that is
  * pushed: `slide` says how far it has taken up the stance, and -1 that it runs. Then a foot that bears weight stays as it stands,

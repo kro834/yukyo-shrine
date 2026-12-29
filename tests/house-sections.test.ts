@@ -111,3 +111,20 @@ test('nothing rises above a deck, and the same seed raises the same pieces',()=>
   for(const stage of ['shrine','circus'] as const){const a=raised(stage,3,both),b=raised(stage,3,both);assert.deepEqual(a.pieces,b.pieces);assert.deepEqual(a.obstacles,b.obstacles);assert.deepEqual(a.lamps,b.lamps);}
   assert.ok(layoutOf('shrine',3));
 });
+test('a file of gates leaves the plate of a bell gate free, and the lamp of a hall under the open sky hangs from a beam',()=>{
+  const reds=new Set(['vermilion','black','stone','dark','circusPaint','circusIvoryPaint','circusBrass']);let mouths=0,lamps=0;
+  for(const [stage,seed] of [['shrine',7],['shrine',5],['outer',7]] as const)for(const mobile of [false,true]){
+    const {pieces,layout,kit}=raised(stage,seed,raiseSections,{mobile});
+    for(const g of layout.movers.gates){
+      const [dx,dz]=g.out,c=layout.grid.get(Math.round((g.x+dx*2)/4)+','+Math.round((g.z+dz*2)/4));if(c?.section!=='torii')continue;mouths++;
+      const off=(p:Piece)=>((p.min[0]+p.max[0])/2-g.x)*dx+((p.min[2]+p.max[2])/2-g.z)*dz,/** What reaches over the middle of the way, not the posts of a gate that stands across it. */
+        here=pieces.filter(p=>reds.has(p.material)&&p.max[1]>1.3&&Math.round((p.min[0]+p.max[0])/8)===c.x&&Math.round((p.min[2]+p.max[2])/8)===c.z&&(dx?p.min[2]<g.z+.5&&p.max[2]>g.z-.5:p.min[0]<g.x+.5&&p.max[0]>g.x-.5));
+      assert.deepEqual(here.filter(p=>off(p)<1.25).map(name),[],`${stage} ${seed} ${g.id}`);assert.ok(wayOf(kit,c).run<0||here.length,`${stage} ${seed} ${g.id} keeps its other gates`);
+    }
+    for(const c of layout.cells)if(c.section==='hall'&&c.lamp&&c.kind!=='cave'&&!covered(kit,c)){
+      lamps++;const x=c.x*4,z=c.z*4,top=Math.min(c.h,5.6);
+      assert.ok(pieces.some(p=>p.max[1]>top-.05&&p.min[1]<top-.05&&p.max[0]-p.min[0]+p.max[2]-p.min[2]>3&&p.min[0]<x&&p.max[0]>x&&p.min[2]<z&&p.max[2]>z),`${stage} ${seed} lamp at ${c.x},${c.z} hangs from nothing`);
+    }
+  }
+  assert.ok(mouths>=6,'mouths '+mouths);assert.ok(lamps>=2,'lamps '+lamps);
+});

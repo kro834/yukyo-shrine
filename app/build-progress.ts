@@ -2,9 +2,9 @@
  * steps follow until the next name in this list. Processor time, middle of all nine stages; single ones stray from it by up
  * to a fifth, because one is rich in rooms and the next in bare rock. */
 const COURSE:Readonly<Record<string,{at:number;steps:number}>>={
-  start:{at:.01,steps:15200},
-  batch:{at:.56,steps:110},fields:{at:.61,steps:1},dynamics:{at:.615,steps:3},enemies:{at:.635,steps:8},lanterns:{at:.645,steps:17},
-  doors:{at:.66,steps:440},figures:{at:.835,steps:1},air:{at:.845,steps:190},lamps:{at:.95,steps:350},rite:{at:.985,steps:1},beads:{at:.995,steps:4},
+  start:{at:.01,steps:200},land:{at:.045,steps:200},cells:{at:.075,steps:13500},rooms:{at:.395,steps:150},storeys:{at:.44,steps:1860},
+  batch:{at:.53,steps:130},fields:{at:.565,steps:2},dynamics:{at:.57,steps:26},enemies:{at:.58,steps:25},lanterns:{at:.59,steps:22},
+  doors:{at:.615,steps:440},figures:{at:.83,steps:2},air:{at:.84,steps:280},lamps:{at:.94,steps:360},rite:{at:.985,steps:9},beads:{at:.995,steps:6},
 };
 const PARTS=Object.keys(COURSE);
 /** Does a piece of work that comes in steps all at once: for whoever cannot wait, and for tests. */

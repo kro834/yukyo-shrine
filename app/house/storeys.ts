@@ -61,9 +61,9 @@ export function buildDeckCell(kit:Kit,[deck,y,level]:Deck,c:Cell){
 }
 
 /** `gap`: where the 水昇り swings in and closes the edge by itself. Drawing only: the wall still stops a body. */
-export function buildDeckWalls(kit:Kit,[deck,y,level]:Deck,gap?:{x:number;z:number}){
+export function* buildDeckWalls(kit:Kit,[deck,y,level]:Deck,gap?:{x:number;z:number}){
   const {hotel,mountain,parallel,add,box,fixture}=kit;
-  for(const w of deck.walls){if(gap&&level===1&&Math.abs((w.minX+w.maxX)/2-gap.x)<.3&&Math.abs((w.minZ+w.maxZ)/2-gap.z)<.3)continue;if(hotel){const x=(w.minX+w.maxX)/2,z=(w.minZ+w.maxZ)/2,alongX=w.maxX-w.minX>1,dx=alongX?0:deck.grid.has(Math.round((x+2)/4)+','+Math.round(z/4))?1:-1,dz=alongX?(deck.grid.has(Math.round(x/4)+','+Math.round((z+2)/4))?1:-1):0;buildHotelWall({x,z,alongX,h:3.1,insideX:dx,insideZ:dz},level===2?'yokocho':'passage',add,(px,py,pz,color)=>fixture(px,py,pz,color,y,0,3.4),y);continue;}const x=(w.minX+w.maxX)/2,z=(w.minZ+w.maxZ)/2,theme=deckTheme({x,z},level),m:MaterialKey=theme==='石蔵'?'concrete':theme==='鏡廊'?'steel':theme==='朱塗りの間'?'red':'plaster';box(x,y+(mountain||parallel?.6:2.1),z,w.maxX-w.minX,mountain||parallel?1.2:4.2,w.maxZ-w.minZ,mountain||parallel?'steel':m);box(x,y+.25,z,w.maxX-w.minX+.02,.5,w.maxZ-w.minZ+.02,'dark');}
+  let done=0;for(const w of deck.walls){if(++done%10===0)yield;if(gap&&level===1&&Math.abs((w.minX+w.maxX)/2-gap.x)<.3&&Math.abs((w.minZ+w.maxZ)/2-gap.z)<.3)continue;if(hotel){const x=(w.minX+w.maxX)/2,z=(w.minZ+w.maxZ)/2,alongX=w.maxX-w.minX>1,dx=alongX?0:deck.grid.has(Math.round((x+2)/4)+','+Math.round(z/4))?1:-1,dz=alongX?(deck.grid.has(Math.round(x/4)+','+Math.round((z+2)/4))?1:-1):0;buildHotelWall({x,z,alongX,h:3.1,insideX:dx,insideZ:dz},level===2?'yokocho':'passage',add,(px,py,pz,color)=>fixture(px,py,pz,color,y,0,3.4),y);continue;}const x=(w.minX+w.maxX)/2,z=(w.minZ+w.maxZ)/2,theme=deckTheme({x,z},level),m:MaterialKey=theme==='石蔵'?'concrete':theme==='鏡廊'?'steel':theme==='朱塗りの間'?'red':'plaster';box(x,y+(mountain||parallel?.6:2.1),z,w.maxX-w.minX,mountain||parallel?1.2:4.2,w.maxZ-w.minZ,mountain||parallel?'steel':m);box(x,y+.25,z,w.maxX-w.minX+.02,.5,w.maxZ-w.minZ+.02,'dark');}
 }
 
 export function buildDeckFurniture(kit:Kit){

@@ -222,14 +222,17 @@ function lamps(b:Bench,l:Look,fine:boolean){
   else{andon(b,-4,5.72,.35,.42,fine);cord(-4,6.05,6.75,.35);b.fixture(-4,5.6,0,l.light,7);}
   // The one on the front rail stands over the pool and not over the boards, and so it lights what is higher than a storey:
   // posts, brackets, the inside of the roof, and the faces of those who look out.
-  b.box(1.6,TOP+.62,-4.12,.1,1.24,.1,l.post,ALL&~(PY|NY));andon(b,1.6,TOP+1.5,-4.12,.3,false);b.fixture(1.6,TOP+1.55,-4.15,l.light,8);
+  b.box(.2,TOP+.62,-4.12,.1,1.24,.1,l.post,ALL&~(PY|NY));andon(b,.2,TOP+1.5,-4.12,.3,false);b.fixture(.2,TOP+1.55,-4.15,l.light,10);
+  // The map of the light goes by storeys, and a lamp over boards belongs to the one below: the great lantern stands in it a
+  // second time, a step beyond the rail, for everything over the visitor's knees.
+  b.fixture(-6.9,5.6,.35,l.light,12);
   andon(b,-4,3.02,-3.05,.26,fine);cord(-4,3.2,3.6,-3.05);b.fixture(-4,3.3,-3,l.under,2.5);
   andon(b,2.34,2.35,7.5,.26,fine);b.box(2.2,2.68,7.7,.5,.06,.06,'dark');b.box(2.1,1.6,7.88,.12,2.4,.12,l.post);b.fixture(2.5,2.4,7.4,l.light,4);
 }
 function* hall(b:Bench,l:Look,fine:boolean):Generator<void>{
   const {x,z,wx,wz,ye}=HALL;
   switch(l.roof){
-    case 'hip':frame(b,l,fine,fine);yield;yield* shell(b,l,{gable:.5,lift:.42,sag:.13,along:fine?6:4,across:fine?4:2,rafters:fine?.97:0,edge:.16});break;
+    case 'hip':frame(b,l,fine,fine);yield;yield* shell(b,l,{gable:.5,lift:.42,sag:.13,along:fine?6:4,across:fine?4:2,rafters:fine?1.05:0,edge:.16});break;
     // 茅葺き: a thick soft edge, hardly any curve, and no brackets: this was built by the people who use it.
     case 'thatch':frame(b,l,fine,false);yield;yield* shell(b,l,{gable:.72,lift:.12,sag:.05,along:fine?6:4,across:fine?4:2,rafters:fine?.8:0,edge:.42});break;
     case 'tent':frame(b,l,fine,false);yield;yield* shell(b,l,{gable:1,lift:.3,sag:.2,along:fine?12:6,across:fine?8:4,rafters:0,stripe:'circusIvory',edge:.34});

@@ -22,6 +22,9 @@ function clearOfTheWay(world:World,stage:StageId,seed:number){
   for(const p of pieces){
     // One piece can hold the soffit of a roof and the wall that steps down from it to the next one, so its lowest point is held against the lowest floor that it covers.
     const top=p.max[1]+p.lift;let floor=Infinity;for(const x of [p.min[0]+.02,(p.min[0]+p.max[0])/2,p.max[0]-.02])for(const z of [p.min[2]+.02,(p.min[2]+p.max[2])/2,p.max[2]-.02])if(layout.grid.has(Math.round(x/4)+','+Math.round(z/4)))floor=Math.min(floor,lift(x,z));
+    // A gable stands in the plane between two cells and belongs to neither: with a deck over both it ends below it.
+    const flat=[0,2].find(i=>p.max[i]-p.min[i]<.01);
+    if(flat!==undefined&&[-.1,.1].every(o=>cellUnderDeck(Math.round(((p.min[0]+p.max[0])/2+(flat?0:o))/4),Math.round(((p.min[2]+p.max[2])/2+(flat?o:0))/4))))assert.ok(top<=4.57,`${stage} ${seed} flat ${p.material} ${top} under a deck`);
     for(let x=Math.round((p.min[0]+.01)/4);x<=Math.round((p.max[0]-.01)/4);x++)for(let z=Math.round((p.min[2]+.01)/4);z<=Math.round((p.max[2]-.01)/4);z++){
       const c=layout.grid.get(x+','+z);if(c){
         for(const [dx,dz] of DIR){
@@ -86,7 +89,7 @@ test('the measures of the specification: rail 1.10, lintel, lip, ridge',()=>{
       assert.ok(own.some(s=>near(s.u1,2.9)&&near(s.y0,2.7)&&s.y1>=2.79),'lip at '+e.x+','+e.z);
     }
     if(c.section==='hall'&&c.h===5.6){halls++;assert.ok(own.some(s=>near(s.y0,4.2)&&near(s.y1,4.38)));assert.ok(own.some(s=>near(s.u1,2.35)&&near(s.y0,4.25)&&s.y1>=4.34),'high lip');assert.ok(!own.some(s=>s.u0<2.3&&s.u1>2.45&&s.y1>2.5&&s.y0<4.2&&s.t1-s.t0>1),`no hood under a hall ${e.x},${e.z},${e.dir}`);}
-    if(c.section==='gallery')assert.ok(own.some(s=>near(s.y1,cover.h+1.55,.02)||near(s.y1,cover.h+1.68,.02)),'ridge');
+    if(c.section==='gallery')for(const top of [1.55,1.68])assert.ok(own.some(s=>near(s.y1,cover.h+top,.02)),`${top===1.55?'ridge':'tiles on the ridge'} at ${e.x},${e.z}`);
   }
   assert.ok(galleries>100&&halls>20,galleries+' '+halls);
 });
@@ -165,14 +168,14 @@ test('in a corner of the garden the eaves of its two sides meet, and neither run
 test('a rafter ends behind the board of the lip',()=>{
   // Its two sides have no third one at the tip: hanging below the board they would show an open trough to the garden.
   for(const [reach,drop] of [[.9,.7],[.35,.1]] as const){
-    const parts:number[][]=[],kit={mobile:false,air:null,add:(g:{getAttribute(n:string):{array:ArrayLike<number>}},m:string)=>{if(m==='dark')parts.push([...g.getAttribute('position').array]);}} as unknown as Kit;
+    const parts:number[][]=[],kit={mobile:false,air:null,add:(g:{getAttribute(n:string):{array:ArrayLike<number>}},m:string)=>{if(m==='dark')parts.push(Array.from(g.getAttribute('position').array));}} as unknown as Kit;
     buildHood(kit,{point:(t,u)=>[t,u],dx:0,dz:1},3.5,reach,drop,{lip:0,closed:false},{lip:0,closed:false},{top:'wood',under:'wood',rafter:'dark'});
     const rafters=parts.at(-1)!;assert.ok(rafters.length>100);let deep=0;
     for(let i=0;i<rafters.length;i+=3){const y=rafters[i+1],u=rafters[i+2];if(u>2+reach-.05)assert.ok(y>=3.5-drop-.051,`tip at ${y.toFixed(3)} under ${(3.5-drop-.05).toFixed(3)}`);else if(y<3.5-.12)deep++;}
     assert.ok(deep>0,'at the wall they are as deep as timber');
   }
 });
-test('over a flatter roof next door the gable of the steeper one is closed',()=>{
+test('over a flatter or a lower roof next door the higher one is closed',()=>{
   let steps=0;
   for(const [stage,seed] of [['shrine',2],['outer',2]] as const){
     const {pieces,layout}=raised(stage,seed,raiseRails),{covers}=openSides(layout);
@@ -183,4 +186,29 @@ test('over a flatter roof next door the gable of the steeper one is closed',()=>
     }
   }
   assert.ok(steps>3,'steps '+steps);
+  // And over a lower one the wall goes down to it, clear of the strip of ceiling that ends in the plane between the cells.
+  const {pieces,layout}=raised('circus',1,raiseRails),{covers}=openSides(layout);let drops=0;
+  for(const c of covers.values())for(const [i,[dx,dz]] of DIR.entries()){
+    const n=covers.get((c.x+dx)+','+(c.z+dz)),low=n&&c.level+c.h-n.level-n.h;if(!low||low<.1||c.edges.some(e=>e.dir===i))continue;
+    drops++;const a=dx?0:2,s=dx+dz,at=(dx?c.x:c.z)*4+s*2.006,b=2-a,mid=(dx?c.z:c.x)*4,base=c.level+c.h+.08;
+    assert.ok(pieces.some(p=>near(s>0?p.max[a]:p.min[a],at,.001)&&p.min[b]<=mid-1.9&&p.max[b]>=mid+1.9&&p.min[1]+p.lift<=base-Math.min(low,2.6)+.01&&p.max[1]+p.lift>=base+c.rise-.1),`circus 1 ${c.x},${c.z} over ${n!.x},${n!.z}`);
+  }
+  assert.ok(drops>10,'drops '+drops);
+});
+test('where the eaves end beside a wall the wedge between the two slopes is closed',()=>{
+  const wedges:string[]=[];let found=0;
+  const {layout}=raised('shrine',2,function*(kit:Kit){
+    const {geometry}=kit.batch;kit.batch.geometry=(m,g)=>{
+      geometry.call(kit.batch,m,g);if(m!=='plaster')return;const p=g.getAttribute('position'),n=g.index?g.index.count:p.count,at=(i:number)=>g.index?g.index.getX(i):i;
+      for(let i=0;i<n;i+=3)wedges.push([0,1,2].map(k=>{const v=at(i+k);return [p.getX(v),p.getY(v),p.getZ(v)].map(q=>Math.round(q*20)).join();}).sort().join(' '));
+    };
+    yield* raiseRails(kit);
+  }),{covers}=openSides(layout),all=new Set(wedges),faces=(k:string,d:number)=>covers.get(k)?.edges.some(e=>e.dir===d);
+  for(const c of covers.values())if(!c.tight)for(const e of c.edges)for(const s of [2,3]){
+    const [dx,dz]=DIR[e.dir],[ex,ez]=DIR[e.dir^s],k=(c.x+ex)+','+(c.z+ez),n=covers.get(k),beyond=covers.get((c.x+ex+dx)+','+(c.z+ez+dz)),base=c.h+.08;
+    if(!n||n.tight||n.h!==c.h||n.level!==c.level||faces(k,e.dir)||faces(c.x+','+c.z,e.dir^s)||beyond&&beyond.level+beyond.h===c.level+c.h||(layout.structures?.at(c.x+dx,c.z+dz)??-1)>=0)continue;
+    const P=(u:number,y:number)=>[c.x*4+ex*2+dx*u,y,c.z*4+ez*2+dz*u].map(q=>Math.round(q*20)).join();found++;
+    assert.ok(all.has([P(0,base+c.rise),P(2.35,base),P(2,base)].sort().join(' ')),`open wedge at ${c.x},${c.z} towards ${k}`);
+  }
+  assert.ok(found>30,'wedges '+found);
 });

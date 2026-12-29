@@ -30,6 +30,7 @@ export class FramePipeline{
  readonly main=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthTexture:new THREE.DepthTexture(1,1,THREE.UnsignedIntType),generateMipmaps:false});
  /** Everything that depends on the place. */readonly look:StageLook=stageLook('shrine');
  /** Film grain is a matter of taste. */film=true;
+ /** Parts that a report about load leaves out. */readonly skip={air:false,glow:false};
  /** The flashlight, so that its beam shows in the air. */torch?:THREE.SpotLight;
  private readonly depthTexture=this.main.depthTexture;private readonly way=new THREE.Vector3();private readonly used=new Map<THREE.WebGLRenderTarget,[number,number]>();
  private readonly near=target(THREE.HalfFloatType,THREE.RedFormat,THREE.NearestFilter);
@@ -99,7 +100,7 @@ export class FramePipeline{
   renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;
   const half=Math.tan(camera.fov*Math.PI/360)/camera.zoom;(this.depth.uniforms.lens.value as THREE.Vector4).set(half*camera.aspect,half,camera.near,camera.far);
   if(plan.slices||plan.march){
-   if(this.tier>=2){if(!this.airCleared){this.clear(this.air,1);this.airCleared=true;}}
+   if(this.tier>=2||this.skip.air){if(!this.airCleared){this.clear(this.air,1);this.airCleared=true;}}
    else{
     this.airCleared=false;const u=this.airy.uniforms;(u.cameraWorld.value as THREE.Matrix4).copy(camera.matrixWorld);(u.eye.value as THREE.Vector3).setFromMatrixPosition(camera.matrixWorld);
     (u.haze.value as THREE.Vector2).set(look.haze,look.extinction);(u.contact.value as THREE.Vector4).set(look.contact,30,0,0);
@@ -108,7 +109,7 @@ export class FramePipeline{
     for(const [from,to,x,y] of [[this.air,this.swap,1,0],[this.swap,this.air,0,1]] as const){this.smooth.uniforms.source.value=from.texture;(this.smooth.uniforms.way.value as THREE.Vector2).set(x,y);this.draw(this.smooth,to);}
    }
   }
-  const glow=plan.halo>0&&(this.tier<3||mood.menu>.01);
+  const glow=plan.halo>0&&!this.skip.glow&&(this.tier<3||mood.menu>.01);
   if(glow){
    let from=this.main;this.down.forEach((t,i)=>{const u=this.shrink.uniforms;u.source.value=from.texture;(u.texel.value as THREE.Vector2).set(1/from.width,1/from.height);this.pane(this.shrink,'pane',from);u.calm.value=i?0:1;u.lift.value=i===1?LAMP_LIFT*(1-.9*mood.menu):0;this.draw(this.shrink,t);from=t;});
    for(let i=this.down.length-2;i>=0;i--){const u=this.grow.uniforms;u.source.value=from.texture;u.base.value=this.down[i].texture;(u.texel.value as THREE.Vector2).set(1/from.width,1/from.height);this.pane(this.grow,'pane',from);this.pane(this.grow,'basePane',this.down[i]);this.draw(this.grow,this.up[i]);from=this.up[i];}

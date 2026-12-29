@@ -157,6 +157,8 @@ function room(x:number,y:number,w:number,h:number,me:MapSay['me']){
 const faint=(free:number,still?:boolean)=>still?+(free>=-1):Math.max(0,Math.min(1,(free+2)/5));
 /** Words that stand keep others away, and as much as they can be read themselves: what gives way does so without a jump. */
 const written=(x:number,y:number,w:number,h:number,alpha:number)=>{const r=Math.min(w,h),n=Math.max(1,Math.ceil(Math.max(w,h)/r)),px=w>h?w-r:0,py=h>w?h-r:0;for(let i=0;i<n;i++){const t=n>1?i/(n-1)*2-1:0;taken.add(x+px*t,y+py*t,r*alpha);}};
+/** The stroke with which a lantern leans, as far as it reaches beyond its disc. `spot` is the lantern. */
+const stroke=(m:Extract<MapMark,{kind:'lantern'}>,to:Discs,r:number)=>{if(m.count===null||m.lean===null)return;const a=m.lean*Math.PI/4+view_.turn,far=view_.pin*1.12;to.add(spot.x+Math.sin(a)*far,spot.y-Math.cos(a)*far,r);};
 const beadOf=(skin:Readonly<MapSkin>,colour:'blue'|'red'|'gold')=>colour==='blue'?skin.blueBead:colour==='red'?skin.redBead:skin.goldBead;
 const plateBox=(v:MapView)=>Math.max(v.cell*1.2,v.pin*1.3,20);
 const gateSize=(v:MapView)=>Math.max(2.9,Math.min(v.pin*.24,v.cell*.6));
@@ -168,7 +170,7 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
  for(const m of marks)if(m.kind==='toll'){
   const {x,y}=at(m.x/4,m.z/4),r=m.radius/4*view.cell;if(!inside(r))continue;
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.globalAlpha=.16;ctx.fillStyle=skin.danger;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=skin.danger;ctx.lineWidth=Math.max(1.5,pin*.1);ctx.setLineDash([pin*.42,pin*.22]);ctx.stroke();ctx.setLineDash([]);
- }else if(m.kind==='lantern'||m.kind==='clue'){at(m.x/4,m.z/4);fixed.add(spot.x,spot.y,pin*1.25);}
+ }else if(m.kind==='lantern'||m.kind==='clue'){at(m.x/4,m.z/4);fixed.add(spot.x,spot.y,pin*1.25);if(m.kind==='lantern')stroke(m,fixed,pin*.85);}
  // First everything finds its place, then it is drawn. Kana keep theirs and lie on top. A thing under one moves aside, an opening under either is left out; nothing is cut in half by the frame.
  // Plates are the largest marks: they go before the things, which then step aside from them too.
  for(const m of marks){
@@ -196,7 +198,8 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
   const {x,y}=at(o.x,o.z);if(!inside(-pin*.55-r))continue;for(let i=0;i<taken.n;i++)if(Math.abs(taken.x[i]-x)<taken.r[i]+r&&Math.abs(taken.y[i]-y)<taken.r[i]+r)continue next;for(let i=0;i<holes.n;i++)if(Math.hypot(holes.x[i]-x,holes.y[i]-y)<r*2.1)continue next;
   holes.add(x,y,r);
  }
- // Words come last of all that looks for a place: a way that is open is worth more than a name.
+ // Words come last of all that looks for a place: a way that is open is worth more than a name. They keep clear of the flames of a lantern and of its stroke, too.
+ for(const m of marks)if(m.kind==='lantern'&&m.count!==null){at(m.x/4,m.z/4);taken.add(spot.x,spot.y+pin*.82,pin*.3);stroke(m,taken,pin*.34);}
  marks.forEach((m,i)=>{if(m.kind==='plate'&&m.name&&!Number.isNaN(spots.x[i]))caption(ctx,spots.x[i],spots.y[i],m,box,skin,say);});
  if(sketch){
   for(const n of sketch.names)if(ink.level[n.by])house(ctx,n,skin,say);

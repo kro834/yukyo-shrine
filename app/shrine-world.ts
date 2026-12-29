@@ -55,7 +55,8 @@ function abandon({environment,renderer,offline}:Pick<Stage,'renderer'|'offline'>
 /** Builds the place piece by piece, then the rules of a run and the picture of it. Every `yield` is a point where the
  * browser may draw a frame before going on, or where the whole thing may be called off. */
 export function* raiseWorld(canvas:HTMLCanvasElement,rendererOverride:THREE.WebGLRenderer|undefined,seed:number,stage:StageId){
-  THREE.DefaultLoadingManager.setURLModifier(url=>assetPath(url));
+  // The function itself: a new one made here would keep the renderer of this world, and with it the world, until the next one.
+  THREE.DefaultLoadingManager.setURLModifier(assetPath);
   let begun:THREE.WebGLRenderer|undefined,open:Stage;
   // Even an empty stage may fail, and a page that leaves such contexts behind soon gets no new one.
   try{open=openStage(canvas,rendererOverride,stage,r=>{begun=r;});}catch(error){if(begun)abandon({renderer:begun,offline:!!rendererOverride});throw error;}
@@ -63,7 +64,7 @@ export function* raiseWorld(canvas:HTMLCanvasElement,rendererOverride:THREE.WebG
   try{
     const place=yield* raisePlace(open,seed),{circusPlan,mirrorPickups}=place;house=place.house;open.lift=place.layout.land;open.ground=place.layout.ground;
     const circus=circusPlan?new CircusRuntime(circusPlan,mountain?{maxSpeed:MINE_SPEED,acceleration:8,braking:10}:undefined):undefined;
-    const torch=new Torch(scene),rules=createRules({...place,camera,mirrors:new MirrorInventory(mirrorPickups),torch,circus});
+    yield;const torch=new Torch(scene);yield;const rules=createRules({...place,camera,mirrors:new MirrorInventory(mirrorPickups),torch,circus});
     yield 'rules';
     const view=yield* raiseView({...place,house,open,rules,torch,circus});
     finished=true;return joined({renderer,scene,camera,layout:place.layout,stage,ground:place.layout.ground},rules.surface,view);
@@ -81,7 +82,7 @@ export async function buildWorld(canvas:HTMLCanvasElement,{seed=Math.floor(Math.
   // However this ends, a place that is not finished is taken down; for a finished one there is nothing left to do.
   try{
     for(;;){
-      const step=work.next();if(step.done){try{report?.(1,progress.part);}catch(error){step.value.dispose();throw error;}return step.value;}
+      const step=work.next();if(step.done){try{report?.(1,progress.part);}catch(error){step.value.dispose();step.value.renderer.forceContextLoss();throw error;}return step.value;}
       progress.step(step.value);if(performance.now()-from<slice)continue;
       report?.(progress.share,progress.part);await new Promise<void>(resolve=>setTimeout(resolve,0));
       if(cancelled())return null;from=performance.now();

@@ -25,6 +25,9 @@ const BED={u:2,half:1.95,long:4,pitch:.15};
 const DEN=[.9,-1.25,3.25,1.5] as const,CLEAR=1.15;
 const LAMP={u:-5.25,v:-7.2},TRAY={u:5.13,v:0},FIRE={u:-5.22,v:4},CUSHION={u:-2,v:-4},CORD={u:-2,v:.2},SCREEN={u:2,v:-4.4,w:2.9};
 const MOON='#A9BEE0',EMBER='#FF8C4C';
+/** Light is kept by storeys, and the second begins halfway up these walls. Every lamp of the room has its image in that border, or
+ * the light would end on paper and plaster as if cut with a ruler. */
+const imaged=(y:number)=>2*4.62-y;
 /** The full quilt ends just under 1.1 m: from there on the runtime takes a gate for a wall of the house and hides rooms behind it. */
 const SOFT=1.095;
 /** Its two closed sides are no gates, so they may be as high as the cloth hides: no eye at 2.05 m looks over them at a body
@@ -38,8 +41,8 @@ const HOUSE:Cloth={mat:'tatami',quilt:'circusRed',tint:'#6d2026',sheet:'linen',p
 const CLOTHS:Partial<Record<StageId,Cloth>>={
   parallel:{mat:'tatami',quilt:'candyPink',tint:'#b86a8c',sheet:'linen',pale:'#8f8570',lacquer:'candyYellow',bowl:'candyBlue',cushion:'candyBlue',fire:'candyRed',pull:'candyYellow',roof:'tile'},
   ultrareal:{...HOUSE,lacquer:'wood',cushion:'parallelVelvet'},
-  // There the house reads its own mats as stone, so these are sheets of coarse cloth, and the bed is laid with something paler.
-  orchestra:{...HOUSE,mat:'linen',sheet:'paper'},
+  // There the house reads its own mats as stone; plaited straw is the picture nearest to them.
+  orchestra:{...HOUSE,mat:'rope'},
   outer:{...HOUSE,roof:'rope'}};
 const clothOf=(stage:StageId)=>CLOTHS[stage]??HOUSE;
 
@@ -191,9 +194,9 @@ function* things(b:Bench,skin:Skin,cloth:Cloth):Generator<void>{
   // 行灯: the lamp of the bed, taller than you.
   {const {u,v}=LAMP,w=.98;b.box(u,1.75,v,w,2.5,w,'light',ALL&~(PY|NY));for(const [y,h,g] of [[.09,.18,1.1],[.46,.1,1.06],[3.02,.1,1.06]])b.box(u,y,v,g,h,g,'dark');
     for(const s of [-1,1])for(const t of [-1,1])b.box(u+s*.5,1.6,v+t*.5,.09,3.2,.09,'dark');if(fine)for(const y of [1.3,2.1])b.box(u,y,v,1.03,.05,1.03,'dark');
-    b.fixture(u+.62,2.95,v+.62,color,12,'grand');b.fixture(u+.4,5.1,v+.4,color,9,'grand-high');}
+    b.fixture(u+.62,2.95,v+.62,color,12,'grand');b.fixture(u+.62,imaged(2.95),v+.62,color,11,'grand-high');}
   // What comes through seven metres of paper is colder than any lamp, and it does not go out with the second bell.
-  for(const v of [-3.6,3.6])b.fixture(U-1.1,2.8,v,MOON,4.5);b.fixture(U-1.1,6.2,0,MOON,5);b.fixture(FIRE.u,1.35,FIRE.v,EMBER,2.4);
+  for(const v of [-4.1,4.1]){b.fixture(U-1.1,2.8,v,MOON,4.5);b.fixture(U-1.1,imaged(2.8),v,MOON,4.1);}b.fixture(FIRE.u,1.35,FIRE.v,EMBER,2.4);
   // 膳: supper, served to somebody who has not come yet. Legs, tray, rim.
   {const {u,v}=TRAY,t=.45;b.box(u,t-.05,v,1.2,.07,1.2,cloth.lacquer);for(const s of [-1,1]){b.box(u+s*.45,.18,v,.08,.36,1,cloth.lacquer,ALL&~(PY|NY));b.box(u+s*.575,t+.02,v,.05,.09,1.2,cloth.lacquer);b.box(u,t+.02,v+s*.575,1.1,.09,.05,cloth.lacquer);}
     const bowl=(x:number,z:number,r:number,h:number,key:MaterialKey)=>b.lathe([[r*.46,0],[r*.46,h*.14],[r*.86,h*.5],[r,h],[r*.93,h],[r*.78,h*.55],[0,h*.5]],t-.01,key,fine?16:7,x,z);
@@ -238,7 +241,7 @@ function movers(_p:Placed,skin:Skin):MoverPart[]{
   return out;
 }
 function rule(_p:Placed,ctx:RuleContext):Rule{
-  let tolls=0;const burn=(seconds:number)=>{const low=tolls>1;ctx.power('grand',low?5:12,seconds);ctx.power('grand-high',low?2.5:9,seconds);};
+  let tolls=0;const burn=(seconds:number)=>{const low=tolls>1;ctx.power('grand',low?5:12,seconds);ctx.power('grand-high',low?4.6:11,seconds);};
   return {
     // From the second bell on somebody has tucked the quilt in, and it is full: there is no hollow any more.
     state:()=>tolls>1?1:0,

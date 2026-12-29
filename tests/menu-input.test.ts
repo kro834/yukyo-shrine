@@ -51,3 +51,8 @@ test('the nearest box wins, and a wide row under a grid is reachable from every 
  assert.equal(neighbour(all,0,'right'),1);assert.equal(neighbour(all,1,'down'),4);for(const i of [3,4,5])assert.equal(neighbour(all,i,'down'),6);
  assert.equal(neighbour(all,2,'right'),2);assert.equal(neighbour(all,6,'up'),4);assert.equal(neighbour(all,-1,'up'),0);
 });
+test('a window that loses the focus forgets its keys, but a button that stays down is no new press',()=>{
+ const m=new MenuInput(),h=listen(m);m.pad(pad(),REST,0,false);m.pad(pad(0),{x:0,y:1},.1,false);assert.deepEqual(h,['down','confirm']);
+ m.clear();m.pad(pad(0),{x:0,y:1},.2,false);assert.equal(h.length,2,'the pad was asked all the time');
+ m.block();m.clear();m.pad(pad(0),REST,.3,false);assert.equal(h.length,2);assert.equal(m.holding,true);m.pad(pad(),REST,.4,false);assert.equal(m.holding,false);m.pad(pad(0),REST,.5,false);assert.equal(h.length,3);
+});

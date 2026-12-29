@@ -86,7 +86,7 @@ function* placeNames(plan:CorridorPlan,structures:SketchSource['structures']):Ge
   }
   found.sort((a,b)=>a.c-b.c||a.z-b.z||a.x-b.x);const [best]=found,also:[number,number][]=[];
   for(const f of found){if(also.length>2||f.c>best.c+16)break;if([[best.x,best.z],...also].every(([x,z])=>Math.abs(f.x-x)>=w+1||Math.abs(f.z-z)>=h))also.push([f.x,f.z]);}
-  names.push({x:best.x,z:best.z,text:b.name,building:b.index,by:cellIndex(lx,lz),also});
+  names.push({x:best.x,z:best.z,text:b.name,building:b.index,by:cellIndex(lx,lz),also});if(names.length%6===0)yield;
  }
  return names;
 }

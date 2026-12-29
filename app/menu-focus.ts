@@ -34,7 +34,7 @@ export function moveFocus(root:HTMLElement,move:NavMove):'moved'|'changed'|'pres
  const to=neighbour(all.map(e=>e.getBoundingClientRect()),at,move);if(to===at)return 'edge';
  all[to].focus({preventScroll:true});all[to].scrollIntoView({block:'nearest',inline:'nearest'});return 'moved';
 }
-export type ScopeActions={back:()=>void;turn?:(step:-1|1)=>void;/** Answers true when it has dealt with the move itself. */take?:(m:NavMove)=>boolean;onMove?:()=>void};
+export type ScopeActions={back:()=>void;turn?:(step:-1|1)=>void;/** Answers true when it has dealt with the move itself. */take?:(m:NavMove)=>boolean;onMove?:()=>void;/** The right stick, where the text does not run downwards. */scroll?:(dy:number)=>void};
 const open:HTMLElement[]=[];
 /** Whether the last word came from keys or a pad: a screen that opens under such a hand shows at once where it stands. */
 let steered=false;
@@ -54,7 +54,7 @@ export function useScope(ref:RefObject<HTMLElement|null>,nav:MenuNav,actions:Sco
    else if(m==='down'||m==='up'){const box=scrollable();if(box)box.scrollTo(0,m==='up'?box.scrollTop-90:box.scrollTop+box.clientHeight>=box.scrollHeight-2?0:box.scrollTop+90);}};
   // The text that is too long is not always the box the focus stands in: a sheet of facts holds nothing to press.
   const long=(e:Element|null|undefined):e is HTMLElement=>e instanceof HTMLElement&&e.scrollHeight>e.clientHeight+1,scrollable=()=>{const own=document.activeElement?.closest('[data-scroll]');return long(own)?own:[...root.querySelectorAll('[data-scroll]')].find(long);};
-  const offMoves=nav.subscribe(hear),offScroll=nav.scroll(dy=>scrollable()?.scrollBy(0,dy));
+  const offMoves=nav.subscribe(hear),offScroll=nav.scroll(dy=>{const own=latest.current.scroll;if(own)own(dy);else scrollable()?.scrollBy(0,dy);});
   const tab=(e:KeyboardEvent)=>{if((e.key==='PageDown'||e.key==='PageUp')&&open.at(-1)===root&&!latest.current.turn){const box=scrollable();if(box){e.preventDefault();box.scrollBy(0,box.clientHeight*(e.key==='PageDown'?.8:-.8));}return;}if(e.key!=='Tab'||open.at(-1)!==root)return;const all=stops(root),inside=root.contains(document.activeElement);show();
    if(!inside||document.activeElement===(e.shiftKey?all[0]:all.at(-1))){e.preventDefault();(e.shiftKey?all.at(-1):all[0])?.focus();}};
   document.addEventListener('keydown',tab);root.addEventListener('pointerdown',pointer);root.addEventListener('pointermove',pointer);

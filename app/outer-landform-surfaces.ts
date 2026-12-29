@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {atOnce} from './build-progress.ts';
 
 type Identity='levee'|'riverside'|'underpass'|'greenway'|'floodgate'|'paddy';
 type Cell={x:number;z:number;kind:string};
@@ -22,7 +23,15 @@ const boxDistance=(x:number,z:number,cx:number,cz:number,half:number)=>Math.hypo
 /** Physical landforms outside the y=0 walking grid. Grid/region units are cells;
  * public sample coordinates and geometry are WORLD METRES. Does not mutate layout.
  */
-export function createOuterLandformSurfaces(grid:Map<string,Cell>,regions:readonly Region[],options:Options={}){
+export const createOuterLandformSurfaces=(grid:Map<string,Cell>,regions:readonly Region[],options:Options={})=>atOnce(raiseOuterLandformSurfaces(grid,regions,options));
+export type OuterLandforms=ReturnType<typeof createOuterLandformSurfaces>;
+/** Tiles that are worked on between two frames. */
+const AT_A_TIME=12;
+/** The same tile by tile. Every `yield` is a point where the browser may draw a frame. */
+export function* raiseOuterLandformSurfaces(grid:Map<string,Cell>,regions:readonly Region[],options:Options={}){
+ let done=0;
+ // Every height asks 25 cells around it, and there are a hundred thousand heights: by number, not by text.
+ const spot=(x:number,z:number)=>x*4096+z,walked=new Set<number>();for(const c of grid.keys()){const i=c.indexOf(',');walked.add(spot(+c.slice(0,i),+c.slice(i+1)));}
  const base=options.baseHeight??-2.6,limit=options.triangleLimit??80000;
  const tiles=new Map<string,{x:number;z:number;region:Region;removed:boolean}>();
  const regionAt=(x:number,z:number)=>{
@@ -44,6 +53,7 @@ export function createOuterLandformSurfaces(grid:Map<string,Cell>,regions:readon
  // Blend depth only across the 8 m gap between neighbouring region footprints.
  // Within a sector each identity retains its authored depth. This sample is world
  // continuous even if two different identities share a terrain tile edge.
+ yield;
  const profileAt=(x:number,z:number)=>{
   if(!regions.length)return {depth:0,organic:0};
   const distances=regions.map(r=>boxDistance(x,z,r.cx*4,r.cz*4,34)),near=Math.min(...distances);
@@ -53,7 +63,7 @@ export function createOuterLandformSurfaces(grid:Map<string,Cell>,regions:readon
  };
  const distanceToWalk=(x:number,z:number)=>{
   const cx=Math.round(x/4),cz=Math.round(z/4);let d=SLOPE;
-  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if(grid.has(key(cx+dx,cz+dz)))d=Math.min(d,boxDistance(x,z,(cx+dx)*4,(cz+dz)*4,2));
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if(walked.has(spot(cx+dx,cz+dz)))d=Math.min(d,boxDistance(x,z,(cx+dx)*4,(cz+dz)*4,2));
   return d;
  };
  const analyticalHeight=(x:number,z:number)=>{
@@ -76,6 +86,7 @@ export function createOuterLandformSurfaces(grid:Map<string,Cell>,regions:readon
  const estimate=(s:number)=>tiles.size*s*s*2+boundaryCount*s*2+waterCount*2;
  const sampleCache=new Map<string,number[]>(),flatTiles=new Set<string>();
  if(segments===6)for(const t of tiles.values()){
+  if(++done%AT_A_TIME===0)yield;
   const values:number[]=[];
   for(let z=0;z<=6;z++)for(let x=0;x<=6;x++)values.push(analyticalHeight(t.x*4-2+x*4/6,t.z*4-2+z*4/6));
   const k=key(t.x,t.z);sampleCache.set(k,values);
@@ -90,6 +101,7 @@ export function createOuterLandformSurfaces(grid:Map<string,Cell>,regions:readon
  const renderedPositions=new Map<string,THREE.BufferAttribute>();
  let triangleCount=0;
  for(const t of tiles.values()){
+  if(++done%AT_A_TIME===0)yield;
   const positions:number[]=[],normals:number[]=[],uvs:number[]=[],indices:number[]=[];
   const x0=t.x*4-2,z0=t.z*4-2;
   let minY=Infinity,maxY=-Infinity;
@@ -142,20 +154,21 @@ export function createOuterLandformSurfaces(grid:Map<string,Cell>,regions:readon
  }
  // Material wetness references actual rendered water, never the global y=0
  // floor or a guessed nearest landscape. Dry halos retain a zero reach value.
- const activeWater=new Map(tilemetadata.filter(t=>t.waterY!==null).map(t=>[key(t.x,t.z),t]));
- const earthPaths=new Set([...grid.values()].filter(c=>c.kind==='field'&&['levee','paddy'].includes(regionAt(c.x*4,c.z*4)?.identity??'')).map(c=>key(c.x,c.z)));
+ yield;const activeWater=new Map(tilemetadata.filter(t=>t.waterY!==null).map(t=>[spot(t.x,t.z),t]));
+ const earthPaths=new Set([...grid.values()].filter(c=>c.kind==='field'&&['levee','paddy'].includes(regionAt(c.x*4,c.z*4)?.identity??'')).map(c=>spot(c.x,c.z)));
  for(const surface of surfaces)if(surface.material==='bank'){
+  if(++done%AT_A_TIME===0)yield;
   const p=surface.geometry.getAttribute('position'),data=new Float32Array(p.count*2),pathDistance=new Float32Array(p.count);
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),z=p.getZ(i),cx=Math.round(x/4),cz=Math.round(z/4);let distance=Infinity,level=0;
    for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
-    const tile=activeWater.get(key(cx+dx,cz+dz));if(!tile)continue;
+    const tile=activeWater.get(spot(cx+dx,cz+dz));if(!tile)continue;
     const d=boxDistance(x,z,tile.x*4,tile.z*4,2);
     if(d<distance){distance=d;level=tile.waterY!;}
    }
    data[i*2]=level;data[i*2+1]=1-smooth(distance/1.2);
    let earthDistance=4;
-   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if(earthPaths.has(key(cx+dx,cz+dz)))earthDistance=Math.min(earthDistance,boxDistance(x,z,(cx+dx)*4,(cz+dz)*4,2));
+   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if(earthPaths.has(spot(cx+dx,cz+dz)))earthDistance=Math.min(earthDistance,boxDistance(x,z,(cx+dx)*4,(cz+dz)*4,2));
    pathDistance[i]=earthDistance;
   }
   surface.geometry.setAttribute('bankWater',new THREE.BufferAttribute(data,2));

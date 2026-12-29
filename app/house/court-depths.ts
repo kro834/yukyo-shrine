@@ -70,8 +70,6 @@ function block(a0:number,a1:number,inner:number,outer:number,y0:number,y1:number
   const p:number[]=[],i:number[]=[],q=(a:number,r:number,y:number)=>[Math.cos(a)*r,y,Math.sin(a)*r],face=(...v:number[][])=>{const o=p.length/3;p.push(...v.flat());i.push(o,o+1,o+2,o,o+2,o+3);};
   face(q(a0,inner,y1),q(a1,inner,y1),q(a1,outer,y1),q(a0,outer,y1));face(q(a0,outer,y1),q(a1,outer,y1),q(a1,outer,y0),q(a0,outer,y0));face(q(a1,inner,y1),q(a0,inner,y1),q(a0,inner,y0),q(a1,inner,y0));
   face(q(a0,inner,y1),q(a0,outer,y1),q(a0,outer,y0),q(a0,inner,y0));face(q(a1,outer,y1),q(a1,inner,y1),q(a1,inner,y0),q(a1,outer,y0));
-  // The visible side of every face is the one its corners run round clockwise.
-  for(let k=0;k<i.length;k+=3){const t=i[k+1];i[k+1]=i[k+2];i[k+2]=t;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.setIndex(i);g.computeVertexNormals();return g;
 }
 export const WELLS=['rope','crib','closed','broken'] as const;

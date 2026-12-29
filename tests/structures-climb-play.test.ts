@@ -42,15 +42,15 @@ function night(stage:StageId,seed:number){
 }
 type Night=ReturnType<typeof night>;
 const made=new Map<string,Night>(),opened=(stage:StageId,seed:number)=>{const k=stage+seed,n=made.get(k)??night(stage,seed);made.set(k,n);return n;};
-const PLACES=[['shrine',1],['circus',7],['outer',5],['abyss',17]] as const;
+const PLACES=[['shrine',1],['circus',7],['outer',5],['mountain',5]] as const;
 
 for(const [stage,seed] of PLACES)test(`${stage} ${seed}: over every stair in both directions, at every clock, and the eyes never jump`,t=>{
   const n=opened(stage,seed),{w,camera}=n;n.begin('gallery');const told:string[]=[];
-  for(const p of n.plan.placed)if(CLIMB.includes(p.kind)&&p.mouths.length>1){
-    let most=0,turn=0;const {drop}=p.plan,brim=p.kind==='butai'&&drop?p.point(drop.edge[0]-DIR[drop.edge[2]][0]*2,drop.edge[1]-DIR[drop.edge[2]][1]*2):null;
-    for(const back of [false,true])for(const fps of [20,60,144]){
-      // Off the stage only a leap leads to the other mouth: there one goes up to the gap and back.
-      const run=!!(turn++&1)||fps===60,dt=1/fps,way=brim?n.way(p,0,Math.round(brim.x/4)+','+Math.round(brim.z/4)):n.way(p,+back,+!back);if(brim&&back)way.reverse();assert.ok(way.length>2,`${n.where(p)}: no way through`);n.stand(way[0]);n.steps(1);
+  for(const p of n.plan.placed)if(CLIMB.includes(p.kind)||p.plan.drop){
+    let most=0,turn=0;const {drop}=p.plan,brim=drop?p.point(drop.edge[0]-DIR[drop.edge[2]][0]*2,drop.edge[1]-DIR[drop.edge[2]][1]*2):null;
+    for(const [back,fps] of [[false,20],[true,20],[false,60],[true,144]] as const){
+      // Off the stage only a leap leads to the other mouth, and the bell hangs beside the way: there one goes up to the gap and back.
+      const run=fps!==20||!!(turn++&1),dt=1/fps,way=brim?n.way(p,0,Math.round(brim.x/4)+','+Math.round(brim.z/4)):n.way(p,+back,+!back);if(brim&&back)way.reverse();assert.ok(way.length>2,`${n.where(p)}: no way through`);n.stand(way[0]);n.steps(1);
       let last=n.eyes(),i=1,time=0;
       while(i<way.length){
         if(apart(camera.position,way[i])<.45){i++;continue;}
@@ -72,8 +72,8 @@ function fall(n:Night,p:Placed,dt=1/60){
   n.free(p);return high-low;
 }
 test('off the stage: in the gallery, with time standing still, and out of a hand that is already reaching',()=>{
-  for(const [stage,seed] of [['shrine',1],['circus',7]] as const){
-    const n=opened(stage,seed),p=n.find('butai')!,{w,enemies}=n,prompt=p.plan.drop!.prompt;
+  for(const [stage,seed] of [['shrine',1],['circus',7],['mountain',5]] as const){
+    const n=opened(stage,seed),p=n.plan.placed.find(p=>p.plan.drop?.carries)!,{w,enemies}=n,prompt=p.plan.drop!.prompt;
     n.begin('gallery');assert.equal(brink(n,p),prompt);assert.equal(w.press(),'mechanism');assert.ok(fall(n,p)>1.5,n.where(p)+': down');
     // The knees are the visitor's own: they give way and straighten although no time passes.
     n.begin('normal');n.enemies.actors.forEach(e=>{e.position={...e.home};});assert.equal(brink(n,p),prompt);assert.equal(w.press(),'mechanism');fall(n,p);assert.ok(w.stopTime());
@@ -86,7 +86,7 @@ test('off the stage: in the gallery, with time standing still, and out of a hand
   }
 });
 test('the mask on the heels leaps after the visitor and stands on its feet afterwards',()=>{
-  const n=opened('shrine',1),p=n.find('butai')!,{w,enemies}=n;n.begin('normal');assert.ok(brink(n,p));
+  const n=opened('shrine',1),p=n.plan.placed.find(p=>p.plan.drop?.carries)!,{w,enemies}=n;n.begin('normal');assert.ok(brink(n,p));
   const e=enemies.actors.find(e=>!e.dormant&&e.homeFloor===0)!,[x,z,d]=p.plan.drop!.edge,at=p.point(x-DIR[d][0]*2.2,z-DIR[d][1]*2.2),update=enemies.update;
   e.position={...at};e.floor=e.destinationFloor=0;e.brain.mode='chase';assert.equal(w.press(),'mechanism');let flew=false;
   try{enemies.update=function(this:typeof enemies,...a:Parameters<typeof update>){e.brain.mode='chase';update.apply(this,a);e.brain.mode='chase';return false;};
@@ -94,11 +94,13 @@ test('the mask on the heels leaps after the visitor and stands on its feet after
   }finally{enemies.update=update;}
   assert.ok(flew,'it leaps');assert.ok(!enemies.flights.has(e.id));assert.ok(!pointHits(n.place.obstacles,e.position.x,e.position.z,.2),'and lands free: '+JSON.stringify(p.local(e.position.x,e.position.z)));
 });
-test('the bell tolls twice for whoever strikes it, on two nights alike, and is still in the finale',()=>{
-  const n=opened('shrine',1),p=n.find('shoro')!,{w}=n,spots=p.cells.filter(c=>c.floor);
-  const met:string[]=[],strike=()=>{for(const c of spots)for(const [dx,dz] of [[0,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]]){n.stand({x:c.x*4+dx,z:c.z*4+dz});if(pointHits(w.obstacles,n.camera.position.x,n.camera.position.z,RADIUS))continue;n.steps(1);const f=w.focus();met.push(`${JSON.stringify(p.local(n.camera.position.x,n.camera.position.z))} ${w.soundState().elevation} ${f?.kind} ${f?.detail}`);if(f?.kind==='mechanism'&&f.detail.includes('撞'))return true;}return false;};
-  for(let round=0;round<2;round++){n.begin('normal');assert.ok(strike(),`night ${round}: nothing to strike: ${met.join(', ')}`);const before=w.nightStatus().warningIn;assert.equal(w.press(),'mechanism');n.steps(60);assert.ok(w.nightStatus().warningIn<before);}
-  n.begin('gallery');strike();n.steps(20);assert.equal(w.riding,false);
+test('the bell tolls once a night for whoever strikes it, sounds in the gallery too, and is tied up for the finale',()=>{
+  // A house of its own: what the gallery lays on the altar stays there, and the next night in it is the last one.
+  const n=night('shrine',5),p=n.find('shoro')!,{w}=n,spots=p.cells.filter(c=>c.floor);
+  const strike=()=>{for(const c of spots)for(const [dx,dz] of [[0,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]]){n.stand({x:c.x*4+dx,z:c.z*4+dz});if(pointHits(w.obstacles,n.camera.position.x,n.camera.position.z,RADIUS))continue;n.steps(1);const f=w.focus();if(f?.kind==='mechanism'&&f.detail.includes('撞'))return true;}return false;};
+  for(let round=0;round<2;round++){n.begin('normal');n.steps(1);assert.ok(strike(),`night ${round}: nothing to strike`);assert.equal(w.press(),'mechanism');const cues=n.steps(60);assert.ok(cues.some(c=>c.kind==='bell'),`night ${round}: no bell: `+cues.map(c=>c.kind));assert.ok(!strike(),'a second blow');}
+  n.begin('gallery');assert.ok(strike(),'gallery');assert.equal(w.press(),'mechanism');n.steps(20);assert.equal(w.riding,false);
+  n.begin('normal');n.steps(2);assert.ok(n.enemies.finalKind);assert.ok(!strike(),'tied up in the finale');
 });
 test('the hoist takes the visitor up to the gallery and never into a wall',()=>{
   for(const [stage,seed] of [['outer',5],['circus',7]] as const){
