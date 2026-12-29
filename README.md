@@ -85,6 +85,7 @@ pnpm dev
 | 目的 | コマンド |
 | --- | --- |
 | 開発サーバー | `pnpm dev` |
+| 同じ Wi-Fi のスマホと PC で一晩を計測（Python 3.8 以上） | `pnpm devices` |
 | 静的ビルド（出力は `dist/client`） | `pnpm build` |
 | 回帰テスト | `node --experimental-transform-types --test tests/*.test.ts` |
 | 型検査 | `node node_modules/typescript/bin/tsc --noEmit` |
@@ -97,6 +98,12 @@ pnpm dev
 | 規則だけで夜を何度も過ごす | `node --experimental-transform-types scripts/night-sim.ts shrine normal typical 1 2 3` |
 
 テストは TypeScript のパラメーター プロパティを使うため、Node 22 と 24 のどちらでも `--experimental-transform-types` が要ります。ブラウザを使う道具には Playwright と、動いている開発サーバーが必要です。
+
+### 実機で一晩を比べる
+
+PC とスマホを同じ自宅の Wi-Fi につないで `pnpm devices --open` を実行し、PC の画面に出た QR コードをスマホで読み取ります。下のアドレスからも開けます。PC だけで試すときは `pnpm devices --local`、配布用のフォルダーを作るだけなら `pnpm devices --pack` を使います。確認版は `work/YUKYO-…` に出力されます。終了は Control + C です。
+
+「一晩を始める」から新しいタブを開き、「はじめる」を押します。最初の夜は祭殿回廊・ノーマル・種 17 です。結果が出るか休止したら元のタブに戻り、体感を記入して記録を保存します。入力途中の下書きと計測値はそのブラウザにだけ残り、通常の設定や成績は変わりません。[計測範囲と注意点](docs/HANDOVER.md#実機での計測)
 
 ### ソースの見取り図
 

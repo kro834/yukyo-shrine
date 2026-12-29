@@ -13,7 +13,8 @@ import {WakeHold,enterFullscreen,guardBack} from './phone-session.ts';
 import {createHands,type Hands,type Leave} from './play-hands.ts';
 import type {Preferences} from './preferences.ts';
 import {drawDusk,type Dusk} from './dusk.ts';
-import {paceLine} from './report.ts';
+import {DEV,DEVICE_CHECK,paceLine} from './report.ts';
+import {firstSeed,NightMeter} from './device-check.ts';
 import {flow,initialFlow,type Flow,type FlowEvent,type Session} from './screen-flow.ts';
 import {createSoundscape,type Mix,type Mood,type SoundFrame,type Soundscape} from './soundscape.ts';
 import {spendTouches,type TouchSink} from './touch-action.ts';
@@ -39,11 +40,17 @@ export function createShell(){
  const phase=()=>page.get().flow.phase,open=()=>phase()==='play'||phase()==='ready';
  let hands:Hands,sound:Soundscape,wake:WakeHold,back:ReturnType<typeof guardBack>,root:HTMLElement,phone=false;
  let night:Night|null=null,life:AbortController|null=null,dusk:Dusk|null=null,due=false,work:{share:number;label:string}|null=null,knocked=false,dragged=false,wordTimer=0,early=new AbortController(),remade=false;
+ let meter:NightMeter|undefined;
  const say=(word:string)=>{clearTimeout(wordTimer);page.set({word});wordTimer=window.setTimeout(()=>page.set({word:null}),WORD);};
  /** The only door between two screens. What is held down stays behind it. */
  const send=(e:FlowEvent,patch?:Partial<PageState>)=>{
   const old=page.get().flow,next=flow(old,e);if(next===old)return false;
   if(next.phase!==old.phase){menu.block();knocked=false;store.set({phase:next.phase});}
+  if(DEVICE_CHECK&&next.phase!==old.phase){
+   if(e.type==='start')meter=new NightMeter();
+   meter?.interrupt();
+   if(next.phase==='pause'||next.phase==='result'||next.phase==='fault')meter?.save(next.phase,next.session,memory.now().prefs);
+  }
   page.set({...patch,flow:next});return true;
  };
  /** Takes down the night, or what stands of it. */
@@ -58,7 +65,10 @@ export function createShell(){
   return cursor?hands.lock():0;
  };
  const start=(wish:Session)=>{
-  const session={...wish,seed:wish.seed??Math.floor(Math.random()*0xffffffff)},easy=session.mode!=='gallery'&&!session.replay&&memory.now().guidance.nights===0;
+  // Preserve the normal draw even when the test page supplies the first night's seed.
+  const drawn=wish.seed??Math.floor(Math.random()*0xffffffff);
+  const seed=wish.seed??((DEV||DEVICE_CHECK)?firstSeed(location.search,page.get().run):undefined)??drawn;
+  const session={...wish,seed},easy=session.mode!=='gallery'&&!session.replay&&memory.now().guidance.nights===0;
   early.abort();
   // A second press on 踏み入れる finds the curtain already down.
   if(!send({type:'start',session},{run:page.get().run+1,easy,outcome:null,map:false,wait:0,word:null}))return;
@@ -139,8 +149,9 @@ export function createShell(){
    case 'veil':if(due&&canvas.current?.dataset.run===String(page.get().run))void raise(canvas.current);if(work){send({type:'progress',...work});work=null;}hum('title');break;
    case 'ready':if(hands.act.pressed('menu'))pause();else if(stirred()){send({type:'input'});night!.begin();}else night!.idle(time,ms,'play');break;
    case 'play':{
-    if(hands.gated)night!.idle(time,ms,'play');
-    else switch(night!.play(time,ms,dt)){case 'menu':pause();break;case 'cards':ask();break;case 'cleared':finish();break;}
+    if(hands.gated){if(DEVICE_CHECK)meter?.interrupt();night!.idle(time,ms,'play');}
+    else switch(night!.play(time,ms,dt)){case 'menu':pause();break;case 'cards':ask();break;case 'cleared':finish();break;
+     case null:if(DEVICE_CHECK){if(document.hidden)meter?.interrupt();else meter?.picture(time);}break;}
     break;}
    case 'cards':case 'pause':if(making())break;if(now==='pause'&&page.get().wait>0&&hands.flow.state!=='wanted')ready();night!.idle(time,ms,'paused');break;
    default:hum(now==='result'?'clear':'title');
@@ -153,7 +164,7 @@ export function createShell(){
   root=stage;const end=new AbortController(),{signal}=end,coarse=matchMedia('(any-pointer:coarse)').matches,fine=matchMedia('(any-pointer:fine)').matches;phone=coarse&&!fine;
   let shelf:Storage|null=null;try{shelf=localStorage;}catch{/* forbidden: nothing is remembered */}
   const wish=matchMedia('(prefers-reduced-motion:reduce)');wish.addEventListener('change',()=>{memory.heard(wish.matches);night?.tune();},{signal});
-  memory.load(shelf,{mobile:navigator.maxTouchPoints>1||/Android|iPhone|iPad/i.test(navigator.userAgent),lessMotion:wish.matches});
+  memory.load(DEVICE_CHECK?null:shelf,{mobile:navigator.maxTouchPoints>1||/Android|iPhone|iPad/i.test(navigator.userAgent),lessMotion:wish.matches});
   const {prefs,bindings,last}=memory.now();
   // Before the hands: in a menu a key belongs to the menu.
   const key=(e:KeyboardEvent)=>{
@@ -170,7 +181,7 @@ export function createShell(){
   sound=createSoundscape();sound.setMix(mixOf(prefs));sound.setStage(last.stage);wake=new WakeHold(navigator);back=guardBack(window,()=>leave('back'));
   page.set({device:hands.devices.current,devices:[hands.devices.current],glass:navigator.maxTouchPoints>0||'ontouchstart' in window});store.set({device:hands.devices.current});
   // A page nobody looks at makes no sound.
-  document.addEventListener('visibilitychange',()=>{sound.setMix(document.hidden?SILENCE:mixOf(memory.now().prefs));sound.doze(document.hidden);},{signal});
+  document.addEventListener('visibilitychange',()=>{if(DEVICE_CHECK)meter?.interrupt();sound.setMix(document.hidden?SILENCE:mixOf(memory.now().prefs));sound.doze(document.hidden);},{signal});
   window.addEventListener('resize',()=>night?.resize(),{signal});
   registerTools(document,assistantTools({prefs:()=>memory.now().prefs,prefer,light:on=>night?.switchLight(on)}),signal);
   // After the first picture of the title has had the line to itself.

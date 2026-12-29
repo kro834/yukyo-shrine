@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>幽境｜一晩の記録</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{color-scheme:dark;--gold:#e9c78d;--line:#35404d;--soft:#b5bfcb;--ink:#0b131e;--paper:#111d2b;--brush:"Hiragino Mincho ProN","Yu Mincho",serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 65% 0,#16273c,transparent 52rem),var(--ink);color:#f6f0df;font:16px/1.65 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:max(18px,env(safe-area-inset-top)) max(5%,env(safe-area-inset-right)) max(44px,env(safe-area-inset-bottom)) max(5%,env(safe-area-inset-left))}
+header,section>div:first-child,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{color:var(--gold);padding:0 0 16px}header b{font:500 26px/1 var(--brush);letter-spacing:.19em}
+header small{font-size:12px;letter-spacing:.2em}header span{display:flex;align-items:center;gap:12px}
+.hero{position:relative;isolation:isolate;overflow:hidden;border-block:1px solid #8d7754;padding:32px;background:#101b2b}
+.hero svg{position:absolute;right:0;bottom:0;width:64%;height:100%;z-index:-2}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#101b2b 32%,#101b2bd9 43%,transparent 76%)}
+h1,h2{font:500 23px/1.45 var(--brush);letter-spacing:.1em;margin:0}
+h1{font-size:clamp(30px,5vw,45px);letter-spacing:.14em}h2:before{content:"";display:inline-block;width:6px;height:6px;background:var(--gold);transform:rotate(45deg);margin:0 .65em .23em .08em}
+p{margin:0 0 14px}.hero p{color:#ebd4ac;margin:6px 0 22px;letter-spacing:.05em}.hero small{display:block;margin-top:12px;max-width:29em;text-wrap:pretty}
+small,.hint{font:400 14px/1.65 system-ui,sans-serif;color:var(--soft)}.hint{margin:10px 0 0}
+button,a,input,textarea{font:inherit;border-radius:4px}button,a{min-height:46px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.action{padding:12px 20px;font-weight:600;letter-spacing:.06em;text-decoration:none;background:linear-gradient(125deg,#f6deb0,#dfb678);color:#20190f;border:1px solid #f7d89b;width:100%}
+a.action{width:min(100%,280px);justify-content:space-between}.action:hover{background:#ffe7b7}
+button:active,a:active{filter:brightness(.87)}:focus-visible{outline:3px solid #a1d9ff;outline-offset:3px}
+.board{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);grid-template-areas:"form join" "form stats" "form .";grid-template-rows:auto auto 1fr;gap:20px 36px;margin-top:28px}
+section,aside,form{min-width:0}.stats,aside{background:var(--paper);padding:22px;border-top:1px solid #645a48}
+.stats{grid-area:stats}aside{grid-area:join}.impressions{grid-area:form;padding-top:12px}
+#state{margin:14px 0 0;overflow-wrap:anywhere;color:#f1d7a6}#stamp{display:block;margin-top:4px}
+dl{margin:16px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+dl>div{padding:10px 12px;background:#0f1925}dt{font-size:14px;color:var(--soft)}dd{margin:1px 0 0;color:#f1dbb6;font-size:20px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#change{color:#d6c095;margin-top:12px}#address{font:15px/1.5 ui-monospace,monospace;color:var(--gold);overflow-wrap:anywhere;user-select:all}
+#code{display:block;width:165px;max-width:100%;height:auto;margin:16px auto 10px}aside{text-align:center}aside h2{font-size:21px}
+form{margin-top:16px}label,legend{color:#f0dfbf;display:block;padding:0}input,textarea{display:block;width:100%;border:1px solid #435267;padding:10px 12px;background:#0a111b;color:#fff;margin-top:6px;min-width:0}
+textarea{resize:vertical}::placeholder{color:#9caaba}
+fieldset{border:none;min-width:0;margin:0;padding:0}#choices{display:grid;gap:16px;margin:18px 0}
+.options{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:5px;margin-top:5px}
+.options button{font-size:15px;line-height:1.35;padding:6px 2px;border:1px solid #36475b;color:#d5dce4;background:#142132}
+.options button[aria-pressed=true]{box-shadow:inset 0 -3px 0 #e2be80;background:#362e22;color:#ffe8ba;border-color:#dabb81;font-weight:600}
+#saved{margin:10px 0 16px;display:block}details{margin-top:12px}summary{cursor:pointer;color:var(--gold);padding:8px 0}
+#copy{font-size:16px;min-height:16em}#progress{font-variant-numeric:tabular-nums;white-space:nowrap}
+[hidden]{display:none!important}
+@media(min-width:761px){.board:has(#readings:not([hidden])),.board:has(#join[hidden]){grid-template-areas:"form stats" "form join" "form ."}}
+@media(max-width:880px){
+ .board{grid-template-columns:minmax(0,1fr) 300px;gap:18px}.stats,aside{padding:16px}
+}
+@media(max-width:760px){
+ main{max-width:570px}.board{grid-template-columns:minmax(0,1fr);grid-template-areas:"stats" "form" "join";margin-top:18px}
+ .hero{padding:24px 18px 18px}.hero svg{width:80%;height:140px;top:0;right:-5%}
+ .hero:before{background:linear-gradient(0deg,#101b2b 45%,transparent 59%),linear-gradient(90deg,#101b2b 25%,#101b2bb8 45%,transparent 72%)}
+ h1{font-size:clamp(24px,7vw,30px)}.hero p span{display:block}.hero p{font-size:14px;letter-spacing:0;margin-bottom:24px;text-shadow:0 1px 4px #080e16}
+ a.action{width:100%}h2{font-size:21px}.impressions{padding-top:0}.options button{font-size:14px}
+}
+@media(max-width:400px){.options:has(button:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}dd{font-size:17px}.hero{padding-inline:12px}header small{letter-spacing:.1em}}
+@media(max-width:350px){.options button{font-size:13px}.hero p{font-size:13px}.stats{padding:14px 12px}}
+</style>
+<main>
+<header><span><b>幽境</b><small>YUKYO</small></span><small>実機確認版</small></header>
+<div class="hero">
+<svg viewBox="0 0 560 284" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#111d33"/><stop offset=".65" stop-color="#475978"/><stop offset="1" stop-color="#0c192a"/></linearGradient>
+  <radialGradient id="mist"><stop stop-color="#fff3d0" stop-opacity=".46"/><stop offset="1" stop-color="#d8dbd7" stop-opacity="0"/></radialGradient>
+  <radialGradient id="flame"><stop stop-color="#ffd194" stop-opacity=".88"/><stop offset="1" stop-color="#ff862f" stop-opacity="0"/></radialGradient>
+  <g id="gate">
+   <path fill="#782f29" stroke="#301e24" stroke-width="2" d="M-67 0l-5 151h15l5-151h104l5 151h15L67 0Z"/>
+   <path fill="#ae4936" d="M-58 7l-5 138h6l5-138h104l5 138h5L57 7Zm-28 23h172v9H-86ZM-7 5H7v26H-7Z"/>
+   <path fill="#451e23" stroke="#b06043" d="M-104-1Q0 15 104-1l-6 13Q0 23-98 12Z"/>
+   <path fill="#0a1423" stroke="#a18b69" d="M-115-13Q0 3 115-13l-5 14Q0 16-110 1Z"/>
+   <path stroke="#c79a61" fill="none" stroke-width="2" d="M-55 39Q0 63 55 39"/>
+   <path stroke="#d5c6a6" stroke-width="3" fill="none" d="M-32 47l2 7-4 1 2 7M0 51l2 7-4 1 2 7M32 47l2 7-4 1 2 7"/>
+   <path fill="#0c101a" d="M-74 134h19v18h-19Zm129 0h19v18H55Z"/>
+  </g>
+  <g id="lamp"><path fill="#08101d" d="M-2 0h4v40h-4zM-12-9L0-18 12-9Z"/><circle r="32" fill="url(#flame)"/><rect x="-7" y="-8" width="14" height="16" fill="#ffdf9d" rx="3"/><path stroke="#724936" d="M-7-3H7M-7 3H7M0-8V8"/></g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H560V284H0Z"/>
+ <circle cx="410" cy="50" r="140" fill="url(#mist)"/><circle fill="#f4e8c8" cx="410" cy="50" r="24"/>
+ <path fill="#b8c6d5" opacity=".27" d="M313 59h189l-76 5h-95Zm107-13h140v4H428ZM190 92h217l-135 5H190Z"/>
+ <path fill="#263a54" d="m0 149 130-39 42 14 102-48 85 49 70-36 55 18 76-57v160H0Z"/>
+ <path fill="#162941" d="m0 131 112-36 183 62 83-26 53 12 129-48v128H0Z"/>
+ <path fill="#0e1928" d="M0 181l91-21 71-47 51 34 86 30 75 15 71-23 115-44v159H0Z"/>
+ <path fill="#445064" d="M348 190h14l162 94H172Z"/>
+ <path fill="none" stroke="#212c40" stroke-width="4" d="M210 266H494M247 246H457M271 232H435M298 219H409M313 209H394M332 201H377"/>
+ <use href="#gate" transform="translate(355 170) scale(.21)"/><use href="#gate" transform="translate(355 148) scale(.43)"/>
+ <use href="#gate" transform="translate(355 116) scale(.78)"/><use href="#gate" transform="translate(355 92) scale(1.18)"/>
+ <use href="#lamp" transform="translate(321 200) scale(.39)"/><use href="#lamp" transform="translate(389 200) scale(.39)"/>
+ <use href="#lamp" transform="translate(287 216) scale(.7)"/><use href="#lamp" transform="translate(423 216) scale(.7)"/>
+ <use href="#lamp" transform="translate(237 230)"/><use href="#lamp" transform="translate(473 230)"/>
+</svg>
+<h1>一晩の記録</h1>
+<p>祭殿回廊　<span>ノーマル　／　種 17</span></p>
+<a id="start" class="action" href="/?seed=17" target="_blank" rel="noopener">一晩を始める<span aria-hidden="true">↗</span></a>
+<small>新しいタブで「はじめる」を押します。<br>踏破か一時停止のあと、このタブに戻ります。</small>
+</div>
+<div class="board">
+<section class="stats">
+<h2>この端末の計測</h2>
+<p id="state" role="status">まだ記録がありません。</p>
+<small id="stamp"></small>
+<div id="readings" hidden>
+<dl id="numbers"></dl>
+<p id="change" hidden></p>
+<p id="prefs" class="hint"></p>
+</div>
+<p class="hint">プレイ中だけ計測します。約30秒ごとの最初と直近の区間を比べます。区間が足りない項目は「—」と表示します。</p>
+</section>
+<aside id="join" hidden>
+<h2>スマホでも開く</h2>
+<p class="hint">同じWi-Fiにつないで、カメラで読み取ります。</p>
+<canvas id="code" width="330" height="330" aria-label="このページを開くQRコード" hidden></canvas>
+<div id="address"></div>
+</aside>
+<section class="impressions">
+<div><h2>遊んだ感触</h2><small id="progress" aria-live="polite">0 / 5</small></div>
+<p class="hint">発熱は手で感じた範囲で選びます。もう一度押すと解除できます。</p>
+<form id="notes">
+<label>機種とブラウザ<input name="機種" placeholder="例　iPhone・Safari" autocomplete="off" maxlength="100"></label>
+<div id="choices"></div>
+<label>気づいたこと<textarea name="メモ" placeholder="止まった場所、迷った場面、音を聞いた環境など" rows="3" maxlength="3000"></textarea></label>
+<small id="saved">下書きはこのブラウザに保存します。</small>
+<button class="action" id="download" type="button">記録を端末に保存</button>
+<p class="hint">テキストで保存します。記録の自動送信はありません。</p>
+<details id="preview"><summary>コピー用の記録を表示する</summary><textarea id="copy" aria-label="保存する記録" readonly></textarea></details>
+</form>
+</section>
+</div>
+</main>
+<script type="module">
+import {joinCode} from './join.mjs';
+const el=id=>document.getElementById(id),key='yukyo-device-v1',notesKey='yukyo-device-notes-v1';
+const address=location.origin+'/';
+if(!['localhost','127.0.0.1'].includes(location.hostname)){
+ el('address').textContent=address;el('join').hidden=false;
+ const symbol=joinCode(address),canvas=el('code'),ctx=canvas.getContext('2d');
+ if(symbol&&ctx){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,330,330);ctx.fillStyle='#091320';
+  symbol.forEach((row,y)=>row.forEach((black,x)=>{if(black)ctx.fillRect((x+4)*10,(y+4)*10,10,10);}));
+  canvas.hidden=false;
+ }
+}
+const fields=[['プレイ時間','seconds',' 秒'],['平均','fps',' fps'],['最初の区間','first',' fps'],['直近の区間','latest',' fps'],['50 ms 超','slow',' 回'],['最長の間隔','worst',' ms']];
+const value=(n,unit)=>Number.isFinite(n)?n+unit:'—';
+const questions={動き:['滑らか','時々止まる','常に重い'],発熱:['気にならない','温かい','熱い'],文字:['読みやすい','小さい','大きい','重なる'],音量:['ちょうどよい','小さい','大きい','鳴らない'],暗さ:['見分けられる','暗すぎる','明るすぎる']};
+const form=el('notes'),answers={};
+let lines=[],draft={},started=0;
+try{draft=JSON.parse(localStorage.getItem(notesKey))||{};}catch{}
+for(const name of ['機種','メモ'])if(typeof draft[name]==='string')form.elements.namedItem(name).value=draft[name];
+const notes=()=>({機種:form.elements.namedItem('機種').value,...answers,メモ:form.elements.namedItem('メモ').value});
+function text(){
+ const list=Object.entries(notes()).map(([name,v])=>name+'　'+(v||(questions[name]?'未確認':'未記入')));
+ return ['幽境　実機確認版',...(lines.length?lines:['計測値なし']),'',...list].join('\n');
+}
+function preview(){
+ el('progress').textContent=Object.values(answers).filter(Boolean).length+' / 5';
+ // A details toggle is delivered asynchronously. Keep the text ready even for an immediate copy.
+ const body=text();
+ if(el('copy').value!==body)el('copy').value=body;
+}
+function saveDraft(){
+ preview();
+ try{localStorage.setItem(notesKey,JSON.stringify(notes()));el('saved').textContent='このブラウザに下書きを保存しました。';}
+ catch{el('saved').textContent='下書きを保存できません。タブを閉じる前に記録を端末に保存してください。';}
+}
+for(const [name,choices] of Object.entries(questions)){
+ const group=document.createElement('fieldset'),title=document.createElement('legend'),bar=document.createElement('div');
+ title.textContent=name;bar.className='options';answers[name]=choices.includes(draft[name])?draft[name]:'';
+ for(const label of choices){
+  const b=document.createElement('button');b.type='button';b.textContent=label;
+  b.setAttribute('aria-pressed',String(answers[name]===label));
+  b.addEventListener('click',()=>{
+   answers[name]=answers[name]===label?'':label;
+   for(const other of bar.children)other.setAttribute('aria-pressed',String(other.textContent===answers[name]));
+   saveDraft();
+  });
+  bar.append(b);
+ }
+ group.append(title,bar);el('choices').append(group);
+}
+form.addEventListener('input',saveDraft);form.addEventListener('submit',e=>e.preventDefault());
+el('copy').addEventListener('click',()=>el('copy').select());
+function read(){
+ let r;lines=[];el('readings').hidden=true;el('stamp').textContent='';
+ try{r=JSON.parse(localStorage.getItem(key));}
+ catch{el('state').textContent='このブラウザでは計測値を読み出せません。体感だけ記録できます。';return;}
+ if(!r){el('state').textContent='一時停止か踏破で記録が残ります。';return;}
+ const name=r.stage==='shrine'&&r.mode==='normal'&&r.seed===17?'祭殿回廊・ノーマル':'別の条件　'+r.stage+' / '+r.mode;
+ const status={pause:'休止中の記録',result:'踏破',fault:'中断'}[r.phase]||'記録';
+ el('state').textContent=(r.time<started?'前回の記録　':'')+status+'　'+new Date(r.time).toLocaleString('ja-JP');
+ el('stamp').textContent=name+'　種 '+r.seed;
+ el('numbers').replaceChildren();lines=[el('state').textContent+'　'+el('stamp').textContent];
+ for(const [label,id,unit] of fields){
+  const box=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+  dt.textContent=label;dd.textContent=value(r[id],unit);box.append(dt,dd);el('numbers').append(box);
+  lines.push(label+'　'+dd.textContent);
+ }
+ const change=el('change');change.hidden=!(Number.isFinite(r.first)&&Number.isFinite(r.latest));
+ if(!change.hidden){
+  const diff=r.latest-r.first;change.textContent='最初の区間との差　'+(diff>0?'+':'')+diff.toFixed(1)+' fps';lines.push(change.textContent);
+ }
+ const quality={low:'低',medium:'中',high:'高',ultra:'最高'}[r.quality]||'—';
+ el('prefs').textContent=r.width+' × '+r.height+'　画質設定 '+quality+'　文字 '+Math.round(r.textScale*100)+'%　明るさ '+r.brightness+'　全体音量 '+Math.round(r.masterVolume*100)+'%';
+ lines.push(el('prefs').textContent);el('readings').hidden=false;
+}
+function update(){read();preview();}
+el('start').addEventListener('click',()=>{
+ // Keep the previous file available until there is a new sample, even if the new tab never opens.
+ started=Date.now();update();
+});
+window.addEventListener('storage',e=>{if(e.key===key||!e.key)update();});
+window.addEventListener('pageshow',update);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)update();});update();
+el('download').addEventListener('click',()=>{
+ update();
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text()],{type:'text/plain;charset=utf-8'}));
+ a.download='YUKYO-'+Date.now()+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+});
+</script>
+</html>

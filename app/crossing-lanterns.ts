@@ -36,6 +36,11 @@ export function lanternSites(list:readonly District[],sectors:readonly {x1:numbe
  return sites;
 }
 export function lanternBlocker(s:Site):Obstacle{const h=LANTERN.size/2;return {minX:s.corner.x-h,maxX:s.corner.x+h,minZ:s.corner.z-h,maxZ:s.corner.z+h,minY:0,maxY:LANTERN.height};}
+/** The map and the lanterns both have to notice dropped beads even when the total is unchanged. */
+export function beadStamp(beads:readonly Bead[],key:number){
+ for(let i=0;i<beads.length;i++){const b=beads[i];key=(Math.imul(key,5)+(b.collected||b.offered?1:0)+(b.dropped?2:0))|0;}
+ return key;
+}
 /** What the flames say. Beads that fell with a captured visitor have their own mark and are not counted. */
 export function readLantern(s:Site,beads:readonly Bead[],at:DistrictOf):Reading{
  const colour=s.district.colour;let count=0,above=false,next:Bead|null=null,near=Infinity;
@@ -131,7 +136,7 @@ export class CrossingLanterns{
  }
  /** Whether any bead was taken, dropped or put back since the last look. */
  private refresh(beads:readonly Bead[]){
-  let key=beads.length;for(const b of beads)key=(Math.imul(key,5)+(b.collected||b.offered?1:0)+(b.dropped?2:0))|0;
+  const key=beadStamp(beads,beads.length);
   if(key===this.beadKey)return false;this.beadKey=key;return true;
  }
  /** The burning lantern whose light falls on somebody. Without `clear` the caller has to look for walls in between. */

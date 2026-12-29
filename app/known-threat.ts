@@ -19,10 +19,12 @@ export class KnownThreat{
  step(dt:number,foes:readonly Foe[]):Known{
   const time=Number.isFinite(dt)?Math.max(0,dt):0;let chase=Infinity,search=Infinity,remembered=0;
   for(const m of this.memory)m.present=false;
-  for(const f of foes){
+  for(let i=0;i<foes.length;i++){
+   const f=foes[i];
+   if(!f.pursuing&&!f.searching&&!this.memory.length)continue;
    const distance=Number.isFinite(f.distance)?Math.max(0,f.distance):Infinity,seen=f.inView&&f.clear&&distance<=KNOWN.sight;
    if(!f.pursuing){
-    let m:Memory|null=null;for(const other of this.memory)if(other.id===f.id){m=other;break;}
+    let m:Memory|null=null;for(let j=0;j<this.memory.length;j++)if(this.memory[j].id===f.id){m=this.memory[j];break;}
     if(m){m.present=true;m.since=m.pursued?0:m.since+time;m.pursued=false;m.last=null;m.unseen=Infinity;remembered=Math.max(remembered,1-m.since/KNOWN.memory);}
     if(f.searching&&seen)search=Math.min(search,distance);
     continue;

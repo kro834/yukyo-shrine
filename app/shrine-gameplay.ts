@@ -161,15 +161,20 @@ function flightFrom(p:Position,floor:number,ascending:boolean):Transit|undefined
 /** Where a body of this size may not stand; on a flight of stairs the flight itself is no wall. */
 function bodyBlocked(walls:Obstacle[],x:number,z:number,climbing:boolean){
  if(!pointHits(walls,x,z,RADIUS))return false;
- return !climbing||nearbyObstacles(walls,x-RADIUS,z-RADIUS,x+RADIUS,z+RADIUS).some(o=>x>o.minX-RADIUS&&x<o.maxX+RADIUS&&z>o.minZ-RADIUS&&z<o.maxZ+RADIUS&&!STAIRS.includes(o)&&!HIGH_STAIRS.includes(o));
+ if(!climbing)return true;
+ const near=nearbyObstacles(walls,x-RADIUS,z-RADIUS,x+RADIUS,z+RADIUS);
+ for(let i=0;i<near.length;i++){
+  const o=near[i];if(x>o.minX-RADIUS&&x<o.maxX+RADIUS&&z>o.minZ-RADIUS&&z<o.maxZ+RADIUS&&!STAIRS.includes(o)&&!HIGH_STAIRS.includes(o))return true;
+ }
+ return false;
 }
 /** `movePlayer` with yaw 0, written into the point itself. A dozen masks take this step sixty times a second, and
  * every point, closure and list left behind is paid for in one long pause later. */
 export function advance(p:Position,x:number,z:number,delta:number,walls:Obstacle[],climbing=false){
  const magnitude=Math.max(1,hypot2(x,z)),distance=SPRINT_SPEED*Math.max(0,Math.min(delta,.05)),dx=x/magnitude*distance,dz=z/magnitude*distance,steps=Math.max(1,Math.ceil(hypot2(dx,dz)/(RADIUS*.45)));
  for(let i=0;i<steps;i++){
-  const px=Math.max(BOUNDS.minX+RADIUS,Math.min(BOUNDS.maxX-RADIUS,p.x+dx/steps));if(!bodyBlocked(walls,px,p.z,climbing))p.x=px;
-  const pz=Math.max(BOUNDS.minZ+RADIUS,Math.min(BOUNDS.maxZ-RADIUS,p.z+dz/steps));if(!bodyBlocked(walls,p.x,pz,climbing))p.z=pz;
+  const px=Math.max(BOUNDS.minX+RADIUS,Math.min(BOUNDS.maxX-RADIUS,p.x+dx/steps));if(!Object.is(px,p.x)&&!bodyBlocked(walls,px,p.z,climbing))p.x=px;
+  const pz=Math.max(BOUNDS.minZ+RADIUS,Math.min(BOUNDS.maxZ-RADIUS,p.z+dz/steps));if(!Object.is(pz,p.z)&&!bodyBlocked(walls,p.x,pz,climbing))p.z=pz;
  }
 }
 const NO_WALLS:Obstacle[]=[];
@@ -463,7 +468,8 @@ export class Enemies {
     // The least visited stop, then the longest left alone by half minutes, then the nearest. A guard walks whatever
     // lies within its leash, no matter whose round that is, or failing that the one stop closest to its post.
     let from:Int32Array|null=null,best:PatrolTarget|null=null,near=Infinity,closest:PatrolTarget|null=null,shortest=Infinity;
-    for(const t of this.patrolTargets){
+    for(let i=0;i<this.patrolTargets.length;i++){
+      const t=this.patrolTargets[i];
       if(tether){if(Math.abs(t.floor-e.homeFloor)>=.3)continue;const d=field.at(tether,t.point);if(d<shortest){closest=t;shortest=d;}if(d>leash!.metres)continue;}
       else if(this.patrolOwners.get(t.id)!==e.id)continue;
       const d=field.at(from??=this.distancesFrom(e.position,e.homeFloor),t.point),rest=best?t.visits-best.visits||Math.floor((t.lastVisited??0)/30)-Math.floor((best.lastVisited??0)/30)||(d===near?t.id.localeCompare(best.id):d-near):-1;
@@ -699,8 +705,8 @@ export class Enemies {
     this.den?.step(dt,player,playerFloor);this.serveWays();
     let caught=false;this.patrolClock+=dt;this.squadCooldown=Math.max(0,this.squadCooldown-dt);
     let sighting:{source:Enemy;point:Position;floor:number}|null=null;
-    for(const e of this.actors){
-      const omniscient=isFinale(e.kind);if(!omniscient&&!this.bodies.has(e.position)){e.position={x:e.position.x,z:e.position.z};this.bodies.add(e.position);}
+    for(let index=0;index<this.actors.length;index++){
+      const e=this.actors[index],omniscient=isFinale(e.kind);if(!omniscient&&!this.bodies.has(e.position)){e.position={x:e.position.x,z:e.position.z};this.bodies.add(e.position);}
       const at=e.position,upstairs=floorBand(e.floor),small=e.kind==='mire',open=upstairs?null:this.lowWalls,blockers=upstairs>9?thirdBlockers:upstairs?upperBlockers:small&&open?open:groundBlockers,machines=small&&!upstairs?this.mechanismSmall:this.machines(upstairs),den=upstairs?null:this.den,level=Math.abs(playerFloor-e.floor)<1;
       const dx=player.x-at.x,dz=player.z-at.z,distance=hypot2(dx,dz);
       if(e.dormant){if(level&&this.playerMoving&&(distance<WAKE_CONTACT||(!this.playerCrouching&&distance<this.notice.darkRadius)))this.wake(e);continue;}

@@ -31,14 +31,17 @@ function Curtain({session,share,label,prologue,firstNight,prefs,onPrefs,onCancel
  return <div ref={ref} className="view veil" data-lifting={ready||undefined} inert={ready}>
   <PlaceBackdrop stage={session.stage} mode="veil" lanterns={ready?9:share*9} still={prefs.lessMotion}/>
   <div className="cover-shade" aria-hidden="true"/>
-  <div className="veil-tale v">{prologue.map((t,i)=><p key={i} data-told={ready||share>=i*.28||undefined}>{t}</p>)}</div>
-  <div className="veil-work"><p role="status">{label}</p><span className="sr" role="progressbar" aria-label="回廊の準備" aria-valuemin={0} aria-valuemax={9} aria-valuenow={lit}/></div>
-  {firstNight&&<div className="veil-ease">
-   <div className="ease-light"><i className="ease-mark" aria-hidden="true" style={{'--seen':prefs.brightness} as CSSProperties}><Sign name="torii"/></i><label><span>かすかに見える明るさに</span><Range label="明るさ" min={.7} max={1.8} step={.05} value={prefs.brightness} onChange={v=>onPrefs({brightness:v})}/></label></div>
-   <Segments name="veil-text" label="文字の大きさ" value={prefs.textScale} options={[[1,'100'],[1.25,'125'],[1.5,'150']]} onChange={v=>onPrefs({textScale:v})}/>
-   <Segments name="veil-flash" label="閃光を弱める" value={prefs.softFlash} options={[[false,'切'],[true,'入']]} onChange={v=>onPrefs({softFlash:v})}/>
-  </div>}
-  <button type="button" className="quiet veil-back" onClick={onCancel}>戻る</button>
-  <p className="veil-place"><b>{STAGES[session.stage].name}</b></p>
+  {/* Only the illustration fades. Its buttons and text would cover the new controls and invitation. */}
+  {!ready&&<>
+   <div className="veil-tale v">{prologue.map((t,i)=><p key={i} data-told={share>=i*.28||undefined}>{t}</p>)}</div>
+   <div className="veil-work"><p role="status">{label}</p><span className="sr" role="progressbar" aria-label="回廊の準備" aria-valuemin={0} aria-valuemax={9} aria-valuenow={lit}/></div>
+   {firstNight&&<div className="veil-ease">
+    <div className="ease-light"><i className="ease-mark" aria-hidden="true" style={{'--seen':prefs.brightness} as CSSProperties}><Sign name="torii"/></i><label><span>かすかに見える明るさに</span><Range label="明るさ" min={.7} max={1.8} step={.05} value={prefs.brightness} onChange={v=>onPrefs({brightness:v})}/></label></div>
+    <Segments name="veil-text" label="文字の大きさ" value={prefs.textScale} options={[[1,'100'],[1.25,'125'],[1.5,'150']]} onChange={v=>onPrefs({textScale:v})}/>
+    <Segments name="veil-flash" label="閃光を弱める" value={prefs.softFlash} options={[[false,'切'],[true,'入']]} onChange={v=>onPrefs({softFlash:v})}/>
+   </div>}
+   <button type="button" className="quiet veil-back" onClick={onCancel}>戻る</button>
+   <p className="veil-place"><b>{STAGES[session.stage].name}</b></p>
+  </>}
  </div>;
 }
