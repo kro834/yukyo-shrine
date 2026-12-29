@@ -93,6 +93,8 @@ export function createShell(){
  /** Every way out of play that the visitor did not choose inside the game. */
  const leave=(why:Leave|'back')=>{
   if(phase()==='veil'){if(why==='back'||why==='lock'&&document.hasFocus())cancel();return;}
+  // While the way back waits for another quality the gesture calls it off: it has used up the guard, which only a press can set again.
+  if(why==='back'&&phase()==='pause'&&page.get().wait>0){hands.unlock();page.set({wait:0});return;}
   if(!open())return;
   // The Esc that took the cursor may still arrive as a key, and would close the book it has just opened.
   if(why==='lock'){menu.key('Escape',true);window.setTimeout(()=>menu.key('Escape',false),ECHO);}

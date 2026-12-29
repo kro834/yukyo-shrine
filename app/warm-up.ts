@@ -47,6 +47,8 @@ function lend(renderer:THREE.WebGLRenderer,t:THREE.Texture,sheet:ImageBitmap){
 }
 /** So many photographs are unpacked ahead of the one that is due. */
 const AHEAD=4;
+/** Longer than this, in ms, nobody waits for one of them. */
+const LATE=2000;
 /** A thing whose shape is wanted on the card and nothing else: seen from everywhere, never drawn. Whatever is asked of it the thing itself answers. */
 const unseen={visible:false} as THREE.Material;
 const stand=(o:THREE.Object3D)=>Object.create(o,{visible:{value:true},frustumCulled:{value:false},material:{value:unseen},children:{value:[]},customDepthMaterial:{value:undefined}}) as THREE.Object3D;
@@ -102,11 +104,14 @@ export async function warmUp({renderer,scene,camera,target,own,arrived,pictures,
  const [answers]=await Promise.all([step(stop=>built(renderer,first,stop),.4),step(()=>arrived,.25)]);
  if(cancelled())return;
  const sheets=[...new Set(pictures())],ahead=new Map<THREE.Texture,Promise<ImageBitmap|null>|null>(),drop=()=>{for(const p of ahead.values())void p?.then(b=>b?.close());};
- let slice=performance.now();const from=told;
+ let slice=performance.now(),stalled=false;const from=told;
  for(let i=0;i<sheets.length;i++){
   if(cancelled())return drop();
-  for(let k=i;k<Math.min(sheets.length,i+AHEAD);k++)if(!ahead.has(sheets[k]))ahead.set(sheets[k],unpack(sheets[k]));
-  const picture=sheets[i],waiting=ahead.get(picture);let sheet:ImageBitmap|null=null;if(waiting){sheet=await waiting;slice=performance.now();ahead.set(picture,null);if(cancelled()){sheet?.close();return drop();}}
+  for(let k=i;k<Math.min(sheets.length,i+AHEAD);k++)if(!stalled&&!ahead.has(sheets[k]))ahead.set(sheets[k],unpack(sheets[k]));
+  const picture=sheets[i],waiting=ahead.get(picture);let sheet:ImageBitmap|null=null;if(waiting){
+   // A connection that hangs without an error would keep the book shut. After the first of them the pictures go up as they are.
+   if(!stalled){let done=false;const asked=performance.now();sheet=await Promise.race([waiting,patiently(LATE,()=>done||cancelled()).then(()=>null)]);done=true;stalled=!sheet&&performance.now()-asked>=LATE;}
+   if(!sheet)void waiting.then(b=>b?.close());slice=performance.now();ahead.set(picture,null);if(cancelled()){sheet?.close();return drop();}}
   if(sheet)lend(renderer,picture,sheet);else renderer.initTexture(picture);
   if(performance.now()-slice>SLICE){tell(from+(.88-from)*(i+1)/sheets.length);await breath();slice=performance.now();}
  }

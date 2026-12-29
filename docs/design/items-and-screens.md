@@ -536,7 +536,7 @@ A page of 紺紙 with a double gold rule above and a hairline below; tabs stand 
 
 Switches are two segments, never a sliding pill; sliders a gold line with a bead of 18 as handle, value at the right in tabular figures.
 Focus: × → tabs → leaf. On 絵図: 探索に戻る*. Only 絵図 has a leaf button.
-State: while the browser still holds the pointer back (`resumeWait`), the leaf reads カーソルを固定しています… and cannot be pressed; it lies under a veil of `--konshi-1` .20, no other change.
+State: while the browser still holds the pointer back (`resumeWait`), the leaf reads まもなく戻ります… and cannot be pressed; it lies under a veil of `--konshi-1` .20, no other change.
 
 ### 5.6 Reader — `.view.reader`
 

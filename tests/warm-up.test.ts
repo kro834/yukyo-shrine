@@ -49,6 +49,19 @@ test('a picture that never arrives or a driver that never answers holds the visi
  }
 });
 
+test('photographs that hang on their way back from the shelf of the browser cost two seconds once, and go up as they are',async()=>{
+ class Picture{src='http://x/a.webp';currentSrc='';}
+ const G=globalThis as unknown as Record<string,unknown>,old={HTMLImageElement:G.HTMLImageElement,createImageBitmap:G.createImageBitmap,fetch:G.fetch},agent=Object.getOwnPropertyDescriptor(globalThis,'navigator');let asked=0;
+ Object.assign(G,{HTMLImageElement:Picture,createImageBitmap:async()=>({close(){}}),fetch:()=>{asked++;return new Promise(()=>{});}});Object.defineProperty(globalThis,'navigator',{value:{userAgent:'Chrome/130.0.0.0 Safari/537.36'},configurable:true});
+ try{
+  // The module looks at the browser once, when it is loaded.
+  const {warmUp}=await import('../app/warm-up.ts?hanging' as string) as typeof import('../app/warm-up.ts');let up=0,frames=0,bound:unknown=null;
+  const pictures=Array.from({length:9},(_,i)=>{const t=picture('p'+i);t.image=new Picture();return t;}),renderer={getRenderTarget:()=>bound,setRenderTarget(x:unknown){bound=x;},properties:{get:()=>({})},compile:()=>new Set(),initTexture(){up++;}};
+  const from=performance.now();await warmUp({renderer:renderer as never,scene:new THREE.Scene(),camera:new THREE.Camera() as never,target:null,arrived:Promise.resolve(),pictures:()=>pictures,frame:()=>{frames++;},cancelled:()=>false});
+  assert.ok(asked>0,'the photographs were asked for');assert.equal(up,9);assert.equal(frames,1);assert.ok(performance.now()-from<4000,'one wait, not nine');
+ }finally{Object.assign(G,old);if(agent)Object.defineProperty(globalThis,'navigator',agent);}
+});
+
 test('cancelled at any moment it uploads nothing more, draws no frame and leaves the bar alone',async()=>{
  const pictures=['a','b','c'].map(picture),whole=prepare({pictures:()=>pictures}),started=whole.log.length;await whole.done;assert.ok(whole.log.length>started+6);
  // The frame and the full bar that follows it are one step, and so is asking the driver; nothing can come between them.

@@ -92,7 +92,7 @@ const FIELD=10,/** Metres by which a point may miss the plane of its neighbours 
 /** Eight ways to look for the next cell of the house. */
 const AROUND=[[0,1],[0,-1],[1,0],[-1,0],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]] as const;
 export function* buildMountainLandscape(grid:Map<string,Cell>,add:Add,seed:number){
- const n=110,step=4,positions:number[]=[],uv:number[]=[],indices:number[]=[];
+ const n=110,step=4,positions:number[]=[],uv:number[]=[],indices:number[]=[],near:boolean[]=[];
  // Asked half a million times: by number, not by text.
  const spot=(x:number,z:number)=>x*4096+z,cells=new Set<number>();for(const k of grid.keys()){const i=k.indexOf(',');cells.add(spot(+k.slice(0,i),+k.slice(i+1)));}
  const occupied=(x:number,z:number)=>cells.has(spot(Math.round(x/4),Math.round(z/4)));let rows=0,teeth=0;
@@ -100,14 +100,15 @@ export function* buildMountainLandscape(grid:Map<string,Cell>,add:Add,seed:numbe
   const x=(ix-n/2)*step,z=(iz-n/2)*step;let clearance=0;
   for(let radius=0;radius<=24;radius+=4){if(AROUND.some(([dx,dz])=>occupied(x+dx*radius,z+dz*radius)))break;clearance=radius;}
   const wave=Math.sin(x*.041+seed)*Math.cos(z*.036)+.45*Math.sin(x*.096+z*.073)+.20*Math.cos(x*.23-z*.19),edge=Math.min(1,clearance/16);
-  positions.push(x,-.4+edge*(-10+wave*18),z);uv.push(x/2.7,z/2.7);
+  positions.push(x,-.4+edge*(-10+wave*18),z);uv.push(x/2.7,z/2.7);near.push(clearance<24);
  }}
  yield;
  // Its light and its height are worked out for the whole, and then it is cut into fields of forty metres: so the camera draws only those
- // it looks at, and no seam shows. What lies wholly under floors or inside the mountains is not kept at all.
+ // it looks at, and no seam shows. What lies wholly under floors or inside the mountains is not kept at all; but beside a path it is, for
+ // the ridge is no ground to those who walk below it: its underside is not drawn.
  for(let iz=0;iz<n;iz++)for(let ix=0;ix<n;ix++){const a=iz*(n+1)+ix;indices.push(a,a+n+1,a+1,a+1,a+n+1,a+n+2);}
  const whole=new THREE.BufferGeometry();whole.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));whole.setIndex(indices);mountainGeometry(whole);yield;
- const p=whole.getAttribute('position').array,normals=whole.getAttribute('normal').array,floor=new Uint8Array((n+1)**2),under=floor.map((_,i)=>+buried(positions[i*3],positions[i*3+1],positions[i*3+2],seed));for(let i=0;i<floor.length;i++)floor[i]=+occupied((i%(n+1)-n/2)*step,(Math.floor(i/(n+1))-n/2)*step);
+ const p=whole.getAttribute('position').array,normals=whole.getAttribute('normal').array,floor=new Uint8Array((n+1)**2),under=floor.map((_,i)=>+(!near[i]&&buried(positions[i*3],positions[i*3+1],positions[i*3+2],seed)));for(let i=0;i<floor.length;i++)floor[i]=+occupied((i%(n+1)-n/2)*step,(Math.floor(i/(n+1))-n/2)*step);
  const gone=(a:number)=>!!(floor[a]&&floor[a+1]&&floor[a+n+1]&&floor[a+n+2]||under[a]&&under[a+1]&&under[a+n+1]&&under[a+n+2]);
  // Four squares that are as good as one are one: its light still comes from all nine points. Where the neighbour is finer the point between
  // them stays, so that no crack opens.
