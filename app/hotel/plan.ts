@@ -55,13 +55,15 @@ function settle(layout:Layout,seed:number):HotelPlan{
     const step=beat(s.cx,s.cz),h=placeHash(seed,s.cx,s.cz,s.dir),across=sides.get(sideKey(s.cx,s.cz,s.dir^1));
     s.role=step===1?'frame':step===0&&!(across?.role==='special'&&h%3===0)?'special':'quiet';if(s.role!=='special')continue;
     const near=last&&last.dir===s.dir&&(DIR[s.dir][0]?last.cx===s.cx&&s.cz-last.cz<=7:last.cz===s.cz&&s.cx-last.cx<=7)?last.bay:'',list=SPECIALS[s.area].filter(b=>(!b.wide||s.mode==='deep'||s.mode==='lined')&&!(s.room&&NOT_INSIDE.has(b.name)));
-    const free=list.filter(b=>b.name!==near&&b.name!==across?.bay),choice=free.length?free:list.filter(b=>b.name!==near);s.bay=(choice.length?choice:list)[(h>>>4)%(choice.length||list.length)].name;last=s;
+    // Rather a quiet bay than the same thing twice within one glance.
+    const free=list.filter(b=>b.name!==near&&b.name!==across?.bay);if(!free.length){s.role='quiet';continue;}
+    s.bay=free[(h>>>4)%free.length].name;last=s;
   }
   // The lamp of a cell belongs to the bay worth seeing; where there is only a door it hangs over that, and without a wall from the ceiling.
   const hanging=new Set<string>();
   for(const c of layout.cells){
     const own=([0,1,2,3] as Dir[]).map(d=>sides.get(sideKey(c.x,c.z,d))).filter(s=>s!==undefined),h=placeHash(seed,c.x,c.z,7);
-    if(c.section==='room'){const s=own.filter(o=>o.role==='special');if(s.length&&h%5<2)s[(h>>>3)%s.length].lit=true;continue;}
+    if(c.section==='room'){const s=own.filter(o=>o.role==='special');if(s.length&&h%5<3)s[(h>>>3)%s.length].lit=true;continue;}
     if(!litCell(c))continue;const s=own.filter(o=>o.role==='special'),pick=s.length?s[h%s.length]:c.section!=='hall'?own.find(o=>o.role==='door'):undefined;if(pick)pick.lit=true;else hanging.add(key(c.x,c.z));
   }
   finish(layout,sides);return {sides,hanging};
@@ -83,5 +85,5 @@ export const signature=(plan:HotelPlan,c:{x:number;z:number;kind:string})=>hotel
 /** Walls of the upper storeys know neither gardens nor lamps of a plan: the same choice, from their place alone. */
 export function upperBay(seed:number,x:number,z:number,dir:Dir,area:HotelArea,storey:number):Pick<Side,'role'|'bay'|'lit'>{
   const p=(((DIR[dir][0]?z:x)%3)+3)%3,h=placeHash(seed,x,z,dir+storey*8),list=SPECIALS[area].filter(b=>!b.wide),run=Math.floor((DIR[dir][0]?z:x)/3);
-  return p===1?{role:'frame',bay:'',lit:false}:p===2?{role:'quiet',bay:'',lit:false}:{role:'special',bay:list[(((run+(DIR[dir][0]?x:z))%list.length)+list.length)%list.length].name,lit:h%2===0};
+  return p===1?{role:'frame',bay:'',lit:false}:p===2?{role:'quiet',bay:'',lit:false}:{role:'special',bay:list[(((run+(DIR[dir][0]?x:z))%list.length)+list.length)%list.length].name,lit:h%4!==0};
 }

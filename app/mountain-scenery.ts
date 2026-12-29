@@ -86,8 +86,8 @@ export function* buildMountainLandscape(grid:Map<string,Cell>,add:Add,seed:numbe
  const n=110,step=4,positions:number[]=[],uv:number[]=[],indices:number[]=[];
  // Asked half a million times: by number, not by text.
  const spot=(x:number,z:number)=>x*4096+z,cells=new Set<number>();for(const k of grid.keys()){const i=k.indexOf(',');cells.add(spot(+k.slice(0,i),+k.slice(i+1)));}
- const occupied=(x:number,z:number)=>cells.has(spot(Math.round(x/4),Math.round(z/4)));let rows=0;
- for(let iz=0;iz<=n;iz++){if(iz%8===7)yield;for(let ix=0;ix<=n;ix++){
+ const occupied=(x:number,z:number)=>cells.has(spot(Math.round(x/4),Math.round(z/4)));let rows=0,teeth=0;
+ for(let iz=0;iz<=n;iz++){if(iz%3===2)yield;for(let ix=0;ix<=n;ix++){
   const x=(ix-n/2)*step,z=(iz-n/2)*step;let clearance=0;
   for(let radius=0;radius<=24;radius+=4){if(AROUND.some(([dx,dz])=>occupied(x+dx*radius,z+dz*radius)))break;clearance=radius;}
   const wave=Math.sin(x*.041+seed)*Math.cos(z*.036)+.45*Math.sin(x*.096+z*.073)+.20*Math.cos(x*.23-z*.19),edge=Math.min(1,clearance/16);
@@ -104,15 +104,15 @@ export function* buildMountainLandscape(grid:Map<string,Cell>,add:Add,seed:numbe
   for(let iz=fz;iz<Math.min(n,fz+FIELD);iz++)for(let ix=fx;ix<Math.min(n,fx+FIELD);ix++){const a=iz*(n+1)+ix;if(floor[a]&&floor[a+1]&&floor[a+n+1]&&floor[a+n+2])continue;for(const i of [a,a+n+1,a+1,a+1,a+n+1,a+n+2])index.push(own(i));}
   if(!index.length)continue;const pos=new Float32Array(use.size*3),nor=new Float32Array(use.size*3),tex=new Float32Array(use.size*2);
   for(const [i,k] of use){pos.set([p[i*3],p[i*3+1],p[i*3+2]],k*3);nor.set([normals[i*3],normals[i*3+1],normals[i*3+2]],k*3);tex.set([uv[i*2],uv[i*2+1]],k*2);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(tex,2));g.setIndex(index);g.userData.surfaceUV='authored';g.userData.mountainTerrain=true;add(g,'rock');
- }yield;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(tex,2));g.setIndex(index);g.userData.surfaceUV='authored';g.userData.mountainTerrain=true;add(g,'rock');yield;
+ }}
  whole.dispose();
  // Close crags occupy only voids. Radius tests keep every path and room clear.
  for(let x=-188;x<=188;x+=8)for(let z=-188;z<=188;z+=8){
   if(++rows%(AT_A_TIME*4)===0)yield;
   if(Math.abs(Math.sin(x*1.17+z*.39+seed))<.86)continue;
   if(Array.from({length:16},(_,i)=>i*Math.PI/8).some(a=>occupied(x+Math.cos(a)*5,z+Math.sin(a)*5))||occupied(x,z))continue;
-add(crag(x,z,8+9*(.5+.5*Math.sin(x*.1-z*.17)),seed),'rock');
+add(crag(x,z,8+9*(.5+.5*Math.sin(x*.1-z*.17)),seed),'rock');if(++teeth%8===0)yield;
  }
  yield;
  // A continuous fractured ridgeline avoids isolated cone-shaped mountains.

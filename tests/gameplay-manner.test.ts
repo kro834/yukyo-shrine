@@ -209,3 +209,22 @@ test('one mask alone keeps its own memory: nothing it is given is written into',
  const post={x:0,z:0},player={x:12,z:0},{es,e,step}=night({position:post},false);for(let i=0;i<30;i++)step(player);assert.deepEqual(post,{x:0,z:0});assert.ok(e.position.x>1);
  const memory:Enemy['brain']['lastSeen']=e.brain.lastSeen;player.x=13;assert.notEqual(memory,player);for(const [key,p] of es.nodes)assert.equal(key,Math.round(p.x/4)+','+Math.round(p.z/4));
 });
+
+test('it takes whom it runs into: standing still in the dark right before its hands saves nobody, a step aside does',()=>{
+ // It comes along the corridor and sees him; the lamp goes out `lampOut` metres before it is there, and then he moves `aside` or not at all.
+ const meet=(lampOut:number,aside:number)=>{
+  const {es,e,step}=night({position:{x:-14,z:0}});Object.assign(es,{notice:noticeRules('normal')});const at={x:6,z:0};let caught=false,least=Infinity,seen=true,read='';
+  for(let t=0;t<9&&!caught;t+=DT){
+   if(seen&&gap(at,e.position)<lampOut)seen=false;
+   const goes=!seen&&at.z>-aside;if(goes)at.z-=3.4*DT;es.playerMoving=goes;caught=step(at,seen);const off=gap(at,e.position);if(!seen&&t<3.5&&off<=least){least=off;read=enemyRead(e);}
+  }
+  return {caught,least,read};
+ };
+ const still=meet(5,0);assert.equal(still.caught,true,'it ran through him: '+still.least);
+ const step=meet(7,1.3);assert.equal(step.caught,false);assert.ok(step.least>.9&&step.least<1.7,'it passes close by: '+step.least);assert.equal(step.read,'trace');
+});
+test('what was sensed long ago is not found by touch: a mask that only looks about walks past',()=>{
+ const {es,e,step}=night({position:{x:0,z:0}});Object.assign(es,{notice:noticeRules('normal')});
+ for(let t=0;t<1;t+=DT)step({x:12,z:0});for(let t=0;t<2.2;t+=DT)step({x:20,z:60},false);assert.notEqual(e.brain.mode,'chase');
+ const spot={x:e.position.x+.5,z:e.position.z};let caught=false;for(let t=0;t<4;t+=DT)caught=step(spot,false)||caught;assert.equal(caught,false);
+});

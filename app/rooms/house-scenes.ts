@@ -147,7 +147,7 @@ export function cranes(r:Setting){
   const crane=(x:number,y:number,z:number,ry:number,key:'paper'|'red'|'black'|'gold',k=1)=>m.pose({x,y,z,ry,scale:k},()=>{m.sheet(2,1,(u,v)=>[(u-.5)*.30,.05*Math.abs(2*u-1)*1.6-.02,(v-.5)*.11*(1-Math.abs(2*u-1)*.7)],key);m.sheet(2,1,(u,v)=>[.004,.10*Math.abs(2*u-1)-.045+v*.05*(1-Math.abs(2*u-1)),(u-.5)*.30],key,true);});
   const strand=(x:number,z:number,low:number,step:number,key?:'black')=>{m.box(x,(low+r.top)/2,z,.006,r.top-low,.006,key??'rope',ALL&~NY&~PY);for(let y=low,i=0;y<high-.1;y+=step,i++)crane(x+.02*Math.sin(i*2.1),y,z+.02*Math.cos(i*1.7),i*1.3+x*3,key??(['paper','paper','red','paper','gold'] as const)[Math.floor(r.random()*5)],r.between(1.15,1.5));};
   // Thickest over one corner, thin at the other end of the room; nobody has to bend his head.
-  const {main}=r,[tx,,tz]=main.world([.9,0,.9]),[ux,,uz]=m.world([0,0,0]),gap=(fine?1.0:1.6)*spread(r)**1.7;
+  const {main}=r,[tx,,tz]=main.world([.9,0,.9]),[ux,,uz]=m.world([0,0,0]),gap=(fine?1.04:1.76)*spread(r)**1.7;
   // Without a ceiling cords from wall to wall carry them.
   if(!r.roofed)for(let z=-hd+1.1;z<hd-.9;z+=gap)m.limb(slack([-hw+.1,high+.05,z],[hw-.1,high+.05,z],.05,4),.008,3,'rope',false);
   for(let x=-hw+1.1;x<hw-.9;x+=gap)for(let z=-hd+1.1;z<hd-.9;z+=gap){const far=Math.hypot(x-tx+ux,z-tz+uz)/(hw+hd);if(r.chance(1.05-far))strand(x+r.between(-.3,.3),z+(r.roofed?r.between(-.3,.3):0),high-Math.max(.4,1.0-far*.8),fine?.29:.40);}
@@ -160,7 +160,7 @@ export function cranes(r:Setting){
 
 /** Ropes for ringing hang from the whole ceiling, worn smooth by hands. There is no bell on any of them. The bells lie in one corner, and every mouth has been stuffed with red cloth. */
 export function bells(r:Setting){
-  const {middle,hw,hd,high,top,fine}=r,m=middle(),keys=['red','linen','red','rope'] as const,gap=(fine?1.28:1.5)*spread(r);let i=0;
+  const {middle,hw,hd,high,top,fine}=r,m=middle(),keys=['red','linen','red','rope'] as const,gap=(fine?1.37:1.5)*spread(r);let i=0;
   const cord=(x:number,z:number,end:number,key:typeof keys[number])=>{
     // A strand of white laid round it, a wooden grip, a tassel.
     m.limb([[x,top,z],[x,end+.3,z]],.036,fine?5:4,key,false);const n=Math.round((top-end)*4.2);
@@ -171,7 +171,7 @@ export function bells(r:Setting){
   for(let x=-hw+1;x<hw-.6;x+=gap)for(let z=-hd+1;z<hd-.6;z+=gap){i++;if(r.chance(.12))continue;cord(x,z+(i%2?.16:-.16),2.12+r.between(0,.42),keys[i*3%4]);}
   // Where no way leads they reach the floor and lie there in coils.
   for(const c of [...r.corners(),...r.behind()]){const [ox,,oz]=m.world([0,0,0]);for(let k=0;k<(fine?3:2);k++){const [x,,z]=c.world([-.45-k*.42,0,-.42-.14*(k%2)]);cord(x-ox,z-oz,.42+.5*k,keys[k]);}}
-  const c=r.corners()[0];c.block(-.62,-.62,1,1,.9);c.pose({x:-.74,z:-.74,scale:1.5},()=>{
+  const c=r.corners()[0];c.block(-.48,-.48,.94,.94,.8);c.pose({x:-.56,z:-.56,scale:1.16},()=>{
     const spot=(k:number):V=>k<9?[Math.cos(k*.7)*(k?.36:0),.13,Math.sin(k*.7)*(k?.36:0)]:k<13?[Math.cos(k*1.57)*.17,.33,Math.sin(k*1.57)*.17]:[0,.52,0];
     for(let k=0;k<14;k++){const [x,y,z]=spot(k),q=.125+.012*(k%3);c.pose({x,y,z,ry:k*2.1,rx:.5+.9*(k%3)},()=>{c.lathe([[0,-q],[q*.72,-q*.7],[q,-.012],[q,.012],[q*.72,q*.7],[0,q]],fine?10:6,'gold');c.lathe([[.028,-q*1.03],[.052,-q*.93]],5,'red');c.box(0,-q*.80,0,q*1.0,q*.42,.040,'red');});}});
   hung(r,m,.62,-.62,2.62);

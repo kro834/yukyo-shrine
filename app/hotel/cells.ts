@@ -45,7 +45,7 @@ function pattern(kit:Kit,area:HotelArea,x:number,z:number,y:number,open:readonly
     case 'spa':edge(1.62,.20,'parallelBlue');return;
     case 'kitchen':{const alongX=open[0]||open[1];plane(kit,'black',x+(alongX?0:.98),z+(alongX?.98:0),alongX?4:.20,alongX?.20:4,lift);if(!kit.mobile)for(let i=0;i<16;i++){const t=-1.875+i*.25;plane(kit,'steel',x+(alongX?t:.98),z+(alongX?.98:t),alongX?.13:.20,alongX?.20:.13,lift+.002);}return;}
     case 'service':edge(1.18,.07,'hotelShade');return;
-    case 'atrium':edge(1.52,.46,'earth');edge(1.27,.05,brass);return;
+    case 'atrium':edge(1.62,.22,'hotelGlass');edge(1.44,.04,brass);return;
     default:
   }
 }

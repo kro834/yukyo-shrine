@@ -1,6 +1,8 @@
 import type {Kit} from '../build-kit.ts';
 import type {Cell,Room} from '../shrine-layout.ts';
 import type {StageId} from '../stage-profile.ts';
+import {isRoom} from '../structures/shell.ts';
+import type {Placed} from '../structures/types.ts';
 import {matOf} from '../room-mats.ts';
 import {TATAMI,createTatamiGeometry,tatamiPlacementsForRectangle} from '../tatami-geometry.ts';
 import {ALL,NY,PY} from '../static-batch.ts';
@@ -58,7 +60,7 @@ export const SCENES:readonly Told[]=[
   {id:'stage',name:'舞台の中の舞台',stages:['error'],ground:'plot',floor:'planks',build:stage},
 ];
 const byId=new Map(SCENES.map(s=>[s.id,s]));
-type Cells={grid:ReadonlyMap<string,Pick<Cell,'kind'>>;rooms:readonly Room[]};
+type Cells={grid:ReadonlyMap<string,Pick<Cell,'kind'>>;rooms:readonly Room[];structures?:{placed:readonly Placed[]}};
 /** The places whose rooms are furnished here; the others have builders of their own. */
 const HERE:ReadonlySet<StageId>=new Set(['shrine','outer','abyss','error']);
 /** Rooms of 外縁 that keep a memory of the land outside have furniture of their own. */
@@ -72,8 +74,11 @@ function roofed(cells:Cells['grid'],stage:StageId,room:RoomSize){
 const NONE:ReadonlyMap<string,Deal>=new Map(),dealt=new WeakMap<readonly Room[],Map<string,Deal>>();
 /** Which sentence stands in which room. Asked again for the same house it answers without counting again. */
 export function scenesOf(stage:StageId,cells:Cells):ReadonlyMap<string,Deal>{
-  if(!HERE.has(stage))return NONE;const {grid,rooms}=cells;
-  let deals=dealt.get(rooms);if(!deals)dealt.set(rooms,deals=dealScenes(rooms,stage,SCENES.filter(s=>s.stages.includes(stage)),r=>roofed(grid,stage,r),elsewhere));return deals;
+  if(!HERE.has(stage))return NONE;const {grid,rooms,structures}=cells;
+  let deals=dealt.get(rooms);if(deals)return deals;
+  // The builders are handed a house without the rooms that a great structure took, the signs one with them: both must deal alike.
+  const taken=new Set(structures?.placed.filter(isRoom).flatMap(p=>p.cells.map(c=>c.x+','+c.z)));
+  dealt.set(rooms,deals=dealScenes(rooms.filter(r=>!taken.has(r.x1+','+r.z1)),stage,SCENES.filter(s=>s.stages.includes(stage)),r=>roofed(grid,stage,r),elsewhere));return deals;
 }
 /** What the sign of a room says; undefined for rooms that were not furnished here. */
 export const sceneName=(stage:StageId,cells:Cells,room:Pick<Room,'id'>)=>byId.get(scenesOf(stage,cells).get(room.id)?.scene??'')?.name;

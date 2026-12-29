@@ -94,6 +94,6 @@ function mirror(kit:Kit,b:Bench,L:Look){
       b.box(foot-s*.25,y-.75,z,.16,1.5,.16,'red',ALL&~PY);b.lathe([[.012,-.32],[.075,-.22],[.085,-.12],[.05,0]],y-1.5,'gold',8,foot-s*.25,z);}
   }
   // Paper lamps stand on the boards up there as on any floor; their flames burn downwards for whoever looks from here.
-  for(const [x,z] of [[W+3,N+2.4],[X-2.6,N+2.2],[X+2.6,S-2.2],[E-3,S-2.4],[W+3,S-2.4],[E-3,N+2.4]] as const){b.box(x,y-.04,z,.5,.08,.5,'dark',ALL&~PY);b.box(x,y-.5,z,.36,.84,.36,'washiLit',ALL&~PY);b.box(x,y-.95,z,.44,.06,.44,'dark',ALL);if(fine)for(const [a,c] of [[1,1],[1,-1],[-1,1],[-1,-1]])b.box(x+a*.18,y-.5,z+c*.18,.035,.9,.035,'dark',SIDES);}
-  kit.fixture(X-2.6,y-1,N+2.2,undefined,9.6,0,7);kit.fixture(X+2.6,y-1,S-2.2,undefined,9.6,0,7);
+  for(const [x,z] of [[W+3,N+2.4],[X-2.6,N+2.2],[X+2.6,S-2.2],[E-3,S-2.4],[W+3,S-2.4],[E-3,N+2.4]] as const){b.box(x,y-.04,z,.5,.08,.5,'dark',ALL&~PY);b.box(x,y-.5,z,.36,.84,.36,'light',ALL&~PY);b.box(x,y-.95,z,.44,.06,.44,'dark',ALL);if(fine)for(const [a,c] of [[1,1],[1,-1],[-1,1],[-1,-1]])b.box(x+a*.18,y-.5,z+c*.18,.035,.9,.035,'dark',SIDES);}
+  kit.fixture(X-2.6,y-1,N+2.2,undefined,9.6,0,20);kit.fixture(X+2.6,y-1,S-2.2,undefined,9.6,0,20);
 }

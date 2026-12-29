@@ -9,6 +9,7 @@ import type {StageId} from '../app/stage-profile.ts';
 import {SCENES,furnish,sceneName,scenesOf} from '../app/rooms/index.ts';
 import {answers,firstBoxes,groundsOf,houseSeed,mainOf} from '../app/rooms/plan.ts';
 import {matOf} from '../app/room-mats.ts';
+import {withoutStructures} from '../app/structures/index.ts';
 import {layoutOf} from './house-bench.ts';
 
 const STAGES=['shrine','outer','abyss','error'] as const,SIZES=[[3,3],[4,3],[3,4],[4,4]] as const;
@@ -65,9 +66,10 @@ test('nothing leaves its room, and over the ways nothing hangs lower than a rais
 const close=(a:Room,b:Room)=>Math.max(a.x1-b.x2,b.x1-a.x2)<=2&&Math.max(a.z1-b.z2,b.z1-a.z2)<=2;
 test('no two neighbours tell the same, every place knows at least eight sentences, and the same seed tells them in the same order',()=>{
   for(const stage of STAGES)for(let seed=1;seed<=12;seed++){
-    const layout=layoutOf(stage,seed),deals=scenesOf(stage,layout),rooms=layout.rooms.filter(r=>deals.has(r.id)),told=new Set([...deals.values()].map(d=>d.scene));
+    const layout=layoutOf(stage,seed),deals=scenesOf(stage,layout),built=withoutStructures(layout),rooms=built.rooms.filter(r=>deals.has(r.id)),told=new Set([...deals.values()].map(d=>d.scene));
     assert.ok(told.size>=8,`${stage} ${seed}: ${told.size}`);
-    for(const r of layout.rooms)if(r.id.startsWith('expansion-')&&!r.themeId?.startsWith('outer-'))assert.ok(deals.has(r.id),`${stage} ${seed} ${r.id} is empty`);
+    assert.deepEqual([...scenesOf(stage,built)],[...deals],'the builders and the signs read the same');
+    for(const r of built.rooms)if(r.id.startsWith('expansion-')&&!r.themeId?.startsWith('outer-'))assert.ok(deals.has(r.id),`${stage} ${seed} ${r.id} is empty`);
     rooms.forEach((a,i)=>{for(const b of rooms.slice(i+1))if(close(a,b))assert.notEqual(deals.get(a.id)!.scene,deals.get(b.id)!.scene,`${stage} ${seed}: ${a.id} and ${b.id}`);});
     const again={...layout,rooms:[...layout.rooms]};assert.deepEqual([...scenesOf(stage,again)],[...deals]);assert.ok(sceneName(stage,layout,rooms[0]));
     // The middle of a room stays free for a bead, and so do two of its corners.

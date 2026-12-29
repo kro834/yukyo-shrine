@@ -122,7 +122,7 @@ export function* auditorium(b:Bench,rows:number,fine:boolean):Generator<void>{
   }
   carcass(b,sides.south,fine,false);proscenium(b,sides.south,fine);b.done();yield;
   yield* heaven(b,rows,fine);yield* chandelier(b,fine);
-  // Three globes still burn on the breast of the lower tier: before the royal box, and one on either side.
+  // Four globes still burn on the breast of the lower tier: two before the royal box, and one on either side.
   const y=TIERS[0][0]+.92+.30,globe=(w:Wall,a:number)=>{const [x,,z]=w.at(a,0,-.10);b.lathe([[.02,-.24],[.07,-.20],[.03,-.12],[.05,-.10]],y,'gold',8,x,z);b.lathe([[.04,-.10],[.11,-.03],[.12,.04],[.08,.12],[0,.15]],y,'light',fine?10:6,x,z);};
   globe(sides.north,-1.62);globe(sides.north,1.62);globe(sides.east,1.33);globe(sides.west,1.33);
   b.fixture(0,y+.2,-rows*2+1.0,'#ffc488',10);for(const [w,a] of [[sides.east,1.33],[sides.west,1.33]] as const){const [x,,z]=w.at(a,0,-.75);b.fixture(x,y+.1,z,'#ffc488',7);}

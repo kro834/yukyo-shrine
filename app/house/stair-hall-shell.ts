@@ -107,16 +107,21 @@ export function* buildScreens(kit:Kit,L:Look,walls:readonly {minX:number;maxX:nu
 export function* buildUpperWalls(kit:Kit,L:Look){
   const b=table(kit),{grid}=kit.layout;
   for(const x of [76,84]){b.box(x,(LOW+TOP)/2,34,4,TOP-LOW,.3,L.wall,PZ|NZ);b.box(x,U+3.7,33.8,4,.14,.12,L.beam,DOWN_Z);}
-  const from=kit.circus?4.2:kit.parallel?2.9:kit.mountain?3.8:0;if(!from){b.done();return;}
-  const flat=(x:number,z:number,ew:boolean,nx:number,nz:number)=>{
-    if(kit.circus){for(let i=0;i<4;i++){const t=-1.5+i;b.box(ew?x+t:x,(from+TOP)/2,ew?z:z+t,ew?1:.08,TOP-from,ew?.08:1,i%2?'circusRed':'circusIvory',PX|NX|PZ|NZ);}}
-    else b.box(x,(from+TOP)/2,z,ew?4:.24,TOP-from,ew?.24:4,L.wall,ew?PZ|NZ:PX|NX);
-    b.box(x+nx*.14,4.2,z+nz*.14,ew?4:.14,.18,ew?.14:4,L.beam,ALL&~(ew?PX|NX:PZ|NZ));b.box(x+nx*.14,U+3.72,z+nz*.14,ew?4:.14,.16,ew?.14:4,L.beam,ALL&~(ew?PX|NX:PZ|NZ));
+  const from=kit.circus?4.2:kit.parallel?2.9:kit.mountain?SOFFIT-.34:0;if(!from){b.done();return;}
+  const flat=(x:number,z:number,ew:boolean,nx:number,nz:number,top=TOP)=>{
+    if(kit.circus){for(let i=0;i<4;i++){const t=-1.5+i;b.box(ew?x+t:x,(from+top)/2,ew?z:z+t,ew?1:.08,top-from,ew?.08:1,i%2?'circusRed':'circusIvory',PX|NX|PZ|NZ);}}
+    else b.box(x,(from+top)/2,z,ew?4:.24,top-from,ew?.24:4,L.wall,ew?PZ|NZ:PX|NX);
+    b.box(x+nx*.14,4.2,z+nz*.14,ew?4:.14,.18,ew?.14:4,L.beam,ALL&~(ew?PX|NX:PZ|NZ));if(top<TOP)return;b.box(x+nx*.14,U+3.72,z+nz*.14,ew?4:.14,.16,ew?.14:4,L.beam,ALL&~(ew?PX|NX:PZ|NZ));
     if(!kit.circus)b.box(ew?x-2:x+nx*.16,(U+1.1+TOP)/2,ew?z+nz*.16:z-2,.16,TOP-U-1.1,.16,L.beam,SIDES);
   };
   for(let x=12;x<=23;x++)for(const [z,nz] of [[-2,1],[34,-1]] as const){if(nz<0&&x>=19&&x<=21)continue;if(!grid.has(x+','+(nz>0?-1:9)))flat(x*4,z,true,0,nz);}
   b.done();yield;
   for(let z=0;z<=8;z++)for(const [x,nx] of [[46,1],[94,-1]] as const)if(!grid.has((nx>0?11:24)+','+z))flat(x,z*4,false,nx,0);
+  b.done();
+  // The neck is lower, but its walls end below its ceiling as well. On the mountain it has none: the wind goes through.
+  if(kit.mountain)return;
+  for(let z=9;z<=13;z++)for(const [x,next,nx] of [[74,18,1],[86,22,-1]] as const)if(!grid.has(next+','+z))flat(x,z*4,false,nx,0,LOW+.04);
+  for(let x=19;x<=21;x++)if(!grid.has(x+',14'))flat(x*4,54,true,0,-1,LOW+.04);
   b.done();
 }
 /** The gate of the southern neck: three openings under one beam, as the deck passes over the middle one. */

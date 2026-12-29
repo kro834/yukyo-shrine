@@ -18,7 +18,7 @@ export type Mode=keyof typeof DEPTH;
 type Tint=readonly [r:number,g:number,b:number];
 const linear=(hex:string):Tint=>{const c=new THREE.Color(hex);return [c.r,c.g,c.b];};
 /** What the wings dye their paper and their runners in. */
-export const DYE={sage:linear('#8f9a80'),wine:linear('#8a4a42'),ochre:linear('#b0894e'),sand:linear('#b9a684'),moss:linear('#6f8068'),night:linear('#5d6b78')} as const;
+export const DYE={sage:linear('#8f9a80'),wine:linear('#8a4a42'),ochre:linear('#b0894e'),sand:linear('#b9a684'),rose:linear('#a87862'),moss:linear('#6f8068'),night:linear('#5d6b78')} as const;
 export type Dye=keyof typeof DYE;
 
 /** One rectangle that is written again and again: thousands of papers and prints need no geometry of their own. */
@@ -27,12 +27,14 @@ const quad=(()=>{
   g.setAttribute('position',attribute(3));g.setAttribute('normal',attribute(3));g.setAttribute('uv',attribute(2));g.setAttribute('color',attribute(3));g.setIndex([0,1,2,0,2,3]);g.boundingBox=new THREE.Box3();return g;
 })();
 type V3=readonly [number,number,number];
+const bare=(()=>{const g=new THREE.BufferGeometry();for(const n of ['position','normal','uv'])g.setAttribute(n,quad.getAttribute(n));g.setIndex(quad.index);g.boundingBox=quad.boundingBox;return g;})();
 /** Writes four corners, counter-clockwise as one looks at them, straight into the batch. */
-export function sheet(kit:Kit,key:MaterialKey,corners:readonly [V3,V3,V3,V3],n:V3,uv:readonly number[],[r,g,b]:Tint=[1,1,1]){
+export function sheet(kit:Kit,key:MaterialKey,corners:readonly [V3,V3,V3,V3],n:V3,uv:readonly number[],tint?:Tint){
+  const [r,g,b]=tint??[1,1,1];
   const a=quad.attributes,p=a.position.array as Float32Array,m=a.normal.array as Float32Array,u=a.uv.array as Float32Array,c=a.color.array as Float32Array,{min,max}=quad.boundingBox!;min.set(Infinity,Infinity,Infinity);max.set(-Infinity,-Infinity,-Infinity);
   for(let i=0;i<4;i++){const [x,y,z]=corners[i];p[i*3]=x;p[i*3+1]=y;p[i*3+2]=z;m[i*3]=n[0];m[i*3+1]=n[1];m[i*3+2]=n[2];u[i*2]=uv[i*2];u[i*2+1]=uv[i*2+1];c[i*3]=r;c[i*3+1]=g;c[i*3+2]=b;
     min.x=Math.min(min.x,x);min.y=Math.min(min.y,y);min.z=Math.min(min.z,z);max.x=Math.max(max.x,x);max.y=Math.max(max.y,y);max.z=Math.max(max.z,z);}
-  kit.batch.geometry(key,quad);
+  kit.batch.geometry(key,tint?quad:bare);
 }
 export type BayOptions={mode:Mode;area:HotelArea;/** Height of the ceiling along this wall. */h:number;/** Height of the floor over the ground storey. */floor?:number;/** Inside the lining of a tight passage: 1.36 m from the middle instead of 1.82. */lined?:boolean;room?:boolean;/** Where the wall goes on over its ceiling. */tall?:number};
 /** One bay of wall as one sees it from the middle of its cell: `t` metres to the right, `y` up, `d` into the wall, counted from
@@ -49,7 +51,14 @@ export function bayPen(kit:Kit,cx:number,cz:number,dir:Dir,{mode,area,h,floor=0,
     box(t0:number,t1:number,y0:number,y1:number,d0:number,d1:number,key:MaterialKey,faces=F){
       // Below a raised hand nothing comes farther into the way than the wall that a body stops at.
       if(y0<2.8)d0=Math.max(d0,lined?-.006:-.022);if(d1<=d0)d1=d0+.004;
-      const t=(t0+t1)/2,u=front+(d0+d1)/2,w=t1-t0,d=d1-d0;if(w<=0||y1-y0<=0)return;kit.box(X+rx*t+dx*u,floor+(y0+y1)/2,Z+rz*t+dz*u,dx?d:w,y1-y0,dx?w:d,key,map(faces));
+      const t=(t0+t1)/2,u=front+(d0+d1)/2,w=t1-t0,d=d1-d0;if(w<=0||y1-y0<=0)return;
+      if(key==='hotelOak'&&y1-y0>2.5*w&&y1<4){
+        // A post is sawn along the tree: its grain runs up, not across.
+        const s=.35,a=(y0+cx*.7)*s,b=(y1+cx*.7)*s,q=(cz*.31+t*.9)*s,grain=(x:number)=>[a,q,a,q+x*s,b,q+x*s,b,q],e:V3=[rx,0,rz],back:V3=[-rx||0,0,-rz||0];
+        if(faces&F)sheet(kit,key,[at(t0,y0,d0),at(t1,y0,d0),at(t1,y1,d0),at(t0,y1,d0)],normal,grain(w));if(faces&L)sheet(kit,key,[at(t0,y0,d1),at(t0,y0,d0),at(t0,y1,d0),at(t0,y1,d1)],back,grain(d));if(faces&R)sheet(kit,key,[at(t1,y0,d0),at(t1,y0,d1),at(t1,y1,d1),at(t1,y1,d0)],e,grain(d));
+        faces&=~(F|L|R);if(!faces)return;
+      }
+      kit.box(X+rx*t+dx*u,floor+(y0+y1)/2,Z+rz*t+dz*u,dx?d:w,y1-y0,dx?w:d,key,map(faces));
     },
     /** Paper by the metre. The pattern runs through from bay to bay. */
     paper(t0:number,t1:number,y0:number,y1:number,d:number,dye:Dye){
@@ -60,7 +69,7 @@ export function bayPen(kit:Kit,cx:number,cz:number,dir:Dir,{mode,area,h,floor=0,
       const a=(x+.6)/SHEET,b=(x+pw-.6)/SHEET,top=1-(v+.6)/SHEET,low=1-(v+ph-.6)/SHEET;sheet(kit,'hotelPrint',[at(t-w/2,y-h/2,d),at(t+w/2,y-h/2,d),at(t+w/2,y+h/2,d),at(t-w/2,y+h/2,d)],normal,[a,low,b,low,b,top,a,top],[dim,dim,dim]);
     },
     /** The same, lying on something. */
-    lay(t:number,y:number,d:number,w:number,l:number,[x,v,pw,ph]:Print){const a=x/SHEET,b=(x+pw)/SHEET,top=1-v/SHEET,low=1-(v+ph)/SHEET;sheet(kit,'hotelPrint',[at(t-w/2,y,d-l/2),at(t+w/2,y,d-l/2),at(t+w/2,y,d+l/2),at(t-w/2,y,d+l/2)],[0,1,0],[a,low,b,low,b,top,a,top]);},
+    lay(t:number,y:number,d:number,w:number,l:number,[x,v,pw,ph]:Print){const a=x/SHEET,b=(x+pw)/SHEET,top=1-v/SHEET,low=1-(v+ph)/SHEET;sheet(kit,'hotelPrint',[at(t-w/2,y,d-l/2),at(t+w/2,y,d-l/2),at(t+w/2,y,d+l/2),at(t-w/2,y,d+l/2)],[0,1,0],[a,low,b,low,b,top,a,top],[1,1,1]);},
     /** Any geometry, modelled as one looks at it: x to the right, y up, z towards the room; `t`,`y`,`d` say where its origin lies. */
     put(g:THREE.BufferGeometry,t:number,y:number,d:number,key:MaterialKey){const [x,py,z]=at(t,y,d);kit.add(g.rotateY(yaw).translate(x,py,z),key);},
     round(t:number,y0:number,y1:number,d:number,below:number,above:number,key:MaterialKey,sides=10,open=true){pen.put(new THREE.CylinderGeometry(above,below,y1-y0,kit.mobile?Math.max(5,sides>>1):sides,1,open),t,(y0+y1)/2,d,key);},

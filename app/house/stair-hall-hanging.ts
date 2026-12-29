@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {seededRandom} from '../seeded-random.ts';
+import {bench} from '../structures/joinery.ts';
 import {ALL,MID,NX,NY,NZ,PX,PY,PZ,SIDES,TOP,VOID,facing,table,type Bench,type Kit,type Look,type MaterialKey,type P3} from './stair-hall-look.ts';
 
 /** The one large thing in the void of every place. It is written round (0, 0) and hangs over the middle; nothing of it moves, and
@@ -14,6 +15,12 @@ function skin(b:Bench,key:MaterialKey,n:number,m:number,p:(turn:number,row:numbe
   const g=new THREE.PlaneGeometry(1,1,n,m),at=g.attributes.position,w=n+1;for(let k=0;k<=m;k++)for(let i=0;i<=n;i++)at.setXYZ(k*w+i,...p((inside?i:n-i)%n/n,k/m));g.computeVertexNormals();
   // Both ends of a row are the same place: without a common normal a seam runs down the cloth.
   const v=g.attributes.normal,q=new THREE.Vector3(),e=new THREE.Vector3();for(let k=0;k<=m;k++){q.fromBufferAttribute(v,k*w).add(e.fromBufferAttribute(v,k*w+n)).normalize();v.setXYZ(k*w,q.x,q.y,q.z);v.setXYZ(k*w+n,q.x,q.y,q.z);}b.geometry(g,key);
+}
+/** A ball of coloured gores. The light goes round it; only the colours have edges. */
+export function ball(b:Bench,keys:readonly MaterialKey[],x:number,y:number,z:number,r:number,gores:number,m:number,flat=1){
+  const o=new THREE.Vector3();for(let i=0;i<gores;i++){const g=new THREE.PlaneGeometry(1,1,2,m),p=g.attributes.position,n=g.attributes.normal;
+    for(let k=0;k<=m;k++)for(let j=0;j<3;j++){const a=-(i+j/2)/gores*TAU,t=k/m*Math.PI,q=k*3+j;o.set(Math.sin(t)*Math.cos(a),Math.cos(t),Math.sin(t)*Math.sin(a));n.setXYZ(q,o.x,o.y,o.z);p.setXYZ(q,x+o.x*r,y+(o.y>.6?.6+(o.y-.6)*flat:o.y)*r,z+o.z*r);}
+    b.geometry(g,keys[i%keys.length]);}
 }
 /** A folded paper streamer: three leaves, each stepping aside from the one above. */
 function streamer(b:Bench,x:number,y:number,z:number,turn:number,size:number){const dx=Math.cos(turn),dz=Math.sin(turn);for(let i=0;i<4;i++){const o=(i%2?.5:-.1)*size,w=size*.62,h=size*.78,p=(u:number,v:number):P3=>[x+dx*(o+u*w),y-i*h*.86+v*h,z+dz*(o+u*w)];for(const n of [[-dz,0,dx],[dz,0,-dx]] as const)facing(b,'paper',[p(-.5,-1),p(.5,-1),p(.5,0),p(-.5,0)],n);}}
@@ -97,8 +104,7 @@ const shrouded:Maker=function*(kit,b,L,fine){
 };
 /** パラレル: an advertising balloon that got in through the skylight and has been pressed against it ever since. */
 const balloon:Maker=(kit,b,L,fine)=>{
-  const r=2.35,y=EAVES-r,n=fine?24:12,m=fine?14:8,p=(i:number,k:number):P3=>{const t=k/m*Math.PI,a=i/n*TAU,flat=Math.min(1,.62+t);return [X+Math.sin(t)*Math.cos(a)*r,y+Math.cos(t)*r*(t<.9?flat:1),Z+Math.sin(t)*Math.sin(a)*r];};
-  for(let k=0;k<m;k++)for(let i=0;i<n;i++){const a=(i+.5)/n*TAU,t=(k+.5)/m*Math.PI;facing(b,(fine?i>>1:i)%2?'candyRed':'parallelPaint',[p(i,k+1),p(i+1,k+1),p(i+1,k),p(i,k)],[Math.sin(t)*Math.cos(a),Math.cos(t),Math.sin(t)*Math.sin(a)]);}
+  const r=2.35,y=EAVES-r*.84;ball(b,['candyRed','civicEnamel'],X,y,Z,r,fine?16:10,fine?14:8,.6);
   b.lathe([[.30,-.34],[.12,-.12],[.20,.05]],y-r,'candyRed',10,X,Z);const top=y-r-.4;
   // The banner still offers something. The sun has taken the words and left the colours.
   b.box(X,top,Z,2.5,.07,.07,'steel',ALL);for(const s of [-1,1])cord(b,[X+s*1.2,top,Z],[X,top+.35,Z],.02,'steel');
@@ -119,7 +125,9 @@ const crystal:Maker=(kit,b,L,fine)=>{
   kit.fixture(X+1.4,5.5,Z+1.4,'#e2b889',4.8,0,6);
 };
 /** 霧嶺: the winding wheel of the pit, with the cage it has not brought up. */
-const wheel:Maker=function*(kit,b,L,fine){
+const wheel:Maker=function*(kit,_,L,fine){
+  // It shows its face to the long galleries; written round the axle, a quarter turn from the rest of the hall.
+  const b=bench(kit,MID.x,MID.z,1),X=0,Z=0;
   const y=8.15,r=2.3,n=fine?36:18,q=(a:number,m:number,o:number):P3=>[X+o,y+Math.sin(a)*m,Z+Math.cos(a)*m];
   for(let i=0;i<n;i++){const a=i/n*TAU,c=(i+1)/n*TAU,m=(a+c)/2,out:P3=[0,Math.sin(m),Math.cos(m)],back:P3=[0,-out[1],-out[2]];for(const s of [-1,1]){facing(b,'rust',[q(a,r-.26,s*.17),q(c,r-.26,s*.17),q(c,r+.10,s*.17),q(a,r+.10,s*.17)],[s,0,0]);facing(b,'rust',[q(a,r+.10,s*.17),q(c,r+.10,s*.17),q(c,r+.10,s*.07),q(a,r+.10,s*.07)],out);}
     facing(b,'steel',[q(a,r-.03,-.07),q(c,r-.03,-.07),q(c,r-.03,.07),q(a,r-.03,.07)],out);facing(b,'rust',[q(a,r-.26,-.17),q(c,r-.26,-.17),q(c,r-.26,.17),q(a,r-.26,.17)],back);}
@@ -128,13 +136,14 @@ const wheel:Maker=function*(kit,b,L,fine){
   b.geometry(drum(.32,.62,fine).rotateZ(Math.PI/2).translate(X,y,Z),'steel');b.geometry(drum(.10,2.2,fine).rotateZ(Math.PI/2).translate(X,y,Z),'steel');
   b.done();yield;
   // Its bearings stand on two girders, and these on four legs that spread to the columns of the void.
-  for(const s of [-1,1]){b.box(X+s*.95,y-.42,Z,.3,.5,12,'steel',ALL);b.box(X+s*.95,y-.08,Z,.34,.32,.6,'steel',ALL);for(const e of [-1,1])b.beam([X+s*.95,y-.5,Z+e*1.2],[X+s*3.9,.35+U_EDGE,Z+e*5.85],.26,.28,'wood');}
-  const cz=Z+r+.02;b.box(X,(y+6.0)/2,cz,.05,y-6.0,.05,'steel',SIDES);b.beam([X,y+r-.4,Z-r*.55],[X,TOP+.6,Z-5.6],.05,.05,'steel',false);
+  for(const s of [-1,1]){b.box(X+s*.95,y-.42,Z,.3,.5,24,'steel',ALL);b.box(X+s*.95,y-.08,Z,.34,.32,.6,'steel',ALL);for(const e of [-1,1])b.beam([X+s*.95,y-.5,Z+e*6.6],[X+s*3.9,.35+U_EDGE,Z+e*11.85],.26,.28,'wood');}
+  const cz=Z+r+.02;b.box(X,(y+6.0)/2,cz,.05,y-6.0,.05,'steel',SIDES);b.beam([X,y+r-.4,Z-r*.55],[X,TOP+.6,Z-11.6],.05,.05,'steel',false);
   b.done();yield;
   // The cage: four posts, a roof, a floor of planks, a gate that hangs by one hinge.
   const cy=4.65;b.box(X,cy+1.28,cz,1.7,.09,1.5,'roofMetal',ALL);b.box(X,cy-1.15,cz,1.7,.10,1.5,'wood',ALL);for(const s of [-1,1])for(const e of [-1,1])b.box(X+s*.8,cy+.06,cz+e*.7,.08,2.36,.08,'steel',SIDES);
   for(const h of fine?[-.8,-.45,-.1,.25]:[-.6,0])for(const s of [-1,1])b.box(X+s*.8,cy+h,cz,.035,.05,1.4,'rust',ALL);for(const s of [-1,1])b.beam([X+s*.8,cy+1.32,cz],[X,cy+1.9,cz],.06,.06,'steel',false);
   b.beam([X+.72,cy+.5,cz+.76],[X-.2,cy-.95,cz+1.05],.05,.10,'rust');b.beam([X+.72,cy-.1,cz+.76],[X-.1,cy-1.4,cz+1.0],.05,.10,'rust');
+  b.done();
 };
 const U_EDGE=4.55;
 const drum=(r:number,l:number,fine:boolean)=>new THREE.CylinderGeometry(r,r,l,fine?16:8);

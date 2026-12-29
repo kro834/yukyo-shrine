@@ -119,7 +119,9 @@ export class LampField{
   * ceiling of a high hall shines into the air of the whole hall: counted to the upper storey alone, it would light the walls
   * down to a ruler at 4.62 m and leave the floor below it dark. */
  private stand(index:number){
-  const {sight,lamps}=this,lamp=lamps[index],cell=(Math.round((lamp.z+.01)/SIZE)-sight.minZ)*sight.columns+Math.round((lamp.x+.01)/SIZE)-sight.minX;let layer=this.layerOf(lamp.floor);while(layer&&sight.hangs(layer*this.area+cell))layer--;
+  const {sight,lamps}=this,lamp=lamps[index],cell=(Math.round((lamp.z+.01)/SIZE)-sight.minZ)*sight.columns+Math.round((lamp.x+.01)/SIZE)-sight.minX,own=this.layerOf(lamp.floor);let layer=own;while(layer&&sight.hangs(layer*this.area+cell))layer--;
+  // Not so on a tower in the open: there the walls at its foot would cut the light on its deck.
+  if(sight.isOpenAir(layer*this.area+cell))layer=own;
   sight.look(lamp.x+.01,lamp.z+.01,layer,LAMP_REACH);return !sight.lost;
  }
  /** What a lamp sheds into one cell; with `change` only what it sheds there since the sight was told to keep its last look. */

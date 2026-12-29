@@ -12,12 +12,12 @@ export class Last{
  /** The gate stands open: told by the end of the rite, and kept over a capture. */
  open=false;
  constructor(v:Visitor){this.v=v;}
- reset(){this.sense=1;this.route=[];this.think=this.spotFor=this.wait=0;this.spot=null;this.pick=-1;}
+ reset(){this.sense=1;this.sawAt=-9;this.route=[];this.think=this.spotFor=this.wait=0;this.spot=null;this.pick=-1;}
  act(dt:number){
   const {v}=this,{w}=v.world,rite=w.riteStatus(),mark=v.sheet.marks(0).find(m=>m.kind==='altar'),altar=mark&&{x:mark.x,z:mark.z+MARKED},it=v.pursuer(5);
   if(w.crouching)w.toggleCrouch();
   if(rite)this.open=false;else if(this.ringing)this.open=true;this.ringing=!!rite;
-  if(it&&it.distance<9&&v.turnsOn(it)&&v.defend(dt,it))return;
+  if(it&&it.distance<v.traits.flash+4&&v.turnsOn(it)&&v.defend(dt,it))return;
   if(it&&it.distance<v.traits.stop)v.use('stop');
   if(altar&&rite&&apart(v.p,altar)<RITE_RADIUS-.6){v.mood='rite';this.circle(dt,altar,it);return;}
   if(this.open){this.gate(dt,altar??null);return;}
@@ -28,7 +28,7 @@ export class Last{
   }
   v.mood='way';this.homeward(dt,altar?{x:altar.x,z:altar.z-1.9}:null,it);
  }
- private ringing=false;private sense=1;
+ private ringing=false;private sense=1;private sawAt=-9;
  /** Round the altar, always toward the side where it is not, and never with the back to it. */
  private circle(dt:number,altar:Position,it:Seen|null){
   const {v}=this,p=v.p;
@@ -61,8 +61,10 @@ export class Last{
  private homeward(dt:number,goal:Position|null,it:Seen|null){
   const {v}=this,{sheet,mine,feet}=v,floor=v.world.w.place().floor,here=cellOf(v.p);
   if(floor!==0){this.stairs(dt,floor);return;}
+  // It comes into sight: the way he had in mind may lead into its arms.
+  if(it&&it.at===v.t&&v.t-this.sawAt>1)this.think=0;if(it)this.sawAt=it.at;
   if((this.think-=dt)<=0||!this.route.length){
-   this.think=it?1.2:2.5;const dear=it?(i:number)=>{const d=apart(middle(i),it);return d<9?(9-d)*7:0;}:()=>0;mine.run(sheet.ink(0),here,dear,sheet.shut);this.route=[];
+   this.think=it?1.2:2.5;const dear=it?(i:number)=>{const d=apart(middle(i),it);return d<16?(16-d)*6:0;}:()=>0;mine.run(sheet.ink(0),here,dear,sheet.shut);this.route=[];
    // The light over the gate says where the altar is before he has seen it: the gate itself hides it from whoever comes in behind.
    const to=goal??this.bearing(),cell=goal||v.world.w.marks().torii?cellOf(to!):-1;
    if(cell>=0&&cell!==here&&mine.reaches(cell))this.route=mine.way(cell);

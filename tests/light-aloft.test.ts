@@ -67,3 +67,9 @@ test('a door that opens changes the light above the lintel together with the lig
  let same=0;for(let c=0;c<area;c++)if(sight.hangs(area+c))for(let q=0;q<TEXELS**2;q++){const at=(Math.floor(c/sight.columns)*TEXELS+(q>>2))*map.width+c%sight.columns*TEXELS+(q&3),low=read(map,0,at,4.62),up=read(map,1,at,4.62);assert.ok(Math.abs(low-up)<=low*.02+1e-3);if(low>.01)same++;}
  assert.ok(same>20,same+' lit texels above the door');assert.ok(map.dirty.some(r=>r.layer===1),'the upper half is sent to the card as well');
 });
+
+test('a lamp on a tower lights its deck on all sides, whatever walls stand at the foot of the tower',()=>{
+ const layout=createSectorLayout(1,'shrine'),sight=createLampSight('shrine',layout,[]),tower=layout.structures.placed.find(p=>p.kind==='shoro')!,mid=tower.cells[tower.cells.length>>1];
+ const lamp:FieldLamp={x:mid.x*4,y:6.6,z:mid.z*4,floor:4.8,color:[1,1,1],power:6},map=new LampField(sight,[lamp],[],TEXELS,0,undefined,layout.ground);
+ for(const c of tower.cells){const q=((c.z-sight.minZ)*TEXELS+1)*map.width+(c.x-sight.minX)*TEXELS+1;assert.ok(read(map,1,q,5.4)>.02,`${c.x},${c.z}`);}
+});

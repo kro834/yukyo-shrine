@@ -20,7 +20,7 @@ export function* raiseDock(scene:Scene):Generator<void>{
   // The evening hangs where nothing stands before it; its bays share one picture.
   if(wide){const cloth=wide.slice(0,4);for(const [i,b] of cloth.entries()){evening(kit,b,i*4,cloth.length*4,b.narrow?Math.min(top,7):top);yield;}moon(kit,cloth,high,top);yield;}
   // Across from it, or wherever there is room, the old pine that belongs behind every stage.
-  const second=high>7.5?walls.filter(w=>w!==wide&&w.length>=2).sort((a,b)=>+(b[0].d===(wide?.[0].d??0)^1)-+(a[0].d===(wide?.[0].d??0)^1)||b.length-a.length)[0]:undefined;
+  const across=(wide?.[0].d??0)^1,second=high>7.5?walls.filter(w=>w!==wide&&w.length>=2).sort((a,b)=>+(b[0].d===across)-+(a[0].d===across)||b.length-a.length)[0]:undefined;
   if(second){pine(kit,second.slice(0,3),second.every(b=>b.blind&&!b.narrow)?.5:4,Math.min(high-.9,10));yield;}
   let n=0;
   for(const w of walls){

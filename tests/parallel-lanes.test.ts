@@ -78,12 +78,12 @@ void test('the same seed raises the same house, another seed another one',()=>{
 });
 void test('every stretch has exactly one lamp, in its own cell and over something that shines',()=>{
   for(const mobile of [false,true]){
-    const {layout,lamps,of}=lanes(17,mobile),count=new Map<string,number>();
+    const {layout,lamps,pieces}=lanes(17,mobile),count=new Map<string,number>(),shine=pieces.filter(p=>['light','coolLight','washiLit'].includes(p.material));
     for(const l of lamps){const k=Math.round(l.position.x/4)+','+Math.round(l.position.z/4);count.set(k,(count.get(k)??0)+1);assert.ok(layout.grid.has(k),'a lamp outside the house at '+k);}
     for(const c of layout.cells){
       assert.equal(count.get(at(c))??0,c.lamp===true?1:0,`${parallelArea(c.kind)} ${at(c)}`);if(c.lamp!==true)continue;
       const l=lamps.find(o=>Math.round(o.position.x/4)===c.x&&Math.round(o.position.z/4)===c.z)!,y=l.position.y;
-      const bright=of(at(c)).filter(p=>['light','coolLight','washiLit'].includes(p.material)).some(p=>Math.hypot(...[0,1,2].map(i=>{const v=i===1?y:i===0?l.position.x:l.position.z;return Math.max(p.min[i]-v,0,v-p.max[i]);}))<1.1);
+      const bright=shine.some(p=>Math.hypot(...[0,1,2].map(i=>{const v=i===1?y:i===0?l.position.x:l.position.z;return Math.max(p.min[i]-v,0,v-p.max[i]);}))<1.1);
       assert.ok(bright,`${parallelArea(c.kind)} bay ${bayAt(layout,17,c).special} ${at(c)}: light out of nothing`);
     }
   }

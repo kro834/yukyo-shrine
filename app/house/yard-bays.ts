@@ -11,7 +11,7 @@ export type Scene={kit:Kit;yard:Yard;plots:readonly Plot[];/** Runs of bays alon
 /** Null for a yard with no height of its own: under a deck there is only its floor. */
 export function sceneOf(kit:Kit,yard:Yard):Scene|null{
   const {layout}=kit,map=survey(layout),plots=(map.of.get(yard.id)??[]).filter(p=>!p.deck);if(!plots.length)return null;
-  const taken=(x:number,z:number)=>layout.structures.at(x,z)>=0,stubs=new Set(layout.structures.placed.flatMap(p=>p.mouths.flatMap(m=>[...m.stub.map(([x,z])=>x+','+z),m.lane.x+','+m.lane.z])));
+  const taken=(x:number,z:number)=>layout.structures.at(x,z)>=0,stubs=new Set(layout.structures.placed.flatMap(p=>p.mouths.flatMap(m=>[...m.stub.map(([x,z])=>x+','+z),m.lane[0]+','+m.lane[1]])));
   const bay=(p:Plot,d:Dir):Bay|null=>{
     const side=map.side(p,d),n=map.at(p.x+DIR[d][0],p.z+DIR[d][1]);if(side==='structure'||side==='landing'||n?.garden===p.garden)return null;
     return {p,d,f:edgeFrame(kit,p.x,p.z,d),blind:side!=='house',narrow:[-1,0,1].some(i=>[-1,0,1].some(j=>stubs.has((p.x+i)+','+(p.z+j))))};

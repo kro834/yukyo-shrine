@@ -15,7 +15,7 @@ type Place={add:HotelAdd;fixture:HotelFixture;block:Block;p:P;cx:number;cz:numbe
 /** A print on something that stands: `yaw` 0 looks towards −z. */
 function card({kit}:Place,q:Print,x:number,y:number,z:number,w:number,h:number,yaw=0,lying=false){
   if(!kit)return;const [a,v,pw,ph]=q,l=a/SHEET,r=(a+pw)/SHEET,t=1-v/SHEET,b=1-(v+ph)/SHEET,c=Math.cos(yaw),s=Math.sin(yaw),at=(px:number,py:number):[number,number,number]=>lying?[x+px*c-py*s,y,z-px*s-py*c]:[x-px*c,y+py,z+px*s];
-  sheet(kit,'hotelPrint',[at(-w/2,-h/2),at(w/2,-h/2),at(w/2,h/2),at(-w/2,h/2)],lying?[0,1,0]:[-s,0,-c],[l,b,r,b,r,t,l,t]);
+  sheet(kit,'hotelPrint',[at(-w/2,-h/2),at(w/2,-h/2),at(w/2,h/2),at(-w/2,h/2)],lying?[0,1,0]:[-s,0,-c],[l,b,r,b,r,t,l,t],[1,1,1]);
 }
 /** A carpet of its own under the furniture, with its hem all round. */
 function carpet({kit}:Place,x:number,z:number,w:number,d:number,dye:Dye){
@@ -30,7 +30,6 @@ function bedroom(o:Place,type:HotelRoom,beds:HotelBed[]){
     beds.push({x:bx,z,yaw:0,width});block(bx,z,width+.25,2.45,1.13);
     // A quilted head to lean against, framed in oak.
     p(bx,1.02,z-1.12,width+.24,1.30,.07,'hotelOak',.02);const n=width>1.2?5:3,w=(width+.08)/n;for(let i=0;i<n;i++)p(bx-(width+.08)/2+(i+.5)*w,1.08,z-1.075,w-.01,1.02,.07,silk,.025);
-    p(bx,.61,z+.83,width+.03,.03,.46,silk,.012);
     if(bx>x)continue;
     // Twin beds share the table between them: a second one would stand right behind the door in the middle of the wall.
     const tx=bx+width/2+.52;p(tx,.29,z-.65,.62,.46,.56,'hotelOak',.012);p(tx,.54,z-.65,.70,.035,.65,'hotelOak',.012);for(const y of [.18,.40]){p(tx,y,z-.362,.54,.17,.012,'hotelOak',.006);p(tx,y,z-.345,.10,.018,.022,'hotelBrass');}

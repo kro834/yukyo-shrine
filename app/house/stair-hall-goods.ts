@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {seededRandom} from '../seeded-random.ts';
 import {bench} from '../structures/joinery.ts';
 import {hotelSofa} from '../hotel-scenery.ts';
+import {ball} from './stair-hall-hanging.ts';
 import {ALL,NX,NY,NZ,PX,PY,PZ,SIDES,SOFFIT,facing,table,type Bench,type Kit,type Look,type MaterialKey} from './stair-hall-look.ts';
 
 /** What stands along the walls of the aisles, written as one sees it from the room: x to the right, z out of the wall. Returns
@@ -56,7 +57,7 @@ const trunks:Piece=(kit,b,L,random)=>{
   drum(-1.0,.71,.58,.32,.40,'candyBlue');drum(.28,0,.64,.48,.74,'circusRed');drum(1.24,0,.56,.34,.50,'circusIvoryPaint');drum(1.24,.51,.56,.27,.30,'circusRed');return [3.3,1.12,1.1];
 };
 /** The curved pieces of a ring, stacked, and a ball on top that nobody balances on. */
-const curbs:Piece=(kit,b)=>{const fine=!kit.mobile;for(let i=0;i<4;i++)b.box((i%2-.5)*.12,.17+i*.33,.52,2.9,.30,.46,i%2?'circusIvoryPaint':'circusRed',ALL);const r=.42,n=fine?16:8,m=fine?9:5;for(let i=0;i<n;i++)for(let k=0;k<m;k++){const p=(a:number,t:number):[number,number,number]=>[.5+Math.sin(t/m*Math.PI)*Math.cos(a/n*Math.PI*2)*r,1.33+r-Math.cos(t/m*Math.PI)*r,.54+Math.sin(t/m*Math.PI)*Math.sin(a/n*Math.PI*2)*r],a=(i+.5)/n*Math.PI*2,t=(k+.5)/m*Math.PI;facing(b,(i>>1)%2?'candyYellow':'candyBlue',[p(i,k),p(i+1,k),p(i+1,k+1),p(i,k+1)],[Math.sin(t)*Math.cos(a),-Math.cos(t),Math.sin(t)*Math.sin(a)]);}return [3.1,.98,1.4];};
+const curbs:Piece=(kit,b)=>{const fine=!kit.mobile;for(let i=0;i<4;i++)b.box((i%2-.5)*.12,.17+i*.33,.52,2.9,.30,.46,i%2?'circusIvoryPaint':'circusRed',ALL);ball(b,['candyYellow','candyYellow','candyBlue','candyBlue'],.5,1.75,.54,.42,fine?16:8,fine?9:5);return [3.1,.98,1.4];};
 /** Gilded chairs that have been turned up on each other for the night, and stands without music. */
 const chairs:Piece=(kit,b)=>{
   const fine=!kit.mobile,one=(x:number,y:number,z:number,up:1|-1)=>{const Y=(h:number)=>up>0?y+h:y+.98-h;b.box(x,Y(.46),z,.44,.06,.42,'circusRed',ALL);for(const s of [-.19,.19]){b.box(x+s,Y(.23),z+.18,.035,.44,.035,'gold',SIDES);b.box(x+s,Y(.48),z-.19,.035,.96,.035,'gold',ALL);}b.box(x,Y(.92),z-.19,.42,.07,.04,'gold',ALL);if(fine)for(const s of [-.09,0,.09])b.box(x+s,Y(.69),z-.19,.02,.40,.02,'gold',SIDES);};

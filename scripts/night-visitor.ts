@@ -27,7 +27,7 @@ export class Visitor{
  mood='look';light=true;t=0;readonly seen=new Map<number,Seen>();readonly inView:Sighting[]=[];
  readonly used:Record<Use,number>={flash:0,stop:0,ward:0,bell:0,mirror:0};readonly entered=new Set<string>();machines=0;lanterns=0;shut=0;readonly plates=new Set<string>();
  readonly mine=new Flood();readonly theirs=new Flood();private readonly last:Last;
- private errand:Errand|null=null;private wait=0;private spin=0;private startled=0;private fleeing=false;private safeFor=9;private hiding=0;private calmUntil=0;private halt=0;private toss:number|null=null;private aiming=-1;private glance=0;private glanceAt=0;private glanceTo=0;
+ private errand:Errand|null=null;private wait=0;private spin=0;private startled=0;private fleeing=false;private safeFor=9;private hiding=0;private calmUntil=0;private halt=0;private toss:number|null=null;private aiming=-1;private glance=0;private glanceAt=0;private glanceTo=0;private raised=0;private raisedAt=-9;
  private readonly refused=new Map<string,number>();private readonly machineAt=new Map<string,number>();private readonly kana=new Map<number,string>();private readonly told=new Map<string,{colour:string;count:number|null;lean:number|null}>();
  private here:Floor=0;private cell=-1;private room=0;private rethink=0;private wardAt=-9;private duck=0;private rode=0;private kindle=0;private scan=0;private readFor=0;private readKey='';private dodged=0;private willing=true;private moved=0;private readonly pace:Position={x:0,z:0};private paceAt=0;private strodeAt=0;private pacing=0;/** Where he came from, when he hides. */private watchful=0;private blockedAt=-9;private climb:Position|null=null;private flash:boolean;
  constructor(world:World,who:Character,seed:number,flash=true){
@@ -200,9 +200,12 @@ export class Visitor{
   const {w}=this.world,a=w.abilities(),{traits:c}=this;
   if(a.ward>0&&it.distance>4&&it.distance<15&&this.t-this.wardAt>5){this.wardAt=this.t;if(this.random()<c.tools)this.use('ward');}
   const ready=this.ready();
-  if(ready&&it.distance<c.flash){
-   if(this.aiming<0)this.aiming=c.aim+this.random()*.35;this.aiming-=dt;const on=Math.abs(turn(toward(this.p,it)-this.world.camera.rotation.y))<.3;
-   if(on&&this.aiming<=0){this.aiming=-1;this.use('flash');this.rethink=0;return false;}
+  if(this.t-this.raisedAt>3)this.raised=0;
+  // He raises the lamp while it still comes, or it is upon him before he has aimed; but he does not wait long for one that does not come.
+  if(ready&&(it.distance<c.flash||it.distance<c.flash+4&&(this.raised+=dt)<1.2)){
+   this.raisedAt=this.t;
+   if(this.aiming<0)this.aiming=c.aim+this.random()*.35;this.aiming=Math.max(0,this.aiming-dt);const on=Math.abs(turn(toward(this.p,it)-this.world.camera.rotation.y))<.3;
+   if(on&&this.aiming<=0&&it.distance<c.flash){this.aiming=-1;this.use('flash');this.rethink=0;return false;}
    this.feet.rest(dt,toward(this.p,it));return true;
   }
   this.aiming=-1;if(!ready&&it.distance<c.stop&&a.stop.left<=0&&a.stop.active<=0&&this.random()<c.tools*.2)this.use('stop');

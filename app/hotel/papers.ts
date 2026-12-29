@@ -23,7 +23,7 @@ const face=(px:number)=>`600 ${px}px "Yukyo Mincho","Yu Mincho","Hiragino Mincho
 
 function canvas(w:number,h:number):Pen|null{
   if(typeof document==='undefined')return null;
-  const c=document.createElement('canvas');c.width=w;c.height=h;const pen=c.getContext('2d');return pen?.createLinearGradient&&pen.ellipse?pen:null;
+  const c=document.createElement('canvas');c.width=w;c.height=h;const pen=c.getContext?.('2d');return typeof pen?.ellipse==='function'?pen:null;
 }
 /** One leaf of the damask, from its foot at 0,0 upwards. */
 function leaf(p:Pen,x:number,y:number,angle:number,l:number,w:number){
