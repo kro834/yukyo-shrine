@@ -75,7 +75,7 @@ export function createStatus(place:Place,now:Moment,{run,ground,hands,body,tools
     get held(){return tools.stop.active||run.state==='stunned';},
     collection,riteStatus,
     place:()=>search.place(camera.position,now.elevation),
-    objective:()=>objective(now.mode,{...collection(),omen:finale.omenLeft>0,rite:riteStatus(),search:search.line(camera.position,now.elevation,run.elapsed)||undefined}),
+    objective:()=>objective(now.mode,{...collection(),omen:finale.omenLeft>0,rite:riteStatus(),inRing:finale.inRing(),search:search.line(camera.position,now.elevation,run.elapsed)||undefined}),
     focus:()=>reach.focus,known:()=>threat.known,noticeLevel:threat.noticeLevel,
     nightStatus(){
       const h=hour,{clock}=night;h.phase=clock.phase;h.name=PHASE_NAMES[clock.phase];h.state=clock.state;h.left=clock.left;h.warningIn=clock.warningIn(run.elapsed);h.fraction=clock.fraction;h.tolls=clock.tolls;h.startTolls=clock.config.startTolls;
