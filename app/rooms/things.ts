@@ -74,7 +74,7 @@ export function chest(c:Craft,at:Pose,w=1,h=.95,d=.44,rows=3){
 /** What stands along the walls of the corners that nobody furnished: one or two quiet things a room, never a store of them.
  * The wall lies at z 0, the thing on the −z side of it, `x` metres from the corner. */
 export type Trifle=(r:Setting,c:Nook,x:number)=>void;
-const against=(c:Nook,x:number,w:number,d:number,h:number,make:()=>void,solid=true)=>{c.pose({x:-x,z:-d/2-.02},make);if(solid)c.block(-x,-d/2-.02,w,d,h);};
+const against=(c:Nook,x:number,w:number,d:number,h:number,make:()=>void)=>{c.pose({x:-x,z:-d/2-.02},make);const deep=Math.min(d+.02,c.deep);c.block(-x,-deep/2,w,deep,h);};
 export const TRIFLES={
   chest:((r,c,x)=>against(c,x,1.06,.46,1,()=>chest(c,{ry:0},1,r.between(.8,1.1)))) as Trifle,
   leaves:((r,c,x)=>against(c,x,1.5,.34,1.9,()=>{for(let i=0;i<3;i++)leaf(c,{x:-.32+i*.3+r.between(-.05,.05),z:.10-i*.10,rx:.075+i*.012},.86,1.84,i===1?'plaster':'paper',i!==1);})) as Trifle,

@@ -88,7 +88,7 @@ function grille(f:Face){
   for(let i=0;i<n;i++)f.box(-1.4+(i+.5)*2.8/n,1.02,-.06,.026,2.0,.026,'steel',f.IN|f.SIDES);for(const y of [.08,1.02,1.94])f.box(0,y,-.05,2.8,.06,.05,'steel',f.IN|4|8);f.box(0,1.02,-.03,.12,.20,.05,'gold',f.IN|f.SIDES|4|8);
   // Steps beyond it lead up, and the light comes down over them.
   if(d>.5)for(let i=0;i<4;i++)f.box(0,.13+i*.26,-.34-i*.13,2.8,.26,.13,'concrete',f.IN|4);
-  f.glow(0,1.9,.34,PLATFORM);
+  f.solid(0,2.42,.04,1.5,.30,.04,'steel');f.strip(0,2.42,.044,1.42,.22,'coolLight');f.glow(0,2.40,.36,PLATFORM);
 }
 /** Machines for tickets. All of them ask for the same amount. */
 function tickets(f:Face){

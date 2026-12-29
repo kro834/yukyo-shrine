@@ -15,7 +15,8 @@ function dado(b:Bay,hole?:Hole){
   const {s}=b,[a,z]=reach(b),d=b.u-b.near+.04,m=b.near+d/2,cut=hole&&hole[2]<DADO,one=(t0:number,t1:number,f:number)=>s.box('concreteWall',(t0+t1)/2,DADO/2,m,t1-t0,DADO,d,f);
   if(cut){one(a,hole[0],F|T|R);one(hole[1],z,F|T|L);}else one(a,z,F|T);
 }
-function clad(b:Bay,hole?:Hole){dado(b,hole);sheets(b,DADO,b.top,hole);}
+/** Foot, iron, and an angle along the ceiling that hides where the waves end. */
+function clad(b:Bay,hole?:Hole){dado(b,hole);sheets(b,DADO,b.top,hole);const [a,z]=reach(b);b.s.box('steel',(a+z)/2,b.top-.07,b.u-.045,z-a,.14,.09,F|U);}
 function quiet(b:Bay,other:boolean){clad(b);const [a,z]=reach(b),{s}=b;s.box('steel',(a+z)/2,2.32,b.u-.05,z-a,.12,.07,F|T|U);if(other&&!b.low){s.bar('rust',[-2,1.18,b.near+.06],[2,1.18,b.near+.06],.045,6);for(const t of [-1.2,1.2])s.box('steel',t,1.18,b.near+.09,.05,.16,.10,F|L|R);}}
 /** A column of the frame, flanges and web, with the plate that carries the truss. */
 function column(b:Bay){

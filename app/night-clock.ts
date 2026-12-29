@@ -7,7 +7,8 @@ export const PHASE_NAMES=['宵の刻','夜半の刻','丑三つ時'] as const;
 export type NightConfig={tollSeconds:number;warnSeconds:number;huntSeconds:number;lullSeconds:number;hunters:number;sleepers:readonly [number,number];blueBalance:readonly [number,number,number];fog:readonly [number,number,number];pickup:{blue:number;red:number};capture:number;calmAfterCapture:number;purify:{blue:number;red:number};deferMax:number;firstWarningAfter:number;startTolls:number};
 export type NightInput={liveDt:number;elapsed:number;chasing:boolean;riding:boolean;player:Position;floor:number};
 export type NightEvent=|{kind:'warning';origin:Position;floor:number;first:boolean}|{kind:'toll';tolls:number;phase:NightPhase;origin:Position;floor:number;wake:number}|{kind:'hunt-end';survived:boolean}|{kind:'lull-end'};
-const MODE_NIGHT={normal:{tollSeconds:150,hunters:2,sleepers:[3,2]},hard:{tollSeconds:130,hunters:3,sleepers:[2,2]},nightmare:{tollSeconds:110,hunters:4,sleepers:[2,1]}} as const;
+/** What the mode decides of the bell. */
+export const MODE_NIGHT={normal:{tollSeconds:150,hunters:2,sleepers:[3,2]},hard:{tollSeconds:130,hunters:3,sleepers:[2,2]},nightmare:{tollSeconds:110,hunters:4,sleepers:[2,1]}} as const;
 /** Harder nights burn more incense for a capture and leave less time to get away from it. */
 const MODE_CAPTURE={normal:{capture:.25,calmAfterCapture:45},hard:{capture:.35,calmAfterCapture:35},nightmare:{capture:.45,calmAfterCapture:25}} as const;
 const MAX_FRACTION=.999,CAPTURE_CEILING=.95,BURN_HOLD=10,EPSILON=1e-9;

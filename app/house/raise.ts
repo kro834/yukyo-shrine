@@ -1,3 +1,4 @@
+import {planBays} from '../opera/bays.ts';
 import * as THREE from 'three';
 import {createBuildKit} from '../build-kit.ts';
 import {caveDeckLimit,createCaveSurfaces} from '../cave-surfaces.ts';
@@ -32,7 +33,6 @@ import type {StructurePlan} from '../structures/types.ts';
 import {SECOND_DECK} from '../vertical-layout.ts';
 import {buildStructures,withoutStructures} from '../structures/index.ts';
 import {createWallPostCollector} from '../wall-posts.ts';
-import {waterFinish} from '../water-finish.ts';
 import {raiseLeaves} from '../leaf-picture.ts';
 import {createWorldMaterials,type MaterialKey} from '../world-materials.ts';
 import {fogReach} from '../world-sight.ts';
@@ -92,7 +92,7 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   const names=signPicture(layout.plan.buildings.map(b=>b.name));if(names){mats.sign.map=names;mats.sign.color.set('#ffffff');}
   if(stage==='outer')box(0,-2.75,0,440,.3,440,'earth');
   if(landforms)for(const surface of landforms.surfaces)add(surface.geometry,surface.material);
-  yield 'cells';for(const c of layout.cells){yield;kit.stand(c.x,c.z);buildCell(kit,c);}
+  if(kit.gothic)yield* planBays(kit);yield 'cells';for(const c of layout.cells){yield;kit.stand(c.x,c.z);buildCell(kit,c);}
   const posts=createWallPostCollector();
   // Where the house opens onto a garden there is no wall: rails and lattices come with their roofs.
   for(const w of layout.walls){if(w.open)continue;yield;kit.stand(...insideOf(w));buildWall(kit,w,posts);}
@@ -102,8 +102,7 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   for(const raise of [raiseSections,raiseEnds,raiseBoards,raiseRails,raiseEaves,raiseGreatCourts,raiseGardenGround,raiseYardThings,raiseLofts,raiseGateFrames]){yield* raise(kit);kit.level(0);kit.air=null;kit.ground=true;kit.floor=0;}
   // The pool of the old cistern lies in a court of its building; a world without such a court has none.
   const {pool,gardens:courts}=layout.plan,poolCourt=pool?courts.find(g=>g.cells.some(([x,z])=>Math.abs(x*4-pool.x)<=2&&Math.abs(z*4-pool.z)<=2)):undefined;
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(4.85,6.85),new THREE.MeshPhysicalMaterial({color:'#17332f',metalness:0,roughness:.13,ior:1.333,clearcoat:0}));water.material.name='pool';water.rotation.x=-Math.PI/2;water.visible=!!poolCourt;if(pool&&poolCourt)water.position.set(pool.x,(layout.relief.gardens[poolCourt.id]?.ground??0)+.024,pool.z);scene.add(water);
-  waterFinish(water.material,waterClock);
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(4.85,6.85),/** The water of all other courts: a finish of its own made this one shine like paint beside them. */mats.pond);water.rotation.x=-Math.PI/2;water.visible=!!poolCourt;if(pool&&poolCourt)water.position.set(pool.x,(layout.relief.gardens[poolCourt.id]?.ground??0)+.024,pool.z);scene.add(water);
   const furnishings:Furnishings={scanned:[],beds:[]};
   if(stage==='outer')for(const r of exteriorRoofSites(layout.rooms,layout.cells)){
     const x=(r.x1+r.x2)*2,z=(r.z1+r.z2)*2,y=r.h+.24;
@@ -129,7 +128,7 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   yield;kit.ground=true;kit.floor=0;buildThresholds(kit);kit.ground=false;
   const staticTiles:{mesh:THREE.Mesh;region:number;material:MaterialKey}[]=[];
   const hoist=structures?.placed.find(p=>p.kind==='hoist')?.point(0,2);
-  for(const deck of DECKS){kit.floor=deck[1];for(const c of deck[0].cells){yield;buildDeckCell(kit,deck,c);}yield;yield* buildDeckWalls(kit,deck,hoist);yield;}
+  for(const deck of DECKS){kit.floor=deck[1];for(const c of deck[0].cells){yield;buildDeckCell(kit,deck,c,hoist);}yield;yield* buildDeckWalls(kit,deck,hoist);yield;}
   buildDeckFurniture(kit);yield;buildHighStairs(kit);yield;
   if(structures){kit.ground=true;kit.floor=0;yield* buildStructures(kit,structures);kit.ground=false;}
   const roofed=new Set(stage==='outer'?exteriorRoofSites(layout.rooms,layout.cells).flatMap(r=>{const out:string[]=[];for(let x=r.x1;x<=r.x2;x++)for(let z=r.z1;z<=r.z2;z++)out.push(x+','+z);return out;}):[]);

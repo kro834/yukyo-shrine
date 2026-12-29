@@ -35,10 +35,12 @@ export function octant(from:Position,to:Position):number{
 export const COUNT_WORDS:readonly string[]=['一','二','三','四','五','六'];
 export const COLOUR_WORDS:Readonly<Record<Colour,string>>={blue:'青',red:'赤',gold:'金'};
 type Read={colour:Colour;count:number;lean:number|null;upstairs:boolean};
+/** Said while no lantern of the house burns. */
+export const LIGHT_ONE='消えた辻行灯に火を移せ';
 /** The line under the first objective. `reading` is what the lantern of the visitor's own district says, null while it is dark. */
 export function searchLine(s:{elapsed:number;floor:number;kana:string;colour:Colour;anyLit:boolean;reading:Read|null}):string{
  if(s.elapsed<12)return '青は青い辻の襖の奥、赤は赤い辻、金は横丁';
- if(!s.anyLit)return '消えた辻行灯に火を移せ';
+ if(!s.anyLit)return LIGHT_ONE;
  if(s.floor>=1)return 'この層に行灯はない。闇で探せ';
  const r=s.reading;if(!r)return s.kana+'の辻 · 行灯はまだ暗い';
  const word=COLOUR_WORDS[r.colour];

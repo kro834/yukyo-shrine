@@ -9,7 +9,7 @@ export type Found={list:Find[];/** rooms opened, how many of them held something
 type Look={t:number;p:Position;floor:number;metres:number;rooms:ReadonlySet<string>;machines:number;room:string|null;over:boolean};
 /** A machine under the same hand again within so many metres is the same machine. */
 const SAME=12;
-const told=(c:WorldCue):{kind:FindKind;what:string}|null=>c.kind==='pickup'?{kind:'bead',what:c.color}:c.kind==='note'?{kind:'note',what:c.id}:c.kind==='mirror-pickup'?{kind:'mirror',what:''}:c.kind==='item'&&c.action==='pickup'?{kind:'tool',what:c.item}:c.kind==='lantern'&&c.act==='lit'?{kind:'lantern',what:`${c.kana} ${c.colour} ${c.count}`+(c.lean===null?'':' → '+c.lean)}:c.kind==='say'&&c.line.includes('見渡した')?{kind:'works',what:'lookout'}:null;
+const told=(c:WorldCue):{kind:FindKind;what:string}|null=>c.kind==='pickup'?{kind:'bead',what:c.color}:c.kind==='note'?{kind:'note',what:c.id}:c.kind==='mirror-pickup'?{kind:'mirror',what:''}:c.kind==='item'&&c.action==='pickup'?{kind:'tool',what:c.item??''}:c.kind==='lantern'&&c.act==='lit'?{kind:'lantern',what:`${c.kana} ${c.colour} ${c.count}`+(c.lean===null?'':' → '+c.lean)}:c.kind==='say'&&c.line.includes('見渡した')?{kind:'works',what:'lookout'}:null;
 export class Finds{
  readonly list:Find[]=[];readonly gaps:number[]=[];private at=0;private from=0;private since=0;private row=0;private worst=0;private rooms=0;private full=0;private open:{key:string;found:boolean}|null=null;private machines=0;private readonly worked:Position[]=[];private closed=false;
  step(l:Look,cues:readonly WorldCue[]){

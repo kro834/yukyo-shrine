@@ -1,3 +1,4 @@
+import {sceneName} from './rooms/index.ts';
 import {HOTEL_AREAS,HOTEL_ROOMS,hotelArea} from './hotel-layout.ts';
 import {MOUNTAIN_AREAS,mountainArea,mountainAltitude} from './mountain-plan.ts';
 import {PARALLEL_AREAS,parallelArea} from './parallel-world.ts';
@@ -35,7 +36,7 @@ function houseNames(stage:StageId,layout:ReturnType<typeof createSectorLayout>):
     case 'parallel':return (p,elevation)=>STOREYS[storey(elevation)]+PARALLEL_AREAS[parallelArea(kindAt(p))];
     case 'error':return (p,elevation)=>{
       if(elevation>4.5)return elevation>9.3?'三層 · 面裏の桟敷':'二層 · 終わらない橋掛かり';
-      const r=roomAt(p);return r?horrorArea(r.themeId)?.name??'無終の能舞台':within('歪んだ舞台裏の回廊',p);
+      const r=roomAt(p);return r?sceneName(stage,layout,r)??horrorArea(r.themeId)?.name??'無終の能舞台':within('歪んだ舞台裏の回廊',p);
     };
     case 'circus':return (p,elevation)=>{
       if(elevation>4.5)return elevation>9.3?'三層 · 吊り道具の回廊':'二層 · 空中桟橋';
@@ -47,7 +48,7 @@ function houseNames(stage:StageId,layout:ReturnType<typeof createSectorLayout>):
     const level=storey(elevation);if(level)return STOREYS[level]+deckTheme(p,level===2?2:1);
     const r=layout.expansionAreas.find(r=>inside(r,p)),kind=cellAt(p)?.kind;
     if(gothic)return !r?within(ORCHESTRA_AREA_NAMES[kind??'hall']??'音楽堂',p):r.themeId?.startsWith('orchestra-')?horrorArea(r.themeId)?.name??'音楽堂':(ORCHESTRA_AREA_NAMES[kind??'hall']??'音楽堂')+' · '+number(r);
-    if(r)return (layout.sectors.find(s=>inside(s,p))?.kind==='yokocho'?'宵闇横丁 · ':'')+(horrorArea(r.themeId)?.name??AREA_THEMES[(Number(number(r))-1)%9]+' · '+number(r));
+    if(r)return (layout.sectors.find(s=>inside(s,p))?.kind==='yokocho'?'宵闇横丁 · ':'')+(sceneName(stage,layout,r)??horrorArea(r.themeId)?.name??AREA_THEMES[(Number(number(r))-1)%9]+' · '+number(r));
     if(stage==='abyss'&&kind==='field')return within('埋没した排水路',p);
     if(stage==='abyss'&&kind==='yokocho')return within('地底の封鎖横丁 · 最危険',p);
     const landform=kind==='field'?layout.landforms.find(r=>Math.abs(p.x-r.cx*4)<=34&&Math.abs(p.z-r.cz*4)<=34):undefined;

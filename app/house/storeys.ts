@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type {Cell} from '../shrine-layout.ts';
 import {SECOND_DECK,THIRD_DECK,HIGH_STAIRS,highCaps,deckTheme} from '../vertical-layout.ts';
-import {hotelLamp,hotelSofa} from '../hotel-scenery.ts';
+import {hotelSofa} from '../hotel-scenery.ts';
 import {raiseHotelCell} from '../hotel/cells.ts';
 import {raiseUpperSide} from '../hotel/lanes.ts';
 import {DIR} from '../corridor-plans.ts';
@@ -13,17 +13,20 @@ export const DECKS=[[SECOND_DECK,4.8,1],[THIRD_DECK,9.6,2]] as const;
 export type Deck=(typeof DECKS)[number];
 
 /** Floor, ceiling and lamp of one deck cell. */
-export function buildDeckCell(kit:Kit,[deck,y,level]:Deck,c:Cell){
+export function buildDeckCell(kit:Kit,[deck,y,level]:Deck,c:Cell,gap?:{x:number;z:number}){
   const {hotel,mountain,parallel,add,box,fixture,lantern}=kit;
   const x=c.x*4,z=c.z*4,hole=level===2&&HIGH_STAIRS.some(s=>x>=s.minX&&x<=s.maxX&&z>=s.minZ&&z<=s.maxZ);
   const theme=deckTheme({x,z},level),floor:MaterialKey=theme==='濡れ縁'?'stone':theme==='石蔵'?'concrete':'planks';
   if(hotel){const stairOpen=HIGH_STAIRS.some(s=>x>=s.minX&&x<=s.maxX&&z>=s.minZ&&z<=s.maxZ);raiseHotelCell(kit,{...c,kind:level===2?'yokocho':'passage'},{floor:y,open:deckOpen(deck,c),bare:hole,runner:false,ceiling:!(stairOpen&&level===1),lit:(c.x*3+c.z*5)%5===0});return;}
   if(parallel){layDeck(kit,c,deck.grid,y,hole);return;}
-  if(!hole)box(x,y-.12,z,4,.24,4,floor);
+  // Walls and a ceiling close these storeys: only where the 水昇り swings in does one see into them from below.
+  const inner=!mountain&&!(gap&&level===1&&Math.hypot(gap.x-x,gap.z-z)<16);
+  kit.inner=inner&&floor==='planks';if(!hole)box(x,y-.12,z,4,.24,4,floor);kit.inner=false;
   const stairOpening=HIGH_STAIRS.some(s=>x>=s.minX&&x<=s.maxX&&z>=s.minZ&&z<=s.maxZ);
   if(!mountain&&(!stairOpening||level===2))box(x,y+4.3,z,4,.2,4,'dark');
-  if(!hole)box(x,y+.005,z,.02,.012,4,'dark');
-  if(!stairOpening){if(!mountain&&(c.x+c.z)%2===0){box(x,y+4.02,z,4,.18,.13,'wood');box(x,y+4.05,z,.12,.12,4,'wood');}if((c.x+c.z)%5===0)lantern(x,y+3.2,z);}
+  kit.inner=inner;if(!hole)box(x,y+.005,z,.02,.012,4,'dark');
+  if(!stairOpening){if(!mountain&&(c.x+c.z)%2===0){box(x,y+4.02,z,4,.18,.13,'wood');box(x,y+4.05,z,.12,.12,4,'wood');}if((c.x+c.z)%5===0){lantern(x,y+3.2,z);box(x,y+3.86,z,.02,.70,.02,'dark');}}
+  kit.inner=false;
 }
 
 const deckOpen=(deck:Deck[0],c:{x:number;z:number})=>DIR.map(([dx,dz])=>deck.grid.has((c.x+dx)+','+(c.z+dz)));

@@ -73,10 +73,10 @@ function clocktower(o:Out){
   for(const s of [-1,1]){const lay=(g:THREE.BufferGeometry,r:number,key:MaterialKey)=>o.put(s>0?g:g.rotateY(Math.PI),t,3.32,u-s*(.095+r),key);lay(new THREE.CircleGeometry(.38,n),0,'light');for(const [turn,long,wide] of [[m/720,.21,.045],[m%60/60,.31,.03]])lay(new THREE.PlaneGeometry(wide,long).translate(0,long*.4,0).rotateZ(-turn*Math.PI*2),.006,'black');}
   o.lamp(t,3.1,1.9,DUSK);
 }
-/** A tree in a concrete box, clipped to a ball that is a little too round. */
+/** A tree in a concrete box, clipped to a cube. Not a leaf stands out. */
 function tree(o:Out){
   slab(o,-.2,1.9,1.5);const u=2.85,n=o.fine?7:5;o.box(-.2,.30,u,1.5,.52,1.2,'concreteWall');o.box(-.2,.565,u,1.36,.01,1.16,'earth',PY);o.put(new THREE.CylinderGeometry(.05,.09,1.9,n,1,true),-.2,1.45,u,'hotelOak');
-  o.put(new THREE.SphereGeometry(.68,o.fine?20:12,o.fine?14:8),-.2,2.55,u,'parallelGreen');o.put(new THREE.SphereGeometry(.27,o.fine?12:8,o.fine?8:5),.28,.74,u+.2,'parallelGreen');
+  o.box(-.2,2.55,u,1.22,1.22,1.22,'parallelGreen',ALL);o.box(.30,.75,u+.2,.36,.36,.36,'parallelGreen');
   post0(o,true,1.45);
 }
 /** A drinking fountain and a slide that ends over the water. */

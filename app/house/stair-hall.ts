@@ -1,5 +1,6 @@
 import {upperPartitions} from '../annex.ts';
 import {DIR} from '../corridor-plans.ts';
+import {raiseHotelSides} from '../hotel/lanes.ts';
 import type {Cell} from '../shrine-layout.ts';
 import {SECOND_DECK} from '../vertical-layout.ts';
 import {BOAT,boatCeiling,covered,seam} from './cells.ts';
@@ -20,6 +21,8 @@ export function buildHallCell(kit:Kit,c:Cell){
   if(!underFlight(c.x,c.z))if(kit.mountain)box(x,-.19,z,4,.38,4,L.floor,PY);else box(x,-.14,z,4,.28,4,L.floor,PY);
   if(neck(c)){box(x,LOW+.03,z,4,.06,4,L.lid,NY);box(x,LOW-.08,z,3.8,.16,.14,L.beam,DOWN_Z);}
   else if(!overHole(c.x,c.z)){box(x,TOP+.12,z,4,.24,4,L.lid,NY|PY);box(x,TOP-.10,z,4,.20,.18,L.beam,DOWN_Z);if(!kit.mobile)box(x,TOP-.05,z+2,4,.10,.10,L.beam,DOWN_Z);}
+  // The hotel dresses its walls cell by cell.
+  if(kit.hotel)raiseHotelSides(kit,c.x,c.z);
   DIR.forEach(([dx,dz])=>{
     const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||hallCell(n))return;
     const from=covered(kit,n)?seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0):Math.min(n.h,4.2),low=Math.min(from,own),high=Math.max(from,own);if(high-low<.03)return;

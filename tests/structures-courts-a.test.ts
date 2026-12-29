@@ -45,7 +45,7 @@ test('every court is built inside its budget, in small steps, of pieces a corrid
   finish(kind.build(kit,placed,skin(stage,fine)),()=>{assert.ok(seen.triangles-before<=1500,label+' step of '+(seen.triangles-before));before=seen.triangles;});
   const {view,meshes}=own(stage,placed,fine),hung=meshes.reduce((n,m)=>n+m.geometry.index!.count/3,0),tris=COURTS[stage]!.tris;
   assert.ok(seen.triangles+hung<=(fine?tris.high:tris.phone),`${label}: ${seen.triangles} + ${hung}`);assert.ok(seen.crown<=tris.crown,label+' crown '+seen.crown);
-  assert.ok(seen.longest<=7.9,label+' piece of '+seen.longest);assert.equal(seen.bad,0);assert.deepEqual(seen.lamps.map(l=>l.power),stage==='orchestra'?[5,5]:[3],label+' lamps');assert.ok(meshes.length<=2,'at most two draws of its own');
+  assert.ok(seen.longest<=7.9,label+' piece of '+seen.longest);assert.equal(seen.bad,0);assert.deepEqual(seen.lamps.map(l=>l.power),stage==='orchestra'?[5,5,10,7,7]:[3],label+' lamps');assert.ok(meshes.length<=2,'at most two draws of its own');
   for(const m of meshes)for(const v of m.geometry.getAttribute('position').array)assert.ok(Number.isFinite(v));
   view.dispose();assert.equal(meshes.length,0);
  }

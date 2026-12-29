@@ -4,16 +4,19 @@ type Tone={f:number;to?:number;type?:OscillatorType;t:number;attack?:number;deca
 type Hiss={t:number;attack?:number;decay:number;gain:number;type:BiquadFilterType;f:number;to?:number;q?:number};
 export type Instrument={tone(o:Tone):void;hiss(o:Hiss):void;bell(f:number,t:number,gain:number,decay:number):void};
 /** What the house sounds like when it moves by itself or under the visitor's hand. A mask's hand is never among it. */
-export function houseSound(what:HouseSound,t:number,near:number,voice:(gain:number,wet:number)=>Instrument,random:()=>number){
+export function houseSound(what:HouseSound,t:number,near:number,voice:(gain:number,wet:number)=>Instrument,random:()=>number,/** by the visitor's own shoulder: it is open before a bell's gate has begun to move */pushed=false){
   switch(what){
     // Old wood in a waxed groove, as long as the leaf runs, and the small latch where it ends.
     case 'leaf':{const s=voice(.24*near,.2),f=430*(.93+random()*.14);s.hiss({t,attack:.06,decay:.32,gain:.8,type:'bandpass',f,to:f*1.5,q:1.1});s.hiss({t:t+.02,attack:.05,decay:.3,gain:.35,type:'lowpass',f:240});s.tone({f:196,to:150,t:t+.4,attack:.002,decay:.07,gain:.55,type:'triangle'});s.hiss({t:t+.4,attack:.002,decay:.03,gain:.3,type:'bandpass',f:1700,q:2});break;}
     // Heavier, without wax, and it stops against its pocket.
-    case 'gate':{const s=voice(.4*near,.45),f=210*(.94+random()*.12);s.hiss({t,attack:.3,decay:1.9,gain:.7,type:'bandpass',f,to:f*1.25,q:1.6});for(let i=0;i<4;i++)s.hiss({t:t+.25+i*.42+random()*.09,attack:.03,decay:.13,gain:.42-i*.06,type:'bandpass',f:f*1.9-i*14,q:11});s.tone({f:104,to:66,t:t+2.2,attack:.003,decay:.2,gain:.9});s.hiss({t:t+2.2,attack:.003,decay:.05,gain:.35,type:'lowpass',f:900});break;}
+    case 'gate':{const s=voice(.4*near,.45),f=210*(.94+random()*.12);
+      if(pushed){s.hiss({t,attack:.05,decay:.42,gain:1.1,type:'bandpass',f:f*1.1,to:f*1.7,q:1.3});s.hiss({t:t+.08,attack:.03,decay:.16,gain:.5,type:'bandpass',f:f*2.1,q:9});s.tone({f:112,to:70,t:t+.42,attack:.003,decay:.18,gain:.8});s.hiss({t:t+.42,attack:.003,decay:.05,gain:.6,type:'bandpass',f:640,q:1.2});break;}
+      // Under way for 2.2 s and heard as long as that: five draws, each taking over from the one before.
+      for(let i=0;i<5;i++)s.hiss({t:t+i*.4,attack:.2,decay:.75,gain:.62+(i%2)*.14,type:'bandpass',f:f*(1+i*.05),q:1.6});for(let i=0;i<4;i++)s.hiss({t:t+.25+i*.42+random()*.09,attack:.03,decay:.13,gain:.42-i*.06,type:'bandpass',f:f*1.9-i*14,q:11});s.tone({f:104,to:66,t:t+2.2,attack:.003,decay:.2,gain:.9});s.hiss({t:t+2.2,attack:.003,decay:.06,gain:.7,type:'bandpass',f:620,q:1.1});break;}
     // The cord runs, the slats follow one after another.
     case 'blind':{const s=voice(.26*near,.3);s.hiss({t,attack:.1,decay:1.3,gain:.35,type:'bandpass',f:620,to:900,q:3});for(let i=0;i<9;i++)s.hiss({t:t+.08+i*.15+random()*.03,attack:.002,decay:.035,gain:.75-i*.05,type:'bandpass',f:2100+i*70+random()*200,q:4});break;}
     // Two beams fall into place far inside: everywhere at once, so it has no direction.
-    case 'swap':{const s=voice(.5,.85);[0,.34].forEach((at,i)=>{s.tone({f:62-i*8,to:38-i*4,t:t+at,attack:.004,decay:.55,gain:1-i*.25});s.hiss({t:t+at,attack:.003,decay:.09,gain:.4-i*.12,type:'lowpass',f:420});});s.tone({f:124,to:88,t,attack:.003,decay:.2,gain:.3,type:'triangle'});break;}
+    case 'swap':{const s=voice(.5,.85);[0,.34].forEach((at,i)=>{s.tone({f:62-i*8,to:38-i*4,t:t+at,attack:.004,decay:.55,gain:1-i*.25});s.hiss({t:t+at,attack:.003,decay:.09,gain:.4-i*.12,type:'lowpass',f:420});s.hiss({t:t+at,attack:.002,decay:.07,gain:1.3-i*.4,type:'bandpass',f:880-i*180,q:1.8});s.tone({f:392-i*62,to:290-i*46,t:t+at,attack:.002,decay:.1,gain:.42-i*.12,type:'triangle'});});s.tone({f:124,to:88,t,attack:.003,decay:.2,gain:.3,type:'triangle'});break;}
   }
 }
 /** What a structure sounds like. `near`: 1 at arm's length, less farther off; `voice` opens an instrument at that place;

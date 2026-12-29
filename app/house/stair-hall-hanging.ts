@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {seededRandom} from '../seeded-random.ts';
 import {bench} from '../structures/joinery.ts';
-import {ALL,MID,NX,NY,NZ,PX,PY,PZ,SIDES,TOP,VOID,facing,table,type Bench,type Kit,type Look,type MaterialKey,type P3} from './stair-hall-look.ts';
+import {ALL,MID,NY,PY,SIDES,TOP,VOID,facing,table,type Bench,type Kit,type Look,type MaterialKey,type P3} from './stair-hall-look.ts';
 
 /** The one large thing in the void of every place. It is written round (0, 0) and hangs over the middle; nothing of it moves, and
  * nothing of it comes lower than the tallest mask is high. */

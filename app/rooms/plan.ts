@@ -27,7 +27,8 @@ export const number=(room:Pick<Room,'id'>)=>Number(room.id.slice(-2));
 const halves=(r:RoomSize)=>[(r.x2-r.x1+1)*CELL/2,(r.z2-r.z1+1)*CELL/2] as const;
 /** Quarter turns for the corner with these signs: (x,z) → (−z,x) at every turn. */
 const turnOf=(sx:number,sz:number)=>sx>0?sz>0?0:3:sz>0?1:2;
-const errorEnd=(themeId='')=>themeId==='error-noh'||themeId==='error-bridge'?-1:1;
+/** The wall at which both pieces of an error room stood, by its first name. */
+const errorEnd=(themeId='')=>['error-noh','error-bridge','error-dressing'].includes(themeId)?-1:1;
 
 export function groundsOf(room:RoomSize,stage:StageId):Grounds{
   const [hw,hd]=halves(room),spot=(sx:number,sz:number,cx:number,cz:number,half:number):Spot=>({x:sx*cx,z:sz*cz,half,turn:turnOf(sx,sz)});

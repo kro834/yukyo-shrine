@@ -78,7 +78,8 @@ export const BearingStrip=memo(function BearingStrip(){
   watch.observe(el);return()=>watch.disconnect();
  },[]);
  // A lantern leans to one of the eight directions, so its flame stands beside that name; the band may show the name twice.
- const leans=(octant:number)=>reading?.lean===octant?reading.colour:undefined;
+ // Only once nothing is left here: a flame that points away contradicts the lantern that has just said 'behind these doors'.
+ const leans=(octant:number)=>reading&&!reading.count&&reading.lean===octant?reading.colour:undefined;
  return <div className="strip" ref={root} data-incense={incense} aria-hidden="true">
   <div className="strip-window"><div className="strip-band" ref={band}>
    <svg>{NAMES.map(n=><text key={n.x} x={n.x+'%'} y="100%" dy="-.3em" data-cardinal={n.cardinal||undefined} data-c={leans(n.octant)}>{OCTANTS[n.octant]}</text>)}</svg>

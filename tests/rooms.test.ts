@@ -14,12 +14,12 @@ import {layoutOf} from './house-bench.ts';
 
 const STAGES=['shrine','outer','abyss','error'] as const,SIZES=[[3,3],[4,3],[3,4],[4,4]] as const;
 /** A room somewhere in the plain, empty, with a ceiling. `kind` is the ground a sentence asks for. */
-function lay(stage:StageId,kind:string,[w,d]:readonly [number,number],id:string,main:0|1,mobile:boolean,end='error-mirror'){
+function lay(stage:StageId,kind:string,[w,d]:readonly [number,number],id:string,main:0|1,mobile:boolean,{end='error-mirror',wing='hall' as Cell['kind'],hand=0}={}){
   const room:Room={id:kind==='pillar'?'expansion-02':'expansion-01',x1:50,x2:49+w,z1:-20,z2:d-21,h:3.8,style:'store',themeId:stage==='error'?end:kind==='bare'?'cocoons':undefined},grid=new Map<string,Cell>(),obstacles:Obstacle[]=[],around:number[]=[];
-  for(let x=room.x1;x<=room.x2;x++)for(let z=room.z1;z<=room.z2;z++)grid.set(x+','+z,{x,z,h:3.8,kind:'hall'});
-  const kit=createBuildKit({stage,seed:3,layout:{relief:FLAT,grid,walls:[],rooms:[room]} as never,mobile,obstacles,site:{} as Site});let triangles=0;
-  const x=(room.x1+room.x2)*2,z=(room.z1+room.z2)*2;assert.ok(furnish(kit,room,false,{scene:id,main:mainOf(room,stage,main),seed:w*31+d*7+main}));
-  for(const b of kit.batch.build()){if(!b)continue;triangles+=b.geometry.index!.count/3;const p=b.geometry.getAttribute('position');for(let i=0;i<p.count;i++){const px=p.getX(i),py=p.getY(i),pz=p.getZ(i);assert.ok(Number.isFinite(px+py+pz),`${id}: no number in ${b.material}`);around.push(px-x,py,pz-z);}b.geometry.dispose();}
+  for(let x=room.x1;x<=room.x2;x++)for(let z=room.z1;z<=room.z2;z++)grid.set(x+','+z,{x,z,h:3.8,kind:wing});
+  const kit=createBuildKit({stage,seed:3,layout:{relief:FLAT,grid,walls:[],rooms:[room]} as never,mobile,obstacles,site:{cave:{heightAt:()=>3.7}} as unknown as Site});let triangles=0;
+  const x=(room.x1+room.x2)*2,z=(room.z1+room.z2)*2;assert.ok(furnish(kit,room,false,{scene:id,main:mainOf(room,stage,main),seed:w*31+d*7+main+hand*977}));
+  for(const b of kit.batch.build()){if(!b)continue;triangles+=b.geometry.index!.count/3;const p=b.geometry.getAttribute('position'),n=b.geometry.getAttribute('normal');for(let i=0;i<p.count;i++){assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<.03,`${id}: a normal without direction in ${b.material}`);const px=p.getX(i),py=p.getY(i),pz=p.getZ(i);assert.ok(Number.isFinite(px+py+pz),`${id}: no number in ${b.material}`);around.push(px-x,py,pz-z);}b.geometry.dispose();}
   const lamps=kit.lamps();kit.dispose();return {room,x,z,triangles,lamps,around,boxes:obstacles.map(o=>({minX:o.minX-x,maxX:o.maxX-x,minZ:o.minZ-z,maxZ:o.maxZ-z}))};
 }
 /** Just inside the doors: every door lies in the middle cell of its side, or in the second of four. */
@@ -35,9 +35,9 @@ function open(boxes:Obstacle[],w:number,d:number){
 test('every sentence takes the crossings that the first furniture took, and nothing else: the same seed goes on being the same house',()=>{
   for(const s of SCENES)for(const stage of s.stages)for(const size of SIZES){
     if(s.large&&size[0]+size[1]<7)continue;
-    for(const end of stage==='error'?['error-mirror','error-noh']:['']){
-      const main=(size[0]+size[1]&1) as 0|1,{room,boxes}=lay(stage,s.ground,size,s.id,main,true,end),first=firstBoxes({...room},stage);
-      assert.equal(answers(room,boxes),answers(room,first),`${s.id} in ${stage}, ${size.join(' by ')} ${end}`);
+    for(const end of stage==='error'?['error-mirror','error-noh','error-dressing']:[''])for(const wing of ['hall','cave'] as const)for(const hand of [0,1,2]){
+      const main=(size[0]+size[1]&1) as 0|1,{room,boxes}=lay(stage,s.ground,size,s.id,main,true,{end,wing,hand}),first=firstBoxes({...room},stage);
+      assert.equal(answers(room,boxes),answers(room,first),`${s.id} in ${stage}, ${size.join(' by ')} ${end} ${wing} ${hand}`);
     }
   }
 });

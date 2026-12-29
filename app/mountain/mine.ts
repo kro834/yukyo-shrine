@@ -14,11 +14,11 @@ const net=(b:Bay,hole?:Hole)=>{
   const ys=hole?[...new Set([0,...hole[2]>.6?[hole[2]]:hole[2]>.05?[hole[2]]:[],hole[3],b.top])]:b.low?[0,1.2,b.top]:[0,.55,1.5,Math.min(2.5,b.top-.35),b.top];
   return {ts,ys};
 };
-/** Hewn rock with one opening at most. Its corners lie on the plane, so that whatever is built into it meets the rock. `back`: metres that it has been cut back to make room for timber. */
+/** Hewn rock with one opening at most. Its corners lie on the plane, so that whatever is built into it meets the rock. `back`: metres that it has been cut back to make room for timber; its foot stays where the floor ends. */
 export function rockWall(b:Bay,hole?:Hole,back=0){
   const {s}=b,{ts,ys}=net(b,hole);
   const on=(t:number,y:number)=>!!hole&&t>=hole[0]-.001&&t<=hole[1]+.001&&y>=hole[2]-.051&&y<=hole[3]+.001;
-  s.sheet('rock',ts.length-1,ys.length-1,(i,j)=>[ts[i],ys[j],on(ts[i],ys[j])?b.u:relief(b,ts[i],ys[j],i&&i<ts.length-1?back:0)],hole&&((i,j)=>on(ts[i],ys[j])&&on(ts[i+1],ys[j+1])));
+  s.sheet('rock',ts.length-1,ys.length-1,(i,j)=>[ts[i],ys[j],on(ts[i],ys[j])?b.u:relief(b,ts[i],ys[j],j&&i&&i<ts.length-1?back:0)],hole&&((i,j)=>on(ts[i],ys[j])&&on(ts[i+1],ys[j+1])));
 }
 /** Where the rock of a wall without openings really is: between the corners of its net it is flat, and what lies on it has to know that. */
 function onRock(b:Bay,t:number,y:number){

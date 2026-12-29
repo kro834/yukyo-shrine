@@ -97,7 +97,7 @@ test('the first picture: the arch stands clear of the screen and of the lamp bef
   // The lowest stroke of the name lies 222 of 352 points under the top of the picture; the lamp ends 3.62 m above the floor.
   assert.ok(ARCH.low+height*(1-222/352)>hidden(3.62,0),'the lamp hangs before the name');
   for(const mobile of [false,true]){
-    const arch=raised('circus',17,raiseRigging,{mobile}).pieces.filter(p=>p.material==='circusBill'&&p.max[0]-p.min[0]>5);
+    const arch=raised('circus',17,kit=>raiseRigging(kit,17),{mobile}).pieces.filter(p=>p.material==='circusBill'&&p.max[0]-p.min[0]>5);
     assert.equal(arch.length,2);for(const p of arch)assert.ok(Math.abs(p.min[1]-ARCH.low)<.01&&p.max[1]<circusRoofHeight(0,at)-.65,'the arch touches the cloth');
   }
   const paint=raised('circus',17,raiseCrossings).pieces;assert.equal(paint.length,36);
@@ -111,7 +111,7 @@ test('nothing that wears a face or a coat can be taken for somebody: jackets han
   const wedges=layoutOf('circus',17).plan.gardens.filter(g=>g.motif==='seats');
   for(const seed of [1,5,17]){
     // Behind the seats only the jackets are red cloth; one of them in three is ivory and cut like the others.
-    const red=raised('circus',seed,raiseBackstage).pieces.filter(p=>p.material==='circusRed');assert.ok(red.length>=6);
+    const red=raised('circus',seed,kit=>raiseBackstage(kit,seed)).pieces.filter(p=>p.material==='circusRed');assert.ok(red.length>=6);
     for(const p of red)assert.ok(p.min[1]>1.1,`${seed}: a jacket down to ${p.min[1].toFixed(2)}`);
     const {row}=dollsAt(seed,8),seat=SEATS.row(row).y,wood=raised('circus',seed,kit=>raiseSeats(kit,seed,wedges)).pieces.filter(p=>p.material==='outdoorTimber');assert.equal(wood.length,18);
     for(const p of wood)assert.ok(p.min[1]>seat&&p.max[1]<seat+.72,`${seed}: a doll of ${(p.max[1]-seat).toFixed(2)} m`);

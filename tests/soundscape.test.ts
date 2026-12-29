@@ -12,14 +12,14 @@ const param=():Param=>{
  return p;
 };
 class FakeNode{
- gain=param();frequency=param();detune=param();Q=param();pan=param();threshold=param();ratio=param();type='';buffer:unknown=null;loop=false;
+ gain=param();frequency=param();detune=param();Q=param();pan=param();threshold=param();ratio=param();knee=param();attack=param();release=param();playbackRate=param();type='';buffer:unknown=null;loop=false;
  onended:null|(()=>void)=null;started=0;stopped=0;connected=0;disconnected=0;kind:string;targets:unknown[]=[];startAt=NaN;stopAt=NaN;
  constructor(kind='node'){this.kind=kind;}
  connect(n:unknown){this.connected++;this.targets.push(n);return n;}disconnect(){this.disconnected++;}start(t=0){this.started++;this.startAt=t;}stop(t=0){this.stopped++;this.stopAt=t;}
 }
 const fake=(sampleRate=4000)=>{
  const nodes:FakeNode[]=[],node=(kind:string)=>()=>{const n=new FakeNode(kind);nodes.push(n);return n;};
- const context={state:'running',currentTime:10,sampleRate,destination:new FakeNode(),closed:false,resume:async()=>{},close:async()=>{context.closed=true;},
+ const context={state:'running',currentTime:10,sampleRate,destination:new FakeNode(),closed:false,resumed:0,suspended:0,resume:async()=>{context.resumed++;context.state='running';},suspend:async()=>{context.suspended++;context.state='suspended';},close:async()=>{context.closed=true;},
   createGain:node('gain'),createOscillator:node('osc'),createBiquadFilter:node('filter'),createBufferSource:node('noise'),createStereoPanner:node('panner'),createConvolver:node('convolver'),createDynamicsCompressor:node('compressor'),
   createBuffer:(_channels:number,length:number)=>({getChannelData:()=>new Float32Array(length)})};
  return {context,nodes};
@@ -130,7 +130,8 @@ test('the visitor\'s tools are heard as objects: a whip, a ringing bell fading w
  assert.ok(close(far[0].gain.value*3,here[0].gain.value),'1/(1+d/8): three times quieter at 16 m');
  assert.ok(close(ring(undefined)[0].gain.value,here[0].gain.value),'an unknown distance is heard as near');
  const pan=(ns:FakeNode[])=>ns.find(n=>n.kind==='panner')?.pan.value;
- assert.ok(close(pan(ring(4,Math.PI/2))!,1),'a bell to the right is panned right');assert.ok(close(pan(ring(4,-Math.PI/6))!,-.5),'pan = sin(angle)');
+ assert.ok(close(pan(ring(4,Math.PI/2))!,.8),'a bell to the right is panned right, and the left ear keeps something of it');assert.ok(close(pan(ring(4,-Math.PI/6))!,-.4),'pan = .8 sin(angle)');
+ const aside=ring(4,Math.PI/2);assert.ok(aside[0].targets.some(n=>(n as FakeNode).kind==='gain'&&(n as FakeNode).targets.includes(send)),'the echo leaves before the panner');
  assert.equal(pan(ring(4)),undefined,'no angle, no panning');assert.equal(pan(ring(4,0)),undefined,'straight ahead is centred');
  const mirror=Math.min(...tones(hear({kind:'mirror-pickup'})).map(o=>o.f)),pickup=tones(hear({kind:'item',action:'pickup',item:'bell'}));
  assert.deepEqual(pickup.map(o=>o.f),[2637,3136,3520].map(f=>f*.5),'the mirror chime an octave down');assert.ok(Math.max(...pickup.map(o=>o.f))<mirror);
@@ -140,7 +141,7 @@ test('the visitor\'s tools are heard as objects: a whip, a ringing bell fading w
  const flare=burn(0);
  assert.deepEqual(filters(flare).map(f=>[f.type,f.f,f.to]),[['bandpass',1800,600]],'the flare sweeps down from 1800 to 600 Hz');
  assert.ok(close(noises(flare)[0].length,.5),'over half a second');assert.ok(tones(flare).some(o=>o.f<120&&o.to!<o.f),'with a low thump');
- assert.ok(close(burn(8)[0].gain.value*2,flare[0].gain.value),'a distant flare is quieter');assert.ok(close(pan(burn(5,-Math.PI/2))!,-1));
+ assert.ok(close(burn(8)[0].gain.value*2,flare[0].gain.value),'a distant flare is quieter');assert.ok(close(pan(burn(5,-Math.PI/2))!,-.8));
  assert.ok(burn(WARD_BURN_HEARD.seen).length>0);assert.equal(burn(WARD_BURN_HEARD.seen+.5).length,0,'never beyond sight range: it would reveal the enemy');
  assert.ok(wetLevel(flare,send)>0);
  assert.equal(wardBurnAudible(0,false),true);assert.equal(wardBurnAudible(12,false),true);assert.equal(wardBurnAudible(12.1,false),false,'out of view only within 12 m');
@@ -190,4 +191,31 @@ test('new cues wait for a gesture like every other cue',()=>{
  const {context,nodes}=fake(48000),sound=createSoundscape({context:()=>context as unknown as AudioContext,events:quiet,random:()=>.5});
  for(const c of [{kind:'notice'},{kind:'purify'},{kind:'recover',count:2,blue:1,red:1,gold:0},{kind:'rite',beat:'tick'},{kind:'item',action:'ring',distance:3}] as WorldCue[])sound.cue(c);
  assert.equal(nodes.length,0);
+});
+test('every dial takes the echo with it: with the effects at nought nothing that was done is heard, also not from the walls',()=>{
+ const {nodes,sound,send}=live(),last=(p:Param)=>p.events.at(-1)?.value??p.value;
+ const reverb=nodes.find(n=>n.kind==='convolver')!,sends=nodes.filter(n=>n.targets.includes(reverb));assert.equal(sends.length,2);const [,place]=sends;assert.equal(sends[0],send);
+ assert.ok(close(send.gain.value,1)&&close(place.gain.value,1),'at the usual setting the echo is what it was');
+ sound.setMix({master:1,ambience:.7,effects:0});sound.frame(frame({}));assert.equal(last(send.gain),0);assert.ok(last(place.gain)>.9);
+ sound.setMix({master:1,ambience:0,effects:.85});sound.frame(frame({}));assert.equal(last(place.gain),0);assert.ok(close(last(send.gain),1));
+});
+test('a page nobody looks at lets the engine rest, and a telephone call is not the end of the sound',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const {context,sound}=live();
+ sound.doze(true);t.mock.timers.tick(1000);assert.equal(context.suspended,0,'first it fades');t.mock.timers.tick(1000);assert.equal(context.suspended,1);
+ sound.doze(false);assert.equal(context.resumed,1);
+ sound.doze(true);sound.doze(false);t.mock.timers.tick(5000);assert.equal(context.suspended,1,'a short look away changes nothing');
+ context.state='interrupted';sound.unlock();assert.equal(context.resumed,2,'the next touch brings it back');
+ sound.dispose();t.mock.timers.tick(5000);assert.equal(context.suspended,1);
+});
+test('the bell waits for the log: the note and the hush over the house begin together',()=>{
+ const {context,bed,hear}=live(),t=context.currentTime+.01,before=bed.gain.events.length,struck=hear({kind:'bell',beat:'warning',count:1,wait:1.2});
+ assert.ok(close(bells(struck)[0].t,t+1.2));assert.ok(close(bed.gain.events[before].time,t+1.2-.01+.01,.011),'the house grows quiet when it rings, not when the hand lets go');
+ assert.ok(close(bells(hear({kind:'bell',beat:'toll',count:1,wait:.266}))[0].t,t+.266));
+});
+test('a gate that a shoulder opens is open at once, one that a bell opens is under way for two seconds',()=>{
+ const {hear}=live(),end=(ns:FakeNode[])=>Math.max(...ns.filter(n=>n.started).map(n=>n.startAt))-10.01,house={what:'gate' as const,distance:2,angle:0};
+ assert.ok(end(hear({kind:'mechanism',house}))>2.1);assert.ok(end(hear({kind:'mechanism',house:{...house,pushed:true}}))<.5);
+ // Between the first draw and the thud nobody hears a hole.
+ const scrape=noises(hear({kind:'mechanism',house})).filter(n=>n.length>.9).sort((a,b)=>a.t-b.t);for(let i=1;i<scrape.length;i++)assert.ok(scrape[i].t-scrape[i-1].t<=.41);
 });

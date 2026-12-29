@@ -27,6 +27,8 @@ export class MenuInput implements MenuNav{
  subscribe(fn:(m:NavMove)=>void){this.listeners.push(fn);return()=>{const i=this.listeners.lastIndexOf(fn);if(i>=0)this.listeners.splice(i,1);};}
  scroll(fn:(dy:number)=>void){this.scrollers.push(fn);return()=>{const i=this.scrollers.lastIndexOf(fn);if(i>=0)this.scrollers.splice(i,1);};}
  capture(fn:((token:string)=>void)|null){this.raw=fn;}
+ /** A slot waits for whatever is pressed next. */
+ get asking(){return this.raw!==null;}
  /** Whatever is down now belongs to the screen before and says nothing until it has been let go. */
  block(){this.staleKeys=new Set(this.keys);this.latch=true;this.staleStick=true;this.dir=null;}
  /** The window lost focus: releases of keys will never arrive. A pad is asked in every frame and tells its own; forgetting it would make a held button a fresh press. */
@@ -62,9 +64,10 @@ export class MenuInput implements MenuNav{
   else if(want&&now>=this.next-1e-6){this.next+=MENU.again;if(this.next<now)this.next=now+MENU.again;this.say(want);}
  }
  /** True when the menu took the key: prevent its default then, on both the press and the release, or a focused button is pressed twice.
-  * Feed every key in every phase, so that `block` knows what was held. Repeats of the system count for directions only. */
- key(code:string,down:boolean):boolean{
-  const mine=KEYS[code],again=this.keys.has(code);
+  * Feed every key in every phase, so that `block` knows what was held. Repeats of the system count for directions only.
+  * `closes`: it is the key that opened this book, so it also closes it. */
+ key(code:string,down:boolean,closes=false):boolean{
+  const mine=closes?'back':KEYS[code],again=this.keys.has(code);
   if(!down){this.keys.delete(code);const stale=this.staleKeys.delete(code);return this.listeners.length>0&&(!!mine||!!this.raw&&!stale);}
   this.keys.add(code);
   if(!this.listeners.length)return false;

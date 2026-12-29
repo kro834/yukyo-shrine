@@ -19,7 +19,7 @@ const flat=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 /** dropHeld lays `n` held beads at angle i·2π/n on a .35 m ring. */
 const ringAt=(p:Point,i:number,n:number,radius=RING)=>({x:p.x+Math.cos(i*Math.PI*2/n)*radius,z:p.z+Math.sin(i*Math.PI*2/n)*radius});
 /** What a bell says without the direction it comes from, which it only has where a bell tower stands. */
-const plain=(c:WorldCue|undefined)=>{if(c?.kind!=='bell')return c;const {distance,angle,...said}=c;assert.equal(distance===undefined,angle===undefined);assert.ok(distance===undefined||distance>0&&Math.abs(angle!)<=Math.PI);return said;};
+const plain=(c:WorldCue|undefined)=>{if(c?.kind!=='bell')return c;const {distance,angle,wait,...said}=c;assert.ok(wait===undefined||wait>0&&wait<2);assert.equal(distance===undefined,angle===undefined);assert.ok(distance===undefined||distance>0&&Math.abs(angle!)<=Math.PI);return said;};
 const ofKind=<K extends WorldCue['kind']>(cues:readonly WorldCue[],kind:K)=>cues.filter((c):c is Extract<WorldCue,{kind:K}>=>c.kind===kind);
 
 test('dropHeld lays only held beads on a .35 m ring; scatterDropped sends an unrecovered bundle home',()=>{

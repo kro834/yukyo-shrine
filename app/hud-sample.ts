@@ -1,3 +1,4 @@
+import {LIGHT_ONE} from './districts.ts';
 import type {Device} from './input-device.ts';
 import type {StageId} from './stage-profile.ts';
 import type {PlayMode} from './play-mode.ts';
@@ -62,7 +63,8 @@ export function sampleHud(w:HudWorld,s:{device:Device;ages:Ages;mapOpen:boolean;
   mirror:counted(a.mirror.count,a.mirror.active),
  };
  const beadKey=[c.blue,c.red,c.gold,c.blueOffered,c.redOffered,goldGiven].join();
- ages.touch('goal',goal.step+goal.title);
+ // The line comes back when the visitor has to look for something new: after every offering, and while not one lantern burns.
+ ages.touch('goal',goal.step+goal.title+c.blueOffered+c.redOffered+(goal.detail===LIGHT_ONE?'!':''));
  ages.touch('beads',beadKey,true);
  ages.touch('incense',beadKey,true);
  ages.touch('dock',[seals.burst.busy,seals.burst.struck,seals.stop.busy,seals.mirror.active,a.mirror.count,a.bell,a.ward].join(),true);

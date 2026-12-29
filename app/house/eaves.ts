@@ -111,7 +111,7 @@ function cliff(kit:Kit,sides:Sides,o:Side){
     const s=i===0?-1:i===cols?1:0,e=s?ends[s<0?0:1]:null,share=Math.min(1,j/rows),y=-.3+high*share,[ex,ez]=f.point(-2+4*i/cols,2),a=ground+y;
     const bulge=.16+.34*Math.pow(1-share,1.6)+.17*(Math.sin(ex*1.31+a*1.73)+Math.sin(ez*1.17-a*1.21+2.1)+Math.sin((ex+ez)*2.3+a*2.9)*.5+1.4)*.5;
     // At an outer corner both sides end in one point; against anything that is no rock, and where a gallery touches the corner, the face comes back to the wall.
-    const out=e&&!joined[s<0?0:1]&&e.turn!=='in'?Math.min(bulge,.12):bulge,t=-2+4*i/cols+(e?.turn==='out'&&joined[s<0?0:1]?s*out:0),top=j>rows;
+    const own=j?bulge:Math.min(bulge,.22),/** At its foot the rock stays behind the kerb, which is half a metre deep. */out=e&&!joined[s<0?0:1]&&e.turn!=='in'?Math.min(own,.12):own,t=-2+4*i/cols+(e?.turn==='out'&&joined[s<0?0:1]?s*out:0),top=j>rows;
     const ragged=open&&share===1?.34*Math.sin(ex*.9+ez*1.3)+.2*Math.sin(ex*2.7-ez*2.1):0,[x,z]=f.point(t,top?.6:2+out);position.push(x,y+ragged+(top?.35:0),z);
   }
   for(let j=0;j<rows+(open?1:0);j++)for(let i=0;i<cols;i++){const a=j*(cols+1)+i,b=a+cols+1;index.push(a,a+1,b,a+1,b+1,b);}

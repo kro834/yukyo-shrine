@@ -155,6 +155,8 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
       moment.floor=s.elevation;moment.move=s.move;moment.running=s.running;moment.struck=s.struck;moment.finale=s.finale;moment.touching=s.finale?lanterns.passing(here,s.elevation,clear):null;watch();
       for(const e of lanterns.step(s.dt,s.liveDt,moment))answer(e,s.yaw);
       // Nobody hears a flame that was lit while time stood still before it goes on.
+      // Who has never met a shadow is not to meet the first one from behind, reading.
+      if(s.untaught)calls.length=0;
       if(calls.length&&s.liveDt>LIVE){for(const from of calls)enemies.hear(from.position,0,fireHear(s.night.phase,s.hearers,enemies.difficulty.search));calls.length=0;}
       if(gallery)return;
       for(const out of fate.step(s.liveDt,inSight)){signals.lamp?.(out.id,0,out.seconds);if(out.seconds>1)cues.push({kind:'lamp',act:'gutter'});}

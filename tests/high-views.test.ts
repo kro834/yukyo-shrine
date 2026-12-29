@@ -75,6 +75,8 @@ export function look(stage:StageId,seed:number,turns=48){
 test('no outer side of a structure looks into nothing, in nine stages and twelve houses',()=>{
   for(const stage of STAGES)for(let seed=1;seed<=12;seed++){
     const layout=withYards(layoutOf(stage,seed)),air=new Set<string>(),low=new Set(layout.plan.lowered.map(c=>c.x+','+c.z));for(const g of layout.plan.gardens)for(const [x,z] of g.cells)air.add(x+','+z);
+    // Open country ends at a wall or at cedars of its own: that is not nothing.
+    for(const b of layout.plan.backs)if(b.garden<0)low.add((b.x+DIR[b.dir][0])+','+(b.z+DIR[b.dir][1]));
     // パラレル and 霧嶺 have ground of their own everywhere.
     if(stage==='parallel'||stage==='mountain')continue;
     for(const p of layout.structures.placed)for(const c of [...p.cells,...p.mouths.flatMap(m=>m.stub.map(([x,z])=>({x,z})))])for(const [dx,dz] of DIR){

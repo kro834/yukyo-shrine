@@ -1,3 +1,4 @@
+import {hotelFront} from '../hotel/front.ts';
 import {DIR,buildingAt,key,type Dir} from '../corridor-plans.ts';
 import type {Wall} from '../shrine-layout.ts';
 import {NY,PY} from '../static-batch.ts';
@@ -20,7 +21,7 @@ const STAGES:Partial<Record<StageId,Partial<FacadeSkin>>>={
   abyss:{foot:'rock',upper:'rock',gable:'dark'},
   orchestra:{panel:'concrete',dado:'parallelVelvet',frame:'stone',rail:'stone',foot:'concrete',upper:'parallelVelvet',cornice:'gold',hood:null,bays:['fff','ffw']},
   circus:{panel:'circusIvoryPaint',dado:'circusPaint',frame:'circusDark',rail:'circusBrass',foot:'circusDark',roof:'circusRed',gable:'circusIvoryPaint',soffit:'circusDark',upper:'circusIvoryPaint',hood:{top:'circusRed',under:'circusIvoryPaint',rafter:'circusDark'},bays:['ccc','ccw']},
-  ultrareal:{panel:'parallelTiles',dado:'parallelTiles',frame:'hotelOak',rail:'hotelOak',foot:'parallelTiles',upper:'parallelTiles',cornice:'hotelOak',hood:null,bays:['www','wfw']}};
+  ultrareal:{panel:'concrete',dado:'stone',frame:'hotelPorcelain',rail:'hotelPorcelain',foot:'stone',upper:'concrete',cornice:'hotelPorcelain',hood:null,bays:['hhn','hnh']}};
 export const facadeSkin=(stage:StageId,kind:string|undefined):FacadeSkin=>({...TIMBER,...stage==='orchestra'||stage==='circus'||stage==='ultrareal'?undefined:KINDS[kind??''],...STAGES[stage],...kind==='cave'?{vault:true}:undefined});
 
 /** How a front goes on at one end. `out`: round a corner of its own house; `in`: into a corner of the court; `on`: straight; `end`: against something else. */
@@ -90,6 +91,7 @@ function buildFrame(p:Plate,o:Front){
 /** The filling of one bay by its letter: framed plaster, boards, shutters, a barred window, tin, painted canvas boards. */
 function fill(p:Plate,bay:string,t:number,w:number,top:number,skin:FacadeSkin,variation:number){
   const {kit:{mobile},SIDES}=p,{panel,dado,frame,rail}=skin;
+  if(bay==='h'||bay==='n'){hotelFront(p,bay,t,w,top,variation);return;}
   if(bay==='c'){
     // Wagon boards in turns of two colours.
     const n=mobile?4:8;for(let i=0;i<n;i++)p.bar(t-w/2+(i+.5)*w/n,(top+.16)/2,.01,w/n,top-.16,i%2?panel:dado);p.bar(t,1.1,.045,w,.09,rail,PY);return;

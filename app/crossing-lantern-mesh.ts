@@ -201,6 +201,8 @@ float lanternHeight,lanternRough,lanternLight;vec3 lanternEmit;`)
    float heart=exp(-dot(vec2((at.x-.5)*1.5,(at.y-.40)*1.35),vec2((at.x-.5)*1.5,(at.y-.40)*1.35))*2.2);
    float through=(.05+.42*heart)*(1.16-.42*g.a-.22*cloud)*smoothstep(-.02,.10,edge)*(1.0-.55*stain);
    vec3 hue=max(vec3(0.0),mix(vec3(dot(vGlow.rgb,vec3(.33))),vGlow.rgb,2.1));lanternEmit=mix(hue,vGlow.rgb*1.1,.6*heart*heart)*through*(1.0-.97*ink);
+   // Without a fire behind it the sheet is old and dull: in the beam of a torch a dead lantern must not look like a burning one.
+   diffuseColor.rgb*=mix(.42,1.0,smoothstep(0.0,.2,max(vGlow.r,max(vGlow.g,vGlow.b))));
   }else lanternEmit=vGlow.rgb*vMake.y*diffuseColor.rgb;
   diffuseColor.rgb*=1.0-.97*ink;
  }
@@ -266,7 +268,7 @@ void main(){
  #ifdef USE_FOG
   power*=exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
  #endif
- c*=power*1.9;cover*=power;if(max(cover,max(c.r,max(c.g,c.b)))<.0015)discard;
+ c*=power*1.25;cover*=power;if(max(cover,max(c.r,max(c.g,c.b)))<.0015)discard;
  gl_FragColor=vec4(c,min(cover,1.0));
  #include <tonemapping_fragment>
  #include <colorspace_fragment>

@@ -17,7 +17,7 @@ const BODY:Readonly<Record<PadFamily,readonly string[]>>={
 };
 const CROSS=[['↑','十字キーの上'],['↓','十字キーの下'],['←','十字キーの左'],['→','十字キーの右']] as const;
 /** Codes name places; the labels are those printed on a Japanese keyboard. */
-const KEYS:Readonly<Record<string,string>>={ShiftLeft:'Shift',ShiftRight:'右Shift',Space:'Space',Tab:'Tab',Enter:'Enter',Escape:'Esc',Backspace:'BS',Delete:'Del',Insert:'Ins',PageUp:'PgUp',PageDown:'PgDn',Minus:'-',Equal:'^',IntlYen:'¥',BracketLeft:'@',BracketRight:'[',Semicolon:';',Quote:':',Backslash:']',Backquote:'半角',Comma:',',Period:'.',Slash:'/',IntlRo:'ろ',Convert:'変換',NonConvert:'無変換',KanaMode:'かな'};
+const KEYS:Readonly<Record<string,string>>={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ControlLeft:'Ctrl',ControlRight:'右Ctrl',AltLeft:'Alt',AltRight:'右Alt',MetaLeft:'OS',MetaRight:'右OS',ShiftLeft:'Shift',ShiftRight:'右Shift',Space:'Space',Tab:'Tab',Enter:'Enter',Escape:'Esc',Backspace:'BS',Delete:'Del',Insert:'Ins',PageUp:'PgUp',PageDown:'PgDn',Minus:'-',Equal:'^',IntlYen:'¥',BracketLeft:'@',BracketRight:'[',Semicolon:';',Quote:':',Backslash:']',Backquote:'半角',Comma:',',Period:'.',Slash:'/',IntlRo:'ろ',Convert:'変換',NonConvert:'無変換',KanaMode:'かな'};
 const MICE=['左クリック','中クリック','右クリック'];
 export function tokenGlyph(t:Token,f:PadFamily):Glyph{
  if(t.startsWith('Pad')){

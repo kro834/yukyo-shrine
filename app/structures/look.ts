@@ -86,9 +86,12 @@ function clear(top:Float32Array,e:Eye,tx:number,ty:number,tz:number){
 }
 
 /** The set to add while the visitor stands at a point of a lookout, null elsewhere. For every frame: allocates nothing. */
-export function lookoutAt(plan:Pick<StructurePlan,'placed'>,sets:readonly Far[]):(x:number,z:number)=>Far|null{
+export function lookoutAt(plan:Pick<StructurePlan,'placed'>,sets:readonly Far[]):(x:number,z:number,y?:number)=>Far|null{
   const places=sets.flatMap(s=>{const p=plan.placed[s.placed];return p.plan.zones.filter(z=>z.kind==='lookout').flatMap(z=>z.rects.map(([minX,minZ,maxX,maxZ])=>({box:p.box({minX,minZ,maxX,maxZ}),far:s})));});
-  return (x,z)=>{for(let i=0;i<places.length;i++){const o=places[i].box;if(x>=o.minX&&x<=o.maxX&&z>=o.minZ&&z<=o.maxZ)return places[i].far;}return null;};
+  // On the last flight and on the landings one looks over the roofs as well: from this height the whole footprint counts.
+  const HIGH=2.6,around=sets.map(far=>{const {cells}=plan.placed[far.placed],xs=cells.map(c=>c.x*SIZE),zs=cells.map(c=>c.z*SIZE);return {far,minX:Math.min(...xs)-2,maxX:Math.max(...xs)+2,minZ:Math.min(...zs)-2,maxZ:Math.max(...zs)+2};});
+  return (x,z,y=0)=>{for(let i=0;i<places.length;i++){const o=places[i].box;if(x>=o.minX&&x<=o.maxX&&z>=o.minZ&&z<=o.maxZ)return places[i].far;}
+    if(y>HIGH)for(let i=0;i<around.length;i++){const o=around[i];if(x>=o.minX&&x<=o.maxX&&z>=o.minZ&&z<=o.maxZ)return o.far;}return null;};
 }
 
 /** Storey of the regions that hold roofs seen from above. The static field draws them only while a lookout is manned. */

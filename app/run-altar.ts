@@ -33,6 +33,7 @@ export function createAltar({camera,goal,enemies,cues,signals}:Place,now:Moment,
     sync,card,get bound(){return book.bound;},
     get inReach(){return now.mode!=='gallery'&&goal.nearAltar(camera.position,camera.rotation.y,now.elevation,now.walls);},
     /** Whether it has a word for the hand: while beads are in it, and before the first offering, when a visitor may ask what it is for. */
+    get empty(){return !any(finds.inHand());},
     get calls(){return !goal.riteActive&&this.inReach&&(any(finds.inHand())||!goal.unlocked&&!any(onAltar()));},
     /** True when it took anything. */
     offer(){

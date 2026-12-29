@@ -46,7 +46,7 @@ export type Place={
  * that writes it. */
 export type Moment={
   /** The run itself. `awake`: the masks live in this step, for it is no gallery and time is running. */
-  mode:PlayMode;omen:OmenParams;awake:boolean;
+  mode:PlayMode;omen:OmenParams;awake:boolean;/** seconds of it that have passed */seconds:number;
   /** Body and rides: the height of the floor under the visitor. Ground: what stands in their way there. */
   elevation:number;walls:Obstacle[];readonly posture:Posture;
   /** Threat: somebody is after the visitor, and how many masks may follow a noise at the same time. */
@@ -54,7 +54,7 @@ export type Moment={
   /** Altar: what the pacts have changed. */
   fx:PactEffects;
 };
-export const createMoment=():Moment=>({mode:'normal',omen:NEUTRAL_OMEN,awake:false,elevation:0,walls:[],posture:new Posture(),hunted:false,hearers:0,fx:NO_PACT});
+export const createMoment=():Moment=>({mode:'normal',omen:NEUTRAL_OMEN,awake:false,seconds:0,elevation:0,walls:[],posture:new Posture(),hunted:false,hearers:0,fx:NO_PACT});
 /** On the lift or the cart, or in the air: the legs, the hands and the bell have to wait. */
 export const riding=({elevator,circus,works}:Pick<Place,'elevator'|'circus'|'works'>)=>!!elevator?.riding||!!circus?.riding||!!works?.riding;
 /** Metres over the ground, whatever the storeys. */

@@ -7,9 +7,9 @@ const HEARD_FAR:Partial<Record<NoiseCause,number>>={door:30,fire:65};
 /** What first gave the visitor away. Read it before the enemies are reset. The bell's hunters and a single loud
  * event come first, because they are why the mask was there at all; steps come after a burning torch, since a
  * lit runner is both seen and heard and must learn about the light first. */
-export function captureCause(e:{kind:string;hunting?:number;alertSource?:'dark'|'lit';heard?:NoiseCause|null;heardAt?:number},clock:number,torch:boolean):CaptureCause{
+export function captureCause(e:{kind:string;hunting?:number;alertSource?:'dark'|'lit';heard?:NoiseCause|null;heardAt?:number},clock:number,torch:boolean,/** near where the bell found the visitor; whoever got away from there has learnt that lesson */stayed=true):CaptureCause{
  if(e.kind==='hatred'||e.kind==='wrath')return e.kind;
- if((e.hunting??0)>0)return 'bell';
+ if((e.hunting??0)>0&&stayed)return 'bell';
  const age=clock-(e.heardAt??NaN),heard=e.heard&&age>=0&&age<=(HEARD_FAR[e.heard]??HEARD_FOR)?e.heard:null;
  // A thrown 鈴 is the visitor's own lure; the lesson of the shrine's bell would be wrong for it.
  if(heard==='door'||heard==='fire')return heard;

@@ -55,7 +55,7 @@ export function createRules(site:Site){
   const capture=createCapture(place,now,{run,ground,hands,body,tools,night,finds,altar,finale,threat},areaAt);
   const status=createStatus(place,now,{run,ground,hands,body,tools,night,finds,altar,finale,threat,reach,areaAt});
   // `clock`: milliseconds in which time was running; it stands still while time is stopped.
-  let clock=0,breathless=false,firstNight=false,omens:readonly OmenId[]=[];
+  let clock=0,breathless=false,firstNight=false,/** a shadow has been met on this night */taught=false,omens:readonly OmenId[]=[];
   const syncStamina=()=>body.stamina.setEnabled(breathless||modeAids(now.mode).staminaForced);
 
   // ---- One step ---------------------------------------------------------------------------------------------------------
@@ -93,8 +93,8 @@ export function createRules(site:Site){
   const tellHouse=(told:readonly HouseCue[])=>{
     if(!told.length||now.elevation>=.5)return;
     if(!movers.ended&&told.some(c=>c.what==='gate'&&c.by==='bell'&&inSight(c)))news=clock+SWAP.news;
-    const near=told.map(c=>({what:c.what,...enemyDirection(camera.position,c,camera.rotation.y)})).filter(c=>c.distance<=HEARD[c.what]).sort((a,b)=>a.distance-b.distance);
-    for(const {what,distance,angle} of near.slice(0,AT_ONCE))cues.push({kind:'mechanism',house:{what,distance,angle}});
+    const near=told.map(c=>({what:c.what,pushed:c.by==='visitor',...enemyDirection(camera.position,c,camera.rotation.y)})).filter(c=>c.distance<=HEARD[c.what]).sort((a,b)=>a.distance-b.distance);
+    for(const {what,distance,angle,pushed} of near.slice(0,AT_ONCE))cues.push({kind:'mechanism',house:pushed?{what,distance,angle,pushed}:{what,distance,angle}});
   };
   /** Moon doors, bell gates and blinds. Before the ground is taken in: walls, eyes and bells meet the leaves where they stand now. */
   const stepHouse=(dt:number,live:number)=>{
@@ -113,7 +113,7 @@ export function createRules(site:Site){
   const s:SearchStep={dt:0,liveDt:0,position:camera.position,yaw:0,elevation:0,walls:now.walls,torch:false,running:false,move:0,struck:false,finale:false,gallery:false,night:{state:'calm',left:0,phase:0,finale:false,still:false},hearers:0};
   const lookRound=(dt:number,live:number)=>{
     const {legs}=body,{state,left,phase}=night.clock,chased=!!enemies.finalKind;
-    s.dt=dt;s.liveDt=live;s.yaw=camera.rotation.y;s.elevation=now.elevation;s.walls=now.walls;s.torch=torch.visible;s.running=legs.running;s.move=legs.wish;s.struck=now.hunted;s.finale=chased;s.gallery=now.mode==='gallery';s.hearers=now.hearers;
+    s.dt=dt;s.liveDt=live;s.yaw=camera.rotation.y;s.elevation=now.elevation;s.walls=now.walls;s.torch=torch.visible;s.running=legs.running;s.move=legs.wish;s.struck=now.hunted;s.untaught=firstNight&&!taught;s.finale=chased;s.gallery=now.mode==='gallery';s.hearers=now.hearers;
     s.night.state=state;s.night.left=left;s.night.phase=phase;s.night.finale=chased;s.night.still=tools.stop.active;
   };
   /** One moment of the run, in the order in which its parts depend on each other. `dt` drives the hands, `live` what stands
@@ -121,7 +121,7 @@ export function createRules(site:Site){
   const step=(dt:number)=>{
     if(goal.completed)return false;
     dt=dt>0?Math.min(dt,LONGEST):0;
-    const live=tools.step(dt),gallery=now.mode==='gallery';clock+=live*1000;
+    const live=tools.step(dt),gallery=now.mode==='gallery';clock+=live*1000;now.seconds=clock/1000;
     stepRides(live,dt);stepHouse(dt,live);ground.refresh();lookRound(dt,live);
     const seen=enemies.playerExposure=search.expose(s);
     body.step(dt);hands.sound();
@@ -130,7 +130,7 @@ export function createRules(site:Site){
     finale.stepOmen(live);finale.stepRite(dt,live);
     const caught=now.awake&&!goal.completed&&enemies.update(live,camera.position,ground.masks,now.elevation,ground.upper,seen>0,ground.third,torch.visible)&&!works.dropping;
     if(!caught&&!gallery)tools.stepWards(dt,live);
-    const chase=threat.step(dt,live,caught,seen>0);
+    const chase=threat.step(dt,live,caught,seen>0);if(chase||threat.notice>0)taught=true;
     if(!caught&&!gallery&&!enemies.finalKind){night.step(live,chase);threat.direct(live);}
     hands.callOut(live);reach.renew();
     if(caught)capture.seize();
@@ -142,7 +142,7 @@ export function createRules(site:Site){
     seed,step,
     setView(o:{firstNight:boolean;textScale:number;lessMotion:boolean;softFlash:boolean}){firstNight=o.firstNight;works.lessMotion=o.lessMotion;s.night.lessMotion=o.lessMotion;},
     setMode(mode:PlayMode,opts?:{omens?:readonly OmenId[]}){
-      now.mode=mode;omens=mode==='gallery'?[]:[...opts?.omens??[]];now.omen=omenParams(omens);clock=0;
+      now.mode=mode;omens=mode==='gallery'?[]:[...opts?.omens??[]];now.omen=omenParams(omens);clock=now.seconds=0;taught=false;
       circus?.reset();elevator?.reset();works.reset(firstNight&&mode!=='gallery');if(mode==='gallery')goal.offer({blue:0,red:0,gold:1});
       enemies.difficulty=stageRules(stage,mode);enemies.notice=noticeRules(mode);
       // The masks first: while the last pursuer walks, those of the house are away, and nobody could be laid to sleep among them.

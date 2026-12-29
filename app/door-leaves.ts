@@ -55,6 +55,8 @@ export function createDoorLeaves(scene:THREE.Scene,states:readonly DoorState[],l
  const leaves=[instanced(paperGeometry,paper,'fusuma-paper'),instanced(leafWoodGeometry,wood,'fusuma-wood')],pulls=instanced(pullGeometry,metal,'fusuma-pull'),frames=instanced(frame,wood,'fusuma-frames'),all=[...leaves,pulls,frames];
  // It lies in a hollow of the leaf and throws no shadow of its own.
  pulls.castShadow=false;
+ // Behind the paper lies the board of the leaf, as large as the leaf: its shadow is the shadow of both.
+ leaves[0].castShadow=false;
  const places=states.map(({spec:d})=>new THREE.Matrix4().makeRotationY(d.alongX?0:Math.PI/2).setPosition(d.x,(d.floor??0)+(lift?.(d.x,d.z,d.floor)??0),d.z)),leaf=new THREE.Matrix4();
  /** What is packed by one rule: parts that slide, parts that stay, and which door every slot shows how far open. */
  const row=(sliding:THREE.InstancedMesh[],still:THREE.InstancedMesh[],to:number)=>({sliding,still,to,shown:new Int32Array(states.length).fill(-1),slid:new Float64Array(states.length).fill(NaN),count:0});

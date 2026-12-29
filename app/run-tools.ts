@@ -1,4 +1,4 @@
-import {floorHeightAt} from './annex.ts';
+import {UPPER_HEIGHT,floorHeightAt,overVoid} from './annex.ts';
 import type {AreaColor} from './area-rules.ts';
 import {BurstRecharge} from './burst-recharge.ts';
 import {enemyDirection} from './enemy-direction.ts';
@@ -35,7 +35,9 @@ export function createTools(place:Place,now:Moment,ground:Ground,run:RunProgress
   const flash=new BurstRecharge(),stop=new TimeStop(),bells=new ThrownBells(),wards=new Wards();let bag=new ItemBag();
   /** Hands are free: nothing works in the gallery, where nobody needs it, nor behind the gate. */
   const idle=()=>now.mode==='gallery'||goal.completed;
-  const ring=(at:Position,floor:number)=>{
+  const ring=(at:Position,thrown:number)=>{
+    // Over the rail of the great hall it falls to the ground floor.
+    const floor=thrown===UPPER_HEIGHT&&overVoid(at)?0:thrown;
     // Nobody walks in a garden: whoever hears a bell there comes to the rail from which one sees it lie.
     const rail=floor<UPSTAIRS?railNear(layout.plan,at.x,at.z):null,heard=rail?{x:rail[0]*4,z:rail[1]*4}:at;
     if(now.awake)enemies.hear(heard,floor,{...bellHear(enemies.difficulty.search,areaAt(heard,floor)==='red'),budget:now.hearers,cause:'bell'});

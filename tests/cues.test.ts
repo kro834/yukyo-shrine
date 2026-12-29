@@ -18,7 +18,7 @@ class Param{
  cancelScheduledValues(t:number){this.marks=this.marks.filter(m=>m.time<t);return this;}
 }
 class Node{
- kind:string;gain=new Param('gain');frequency=new Param('frequency');detune=new Param('detune');Q=new Param('Q');pan=new Param('pan');threshold=new Param('threshold');ratio=new Param('ratio');type='';buffer:unknown=null;loop=false;onended:(()=>void)|null=null;from=NaN;to=NaN;out:unknown[]=[];
+ kind:string;gain=new Param('gain');frequency=new Param('frequency');detune=new Param('detune');Q=new Param('Q');pan=new Param('pan');threshold=new Param('threshold');ratio=new Param('ratio');knee=new Param('knee');attack=new Param('attack');release=new Param('release');playbackRate=new Param('playbackRate');type='';buffer:unknown=null;loop=false;onended:(()=>void)|null=null;from=NaN;to=NaN;out:unknown[]=[];
  constructor(kind:string){this.kind=kind;}
  connect(n:unknown){this.out.push(n);return n;}disconnect(){}
  start(t=NOW,offset=0){assert.ok(Number.isFinite(t)&&t>=NOW&&offset>=0,'start '+t);this.from=t;}
@@ -91,8 +91,8 @@ test('while a warning rings the lantern bells wait, and the place itself falls s
 test('doors: a shoulder breaks through and rattles, a slam lands after its rush, a sliding hand is unchanged',()=>{
  const {hear}=live(),door=(open:boolean,force?:'slide'|'shoulder'|'slam')=>hear({kind:'door',open,force}),shape=(ns:Node[])=>[tones(ns),hisses(ns)];
  for(const open of [true,false])assert.deepEqual(shape(door(open,'slide')),shape(door(open)));
- const s=door(true,'shoulder');assert.deepEqual(tones(s).map(o=>[o.f,o.to]),[[140,55]]);close(tones(s)[0].length,.16);const [body,...rattle]=hisses(s);assert.deepEqual([body.f,body.to],[2400,500]);close(body.length,.1);assert.deepEqual(rattle.map(r=>Math.round(r.t*100)/100),[.06,.13,.21]);
- const c=door(false,'slam');assert.deepEqual(tones(c).map(o=>[o.f,o.to]),[[95,50]]);close(tones(c)[0].t,.15);close(hisses(c)[0].length,.12);
+ const s=door(true,'shoulder');/* wood first, where a small loudspeaker still speaks; then the body behind it */assert.deepEqual(tones(s).map(o=>[o.f,o.to]),[[330,210],[140,55]]);close(tones(s)[1].length,.16);const [,body,...rattle]=hisses(s);assert.deepEqual([body.f,body.to],[2400,500]);close(body.length,.1);assert.deepEqual(rattle.map(r=>Math.round(r.t*100)/100),[.06,.13,.21]);
+ const c=door(false,'slam');assert.deepEqual(tones(c).map(o=>[o.f,o.to]),[[290,190],[95,50]]);for(const o of tones(c))close(o.t,.15);close(hisses(c)[1].length,.12);
 });
 test('breaths climb on the altar bell; a pact is a brush stroke and one wooden knock',()=>{
  const {hear}=live(),breath=(count:1|2)=>strikes(hear({kind:'breath',count,knelt:false})).map(b=>b.f);assert.deepEqual([breath(1),breath(2)],[[98],[110]]);

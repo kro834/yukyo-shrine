@@ -71,6 +71,8 @@ test('the great hall is raised in all nine places within its budget',()=>{
   for(const stage of STAGES)for(const mobile of [false,true]){
     const r=hall(stage,1,mobile);for(const p of r.pieces)for(const v of [...p.min,...p.max])assert.ok(Number.isFinite(v),`${stage} ${p.material}`);
     assert.ok(r.total<(mobile?80000:135000),`${stage} ${mobile}: ${r.total}`);assert.ok(r.lamps.length>=38&&r.lamps.length<=52,`${stage}: ${r.lamps.length} lamps`);
+    // The hotel draws its walls with its cells: whoever draws the cells of the hall draws them.
+    if(stage==='ultrareal')assert.ok(r.pieces.some(p=>Math.abs(p.max[0]-46)<.4&&p.max[1]>8&&p.min[1]<4),'the hotel has walls');
     // Nothing hangs into the way of a tall mask, and nothing but the floor lies under the void.
     for(const p of r.pieces){const x=(p.min[0]+p.max[0])/2,z=(p.min[2]+p.max[2])/2;if(x>VOID.minX+1&&x<VOID.maxX-1&&z>VOID.minZ+1&&z<VOID.maxZ-1&&!(stage==='ultrareal'&&Math.hypot(x-70,z-22)<2))assert.ok(p.min[1]>2.6||p.max[1]<.05,`${stage} ${p.material} ${p.min} ${p.max}`);}
   }

@@ -64,7 +64,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
     travel(v:Position,heading:number,running:boolean,dt:number){
       dt=passed(dt);const ride=carried(dt);if(ride)return ride;
       ground.refresh();
-      if(low.forced)running=false;const speed=hypot2(v.x,v.z),allowed=posture.resolve(running,speed>MOVING)&&stamina.canSprint,slow=(posture.crouching?CROUCH_PACE:1)*uphill(worldVelocity(v,heading))*slowed(),wish=worldVelocity({x:v.x*slow,z:v.z*slow},heading);
+      if(low.forced){running=false;v=low.keep(v);}const speed=hypot2(v.x,v.z),allowed=posture.resolve(running,speed>MOVING)&&stamina.canSprint,slow=(posture.crouching?CROUCH_PACE:1)*uphill(worldVelocity(v,heading))*slowed(),wish=worldVelocity({x:v.x*slow,z:v.z*slow},heading);
       hands.walk(wish,dt);headed(wish,1);
       const k=(allowed?hands.pace:1)/SPRINT_SPEED;
       return arrive(movePlayer(camera.position,wish.x*k,wish.z*k,0,true,dt,now.walls),running,allowed,speed/WALK_SPEED,dt);

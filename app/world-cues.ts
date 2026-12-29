@@ -17,7 +17,7 @@ export type WorldCue=
  |{kind:'door';open:boolean;force?:'slide'|'shoulder'|'slam'}
  |{kind:'offer';unlocked:boolean;surplus?:boolean;rite?:boolean}
  /** `house`: no machine under a hand, but the house itself; `angle` from the view, right positive. */
- |{kind:'mechanism';house?:{what:HouseSound;distance:number;angle:number}}
+ |{kind:'mechanism';house?:{what:HouseSound;distance:number;angle:number;/** by the visitor, who needs a fifth of the time a bell needs */pushed?:boolean}}
  |{kind:'burst';hits:number}
  |{kind:'time-stop'}
  |{kind:'time-resume'}

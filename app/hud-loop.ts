@@ -56,7 +56,8 @@ export class HudLoop{
    left:{blue:Math.max(0,BEAD_REQUIREMENTS.blue-c.blueOffered),red:Math.max(0,BEAD_REQUIREMENTS.red-c.redOffered)}};
   if(batch.some(b=>b.kind==='lantern'))this.lit=true;
   const danger=w.known().state==='chase'||w.finale!==null;
-  for(const n of noticesFor(batch,context))this.queue.push(n,danger);
+  for(const n of noticesFor(batch,context))if(!danger||n.key!=='fire')this.queue.push(n,danger);
+  if(danger)this.queue.forget('fire');
   const answer=replyFor(batch,context);if(answer)this.reply(answer);
  }
  /** Together with the world's capture. */

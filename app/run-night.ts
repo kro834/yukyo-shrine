@@ -7,6 +7,8 @@ import {riding,type Moment,type Place} from './run-state.ts';
 import type {Tools} from './run-tools.ts';
 import {seededRandom} from './seeded-random.ts';
 import {HIT} from './structures/kinds/shoro.ts';
+/** The first two bells of a night are struck in sight: the log starts from its place of rest, half a swing under way, and the note waits for it. */
+const LOG=HIT*(1-.5/.64);
 import type {Beads} from './world-contract.ts';
 /** Seconds without a warning on the very first night, so that the bell is not the first thing anybody learns. */
 const FIRST_NIGHT=180;
@@ -32,7 +34,7 @@ export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
     // Whoever fell asleep under the flash rises with the next bell, beside those whose turn it is.
     waking+=Number.isFinite(ev.wake)?ev.wake+stillSealed():asleep();sealed.clear();patience=WAKE_PATIENCE;
     enemies.hunt(ev.origin,ev.floor,clock.config.hunters,clock.config.huntSeconds,random);search.tolled(ev.origin,ev.floor);
-    cues.push({kind:'bell',beat:'toll',count:ev.phase+1,...from()});works?.toll(Math.min(3,ev.tolls) as 1|2|3);
+    cues.push({kind:'bell',beat:'toll',count:ev.phase+1,...from(),...(tower&&ev.tolls<3?{wait:LOG}:{})});works?.toll(Math.min(3,ev.tolls) as 1|2|3);
   };
   const huntEnds=(survived:boolean)=>{
     if(survived){run.hunts++;reward=tools.reward();}

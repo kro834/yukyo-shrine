@@ -142,7 +142,9 @@ export function createShell(){
   const {prefs,bindings,last}=memory.now();
   // Before the hands: in a menu a key belongs to the menu.
   const key=(e:KeyboardEvent)=>{
-   if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.repeat&&e.code==='Escape')return;const mine=!open();if(!menu.key(e.code,e.type==='keydown'))return;
+   // Ctrl, Alt and their like belong to the browser, except where a slot waits: there they get the answer that they are taken.
+   const held=(e.ctrlKey||e.metaKey||e.altKey)&&!(menu.asking&&/^(Control|Alt|Meta)/.test(e.code));
+   if(e.isComposing||held||e.repeat&&e.code==='Escape')return;const mine=!open(),closes=phase()==='pause'&&!!memory.now().bindings.keys.menu?.includes(e.code);if(!menu.key(e.code,e.type==='keydown',closes))return;
    // The press that closes the book must not reach the hands, to whom the night belongs by then: they would open it again.
    e.preventDefault();if(mine)e.stopImmediatePropagation();
   };
@@ -152,7 +154,7 @@ export function createShell(){
   sound=createSoundscape();sound.setMix(mixOf(prefs));sound.setStage(last.stage);wake=new WakeHold(navigator);back=guardBack(window,()=>leave('back'));
   page.set({device:hands.devices.current,devices:[hands.devices.current],glass:navigator.maxTouchPoints>0||'ontouchstart' in window});store.set({device:hands.devices.current});
   // A page nobody looks at makes no sound.
-  document.addEventListener('visibilitychange',()=>sound.setMix(document.hidden?SILENCE:mixOf(memory.now().prefs)),{signal});
+  document.addEventListener('visibilitychange',()=>{sound.setMix(document.hidden?SILENCE:mixOf(memory.now().prefs));sound.doze(document.hidden);},{signal});
   window.addEventListener('resize',()=>night?.resize(),{signal});
   registerTools(document,assistantTools({prefs:()=>memory.now().prefs,prefer,light:on=>night?.switchLight(on)}),signal);
   const pace=paceLine();let before=performance.now(),frame=requestAnimationFrame(function tick(time){

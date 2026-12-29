@@ -17,6 +17,8 @@ const VIEW=Math.cos(.75);
 const FACE=1.5;
 /** Seconds in which nobody is sent near a visitor on the very first night. */
 const FIRST_BEAT=70;
+/** Seconds for which a mask that has had enough of the visitor is sent only if nobody else is near. */
+const STALE=150;
 /** The hotel is walked through at half the pace, by fewer and slower figures. */
 const HOTEL={pace:1.45,reach:54};
 /** Everything that threatens, and the little of it that the visitor can know. True distances never leave this module. */
@@ -77,7 +79,7 @@ export function createThreat(place:Place,now:Moment,run:RunProgress,night:RunNig
     direct(live:number){
       if(!director||!(live>0))return;
       const q=question,{state}=night.clock;q.dt=live;q.floor=now.elevation;q.chase=now.hunted;q.contact=contact;q.sighted=sighted;q.held=riding(place)||state==='warning'||state==='hunt';q.stops=enemies.patrolTargets;
-      directorMasks(enemies.actors,pursuer.id,masks);
+      directorMasks(enemies.actors,pursuer.id,masks,enemies.patrolClock-STALE);
       for(const order of director.step(q))enemies.command(order);
       const calm=director.restFor();if(calm>0)night.clock.rest(calm);
       now.hearers=director.hearers;

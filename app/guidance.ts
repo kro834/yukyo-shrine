@@ -27,13 +27,13 @@ const quiet=(s:Signals)=>s.threat==='none'&&s.notice<QUIET&&(s.bell==='calm'||s.
 const never=()=>false;
 /** Steps of two metres: the number is read while walking, and each step is one render. */
 const metresLeft=(d:number)=>Math.max(2,Math.ceil((CLEAR-d)/2)*2);
-/** The ways out of a chase, best first. The flash waits for a pursuer close enough to be hit. */
+/** The ways out of a chase, best first. The flash waits for a pursuer close enough to be hit. During the rite nobody is told to leave the ring. */
 const ESCAPES:readonly {key:string;when:(s:Signals,m:Memory)=>boolean;done:(s:Signals,m:Memory)=>boolean;text:string}[]=[
  {key:'burst',when:s=>s.burst&&s.pressure>=.72,done:(s,m)=>s.used.burst>m.usedAt.burst,text:'振り向いて [burst] 閃光を浴びせろ'},
- {key:'door',when:s=>s.door,done:(s,m)=>s.used.door>m.usedAt.door,text:'襖を抜けて [use] 閉めろ'},
- {key:'stop',when:(s,m)=>s.stop&&m.chase>=3,done:(s,m)=>s.used.stop>m.usedAt.stop,text:'[timeStop] 時を止めて離れろ'},
+ {key:'door',when:s=>s.door&&!s.rite,done:(s,m)=>s.used.door>m.usedAt.door,text:'襖を抜けて [use] 閉めろ'},
+ {key:'stop',when:(s,m)=>s.stop&&m.chase>=3&&!s.rite,done:(s,m)=>s.used.stop>m.usedAt.stop,text:'[timeStop] 時を止めて離れろ'},
  {key:'ward',when:s=>s.wards>0,done:(s,m)=>s.used.ward>m.usedAt.ward,text:'[item] 御札を足元に置け'},
- {key:'run',when:()=>true,done:(s,m)=>s.ran-m.ranAt>=6,text:'[sprint] 角を曲がれ'},
+ {key:'run',when:s=>!s.rite,done:(s,m)=>s.ran-m.ranAt>=6,text:'[sprint] 角を曲がれ'},
 ];
 const LAST={hatred:'憎悪は、闇でも追ってくる',wrath:'憤怒は突進の後、足が止まる',ring:'輪の中では、影が遅くなる'} as const;
 /** Three times in a nightmare the gate on the strip is asked for in vain; then it is known. */

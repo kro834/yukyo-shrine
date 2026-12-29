@@ -73,7 +73,7 @@ function arcadeQuiet(f:Face){
 /** One shutter has stopped half way. There is light behind it and swept floor, and that is all. */
 function ajar(f:Face){
   const low=.72+f.bay.chance*.5;front(f,{w:3.3,y0:0,y1:2.56,d:.88,back:'light'});const d=Math.min(f.deep,.88);curtain(f,0,3.28,low,2.5,-.06,paint(f));f.strip(0,.03,-d+.03,3.3,.06,'black');
-  f.box(0,.005,-.03,3.28,.01,d-.04,'parallelTiles',4);for(const t of [-.9,.75])for(const s of [-1,1])f.box(t+s*.18,.36,-d+.22,.035,.72,.035,'black',f.IN|f.SIDES);sign(f,false);f.glow(0,.95,.30,'#f0cf9c',5);
+  f.box(0,.005,-.03,3.28,.01,d-.04,'parallelTiles',4);for(const t of [-.9,.75])for(const s of [-1,1])f.box(t+s*.18,.36,-d+.22,.035,.72,.035,'black',f.IN|f.SIDES);sign(f,false);f.glow(0,.95,.18,'#f0cf9c',5);
 }
 /** The one machine that still sells: rows of cans in four colours, and every button lit. */
 function vending(f:Face){

@@ -28,6 +28,8 @@ export class NoticeQueue{
   this.waiting.push({...n,born:this.clock,order:this.order++});
   if(this.waiting.length>NOTICE_CAPACITY){const drop=this.waiting.reduce((a,b)=>b.rank<a.rank||b.rank===a.rank&&b.order<a.order?b:a);this.waiting.splice(this.waiting.indexOf(drop),1);}
  }
+ /** A chase has begun: a rule that would have prevented it is no use now. */
+ forget(key:string){this.waiting=this.waiting.filter(w=>w.key!==key);if(this.shown?.key===key)this.shown=null;}
  /** Danger is being told, or about to be. */
  get urgent(){return this.shown?.rank===3||this.waiting.some(w=>w.rank===3);}
  /** The same object for as long as the same line stands. */

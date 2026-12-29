@@ -64,13 +64,13 @@ const PIECES:Partial<Record<ParallelArea,Piece>>={
     for(const t of p.fine?[-.8,0,.8]:[-.5,.5])p.put(new THREE.SphereGeometry(.07,8,6),t,1.74,.1,'light');p.box(.8,1.0,.0,.30,.22,.26,'civicEnamel');p.put(new THREE.CircleGeometry(.10,12),.8,1.05,.135,'parallelCeiling');p.lamp(0,1.74,.45,'#f0c88c',5);}},
 };
 PIECES.garden={size:[2.7,2.7,2.1],build(p,side){
-  // A bed of moss in concrete, and in it one tree, clipped to a ball that is a little too round.
+  // A bed of moss in concrete, and in it one tree, clipped to a cube. Not a leaf stands out.
   p.box(0,.28,0,2.6,.56,2.6,'concreteWall');p.box(0,.57,0,2.36,.02,2.36,'moss',PY);p.put(cylinder(.07,1.5,p.fine?8:5,.12),.1*side,1.30,0,'hotelOak');
-  p.put(new THREE.SphereGeometry(.78,p.fine?20:12,p.fine?14:8),.1*side,2.35,0,'parallelGreen');p.put(new THREE.SphereGeometry(.34,p.fine?14:8,p.fine?9:6),-.6*side,.80,.55,'parallelGreen');p.put(new THREE.SphereGeometry(.26,p.fine?12:8,p.fine?8:5),.75*side,.72,-.5,'parallelGreen');
+  p.box(.1*side,2.35,0,1.4,1.4,1.4,'parallelGreen',ALL);p.box(-.6*side,.82,.55,.5,.5,.5,'parallelGreen');p.box(.75*side,.76,-.5,.38,.38,.38,'parallelGreen');
   p.box(.9,.66,.9,.16,.18,.16,'steel');p.box(.9,.79,.9,.20,.09,.20,'light');p.lamp(.9,.95,1.1,'#e8cfa4',5);}};
 /** What hangs over the middle. */
 const CROWNS:Partial<Record<ParallelArea,(kit:Kit,x:number,z:number,h:number)=>void>>={
-  office(kit,x,z,h){for(const a of [-2.4,0,2.4])for(const b of [-1.3,1.3]){const on=a!==2.4;kit.box(x+a,h-.03,z+b,1.3,.06,.66,'steel',ALL&~PY);kit.box(x+a,h-.064,z+b,1.18,.012,.54,on?'coolLight':'parallelWindow',NY);}kit.fixture(x-.8,h-.18,z,'#c3d0b1',0,.05,11);},
+  office(kit,x,z,h){for(const a of [-2.4,0,2.4])for(const b of [-1.3,1.3]){const on=a!==2.4;kit.box(x+a,h-.03,z+b,1.3,.06,.66,'steel',ALL&~PY);kit.box(x+a,h-.064,z+b,1.18,.012,.54,on?'coolLight':'parallelWindow',NY);}kit.fixture(x-.8,h-.18,z,'#c3d0b1',0,.05,14);},
   hotel(kit,x,z){
     const fine=!kit.mobile,n=fine?28:14;kit.box(x,.005,z,5.4,.010,5.4,'hotelBrass',PY);kit.box(x,.010,z,5.2,.014,5.2,'parallelVelvet',PY);
     for(const [r,y] of [[.95,3.12],[.55,2.96]] as const){kit.add(new THREE.TorusGeometry(r,.045,fine?6:4,n).rotateX(Math.PI/2).translate(x,y,z),'light');kit.add(new THREE.TorusGeometry(r,.03,4,n).rotateX(Math.PI/2).translate(x,y+.07,z),'hotelBrass');}

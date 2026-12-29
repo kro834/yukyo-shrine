@@ -42,10 +42,10 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   const gothic=stage==='orchestra',circus=stage==='circus',parallel=stage==='parallel',mountain=stage==='mountain',hotel=stage==='ultrareal';
   /** `ground`: pieces belong to the ground storey and stop under the decks. `floor`: storey of the next lamps. `air`: what is
    * written next dresses a garden, however deep or high it is, and is drawn only from near by. */
-  const kit={ground:true,floor:0,roomProps:false,air:null as 'garden'|null};
+  const kit={ground:true,floor:0,roomProps:false,air:null as 'garden'|null,/** What stands inside the closed upper storeys: nobody sees it from the gardens round them, which show the shell alone. */inner:false};
   const batch=new StaticBatch();
   // Ordinary walls hide what stays below them; anything taller can show over them from an open-air cell.
-  batch.placing=(minY,maxY)=>{if(kit.air)return {level:0,tall:false,garden:true};const y=(minY+maxY)/2,level=kit.ground||y<4.4?0:y<9.3?1:2;return {level,tall:level>0||maxY>(circus?3.4:parallel?2.9:4.57)};};
+  batch.placing=(minY,maxY)=>{if(kit.air)return {level:0,tall:false,garden:true};const y=(minY+maxY)/2,level=kit.ground||y<4.4?0:y<9.3?1:2;return {level,tall:!kit.inner&&(level>0||maxY>(circus?3.4:parallel?2.9:4.57))};};
   const relief=layout.relief??FLAT;
   /** What is written next stands on ground of this height. On the mountain every piece is bent onto its terrace by `add`; to lift it here as well would hang it in the sky. */
   const level=(y:number)=>{batch.lift=y&&!mountain?()=>y:null;batch.tilt=EVEN;};
@@ -98,7 +98,7 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
     if(key==='planks'&&w>=1.5&&d>=1.5&&h<=.30&&finishedY>=-.001&&Math.abs(finishedY/4.8-Math.round(finishedY/4.8))<.003&&!mountain){
       floorBoards(batch,'planks',x,z,w,d,finishedY);
       // Only a floor with a storey beneath it needs the underside and the edges of its slab.
-      if(finishedY>1)box(x,y-.002,z,w,Math.max(.001,h-.004),d,'dark',ALL&~PY);
+      if(finishedY>1){const inner=kit.inner;kit.inner=false;box(x,y-.002,z,w,Math.max(.001,h-.004),d,'dark',ALL&~PY);kit.inner=inner;}
       return;
     }
     if(key==='tatami'&&!gothic&&!circus&&!parallel&&!mountain&&!hotel&&h<=.065&&w>=1.5&&d>=1.5){
@@ -143,10 +143,10 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   /** Names the lamp hung last. */
   const lampName=(name:string)=>{if(!hung.length)return;const list=named.get(name);if(list)list.push(hung.length-1);else named.set(name,[hung.length-1]);};
   const circusFixture=(x:number,y:number,z:number,color:string)=>fixture(x,y,z,color,kit.floor,.31);
-  const round=mobile?14:24,lanternTemplates=[lanternBody(false,round),lanternBody(true,round)];
+  const round=mobile?14:24,/** The upper storeys show over every garden, up to a hundred metres away, with a lamp in every fifth cell: theirs are plainer. */lanternTemplates=[lanternBody(false,round),lanternBody(true,round),lanternBody(false,mobile?8:12)];
   const lantern=(x:number,y:number,z:number,large=false,power=ORDINARY_POWER)=>{
     const r=large?.42:.22,h=large?.95:.6;if(kit.ground&&y+h/2>4.5&&underUpperDeck(x-r,x+r,z-r,z+r))return;
-    const template=lanternTemplates[large?1:0];
+    const template=lanternTemplates[large?1:kit.ground?0:2];
     add(template.shade.clone().translate(x,y,z),'light');add(template.caps.clone().translate(x,y,z),'dark');add(template.ribs.clone().translate(x,y,z),'wood');
     hang(x,y,z,h/2+.08,{floor:kit.floor,power,paper:true});
   };

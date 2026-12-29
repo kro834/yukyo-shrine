@@ -3,9 +3,10 @@ import type {PlayMode} from './play-mode.ts';
 import {SUSPECT_AT} from './notice.ts';
 /** 追われ方: a chase has a beginning, a middle and an end. It stands and shows
  * itself, runs on past the corner where it lost you, looks about, gives up. */
-export type MannerRules={startle:number;startleNear:number;startleMax:number;tracePace:number;traceHops:number;traceMax:number;look:number;searchFloor:number;giveup:number;/** Seconds after giving up in which mere noise does not call it back. */weary:number};
-const BY_MODE:Readonly<Record<PlayMode,{startle:number;traceHops:number;weary:number}>>={gallery:{startle:.55,traceHops:1,weary:24},normal:{startle:.55,traceHops:1,weary:24},hard:{startle:.4,traceHops:2,weary:16},nightmare:{startle:.28,traceHops:3,weary:8}};
-export function mannerRules(mode:PlayMode):MannerRules{return {...BY_MODE[mode],startleNear:.09,startleMax:1.1,tracePace:.8,traceMax:5,look:1.4,searchFloor:9,giveup:2};}
+export type MannerRules={startle:number;startleNear:number;startleMax:number;tracePace:number;traceHops:number;traceMax:number;look:number;searchFloor:number;giveup:number;/** Seconds after giving up in which mere noise does not call it back. */weary:number;/** Seconds for which it goes after noise without ever sensing anybody. */follow:number;/** Seconds after losing sight in which steps still lead it on. */keen:number};
+/** What the mode decides of it. */
+export const MANNER:Readonly<Record<PlayMode,{startle:number;traceHops:number;weary:number;follow:number;keen:number}>>={gallery:{startle:.55,traceHops:1,weary:60,follow:24,keen:2},normal:{startle:.55,traceHops:1,weary:60,follow:24,keen:2},hard:{startle:.4,traceHops:2,weary:35,follow:35,keen:6},nightmare:{startle:.28,traceHops:3,weary:15,follow:60,keen:20}};
+export function mannerRules(mode:PlayMode):MannerRules{return {startleNear:.09,startleMax:1.1,tracePace:.8,traceMax:5,look:1.4,searchFloor:9,giveup:2,...MANNER[mode]};}
 /** Metres within which a pose is held longer, because a chase from there would otherwise be over at once. */
 const CLOSE=8;
 /** A mask that lost you less than this long ago does not introduce itself again. */
@@ -39,6 +40,8 @@ export function mannerArrived(m:Manner,r:MannerRules):'hop'|'look'|'none'{
 /** The search still owes the visitor time, even if its branches are used up. */
 export const mannerSearching=(m:Manner,r:MannerRules):boolean=>m.phase==='trace'||m.chased&&(m.searched??0)<r.searchFloor;
 export function mannerSpent(m:Manner,r:MannerRules,clock=-Infinity):void{if(!m.chased||m.phase==='giveup')return;m.phase='giveup';m.spentAt=clock;m.left=r.giveup;m.chased=false;(m.seen as Sample[]).length=0;}
+/** It has walked after a noise for nothing: tired of it as after a hunt, but without the pose. */
+export function mannerTired(m:Manner,clock:number):void{m.spentAt=clock;}
 /** Without this the mask that has just turned away is the nearest one to the very next running step, and every escape
  * ends in the same mask coming back. It still sees, and the bell still calls it. */
 export const mannerWeary=(m:Manner|null|undefined,r:MannerRules|null,clock:number):boolean=>!!m&&!!r&&(m.phase==='giveup'||clock-(m.spentAt??-Infinity)<r.weary);

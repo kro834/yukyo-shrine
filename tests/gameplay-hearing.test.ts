@@ -63,9 +63,19 @@ test('a mask that has just given up lets noise pass for a while, but not the bel
  e.investigate=null;es.patrolClock=90+rules.weary+1;call(es,{budget:2});assert.deepEqual(sent(es),[0,1]);
 });
 
-test('one that is after the visitor again is not weary any more: it goes on hearing steps',()=>{
- const es=crowd([20,60]);es.manner=mannerRules('normal');es.patrolClock=100;const [e]=es.actors;e.manner={...freshManner(),chased:true,spentAt:90};e.investigate={x:20,z:0};
+test('one that is after the visitor again is not weary any more: it goes on hearing steps, until it has lost him for a moment',()=>{
+ const es=crowd([20,60]);es.manner=mannerRules('normal');es.patrolClock=100;const [e]=es.actors;e.manner={...freshManner(),chased:true,spentAt:90,lostAt:99};e.investigate={x:20,z:0};
  assert.equal(call(es,{budget:1,cause:'steps'}),1);assert.deepEqual(e.investigate,zero);assert.deepEqual(sent(es),[0]);
+ es.patrolClock=99+es.manner.keen+.1;const spot={...e.investigate!};call(es,{budget:1,cause:'steps'},{x:44,z:0});assert.deepEqual(e.investigate,spot,'the steps of whoever ran away do not lead it on');
+});
+test('noise alone leads nobody about all night',()=>{
+ const es=crowd([20,60]);const rules=es.manner=mannerRules('normal'),[e]=es.actors;assert.equal(call(es,{budget:1,cause:'steps'}),1);
+ es.patrolClock=rules.follow-1;assert.equal(call(es,{budget:1,cause:'door'},{x:30,z:0}),1);assert.deepEqual(e.investigate,{x:30,z:0});
+ es.patrolClock=rules.follow+1;assert.equal(call(es,{budget:1,cause:'steps'}),0);assert.deepEqual(e.investigate,{x:30,z:0});
+ call(es,{budget:1,cause:'bell'});assert.deepEqual(e.investigate,zero,'the bell it still follows');
+});
+test('in the calm no noise finds anybody, and the thrown bell still does',()=>{
+ const es=crowd([5,9]);assert.equal(call(es,{budget:0,cause:'steps'}),0);assert.equal(call(es,{budget:0,cause:'bell'}),1);
 });
 
 test('a thrown bell is answered by whoever hears it, however busy the far end of the house is',()=>{

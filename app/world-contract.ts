@@ -52,6 +52,8 @@ export type SearchStep={
   night:NightBreath;
   /** How many masks may still answer a call. */
   hearers:number;
+  /** First night, and no shadow has been met yet: nobody is called to a lantern. */
+  untaught?:boolean;
 };
 /** Looking for things in the dark: crossing lanterns, lamps that go out, eyes that adapt, doors that glow, the carried map. */
 export interface Search{

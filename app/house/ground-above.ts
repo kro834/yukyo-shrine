@@ -86,7 +86,9 @@ function steps(kit:Kit,map:ReturnType<typeof survey>,open:ReadonlyMap<string,Plo
     if(q){low=q.sky?y-.3:heightOver(kit,q);if(low>y-.01)continue;}
     // House walls, galleries and the backs of the mass reach up to the usual height of the ceiling by themselves.
     else if(p.deck)continue;
-    else if(!p.bridge&&side!=='structure'){const x=p.x+DIR[d][0],z=p.z+DIR[d][1],own=usual(kit,p.garden),c=layout.grid.get(x+','+z);if(y<own+.02||c&&cellUnderDeck(x,z))continue;low=layout.plan.edges.some(e=>e.x===x&&e.z===z&&e.dir===(d^1))?Math.max(own-.5,crest(layout,x,z)+c!.h-.05):own-.5;}
+    else if(!p.bridge&&side!=='structure'){const x=p.x+DIR[d][0],z=p.z+DIR[d][1],own=usual(kit,p.garden),c=layout.grid.get(x+','+z);
+      // A house under a deck ends where the deck begins; over it one would look into the open.
+      if(cellUnderDeck(x,z))low=DECK-.06;else if(y<own+.02)continue;else low=layout.plan.edges.some(e=>e.x===x&&e.z===z&&e.dir===(d^1))?Math.max(own-.5,crest(layout,x,z)+c!.h-.05):own-.5;}
     else low=side==='structure'?roofOf(kit,p.x+DIR[d][0],p.z+DIR[d][1]):kit.layout.relief.lift(p.x*4,p.z*4)+kit.layout.grid.get(p.x+','+p.z)!.h-.1;
     if(low>y-.02)continue;
     const f=edgeFrame(kit,p.x,p.z,d),s=new Sheet(),drop=(x:number,z:number)=>rock&&q&&!q.deck&&!q.sky?lump(x,z):0;

@@ -5,16 +5,16 @@ import {floorBand} from './vertical-layout.ts';
  * places the visitor was in a while ago, and after an encounter it sends the
  * others away. It never spawns, never draws, never knows where the visitor is
  * now: only the 24 m district they stood in 12 and 24 live seconds ago. */
-export type Tempo={first:number;quiet:number;second:number;glimpse:number;escape:number;capture:number;near:number;far:number;hearers:number};
+export type Tempo={first:number;quiet:number;second:number;glimpse:number;escape:number;capture:number;near:number;far:number;/** Masks that may answer noise at once: at any time, while one is after the visitor, and in the calm that follows. */hearers:number;hunting:number;resting:number};
 export const TEMPO:Readonly<Record<'normal'|'hard'|'nightmare',Tempo>>={
- normal:{first:35,quiet:20,second:12,glimpse:12,escape:30,capture:45,near:32,far:170,hearers:ATTENTION.normal},
- hard:{first:28,quiet:14,second:10,glimpse:8,escape:22,capture:35,near:32,far:180,hearers:ATTENTION.hard},
- nightmare:{first:20,quiet:10,second:8,glimpse:5,escape:15,capture:25,near:28,far:190,hearers:ATTENTION.nightmare},
+ normal:{first:35,quiet:20,second:12,glimpse:12,escape:30,capture:45,near:32,far:170,hearers:ATTENTION.normal,hunting:1,resting:0},
+ hard:{first:28,quiet:14,second:10,glimpse:8,escape:22,capture:35,near:32,far:180,hearers:ATTENTION.hard,hunting:2,resting:1},
+ nightmare:{first:20,quiet:10,second:8,glimpse:5,escape:15,capture:25,near:28,far:190,hearers:ATTENTION.nightmare,hunting:4,resting:1},
 };
 /** Order pace, held only while farther than SWEEP_NEAR from the stop: nobody ever sees a patrol hurry. */
 export const SWEEP_PACE=4.6,SWEEP_NEAR=24;
-export const DIRECTOR={sector:24,late:12,later:24,cross:56,lead:36,ahead:32,own:.08,min:12,max:72,bright:12,level:.15,stray:80,moved:40,life:150,overdue:2,glimpse:1,clear:2,awayFrom:60,awayTo:72,awayWalk:140} as const;
-export type DirectorMask={id:number;position:Position;floor:number;free:boolean;arrived:boolean};
+export const DIRECTOR={sector:24,late:12,later:24,cross:56,lead:36,ahead:32,own:.08,min:12,max:72,bright:12,level:.15,stray:80,moved:40,life:150,overdue:2,/** Metres by which a mask that was met lately counts as farther away: somebody else should come. */stale:90,glimpse:1,clear:2,awayFrom:60,awayTo:72,awayWalk:140} as const;
+export type DirectorMask={id:number;position:Position;floor:number;free:boolean;arrived:boolean;/** It has just had enough of the visitor. */weary?:boolean};
 export type DirectorStop={id:string;point:Position;floor:number;visits:number};
 /** `contact`: a mask notices the visitor or hunts them. `sighted`: one merely stands in clear line within 28 m,
  * which counts after a second in all. `held`: bell and rides, during which the beats wait. */
@@ -41,7 +41,8 @@ export class EncounterDirector{
   this.notBefore=Math.max(0,o.firstBeat??0);this.pace=Math.max(.5,o.pace??SWEEP_PACE);this.reach=o.reach??tempo.far;
  }
  get state(){return this.phase;}
- get hearers(){return this.phase==='relief'?Math.min(1,this.tempo.hearers):this.tempo.hearers;}
+ /** What is left of a calm holds even while somebody is in sight: the noise of a flight must not fetch the next one. */
+ get hearers(){const {hearers,hunting,resting}=this.tempo;return this.phase==='contact'&&this.chased?hunting:this.phase!=='quiet'&&this.left>0?resting:hearers;}
  private ago(seconds:number){const t=this.trail[(this.head-1-seconds+KEEP*2)%KEEP];return t.known?t:null;}
  private forget(){for(const t of this.trail)t.known=false;this.been.clear();this.since=0;}
  private drop(s:Sweep){s.mask=-1;s.stop=null;s.crossing=false;s.left=0;}
@@ -133,10 +134,10 @@ export class EncounterDirector{
   const goal=this.nearest(i.stops,a);if(!goal)return null;
   // The visitor stays in one district for many seconds and the house does not move: one search of the graph per goal.
   if(this.way?.goal!==goal||this.way.floor!==a.floor)this.way={goal,floor:a.floor,path:i.field(goal.point,a.floor)};
-  const reach=this.reach+Math.max(0,this.quiet-beat)*DIRECTOR.overdue;let best:DirectorMask|null=null,least=Infinity;
+  const reach=this.reach+Math.max(0,this.quiet-beat)*DIRECTOR.overdue;let best:DirectorMask|null=null,least=Infinity,dearest=Infinity;
   for(const m of i.masks){
    if(!m.free||m.id===one.mask||m.id===two.mask||band(m.floor)!==a.floor||far(m.position,a)<this.tempo.near)continue;
-   const d=this.way.path(m.position);if(d<=reach&&(d<least||d===least&&best&&m.id<best.id)){best=m;least=d;}
+   const d=this.way.path(m.position);if(d>reach)continue;const cost=d+(m.weary?DIRECTOR.stale:0);if(cost<dearest||cost===dearest&&best&&m.id<best.id){best=m;least=d;dearest=cost;}
   }
   if(!best||alone&&Math.max(0,least-DIRECTOR.cross)/this.pace<due)return null;
   // The second follows the first as it really comes, or two would arrive together whenever the first had to wait.
@@ -160,14 +161,15 @@ export class EncounterDirector{
  }
 }
 /** What the director may know of a mask. The records are kept, so a step allocates nothing. */
-type Actor={id:number;position:Position;floor:number;homeFloor:number;dormant?:boolean;alert?:number;hunting?:number;wakeTurn?:number;investigate:unknown;brain:{mode:string};manner?:{phase:string}|null;order?:{arrived?:boolean;stop?:string}|null};
+type Actor={id:number;position:Position;floor:number;homeFloor:number;dormant?:boolean;alert?:number;hunting?:number;wakeTurn?:number;investigate:unknown;brain:{mode:string};manner?:{phase:string;spentAt?:number}|null;order?:{arrived?:boolean;stop?:string}|null};
 /** Awake, on its own storey and with nothing on its mind: only such a mask may be sent anywhere. The guard never is. */
 export const atEase=(e:Actor,guard:number)=>e.id!==guard&&!e.dormant&&e.brain.mode==='patrol'&&!e.investigate&&!(e.hunting??0)&&!(e.wakeTurn??0)&&(e.alert??0)<.2&&(!e.manner||e.manner.phase==='none')&&Math.abs(e.floor-e.homeFloor)<.3;
-export function directorMasks(actors:readonly Actor[],guard:number,into:DirectorMask[]):DirectorMask[]{
+/** `since`: a mask that had enough of the visitor after this moment is weary. */
+export function directorMasks(actors:readonly Actor[],guard:number,into:DirectorMask[],since=Infinity):DirectorMask[]{
  into.length=Math.min(into.length,actors.length);
  for(let k=0;k<actors.length;k++){
   const e=actors[k],m=into[k]??={id:e.id,position:e.position,floor:e.floor,free:false,arrived:false};
-  m.id=e.id;m.position=e.position;m.floor=e.floor;m.arrived=!!e.order?.arrived;
+  m.id=e.id;m.position=e.position;m.floor=e.floor;m.arrived=!!e.order?.arrived;m.weary=(e.manner?.spentAt??-Infinity)>since;
   m.free=e.order?.stop!==BEAT_ORDER&&atEase(e,guard);
  }
  return into;

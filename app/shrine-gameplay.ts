@@ -1,7 +1,7 @@
 import {EXTRA_ENEMY_PROFILES,FINALE_BALANCE,FINALE_STUN,RITE_CALL_BEYOND,finaleDistance,finalePhase,finaleSpeed,hatredIntercept,hatredNear,isFinale,stepHatredClock,traitSpeed,type FinaleKind} from './enemy-traits.ts';
 import {BEHIND,GRASP,ROSTER,chaseSpeed,lampEyed,loseSightSeconds,DIP,LISTENER_PACE,RIFT_COOLDOWN,RIFT_SHOWN,SIGNAL,STAND,SWEEP_CONE,SWING,WARDEN_PACE,breakStand,earScale,eyeHeight,flashHeights,foldUp,keepGaze,listenerRound,listening,rushFixed,stepGaze,stopSeconds,swingOver,type Stand} from './enemy-rules.ts';
-import {STARTLE_TURN,freshManner,heading,leaveStop,mannerArrived,mannerLost,mannerSearching,mannerSeen,mannerSpent,mannerSpotted,mannerStands,mannerWeary,stepManner,traceHop,type Manner,type MannerRules} from './enemy-manner.ts';
-import {SWEEP_NEAR,type Order} from './encounter-director.ts';
+import {STARTLE_TURN,freshManner,heading,leaveStop,mannerArrived,mannerLost,mannerSearching,mannerSeen,mannerSpent,mannerSpotted,mannerStands,mannerTired,mannerWeary,stepManner,traceHop,type Manner,type MannerRules} from './enemy-manner.ts';
+import {DIRECTOR,SWEEP_NEAR,type Order} from './encounter-director.ts';
 import type {NoiseCause} from './attention.ts';
 import {RIFT,riftDestination} from './parallel-threat.ts';
 import {movePlayer,BOUNDS,SPRINT_SPEED,RADIUS,type Position,type Obstacle} from './movement.ts';
@@ -127,7 +127,7 @@ export class EnemyBrain {
 export const ENEMY_PROFILES={...EXTRA_ENEMY_PROFILES,normal:{sight:25,nearSight:4,cone:.05,chase:8.1,patrol:3.5,hearing:88},danger:{sight:56,nearSight:7,cone:-.3,chase:9.1,patrol:4,hearing:150},listener:{sight:16,nearSight:2.5,cone:.2,chase:7.7,patrol:2.9,hearing:145},watcher:{sight:44,nearSight:3.8,cone:.6,chase:7.9,patrol:2.5,hearing:72},stalker:{sight:22,nearSight:4.8,cone:-.15,chase:8.95,patrol:3.8,hearing:65}};
 export type EnemyKind=keyof typeof ENEMY_PROFILES;
 type PatrolTarget={id:string;point:Position;floor:number;visits:number;lastVisited?:number};
-export type Enemy={/** What it last walked toward, and when by `patrolClock`. */heard?:NoiseCause|null;heardAt?:number;manner?:Manner|null;order?:{stop:string;pace:number;arrived:boolean}|null;leash?:{home:Position;metres:number}|null;/** When it last sensed the visitor while hunting, by `patrolClock`. */sensedAt?:number;/** Seconds since hatred last had the visitor near. */unseenFor?:number;/** Where it last got on, and for how long and how far it has walked since without leaving that spot. */pin?:{x:number;z:number;since:number;walked:number}|null;/** Its route is walked to the end, even if its goal comes into line. */detour?:boolean;alert?:number;alertSource?:'dark'|'lit';suspect?:Position|null;hunting?:number;dormant?:boolean;wakeIn?:number;wakeTurn?:number;riftWindup?:number;/** Where its eyes are beside the body, + to its own left. */gaze?:number;/** It stands for a reason of its own. */stand?:Stand|null;/** When 遠見の厨子 last began to stand and call, by `patrolClock`. */stoodAt?:number;/** Seconds into the dip of 狐面の影, or -1. */dip?:number;/** How often it has changed sides. */swings?:number;/** The line a rush cannot leave any more. */rushYaw?:number|null;/** It last saw the visitor crouched. */seenLow?:boolean;traitTime:number;flankPoint:Position|null;id:number;kind:EnemyKind;position:Position;home:Position;homeFloor:number;searchBranches:number;facing:number;brain:EnemyBrain;waypoint:Position|null;planIn:number;step:number;route:Position[];investigate:Position|null;searchTime:number;lastNode:string|null;visits:Map<string,number>;doorWait:number;floor:number;destinationFloor:number;lastSeenFloor:number;patrol:PatrolTarget|null};
+export type Enemy={/** What it last walked toward, and when by `patrolClock`. */heard?:NoiseCause|null;heardAt?:number;manner?:Manner|null;order?:{stop:string;pace:number;arrived:boolean}|null;leash?:{home:Position;metres:number}|null;/** When it last sensed the visitor while hunting, by `patrolClock`; since when it goes after mere noise. */sensedAt?:number;followsSince?:number;/** Seconds since hatred last had the visitor near. */unseenFor?:number;/** Where it last got on, and for how long and how far it has walked since without leaving that spot. */pin?:{x:number;z:number;since:number;walked:number}|null;/** Its route is walked to the end, even if its goal comes into line. */detour?:boolean;alert?:number;alertSource?:'dark'|'lit';suspect?:Position|null;hunting?:number;dormant?:boolean;wakeIn?:number;wakeTurn?:number;riftWindup?:number;/** Where its eyes are beside the body, + to its own left. */gaze?:number;/** It stands for a reason of its own. */stand?:Stand|null;/** When 遠見の厨子 last began to stand and call, by `patrolClock`. */stoodAt?:number;/** Seconds into the dip of 狐面の影, or -1. */dip?:number;/** How often it has changed sides. */swings?:number;/** The line a rush cannot leave any more. */rushYaw?:number|null;/** It last saw the visitor crouched. */seenLow?:boolean;traitTime:number;flankPoint:Position|null;id:number;kind:EnemyKind;position:Position;home:Position;homeFloor:number;searchBranches:number;facing:number;brain:EnemyBrain;waypoint:Position|null;planIn:number;step:number;route:Position[];investigate:Position|null;searchTime:number;lastNode:string|null;visits:Map<string,number>;doorWait:number;floor:number;destinationFloor:number;lastSeenFloor:number;patrol:PatrolTarget|null};
 type Transit={minX:number;maxX:number;minZ:number;maxZ:number;/** The very box the walls hold for it. */footprint:Obstacle;low:number;high:number};
 const TRANSITS:readonly Transit[]=[...STAIRS.map(s=>({...s,footprint:s,low:0,high:4.8})),...HIGH_STAIRS.map(s=>({...s,footprint:s,low:4.8,high:9.6}))];
 const onRamp=(s:Transit,p:Position)=>p.x>=s.minX&&p.x<=s.maxX&&p.z>=s.minZ&&p.z<=s.maxZ;
@@ -391,7 +391,7 @@ export class Enemies {
     const homes=[...this.nodes.values()].filter(n=>!barred(n)),upperHomes=[...this.upperNodes.values()],thirdHomes=[...this.thirdNodes.values()];
     this.actors=[{x:0,z:-64},{x:-44,z:-44},{x:44,z:-80},{x:44,z:148},{x:132,z:172},{x:128,z:-116},{x:-144,z:-100},{x:-52,z:76},{x:-120,z:100},{x:100,z:-36},{x:-28,z:124},{x:92,z:148}].map((p,id)=>{const homeFloor=id===3||id===10?4.8:id===7||id===11?9.6:0,home=(homeFloor>9?thirdHomes:homeFloor?upperHomes:homes).reduce((a,b)=>hypot2(a.x-p.x,a.z-p.z)<hypot2(b.x-p.x,b.z-p.z)?a:b);return {traitTime:0,flankPoint:null,id,kind:roster?.length?roster[id%roster.length]:ROSTER[id],home:{...home},homeFloor,searchBranches:0,position:{...home},facing:0,brain:new EnemyBrain(),waypoint:null,planIn:0,step:0,route:[],investigate:null,searchTime:0,lastNode:null,visits:new Map<string,number>(),doorWait:0,floor:homeFloor,destinationFloor:homeFloor,lastSeenFloor:homeFloor,patrol:null,
      // Every field from the beginning: if each mask gained them one by one, in its own order, no compiled step would last.
-     heard:undefined,heardAt:undefined,manner:undefined,order:undefined,leash:undefined,sensedAt:undefined,unseenFor:undefined,pin:undefined,detour:undefined,alert:undefined,alertSource:undefined,suspect:undefined,hunting:undefined,dormant:undefined,wakeIn:undefined,wakeTurn:undefined,riftWindup:undefined,gaze:undefined,stand:undefined,stoodAt:undefined,dip:undefined,swings:undefined,rushYaw:undefined,seenLow:undefined};});
+     heard:undefined,heardAt:undefined,manner:undefined,order:undefined,leash:undefined,sensedAt:undefined,followsSince:undefined,unseenFor:undefined,pin:undefined,detour:undefined,alert:undefined,alertSource:undefined,suspect:undefined,hunting:undefined,dormant:undefined,wakeIn:undefined,wakeTurn:undefined,riftWindup:undefined,gaze:undefined,stand:undefined,stoodAt:undefined,dip:undefined,swings:undefined,rushYaw:undefined,seenLow:undefined};});
   }
   addPatrolTargets(points:{id:string;position:Position;floor:number}[]){
     if(!this.patrolTargets.length){
@@ -462,13 +462,15 @@ export class Enemies {
   }
   /** Default options reproduce running-footstep hearing exactly; a bell narrows the radius and the audience. */
   hear(position:Position,floor=0,opts?:HearOptions){
-    const balance=this.balanceAt(position,floor),nextFloor=storeyFloor(floor),budget=opts?.budget;
+    const balance=this.balanceAt(position,floor),nextFloor=storeyFloor(floor),mere=opts?.budget!==undefined&&opts.cause!=='bell',clock=this.patrolClock;
+    // The thrown bell is the visitor's own lure: it always finds one who listens, in the calm as well.
+    const budget=opts?.budget!==undefined&&!mere?Math.max(1,opts.budget):opts?.budget;
     const eligible:{e:Enemy;d:number}[]=[];
     for(const e of this.actors){
       const d=hypot2(e.position.x-position.x,e.position.z-position.z);
       if(e.dormant){if(d<=WAKE_HEAR&&Math.abs(floorBand(e.floor)-nextFloor)<.3)this.wake(e);else continue;}
       // One that has just turned away lets mere noise pass for a while, unless it is after the visitor again; the bell still calls it.
-      if(e.brain.mode==='stunned'||e.brain.mode==='chase'||e.manner?.phase==='giveup'||budget!==undefined&&opts?.cause!=='bell'&&!engaged(e,nextFloor)&&mannerWeary(e.manner,this.manner,this.patrolClock)||!onLeash(e,position))continue;
+      if(e.brain.mode==='stunned'||e.brain.mode==='chase'||e.manner?.phase==='giveup'||mere&&(!engaged(e,nextFloor)&&mannerWeary(e.manner,this.manner,clock)||this.hadEnough(e))||!onLeash(e,position))continue;
       if((opts?.sameFloor||budget!==undefined)&&Math.abs(floorBand(e.floor)-nextFloor)>.3)continue;
       const raw=ENEMY_PROFILES[e.kind].hearing,radius=(opts?.radius?opts.radius(e,raw):raw*balance.sense*(opts?.scale??1))*this.difficulty.sense*this.modifiers.hearing;
       if(d>radius)continue;
@@ -483,23 +485,30 @@ export class Enemies {
     for(const {e,d} of eligible){
       if(this.notice.seconds>0){if(e.stand?.why!=='heard')breakStand(e);if(e.kind==='warden'&&!e.investigate&&!e.stand)e.stand={why:'heard',left:STAND.heard,whole:STAND.heard};}
       if(!e.investigate||e.destinationFloor!==nextFloor){e.planIn=Math.min(e.planIn,.03*e.id);e.route=[];}
-      e.heard=opts?.cause??'steps';e.heardAt=this.patrolClock;
+      e.heard=opts?.cause??'steps';e.heardAt=clock;if(!mere||e.manner?.chased)e.followsSince=undefined;else if(!e.investigate)e.followsSince=clock;
       e.investigate={x:position.x,z:position.z};e.destinationFloor=nextFloor;e.searchBranches=opts?.branches??(e.kind==='warden'?5:e.kind==='listener'?3:2);
       e.searchTime=opts?.search?opts.search(e,d):Math.max((e.kind==='warden'?65:45)*balance.search*this.difficulty.search,d/(3.3*balance.speed)+8*balance.search);
     }
     return eligible.length;
+  }
+  /** Noise alone leads nobody about all night: after a while without a sight of anybody it lets it be. And whoever has lost the visitor has
+   * lost him: his steps lead it on for a moment only, or running away would be the surest way of being found. */
+  private hadEnough(e:Enemy){
+    const {manner:rules,patrolClock:clock}=this;if(!rules||!e.investigate)return false;
+    return e.manner?.chased?clock-e.manner.lostAt>rules.keen:e.followsSince!==undefined&&clock-e.followsSince>rules.follow;
   }
   /** Send one enemy to investigate a point for a while, as hear() does for a crowd. */
   attend(e:Enemy,point:Position,floor:number,seconds:number,branches:number){
     breakStand(e);
     const nextFloor=storeyFloor(floor);
     if(!e.investigate||e.destinationFloor!==nextFloor){e.planIn=Math.min(e.planIn,.03*e.id);e.route=[];}
-    e.heard=null;e.investigate={x:point.x,z:point.z};e.destinationFloor=nextFloor;e.searchBranches=branches;e.searchTime=Math.max(e.searchTime,seconds);
+    e.heard=null;e.followsSince=undefined;e.investigate={x:point.x,z:point.z};e.destinationFloor=nextFloor;e.searchBranches=branches;e.searchTime=Math.max(e.searchTime,seconds);
   }
-  /** The bell's hunters converge on nodes around where the visitor stood at the warning, never on the live position. */
+  /** The bell's hunters converge on nodes around where the visitor stood at the warning, never on the live position. Who has just had enough
+   * of him goes only if nobody else is near: the bell should bring another face. */
   hunt(origin:Position,floor:number,count:number,seconds:number,random:()=>number){
     const band=floorBand(floor),nodes=this.nodesNear(origin,band,HUNT_RADIUS),fallback=this.closest(origin,band)?.point??origin;
-    const chosen=this.actors.filter(e=>!isFinale(e.kind)&&!e.dormant&&e.brain.mode==='patrol'&&Math.abs(floorBand(e.floor)-band)<.3).map(e=>({e,d:hypot2(e.position.x-origin.x,e.position.z-origin.z)})).sort((a,b)=>a.d-b.d||a.e.id-b.e.id).slice(0,Math.max(0,count));
+    const chosen=this.actors.filter(e=>!isFinale(e.kind)&&!e.dormant&&e.brain.mode==='patrol'&&Math.abs(floorBand(e.floor)-band)<.3).map(e=>({e,d:hypot2(e.position.x-origin.x,e.position.z-origin.z)+(mannerWeary(e.manner,this.manner,this.patrolClock)?DIRECTOR.stale:0)})).sort((a,b)=>a.d-b.d||a.e.id-b.e.id).slice(0,Math.max(0,count));
     for(const {e} of chosen){const target=nodes.length?nodes[Math.min(nodes.length-1,Math.floor(random()*nodes.length))]:fallback;this.attend(e,target,band,seconds*this.difficulty.search,4);e.hunting=seconds;}
     return chosen.map(c=>c.e);
   }
@@ -549,10 +558,10 @@ export class Enemies {
     const away=avoidBearing===null?[]:all.filter(p=>{const b=Math.atan2(p.x-player.x,p.z-player.z);return Math.abs(Math.atan2(Math.sin(b-avoidBearing),Math.cos(b-avoidBearing)))>Math.PI/2;});
     const candidates=away.length?away:all;
     const home=candidates[Math.min(candidates.length-1,Math.floor(random()*candidates.length))]??[...nodes.values()].reduce((a,b)=>hypot2(a.x-player.x,a.z-player.z)>hypot2(b.x-player.x,b.z-player.z)?a:b);
-    const boss:Enemy={...this.actors[0],id:12,kind:this.finalKind,home:{...home},position:{...home},homeFloor:level,floor:level,destinationFloor:level,lastSeenFloor:level,brain:new EnemyBrain(),route:[],waypoint:null,investigate:null,searchTime:0,searchBranches:0,planIn:0,traitTime:0,flankPoint:null,visits:new Map(),patrol:null,doorWait:0,lastNode:null,step:0,facing:Math.atan2(player.x-home.x,player.z-home.z),wakeIn:omenSeconds,wakeTurn:0,alertSource:undefined,alert:0,suspect:null,hunting:0,dormant:false,pin:null,detour:false,manner:null,order:null,heard:null,leash:null,sensedAt:undefined,unseenFor:0,heardAt:0,gaze:0,stand:null,dip:-1,swings:0,rushYaw:null,seenLow:false};
+    const boss:Enemy={...this.actors[0],id:12,kind:this.finalKind,home:{...home},position:{...home},homeFloor:level,floor:level,destinationFloor:level,lastSeenFloor:level,brain:new EnemyBrain(),route:[],waypoint:null,investigate:null,searchTime:0,searchBranches:0,planIn:0,traitTime:0,flankPoint:null,visits:new Map(),patrol:null,doorWait:0,lastNode:null,step:0,facing:Math.atan2(player.x-home.x,player.z-home.z),wakeIn:omenSeconds,wakeTurn:0,alertSource:undefined,alert:0,suspect:null,hunting:0,dormant:false,pin:null,detour:false,manner:null,order:null,heard:null,leash:null,sensedAt:undefined,followsSince:undefined,unseenFor:0,heardAt:0,gaze:0,stand:null,dip:-1,swings:0,rushYaw:null,seenLow:false};
     this.finaleObservation=null;this.actors=[boss];this.patrolOwners.clear();this.ownedFor.length=0;return this.finalKind;
   }
-  reset(){this.asking.length=0;this.longestWait=0;this.rifts.clear();this.den?.reset();this.flights.clear();if(this.regularActors){this.actors=this.regularActors;this.regularActors=null;}this.finalKind=null;this.finaleObservation=null;this.squadCooldown=0;this.patrolClock=0;for(const t of this.patrolTargets){t.visits=0;t.lastVisited=0;}for(const e of this.actors){e.position={...e.home};e.riftWindup=0;e.traitTime=0;e.flankPoint=null;e.brain=new EnemyBrain();e.brain.reacquireDelay=4;e.waypoint=null;e.route=[];e.planIn=0;e.investigate=null;e.searchTime=0;e.doorWait=0;e.floor=e.homeFloor;e.destinationFloor=e.homeFloor;e.searchBranches=0;e.patrol=null;e.alert=0;e.suspect=null;e.hunting=0;e.wakeIn=0;e.wakeTurn=0;e.manner=null;e.order=null;e.facing=0;e.step=0;e.lastNode=null;e.visits.clear();e.pin=null;e.detour=false;e.heard=null;e.heardAt=0;e.sensedAt=undefined;e.stoodAt=undefined;e.swings=0;foldUp(e);}this.applyDormant();}
+  reset(){this.asking.length=0;this.longestWait=0;this.rifts.clear();this.den?.reset();this.flights.clear();if(this.regularActors){this.actors=this.regularActors;this.regularActors=null;}this.finalKind=null;this.finaleObservation=null;this.squadCooldown=0;this.patrolClock=0;for(const t of this.patrolTargets){t.visits=0;t.lastVisited=0;}for(const e of this.actors){e.position={...e.home};e.riftWindup=0;e.traitTime=0;e.flankPoint=null;e.brain=new EnemyBrain();e.brain.reacquireDelay=4;e.waypoint=null;e.route=[];e.planIn=0;e.investigate=null;e.searchTime=0;e.doorWait=0;e.floor=e.homeFloor;e.destinationFloor=e.homeFloor;e.searchBranches=0;e.patrol=null;e.alert=0;e.suspect=null;e.hunting=0;e.wakeIn=0;e.wakeTurn=0;e.manner=null;e.order=null;e.facing=0;e.step=0;e.lastNode=null;e.visits.clear();e.pin=null;e.detour=false;e.heard=null;e.heardAt=0;e.sensedAt=e.followsSince=undefined;e.stoodAt=undefined;e.swings=0;foldUp(e);}this.applyDormant();}
   // What needs a closure lives in methods of its own: inside the loop of `update` it would cost every mask a scope in every step.
   /** The next stretch of a search: the neighbour visited least. A mask that still owes one turns back at a dead end (`owed`). */
   private searchOn(e:Enemy,upstairs:number,owed:boolean){
@@ -713,11 +722,13 @@ export class Enemies {
         if(strayed){e.investigate=null;e.searchBranches=0;e.searchTime=0;}}
       if(rules&&manner&&e.brain.mode==='chase'){
         // Whoever chases is on no errand any more: a sweep it was sent on must not call it back afterwards.
-        if(previousMode!=='chase'){e.order=null;mannerSpotted(manner,rules,this.patrolClock,distance);hold=face=manner.phase==='startle';pace=null;}
+        if(previousMode!=='chase'){e.order=null;e.followsSince=undefined;mannerSpotted(manner,rules,this.patrolClock,distance);hold=face=manner.phase==='startle';pace=null;}
         if(senses){e.sensedAt=this.patrolClock;mannerSeen(manner,player,this.patrolClock);}
       }
       if(senses&&e.brain.mode==='chase'){e.searchBranches=0;e.investigate=null;e.searchTime=0;e.lastSeenFloor=storeyFloor(playerFloor);e.destinationFloor=e.lastSeenFloor;if(!sighting&&this.squadCooldown===0&&e.stand?.why!=='signal')sighting={source:e,point:{...e.brain.lastSeen!},floor:e.lastSeenFloor};}
       if(e.brain.mode==='stunned')continue;
+      // Struck by the flash or bound by a ward it has had enough: it comes to and walks off, instead of taking up where it was.
+      if(rules&&manner&&previousMode==='stunned'){mannerTired(manner,this.patrolClock);const away=e.leash?null:leaveStop(this.patrolTargets,at,upstairs);if(away)this.walkTo(e,away);}
       const activeDt=omniscient?Math.max(0,dt-stunAtStart):dt;
       if(activeDt<1e-9)continue;
       const oldTraitTime=e.traitTime,oldPhase=finalePhase(e.kind,e.traitTime);
@@ -760,6 +771,7 @@ export class Enemies {
         const away=e.leash?null:leaveStop(this.patrolTargets,at,upstairs);if(away)this.walkTo(e,away);continue;
       }
       if(e.brain.mode==='patrol'&&!e.investigate){
+        if(rules&&manner&&e.followsSince!==undefined){e.followsSince=undefined;mannerTired(manner,this.patrolClock);}
         if(e.patrol&&Math.abs(e.floor-e.patrol.floor)<.3&&arrives(e,e.patrol.point,blockers)){e.patrol.visits++;e.patrol.lastVisited=this.patrolClock;if(graded&&this.humanMotion){const stops=e.swings??0,whole=stopSeconds(e.kind,e.id,stops);e.stand={why:'stop',left:whole,whole};e.swings=stops+1;}if(e.order?.stop===e.patrol.id)e.order.arrived=true;e.patrol=null;}
         if(!e.patrol)this.assignPatrol(e);else e.destinationFloor=e.patrol.floor;
       }
@@ -862,9 +874,9 @@ export class Enemies {
     // A report is a finite memory of an actual sighting, never the hidden player's position.
     if(sighting){
       const {source,point,floor}=sighting,signal=source.kind==='watcher'&&this.notice.seconds>0;
-      const responders=this.actors.filter(a=>a!==source&&!a.dormant&&a.brain.mode==='patrol'&&a.brain.reacquireDelay===0&&!a.investigate&&a.manner?.phase!=='giveup'&&onLeash(a,point)&&Math.abs(a.floor-floor)<.3&&hypot2(a.position.x-point.x,a.position.z-point.z)<(signal?SIGNAL.radius:56))
+      const responders=this.actors.filter(a=>a!==source&&!a.dormant&&a.brain.mode==='patrol'&&a.brain.reacquireDelay===0&&!a.investigate&&!mannerWeary(a.manner,this.manner,this.patrolClock)&&onLeash(a,point)&&Math.abs(a.floor-floor)<.3&&hypot2(a.position.x-point.x,a.position.z-point.z)<(signal?SIGNAL.radius:56))
         .sort((a,b)=>hypot2(a.position.x-point.x,a.position.z-point.z)-hypot2(b.position.x-point.x,b.position.z-point.z)||a.id-b.id).slice(0,source.kind==='watcher'?2:1);
-      for(const a of responders){breakStand(a);a.heard=null;a.investigate=a===responders[0]||!this.notice.seconds?{...point}:this.besidePoint(point,floor,a.position);a.destinationFloor=floor;a.searchTime=signal?SIGNAL.search:12;a.searchBranches=2;a.route=[];a.waypoint=null;a.planIn=0;}
+      for(const a of responders){breakStand(a);a.heard=null;a.followsSince=undefined;a.investigate=a===responders[0]||!this.notice.seconds?{...point}:this.besidePoint(point,floor,a.position);a.destinationFloor=floor;a.searchTime=signal?SIGNAL.search:12;a.searchBranches=2;a.route=[];a.waypoint=null;a.planIn=0;}
       this.squadCooldown=6;
     }
     return caught;

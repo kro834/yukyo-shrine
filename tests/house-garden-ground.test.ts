@@ -1,3 +1,4 @@
+import {OPEN_ABOVE} from '../app/house/yards.ts';
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
 import type {StaticBatch} from '../app/static-batch.ts';
@@ -56,7 +57,7 @@ test('nothing in a garden can be taken for a visitor, and nothing is long, deep 
       // The mouths of the organ pipes are painted on something that stands from the floor to over every head.
       if(p.garden&&p.material!=='black')assert.ok(p.max[1]<=1.15||p.min[1]>2.6||p.min[1]<1&&p.max[1]>2.6,'height '+name);
       const plot=map.at(cx,cz);if(plot?.deck)assert.ok(p.max[1]+p.lift<=4.56,'deck '+name);
-      assert.ok((layout.structures?.at(cx,cz)??-1)<0||Math.max(w,d)<=4.1&&p.max[1]<1,'structure '+name);
+      const own=layout.structures?.at(cx,cz)??-1;assert.ok(own<0||Math.max(w,d)<=4.1&&p.max[1]<1||p.min[1]+p.lift>3.4&&(layout.structures.placed[own].kind==='court'||OPEN_ABOVE.has(layout.structures.placed[own].kind)),'structure '+name);
       const cell=layout.grid.get(cx+','+cz);if(cell&&!plot)assert.ok(p.max[1]+p.lift<=layout.land(cx*4,cz*4)+.12,'floor '+name);
     }
   }
@@ -97,7 +98,7 @@ test('no rock hangs into a bridge or before the face of somebody at a rail, and 
       if(p.bridge)assert.ok(low>=crest(layout,p.x,p.z)+layout.grid.get(p.x+','+p.z)!.h+.5,`${stage} ${seed} bridge ${p.x},${p.z} ${low}`);
       else for(const d of [0,1,2,3] as const){
         const x=p.x+DIR[d][0],z=p.z+DIR[d][1],side=map.side(p,d),k=(p.x*4+DIR[d][0]*1.985).toFixed(1)+','+(p.z*4+DIR[d][1]*1.985).toFixed(1),q=map.at(x,z),top=lidOf(kit,p.garden),house=side==='structure'?layout.structures.placed[layout.structures.at(x,z)]:undefined;
-        if(q&&(q.deck?DECK:lidOf(kit,q.over))<top-.05||house&&(house.level??0)+house.top+.1<top)assert.ok((walls.get(k)??-9)>=top-.001,`${stage} ${seed} open step ${side} ${x},${z}`);
+        if(q&&(q.deck?DECK:lidOf(kit,q.over))<top-.05||house&&!OPEN_ABOVE.has(house.kind)&&(house.level??0)+house.top+.1<top)assert.ok((walls.get(k)??-9)>=top-.001,`${stage} ${seed} open step ${side} ${x},${z}`);
         if(side!=='house'&&side!=='mass'&&side!=='grove')continue;
         if(layout.plan.edges.some(e=>e.x===x&&e.z===z&&e.dir===(d^1)&&e.bay==='rail'))assert.ok(low>=crest(layout,x,z)+3.8,`${stage} ${seed} rail ${x},${z} ${low}`);
         const lid=lidOf(kit,p.garden);if(lid<own+.05||layout.grid.has(x+','+z)&&cellUnderDeck(x,z))continue;raised_++;
@@ -210,6 +211,8 @@ test('the lantern is .95 m high, on a phone as well',()=>{for(const plain of [fa
 test('squares join without a gap or an overlap and never leave their tile',()=>{
   const cells=[{x:0,z:0},{x:1,z:0},{x:1,z:1},{x:-3,z:2}];for(const size of [1,2] as const){const rects=joined(cells.flatMap(p=>[...squaresOf(p,size)]),size);assert.equal(rects.reduce((n,r)=>n+(r.x2-r.x1)*(r.z2-r.z1),0),64);for(const r of rects){assert.equal(Math.floor(r.x1/6),Math.floor((r.x2-1)/6));assert.equal(Math.floor(r.z1/6),Math.floor((r.z2-1)/6));}}
 });
+/** The waters of the concert hall hold organ, linen and gold; nothing else of the game costs there. */
+const OPERA:Partial<Record<Motif,readonly [number,number]>>={moat:[68,40],pond:[42,24]};
 const BUDGET:Partial<Record<Motif,readonly [number,number]>>={moat:[24,12],pond:[33,24],moss:[40,20],light:[120,70]};
 test('triangles per cell stay within the budget',()=>{
   for(const stage of ['shrine','outer','circus','orchestra','error'] as const)for(const mobile of [false,true]){
@@ -217,7 +220,7 @@ test('triangles per cell stay within the budget',()=>{
     const {pieces:all,layout,total,lamps}=world(stage,1,mobile),stands=lamps.filter(l=>Math.abs(l.position.y-.72)<1e-6),pieces=all.filter(p=>!p.garden||!stands.some(l=>Math.hypot((p.min[0]+p.max[0])/2-l.position.x,(p.min[2]+p.max[2])/2-l.position.z)<.02)),map=survey(layout),sum=new Map<Motif,number>(),count=new Map<Motif,number>();
     for(const p of map.plots.values())if(QUIET.has(p.garden.motif))count.set(p.garden.motif,(count.get(p.garden.motif)??0)+1);
     for(const [k,n] of perCell(pieces.filter(p=>p.min[1]+p.lift<(map.at(...middle(p))?.level??0)+4))){const p=map.plots.get(k);if(p)sum.set(p.garden.motif,(sum.get(p.garden.motif)??0)+n);}
-    for(const [m,limit] of Object.entries(BUDGET) as [Motif,readonly [number,number]][]){const mean=(sum.get(m)??0)/(count.get(m)??1);assert.ok(mean<=limit[+mobile],`${stage} ${m} ${mobile?'phone':'desktop'} ${mean.toFixed(1)}`);}
-    assert.ok(total<(mobile?65000:115000),stage+' '+total);
+    for(const [m,limit] of Object.entries(BUDGET) as [Motif,readonly [number,number]][]){const mean=(sum.get(m)??0)/(count.get(m)??1),most=(stage==='orchestra'?OPERA[m]:undefined)??limit;assert.ok(mean<=most[+mobile],`${stage} ${m} ${mobile?'phone':'desktop'} ${mean.toFixed(1)}`);}
+    assert.ok(total<(stage==='orchestra'?mobile?125000:215000:mobile?65000:115000),stage+' '+total);
   }
 });

@@ -36,12 +36,11 @@ export function lanternBody(large=false,segments=24){
  const shadeUv=shade.getAttribute('uv'),shadePosition=shade.getAttribute('position');
  for(let i=0;i<shadeUv.count;i++)shadeUv.setY(i,shadePosition.getY(i)/h+.5);
  const capRadius=r*.88,capHeight=large?.065:.045;
+ // A disc four centimetres thick, over a man's head: seven hundred of them hang in a world.
  const cap=(y:number)=>lathe([
   new THREE.Vector2(0,y-capHeight/2),
-  new THREE.Vector2(capRadius*.94,y-capHeight/2),
-  new THREE.Vector2(capRadius,y-capHeight*.28),
-  new THREE.Vector2(capRadius,y+capHeight*.28),
-  new THREE.Vector2(capRadius*.94,y+capHeight/2),
+  new THREE.Vector2(capRadius,y-capHeight/2),
+  new THREE.Vector2(capRadius,y+capHeight/2),
   new THREE.Vector2(0,y+capHeight/2),
  ],2.6);
  const capParts=[cap(-h/2),cap(h/2)];

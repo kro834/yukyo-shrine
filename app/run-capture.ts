@@ -22,6 +22,8 @@ import {floorBand} from './vertical-layout.ts';
 import {CaptureStreak,dollWaking,wakingPoints} from './waking.ts';
 /** The mask that keeps watch over a fallen bundle: from how far it comes, how long it looks about there. */
 const GUARD={within:64,seconds:40,branches:3};
+/** Metres from where the bell found the visitor: beyond the distance the warning asks for, the bell is no longer to blame. */
+const BELL_NEAR=24;
 /** Room to stand in. */
 const BODY=.6;
 const EYES=1.68;
@@ -62,7 +64,7 @@ export function createCapture({camera,layout,enemies,pursuer,goal,beads,mirrors,
     seize(){
       cues.push({kind:'caught'});
       const at={x:camera.position.x,z:camera.position.z},floor=ground.storey,wasFinale=!!enemies.finalKind,doll=now.fx.doll;
-      report.cause=captureCause(catcher(),enemies.patrolClock,torch.visible);report.items=!doll&&tools.bag.bell+tools.bag.ward+mirrors.count>0;report.dropped=report.scattered=0;
+      const rung=night.clock.origin;report.cause=captureCause(catcher(),enemies.patrolClock,torch.visible,!rung||apart(rung,at)<=BELL_NEAR);report.items=!doll&&tools.bag.bell+tools.bag.ward+mirrors.count>0;report.dropped=report.scattered=0;
       let bundle=at;if(doll)altar.spendDoll();else{bundle=drop(at,floor);tools.lose();}
       hands.reset();body.reset();elevator?.reset();circus?.reset();works?.release();now.elevation=0;run.defeated();enemies.reset();altar.sync();ground.refresh();
       const calm=streak.add(run.elapsed,now.mode);night.captured(calm,wasFinale&&!goal.unlocked);threat.captured(calm);finale.captured();search.captured();

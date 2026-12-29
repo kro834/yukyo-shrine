@@ -70,7 +70,9 @@ function untouched(plan:CorridorPlan){
 /** Structures stand in gardens and beside lanes. They become part of the plan before any wall is made. */
 function* addStructures(plan:CorridorPlan,rooms:readonly Room[],seed:number,stage:StageId){
   const kept=untouched(plan),garden=new Map<number,number>(),floor=new Set<number>();for(const c of plan.grid.values())floor.add(code(c.x,c.z));for(const g of plan.gardens)for(const [x,z] of g.cells)garden.set(code(x,z),g.id);
-  yield;const structures=yield* raiseStructurePlan({stage,seed,salt:0,grid:plan.grid,free:(x,z)=>!floor.has(code(x,z))&&Math.abs(x)<=46&&Math.abs(z)<=46,rooms,avoid:(x,z)=>kept.has(code(x,z)),garden:(x,z)=>garden.get(code(x,z))??-1,spawn:SPAWN,budget:STRUCTURE_BUDGET});
+  // Two cells deep and one to either side, the ground before the rails of a great court stays free.
+  const great=new Set(plan.gardens.filter(g=>g.great).map(g=>g.id)),view=new Set<number>();for(const e of plan.edges)if(e.bay==='rail'&&great.has(e.garden))for(const n of [1,2])for(const s of [-1,0,1]){const [dx,dz]=DIR[e.dir];view.add(code(e.x+dx*n+dz*s,e.z+dz*n+dx*s));}
+  yield;const structures=yield* raiseStructurePlan({stage,seed,salt:0,grid:plan.grid,free:(x,z)=>!floor.has(code(x,z))&&Math.abs(x)<=46&&Math.abs(z)<=46,rooms,avoid:(x,z)=>kept.has(code(x,z)),garden:(x,z)=>garden.get(code(x,z))??-1,view:(x,z)=>view.has(code(x,z)),spawn:SPAWN,budget:STRUCTURE_BUDGET});
   adopt(plan,structures.cells.map((c):PlanCell=>{const building=buildingAt(c.x,c.z),{kind}=plan.buildings[building];return {x:c.x,z:c.z,h:c.h,kind:kind==='hall'?'passage':kind,section:'structure',building,lamp:false,sky:false};}));
   return structures;
 }

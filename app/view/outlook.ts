@@ -32,7 +32,7 @@ export function createOutlook({open,layout,house,doors,structures,gates=[]}:{ope
     /** Chooses the parts of the house to draw. Nothing is worked out again while the visitor stands still, no door moves and
      * the air stays as it is: what the fog has swallowed is not drawn. */
     look(elevation:number){
-      const at=camera.position,storey=Math.round(floorBand(elevation)/4.8);sight?.alsoSee(storey?null:manned(at.x,at.z));const changed=!!sight?.look(at.x,at.z,storey);
+      const at=camera.position,storey=Math.round(floorBand(elevation)/4.8);sight?.alsoSee(storey?null:manned(at.x,at.z,layout.raised(at.x,at.z)??0));const changed=!!sight?.look(at.x,at.z,storey);
       // Rounded down, so that everything is drawn a little too far rather than too short.
       const density=Math.floor(fog.density*1000)/1000;if(!changed&&at.x===x&&at.z===z&&seen.quality===quality&&seen.density===density)return;
       if(changed)skyOpen=storey>0||roofless.some(c=>sees(c.x*CELL,c.z*CELL,0));

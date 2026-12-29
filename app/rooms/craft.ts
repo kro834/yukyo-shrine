@@ -26,7 +26,8 @@ export function craft(kit:Kit,x:number,z:number,turn=0,floor=0){
   const a=new THREE.Vector3(),b=new THREE.Vector3();
   /** One corner of a face: where it is, how it looks, where it lies in the picture. */
   const corner=(s:Sheaf,px:number,py:number,pz:number,nx:number,ny:number,nz:number,u:number,v:number)=>{
-    a.set(px,py,pz).applyMatrix4(m);b.set(nx,ny,nz).applyMatrix3(normal).normalize();s.p.push(a.x,a.y,a.z);s.n.push(b.x,b.y,b.z);s.t.push(u,v);return s.p.length/3-1;
+    // Where a sheet runs out into a point it has no direction; a normal of no length would be a hole in the picture.
+    if(nx*nx+ny*ny+nz*nz<1e-9)ny=1;a.set(px,py,pz).applyMatrix4(m);b.set(nx,ny,nz).applyMatrix3(normal).normalize();s.p.push(a.x,a.y,a.z);s.n.push(b.x,b.y,b.z);s.t.push(u,v);return s.p.length/3-1;
   };
   /** Where a point of a piece `long` metres long lies in the picture of its stuff: planks keep to one board of the photograph. */
   const laid=(key:MaterialKey,long:number,seed:number)=>{

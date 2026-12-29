@@ -88,9 +88,10 @@ function lightLoop(sag:boolean,lift:number|null){
  // Most lights miss most pixels: skip the reflection model where a light contributes nothing.
  let chunk=begin.split(direct).join('if ( directLight.visible ) { '+direct+' }');
  const must=(from:string,to:string)=>{if(!chunk.includes(from))throw new Error('three light chunk changed: '+from.slice(0,60));chunk=chunk.replace(from,to);};
- // A joint or a rounded arris can bend a normal past the eye. There the reflection model divides by nothing and one pixel shines like
- // a lamp: these were the rows of white dots along edges and between paving stones. No surface one sees looks away from the eye.
- must('normalize( vViewPosition );','normalize( vViewPosition );float lampTurned=dot(geometryNormal,geometryViewDir);if(lampTurned<.08)geometryNormal=normalize(geometryNormal+geometryViewDir*(.08-lampTurned));');
+ // A joint or a rounded arris can bend a normal past the eye. No surface one sees looks away from it. `lampLean` is how far a pixel
+ // still faces the way its surface does: the narrow streak of a far lamp on a normal that points anywhere is one white pixel, and
+ // a row of them ran along every seam of a floor.
+ must('normalize( vViewPosition );','normalize( vViewPosition );float lampTurned=dot(geometryNormal,geometryViewDir);if(lampTurned<.08)geometryNormal=normalize(geometryNormal+geometryViewDir*(.08-lampTurned));float lampLean=dot(geometryNormal,nonPerturbedNormal);');
  must('IncidentLight directLight;',`IncidentLight directLight;
  vec3 lampAt=cameraPosition+(vec4(geometryPosition,0.0)*viewMatrix).xyz,lampFace=(vec4(nonPerturbedNormal,0.0)*viewMatrix).xyz,lampFrom=lampAt+lampFace*.36;
  // Read on the lit side of the surface, never inside the wall it belongs to.
@@ -113,7 +114,7 @@ function lightLoop(sag:boolean,lift:number|null){
  if(lampFace.y>.72&&material.roughness<.68){
   PhysicalMaterial lampFloor=material;lampFloor.roughness=max(material.roughness,.22);float lampGloss=(1.0-smoothstep(.52,.68,material.roughness))*LAMP_STREAK_KEEP;
   for(int i=0;i<streakCount;i++){
-   vec3 to=streakLamp[i].xyz-lampAt;float r2=dot(to,to),far=smoothstep(9.0,49.0,r2)*streakLamp[i].w*lampGloss;if(far<.01)continue;
+   vec3 to=streakLamp[i].xyz-lampAt;float r2=dot(to,to),far=smoothstep(9.0,49.0,r2)*streakLamp[i].w*lampGloss*smoothstep(.8,.95,lampLean);if(far<.01)continue;
    to*=inversesqrt(r2);${sag?'far*=lampVoltage(streakLamp[i].xyz);':''}
    reflectedLight.directSpecular+=streakColor[i]*lampTone*(lampMix.x*far*max(dot(lampFace,to),0.0)/(r2+${(LAMP_SOFTNESS**2).toFixed(4)}))*BRDF_GGX(normalize((viewMatrix*vec4(to,0.0)).xyz),geometryViewDir,geometryNormal,lampFloor);
   }
@@ -123,7 +124,9 @@ function lightLoop(sag:boolean,lift:number|null){
  must('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );irradiance+=lampBounce+lampSky*lampAir*(.55+.45*lampFace.y)+vec3(.60,.80,1.0)*(lampMix.z*(.4+.6*saturate(dot(geometryNormal,geometryViewDir)))/(dot(geometryPosition,geometryPosition)+3.0));
  // What the flashlight hits lights the room around it.
  if(torchSpotColor.g>0.0){vec3 to=torchSpot.xyz-lampAt;float r2=dot(to,to);irradiance+=torchSpotColor*((.3+.7*max(dot(lampFace,to)*inversesqrt(r2+1e-4),0.0))/(r2+torchSpot.w));}`);
- return chunk;
+ // The flank of a board seen edge-on is one pixel whose place in the world is a guess: it must not bring in light from elsewhere.
+ return chunk+`
+ {float lampEdge=lampFace.y>.72?1.0:smoothstep(0.0,.03,abs(dot(nonPerturbedNormal,geometryViewDir)));reflectedLight.directDiffuse*=lampEdge;reflectedLight.directSpecular*=lampEdge*smoothstep(.1,.5,lampLean);}`;
 }
 /** The reflection table has one level, and lights are now evaluated behind branches where derivatives are undefined. */
 const table=()=>{const from=/texture2D\( dfgLUT, (vec2\( [\w.]+, \w+ \)) \)/g,chunk=THREE.ShaderChunk.lights_physical_pars_fragment,next=chunk.replace(from,'textureLod( dfgLUT, $1, 0.0 )');if(next.includes('texture2D( dfgLUT')||next===chunk)throw new Error('three light chunk changed: dfgLUT');return next;};
@@ -144,7 +147,7 @@ export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/**
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
 export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
- composeFinish(material,'lamp-field-v10'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+ composeFinish(material,'lamp-field-v11'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
   Object.assign(shader.uniforms,uniforms);const kind=sag+'|'+lift;let loop=patched.get(kind);if(!loop)patched.set(kind,loop=lightLoop(sag,lift));
   // A shade finish that ran before this one asks how brightly the lamp inside burns.
   const shade=shader.fragmentShader.includes('LAMP_SHADE');

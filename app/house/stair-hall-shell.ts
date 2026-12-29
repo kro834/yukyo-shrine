@@ -1,5 +1,5 @@
 import {UPPER_HEIGHT,upperRims,VOID_RAIL} from '../annex.ts';
-import {ALL,COLUMNS,DOWN_X,DOWN_Z,HEADROOM,LOW,MID,NX,NY,NZ,PX,PY,PZ,SIDES,SOFFIT,STAIRS,TOP,U,VOID,facing,hallLamp,overHole,table,underFlight,type Bench,type Kit,type Look,type MaterialKey,type P3} from './stair-hall-look.ts';
+import {ALL,COLUMNS,DOWN_X,DOWN_Z,HEADROOM,LOW,MID,NX,NY,NZ,PX,PY,PZ,SIDES,SOFFIT,STAIRS,TOP,U,VOID,hallLamp,overHole,table,underFlight,type Bench,type Kit,type Look,type MaterialKey} from './stair-hall-look.ts';
 
 /** One run of an edge in the plan. `out`: unit vector from the floor towards the opening. */
 type Run={x1:number;z1:number;x2:number;z2:number;out:readonly [number,number]};
@@ -141,7 +141,9 @@ export function buildNeckGate(kit:Kit,L:Look){
 /** Lamps of both storeys. The aisles stay dark between them; the gallery has its warm points on the rail. */
 export function* buildHallLamps(kit:Kit,L:Look){
   const b=table(kit),rest=()=>b.done();
-  for(const [x,z,power] of [[60,2,5],[72,8,4],[84,2,5],[48,12,5],[48,26,5],[92,12,5],[92,26,5],[62,30,5],[74,30,5],[56,2,4],[80,40,5],[76,50,5],[84,46,4]] as const){hallLamp(kit,b,L,x,HEADROOM,z,z>34?LOW:SOFFIT,power);if(x%8){rest();yield;}}
+  for(const [x,z,power] of [[60,2,5],[72,8,4],[84,2,5],[48,12,5],[48,26,5],[92,12,5],[92,26,5],[62,30,5],[74,30,5],[56,2,4],[80,40,5],[76,50,5],[84,46,4]] as const){
+    // The walls of the hotel bring lamps of their own; of these only the ones in the neck are left.
+    if(kit.hotel&&z<34)continue;hallLamp(kit,b,L,x,HEADROOM,z,z>34?LOW:SOFFIT,power);if(x%8){rest();yield;}}
   rest();yield;
   for(const [x,z] of [[56,16],[56,24],[84,16],[84,24]] as const)hallLamp(kit,b,L,x,U+2.45,z,TOP,5);
   rest();yield;

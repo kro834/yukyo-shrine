@@ -11,7 +11,7 @@ const stub=(t:{mock:typeof test.mock})=>t.mock.method(THREE.TextureLoader.protot
 
 test('all doors are four draws, and only those in sight take part',t=>{
  stub(t);const {scene,states,leaves,mesh}=make('paper');
- assert.deepEqual(scene.children.map(o=>o.name),NAMES);assert.equal(leaves.visible,0);for(const n of NAMES){assert.equal(mesh(n).visible,false);assert.equal(mesh(n).instanceMatrix.count,states.length);assert.equal(mesh(n).castShadow,n!=='fusuma-pull');assert.ok(mesh(n).receiveShadow);}
+ assert.deepEqual(scene.children.map(o=>o.name),NAMES);assert.equal(leaves.visible,0);for(const n of NAMES){assert.equal(mesh(n).visible,false);assert.equal(mesh(n).instanceMatrix.count,states.length);assert.equal(mesh(n).castShadow,n!=='fusuma-pull'&&n!=='fusuma-paper','behind the paper lies the board, as large as the leaf');assert.ok(mesh(n).receiveShadow);}
  leaves.update({x:0,z:0},Infinity,everywhere);assert.equal(leaves.visible,states.length);
  const near=states.filter(s=>Math.hypot(s.spec.x,s.spec.z)<72&&!s.spec.floor).length;assert.ok(near>0&&near<states.length);
  leaves.update({x:0,z:0},72,(_x,_z,floor)=>floor===0);assert.equal(leaves.visible,near);for(const n of BODY)assert.equal(mesh(n).count,near);

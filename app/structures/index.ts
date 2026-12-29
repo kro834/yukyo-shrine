@@ -5,6 +5,7 @@ import {seededRandom} from '../seeded-random.ts';
 import {bench,type P3} from './joinery.ts';
 import {belowUpperDeck} from '../ground-clearance.ts';
 import {lidOf} from '../house/ground-above.ts';
+import {OPEN_ABOVE} from '../house/yards.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import {placeStructures,raisePlaces,type PlaceInput} from './place.ts';
 import {turned} from './lift.ts';
@@ -73,6 +74,7 @@ const LUMPS=1.5;
 /** The ceiling leaves out the cells of a building, and past its eaves one looked through that hole into the night sky. So a
  * building brings its own piece: a shaft up from the ceiling round it, closed over its highest point. Seen from within only. */
 function hood(kit:Kit,p:Placed,key:MaterialKey){
+  if(OPEN_ABOVE.has(p.kind))return;
   const xs=p.cells.map(c=>c.x*SIZE),zs=p.cells.map(c=>c.z*SIZE);if(belowUpperDeck(Math.min(...xs)-2,Math.max(...xs)+2,Math.min(...zs)-2,Math.max(...zs)+2))return;
   const own=new Set(p.cells.map(c=>c.x+','+c.z)),beside=kit.layout.plan.gardens.filter(g=>g.cells.some(([x,z])=>DIR.some(([dx,dz])=>own.has((x+dx)+','+(z+dz))))),level=p.level??0,lids=beside.map(g=>lidOf(kit,g)-level);
   if(!lids.length)return;

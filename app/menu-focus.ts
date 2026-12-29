@@ -31,8 +31,10 @@ export function moveFocus(root:HTMLElement,move:NavMove):'moved'|'changed'|'pres
   if(el.type==='range'){const old=el.value;if(step>0)el.stepUp();else el.stepDown();if(el.value===old)return 'edge';el.dispatchEvent(new Event('input',{bubbles:true}));return 'changed';}
   if(el.type==='radio'){const set=[...root.querySelectorAll<HTMLInputElement>('input[type=radio]')].filter(r=>r.name===el.name&&!r.disabled),to=set[set.indexOf(el)+step];if(!to)return 'edge';to.focus({preventScroll:true});to.click();return 'changed';}
  }
- const to=neighbour(all.map(e=>e.getBoundingClientRect()),at,move);if(to===at)return 'edge';
- all[to].focus({preventScroll:true});all[to].scrollIntoView({block:'nearest',inline:'nearest'});return 'moved';
+ // A long leaf is walked to its end before the step goes over its edge: else a gap in a table would throw one onto the button that closes the book.
+ const leaf=el!.closest<HTMLElement>('[data-scroll]'),reach=(list:HTMLElement[])=>{const from=list.indexOf(el!),to=neighbour(list.map(e=>e.getBoundingClientRect()),from,move);return to===from?null:list[to];};
+ const to=(leaf&&reach(all.filter(e=>leaf.contains(e))))??reach(all);if(!to)return 'edge';
+ to.focus({preventScroll:true});to.scrollIntoView({block:'nearest',inline:'nearest'});return 'moved';
 }
 export type ScopeActions={back:()=>void;turn?:(step:-1|1)=>void;/** Answers true when it has dealt with the move itself. */take?:(m:NavMove)=>boolean;onMove?:()=>void;/** The right stick, where the text does not run downwards. */scroll?:(dy:number)=>void};
 const open:HTMLElement[]=[];
