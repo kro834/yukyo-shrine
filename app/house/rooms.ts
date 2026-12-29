@@ -76,7 +76,7 @@ export function buildRoom(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
       if(theme===0){box(x,1.55,z,1.7,2.8,.12,'steel');box(x,3,z,1.9,.13,.22,'gold');}
       else if(theme===2){cylinder(x,room.h/2,z,.28,room.h,'red');}
       else if(theme===5){box(x,.35,z,2,.7,1.5,'stone');box(x,.72,z,1.8,.03,1.3,'water');}
-      else if(theme===7){for(const y of [.5,1.2,1.9]){box(x,y,z,1.7,.1,1,'wood');for(let j=0;j<6;j++)box(x-.65+j*.24,y+.18,z,.15,.28,.65,'paper');}}
+      else if(theme===7){for(const sx of [-.8,.8])for(const sz of [-.45,.45])box(x+sx,1.02,z+sz,.07,2.04,.07,'dark');for(const y of [.5,1.2,1.9]){box(x,y,z,1.7,.1,1,'wood');for(let j=0;j<6;j++)box(x-.65+j*.24,y+.18,z,.15,.28,.65,'paper');}}
       else {cylinder(x,.7,z,.55,1.4,m,.7);cylinder(x,1.5,z,.7,.18,'gold');}
     }
     return;

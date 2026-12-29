@@ -32,7 +32,7 @@ export default function Shrine(){
  const {phase,session}=flow,{menu,store,bus}=shell,still=prefs.lessMotion,night=phase==='ready'||phase==='play'||phase==='cards'||phase==='pause';
  const family=usePadFamily(prefs.padGlyphs),hud=useMemo(()=>({store,bus,bindings,family,turned:prefs.touchMirror}),[store,bus,bindings,family,prefs.touchMirror]),hands=useMemo(()=>new Set(devices),[devices]),thumbs=useMemo(()=>({mirror:prefs.touchMirror,scale:prefs.touchScale,runMode:prefs.touchRun,text:prefs.textScale}),[prefs.touchMirror,prefs.touchScale,prefs.touchRun,prefs.textScale]);
  useEffect(()=>shell.mount(root.current!),[shell]);useHandle(shell);
- return <div ref={root as React.RefObject<HTMLDivElement>} className="stage" data-device={device} data-phase={phase} data-grab={grab||undefined} style={{'--ts':prefs.textScale} as CSSProperties}>
+ return <div ref={root as React.RefObject<HTMLDivElement>} className="stage" data-device={device} data-phase={phase} data-grab={grab||undefined} data-still={still||undefined} style={{'--ts':prefs.textScale} as CSSProperties}>
   {(phase==='title'||phase==='select')&&<Front phase={phase} last={last} newcomer={newcomer} records={records} found={archive} nav={menu} still={still} sound={shell.ui} onStart={shell.start} onPhase={p=>p==='title'?shell.title():shell.choose()}/>}
   {(phase==='veil'||night)&&<canvas key={'canvas'+run} ref={shell.canvas} data-run={run} tabIndex={-1} aria-label={STAGES[session.stage].name+'の一人称回廊'}/>}
   {night&&<HudContext value={hud}>
@@ -41,7 +41,7 @@ export default function Shrine(){
    {glass&&<TouchLayer handle={shell.fingers} root={root} store={store} bus={bus} prefs={thumbs} onTouchStart={shell.touched} carried={shell.carried}/>}
   </HudContext>}
   {(phase==='veil'||phase==='ready')&&<Veil key={'veil'+run} session={session} share={flow.share} label={flow.label} prologue={LORE[session.stage].prologue} ready={phase==='ready'} needsClick={grab} firstNight={easy} device={device} prefs={prefs} onPrefs={shell.prefer} onCancel={shell.cancel} nav={menu}/>}
-  {phase==='pause'&&<PauseBook session={session} halt={halt} status={shell.status()} map={shell.map} notes={shell.notes()} prefs={prefs} onPrefs={shell.prefer} bindings={bindings} onBindings={shell.bind} devices={hands} device={device} guidance={guidance} onHintsReset={shell.memory.teachAgain} tuning={shell.tuning}
+  {phase==='pause'&&<PauseBook session={session} halt={halt} status={shell.status()} map={shell.map} notes={shell.notes()} prefs={prefs} onPrefs={shell.prefer} bindings={bindings} onBindings={shell.bind} devices={hands} device={device} guidance={guidance} onHintsReset={shell.teachAgain} tuning={shell.tuning}
    resumeWait={wait} onResume={shell.resume} onRestart={()=>shell.start({...session,seed:session.replay?session.seed:undefined})} onTitle={shell.title} nav={menu}/>}
   {phase==='cards'&&ask&&<PactCards key={ask.colour} ask={ask} hold={HOLD} nav={menu} onAnswer={shell.answer}/>}
   {phase==='result'&&outcome&&<Result session={session} result={outcome.score} facts={outcome.facts} best={outcome.best} next={outcome.next} still={still} nav={menu}

@@ -5,6 +5,7 @@ import {finiteSceneFixtures,pendingFixtureFinish} from './finite-fixture.ts';
 import {floorSheen} from './floor-mirror.ts';
 import {raiseEnemies} from './enemy-figures.ts';
 import {bodyOf} from './figures/company.ts';
+import {roomMats} from './room-mats.ts';
 import type {HotelElevator} from './hotel-elevator.ts';
 import type {House} from './house/raise.ts';
 import {createHouseMovers} from './house/movers.ts';
@@ -73,7 +74,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
 
   // ---- Raising, piece by piece: a page that shows its progress draws a frame at every `yield` ----------------------------
   const doorLeaves=createDoors(open,doors,house);
-  yield 'doors';const figures=yield* raiseEnemies(scene,enemies,{design:bodyOf(stage==='ultrareal'),finish:lit,detail:budget.mobile?PHONE_FIGURES:1,ground,low:structures?lowBend(structures):undefined,later:['hatred','wrath']}),heights=createGroundRender(scene,camera,torch.beam,layout,layout.grid);
+  yield 'doors';const figures=yield* raiseEnemies(scene,enemies,{design:bodyOf(stage==='ultrareal'),finish:lit,detail:budget.mobile?PHONE_FIGURES:1,ground,mats:roomMats(layout.rooms,stage),low:structures?lowBend(structures):undefined,later:['hatred','wrath']}),heights=createGroundRender(scene,camera,torch.beam,layout,layout.grid);
   // Whatever opens and shuts, besides the doors of the rooms: gates of the structures, moon doors, bell gates.
   const houseMovers=rules.houseMovers??new MoverRuntime(layout.movers),gates=[...rules.works.sightDoors,...houseMovers.sightDoors()];
   yield 'figures';const outlook=createOutlook({open,layout,house,doors,structures,gates}),{sees}=outlook;yield;const air=createAir(open),hour=createHour(look,lampUniforms.lampTone.value);

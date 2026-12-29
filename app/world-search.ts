@@ -168,7 +168,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
     },
     survey(at){map.survey(at);},
     power(lamp,on){if(on)unlit.delete(lamp);else unlit.add(lamp);},
-    tolled(at){if(at){fate.toll();fate.tolled();}map.toll(at);},
+    tolled(at,height=0){if(at){fate.toll();fate.tolled();}map.toll(at,height);},
     finale(from){map.toll(null);calls.length=0;lanterns.homeward(from,s=>homeLean(wayHome,s.cell));if(lanterns.lit)cues.push({kind:'homeward',count:lanterns.lit});},
     captured(){
       lanterns.cancelHome(beads);eyes.reset();map.toll(null);calls.length=0;shineAll();

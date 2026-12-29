@@ -165,6 +165,8 @@ export function createShell(){
   choose(){send({type:'choose'});},
   /** Keys and fingers wake the sound by themselves, the button of a pad does not. */
   ui(k:'move'|'open'|'close'|'confirm'){void sound.unlock();sound.ui(k);},
+  /** All hints from the beginning, in the night that is open too. */
+  teachAgain(){memory.teachAgain();night?.loop.guidance.relearn();},
   /** Before the layer judges its first touch, so that a finger finds its controls at once. */
   touched(){store.set({device:'touch'});},
   /** Unusual pads are shown once how their sticks lie. */

@@ -19,10 +19,10 @@ import type {MaterialKey} from '../world-materials.ts';
 
 const narrowSets=new WeakMap<object,Set<string>>(),wallSets=new WeakMap<object,Set<string>>(),fieldSets=new WeakMap<object,(x:number,z:number)=>boolean>();
 const narrowCells=({layout}:Kit)=>{let set=narrowSets.get(layout);if(!set)narrowSets.set(layout,set=new Set(layout.narrows.map(n=>Math.round(n.x/4)+','+Math.round(n.z/4))));return set;};
-/** Whether a cell lies between two walls: `true` when they face each other along x, `false` along z, `null` without them. */
-const bay=({layout}:Kit,x:number,z:number)=>{
+/** Whether both feet of an arch on the border of two cells stand against a wall. `alongX`: it spans from west to east. */
+const borne=({layout}:Kit,x:number,z:number,alongX:boolean)=>{
   let walls=wallSets.get(layout);if(!walls)wallSets.set(layout,walls=new Set(layout.walls.map(w=>Math.round(w.x)+','+Math.round(w.z))));
-  const both=(dx:number,dz:number)=>walls.has((x+dx)+','+(z+dz))&&walls.has((x-dx)+','+(z-dz));return both(2,0)||(both(0,2)?false:null);
+  return [-2,2].every(foot=>[-2,2].some(beside=>walls.has(Math.round(x+(alongX?foot:beside))+','+Math.round(z+(alongX?beside:foot)))));
 };
 /** Open ground that no deck covers. */
 export const fieldCells=({layout}:Kit)=>{let has=fieldSets.get(layout);if(!has){const set=new Set(layout.cells.filter(c=>c.kind==='field'&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2)).map(c=>c.x+','+c.z));fieldSets.set(layout,has=(x,z)=>set.has(x+','+z));}return has;};
@@ -185,7 +185,7 @@ function buildPlanned(kit:Kit,c:Cell){
     if(!w.lined&&!own){lid(kit,c,'stone',h,.18);
       if(w.out>=0||s==='bridge')for(const v of [-1,1])b.box(w.out>=0?.04:0,h-.09,v,3.7,.18,.22,'stone',NY|PZ|NZ);
       // Halfway between two lamps, so that every vault frames a pool of light.
-      else if(w.run>=0&&((c.x+c.z)%3+3)%3===1&&!underUpperDeck(x-2,x+2,z-2,z+2)&&s!=='torii'){const [ax,,az]=b.at([0,0,2-4*(w.turn&1)]);gothicArch(ax,az,!(w.turn&1),4,h,add);}}
+      else if(w.run>=0&&((c.x+c.z)%3+3)%3===1&&!underUpperDeck(x-2,x+2,z-2,z+2)&&s!=='torii'){const [ax,,az]=b.at([0,0,2-4*(w.turn&1)]),across=!(w.turn&1);if(borne(kit,ax,az,across))gothicArch(ax,az,across,4,h,add);}}
     if(lamp&&!w.lined)hangLantern(kit,c,w,h,{middle:h>=3.8});
   }else if(kind==='cave'){
     const boards=veranda(kit,c),[u,v]=lampPlace(c,w),top=boards?seam(kit,c):Math.min(site.cave.heightAt(x+u,z+v)+.02,h+.9);
@@ -214,6 +214,16 @@ function buildPlanned(kit:Kit,c:Cell){
   b.done();buildSteps(kit,c,w);
 }
 
+/** The canvas walls of the circus end at 4.25 m: where a cloth hangs higher, a painted frieze closes the slit over them. */
+export function frieze(kit:Kit,c:Cell,h:number){
+  if(h<4.26)return;
+  DIR.forEach(([dx,dz],d)=>{
+    if(kit.layout.grid.has((c.x+dx)+','+(c.z+dz))||bayOf(kit,c,d))return;
+    kit.box(c.x*4+dx*1.95,(h+4.1)/2,c.z*4+dz*1.95,dx?.06:4,h-4.1,dx?4:.06,'circusRed',ALL&~(dx?PZ|NZ:PX|NX)&~PY);
+    kit.box(c.x*4+dx*1.90,4.16,c.z*4+dz*1.90,dx?.12:4,.10,dx?4:.12,'circusBrass',ALL&~(dx?PZ|NZ:PX|NX));
+  });
+}
+
 /** Floor, ceiling, beams and lamp of one ground cell. */
 export function buildCell(kit:Kit,c:Cell){
   const {stage,seed,layout,hotel,mountain,parallel,circus,gothic,add,box,cylinder,fixture,circusFixture,lantern,site}=kit;
@@ -231,7 +241,8 @@ export function buildCell(kit:Kit,c:Cell){
     if(!way){buildCircusCell(c,add,circusFixture);return;}
     const s=c.section,[u,v]=lampPlace(c,way);
     buildCircusCell(c,add,circusFixture,{bare,open:c.sky||s==='hall'||coffered(kit,c)||boatCeiling(kit,c),dark:s==='torii'||c.sky,beside:s==='crossing'||s==='hall'?undefined:[c.x*4+u,c.z*4+v]});
-    if(bare&&s!=='bridge')buildTreads(kit,c,'planks');buildSteps(kit,c,way);return;
+    if(bare&&s!=='bridge')buildTreads(kit,c,'planks');buildSteps(kit,c,way);
+    if(covered(kit,c)&&s!=='hall'&&!circusCentral(c.x*4,c.z*4))frieze(kit,c,seam(kit,c));return;
   }
   if(drawn){buildPlanned(kit,c);return;}
   const x=c.x*CELL,z=c.z*CELL,kind=c.kind;
@@ -241,7 +252,6 @@ export function buildCell(kit:Kit,c:Cell){
     // A hall that opens into a lower passage would show the void above that passage.
     for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&n.h<c.h-.05)box(x+dx*2.1,(n.h+c.h)/2+.05,z+dz*2.1,dx?.2:4.2,c.h-n.h+.1,dx?4.2:.2,'concrete');}
     const underDeck=underUpperDeck(x-2,x+2,z-2,z+2),nearStair=STAIRS.some(s=>x+2>s.minX-.6&&x-2<s.maxX+.6&&z+2>s.minZ-1.5&&z-2<s.maxZ+1.5);
-    const across=bay(kit,x,z);if(across!==null&&!underDeck&&!nearStair&&(c.x+c.z)%4===0)gothicArch(x,z,across,4,c.h,add);
     // Halfway between two arches, so that every vault frames a pool of light.
     if(!nearStair&&Math.abs(c.x+c.z)%4===2){
       const y=Math.min(c.h-.6,3.65);cylinder(x,y,z,.11,.25,'light');cylinder(x,y+.16,z,.18,.06,'dark');cylinder(x,y-.17,z,.16,.08,'gold');

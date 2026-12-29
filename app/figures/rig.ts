@@ -116,7 +116,8 @@ export class Rig{
   // A link that only brushes the floor stays as it hangs: a long one would be thrown far aside by the last two centimetres.
   const part=Math.min(1,deep*4),out=far+(flat-far)*part*part*(3-2*part);
   // Where it would come through a wall it turns aside and lies along that wall: pulled in, it would be too long for its place and go under the floor.
-  const ax=anchor.x-w.x,az=anchor.z-w.z,al=Math.sqrt(ax*ax+az*az),most=al>.02&&out>.02?(c.wide*c.wide-al*al-out*out)/(2*al*out):1;
+  // Of a back bent double the links hang from beyond that line already, and would leap from one side to the other.
+  const ax=anchor.x-w.x,az=anchor.z-w.z,al=Math.sqrt(ax*ax+az*az),most=this.least<0&&al>.02&&out>.02?(c.wide*c.wide-al*al-out*out)/(2*al*out):1;
   if(most>-1&&most<1&&(dx*ax+dz*az)/al>most){const ux=ax/al,uz=az/al,across=(dx*uz-dz*ux<0?-1:1)*Math.sqrt(1-most*most);dx=ux*most+uz*across;dz=uz*most-ux*across;}
   x.set(anchor.x+dx*out,floor,anchor.z+dz*out);
  }

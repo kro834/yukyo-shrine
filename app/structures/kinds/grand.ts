@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type {Kit} from '../../build-kit.ts';
 import type {Cell,Wall} from '../../shrine-layout.ts';
 import type {StageId} from '../../stage-profile.ts';
@@ -35,14 +36,12 @@ const SOFT=1.095;
 const HIDE=1.85;
 
 // ---- Colours -----------------------------------------------------------------------------------------------------------
-type Cloth={/** what the six mats are woven of */mat:MaterialKey;quilt:MaterialKey;tint:string;sheet:MaterialKey;pale:string;lacquer:MaterialKey;bowl:MaterialKey;cushion:MaterialKey;fire:MaterialKey;pull:MaterialKey;roof:MaterialKey};
-const HOUSE:Cloth={mat:'tatami',quilt:'circusRed',tint:'#6d2026',sheet:'linen',pale:'#8f8570',lacquer:'red',bowl:'pottery',cushion:'parallelGreen',fire:'wood',pull:'gold',roof:'tile'};
+type Cloth={quilt:MaterialKey;tint:string;sheet:MaterialKey;pale:string;lacquer:MaterialKey;bowl:MaterialKey;cushion:MaterialKey;fire:MaterialKey;pull:MaterialKey;roof:MaterialKey};
+const HOUSE:Cloth={quilt:'circusRed',tint:'#6d2026',sheet:'linen',pale:'#8f8570',lacquer:'red',bowl:'pottery',cushion:'parallelGreen',fire:'wood',pull:'gold',roof:'tile'};
 /** パラレル furnishes with plastic, the hotel with velvet; the farmhouse of 外縁 is thatched. */
 const CLOTHS:Partial<Record<StageId,Cloth>>={
-  parallel:{mat:'tatami',quilt:'candyPink',tint:'#b86a8c',sheet:'linen',pale:'#8f8570',lacquer:'candyYellow',bowl:'candyBlue',cushion:'candyBlue',fire:'candyRed',pull:'candyYellow',roof:'tile'},
+  parallel:{quilt:'candyPink',tint:'#b86a8c',sheet:'linen',pale:'#8f8570',lacquer:'candyYellow',bowl:'candyBlue',cushion:'candyBlue',fire:'candyRed',pull:'candyYellow',roof:'tile'},
   ultrareal:{...HOUSE,lacquer:'wood',cushion:'parallelVelvet'},
-  // There the house reads its own mats as stone; plaited straw is the picture nearest to them.
-  orchestra:{...HOUSE,mat:'rope'},
   outer:{...HOUSE,roof:'rope'}};
 const clothOf=(stage:StageId)=>CLOTHS[stage]??HOUSE;
 
@@ -100,11 +99,20 @@ function* walls(b:Bench,bays:readonly Bay[],skin:Skin,cloth:Cloth):Generator<voi
   for(const u of [-U+.14,U-.14])for(const v of [-V+.14,V-.14])for(const [y0,y1] of [[0,4.8],[4.8,CEILING]])b.box(u,(y0+y1)/2,v,.34,y1-y0,.34,'wood',ALL&~(PY|NY));
   b.done();yield;
 }
-function floorAndCeiling(b:Bench,skin:Skin){
-  // Six mats: drawn as sheets, because a box of this material is laid out in mats of the ordinary size. They touch: through a slit of
-  // two centimetres the pale ground under the house shone in white dashes.
-  for(let i=0;i<3;i++)for(let j=0;j<2;j++){const u=(i-1)*3.94,v=(j-.5)*7.9,h=3.94/2,q=(x0:number,x1:number,y:number,key:MaterialKey)=>facing(b,key,[[x0,y,v-3.95],[x1,y,v-3.95],[x1,y,v+3.95],[x0,y,v+3.95]],[0,1,0]);
-    q(u-h,u+h,.004,clothOf(skin.stage).mat);for(const s of [-1,1])q(u+s*h-(s>0?.2:0),u+s*h+(s>0?0:.2),.012,'tatamiTrim');}
+/** One sheet of woven straw. The kit lays stone wherever the concert house asks for mats; this room was furnished elsewhere, so there
+ * its mats go into the batch by themselves, with the grain at the size every other place shows it. */
+function straw(b:Bench,kit:Kit,p:[P3,P3,P3,P3]){
+  if(!kit.gothic){facing(b,'tatami',p,[0,1,0]);return;}
+  const q=p.map(b.at),up=(q[1][2]-q[0][2])*(q[2][0]-q[0][0])-(q[1][0]-q[0][0])*(q[2][2]-q[0][2])>0,g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(q.flat(),3));g.setAttribute('normal',new THREE.Float32BufferAttribute([0,1,0,0,1,0,0,1,0,0,1,0],3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(p.flatMap(c=>[(c[2]-p[0][2])/2.2,(c[0]-p[0][0])/2.2]),2));g.setIndex(up?[0,1,2,0,2,3]:[0,2,1,0,3,2]);
+  kit.batch.geometry('tatami',g);g.dispose();
+}
+function floorAndCeiling(b:Bench,kit:Kit,skin:Skin){
+  // Six mats: drawn as sheets, because a box of this material is laid out in mats of the ordinary size. They touch: with a slit of
+  // two centimetres between them the seams broke into white dashes from across the room.
+  for(let i=0;i<3;i++)for(let j=0;j<2;j++){const u=(i-1)*3.94,v=(j-.5)*7.9,h=3.94/2,sheet=(x0:number,x1:number,y:number):[P3,P3,P3,P3]=>[[x0,y,v-3.95],[x1,y,v-3.95],[x1,y,v+3.95],[x0,y,v+3.95]];
+    straw(b,kit,sheet(u-h,u+h,.004));for(const s of [-1,1])facing(b,'tatamiTrim',sheet(u+s*h-(s>0?.2:0),u+s*h+(s>0?0:.2),.012),[0,1,0]);}
   facing(b,'planks',[[-U,CEILING,-V],[U,CEILING,-V],[U,CEILING,V],[-U,CEILING,V]],[0,-1,0]);
   for(let k=1;k<(skin.fine?7:3);k++){const v=-V+2*V*k/(skin.fine?7:3);b.beam([-U,CEILING-.09,v],[U,CEILING-.09,v],.16,.18,'dark',false,false);}
 }
@@ -224,7 +232,7 @@ function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   // In the concert house paper is red outside of furnished rooms.
   kit.roomProps=true;
   try{
-    floorAndCeiling(b,skin);b.done();yield;yield* walls(b,bays,skin,cloth);yield* outside(b,bays,skin,cloth);if(skin.stage==='outer'){veranda(b,skin);b.done();yield;}
+    floorAndCeiling(b,kit,skin);b.done();yield;yield* walls(b,bays,skin,cloth);yield* outside(b,bays,skin,cloth);if(skin.stage==='outer'){veranda(b,skin);b.done();yield;}
     yield* bed(b,p,skin,cloth);yield* things(b,skin,cloth);
     // One light under the eaves makes a crown of the roof.
     b.fixture(U+1,LINTEL+.6,0,areaLamp(skin.stage,'zashiki'),7);

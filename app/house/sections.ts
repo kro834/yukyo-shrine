@@ -8,7 +8,7 @@ import {bench,type Bench,type P3} from '../structures/joinery.ts';
 import {circusCeiling,circusCentral} from '../circus-scenery.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
-import {BOAT,bayOf,boatCeiling,coffered,covered,lid,seam,veranda,wayOf,type Way} from './cells.ts';
+import {BOAT,bayOf,boatCeiling,coffered,covered,frieze,lid,seam,veranda,wayOf,type Way} from './cells.ts';
 
 /** Lacquer that still reads as red by the light of one paper lamp; the cedar red of the beams would be black there. */
 const VERMILION:MaterialKey='vermilion';
@@ -141,15 +141,11 @@ function rib(b:Bench,path:readonly P2[],half:number,thick:number,key:MaterialKey
     b.quad(m,P(a,half),P(c,half),P(q,half),P(o,half));b.quad(m,P(c,-half),P(a,-half),P(o,-half),P(q,-half));
   }
 }
-/** A hall of the circus: four panels of cloth that hang through to the middle, and a frieze above the canvas walls. */
+/** A hall of the circus: four panels of cloth that hang through to the middle. */
 function buildTent(kit:Kit,b:Bench,c:Cell,h:number){
   const sag=.42,k:P3=[0,h-sag,0],q:P3[]=[[-2,h,-2],[2,h,-2],[2,h,2],[-2,h,2]];
   for(let i=0;i<4;i++)b.quad((c.x+c.z+i)&1?'circusRed':'circusIvory',q[i],q[(i+1)%4],k,k,[q[i],k]);
-  DIR.forEach(([dx,dz],d)=>{
-    const n=kit.layout.grid.get((c.x+dx)+','+(c.z+dz));if(n||bayOf(kit,c,d)||h<4.4)return;
-    kit.box(c.x*4+dx*1.95,(h+4.1)/2,c.z*4+dz*1.95,dx?.06:4,h-4.1,dx?4:.06,'circusRed',ALL&~(dx?PZ|NZ:PX|NX)&~PY);
-    kit.box(c.x*4+dx*1.90,4.16,c.z*4+dz*1.90,dx?.12:4,.10,dx?4:.12,'circusBrass',ALL&~(dx?PZ|NZ:PX|NX));
-  });
+  frieze(kit,c,h);
 }
 
 /* ---- Crossings ---- */

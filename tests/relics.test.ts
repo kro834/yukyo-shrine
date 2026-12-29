@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,statSync} from 'node:fs';
 import * as THREE from 'three';
-import {touchLayout} from '../app/touch-layout.ts';
 import {RELICS,offeredBead,type Detail,type RelicName} from '../app/relics/geometry.ts';
 import {heldLight} from '../app/relics/finish.ts';
 import {takeSlots} from '../app/relics/hand.ts';
@@ -76,29 +75,35 @@ test('detail: does not flicker at the border; a phone never loads the finest sha
  assert.equal(relicDetail('blue',3,true,2),1);assert.equal(relicDetail('bell',3,true,2),2);
 });
 
-const SCREENS=[{w:1280,h:720,touch:false,safe:{top:0,right:0,bottom:0,left:0}},{w:390,h:844,touch:true,safe:{top:47,right:0,bottom:34,left:0}},{w:844,h:390,touch:true,safe:{top:0,right:47,bottom:21,left:47}}];
+type Spot=readonly [x:number,y:number,height:number];
+/** Where the row, the bag and the note stand on a desk, on a tall and on a flat phone. */
+const SCREENS:readonly {w:number;h:number;row:readonly Spot[];bag:Spot;note:Spot}[]=[{w:1280,h:720,row:[[41,44,34],[171,44,34],[269,44,34]],bag:[1175,645,41],note:[1210,200,41]},{w:390,h:844,row:[[35,132,28],[197,132,28],[227,132,28]],bag:[318,590,48],note:[332,185,40]},{w:844,h:390,row:[[70,33,28],[232,33,28],[262,33,28]],bag:[690,150,48],note:[69,84,40]}];
 test('the take: ends in the very slot of the interface and never covers the middle of the picture',()=>{
  const pose=restingPose();
- for(const {w,h,touch,safe} of SCREENS){
-  const slots=takeSlots({touch,safe,kit:touch?touchLayout(w,h,safe).slots.kit:undefined}),fov=70,H=Math.tan(fov*Math.PI/360);
-  for(const [relic,index] of [['blue',0],['blue',5],['red',1],['gold',0],['bell',0],['ward',0],['mirror',0],['scroll2',0]] as const)for(const mode of ['calm','short'] as const){
-   const slot=slots(relic,index,w,h),plan:TakePlan={mode,from:[0,-.6,-1.3],size0:.2,slot:[slot.x,slot.y],icon:slot.height,room:1.2,w,h,fov},at=()=>({x:(pose.x/(-pose.z*H*w/h)+1)/2*w,y:(1-pose.y/(-pose.z*H))/2*h,half:pose.size/(-pose.z*2*H)*h/2});
+ for(const {w,h,row,bag,note} of SCREENS){
+  const fov=70,H=Math.tan(fov*Math.PI/360);
+  for(const [relic,[x,y,height]] of [['first',row[0]],['middle',row[1]],['last',row[2]],['bag',bag],['note',note],['sleeve',[.8*w,1.12*h,.09*h]]] as const)for(const mode of ['calm','short'] as const){
+   const slot={x,y,height},plan:TakePlan={mode,from:[0,-.6,-1.3],size0:.2,slot:[slot.x,slot.y],icon:slot.height,room:1.2,w,h,fov},at=()=>({x:(pose.x/(-pose.z*H*w/h)+1)/2*w,y:(1-pose.y/(-pose.z*H))/2*h,half:pose.size/(-pose.z*2*H)*h/2});
    for(let i=0;i<=TAKE[mode].away*100;i++){
     assert.equal(takePose(i/100,plan,pose),pose,'the same object');const {x,y,half}=at(),wide=Math.max(0,Math.min(x+half*.8,.58*w)-Math.max(x-half*.8,.42*w)),high=Math.max(0,Math.min(y+half,.58*h)-Math.max(y-half,.40*h));
     // Until it is off its cord it covers what it covered before.
     if(i/100>TAKE[mode].drawn)assert.ok(wide*high<=.10*.16*w*.18*h,`${relic} ${mode} covers the middle at ${i/100} s on ${w}×${h}`);
    }
    takePose(TAKE[mode].away,plan,pose);const end=at();assert.ok(pose.done);close(end.x,slot.x,.5,relic);close(end.y,slot.y,.5,relic);close(end.half*2,slot.height,.5,relic);
-   assert.ok(slot.x>0&&slot.x<w&&slot.y>0&&slot.y<h,`${relic} on ${w}×${h}`);
   }
  }
  assert.equal(takeMode({sprinting:false,seen:false,chased:false,finale:false,queued:0}),'calm');assert.equal(takeMode({sprinting:false,seen:true,chased:false,finale:false,queued:0}),'short');
  close(heldLight(42),.06);assert.equal(heldLight(0),heldLight(16),'without a torch nothing is divided by zero');
 });
-test('slots: the dock closes ranks, and a full row never points past its last place',()=>{
- const safe={top:0,right:0,bottom:0,left:0},all=takeSlots({touch:false,safe}),few=takeSlots({touch:false,safe,dock:['burst','item']});
- assert.deepEqual(all('blue',0,1280,720),{x:41,y:44,height:34});assert.equal(all('blue',2,1280,720).x,41+52);assert.equal(all('blue',9,1280,720).x,all('blue',5,1280,720).x);
- assert.deepEqual(all('bell',0,1280,720),{x:1280-105,y:645,height:41});assert.equal(all('mirror',0,1280,720).x,1280-48);assert.equal(few('ward',0,1280,720).x,1280-48);
+test('slots: read from the page as it stands; what has no picture there is not given one',()=>{
+ const box=(left:number,top:number,width:number,height=width)=>({getBoundingClientRect:()=>({left,top,width,height}),matches:(q:string)=>q==='button'&&width===50}),asked:string[]=[];
+ const page=(rows:Record<string,object|null>)=>takeSlots({querySelector:(q:string)=>{asked.push(q);return Object.entries(rows).find(([k])=>q.includes(k))?.[1]??null;}} as unknown as ParentNode);
+ const slots=page({'data-c=blue':{children:[box(28,27,26,34),box(54,27,26,34)]},'data-slot=item':box(1155,625,40),'data-slot=mirror':box(600,300,50),print:box(0,0,0)});
+ assert.deepEqual(slots('blue',0),{x:41,y:44,height:34});assert.deepEqual(slots('blue',9),{x:67,y:44,height:34},'a full row never points past its last place');
+ assert.deepEqual(slots('bell',0),{x:1175,y:645,height:40});assert.deepEqual(slots('ward',3),slots('bell',0));assert.deepEqual(slots('mirror',0),{x:625,y:325,height:43},'smaller than the key that carries it');
+ assert.equal(slots('red',0),null,'no such row yet');assert.equal(slots('scroll1',0),null,'a card that is not laid out');
+ // Dock and ring can both be on the page: which one is meant is asked of the hand that plays.
+ for(const q of asked.filter(q=>q.includes('data-slot')))assert.match(q,/^\.stage:not\(\[data-device=touch\]\) \.dock .*,\.stage\[data-device=touch\] \.ring /);
 });
 test('ring: closes in the step in which the ward is armed; the sound of a bell runs out fast and comes to rest',()=>{
  assert.equal(ringArm(.6),0);close(ringArm(.3),.5);assert.equal(ringArm(0),1);assert.equal(ringRest(1.2),1);assert.equal(ringRest(NaN),0);assert.equal(bellRadius(0),0);close(bellRadius(.9),2.6);assert.ok(bellRadius(.45)>1.3);

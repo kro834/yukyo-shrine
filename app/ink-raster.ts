@@ -43,7 +43,7 @@ export function paintCells(ctx:CanvasRenderingContext2D,ink:Ink,cells:Iterable<n
  if(sketch&&fresh.length<cell.length)spread(sketch,fresh,i=>near(i,mine,area));area.sort((a,b)=>a-b);
  const around=mine.slice(),lines=[...area];for(const i of area)near(i,around,lines);
  const inks=inksOf(ctx,skin);
- ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();rects(ctx,area,()=>true);ctx.clip();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);paintWater(ctx,ink,area,skin,S);
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();rects(ctx,area,()=>true);ctx.clip();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);paintWater(ctx,ink,area,skin,S,lines);
  const wash=(is:(i:number)=>boolean,style:string|CanvasPattern,alpha:number)=>{ctx.beginPath();if(!rects(ctx,area,i=>level[i]>0&&is(i)))return;ctx.globalAlpha=alpha;ctx.fillStyle=style;ctx.fill();};
  for(const red of [false,true]){
   const w=red?WASH.red:WASH.gold,style=red?skin.red:inks.gold,own=(i:number)=>(cell[i]===2)===red;
@@ -70,7 +70,7 @@ export function paintCells(ctx:CanvasRenderingContext2D,ink:Ink,cells:Iterable<n
 /** Every cell of a storey, for a picture nobody waits for. */
 export function*allCells():Iterable<number>{for(let i=0;i<SPAN*SPAN;i++)yield i;}
 /** The same in strips, the one round row `z` first: opened in the middle of a flight, the sheet may not cost a frame. Only cells with ink, so the canvas has to be empty. */
-export function bands(ink:Ink,z:number,rows=12):number[][]{
+export function bands(ink:Ink,z:number,rows=8):number[][]{
  const out=new Map<number,number[]>(),row=Math.max(-HALF,Math.min(HALF,Math.round(z)||0));ink.level.forEach((l,i)=>{if(!l)return;const k=Math.round(((i/SPAN|0)-HALF-row)/rows),b=out.get(k);if(b)b.push(i);else out.set(k,[i]);});
  return [...out].sort((a,b)=>Math.abs(a[0])-Math.abs(b[0])).map(b=>b[1]);
 }

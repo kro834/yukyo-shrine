@@ -6,18 +6,18 @@
  *   … <stage> <mode> door <seeds…>                      what one shut door is worth
  *
  * Options: seconds=900 (a night at most), budget=85 (seconds of computing, then it stops and says so),
- * film (prints the last twenty seconds before each capture), stops (prints every stand of 15 s and more).
+ * trail=5 (prints where everybody is every five seconds), film (prints the last twenty seconds before each capture), stops (prints every stand of 15 s and more).
  * Seeds may be written 1-8. One line per run, then the medians.
  * Long series run in pieces: log=<file> keeps every run, and the same line with `sum` in place of the seeds adds them up. */
 import {appendFileSync,readFileSync} from 'node:fs';
 import {STAGES,type StageId} from '../app/stage-profile.ts';
 import {doorWorth,finale,type End} from './night-finale.ts';
-import {CHARACTERS,Night,raise,type Capture,type Character,type Row} from './night-log.ts';
+import {CHARACTERS,Night,raise,type Capture,type Character,type Moment,type Row} from './night-log.ts';
 const MODES=['normal','hard','nightmare'],args=process.argv.slice(2),option=(name:string)=>args.find(a=>a.startsWith(name+'='))?.slice(name.length+1),flag=(name:string)=>args.includes(name);
 const [stageArg='shrine',modeArg='normal',who='typical',...rest]=args.filter(a=>!a.includes('=')&&a!=='film'&&a!=='stops');
 if(!Object.hasOwn(STAGES,stageArg)||!MODES.includes(modeArg)||![...CHARACTERS,'finale','finale-flash','door'].includes(who)){console.error('night-sim.ts <'+Object.keys(STAGES).join('|')+'> <'+MODES.join('|')+'> <'+CHARACTERS.join('|')+'|finale|finale-flash|door> <seeds…>');process.exit(2);}
 const stage=stageArg as StageId,mode=modeArg as 'normal'|'hard'|'nightmare',adding=rest[0]==='sum',book=option('log'),seeds=(rest.length?rest:['1','2']).flatMap(s=>{const [a,b]=s.split('-').map(Number);return b?Array.from({length:b-a+1},(_,i)=>a+i):[a];}).filter(Number.isFinite);
-const limit=Number(option('seconds')??900),allowed=Number(option('budget')??85)*1e6;
+const limit=Number(option('seconds')??900),allowed=Number(option('budget')??85)*1e6,trail=Number(option('trail')??0);
 // Its own computing and not the clock on the wall: a busy machine must not cut a night short.
 const spent=()=>{const u=process.cpuUsage();return u.user+u.system;},late=()=>spent()>allowed;
 const key=[stage,mode,who].join(' '),num=(x:number|null|undefined,digits=0)=>x===null||x===undefined||!Number.isFinite(x)?'–':x.toFixed(digits),clock=(x:number|null)=>x===null||!Number.isFinite(x)?'–':Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
@@ -25,14 +25,14 @@ const quant=(list:readonly number[],q:number)=>{const s=[...list].sort((a,b)=>a-
 const keep=(seed:number,row:Row|End)=>{if(book)appendFileSync(book,JSON.stringify({key,seed,...row})+'\n');};
 /** A seed that was played twice counts once, as it was played last. */
 const kept=<T,>():T[]=>{const by=new Map<string,T>();for(const l of readFileSync(book!,'utf8').split('\n').filter(Boolean)){const r=JSON.parse(l);if(r.key===key)by.set(r.seed+r.kind,r);}return [...by.values()];};
-const film=(c:Capture)=>c.film.map(m=>`    ${clock(m.t)}.${Math.round(m.t%1*10)} (${m.x}, ${m.z})${m.floor>1?' up':''} ${m.mood}/${m.known} · ${m.masks.map(e=>`#${e.id} ${e.mode} ${e.d} m (${e.x}, ${e.z})${e.seen?' SEEN':''}`).join(' · ')}`).join('\n');
+const frame=(m:Moment)=>`    ${clock(m.t)}.${Math.round(m.t%1*10)} (${m.x}, ${m.z})${m.floor>1?' up':''} ${m.mood}/${m.known} · ${m.masks.map(e=>`#${e.id} ${e.mode} ${e.d} m (${e.x}, ${e.z})${e.seen?' SEEN':''}`).join(' · ')}`,film=(c:Capture)=>c.film.map(frame).join('\n');
 const told=(c:Capture)=>`  caught ${clock(c.t)}${c.last?' (last night)':''} at (${c.x}, ${c.z}) by #${c.by} ${c.kind}, first seen from ${num(c.seenFrom,1)} m ${num(c.seenBefore,1)} s before · in hand: ${c.hands} · in reach: ${c.near.doors} doors, ${c.near.lanterns} lanterns, ${c.near.bridges} bridges${c.near.structures.length?', '+c.near.structures.join(', '):''}`;
 function nights(visitor:Character){
  const runs:Row[]=[];
  for(const seed of seeds){
   if(late()){console.log('stopped after '+runs.length+' runs: out of computing time');break;}
   const t0=spent(),world=raise(stage,seed);world.begin(mode);const raised=(spent()-t0)/1e6,n=new Night(world,visitor);let cut=false;
-  while(n.t<limit&&!n.step())if(late()){cut=true;break;}
+  let next=0;while(n.t<limit&&!n.step()){if(trail&&n.t>=next){next+=trail;console.log(frame(n.shot())+' · '+n.visitor.doing);}if(late()){cut=true;break;}}
   const r=n.row(cut);runs.push(r);keep(seed,r);const {used}=r;
   console.log(`seed ${seed}: ${r.clear!==null?'clear '+clock(r.clear):cut?'CUT at '+clock(r.t):'not clear by '+clock(r.t)} · first bead ${clock(r.bead)}, beads ready ${clock(r.ready)} · first mask seen ${num(r.sight)} s, first contact ${num(r.first)} s · encounters ${r.encounters}, chases ${r.chases.length} (median ${num(quant(r.chases,.5))} s) · captures ${r.captures+r.last}${r.caught.length?' at '+r.caught.map(c=>clock(c.t)).join(' '):''} (${r.last} in the finale) · tolls ${r.tolls} · rooms ${r.rooms} · lanterns ${r.lanterns} · walked ${r.metres} m · flash ${used.flash} stop ${used.stop} ward ${used.ward} bell ${used.bell} mirror ${used.mirror} · structures ${r.machines}, doors shut ${r.doors}${r.beats===null?'':', beats '+r.beats} · longest silence ${num(r.longest)} s, without mask or bell ${num(r.hush)} s · ≥4 converging ${num(r.converging*100,1)} % · stands ≥15 s ${r.stops.length} · raised in ${num(raised,1)} s, rules ${num(r.ms/1000,1)} s of ${num((spent()-t0)/1e6-raised,1)} s of computing`);
   if(flag('stops'))for(const s of r.stops)console.log(`  stood ${num(s.seconds)} s from ${clock(s.t)} at (${s.x}, ${s.z})${s.floor>1?' up':''}: ${s.mood}`);

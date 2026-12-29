@@ -232,6 +232,46 @@ test('its mouth is walked, its plate and rope and barrel hang together',()=>{
     const barrel=pose('barrel')[13],line=pose('line'),plate=pose('plate')[13];assert.ok(barrel-.46>=0&&line[13]-line[5]/2-(barrel+.46)<1e-3,'tied');assert.ok(Math.abs(plate+.02-(floor))<1e-6||t>2.8);assert.ok(Math.abs(pose('rope')[5]+line[5]-rope)<.3,'one rope');}
 });
 
+test('the knees of a visitor who has stopped the time go by his own clock, at any picture rate',()=>{
+  const p=lay(butai,butai.plans[0]),still={x:0,z:0};
+  for(const dt of [1/144,1/60,1/30,.05,.15]){
+    const drop=new Drop(p,context().ctx),lame=()=>drop.pace===STAGGER_PACE;drop.use(before(p,.7),0);while(!drop.step(.05,still,0,still)!.done);assert.ok(lame());
+    let slow=0;for(;lame();slow+=dt){assert.ok(slow<2,`${dt}: lame for good`);drop.step(0,still,0,still,dt);}
+    assert.ok(Math.abs(slow-.5)<=dt+.03,`${slow.toFixed(2)} s in steps of ${dt.toFixed(3)}`);
+  }
+  // Without that clock, and with one that has gone mad, he gets well all the same and never backwards.
+  for(const felt of [[],[NaN],[-1]]){const drop=new Drop(p,context().ctx);drop.use(before(p,.7),0);while(!drop.step(.05,still,0,still)!.done);for(let n=0;n<40;n++)drop.step(0,still,0,still,...felt as [number?]);assert.equal(drop.pace===STAGGER_PACE,felt.length>0);for(let n=0;n<12;n++)drop.step(.05,still,0,still);assert.equal(drop.pace,1);}
+});
+// The map of the light changes storeys at this height, and with it the tone of whatever stands upright through it.
+test('on every upright of the raised decks a rail or a shoe ends where the light changes storeys',()=>{
+  const LINE=4.62,down=[[-5.72,3.75,0,1],[-2,3.75,0,1],[1.72,3.75,0,1],[-5.72,0,-1,0],[-2,0,0,-1]] as const;
+  const butaiFine=[...down,[-3.267,3.9,0,1],[-.633,3.9,0,1],[-5.9,1.27,-1,0],[-4.8,-4,0,-1],[-3.2,-4,0,-1],[1.5,0,-1,0]] as const,shoroFine=[[5.9,-.05,1,0],[5.9,-3.95,1,0],[3.35,1.9,0,1],[4.65,1.9,0,1],[5.9,-5.9,1,0],[2,.95,-1,0]] as const;
+  for(const stage of ['shrine','abyss','orchestra','parallel','ultrareal'] as const)for(const [k,mobile,posts] of [[butai,false,butaiFine],[butai,true,down],[shoro,false,shoroFine]] as const){
+    // The balcony has lost its house and the posts of it.
+    if(k===butai&&stage==='parallel')continue;
+    const p=lay(k,k.plans[0],0,stage),kit=createBuildKit({stage,seed:7,layout:{} as never,mobile,obstacles:[],site:{} as never});for(const _ of k.build(kit,p,{stage,fine:!mobile,random:seededRandom(5)}));
+    const sheets=kit.batch.build();
+    for(const [u,v,du,dv] of posts){
+      const axis=p.point(u,v),from=p.point(u+du,v+dv),d=[axis.x-from.x,axis.z-from.z];let near=1.2,top=NaN;
+      // The first thing met on the way to the middle of the post, a hand's breadth beside it so that no edge is hit.
+      for(const m of sheets){const P=m.geometry.getAttribute('position'),I=m.geometry.index!;for(let i=0;i<I.count;i+=3){
+        const q=[0,1,2].map(j=>{const n=I.getX(i+j),x=P.getX(n)-from.x,z=P.getZ(n)-from.z;return [x*d[0]+z*d[1],-x*d[1]+z*d[0]-.013,P.getY(n)];}),s=(a:number[],b:number[])=>(a[1]-b[1])*(LINE-.004-b[2])-(a[2]-b[2])*(0-b[1]),e=[s(q[0],q[1]),s(q[1],q[2]),s(q[2],q[0])];
+        if(e.some(w=>w<0)&&e.some(w=>w>0))continue;const all=e[0]+e[1]+e[2];if(Math.abs(all)<1e-9)continue;const at=(e[1]*q[0][0]+e[2]*q[1][0]+e[0]*q[2][0])/all;if(at>0&&at<near){near=at;top=Math.max(...q.map(c=>c[2]));}
+      }}
+      assert.ok(near<1.05,`${k.id} ${stage}: nothing stands at ${u},${v}`);assert.ok(top<LINE+.06,`${k.id} ${stage} ${mobile?'phone':'high'}: ${u},${v} runs on to ${top.toFixed(2)}`);
+    }
+  }
+});
+test('the lamp of the bell deck burns for the bell, for the deck and for the boards under the bell',()=>{
+  for(const stage of STAGE_ORDER)for(const turn of [0,3,5]){
+    const p=lay(shoro,shoro.plans[0],turn,stage),kit=createBuildKit({stage,seed:7,layout:{} as never,mobile:false,obstacles:[],site:{} as never}),hung:{u:number;v:number;floor:number}[]=[],{fixture}=kit;
+    kit.fixture=(...a:Parameters<typeof fixture>)=>{const at=p.local(a[0],a[2]);hung.push({u:at.x,v:at.z,floor:a[4]});return fixture(...a);};for(const _ of shoro.build(kit,p,{stage,fine:true,random:seededRandom(5)}));
+    // Over the deck the view counts a lamp to the ground storey; over the shut middle its height alone decides.
+    const loft=(q:{u:number;v:number})=>Math.abs(q.u)<2&&Math.abs(q.v)<2,deck=(q:{u:number;v:number})=>q.u>2&&q.u<6&&q.v<2;
+    assert.ok(hung.some(q=>loft(q)&&q.floor===4.8),stage+': bell');assert.ok(hung.some(q=>loft(q)&&q.floor===0),stage+': boards under the bell');assert.ok(hung.some(deck),stage+': deck');
+  }
+});
+
 // ---- what they weigh
 function measure(k:Kind,p:Placed,stage:StageId,mobile:boolean){
   const kit=createBuildKit({stage,seed:7,layout:{} as never,mobile,obstacles:[],site:{} as never});let lamps=0,slice=0,since=0;const {fixture,box,add}=kit;

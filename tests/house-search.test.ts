@@ -15,7 +15,8 @@ import {pointHits,segmentHits} from '../app/spatial.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import {evening,furnished,netOf,steps} from './corridor-bench.ts';
 // What a visitor would curse: a bead he sees and cannot take, a pocket he slides into and never leaves, a mask in the first corner.
-// The graph alone cannot answer that, so a body of 42 cm is poured through the finished house on a raster of 12.5 cm.
+// The graph alone cannot answer that, so a body of 42 cm is poured through the house on a raster of 12.5 cm: walls, doors, structures and
+// lanterns are in it, the furniture of the rooms is not.
 const R=.42,G=8,N=3008,O=N/2,cellOf=(p:Position)=>Math.round(p.x/4)+','+Math.round(p.z/4),at=(k:string)=>{const [x,z]=k.split(',').map(Number);return {x:x*4,z:z*4};},pixel=(x:number,z:number)=>Math.round(x*G+O)*N+Math.round(z*G+O);
 /** 0 free, 1 taken, 2 a body gets there. */
 function pour(boxes:readonly Obstacle[],from:Position){
@@ -34,12 +35,16 @@ function raise(stage:StageId,seed:number){
 // Not the first numbers that come to hand: in each of these a red bead once lay behind a gate, and together they have the turning drum, the low house, the circus, the mountain railway and the wide doors of the hotel.
 const HOUSES=([['outer',1],['circus',4],['mountain',8],['ultrareal',7]] as const).map(([stage,seed])=>raise(stage,seed));
 
-test('nothing one looks for lies behind a gate that a bell shuts, and nobody lives there',()=>{
- for(const h of HOUSES){assert.ok(h.gated.size>0);
-  for(const [what,list] of [['bead',h.beads],['mirror',h.mirrorPickups],['note',h.notes],['tool',h.itemPickups]] as const)for(const t of list)if(!t.floor&&h.gated.has(cellOf(t.position)))assert.fail(`${h.id}: ${what} ${'id' in t?t.id:''} on ${cellOf(t.position)}`);
-  for(const e of h.enemies.actors)if(e.homeFloor<1&&h.gated.has(cellOf(e.home)))assert.fail(`${h.id}: ${e.kind} lives on ${cellOf(e.home)}`);
+test('nothing one looks for lies behind a gate that a bell shuts, in water or in a low passage, and nobody lives there',()=>{
+ let kept=0;const barred=(h:typeof HOUSES[number],p:Position)=>h.gated.has(cellOf(p))||h.layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4));
+ /** A blue bead keeps its room when a structure takes that over: it may share a cell with water or a low place, never the spot. */
+ const inWater=(h:typeof HOUSES[number],p:Position)=>{const own=h.layout.structures.placed[h.layout.structures.at(Math.round(p.x/4),Math.round(p.z/4))];if(!own)return false;const q=own.local(p.x,p.z);return own.plan.zones.some(z=>['low','wade','reserved'].includes(z.kind)&&z.rects.some(([a,b,c,d])=>q.x>a-.2&&q.x<c+.2&&q.z>b-.2&&q.z<d+.2));};
+ for(const h of HOUSES){assert.ok(h.gated.size>0);for(const c of h.layout.walked)if(h.layout.structures.reserved(c.x,c.z))kept++;
+  for(const [what,list] of [['bead',h.beads],['mirror',h.mirrorPickups],['note',h.notes],['tool',h.itemPickups]] as const)for(const t of list)if(!t.floor&&('color' in t&&t.color==='blue'?h.gated.has(cellOf(t.position))||inWater(h,t.position):barred(h,t.position)))assert.fail(`${h.id}: ${what} ${'id' in t?t.id:''} on ${cellOf(t.position)}`);
+  for(const e of h.enemies.actors)if(e.homeFloor<1&&barred(h,e.home))assert.fail(`${h.id}: ${e.kind} lives on ${cellOf(e.home)}`);
   assert.ok(!h.gated.has(cellOf(h.goal.altar)));for(const s of h.lanterns)assert.ok(!h.gated.has(s.cell),h.id+' lantern '+s.cell);
  }
+ assert.ok(kept>5,'structures keep some cells for themselves: '+kept);
 });
 test('a body gets into every cell of the house and out of it nowhere',()=>{
  for(const {id,layout,body} of HOUSES){
@@ -77,6 +82,13 @@ test('a body goes wherever a mask goes, in a way of 1.2 m at least, and through 
   for(const [k,to] of enemies.graph){const p=at(k);for(const n of to){const q=at(n);if(q.x<p.x||q.z<p.z)continue;const w=widest((p.x+q.x)/2,(p.z+q.z)/2,p.x===q.x,16,0);if(w<1.2)assert.fail(`${id}: ${k} to ${n} is ${w} m wide`);}}
   for(const d of layout.doors)if(widest(d.x,d.z,d.alongX,12,8)<.96)assert.fail(`${id}: something stands in the doorway ${d.x},${d.z}`);
  }
+});
+test('wherever a body fits the eye keeps out of the walls',()=>{
+ // The picture begins 14 cm before the eye: whatever is nearer than that is looked through.
+ const EYE=.16,HALF=.18;for(const {id,layout,body} of HOUSES){let asked=0;
+  for(const w of [...layout.walls,...layout.backs])if(!w.open&&w.h>1.6){const u=(w.alongX?2:HALF)+EYE,v=(w.alongX?HALF:2)+EYE;
+   for(let x=Math.ceil((w.x-u)*G);x<=(w.x+u)*G;x++)for(let z=Math.ceil((w.z-v)*G);z<=(w.z+v)*G;z++){asked++;if(body.field[(x+O)*N+z+O]===2)assert.fail(`${id}: an eye in the wall at ${x/G},${z/G}`);}}
+  assert.ok(asked>1e5,id+': no wall was asked');}
 });
 test('nobody starts inside something, shut in, or beside the visitor',()=>{
  for(const {id,enemies,enemyWalls,body} of HOUSES)for(const e of enemies.actors){if(e.homeFloor>=1)continue;const k=cellOf(e.home),who=`${id}: ${e.kind} at ${k}`;

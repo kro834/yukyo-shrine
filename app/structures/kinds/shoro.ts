@@ -181,8 +181,8 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   // The gap in the south rail, and round the bell a rail so low that the log passes over it.
   rail([2,DECK,1.9],[3.35,DECK,1.9],RAIL,1);rail([4.65,DECK,1.9],[5.9,DECK,1.9],RAIL,1);rail([2,DECK,-1.9],[2,DECK,1.9],.75,2);rail([2,DECK,-2],[-1.9,DECK,-2],.75,2);
   b.done();yield;
-  if(fine)for(const [x,y,z] of [[-5.9,0,2],[-5.9,LANDING,-5.9],[5.9,DECK,-5.9],[5.9,DECK,1.9]] as const){b.box(x,y+.6,z,.15,1.2,.15,s.rail,ALL&~PY&~NY);b.lathe([[.1,0],[.05,.07],[.1,.17],[0,.32]],y+1.2,'gold',6,x,z);if(y===DECK)b.box(x,y+SEAM-.02,z,.19,.07,.19,s.rail);}
-  for(const x of [3.35,4.65]){b.box(x,DECK+.6,1.9,.14,1.2,.14,s.rail,CAP);if(fine)b.box(x,DECK+SEAM-.02,1.9,.19,.07,.19,s.rail);}
+  if(fine)for(const [x,y,z] of [[-5.9,0,2],[-5.9,LANDING,-5.9],[5.9,DECK,-5.9],[5.9,DECK,1.9]] as const){b.box(x,y+.6,z,.15,1.2,.15,s.rail,ALL&~PY&~NY);b.lathe([[.1,0],[.05,.07],[.1,.17],[0,.32]],y+1.2,'gold',5,x,z);if(y===DECK)b.box(x,y+(SEAM+.01)/2,z,.19,SEAM+.01,.19,s.rail,ALL&~NY);}
+  for(const x of [3.35,4.65]){b.box(x,DECK+.6,1.9,.14,1.2,.14,s.rail,CAP);if(fine)b.box(x,DECK+(SEAM+.01)/2,1.9,.19,SEAM+.01,.19,s.rail,ALL&~NY);}
   // The way down: a rope with knots, tied to the beam above and swinging free over the forecourt.
   b.beam([4,HANGING[skin.stage].rope,2.34],[4,.55,2.34],.045,.045,'rope',false);for(let y=1.2;y<6.6;y+=fine?.9:1.8)b.box(4,y,2.34,.1,.11,.1,'rope',ALL&~PY&~NY);
   // Where the climb begins: two posts, a beam, the lamp of the foot. The posts stand where no shoulder comes: a body keeps
@@ -193,7 +193,7 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   // field, and the storey a lamp belongs to follows from its height and from the cell under it: one flame is entered three
   // times. A hand to the west for bell, posts and the inside of the roof, a hand to the east for the deck, and once more
   // low over the boards under the bell, which no other lamp of the ground storey sees.
-  {const glow=skin.stage==='parallel'?'coolLight':'light',[x,z]=LOFT_LAMP,lamp=stageLook(skin.stage).lamp;b.box(x,DECK+.98,z,.3,.5,.3,glow,ALL&~PY&~NY);b.box(x,DECK+1.26,z,.38,.05,.38,'dark');b.box(x,DECK+.36,z,.14,.72,.14,s.post,ALL&~PY&~NY);b.fixture(x-.08,DECK+1,z,lamp,8);b.fixture(x+.08,DECK+1,z,lamp,5);b.fixture(1.2,LOFT_LOW,1.2,lamp,3);}
+  {const glow=skin.stage==='parallel'?'coolLight':'light',[x,z]=LOFT_LAMP,lamp=stageLook(skin.stage).lamp;b.box(x,DECK+.98,z,.3,.5,.3,glow,ALL&~PY&~NY);b.box(x,DECK+1.26,z,.38,.05,.38,'dark',CAP);b.box(x,DECK+.36,z,.14,.72,.14,s.post,ALL&~PY&~NY);b.fixture(x-.08,DECK+1,z,lamp,8);b.fixture(x+.08,DECK+1,z,lamp,5);b.fixture(1.2,LOFT_LOW,1.2,lamp,3);}
   b.done();yield;
   yield* raiseCrown(b,skin.stage,fine,skin.random);b.done();
 }

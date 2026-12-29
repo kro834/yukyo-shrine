@@ -30,7 +30,7 @@ export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
     enemies.modifiers.blueBalance=clock.blueBalance;
     // Whoever fell asleep under the flash rises with the next bell, beside those whose turn it is.
     waking+=Number.isFinite(ev.wake)?ev.wake+stillSealed():asleep();sealed.clear();patience=WAKE_PATIENCE;
-    enemies.hunt(ev.origin,ev.floor,clock.config.hunters,clock.config.huntSeconds,random);search.tolled(ev.origin);
+    enemies.hunt(ev.origin,ev.floor,clock.config.hunters,clock.config.huntSeconds,random);search.tolled(ev.origin,ev.floor);
     cues.push({kind:'bell',beat:'toll',count:ev.phase+1,...from()});works?.toll(Math.min(3,ev.tolls) as 1|2|3);
   };
   const huntEnds=(survived:boolean)=>{

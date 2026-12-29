@@ -5,7 +5,7 @@ import type {Reading,Site} from './crossing-lanterns.ts';
 import {UPPER_ROOMS} from './dark-sight.ts';
 import type {Colour,District} from './districts.ts';
 import {areaTitle} from './hud-sample.ts';
-import {Ink,MapMemory,buildPlan,cellAt,cellIndex,districtCells,STEPS,walkGraph,walkWays,type MapPlan,type MapSource,type MapThing} from './ink-map.ts';
+import {Ink,MapMemory,cellAt,cellIndex,districtCells,STEPS,planWork,walkWays,type MapPlan,type MapSource,type MapThing} from './ink-map.ts';
 import {sketchWork} from './map-sketch.ts';
 import type {Position} from './movement.ts';
 import type {Placement} from './placement.ts';
@@ -37,17 +37,15 @@ const FLIGHTS=[STAIRS,HIGH_STAIRS].flatMap((list,low)=>list.flatMap(s=>[{x:middl
 /** The deck's own table leaves out the first storey of the annex, which would be a hole in the sheet. */
 const SECOND=[...SECOND_DECK.cells,...Array.from({length:108},(_,i)=>({x:12+i%12,z:Math.floor(i/12),kind:'hall'})).filter(c=>!SECOND_DECK.grid.has(c.x+','+c.z))];
 
+/** A piece of work under the name of its step. */
+function* named<T>(name:string,work:Generator<void,T>):Generator<string,T>{for(;;){const step=work.next();yield name;if(step.done)return step.value;}}
 /** The sheets of the three storeys, still blank. Only walls count: a cupboard is no wall on a map. */
 function* drawPlans({layout}:MapSite):Generator<string,readonly [MapPlan,MapPlan,MapPlan]>{
-  const work=walkWays(layout.walked,[...layout.obstacles,...stairRails]);let step=work.next();while(!step.done){yield 'ways';step=work.next();}
-  yield 'ways';
-  const ground=buildPlan(0,layout.walked,step.value,layout.doors,layout.rooms,isRed);
-  yield 'sheet';
-  const drawing=sketchWork(layout);let part=drawing.next();while(!part.done){yield 'sketch';part=drawing.next();}ground.sketch=part.value;
-  yield 'sketch';
-  const second=buildPlan(1,SECOND,walkGraph(SECOND,[...SECOND_DECK.walls,...upperPartitions,...stairRails,...highRails]),upperDoors,UPPER_ROOMS,never);
-  const third=buildPlan(2,THIRD_DECK.cells,walkGraph(THIRD_DECK.cells,[...THIRD_DECK.walls,...highRails]),[],[],never);
-  yield 'sheets';
+  const ways=yield* named('ways',walkWays(layout.walked,[...layout.obstacles,...stairRails]));
+  const ground=yield* named('sheet',planWork(0,layout.walked,ways,layout.doors,layout.rooms,isRed));
+  ground.sketch=yield* named('sketch',sketchWork(layout));
+  const over=yield* named('sheets',walkWays(SECOND,[...SECOND_DECK.walls,...upperPartitions,...stairRails,...highRails])),second=yield* named('sheets',planWork(1,SECOND,over,upperDoors,UPPER_ROOMS,never));
+  const top=yield* named('sheets',walkWays(THIRD_DECK.cells,[...THIRD_DECK.walls,...highRails])),third=yield* named('sheets',planWork(2,THIRD_DECK.cells,top,[],[],never));
   return [ground,second,third];
 }
 type Plate=MapPlate&Pick<MapThing,'rise'>;
@@ -127,7 +125,7 @@ export class CarriedMap{
   /** A room was read through its paper. `room` counts the rooms of the ground floor first, then those above. */
   read(room:number,colour:Colour|null){const above=room-this.source.rooms;if(above<0)this.inks[0].readRoom(room,colour);else this.inks[1].readRoom(above,colour);}
   clue(district:number,colour:'red'|'gold'){this.memory.clue(district,colour);}
-  toll(at:Position|null){this.memory.toll(at);}
+  toll(at:Position|null,height=0){this.memory.toll(at,height);}
   /** Blank sheets for a new night. `whole`: the gallery's are finished from the start. `needsLight`: unreadable in the dark. */
   reset({whole,needsLight}:{whole:boolean;needsLight:boolean}){
     this.memory.reset();this.told.clear();for(const p of this.plates)p.used=false;this.spot=-1;this.wait=0;this.shut.length=0;this.needsLight=needsLight;

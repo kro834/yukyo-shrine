@@ -79,7 +79,7 @@ export interface Search{
   /** A note is being picked up; call before it counts as collected. */
   noted(n:NotePickup):NoteClue|null;
   /** The bell has rung and calls a hunt to a spot; null when that hunt is over. */
-  tolled(at:Position|null):void;
+  tolled(at:Position|null,height?:number):void;
   finale(from:Position):void;
   captured():void;
   reset(mode:PlayMode,omens:readonly OmenId[]):void;

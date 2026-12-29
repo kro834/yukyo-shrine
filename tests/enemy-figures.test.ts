@@ -4,6 +4,12 @@ import * as THREE from 'three';
 import {bodyHeight,raiseEnemies,treadHeight,type EnemyBodies,type EnemyLook} from '../app/enemy-figures.ts';
 import type {Being,Design,Figure} from '../app/figures/figure.ts';
 import type {Enemies,Enemy} from '../app/shrine-gameplay.ts';
+import {buildHorrorArea,NEW_HORROR_AREAS} from '../app/horror-areas.ts';
+import {OUTER_MEMORY_AREAS} from '../app/outer-areas.ts';
+import {ORCHESTRA_ROOMS} from '../app/orchestra-rooms.ts';
+import {ERROR_ROOMS} from '../app/error-stage.ts';
+import {roomMats} from '../app/room-mats.ts';
+import type {Room} from '../app/shrine-layout.ts';
 
 (globalThis as unknown as Record<string,unknown>).document={createElementNS:()=>({addEventListener(){},removeEventListener(){},set src(_:string){}})};
 const built:string[]=[];
@@ -103,4 +109,19 @@ test('the beam of the torch is the only light that is held back for beings, and 
  const w=raise([enemy(0,'normal')]),material=(w.figures()[0].getObjectByName('figure') as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial,lib=THREE.ShaderLib.standard;
  const shader={uniforms:THREE.UniformsUtils.clone(lib.uniforms),vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader};material.onBeforeCompile(shader as never,null as never);
  assert.equal(shader.fragmentShader.split('spotLight.position,spotLight.position').length,2);assert.match(shader.fragmentShader,/shyPeak/);assert.ok(shader.fragmentShader.includes('#include <opaque_fragment>'));w.bodies.dispose();
+});
+const themed=(themeId?:string,id='expansion-58'):Room=>({id,themeId,x1:0,x2:2,z1:0,z2:2,style:'store',h:3.9});
+test('the thickness of a room floor is the one its builder lays, in every themed room',()=>{
+ for(const {id} of [...NEW_HORROR_AREAS,...OUTER_MEMORY_AREAS,...ORCHESTRA_ROOMS,...ERROR_ROOMS]){
+  let top=0;const idle=()=>{},b=new Proxy({box:(_x:number,y:number,_z:number,w:number,h:number,d:number)=>{if(w>10&&d>10&&y<.1)top=Math.max(top,y+h/2);}} as Record<string,unknown>,{get:(o,k)=>o[k as string]??idle});
+  buildHorrorArea(themed(id),b as never,true);assert.ok(Math.abs(roomMats([themed(id)],'shrine')!(4,4)-top)<1e-9,`${id}: ${top}`);
+ }
+ assert.equal(roomMats([themed()],'ultrareal'),undefined);const plain=roomMats([themed(undefined,'expansion-04'),{...themed('error-noh'),x1:5,x2:7}],'error')!;assert.equal(plain(4,4),.024);assert.equal(plain(24,4),.042);assert.equal(plain(14,4),0);assert.equal(plain(-1.9,4),0);
+});
+test('on a mat feet, body and shade stand on top of it, and nobody hops over its edge',()=>{
+ let feet:readonly {wz:number;gy:number;load:number}[]=[];const walker:Design={...post('normal'),variants:1,pose(f){feet=f.stride.feet as unknown as typeof feet;f.rig.solve();}};designs.set('walker',walker);
+ const mats=(_x:number,z:number)=>z>6&&z<12?.042:0,w=raise([enemy(0,'walker',0,4)],()=>{},{mats}),e=w.enemies.actors[0],y:number[]=[],m=new THREE.Matrix4();let t=1000,on=0;
+ for(let i=0;i<240;i++){e.position.z+=3/60;w.bodies.update(t+=1000/60);y.push(w.root('walker').position.y);assert.equal(e.floor,0);for(const f of feet)if(f.load>.99){assert.ok(Math.abs(f.gy-mats(0,f.wz))<1e-9);if(f.gy)on++;}w.shade.getMatrixAt(0,m);assert.ok(m.elements[13]>mats(0,e.position.z),'the shade is above the mat, not under it');}
+ assert.ok(on>30);assert.ok(Math.max(...y)>.041);assert.ok(Math.abs(y.at(-1)!)<1e-3);assert.ok(Math.max(...y.map((v,i)=>i?Math.abs(v-y[i-1]):0))<.01);
+ e.position.z=8;e.floor=4.8;w.bodies.update(t+16);assert.equal(w.root('walker').position.y>4.79&&w.root('walker').position.y<4.85,true);w.bodies.dispose();
 });

@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildNarrowInterior,NARROW_LAMP,NARROW_CEILING} from '../app/narrow-interior.ts';
 import {chamferedBox} from '../app/chamfered-box.ts';
-import {sculptedMask} from '../app/sculpted-mask.ts';
 import {surfaceUV} from '../app/surface-uv.ts';
 
 test('corridor joinery cannot protrude into the walking envelope or seal cell junctions',()=>{
@@ -40,14 +39,5 @@ test('photographic timber uses the same single-board crop for diffuse and relief
   const g=chamferedBox(...dimensions as [number,number,number]);surfaceUV(g,.38,'timber-photo');const uv=g.getAttribute('uv');
   for(let i=0;i<uv.count;i++){assert.ok(Number.isFinite(uv.getX(i)));assert.ok(uv.getY(i)>=.76-1e-6&&uv.getY(i)<=.85+1e-6);}
   g.dispose();
- }
-});
-
-test('sculpted faces retain their collision envelope and provide finite relief normals with surface weathering',()=>{
- for(let v=0;v<8;v++){
-  const g=sculptedMask(v),p=g.getAttribute('position'),normal=g.getAttribute('normal'),color=g.getAttribute('color');
-  assert.ok(g.index!.count/3<=2200);assert.equal(color.count,p.count);
-  for(let i=0;i<p.count;i++){assert.ok(Math.abs(p.getX(i))<=.14001&&Math.abs(p.getY(i))<=.23001&&Math.abs(p.getZ(i))<=.09001);assert.ok(Number.isFinite(normal.getX(i)+normal.getY(i)+normal.getZ(i)));}
-  assert.ok(Math.max(...color.array)-Math.min(...color.array)>.2);g.dispose();
  }
 });

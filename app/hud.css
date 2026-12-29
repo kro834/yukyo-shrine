@@ -50,7 +50,7 @@
  .goal,.place,.tray,.dock,.stamina{transition:opacity var(--t-in) var(--ease)}
  .hud [data-off],.hud [data-level=off]{opacity:0;visibility:hidden;transition:opacity var(--t-out) linear,visibility 0s var(--t-out)}.hud [data-level=dim]{opacity:.6}
 
- /* 方位の帯. A dark edge holds everything on a lit paper door */
+ /* 方位の帯. A dark edge holds it on a lit paper door */
  .strip{top:calc(var(--safe-t) + 12*var(--u));left:50%;--w:calc(360*var(--u));width:var(--w);margin-left:calc(var(--w)/-2);height:calc(52*var(--u));contain:layout style;font-family:var(--serif)}
  .strip-window{position:absolute;inset:0 0 auto;height:calc(26*var(--u));overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent)}
  .strip-band{position:absolute;left:50%;width:300%;height:100%;will-change:transform}
@@ -74,7 +74,7 @@
  .strip-mark[data-edge='-1']>span{transform:none}.strip-mark[data-edge='1']>span{transform:translateX(-100%)}
  .strip-mark[data-edge$='1']>span::after{content:'';width:.42em;height:.7em;background:currentColor;clip-path:polygon(100% 0,0 50%,100% 100%);order:-1}.strip-mark[data-edge='1']>span::after{order:3;transform:scaleX(-1)}
  .strip-mark[data-mark=bundle]>span{color:var(--drop)}.strip-mark[data-mark^=sta]>span{color:var(--washi)}.strip-mark[data-mark=toll]>span{color:var(--shu-text)}
- /* 影 in the glass. A tail: another floor. An empty rim: it sleeps */
+ /* 影 in the glass. A tail: another floor. An empty rim: asleep */
  .strip-blots{position:absolute;inset:0;contain:layout style}.strip-blots i{position:absolute;left:0;top:calc(17*var(--u));width:100%;height:calc(20*var(--u));opacity:0;transform-origin:0 50%}
  .strip-blots i::before{content:'';position:absolute;left:calc(-10*var(--u));top:0;width:calc(20*var(--u));height:calc(20*var(--u));background:radial-gradient(var(--frost) 22%,var(--konshi-0) 30%);border:max(1.8px,calc(2.2*var(--u))) solid var(--frost);border-radius:52% 48% 56% 44%/46% 58% 42% 54%}
  .strip-blots [data-asleep]::before{background:none;border-width:max(1px,calc(1.1*var(--u)));opacity:.7}
@@ -88,7 +88,7 @@
  .bead{position:relative;width:var(--pitch);height:var(--bead);font-size:var(--bead)}.bead>*{position:absolute;left:50%;top:0;margin-left:-.5em;width:1em;height:1em}
  .bead svg{fill:#060a1380;fill-rule:evenodd;stroke:var(--washi);stroke-width:1.15;overflow:visible}.bead[data-s=empty] svg{opacity:.5}
  /* Dark glass printed twice, light upon light: what one has is brightest */
- .bead .relic{background-image:var(--tex-relics),var(--tex-relics);background-blend-mode:screen;animation:hang 420ms var(--ease) .26s both;transform-origin:50% 0}
+ .bead .relic{background-image:var(--tex-relics),var(--tex-relics);background-blend-mode:screen;animation:hang 420ms var(--ease) .5s both;transform-origin:50% 0}
  .bead[data-s=offered]::after{content:'';position:absolute;left:18%;right:18%;bottom:calc(-1*var(--u));height:max(2px,calc(2*var(--u)));background:var(--gilt);box-shadow:0 0 0 1px var(--under)}
 
  .goal{top:calc(var(--safe-t) + 74*var(--u));left:calc(var(--safe-l) + 12*var(--u));max-width:calc(min(330*var(--ts),370)*var(--u))}.goal b{display:block;font:600 var(--fs-body)/1.4 var(--serif);letter-spacing:.12em;color:var(--gilt-hi)}.goal small{display:block;text-wrap:balance;word-break:auto-phrase;font-size:var(--fs-small);line-height:1.5;font-variant-numeric:tabular-nums}
@@ -171,7 +171,7 @@
   .hud{--lead:60px;--trail:258px;--lean:-36px}.stage:has(.ring[data-mirror]) .hud{--lead:258px;--trail:60px;--lean:36px}
   .intro{top:40%;left:calc(2*var(--lean))}.intro>div{padding:2px 8px}.intro h2{font-size:21px;letter-spacing:.06em;text-indent:.06em}
   .strip{--w:200px}.tray{--pitch:16px;--bead:24px;gap:5px}.goal{max-width:calc(50cqw - 116px)}.goal b{font-size:min(var(--fs-body),17px);letter-spacing:.06em}.goal small{font-size:min(var(--fs-small),13px)}.place b{font-size:15px}
-  .tell,.hand{left:var(--lead);right:var(--trail)}.tell p{font-size:min(calc(17px*var(--ts-big)),21px);letter-spacing:.06em}.tell-line[data-rank='3'] p{font-size:min(calc(19px*var(--ts-big)),22px)}.hand p{max-width:100%;font-size:min(var(--fs-label),15px);line-height:1.5}.eye{top:42%}.prompt{top:50%;max-width:calc(100% - 420px)}.eye,.prompt{left:calc(50% + var(--lean))}.prompt small{font-size:min(var(--fs-small),14px)}
+  .tell,.hand{left:var(--lead);right:var(--trail)}.tell p{font-size:min(calc(17px*var(--ts-big)),21px);letter-spacing:.06em}.tell-line[data-rank='3'] p{font-size:min(calc(19px*var(--ts-big)),22px)}.hand p{max-width:100%;font-size:min(var(--fs-label),15px);line-height:1.5}.eye{top:42%}.prompt{top:50%;max-width:calc(100% - 420px);padding-inline:.3em}.eye,.prompt{left:calc(50% + var(--lean))}.prompt small{font-size:min(var(--fs-small),14px)}
  }
  /* Where height is short the slip lies on its side */
  @container stage (height<720px) and (aspect-ratio<3/4){.intro{top:auto;bottom:calc(var(--safe-b) + 50.5cqh)}.intro>div{padding:2px 20px;border-image-width:16px 44px}.intro h2{line-height:1.25}.intro p{display:none}.hud:has(.note-card) .hand{top:calc(var(--safe-t) + 132px + 4.6*var(--fs-label));right:0}.note-card{top:calc(var(--safe-t) + 104px)}.note-card small{position:absolute;opacity:0}}

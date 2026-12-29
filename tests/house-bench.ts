@@ -19,6 +19,7 @@ export function raised(stage:StageId,seed:number,raise:(kit:Kit)=>Iterable<unkno
   batch.box=(m,x,y,z,w,h,d,uv,faces=63,style)=>{let n=0;for(let f=0;f<6;f++)n+=faces>>f&1;note(m,[x-w/2,y-h/2,z-d/2],[x+w/2,y+h/2,z+d/2],n*2);box.call(batch,m,x,y,z,w,h,d,uv,faces,style);};
   batch.board=(m,axis,sign,plane,min,max,...rest)=>{const a=axis===0?1:0,c=axis===2?1:2,lo=[plane,plane,plane] as [number,number,number],hi=[plane,plane,plane] as [number,number,number];lo[a]=min[0];lo[c]=min[1];hi[a]=max[0];hi[c]=max[1];note(m,lo,hi,2);board.call(batch,m,axis,sign,plane,min,max,...rest);};
   batch.geometry=(m,g)=>{if(!g.boundingBox)g.computeBoundingBox();const {min,max}=g.boundingBox!;note(m,min.toArray(),max.toArray(),(g.index?.count??g.getAttribute('position').count)/3);geometry.call(batch,m,g);};
+  const {slab}=batch;batch.slab=(m,x,y,z,w,h,d,scale)=>{note(m,[x-w/2,y-h/2,z-d/2],[x+w/2,y+h/2,z+d/2],12);slab.call(batch,m,x,y,z,w,h,d,scale);};
   let slices=0;for(const _ of raise(kit))slices++;
   const triangles:Record<string,number>={};let total=0;for(const p of pieces){triangles[p.material]=(triangles[p.material]??0)+p.triangles;total+=p.triangles;}
   const lamps=kit.lamps();kit.dispose();return {kit,layout,pieces,obstacles,lamps,triangles,total,slices};

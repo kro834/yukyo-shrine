@@ -24,7 +24,9 @@ export function Veil({session,share,label,prologue,ready,needsClick,firstNight,p
 type CurtainProps=Pick<Parameters<typeof Veil>[0],'session'|'share'|'label'|'prologue'|'firstNight'|'prefs'|'onPrefs'|'onCancel'|'nav'|'ready'>;
 function Curtain({session,share,label,prologue,firstNight,prefs,onPrefs,onCancel,nav,ready}:CurtainProps){
  const ref=useRef<HTMLDivElement>(null);
- useScope(ref,nav,{back:()=>{if(!ready)onCancel();},take:()=>ready});
+ // Across the screen 戻る stands beside the last row and not below it, and right belongs to the row: down leads there.
+ const leave=()=>{const at=document.activeElement;if(!(at instanceof HTMLInputElement)||at.name!=='veil-flash')return false;ref.current?.querySelector<HTMLElement>('.veil-back')?.focus({preventScroll:true});return true;};
+ useScope(ref,nav,{back:()=>{if(!ready)onCancel();},take:m=>ready||m==='down'&&leave()});
  const lit=lanternsLit(share);
  return <div ref={ref} className="view veil" data-lifting={ready||undefined} inert={ready}>
   <PlaceBackdrop stage={session.stage} mode="veil" lanterns={ready?9:share*9} still={prefs.lessMotion}/>

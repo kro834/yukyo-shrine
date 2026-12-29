@@ -9,7 +9,7 @@ import type {Bead} from '../app/magatama.ts';
 import {createMirrorMeshes} from '../app/mirror-mesh.ts';
 import {createNoteMeshes} from '../app/note-mesh.ts';
 import {LORE} from '../app/lore.ts';
-import {createHand,takeSlots} from '../app/relics/hand.ts';
+import {createHand} from '../app/relics/hand.ts';
 import {TAKE} from '../app/relics/motion.ts';
 import {createRelics,relicShape,type RelicEye} from '../app/relics/relics.ts';
 
@@ -80,7 +80,7 @@ test('a ward: its circle closes in the step in which it is armed, it burns once 
 
 test('the hand: what is taken flies to its slot, a second one waits, and nothing is left over',()=>{
  const {scene,relics,camera,eye}=night(),beads=[bead('a','blue',.2,-1.2),bead('b','red',-.3,-1.2),bead('c','blue',30)];createMagatamaMeshes(scene,beads,relics);const hand=createHand(scene,relics),mesh=hand.root.children[0] as THREE.Mesh;
- let t=0;const view={camera,w:1280,h:720,slots:takeSlots({touch:false,safe:{top:0,right:0,bottom:0,left:0}}),danger:false,lessMotion:false,torch:42},show=(dt=.02)=>{t+=dt;relics.step(t,eye);hand.update(t,view);};
+ let t=0;const view={camera,w:1280,h:720,slots:(relic:string)=>relic==='blue'?{x:41,y:44,height:34}:null,danger:false,lessMotion:false,torch:42},show=(dt=.02)=>{t+=dt;relics.step(t,eye);hand.update(t,view);};
  show();assert.ok(!hand.root.visible);beads[0].collected=true;show();assert.ok(hand.root.visible);assert.equal(hand.root.parent,scene);
  const from=mesh.getWorldPosition(new THREE.Vector3());assert.ok(from.distanceTo(new THREE.Vector3(.2,.95,-1.2))<.15,'it leaves from where it hung');
  beads[1].collected=true;show();for(let i=0;i<Math.ceil(TAKE.calm.away/.02);i++)show();assert.ok(hand.root.visible,'the second one follows');for(let i=0;i<Math.ceil(TAKE.short.away/.02);i++)show();assert.ok(!hand.root.visible);

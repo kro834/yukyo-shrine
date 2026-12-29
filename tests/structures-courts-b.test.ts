@@ -166,6 +166,18 @@ test('the mats cover the floor of the giant room without a slit',()=>{
   }
 });
 
+test('the giant mats are woven straw in every place, the right way up in every turn',()=>{
+  // The kit swaps finishes by place; what arrives in the batch is what is seen. A hotel and a housing block have their own floors.
+  const want:Partial<Record<StageId,string>>={parallel:'parallelCarpet',ultrareal:'parallelCarpet'};
+  for(const stage of GRAND_STAGES)for(let turn=0;turn<8;turn++){
+    const p=stand(grand,grand.plans![0],{stage,x:0,z:0,turn}),kit=createBuildKit({stage,seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile:false,obstacles:[],site:{} as never}),{batch}=kit,geometry=batch.geometry.bind(batch);let area=0;
+    batch.geometry=((...a:Parameters<typeof geometry>)=>{const [key,g]=a,at=g.getAttribute('position'),index=g.index!;if(key===(want[stage]??'tatami'))for(let n=0;n<index.count;n+=3){
+      const [i,j,k]=[0,1,2].map(m=>index.getX(n+m));if([i,j,k].some(m=>at.getY(m)>.006))continue;area+=((at.getZ(j)-at.getZ(i))*(at.getX(k)-at.getX(i))-(at.getX(j)-at.getX(i))*(at.getZ(k)-at.getZ(i)))/2;}return geometry(...a);}) as typeof batch.geometry;
+    for(const _ of grand.build(kit,p,{stage,fine:true,random:seededRandom(77)}));
+    assert.ok(Math.abs(area-6*3.94*7.9)<.5,`${stage}, turn ${turn}: ${area.toFixed(1)} m² of mats face up`);
+  }
+});
+
 test('the hollow under the quilt hides a crouched body until the second bell, then there is none',()=>{
   const ctx=context(),p=room(),plan=assemble([p],{stage:'shrine',seed:3}),run=new StructureRuntime(plan,ctx,[grand]),inside=p.point(2.1,.2),walls=[...plan.boxes];
   assert.equal(run.gates('masks').length,0);assert.equal(run.sightDoors.length,0,'no wall of the house closes');assert.ok(run.zone('low',inside.x,inside.z)>=1);assert.ok(plan.reserved(p.cells[4].x,p.cells[4].z)||plan.reserved(p.cells[5].x,p.cells[5].z));

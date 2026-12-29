@@ -191,12 +191,12 @@ export class CircusRuntime {
       const verb =
         device.kind === 'turntable'
           ? target > 0.5
-            ? '回転板を戻す'
-            : '回転板を90°回す'
+            ? '戻す'
+            : '90°回す'
           : device.kind === 'lure'
             ? target > 0.5
-              ? '誘導灯を消す'
-              : '誘導灯を点ける'
+              ? '消す'
+              : '点ける'
             : opening
               ? '閉じる'
               : '開く';
@@ -204,7 +204,7 @@ export class CircusRuntime {
         distance: d,
         near: {
           id: `device:${device.id}`,
-          label: `〇 ${device.name}を${verb}`,
+          label: `〇 ${device.kind === 'lure' ? '誘導灯' : device.name}を${verb}`,
         },
       });
     });

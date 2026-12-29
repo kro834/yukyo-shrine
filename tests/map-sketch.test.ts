@@ -62,6 +62,17 @@ void test('whatever new ink brings out is painted at once, in any order the same
   for(const m of sketch.marks)if((m.kind==='grove'||m.kind==='court')&&shown(after,m))assert.ok(told.has(cellIndex(Math.round(m.x),Math.round(m.z))),m.kind);
  }
 });
+void test('the bank of the water has no seam where a corner is painted anew',()=>{
+ for(const stage of ['shrine','outer'] as const){
+  const {plan}=house(stage),ink=new Ink(plan);ink.all();
+  // The lines of the bank, by their two ends in cells, and the cells that were wiped before they were drawn.
+  const banks=(cells:Iterable<number>)=>{const {calls,ctx}=recorder();paintCells(ctx,ink,cells);const clip=calls.findIndex(c=>c[0]==='clip'),from=calls.findIndex(c=>c[0]==='=lineWidth'&&c[1]===CELL_PX*.07),lines=new Set<string>(),wiped=new Set<number>();
+   for(const [name,x,z,w] of calls.slice(0,clip) as [string,number,number,number][])if(name==='rect')for(let i=0;i<w/CELL_PX;i++)wiped.add(z/CELL_PX*SPAN+x/CELL_PX+i);
+   for(let i=from;calls[i][0]!=='stroke';i++)if(calls[i][0]==='moveTo')lines.add([...calls[i].slice(1),...calls[i+1].slice(1)].map(v=>(v as number)/CELL_PX).join());return {lines,wiped};};
+  const all=[...banks(allCells()).lines];assert.ok(all.length>200);
+  for(let i=0;i<SPAN*SPAN;i+=97*3+5){const {lines,wiped}=banks([i]);for(const l of all){const [x1,z1,x2]=l.split(',').map(Number),touched=x1===x2?[z1*SPAN+x1-1,z1*SPAN+x1]:[(z1-1)*SPAN+x1,z1*SPAN+x1];if(touched.some(j=>wiped.has(j)))assert.ok(lines.has(l),stage+' '+i+' loses the bank at '+l);}}
+ }
+});
 void test('the picture of a house is the same every time',()=>{
  const plain=(s:MapSketch)=>JSON.stringify([[...s.ground],s.rim,s.marks,s.names]);
  const again=createSketch(createSectorLayout(1,'shrine'));assert.equal(plain(again),plain(house('shrine').sketch));
@@ -96,6 +107,12 @@ void test('a brushed mark keeps its picture',()=>{
  }}
 });
 void test('HALF of the raster holds every house',()=>{for(const stage of stages){const {sketch}=house(stage);for(const m of sketch.marks)assert.ok(Math.abs(m.x)<=HALF&&Math.abs(m.z)<=HALF);}});
+void test('no sheet is raised in one piece',()=>{
+ const {layout}=house('shrine'),site={layout,doors:{states:[]},goal:{altar:{x:0,z:0}},beads:[],notes:[],mirrorPickups:[],itemPickups:[],districts:districts(layout.sectors),sites:[],placeName:()=>'廊'} as unknown as MapSite;
+ const steps=new Map<string,number>(),work=raiseMap(site);for(let s=work.next();!s.done;s=work.next())steps.set(s.value,(steps.get(s.value)??0)+1);
+ // The upper two sheets have as many cells together as the lowest: each of these names stands for about that much work.
+ for(const name of ['ways','sheet','sketch','sheets'])assert.ok((steps.get(name)??0)>=5,name+' '+steps.get(name));
+});
 void test('a hoist has a plate on both sheets it joins, and both are pressed once somebody was lifted',()=>{
  const {layout}=house('shrine'),lane=layout.walked.find(c=>!SECOND_DECK.grid.has(c.x+','+c.z)&&SECOND_DECK.grid.has((c.x+1)+','+c.z))!,stand={x:lane.x*4,z:lane.z*4};
  const placed=[{...layout.structures.placed[0],index:0,kind:'hoist' as const,name:'水昇り',centre:stand,cells:[{x:lane.x,z:lane.z,floor:true}],plan:{...layout.structures.placed[0].plan,drop:undefined}}];

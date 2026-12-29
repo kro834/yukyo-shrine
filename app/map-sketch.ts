@@ -113,10 +113,12 @@ export function spread(sketch:MapSketch,cells:readonly number[],add:(i:number)=>
 
 type Pen=CanvasRenderingContext2D;
 const TAU=Math.PI*2,/** One of `n` for a cell, always the same one. */lot=(i:number,n:number,salt=0)=>{let h=Math.imul(i+1+salt*7919,0x9e3779b1);h=Math.imul(h^h>>>15,0x85ebca77);return ((h^h>>>13)>>>0)%n;};
-/** Before the washes of the corridors: `S` pixels to a cell, `area` the cells that are painted anew. Nothing here leaves its own cell but the bank, which lies on the line between two. */
-export function paintWater(ctx:Pen,ink:Ink,area:readonly number[],skin:Readonly<MapSkin>,S:number):void{
+/** Before the washes of the corridors: `S` pixels to a cell, `area` the cells that are painted anew. Nothing here leaves its own cell but the bank, which lies
+ * on the line between two: it is drawn from `round`, the cells and a ring of neighbours, or a cell painted anew would wipe half of the line beside it. */
+export function paintWater(ctx:Pen,ink:Ink,area:readonly number[],skin:Readonly<MapSkin>,S:number,round:readonly number[]=area):void{
  const s=ink.plan.sketch;if(!s)return;const strong:number[][]=[[],[],[],[]],bank:number[]=[];
- for(const i of area)if(s.gardens[i]){const a=seen(ink,i);if(a>0){strong[Math.ceil(a*4)-1].push(i);if(a>.6)bank.push(i);}}
+ for(const i of area)if(s.gardens[i]){const a=seen(ink,i);if(a>0){strong[Math.ceil(a*4)-1].push(i);}}
+ for(const i of round)if(s.gardens[i]&&seen(ink,i)>.6)bank.push(i);
  ctx.fillStyle=skin.water;
  strong.forEach((list,q)=>{for(const [kind,alpha] of [[1,.2],[2,.085]] as const){ctx.beginPath();for(const i of list)if(s.ground[i]===kind)ctx.rect((i%SPAN)*S,(i/SPAN|0)*S,S,S);ctx.globalAlpha=alpha*(q+1)/4;ctx.fill();}});
  // Water has waves and moss has blades: the two differ without their shade.

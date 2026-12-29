@@ -82,7 +82,7 @@ export function buildGothicWall(w:GothicWall,add:GothicAdd,box:GothicBox){
  for(const side of [-1,1]){
   // Narrow pilasters and capitals: existing wall thickness already supports them.
   local(side*1.83,(w.h-.18)/2,.155,.15,w.h-.18,.045,'stone');
-  local(side*1.83,w.h-.24,.157,.27,.13,.04,'dark');
+  local(side*1.83,w.h-.24,.160,.27,.13,.04,'dark');
   local(side*a,(bottom+spring)/2,.16,.076,spring-bottom,.034,'stone');
  }
  local(0,bottom-.045,.15,2.27,.09,.06,'dark');

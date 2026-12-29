@@ -83,7 +83,7 @@ export function createRules(site:Site){
   };
   let ways=movers.open,news=0;
   /** Which bridges the masks may count on. */
-  const openWays=()=>{ways=movers.open;enemies.shutPassages(p=>passageShut(p,ways),layout.movers.pairs.length*2);};
+  const openWays=()=>{ways=movers.open;const sheet=search.map();if(sheet)sheet.open=ways;enemies.shutPassages(p=>passageShut(p,ways),layout.movers.pairs.length*2);};
   const inSight=(p:Position)=>{
     const {x,y,z}=camera.position,dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz),k=Math.max(0,1-.6/Math.max(d,.6));
     return d<=SWAP.near&&(-Math.sin(camera.rotation.y)*dx-Math.cos(camera.rotation.y)*dz)>=SWAP.view*d&&!rayHits(now.walls,x,y,z,x+dx*k,1.5,z+dz*k);

@@ -68,6 +68,8 @@ function thrifty(b:Bench):Bench{
 function andon(b:Bench,x:number,y:number,z:number,s:number,fine:boolean){
   b.box(x,y,z,s,s*1.45,s,'washiLit',ALL&~(PY|NY));for(const h of fine?[-.78,.78]:[.78])b.box(x,y+h*s,z,s*1.25,s*.12,s*1.25,'dark',fine?ALL:ALL&~PY);
 }
+/** What an upright on the stage stands in, up to the line of the light. */
+function socket(b:Bench,x:number,z:number,w:number,key:MaterialKey){b.box(x,TOP+(SEAM+.01)/2,z,w,SEAM+.01,w,key,ALL&~NY);}
 /** Rail between two points of the plan. It follows the floor beside it (`dx,dz` point to the walked side). */
 function rail(b:Bench,l:Look,fine:boolean,h:Ground,p:readonly [number,number],q:readonly [number,number],dx:number,dz:number,first=true,last=true){
   const long=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.round(long/(fine?1.3:2))),in01=(v:number)=>Math.max(.012,Math.min(.988,v));
@@ -75,7 +77,7 @@ function rail(b:Bench,l:Look,fine:boolean,h:Ground,p:readonly [number,number],q:
   at.forEach(([x,y,z],i)=>{
     const end=i===0||i===n;if(end&&!(i?last:first))return;
     const w=end?.15:.085,top=end?1.06:.9;b.box(x,y+top/2-.06,z,w,top+.12,w,l.rail,ALL&~(NY|PY));if(end)b.box(x,y+top+.05,z,.19,.1,.19,l.cap,ALL&~NY);
-    if(fine&&end&&Math.abs(y-TOP)<.02)b.box(x,TOP+SEAM-.02,z,.19,.07,.19,l.cap);
+    if(fine&&end&&Math.abs(y-TOP)<.02)socket(b,x,z,.19,l.cap);
   });
   for(let i=0;i<n;){
     // As far as the slope stays the same it is one piece of wood.
@@ -161,18 +163,18 @@ function stair(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground,water:number){
   b.box(5.88,(DEEP+TOP-1)/2,-3.8,.17,TOP-1-DEEP,.17,l.post,ALL&~(PY|NY));b.box(5.88,1.1,-1.9,.09,.17,3.7,l.tie,ALL&~NY);b.box(4,1.1,-3.8,3.7,.17,.09,l.tie,ALL&~NY);
   // The pier in which the stair turns carries the corner of the hall: a cabinet nobody has opened for long.
   b.box(2,(DEEP+TOP)/2,0,1,TOP-DEEP,1,l.kerb,ALL&~(PY|NY));b.box(2,TOP+1.1,0,.96,2.2,.96,l.back,ALL&~NY);
-  for(const y of fine?[.12,SEAM-.025,2.2]:[.12,2.2])b.box(2,TOP+y,0,1.08,y>.2&&y<2?.08:.12,1.08,l.tie);
+  for(const y of [.12,2.2])b.box(2,TOP+y,0,1.08,.12,1.08,l.tie);if(fine)socket(b,2,0,1.02,l.tie);
   for(const [dx,dz] of fine?[[-1,0],[0,-1]]:[[-1,0]]){b.box(2+dx*.485,TOP+1.18,dz*.485,dx?.02:.62,1.3,dz?.02:.62,l.tie,ALL&~(PY|NY));b.box(2+dx*.5,TOP+1.18,dz*.5,dx?.012:.03,1.24,dz?.012:.03,l.cap,ALL);}
 }
 function rails(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground,deep:number){
   const r=(a:readonly [number,number],c:readonly [number,number],dx:number,dz:number,first=true,last=true)=>rail(b,l,fine,h,a,c,dx,dz,first,last),foot=p.plan.mouths[0][2];
-  r([-5.9,-4],[-4.8,-4],0,1);r([-3.2,-4],[2,-4],0,1);r([-5.9,-4],[-5.9,3.9],1,0,false);r([-5.9,3.9],[2,3.9],0,-1,false);r([2,.5],[2,3.9],-1,0,false,false);
+  r([-5.9,-4],[-4.8,-4],0,1,true,false);r([-3.2,-4],[2,-4],0,1,false);r([-5.9,-4],[-5.9,3.9],1,0,false);r([-5.9,3.9],[2,3.9],0,-1,false);r([2,.5],[2,3.9],-1,0,false,false);
   r([2,-4],[5.9,-4],0,1,false);r([5.9,-4],[5.9,0],-1,0,false);r([5.9,0],[5.9,4],-1,0,false,foot!==1);
   if(foot===1)r([5.9,4],[5.9,7.9],-1,0,false);else r([2.1,7.9],[6,7.9],0,-1,false);
   r([2.1,4],[2.1,7.9],1,0);r([2.1,.5],[2.1,4],1,0,false,false);
   if(foot!==1)b.box(6,(2.35+deep)/2,4,.94,2.35-deep,.94,l.kerb,ALL&~NY);
   // Two taller posts say that this is no hole in the rail but a place.
-  for(const x of [-4.8,-3.2]){b.box(x,TOP+.62,-4,.2,1.24,.2,l.post,ALL&~(PY|NY));b.box(x,TOP+1.29,-4,.27,.12,.27,l.cap);if(fine)b.box(x,TOP+SEAM-.025,-4,.25,.08,.25,l.cap);}
+  for(const x of [-4.8,-3.2]){b.box(x,TOP+.62,-4,.2,1.24,.2,l.post,ALL&~(PY|NY));b.box(x,TOP+1.29,-4,.27,.12,.27,l.cap);if(fine)socket(b,x,-4,.25,l.cap);}
 }
 
 // ---- The hall ------------------------------------------------------------------------------------------------------
@@ -210,7 +212,7 @@ function* shell(b:Bench,l:Look,o:Shell):Generator<void>{
 /** Posts, ties and bracket sets that carry it; blinds half let down at the back, over them the dark. */
 function frame(b:Bench,l:Look,fine:boolean,brackets:boolean){
   const {ye}=HALL,head=ye-(brackets?.5:.14),xs=[-5.72,-2,1.72],zs=[0,3.75];
-  for(const x of xs)for(const z of zs)if(!(x>1&&z===0)){b.post(x,z,TOP,head,.15,l.post,false,fine?7:5);b.lathe(fine?[[.18,0],[.18,SEAM+.02],[.14,SEAM+.05]]:[[.19,0],[.15,SEAM+.04]],TOP,l.cap,fine?7:5,x,z);}
+  for(const x of xs)for(const z of zs)if(!(x>1&&z===0)){b.post(x,z,TOP,head,.15,l.post,false,fine?7:5);b.lathe([[.19,0],[.155,SEAM+.03]],TOP,l.cap,fine?7:5,x,z);}
   b.box(2,(TOP+2.2+head)/2,0,.3,head-TOP-2.2,.3,l.post,ALL&~(PY|NY));
   for(const z of zs){b.box(-2,head-.14,z,7.8,.24,.12,l.tie,ALL&~(PX|NX));if(fine)b.box(-2,TOP+2.12,z,7.5,.1,.16,l.tie,ALL&~(PX|NX));}
   for(const x of [xs[0],xs[2]])b.box(x,head-.14,1.9,.12,.24,3.8,l.tie,ALL&~(PZ|NZ));
@@ -234,7 +236,7 @@ function lamps(b:Bench,l:Look,fine:boolean){
 function* hall(b:Bench,l:Look,fine:boolean):Generator<void>{
   const {x,z,wx,wz,ye}=HALL;
   switch(l.roof){
-    case 'hip':frame(b,l,fine,fine);yield;yield* shell(b,l,{gable:.5,lift:.42,sag:.13,along:fine?6:4,across:fine?4:2,rafters:fine?1.05:0,edge:.16});break;
+    case 'hip':frame(b,l,fine,fine);yield;yield* shell(b,l,{gable:.5,lift:.42,sag:.13,along:fine?6:4,across:fine?4:2,rafters:fine?1.2:0,edge:.16});break;
     // 茅葺き: a thick soft edge, hardly any curve, and no brackets: this was built by the people who use it.
     case 'thatch':frame(b,l,fine,false);yield;yield* shell(b,l,{gable:.72,lift:.12,sag:.05,along:fine?6:4,across:fine?4:2,rafters:fine?.8:0,edge:.42});break;
     case 'tent':frame(b,l,fine,false);yield;yield* shell(b,l,{gable:1,lift:.3,sag:.2,along:fine?12:6,across:fine?8:4,rafters:0,stripe:'circusIvory',edge:.34});

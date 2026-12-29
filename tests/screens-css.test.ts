@@ -70,3 +70,19 @@ test('the four face buttons of a pad without a name are told apart',()=>{
  assert.match(read('bindings-panel.tsx'),/glyph\.shape==='place'\|\|glyph\.shape==='round'\)return <KeyCap/);
  assert.doesNotMatch(css,/data-place=[a-z]/);
 });
+test('words on a painted place keep a dark edge or a pool, and the notch keeps its room',()=>{
+ // All seen in pictures: gold on the red beam, a place name on the moon, the double rule under the notch, a row 7 px out of line, night rows of four heights.
+ for(const [what,rule] of [
+  ['the title in portrait stands in a dark pool',/radial-gradient\(64cqw 26cqh at 86cqw 20cqh,#060a13e6/],
+  ['the head of the choice is shaded below the notch',/linear-gradient\(#060a13e6 calc\(34\*var\(--u\) \+ var\(--safe-t\)\),transparent/],
+  ['words of low screens have an edge',/:is\(\.veil-place,\.veil-tale,\.choice-place\)\{-webkit-text-stroke:3px #060a13d9;paint-order:stroke fill\}/],
+  ['the pause book begins below the notch',/\.pause\{inset:var\(--safe-t\) 0 0;/],
+  ['a row of many answers starts where the others do',/\.row\[data-many\]>:first-child\{flex-basis:calc\(\(100% - /],
+  ['the ledger fades where it goes on',/\.ledger\{[^}]*mask:linear-gradient\(#000 calc\(100% - 18px\),#0000\)/],
+  ['a night of the records is one row',/\.book-nights div\{display:flex;flex-wrap:wrap;min-height:0\}/],
+ ] as const)assert.match(css,rule,what);
+});
+test('戻る of the veil is reached with the directions alone',()=>{
+ // It stands beside the last row of the first night: neither below it for down, nor free for right, which changes the answer.
+ const veil=read('veil.tsx');assert.match(veil,/name="veil-flash"/);assert.match(veil,/at\.name!=='veil-flash'\)return false;[^\n]*'\.veil-back'/);assert.match(veil,/take:m=>ready\|\|m==='down'&&leave\(\)/);
+});

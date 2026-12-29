@@ -57,8 +57,8 @@ export function sampleHud(w:HudWorld,s:{device:Device;ages:Ages;mapOpen:boolean;
  const seals:HudState['seals']={
   burst:{ready:a.burst.left<=0&&!a.burst.struck,busy:a.burst.struck?0:ceil(a.burst.left),active:0,count:null,struck:a.burst.struck},
   stop:{ready:a.stop.left<=0&&a.stop.active<=0,busy:ceil(a.stop.left),active:ceil(a.stop.active),count:null,struck:false},
-  // The seal shows what the key would do now: chased it lays a ward, otherwise it throws a bell.
-  item:threat==='chase'||finale?{...counted(a.ward),kind:'ward'}:{...counted(a.bell),kind:'bell'},
+  // The seal shows what the key would do now: chased it lays a ward, though the pursuer stands stunned or time stands still; otherwise it throws a bell.
+  item:known==='chase'||finale?{...counted(a.ward),kind:'ward'}:{...counted(a.bell),kind:'bell'},
   mirror:counted(a.mirror.count,a.mirror.active),
  };
  const beadKey=[c.blue,c.red,c.gold,c.blueOffered,c.redOffered,goldGiven].join();

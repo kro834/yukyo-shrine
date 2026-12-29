@@ -12,7 +12,7 @@ import type {Preferences} from './preferences.ts';
 type Pos={x:number;y:number;z:number};
 /** What the hands need of a world. */
 export type PlayBody={/** Radians by which the world itself has turned the visitor since the last question. */takeTurn?():number;readonly crouching:boolean;readonly riding:boolean;canRun():boolean;toggleCrouch():boolean;hold(down:boolean):void;resetHands():void;step(dt:number):boolean;
- travel(v:{x:number;z:number},heading:number,running:boolean,dt:number):Pos&{running:boolean};move(x:number,z:number,yaw:number,sprint:boolean,dt:number):Pos&{running:boolean};camera:{position:{set(x:number,y:number,z:number):unknown};rotation:{set(x:number,y:number,z:number):unknown}}};
+ travel(v:{x:number;z:number},heading:number,running:boolean,dt:number):Pos&{running:boolean};move(x:number,z:number,yaw:number,sprint:boolean,dt:number):Pos&{running:boolean};camera:{position:{set(x:number,y:number,z:number):unknown};rotation:{readonly y:number;set(x:number,y:number,z:number):unknown}}};
 export type Leave='hidden'|'blur'|'lock'|'pad';
 /** What the thumbs do; null without a touch layer. `look` is in CSS px. */
 export type Thumbs={stick:{x:number;z:number;run:boolean};look(dt:number):{x:number;y:number}}|null;
@@ -102,7 +102,7 @@ export function createHands(root:HTMLElement,host:{playing():boolean;prefs():Pre
    for(let i=0;i<steps.count;i++){
     const v=hotel?null:loco.step(x,z,run,w.canRun(),steps.dt),at=v?w.travel(v,heading,v.sprint,steps.dt):w.move(x,z,heading,run,steps.dt);
     running=at.running;w.camera.position.set(at.x,at.y+bob(running,v?v.x!==0||v.z!==0:x!==0||z!==0),at.z);
-    if(w.step(steps.dt)){reset(w);heading=pitch=0;return {caught:true,running:false};}
+    if(w.step(steps.dt)){reset(w);heading=w.camera.rotation.y;pitch=0;return {caught:true,running:false};}
    }
    return {caught:false,running};
   },

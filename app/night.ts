@@ -14,6 +14,7 @@ import type {PageMemory} from './page-memory.ts';
 import type {NoteEntry,PauseStatus} from './pause-book.tsx';
 import {simulationSteps} from './performance-budget.ts';
 import {PRESS_ORDER,type Hands} from './play-hands.ts';
+import {takeSlots} from './relics/hand.ts';
 import {formatRunTime} from './run-progress.ts';
 import type {Session} from './screen-flow.ts';
 import type {ShrineWorld} from './shrine-world.ts';
@@ -35,7 +36,7 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
  const flash=new BurstInput(),pacer=new FramePacer(),clues=new Map<string,string>();
  let map=false,at=0,stride=0,sway=0,afoot=false;
  // Filled anew in every frame, never made anew.
- const seen:ViewNow={},heard:SoundFrame={mood:'play',pressure:0,chase:false,frozen:false,exhausted:false,area:'',elevation:0},eye={yaw:0,x:0,z:0},said={device:hands.devices.current,mapOpen:false,metres:0};
+ const seen:ViewNow={slots:takeSlots(desk.root)},heard:SoundFrame={mood:'play',pressure:0,chase:false,frozen:false,exhausted:false,area:'',elevation:0},eye={yaw:0,x:0,z:0},said={device:hands.devices.current,mapOpen:false,metres:0};
  const swinging=()=>prefs().motion&&!prefs().lessMotion;
  const fold=(open:boolean)=>{if(open===map)return;map=open;sound.ui(open?'open':'close');};
  /** A press that cannot be obeyed is answered: by a word at hand, by the seal that shakes its head, by the glass. */
@@ -93,7 +94,8 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
   rest(){hands.reset(world);fingers.current?.clear();flash.clear();memory.learn(loop.guidance);},
   /** One frame of play: presses, eyes and legs, what the world says, interface, sound, picture. */
   play(time:number,ms:number,dt:number):NightEnd{
-   at=time;for(const a of PRESS_ORDER)if(hands.act.pressed(a)){if(a==='menu')return 'menu';perform(a);}
+   // Behind the lines of a capture nothing is seen: there a press only ends them and spends no tool.
+   at=time;const covered=!!store.get().caught;for(const a of PRESS_ORDER)if(hands.act.pressed(a)){if(a==='menu')return 'menu';if(covered)loop.dismiss();else perform(a);}
    const shot=flash.consume(time,world.burstCooldown);if(shot==='fire')world.burst();else if(shot)refuse(null,'burst');
    // An offering may be answered with a question; until it is settled the night stands still.
    if(world.pact().ask){tell();fold(false);return 'cards';}

@@ -90,6 +90,13 @@ test('each bell lights one storey more below the finial',()=>{
  STOREYS.slice(5).forEach((s,n)=>{const band=(hour:number)=>warmth(g,hour,WATER-s.head,WATER-s.floor);for(let hour=0;hour<4;hour++)assert.equal(band(hour)>0,hour>n,`storey ${n+6} after bell ${hour}`);});
  assert.equal(warmth(g,0,-14),warmth(g,3,-14),'the five above stay as they are');
 });
+test('one step into the night the lit room under the water shows over the edge of the boards',()=>{
+ // The deep court alone: in the shallow one the visitor stands nearer to everything. Eye at 1.68 m, boards end at z = 10.
+ for(const fine of [true,false]){const g=finish(sinkHouse(6,{fine,random:seededRandom(1)})).build(),p=g.getAttribute('position'),w=g.getAttribute('warm'),h=g.getAttribute('hours'),{hx,hz}=gardenOf(6,fine,()=>0);let all=0,seen=0;
+  for(let i=0;i<p.count;i++){if(!(w.getX(i)>0)||h.getX(i)>0||p.getY(i)<BED+.88||Math.abs(p.getX(i)-hx)>4||Math.abs(p.getZ(i)-hz-2.6)>.5)continue;
+   all+=w.getX(i);const t=1.68/(1.68-p.getY(i));if(13+(p.getZ(i)-13)*t<10)seen+=w.getX(i);}
+  assert.ok(all>0);assert.ok(seen>=all*.9,`${fine?'fine':'plain'}: ${(100*seen/all).toFixed(0)} % of the light of the room`);}
+});
 test('under water the door opens, then the gate is lit, then all of it is dark',()=>{
  for(const fine of [true,false]){const b=finish(sinkHouse(4,{fine,random:seededRandom(1)})).build(),w=[0,1,2,3].map(h=>warmth(b,h)),p=b.getAttribute('position');assert.ok(w[2]>w[1],'gate '+w);assert.ok(w[0]>0);assert.equal(w[3],0);
   const doorstep=(h:number)=>{const at=p,m=b.getAttribute('hours'),l=b.getAttribute('warm');let n=0;for(let i=0;i<p.count;i++)if(at.getY(i)<BED+.2&&Math.abs(at.getX(i)-gardenOf(4,fine,()=>0).hx-2.6)<2&&h>=m.getX(i)&&h<=m.getY(i))n+=l.getX(i);return n;};assert.ok(doorstep(1)>doorstep(0),'light falls through the door');

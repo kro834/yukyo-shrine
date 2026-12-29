@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
 import {DIR} from '../app/corridor-plans.ts';
-import {buildCell,boatCeiling,BOAT,coffered,covered,planned,seam,steep,veranda,wayOf} from '../app/house/cells.ts';
+import {bayOf,buildCell,boatCeiling,BOAT,coffered,covered,planned,seam,steep,veranda,wayOf} from '../app/house/cells.ts';
 import {raiseSections} from '../app/house/sections.ts';
 import type {Kit} from '../app/build-kit.ts';
 import type {StageId} from '../app/stage-profile.ts';
@@ -143,4 +143,13 @@ test('the wall between two ceilings shows its end where nothing goes on beside i
     }
     assert.ok(ends>8,`${stage} ${ends}`);
   }
+});
+test('no slit opens in the circus between a canvas wall and the cloth over it',()=>{
+  const {layout,kit,pieces}=raised('circus',2,both),at=byCell(pieces);let high=0;
+  for(const c of layout.cells){
+    if(!planned(c)||!covered(kit,c)||Math.max(Math.abs(c.x),Math.abs(c.z))<=8)continue;const h=seam(kit,c);if(h<=4.27)continue;const w=wayOf(kit,c);
+    DIR.forEach(([dx,dz],d)=>{if(w.open[d]||layout.grid.has((c.x+dx)+','+(c.z+dz))||bayOf(kit,c,d))return;high++;
+      for(const y of [4.2,(4.25+h)/2,h-.01]){const x=c.x*4+dx*1.95,z=c.z*4+dz*1.95;assert.ok(at.get(c.x+','+c.z)?.some(p=>p.min[0]<=x&&p.max[0]>=x&&p.min[2]<=z&&p.max[2]>=z&&p.min[1]<=y&&p.max[1]>=y),`${c.kind} ${c.section} ${c.x},${c.z} side ${d} at ${y.toFixed(2)} under ${h}`);}});
+  }
+  assert.ok(high>20,'high '+high);
 });

@@ -72,11 +72,11 @@ export function halts(kind:string,design:Design,times=12){
  }
  stage.dispose();return {feet,all,jump,slide};
 }
-/** Bows, passes under something low and rises again. `high` and `low` are of the way under it. */
+/** Bows, passes under something low and rises again. `high` and `low` are of the way under it, `flow` is the fastest way of a vertex but for the first picture of each part. */
 export function bows(kind:string,design:Design,count=0){
- const [walk,run]=speedOf(kind),stage=new Stage(kind,design,count,60,900),{e,figure}=stage,r={high:0,low:9,jump:0,slip:0,wide:0,where:''},slip=slips(figure);let bend=0;
+ const [walk,run]=speedOf(kind),stage=new Stage(kind,design,count,60,900),{e,figure}=stage,r={high:0,low:9,jump:0,flow:0,slip:0,wide:0,where:''},slip=slips(figure);let bend=0;
  const pass=(name:string,seconds:number,speed:number,goal:number,set:(e:Being)=>void)=>{for(let i=0;i<seconds*60;i++){set(e);bend=goal+(bend-goal)*Math.exp(-8/60);const under=goal===1&&bend>.995;let high=0;
-  const jump=stage.step(speed,bend,v=>{if(!under)return;high=Math.max(high,v.y);r.low=Math.min(r.low,v.y);r.wide=Math.max(r.wide,Math.hypot(v.x,v.z));});if(high>r.high){r.high=high;r.where=name;}r.jump=Math.max(r.jump,jump);const s=slip();if(under)r.slip=Math.max(r.slip,s);}};
+  const jump=stage.step(speed,bend,v=>{if(!under)return;high=Math.max(high,v.y);r.low=Math.min(r.low,v.y);r.wide=Math.max(r.wide,Math.hypot(v.x,v.z));});if(high>r.high){r.high=high;r.where=name;}r.jump=Math.max(r.jump,jump);if(i)r.flow=Math.max(r.flow,jump);const s=slip();if(under)r.slip=Math.max(r.slip,s);}};
  pass('walk',.6,walk,0,calm);pass('walk',1.6,walk,1,calm);pass('halt',.7,0,1,suspect);pass('chase',1.2,run,1,x=>hunt(x,8));pass('near',.5,run*.5,1,x=>hunt(x,1));pass('stunned',.5,0,1,x=>{x.brain.mode='stunned';x.brain.lastSeen=null;x.alert=0;x.brain.stunRemaining=1;});pass('walk',.8,walk,0,x=>{x.brain.stunRemaining=0;calm(x);});
  stage.dispose();return r;
 }

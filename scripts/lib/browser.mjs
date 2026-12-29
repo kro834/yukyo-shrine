@@ -222,7 +222,7 @@ export function probe({seed,scale,clock,storage,blind}){
  };
  const foes=()=>{
   const list=(world.enemies??hunters)?.actors;if(list)return list.map(e=>({kind:e.kind,x:e.position.x,z:e.position.z,floor:e.floor,mode:e.brain?.mode,dormant:!!e.dormant})).filter(e=>Math.abs(e.floor-0)<1);
-  return world.scene.children.filter(o=>o.name.startsWith('horror-')&&o.visible&&o.position.y<4).map(o=>({kind:o.name.slice(7),x:o.position.x,z:o.position.z,floor:0}));
+  return world.figures.enemies.actors.filter((e,i)=>world.figures.shown().some(b=>b.root.visible&&b.root.name==='horror-'+e.kind&&Math.hypot(b.root.position.x-e.position.x,b.root.position.z-e.position.z)<.01)&&e.floor<4).map(e=>({kind:e.kind,x:e.position.x,z:e.position.z,floor:e.floor}));
  };
  /** Crossing lanterns. A world that does not name them still has them as walls of one size; whether they burn it then only tells by what they have said. */
  const lanterns=()=>(world.lanternStatus?.()??world.obstacles.filter(o=>o.maxY===1.25&&Math.abs(o.maxX-o.minX-.44)<.01&&Math.abs(o.maxZ-o.minZ-.44)<.01).map(o=>({x:(o.minX+o.maxX)/2,z:(o.minZ+o.maxZ)/2}))).map(l=>({x:l.x??l.position?.x,z:l.z??l.position?.z,lit:!!(l.lit??l.burning)})).filter(l=>Number.isFinite(l.x));

@@ -48,19 +48,4 @@ for obj in objects:
     if obj.name=='inverse':obj.location.x=-.24
     if obj.name=='weeping':obj.location.x=.24
     if obj.name=='pull':obj.hide_render=True;obj.hide_set(True)
-mat=bpy.data.materials.new('Aged lacquer');mat.use_nodes=True
-nodes=mat.node_tree.nodes;shader=nodes.get('Principled BSDF');shader.inputs['Roughness'].default_value=.82
-photo=nodes.new('ShaderNodeTexImage');photo.image=bpy.data.images.load(str(ROOT/'public/materials/enemies/ritual-mask-v60.png'))
-vertex=nodes.new('ShaderNodeVertexColor');vertex.layer_name='Col'
-mix=nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1
-mat.node_tree.links.new(photo.outputs['Color'],mix.inputs[1]);mat.node_tree.links.new(vertex.outputs['Color'],mix.inputs[2]);mat.node_tree.links.new(mix.outputs[0],shader.inputs['Base Color'])
-for obj in objects[:2]:obj.data.materials.append(mat)
-camera_data=bpy.data.cameras.new('Sculpt review');camera=bpy.data.objects.new('Sculpt review',camera_data);bpy.context.collection.objects.link(camera)
-camera.location=(0,-1.45,.0);camera.rotation_euler=(Vector((0,0,-.025))-camera.location).to_track_quat('-Z','Y').to_euler();camera_data.type='ORTHO';camera_data.ortho_scale=.95;bpy.context.scene.camera=camera
-lamp_data=bpy.data.lights.new('Softbox',type='AREA');lamp_data.energy=35;lamp_data.shape='DISK';lamp_data.size=.7
-lamp=bpy.data.objects.new('Softbox',lamp_data);bpy.context.collection.objects.link(lamp);lamp.location=(-.55,-.75,.8);lamp.rotation_euler=(Vector((0,0,0))-lamp.location).to_track_quat('-Z','Y').to_euler()
-scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=24;scene.world.color=(.06,.055,.05)
-scene.render.resolution_x=1000;scene.render.resolution_y=700;scene.render.resolution_percentage=100
-scene.render.image_settings.file_format='PNG';scene.render.filepath=str(ROOT/'work/error-masks-blender-v62.png')
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'assets/blender/error-models.blend'))
-bpy.ops.render.render(write_still=True)

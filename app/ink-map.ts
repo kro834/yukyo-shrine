@@ -15,12 +15,14 @@ export type MapPlan={floor:Floor;/** 0 none, 1 blue, 2 red */cell:Uint8Array;/**
 export const STEPS=[[0,-1],[1,0],[0,1],[-1,0]] as const;
 /** `cells`, `rooms` in cells, `doors` in metres, `graph` keyed 'x,z' in cells: two neighbours it does not join have a wall between them. A cell the graph does not know (a stair) is open to its
  * neighbours, otherwise it would stand on the sheet as a sealed box. */
-export function buildPlan(floor:Floor,cells:readonly {x:number;z:number;kind:string}[],graph:ReadonlyMap<string,readonly string[]>,doors:readonly {x:number;z:number;alongX:boolean}[],rooms:MapPlan['rooms'],red:(kind:string)=>boolean):MapPlan{
+export function buildPlan(floor:Floor,cells:readonly {x:number;z:number;kind:string}[],graph:ReadonlyMap<string,readonly string[]>,doors:readonly {x:number;z:number;alongX:boolean}[],rooms:MapPlan['rooms'],red:(kind:string)=>boolean):MapPlan{const work=planWork(floor,cells,graph,doors,rooms,red);for(;;){const s=work.next();if(s.done)return s.value;}}
+/** The same a few milliseconds at a time. */
+export function* planWork(floor:Floor,cells:readonly {x:number;z:number;kind:string}[],graph:ReadonlyMap<string,readonly string[]>,doors:readonly {x:number;z:number;alongX:boolean}[],rooms:MapPlan['rooms'],red:(kind:string)=>boolean,slice=600):Generator<void,MapPlan>{
  const n=SPAN*SPAN,cell=new Uint8Array(n),edge=new Uint8Array(n),room=new Uint8Array(n);
  for(const c of cells){const i=cellIndex(c.x,c.z);if(i>=0)cell[i]=red(c.kind)?2:1;}
  rooms.forEach((r,k)=>{for(let x=r.x1;x<=r.x2;x++)for(let z=r.z1;z<=r.z2;z++){const i=cellIndex(x,z);if(i>=0&&cell[i])room[i]=k+1;}});
- for(const c of cells){
-  const i=cellIndex(c.x,c.z);if(i<0)continue;const own=graph.get(c.x+','+c.z);
+ let done=0;for(const c of cells){
+  if(++done%slice===0)yield;const i=cellIndex(c.x,c.z);if(i<0)continue;const own=graph.get(c.x+','+c.z);
   STEPS.forEach(([dx,dz],d)=>{const j=cellIndex(c.x+dx,c.z+dz),to=(c.x+dx)+','+(c.z+dz);if(j<0||!cell[j]||own&&graph.has(to)&&!own.includes(to))edge[i]|=1<<d;});
  }
  for(const d of doors){
@@ -157,7 +159,7 @@ export const NOTICED={plate:40,altar:24,lantern:24,station:16,thing:14,view:.5,f
 /** What was seen on the way, beside the ink itself. Things that are gone vanish by themselves: the caller only ever offers those that are still there. */
 export class MapMemory{
  private readonly lanterns:readonly MapLantern[];private readonly stairs:readonly (Point&{floor:Floor;up:boolean})[];
- private readonly seen=new Set<string>();private readonly said=new Map<number,Said>();private readonly clues=new Map<string,Extract<MapMark,{kind:'clue'}>>();private warned:Extract<MapMark,{kind:'toll'}>|null=null;
+ private readonly seen=new Set<string>();private readonly said=new Map<number,Said>();private readonly clues=new Map<string,Extract<MapMark,{kind:'clue'}>>();private warned:Extract<MapMark,{kind:'toll'}>|null=null;private high=0;
  constructor(lanterns:readonly MapLantern[]=[],stairs:readonly (Point&{floor:Floor;up:boolean})[]=[]){this.lanterns=lanterns;this.stairs=stairs;}
  /** A flame answered, now or because a bead was taken. The districts it leads to become known by name. */
  lit(index:number,reading:{count:number;lean:number|null},linked:readonly number[]=[]){if(!this.lanterns[index])return;this.said.set(index,{count:reading.count,lean:reading.lean});for(const i of linked)if(this.lanterns[i]&&!this.said.has(i))this.said.set(i,{count:null,lean:null});}
@@ -172,8 +174,8 @@ export class MapMemory{
  }
  /** A torn note named this district. */
  clue(index:number,colour:'red'|'gold'){const l=this.lanterns[index];if(l)this.clues.set(index+colour,{kind:'clue',x:l.x,z:l.z,kana:l.kana,colour});}
- /** The spot the bell warns of; null when that hunt is over. */
- toll(at:Point|null,radius=24){this.warned=at?{kind:'toll',x:at.x,z:at.z,radius}:null;}
+ /** The spot the bell warns of, and how high it lies; null when that hunt is over. */
+ toll(at:Point|null,height=0,radius=24){this.warned=at?{kind:'toll',x:at.x,z:at.z,radius}:null;this.high=height;}
  /** Found out in another way than by looking at it. */
  notice(id:string){this.seen.add(id);}
  knows(id:string){return this.seen.has(id);}
@@ -181,7 +183,7 @@ export class MapMemory{
  speaks(index:number){return (this.said.get(index)?.count??null)!==null;}
  marks(floor:Floor,ink:Ink,things:Iterable<MapThing>,bundle:(Point&{floor:number})|null=null):MapMark[]{
   const out:MapMark[]=[],storey=(height:number)=>height>7?2:height>2.4?1:0;
-  if(!floor&&this.warned)out.push(this.warned);
+  if(this.warned&&storey(this.high)===floor)out.push(this.warned);
   for(const s of this.stairs)if(s.floor===floor&&ink.level[cellAt(s.x,s.z)]>0)out.push({kind:'stairs',x:s.x,z:s.z,up:s.up});
   if(!floor){this.lanterns.forEach((l,i)=>{const s=this.said.get(i);if(s)out.push({kind:'lantern',x:l.x,z:l.z,kana:l.kana,colour:l.colour,count:s.count,lean:s.lean});});for(const c of this.clues.values())out.push(c);}
   for(const t of things)if(storey(t.floor)===floor&&this.seen.has(t.id))out.push(t.kind==='plate'?{kind:'plate',x:t.x,z:t.z,sign:t.sign??'台',used:!!t.used,...t.way===undefined?{}:{way:t.way},...t.rise?{rise:t.rise}:{},...t.mark?{mark:t.mark}:{},...t.name?{name:t.name}:{}}:t.kind==='bead'?{kind:'bead',x:t.x,z:t.z,colour:t.colour}:{kind:t.kind,x:t.x,z:t.z});

@@ -147,7 +147,8 @@ void test('a lantern that was put out burns on the sheet until it is seen dark',
 });
 void test('the warned place and a note’s hint are marks of the ground floor',()=>{
  const ink=new Ink(sketch(['.'])),m=new MapMemory(lanterns);m.toll({x:8,z:4});m.clue(2,'gold');m.clue(7,'red');
- assert.deepEqual(m.marks(0,ink,[]),[{kind:'toll',x:8,z:4,radius:24},{kind:'clue',x:0,z:-76,kana:'ち',colour:'gold'}]);assert.deepEqual(m.marks(2,ink,[]),[]);m.toll(null);assert.equal(m.marks(0,ink,[]).length,1);
+ assert.deepEqual(m.marks(0,ink,[]),[{kind:'toll',x:8,z:4,radius:24},{kind:'clue',x:0,z:-76,kana:'ち',colour:'gold'}]);assert.deepEqual(m.marks(2,ink,[]),[]);
+ m.toll({x:8,z:4},4.8);assert.deepEqual(m.marks(1,ink,[]),[{kind:'toll',x:8,z:4,radius:24}]);assert.equal(m.marks(0,ink,[]).length,1,'a hunt upstairs is not drawn on the ground');m.toll(null);assert.equal(m.marks(0,ink,[]).length,1);
 });
 void test('the sheet has no word for a mask',()=>{
  type Keys<T> = T extends unknown?keyof T:never;type Mask='enemy'|'enemies'|'actor'|'mask'|'masks'|'chasing'|'sleeper'|'hunter'|'snuffed'|'threat'|'dormant';

@@ -156,9 +156,9 @@ export const pilgrim:Design={
  /** Bent double he drags the staff along, its foot ahead of him and close above the floor: his hand has grown to it. It tips first and
   * comes down after that, or its foot would have to fly out from under him. */
  bent(f,share){
-  const r=f.rig,staff=r.bone('staff');r.at('armR',v1);along.set(0,1,0).applyQuaternion(staff.quaternion).lerp(v2.set(-.04,.16,-1).normalize(),share*(2-share)).normalize();grip.copy(staff.position).lerp(v2.set(v1.x-.05,.27,v1.z+.08),share*share);
-  // Its foot slides along the boards while the hand goes down, never through them.
-  const steep=Math.min(1,Math.max(.05,(grip.y-.02)/r.joint('staff').y)),flat=Math.sqrt(along.x*along.x+along.z*along.z);if(along.y>steep){const k=flat>1e-4?Math.sqrt(1-steep*steep)/flat:0;along.set(k?along.x*k:0,steep,k?along.z*k:-Math.sqrt(1-steep*steep));}
+  const r=f.rig,staff=r.bone('staff');r.at('armR',v1);grip.copy(staff.position).lerp(v2.set(v1.x-.05,.27,v1.z+.08),share*share);
+  // Its foot slides along the boards, never through them: the hand comes down no faster than the staff tips.
+  const tall=r.joint('staff').y;along.set(0,1,0).applyQuaternion(staff.quaternion);const foot=Math.min(.02,staff.position.y-tall*along.y);along.lerp(v2.set(-.04,.16,-1).normalize(),share*(2-share)).normalize();grip.y=Math.max(grip.y,tall*along.y+foot+(.02-foot)*share);
   holdStaff(along,v1,grip,q4);staff.position.copy(grip);staff.quaternion.copy(q4);wrist.fromArray(HEEL).applyQuaternion(q4).add(grip);r.reach('armR',wrist,pole.set(-1,.2,-.6));
  },
  pose(f){

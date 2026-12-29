@@ -13,8 +13,8 @@ import {gatedCells} from '../app/movers.ts';
 import {Doors,Enemies} from '../app/shrine-gameplay.ts';
 import {layoutOf,perCell,raised,STAGES,type Piece} from './house-bench.ts';
 
-/** The step of raise.ts that builds the linings. */
-function* raiseNarrows(kit:Kit){for(const n of kit.layout.narrows){yield;kit.stand(Math.round(n.x/4),Math.round(n.z/4));buildNarrow(kit,n);}}
+/** The step of raise.ts that builds the linings. The bench does not write down what goes through `slab`, so boxes take the way of all shapes here. */
+function* raiseNarrows(kit:Kit){kit.add.slab=undefined;for(const n of kit.layout.narrows){yield;kit.stand(Math.round(n.x/4),Math.round(n.z/4));buildNarrow(kit,n);}}
 const PLAIN:ReadonlySet<string>=new Set(['shrine','abyss','outer','error']);
 const print=(pieces:readonly Piece[])=>pieces.map(p=>p.material+[...p.min,...p.max].map(v=>v.toFixed(3)).join()).join('|');
 /** A piece seen from the edge that something stands at: how near it comes to the middle of the cell, and how far it goes. */
@@ -24,14 +24,16 @@ test('nothing of a lining stands out of its plane or comes under 2.80 m over the
   for(const stage of STAGES)for(const mobile of [false,true]){
     const {pieces,layout,obstacles,slices}=raised(stage,1,raiseNarrows,{mobile});assert.equal(slices,layout.narrows.length);assert.equal(obstacles.length,0);
     const cells=new Map(layout.narrows.map(n=>[Math.round(n.x/4)+','+Math.round(n.z/4),n]));
+    const built=new Set<unknown>();
     for(const p of pieces){
       const n=cells.get(Math.round((p.min[0]+p.max[0])/8)+','+Math.round((p.min[2]+p.max[2])/8));assert.ok(n,stage+': a piece outside every lined cell');
-      const c=n.alongX?2:0,at=c?n.z:n.x,near=Math.max(p.min[c]-at,at-p.max[c]);
+      const c=n.alongX?2:0,at=c?n.z:n.x,near=Math.max(p.min[c]-at,at-p.max[c]);built.add(n);
       if(near<.68)assert.ok(p.min[1]>=2.797,`${stage}: ${p.material} hangs at ${p.min[1].toFixed(3)} over the middle`);
       // Stages with walls of their own have reliefs of a few centimetres, as they always had. The rail of an alley's front (yokocho-front.ts) lies 6 mm before its wall.
       const plane=!PLAIN.has(stage)?1.22:layout.grid.get(Math.round(n.x/4)+','+Math.round(n.z/4))!.kind==='yokocho'?1.353:1.359;
       if(p.min[1]<2.3&&p.max[1]>.03)assert.ok(near>=plane,`${stage}: ${p.material} stands ${near.toFixed(3)} from the middle at ${p.min[1].toFixed(2)}`);
     }
+    assert.equal(built.size,layout.narrows.length,stage+': a passage without its lining');
   }
 });
 /** Every upright or level face that is drawn of the boxes of one part, by the four metres in which the middle of its box lies. */
@@ -146,6 +148,7 @@ test('a board hangs at the right hand of every mouth of a bridge and names the h
     assert.ok(mouths.length>=layout.plan.bridges.length*2-4,`${stage}: ${mouths.length} mouths of ${layout.plan.bridges.length} bridges`);
     for(const m of mouths){
       const [dx,dz]=DIR[m.dir],{t,u}=boardPlace({layout,mobile:false},m),x=m.x*4+dx*u-dz*t,z=m.z*4+dz*u+dx*t;
+      assert.ok(t>=1.5&&t<=1.75,`${stage}: at ${t}, not at the right hand`);
       if(layout.narrows.some(n=>n.x===m.x*4&&n.z===m.z*4))continue;
       const s=signs.filter(p=>Math.hypot((p.min[0]+p.max[0])/2-x,(p.min[2]+p.max[2])/2-z)<.25);assert.ok(s.length>=1,stage+': no name at a mouth');for(const p of s)assert.ok(stage==='mountain'||p.min[1]>.6&&p.max[1]<=BOARD.top+.001,`${stage} ${layout.grid.get(m.x+','+m.z)!.section} ${p.min[1]} ${p.max[1]}`);
       assert.ok(m.ahead!==m.behind&&layout.plan.buildings[m.ahead]);

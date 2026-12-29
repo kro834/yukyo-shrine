@@ -41,7 +41,8 @@ export class Night{
   this.linger(p,rules.view.elevation);
   return this.over=!!w.completed;
  }
- private shot(p:Position):Moment{
+ /** This moment as the film keeps it. */
+ shot(p:Position=this.world.camera.position):Moment{
   const {world:{w,enemies,rules},visitor:v}=this,at=enemies.actors.filter(e=>!e.dormant&&!((e.wakeIn??0)>0)&&Math.abs(e.floor-rules.view.elevation)<2).map(e=>({id:e.id,x:+e.position.x.toFixed(1),z:+e.position.z.toFixed(1),d:+apart(e.position,p).toFixed(1),mode:e.brain.mode as string,seen:v.inView.some(s=>s.id===e.id),first:v.seen.get(e.id)?.first??null})).sort((a,b)=>a.d-b.d).slice(0,3);
   return {t:+this.t.toFixed(1),x:+p.x.toFixed(1),z:+p.z.toFixed(1),floor:+rules.view.elevation.toFixed(1),mood:v.mood,known:w.known().state,masks:at};
  }
