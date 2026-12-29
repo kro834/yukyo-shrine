@@ -18,7 +18,7 @@ export type Mode=keyof typeof DEPTH;
 type Tint=readonly [r:number,g:number,b:number];
 const linear=(hex:string):Tint=>{const c=new THREE.Color(hex);return [c.r,c.g,c.b];};
 /** What the wings dye their paper and their runners in. */
-export const DYE={sage:linear('#8f9a80'),wine:linear('#8a4a42'),ochre:linear('#b0894e'),sand:linear('#b9a684'),rose:linear('#a87862'),moss:linear('#6f8068'),night:linear('#5d6b78')} as const;
+export const DYE={sage:linear('#8f9a80'),wine:linear('#8a4a42'),russet:linear('#a96a56'),ochre:linear('#b0894e'),sand:linear('#b9a684'),rose:linear('#a87862'),moss:linear('#6f8068'),night:linear('#5d6b78')} as const;
 export type Dye=keyof typeof DYE;
 
 /** One rectangle that is written again and again: thousands of papers and prints need no geometry of their own. */

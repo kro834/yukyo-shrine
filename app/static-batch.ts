@@ -16,11 +16,12 @@ export type Region={level:number;tall:boolean;wide:boolean;/** Dressing of a gar
 export type Placing=(minY:number,maxY:number)=>{level:number;tall:boolean;garden?:boolean};
 /** Walls stand at street level: a river bed that lies lower shows underneath them. */
 const DEEP=-1;
-export type Range={region:number;start:number;count:number};
+export type Range={region:number;start:number;count:number;clip?:THREE.Box3};
 export type Built={material:string;geometry:THREE.BufferGeometry;ranges:Range[]};
 
 class Buffers{
  vertices=0;indices=0;
+ readonly clip=new THREE.Box3();
  position=new Float32Array(768);normal=new Int8Array(1024);uv=new Float32Array(512);edge=new Int16Array(1024);box=new Uint8Array(1024);color?:Float32Array;index=new Uint32Array(576);
  reserve(vertices:number,indices:number){
   const v=this.vertices+vertices,i=this.indices+indices;
@@ -96,6 +97,9 @@ export class StaticBatch{
   const {min,max}=this.regions[id];if(x1<min[0])min[0]=x1;if(y1<min[1])min[1]=y1;if(z1<min[2])min[2]=z1;if(x2>max[0])max[0]=x2;if(y2>max[1])max[1]=y2;if(z2>max[2])max[2]=z2;
   let parts=this.buffers.get(material);if(!parts){parts=new Map();this.buffers.set(material,parts);}
   let entry=parts.get(id);if(!entry){entry=new Buffers();parts.set(id,entry);}
+  // A window frame and a distant eave can share a tile without sharing a material.
+  // Keep their bounds while we still know them, including the lift of the hill.
+  entry.clip.expandByPoint(corner.set(x1,y1,z1)).expandByPoint(corner.set(x2,y2,z2));
   this.pieces++;return entry;
  }
  /** An axis-aligned box. `uv` null keeps the unit square of THREE.BoxGeometry on every face. */
@@ -199,7 +203,15 @@ export class StaticBatch{
   for(const [material,parts] of this.buffers){
    const list=[...parts].filter(([,data])=>data.indices).sort((a,b)=>rank[a[0]]-rank[b[0]]);this.buffers.delete(material);
    if(split(material))for(const [region,data] of list)yield {material,geometry:yield* pack([data],[this.regions[region]]),ranges:[{region,start:0,count:data.indices}]};
-   else if(list.length){let start=0;const ranges=list.map(([region,data])=>{const r={region,start,count:data.indices};start+=data.indices;return r;});yield {material,geometry:yield* pack(list.map(([,data])=>data),list.map(([region])=>this.regions[region])),ranges};}
+   else if(list.length){
+    let start=0;
+    const ranges=list.map(([region,data])=>{
+     // Leave the bamboo its full tile to sway in. A small margin covers rounding of fixed vertices.
+     const clip=material==='foliage'?undefined:data.clip.expandByScalar(.005);
+     const r={region,start,count:data.indices,clip};start+=data.indices;return r;
+    });
+    yield {material,geometry:yield* pack(list.map(([,data])=>data),list.map(([region])=>this.regions[region])),ranges};
+   }
   }
  }
 }

@@ -158,6 +158,23 @@ test('both kinds are walked from mouth to mouth by a real body, in both directio
 });
 
 const kitFor=(stage:StageId,mobile:boolean)=>createBuildKit({stage,seed:7,layout:{} as never,mobile,obstacles:[],site:{} as never});
+void test('the enclosed roof takes its fill from the high windows without another fixture or a light past the eaves',()=>{
+  for(const stage of ['orchestra','abyss','shrine','ultrareal'] as const)for(const mobile of [false,true]){
+    const kit=kitFor(stage,mobile),p=lay(yane,0,mobile?5:0,10,-20,stage);
+    for(const _ of yane.build(kit,p,{stage,fine:!mobile,random:seededRandom(5)}));
+    const lamps=kit.lamps();
+    assert.equal(lamps.length,3);
+    const top=lamps.find(l=>l.position.y>7)!;
+    assert.deepEqual([top.position.x,top.position.z,top.floor],[p.centre.x,p.centre.z,0]);
+    if(stage==='orchestra'||stage==='abyss'){
+      assert.equal(kit.pools.length,1);
+      const fill=kit.pools[0];
+      assert.deepEqual([fill.x,fill.y,fill.z,fill.floor],[top.position.x,top.position.y,top.position.z,0]);
+      assert.ok(fill.radius<=6&&fill.radius>4&&fill.power>0&&fill.shape==='square');
+    }else assert.equal(kit.pools.length,0);
+    kit.dispose();
+  }
+});
 type Count={total:number;crown:number;longest:number;slice:number;lamps:number;below:number};
 function measure(k:Kind,p:Placed,stage:StageId,mobile:boolean,clearWater=false):Count{
   const kit=kitFor(stage,mobile);(kit as {clearWater?:boolean}).clearWater=clearWater;let lamps=0,slice=0,since=0;const fixture=kit.fixture;kit.fixture=(...a:Parameters<typeof fixture>)=>{lamps++;return fixture(...a);};

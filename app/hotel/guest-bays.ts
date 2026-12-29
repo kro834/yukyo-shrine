@@ -89,9 +89,21 @@ const linen:Bay=(p,h,lit)=>{
   for(const [j,y] of [.42,.92,1.40].entries())for(let i=0;i<4;i++){if((h>>(i+j*2)&3)===0)continue;const t=-.78+i*.52,n=p.plain?1:3+(h>>(i+j)&1);for(let k=0;k<n;k++)soft(p,t-.20,t+.20-(k%2)*.012,y+k*(p.plain?.3:.075)+.002,y+(k+1)*(p.plain?.3:.075)-.004,.14+(k%2)*.012,D-.03,k%3===2?'hotelShade':'hotelLinen',.022);}
   for(const [i,t] of [-.7,-.2,.42].entries())p.round(t,0,.28+(i&1)*.04,.34,.10,.13,i===1?'hotelBrass':stone,8);p.box(-.9,.9,2.16,2.19,.16,.24,lit?'hotelBulb':'hotelShade',F|B);if(lit)p.lamp(0,1.95,'#dcd2b8');
 };
+/** Pale damask behind the oak frames and brass on the rail. At a door both stop at the
+ * outside of the casing. The shallow walls beside working doors use the same depth scale as the oak. */
+export function inlay(p:BayPen,jamb=0){
+  if(p.area!=='executive')return;
+  const q=p.press,back=.05*q-.0015;
+  const panel=(a:number,b:number)=>{
+    p.paper(a,b,.34,1.02,PAPER*q-.004,'sand');
+    p.box(a,b,1.055,1.085,.042*q,back,brass,p.plain?F:F|T|B);
+    if(!p.plain)p.box(a,b,.345,.357,.044*q,back,brass,F|T);
+  };
+  if(jamb){panel(-2,-jamb);panel(jamb,2);}else panel(-2,2);
+}
 /** Double doors of a suite: brass, dark wood, and nobody has answered. */
 const suite:Bay=(p,h,lit)=>{
-  const D=p.deep,w=.98,top=2.30;opening(p,-w,w,0,top,oak,{w:.16,key:oak});p.box(-w,w,0,.012,.02,D,brass,T);
+  const D=p.deep,w=.98,trim=.16,top=2.30;opening(p,-w,w,0,top,oak,{w:trim,key:oak});inlay(p,w+trim);p.box(-w,w,0,.012,.02,D,brass,T);
   for(const s of [-1,1]){const a=s>0?.006:-w,b=s>0?w:-.006;p.box(a,b,.015,top-.01,D-.05,D,oak,F|(s>0?L:R));const m=.11;for(const [y0,y1] of [[.22,.80],[1.00,1.98]]){p.box(a+m,b-m,y0,y1,D-.062,D-.05,oak,p.plain?F:ALL);if(!p.plain)for(const [c,d,e,f] of [[a+m-.012,b-m+.012,y1,y1+.012],[a+m-.012,b-m+.012,y0-.012,y0],[a+m-.012,a+m,y0,y1],[b-m,b-m+.012,y0,y1]])p.box(c,d,e,f,D-.057,D-.05,brass,F);}
     p.round(s*.075,.90,1.24,D-.085,.011,.011,brass,6);for(const y of [.92,1.22])p.box(s*.075-.012,s*.075+.012,y-.012,y+.012,D-.085,D-.05,brass,ALL);}
   p.print(0,2.375,.22,.11,-.004,numberOf(h));for(const s of [-1,1])sconce(p,s*1.48,1.80,.035,lit&&s<0);if(D>.3&&h%2)tray(p,.52,.26);
@@ -105,10 +117,41 @@ const vitrine:Bay=(p,h,lit)=>{
     else turned(p,k===1?[[r*.5,0],[r*.95,.05],[r*.7,.14],[r*.3,.22],[r*.42,.27]]:k===2?[[r*.45,0],[r*.5,.03],[r,.10],[r*1.02,.13]]:[[r*.55,0],[r*.8,.09],[r*.95,.18],[r*.5,.26],[r*.5,.29]],t,y,D*.55,key);}
   if(lit)p.lamp(0,1.98,SKINS[p.area].lamp);
 };
+/** The backing already fills the recess. One piece of cloth covers all the pads, pulled down at the seams.
+ * Each pad needs a face and four sloping edges. The weave runs unbroken across them. */
+function quilt(p:BayPen,w:number,depth:number){
+  const cols=4,rows=p.plain?3:5,a=2*w/cols,b=2.22/rows,n=cols*rows;
+  const xyz=new Float32Array(n*8*3),normals=new Float32Array(xyz.length),uv=new Float32Array(n*8*2);
+  const index=new Uint16Array(n*30);
+  for(let k=0;k<n;k++){
+    const x=-w+(k%cols+.5)*a,y=.22+(Math.floor(k/cols)+.5)*b,start=8*k;
+    for(let j=0;j<4;j++){
+      const sx=j===0||j===3?-1:1,sy=j<2?-1:1;
+      for(let ring=0;ring<2;ring++){
+        const v=start+ring*4+j,inset=ring?.035:.003;
+        const u=x+sx*(a/2-inset),t=y+sy*(b/2-inset);
+        xyz[3*v]=u;xyz[3*v+1]=t;xyz[3*v+2]=ring?.055:.002;
+        normals[3*v]=ring?0:sx*.6;normals[3*v+1]=ring?0:sy*.6;normals[3*v+2]=ring?1:Math.sqrt(.28);
+        uv[2*v]=u/.6;uv[2*v+1]=t/.6;
+      }
+      const l=start+j,r=start+(j+1)%4;
+      index.set([l,r,r+4,l,r+4,l+4],k*30+j*6);
+    }
+    const f=start+4;
+    index.set([f,f+1,f+2,f,f+2,f+3],k*30+24);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(xyz,3));
+  g.setAttribute('normal',new THREE.BufferAttribute(normals,3));
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  g.setIndex(new THREE.BufferAttribute(index,1));
+  g.userData.surfaceUV='authored';
+  p.put(g,0,0,depth,'parallelVelvet');
+}
 /** Quilted silk from the dado to the cornice, and one picture under its own small lamp. */
 const upholstery:Bay=(p,h,lit)=>{
-  const w=1.30,D=Math.min(p.deep,.13);opening(p,-w,w,.22,2.44,'parallelVelvet',{w:.07,key:brass,lining:oak,deep:D});const n=4,m=p.plain?3:5,a=2*w/n,b=2.22/m;
-  for(let i=0;i<n;i++)for(let j=0;j<m;j++)soft(p,-w+i*a+.004,-w+(i+1)*a-.004,.22+j*b+.004,.22+(j+1)*b-.004,D-.055,D,'parallelVelvet',.022);
+  const w=1.30,D=Math.min(p.deep,.13);opening(p,-w,w,.22,2.44,'parallelVelvet',{w:.07,key:brass,lining:oak,deep:D});
+  quilt(p,w,D);
   p.print(0,1.62,.86,.573,.035,PICTURES[h&1]);for(const [c,d,e,f] of [[-.49,.49,1.9065,1.965],[-.49,.49,1.275,1.3335],[-.49,-.43,1.3335,1.9065],[.43,.49,1.3335,1.9065]])p.box(c,d,e,f,.012,D-.05,brass,ALL);
   p.box(-.18,.18,2.05,2.075,-.0,.03,brass,ALL);p.box(-.012,.012,1.96,2.06,.02,.035,brass,F|L|R);p.box(-.16,.16,2.038,2.05,.004,.026,lit?'hotelBulb':'hotelShade',F|B);if(lit)p.lamp(0,1.96,SKINS[p.area].lamp);
 };

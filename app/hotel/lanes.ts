@@ -1,18 +1,14 @@
 import {hotelArea,hotelRoomHeight} from '../hotel-layout.ts';
+import {THIRD_HEIGHT} from '../vertical-layout.ts';
 import type {Kit} from '../build-kit.ts';
 import type {Dir} from '../corridor-plans.ts';
 import {B,F,L,O,PAPER,PROUD,R,T,bayPen,type BayPen,type Mode} from './pen.ts';
 import {PLATES,numberOf} from './papers.ts';
 import {hotelPlan,placeHash,sideKey,upperBay,type Side} from './plan.ts';
 import {PIER,SKINS,brass,conduit,field,hang,oak,opening,pier,pipes,rail,sconce,stone} from './wall.ts';
-import {GUEST_BAYS} from './guest-bays.ts';
+import {GUEST_BAYS,inlay} from './guest-bays.ts';
 import {HOUSE_BAYS} from './house-bays.ts';
 
-/** The oak of the executive floor swallows what its lamps give. Between the frames of the lower panels lies pale damask, and a brass line
- * runs along the rail from lamp to lamp: so one sees the way without one light more. */
-function inlay(p:BayPen){
-  if(p.area!=='executive'||p.mode==='flat')return;const q=p.press;p.paper(-2,2,.34,1.02,PAPER*q-.004,'sand');p.box(-2,2,1.055,1.085,.042*q,.05*q-.0015,brass,p.plain?F:F|T|B);if(!p.plain)p.box(-2,2,.345,.357,.044*q,.05*q-.0015,brass,F|T);
-}
 /** Plain wall. It is quiet, but nobody may take it for the last one: every second has a picture. */
 function quiet(p:BayPen,h:number){
   field(p,-2,2);if(p.mode==='flat')return;inlay(p);
@@ -35,7 +31,7 @@ function frame(p:BayPen,h:number){
 }
 /** Beside a real door the wall is as flat as its leaf. Lintel and casing are what one sees of it down the whole corridor. */
 function door(p:BayPen,h:number,lit:boolean){
-  const w=.13,o=.69,top=2.37;field(p,-2,-o-w);field(p,o+w,2);field(p,-o-w,o+w,top+.20);
+  const w=.13,o=.69,top=2.37;field(p,-2,-o-w);field(p,o+w,2);field(p,-o-w,o+w,top+.20);inlay(p,o+w);
   const key=p.area==='kitchen'||p.area==='service'||p.area==='archive'?'steel':p.area==='spa'||p.area==='lobby'?stone:oak;
   for(const s of [-1,1])p.box(Math.min(s*o,s*(o+w)),Math.max(s*o,s*(o+w)),0,top,.0,.034,key,F|L|R);p.box(-o-w-.03,o+w+.03,top,top+.20,-.0,.034,key,F|T|B|L|R);
   if(!p.plain)p.box(-o-w-.05,o+w+.05,top+.17,top+.205,-.012,.034,key,F|T|B|L|R);
@@ -84,4 +80,20 @@ export function raiseHotelSides(kit:Kit,cx:number,cz:number){const {sides}=hotel
 /** A wall of the upper storeys. `cx`,`cz`: the cell one looks from. */
 export function raiseUpperSide(kit:Kit,cx:number,cz:number,dir:Dir,kind:string,floor:number,storey:number,mode:Mode='thin'){
   const area=hotelArea(kind),p=bayPen(kit,cx,cz,dir,{mode,area,h:hotelRoomHeight(kind),floor});dress(p,upperBay(kit.seed,cx,cz,dir,area,storey),placeHash(kit.seed,cx,cz,dir+32));
+}
+/** The stairs have no ceiling. Close the void between the two rows of bays at the full width
+ * of the flight. At a landing the exposed edge of the upper slab already closes the last 20 cm. */
+export function lineHotelStair(kit:Kit,cx:number,cz:number,floor:number,open:readonly boolean[],foot:boolean){
+  const h=hotelRoomHeight('passage'),top=THIRD_HEIGHT-floor;
+  for(const dir of [0,1,3] as const){
+    if(dir===3&&!foot)continue;
+    const p=bayPen(kit,cx,cz,dir,{mode:'thin',area:'guest',h,floor});
+    p.box(-2,2,h,open[dir]?top-.20:top,PROUD,PROUD+.02,'parallelPaint');
+    if(!open[dir]){
+      // The cornice and the skirting stand forward of the wall. Their backs show on the way down and up.
+      p.box(-2,2,h-.02,h,0,PROUD,'parallelCeiling',T);
+      // The sill across the foot already covers the first 10 cm of the underside on both sides.
+      p.box(foot&&dir===0?-1.9:-2,foot&&dir===1?1.9:2,top,top+.02,0,PROUD,oak,B);
+    }
+  }
 }

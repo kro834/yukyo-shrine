@@ -54,6 +54,7 @@ export function* createLamps({open,layout,house,doors,goal,now,search,signals,ga
   const hinged:readonly SightDoor[]=[...doors.states,...gates],leaves=hinged.map(d=>({spec:d.spec,progress:d.progress>.2?1:0}));
   const sight=createLampSight(stage,layout,leaves);yield;
   const night=yield* raiseNightOver(layout,sight);yield;const field=new LampField(sight,lamps,leaves,budget.mobile?4:8,0,undefined,lift,night??undefined,true);yield;yield* field.raise();
+  if(house.pools.length)yield* field.addPools(house.pools);
   if(field.liftLayer!==groundLayer)throw new Error('the shaders look for the ground in layer '+groundLayer+', it lies in '+field.liftLayer);
   const map=lampFieldTextures(u,field,look.lamps),nearest=new FixtureLighting(),shadow=new FixtureShadow(scene),streaks=new LampStreaks(u,{lift});u.lampMix.value.z=look.eye;
   if(night)u.lampSky.value.set(NIGHT_SKY).multiplyScalar(NIGHT_FILL);else u.lampSky.value.setScalar(0);

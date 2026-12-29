@@ -9,11 +9,13 @@ import type {SightDoor,Sightlines} from './sightlines.ts';
  * and nothing behind the plaster, at the cost of a texture read instead of one light per lamp. When a door slides open or
  * a lamp dies, only the lamps concerned are cast again and the difference fades in. */
 export type FieldLamp={x:number;y:number;z:number;floor:number;color:readonly [number,number,number];power:number;/** Height of the ground it was hung over; without it, of the ground below it. */lift?:number};
+/** A patch of light for the eye alone. Its radius in metres must fit inside the room, clear of doors and walls. */
+export type LightPool=FieldLamp & {radius:number;shape?:'round'|'square'};
 export type Region={layer:number;x1:number;z1:number;x2:number;z2:number};
 export const LAMP_REACH=13,LAMP_SOFTNESS=.24;
 /** Metres from the trodden line that a texel of `notes` can tell apart. */
 export const WEAR_SPAN=2;
-const SIZE=4,EYE=1.1,FLOORS=[0,4.8,9.6],CHANNELS=7,FADE=.55,FAR=60,GUTTER=1.2;
+const SIZE=4,EYE=1.1,FLOORS=[0,4.8,9.6],CHANNELS=7,FADE=.55,FAR=60,GUTTER=1.2,POOL_REACH=10;
 /** From this many metres on a change waits its turn: one of them in so many calls. */
 const BEYOND=40,EVERY=4;
 /** Milliseconds of work between two chances for the page to draw. */
@@ -22,6 +24,7 @@ const SLICE=4;
 const ROWS=64,ASK=8;
 type Hue=readonly [number,number,number];
 type Blocks=Map<number,Float32Array>;
+type Lift=(x:number,z:number,floor?:number)=>number;
 /** A difference on its way in. `lamp` is −1 for a door; otherwise the lamp goes `from` one power `to` another. */
 type Fade={change:Blocks;/** What it covers on each storey. */boxes:readonly Region[];at:number;seconds:number;share:number;lamp:number;from:number;to:number;x:number;z:number};
 /** A night that also knows where one walks on boards under the open sky: a bridge without a roof. */
@@ -60,31 +63,51 @@ export class LampField{
  readonly liftLayer:number|null;
  private readonly sight:Sightlines;private readonly lamps:readonly FieldLamp[];private readonly floors:readonly number[];private readonly texels:number;private readonly area:number;
  private readonly blocks:Blocks=new Map();private readonly doors:SightDoor[];private readonly pale:number;private readonly fades:Fade[]=[];
+ /** Separate so that no pool counts towards levelAt, even while a door or a lamp is changing. */
+ private pools?:Blocks;
  /** What each lamp has been cast with, its colour, and what it burns with when it is first lit: the measure for its shade. */
  private readonly power:Float64Array;private readonly hues:Hue[];private readonly full:Float64Array;
  private readonly asked=new Map<number,{power:number;seconds:number;color:Hue}>();
  /** Metres the ground lies above the datum, per texel and under each lamp. */
- private readonly ground:Float32Array|null=null;private readonly under:Float32Array;
+ private readonly ground:Float32Array|null=null;private readonly under:Float32Array;private readonly lift?:Lift;
  private readonly scratch:Float64Array;private readonly touched=new Set<number>();
  /** Blocks of finished fades, for the next ones, and the calls that a distant change still has to wait. */
  private readonly spare:Float32Array[]=[];private readonly close:number[]=[];private wait=0;
  /** `doors` are the very objects the sight grid was built with; the field opens and closes them by itself. `pale` pulls
   * every lamp's colour toward white. Where the ground rises, `lift` says by how much; lamps are given in heights above it.
   * `night` is asked where the sky is open; it needs the ground's layer. With `sliced` the map stays empty until `raise` has run. */
- constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:(x:number,z:number,floor?:number)=>number,night?:NightField,sliced=false){
+ constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:Lift,night?:NightField,sliced=false){
   this.pale=pale;this.sight=sight;this.lamps=lamps;this.doors=doors;this.texels=texels;this.floors=floors;this.area=sight.columns*sight.rows;this.scratch=new Float64Array(texels*texels*CHANNELS);
   const width=this.width=sight.columns*texels,height=this.height=sight.rows*texels;this.layers=sight.layers;this.minX=sight.minX*SIZE-SIZE/2;this.minZ=sight.minZ*SIZE-SIZE/2;this.metres=[sight.columns*SIZE,sight.rows*SIZE];this.liftLayer=lift?this.layers:null;
   const plane=width*height;this.light=new Uint16Array(plane*(this.layers+(lift?1:0))*4);this.tint=new Uint8Array(plane*this.layers*4);this.notes=new Uint8Array(plane*this.layers*2);
-  this.under=Float32Array.from(lamps,l=>l.lift??lift?.(l.x,l.z,l.floor)??0);
+  this.lift=lift;this.under=Float32Array.from(lamps,l=>l.lift??lift?.(l.x,l.z,l.floor)??0);
   if(lift)this.ground=new Float32Array(plane);
   this.power=Float64Array.from(lamps,l=>l.power>0?l.power:0);this.full=this.power.slice();this.hues=lamps.map(({color:c})=>[c[0],c[1],c[2]]);
-  this.work=this.fill(lift,lift&&night);if(!sliced)for(const _ of this.raise());
+  this.work=this.fill(lift&&night);if(!sliced)for(const _ of this.raise());
  }
  private work:Generator<void>|null;
  /** Does what the constructor left to do, a few milliseconds at a time. */
- *raise():Generator<void>{const {work}=this;this.work=null;if(!work)return;let from=performance.now();for(const _ of work)if(performance.now()-from>SLICE){yield;from=performance.now();}}
- private *fill(lift?:(x:number,z:number,floor?:number)=>number,night?:NightField):Generator<void>{
-  const {lamps,width,height,light,tint,notes,ground,texels}=this,step=SIZE/texels,base=this.layers*height*width*4;
+ *raise():Generator<void>{const {work}=this;this.work=null;if(work)yield* this.slices(work);}
+ private *slices(work:Generator<void>):Generator<void>{let from=performance.now();for(const _ of work)if(performance.now()-from>SLICE){yield;from=performance.now();}}
+ /** Once after raise and before the first upload. Only the columns under these circles need resolving again. */
+ *addPools(pools:readonly LightPool[]):Generator<void>{if(pools.length)yield* this.slices(this.paint(pools));}
+ private *paint(pools:readonly LightPool[]):Generator<void>{
+  const blocks=this.pools??=new Map(),{minX,minZ,columns,rows}=this.sight;
+  for(const pool of pools){
+   const {x,z,power}=pool,r=Math.min(POOL_REACH,pool.radius);if(!(r>0&&power>0))continue;
+   const layer=this.storey(pool),under=pool.lift??this.lift?.(x,z,pool.floor)??0,colour=shed(power,pool.color);
+   const x1=Math.max(minX,Math.round((x-r)/SIZE)),x2=Math.min(minX+columns-1,Math.round((x+r)/SIZE));
+   const z1=Math.max(minZ,Math.round((z-r)/SIZE)),z2=Math.min(minZ+rows-1,Math.round((z+r)/SIZE));
+   for(let cz=z1;cz<=z2;cz++)for(let cx=x1;cx<=x2;cx++){
+    const at=layer*this.area+(cz-minZ)*columns+cx-minX;
+    this.pour(pool,under,power,colour,at,layer,cx,cz,blocks,false,r,pool.shape==='square');
+   }
+   yield;
+  }
+  yield* this.columns(blocks);
+ }
+ private *fill(night?:NightField):Generator<void>{
+  const {lamps,width,height,light,tint,notes,ground,texels,lift}=this,step=SIZE/texels,base=this.layers*height*width*4;
   // Ten megabytes that nobody has touched yet take their time: a storey's worth of rows after the other.
   for(let from=0;from<tint.length;from+=ROWS*width*4){const to=Math.min(tint.length,from+ROWS*width*4);for(let k=from;k<to;k+=4){tint[k]=255;tint[k+1]=186;tint[k+2]=122;}notes.fill(255,from/2,to/2);yield;}
   if(ground&&lift)for(let j=0;j<height;j++){
@@ -92,8 +115,16 @@ export class LampField{
    yield;
   }
   for(let i=0;i<lamps.length;i++){this.cast(i,this.power[i],shed(this.power[i],this.hues[i]),this.blocks);yield;}
-  for(const at of new Set([...this.blocks.keys()].map(k=>this.foot(k)))){this.column(at);yield;}
+  yield* this.columns(this.blocks);
   yield* this.sky(night?1:0);if(night)yield* this.night(night);yield* this.wear();for(let i=0;i<lamps.length;i++)if(!this.power[i]){this.shade(i);yield;}
+ }
+ private *columns(blocks:Blocks):Generator<void>{
+  const {touched}=this;touched.clear();
+  for(const at of blocks.keys()){
+   const foot=this.foot(at);if(touched.has(foot))continue;
+   touched.add(foot);this.column(foot);yield;
+  }
+  touched.clear();
  }
  /** The storey on which the air over a cell stands. */
  private foot(at:number){while(this.sight.hangs(at))at-=this.area;return at;}
@@ -105,13 +136,14 @@ export class LampField{
    if(eye!==EYE&&this.lamplit(at)){this.weigh(eye);eye=EYE;}
    const own=blocks.get(at);if(own)for(let o=0;o<own.length;o++)scratch[o]+=own[o];
    for(const f of fades){const change=f.change.get(at);if(change)for(let o=0;o<change.length;o++)scratch[o]+=change[o]*f.share;}
+   const pool=this.pools?.get(at);if(pool)for(let o=0;o<pool.length;o++)scratch[o]+=pool[o];
    this.resolve(at,scratch,eye);at+=area;if(at>=total||!sight.hangs(at))return;
    // The same lamps, measured from the next floor.
    const rise=floors[layer+1]-floors[layer];layer++;eye-=rise;for(let o=0;o<scratch.length;o+=CHANNELS)scratch[o+3]-=scratch[o]*rise;
   }
  }
  /** Whether lamps shed light into this very storey of a cell, not only from the storey below. */
- private lamplit(at:number){if(this.blocks.has(at))return true;for(const f of this.fades)if(f.change.has(at))return true;return false;}
+ private lamplit(at:number){if(this.blocks.has(at)||this.pools?.has(at))return true;for(const f of this.fades)if(f.change.has(at))return true;return false;}
  /** The lamps of a deck count by what they give at the chest of whoever stands on it. What comes up from the ground was counted
   * down there, at `eye`: told apart no longer, a lantern on a tower would burn forty times too bright over its own boards. */
  private weigh(eye:number){
@@ -122,29 +154,35 @@ export class LampField{
  /** Adds what one lamp sheds through the walls and doors as they stand now: `power` for the direction, `colour` in light. */
  private cast(index:number,power:number,colour:Hue,into:Blocks){
   if(!power&&!colour[0]&&!colour[1]&&!colour[2])return;
-  if(!this.stand(index))return;const {sight}=this,open=this.storey(index)>0;
+  if(!this.stand(index))return;const {sight}=this,lamp=this.lamps[index],open=this.storey(lamp)>0;
   // Out in the open no wall stands up there that could keep a lamp out of the upper half of a hall next door: its own walls do.
-  sight.each((at,l,cx,cz)=>{if(!open||!sight.hangs(at)||sight.bare(at))this.pour(index,power,colour,at,l,cx,cz,into,false);});
+  sight.each((at,l,cx,cz)=>{if(!open||!sight.hangs(at)||sight.bare(at))this.pour(lamp,this.under[index],power,colour,at,l,cx,cz,into,false);});
  }
  /** The storey a lamp is looked from. A lamp under the ceiling of a high hall shines into the air of the whole hall: counted to
   * the upper storey alone, it would light the walls down to a ruler at 4.62 m and leave the floor below it dark. */
- private storey(index:number){
-  const {sight,lamps}=this,lamp=lamps[index],cell=(Math.round((lamp.z+.01)/SIZE)-sight.minZ)*sight.columns+Math.round((lamp.x+.01)/SIZE)-sight.minX,own=this.layerOf(lamp.floor);
+ private storey(lamp:FieldLamp){
+  const {sight}=this,cell=(Math.round((lamp.z+.01)/SIZE)-sight.minZ)*sight.columns+Math.round((lamp.x+.01)/SIZE)-sight.minX,own=this.layerOf(lamp.floor);
   // Not so on a tower in the open: there the walls at its foot would cut the light on its deck.
   if(sight.bare(own*this.area+cell))return own;let layer=own;while(layer&&sight.hangs(layer*this.area+cell))layer--;return layer;
  }
  /** Looks from a lamp. From exactly on the border of two cells the flood would only leave through one of them. */
- private stand(index:number){const {sight}=this,lamp=this.lamps[index];sight.look(lamp.x+.01,lamp.z+.01,this.storey(index),LAMP_REACH);return !sight.lost;}
- /** What a lamp sheds into one cell; with `change` only what it sheds there since the sight was told to keep its last look. */
- private pour(index:number,power:number,colour:Hue,at:number,l:number,cx:number,cz:number,into:Blocks,change:boolean){
-  const lamp=this.lamps[index],{sight,texels,floors,ground,width}=this,step=SIZE/texels,R2=LAMP_REACH*LAMP_REACH,under=this.under[index];
+ private stand(index:number){const {sight}=this,lamp=this.lamps[index];sight.look(lamp.x+.01,lamp.z+.01,this.storey(lamp),LAMP_REACH);return !sight.lost;}
+ /** With `change` only what has changed since the last look. A pool's radius already keeps it inside its room,
+  * so the circle needs no look and never changes when a door slides open. */
+ private pour(lamp:FieldLamp,under:number,power:number,colour:Hue,at:number,l:number,cx:number,cz:number,into:Blocks,change:boolean,radius?:number,square=false){
+  const {sight,texels,floors,ground,width}=this,step=SIZE/texels,R2=(radius??LAMP_REACH)**2;
   const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);
   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
-   const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;if(flat>R2)continue;
-   const window=1-(flat/R2)**2,seen=(sight.seen[at]?sight.exposure(at,dx,dz,.3):0)-(change?sight.exposedBefore(at,dx,dz,.3):0);if(change?Math.abs(seen)<1e-6:seen<=0)continue;
+   const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;
+   // Windows on four sides light the corners of a square roof. A larger circle would
+   // also spill into the passages beside it. The fourth powers round off the corners.
+   const edge=square?(dx**4+dz**4)/(R2*R2):0;
+   if(square?edge>=1:flat>R2)continue;
+   const seen=radius?1:(sight.seen[at]?sight.exposure(at,dx,dz,.3):0)-(change?sight.exposedBefore(at,dx,dz,.3):0);
+   if(change?Math.abs(seen)<1e-6:seen<=0)continue;
    if(!block)into.set(at,block=this.spare.pop()?.fill(0)??new Float32Array(texels*texels*CHANNELS));
    // Uphill of the texel a lamp hangs higher over it than over its own feet.
-   const h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
+   const window=1-(square?edge:(flat/R2)**2),h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
    block[o]+=w;block[o+1]-=w*dx;block[o+2]-=w*dz;block[o+3]+=w*h;block[o+4]+=k*colour[0];block[o+5]+=k*colour[1];block[o+6]+=k*colour[2];
   }
  }
@@ -272,8 +310,8 @@ export class LampField{
  private toggle(index:number,open:boolean){
   const door=this.doors[index],{sight,lamps,power}=this,change:Blocks=new Map(),was=door.progress;
   for(let i=0;i<lamps.length;i++){
-   const l=lamps[i];if(!(power[i]>0)||Math.hypot(l.x-door.spec.x,l.z-door.spec.z)>=LAMP_REACH||this.storey(i)||!this.stand(i)||!sight.reaches(door.spec))continue;
-   sight.keep();door.progress=open?1:0;this.stand(i);const colour=shed(power[i],this.hues[i]);sight.changed((at,layer,cx,cz)=>this.pour(i,power[i],colour,at,layer,cx,cz,change,true));door.progress=was;
+   const l=lamps[i];if(!(power[i]>0)||Math.hypot(l.x-door.spec.x,l.z-door.spec.z)>=LAMP_REACH||this.storey(l)||!this.stand(i)||!sight.reaches(door.spec))continue;
+   sight.keep();door.progress=open?1:0;this.stand(i);const colour=shed(power[i],this.hues[i]);sight.changed((at,layer,cx,cz)=>this.pour(l,this.under[i],power[i],colour,at,layer,cx,cz,change,true));door.progress=was;
   }
   door.progress=open?1:0;this.begin(change,door.spec.x,door.spec.z,FADE);
  }

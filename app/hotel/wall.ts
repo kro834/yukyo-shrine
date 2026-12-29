@@ -56,7 +56,9 @@ export function opening(p:BayPen,a:number,b:number,y0:number,y1:number,back:Mate
 /** A picture in its frame. It hangs from the rail by two cords, as in a house that changes nothing about its walls. */
 export function hang(p:BayPen,t:number,y:number,n:number,scale=1){
   const q=PICTURES[n%PICTURES.length],h=(q[3]>q[2]?.78:.62)*scale,w=h*q[2]/q[3],d=PAPER*p.press,f=.055,wall=d-.001;
-  p.print(t,y,w,h,d*.55,q);for(const [a,b,c,e] of [[-w/2-f,w/2+f,h/2,h/2+f],[-w/2-f,w/2+f,-h/2-f,-h/2],[-w/2-f,-w/2,-h/2,h/2],[w/2,w/2+f,-h/2,h/2]])p.box(t+a,t+b,y+c,y+e,d*.3,wall,p.area==='executive'?brass:oak,p.plain?F:F|L|R|T|B);
+  const upright=p.plain?F:F|L|R,rail=p.plain?F:upright|T|B;
+  p.print(t,y,w,h,d*.55,q);
+  for(const [a,b,c,e,faces] of [[-w/2-f,w/2+f,h/2,h/2+f,rail],[-w/2-f,w/2+f,-h/2-f,-h/2,rail],[-w/2-f,-w/2,-h/2,h/2,upright],[w/2,w/2+f,-h/2,h/2,upright]])p.box(t+a,t+b,y+c,y+e,d*.3,wall,p.area==='executive'?brass:oak,faces);
   if(!p.plain&&y+h/2<2.2)for(const s of [-1,1])p.box(t+s*w*.36-.003,t+s*w*.36+.003,y+h/2+f,2.36,d*.8,d*.9,brass);
 }
 /** Two shades on a bracket. Unlit they stay up: a house does not take down its lamps because nobody comes. */
