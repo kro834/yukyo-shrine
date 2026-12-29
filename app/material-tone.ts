@@ -16,7 +16,7 @@ export const TONES:Record<StageId,Readonly<Record<string,Tone>>>={
  error:{plaster:['#DAD8D4',.92,1.6],wood:['#A03C36',.7,1.35],dark:['#7C7A78',.92],planks:['#B0ACA8',.88],paper:['#DAD6CE',.8]},
  parallel:{parallelPaint:['#C0C4BC',.2],parallelTiles:['#C8CCC4',.3],parallelCarpet:['#98A08C',.8,2],parallelVelvet:['#8A4E52',.8,2.2]},
  mountain:{rock:['#C0C0BC',.6],dark:['#A8A49C',.65],wood:['#A8A49C',.65],planks:['#A8A49C',.65]},
- ultrareal:{hotelOak:['#C0A890',.55,1.2],parallelCeiling:['#E2E2DC',.88],parallelPaint:['#E4E2D8',.86],parallelCarpet:['#7FA698',.9,2.3],parallelVelvet:['#96504E',.85,2.4]},
+ ultrareal:{hotelOak:['#E9D7C7',.77,2.12],parallelCeiling:['#E2E2DC',.88],parallelPaint:['#E4E2D8',.86],parallelCarpet:['#7FA698',.9,2.3],parallelVelvet:['#96504E',.85,2.4]},
 };
 /** Rec. 709 luminance, in linear light. */
 const Y='vec3(.2126,.7152,.0722)';

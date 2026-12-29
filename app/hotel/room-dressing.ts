@@ -118,7 +118,7 @@ function crate(c:Hand,x:number,y:number,z:number,w:number,h:number,d:number,ry:n
 /** Flour, or what the mice left of it: a sack that has settled, tied at its neck. */
 function sack(c:Hand,x:number,z:number,luck:Luck,k=1){const lean=(luck()-.5)*.16,wide=1.05+luck()*.25;c.pose({x,z,ry:luck()*3,rz:lean},()=>c.sheet(c.fine?12:6,c.fine?7:5,(u,v)=>{const a=u*Math.PI*2,q=Math.round(v*(c.fine?7:5))/(c.fine?7:5),rr=q<.05?.17:q<.75?.21+.03*Math.sin(q*4.2)+.012*Math.sin(a*3+q*7):q<.87?.055:.10;return [Math.cos(a)*rr*wide*k,(q<.75?q*.52:q<.87?.42:.50+.02*Math.sin(a*2))*k,-Math.sin(a)*rr*k];},shade,true));}
 /** Everything that hangs in the middle of the ceiling has been put into a bag for the winter. */
-function bagged(kit:Kit,x:number,z:number,h:number,luck:Luck){
+function bagged(kit:Kit,x:number,z:number,h:number){
   const c=hand(kit,x,z,0),low=Math.max(2.36,h-1.05),top=h-.20,s=top-low,r=Math.min(.52,s*.62);
   c.box(0,h-.10,0,.045,.24,.045,brass);c.round(0,h-.03,0,[[.10,0],[.09,.03]],brass,12);c.round(0,top-.05,0,[[.034,0],[.034,.03]],brass,8);
   c.sheet(c.fine?27:10,c.fine?8:5,(u,v)=>{const a=u*Math.PI*2,k=v<.02?0:(v<.34?.55+.45*Math.sin(v/.34*Math.PI/2):Math.max(.07,Math.cos((v-.34)/.66*Math.PI/2)**1.25))*r*(1+.07*Math.cos(a*9)*(.4+v)),y=low+s*(v<.02?.03:v);return [Math.cos(a)*k,y,-Math.sin(a)*k];},shade,true);if(c.fine)c.hoop(r*.30,.012,brass,{y:low+s*.80},14,4);c.done();
@@ -146,7 +146,10 @@ const ISLES={
   /** Cases from every room, tied under one net, for a carriage that was to come before the snow. */
   mound(c,luck){const row=([[-.45,0,-.25,.80,.42,.50],[.42,0,-.28,.74,.48,.46],[-.30,0,.36,.90,.40,.46],[.55,0,.34,.62,.36,.46],[-.32,.425,.02,.84,.30,.50],[.40,.485,-.06,.62,.24,.44],[-.10,.73,.0,.58,.18,.38]] as const);row.forEach(([x,y,z,w,h,d],i)=>valise(c,x,y,z,w,h,d,{ry:(luck()-.5)*.3,key:([hide,oak,shade,hide,hide,oak,shade] as const)[i],tag:Math.floor(luck()*16)}));for(const s of c.fine?[-.55,-.1,.4]:[0])c.limb([[s,.02,-.60],[s+.02,.52,-.52],[s,.93-Math.abs(s)*.5,-.10],[s-.02,.72-Math.abs(s)*.3,.42],[s,.02,.66]],.012,4,brass,false);c.block(0,.03,1.8,1.24,.92);},
   /** Folded, counted, and a mark after every tenth; the last pile is one short. */
-  folding(c,luck){c.box(0,.80,0,1.9,.05,.95,oak);for(const s of [-1,1])for(const t of [-1,1])c.box(s*.86,.39,t*.38,.07,.78,.07,oak);c.box(0,.22,0,1.7,.03,.80,oak);for(let i=0;i<4;i++)for(const t of [-1,1]){if(i===3&&t>0)continue;const n=c.fine?2+Math.floor(luck()*3):1;for(let k=0;k<n;k++)(k<n-1?c.box:c.soft)(-.66+i*.42,.86+k*.062,t*.22,.36,c.fine?.056:.2,.34,(i+k)%4?linen:shade);}c.pose({x:.62,y:.83,z:.20,ry:.4},()=>c.sheet(6,5,(u,v)=>[(u-.5)*.62,.02+.13*Math.sin(u*3.1)*Math.sin(v*3.1)+.03*Math.sin(u*11+v*7),(v-.5)*.46],linen));
+  folding(c,luck){c.box(0,.80,0,1.9,.05,.95,oak);for(const s of [-1,1])for(const t of [-1,1])c.box(s*.86,.39,t*.38,.07,.78,.07,oak);c.box(0,.22,0,1.7,.03,.80,oak);for(let i=0;i<4;i++)for(const t of [-1,1]){if(i===3&&t>0)continue;const n=c.fine?2+Math.floor(luck()*3):1;for(let k=0;k<n;k++){
+    const x=-.66+i*.42,y=.86+k*.062,z=t*.22,h=c.fine?.056:.2,key=(i+k)%4?linen:shade;
+    if(k<n-1)c.box(x,y,z,.36,h,.34,key);else c.soft(x,y,z,.36,h,.34,key);
+  }}c.pose({x:.62,y:.83,z:.20,ry:.4},()=>c.sheet(6,5,(u,v)=>[(u-.5)*.62,.02+.13*Math.sin(u*3.1)*Math.sin(v*3.1)+.03*Math.sin(u*11+v*7),(v-.5)*.46],linen));
     for(const x of [-.5,.4]){c.round(x,.235,0,[[.22,0],[.28,.30],[.29,.31],[.25,.24],[0,.22]],shade,12);}c.block(0,0,2.0,1.05,1.1);},
   /** The long table of the kitchen, scrubbed; one knife lies across. */
   scrubbed(c,luck){c.box(0,.86,0,1.96,.05,.92,'steel');for(const s of [-1,1])for(const t of [-1,1])c.box(s*.92,.42,t*.40,.05,.84,.05,'steel');c.box(0,.26,0,1.86,.025,.82,'steel');for(let i=0;i<4;i++)c.round(-.66+i*.44,.275,(i%2-.5)*.2,[[.14,0],[.17,.04],[.17,.18+luck()*.14],[.18,.20+luck()*.12]],'steel',14);c.box(-.45,.90,-.10,.62,.035,.40,oak);c.pose({x:-.38,y:.922,z:-.12,ry:.5},()=>{c.box(-.10,0,0,.24,.004,.035,'steel');c.box(.08,.004,0,.13,.018,.026,'black');});dome(c,.42,.885,0,.17);for(let i=0;i<(c.fine?8:3);i++)c.round(.78,.885+i*.02,.22,[[.08,0],[.12,.014],[.08,.008]],china,14);c.soft(.05,.91,-.32,.24,.03,.16,linen,.01);
@@ -271,6 +274,17 @@ const arrivals:Corner=(c,luck,power)=>{
 /** Sheets on lines, long after they were dry. */
 const drying=(c:Hand,x:number,z:number,luck:Luck)=>{for(const s of [-1,1]){c.box(x+s*.95,1.0,z,.04,2.0,.04,oak);c.box(x+s*.95,.03,z,.05,.06,.62,oak);}for(const y of [1.96,1.30])c.limb([[x-.95,y,z],[x+.95,y,z]],.010,4,brass,false);c.drape(x-.86,x+.02,.42+luck()*.1,1.965,z-.018,.07,3,linen);c.drape(x+.10,x+.86,.74,1.965,z-.018,.06,3,shade);c.drape(x-.7,x+.6,.30,1.31,z+.03,.05,4,shade);};
 
+/** The tin pendant is over the first rack. A strip across the joints of four
+ * ceiling panels lights the fronts of the shelves across the room. Keep
+ * its pool short of the walls, even in rooms with a door right by the rack. */
+function workLight(kit:Kit,x:number,h:number,z:number,warm:boolean){
+  const metal=warm?brass:'steel',faces=ALL&~PY;
+  kit.box(x,h-.03,z,1.52,.06,.26,metal,faces);
+  kit.box(x,h-.09,z,1.38,.06,.16,warm?'hotelBulb':'coolLight',faces);
+  if(!kit.mobile)for(const s of [-1,1])kit.box(x+s*.48,h-.096,z,.024,.072,.17,metal,faces);
+  kit.pool(x,h-.26,z,3.85,warm?'#f1d19e':'#c6e1e0',5.5,0,'square');
+}
+
 /** Everything of the room that is not its first furniture. `own` corners already stand full: there only the light is hung. */
 export function dressRoom(kit:Kit,r:Room,type:HotelRoom){
   const cx=(r.x1+r.x2)*2,cz=(r.z1+r.z2)*2,hx=(r.x2-r.x1+1)*2,hz=(r.z2-r.z1+1)*2,luck=seededRandom(placeHash(kit.seed,r.x1,r.z1,91)),area=hotelArea(kit.layout.grid.get(Math.round(cx/4)+','+Math.round(cz/4))?.kind??'hall'),plan=hotelPlan(kit).sides,bed=['single','double','twin','suite','executive','penthouse'].includes(type),seats=['suite','executive','penthouse'].includes(type);
@@ -300,7 +314,9 @@ export function dressRoom(kit:Kit,r:Room,type:HotelRoom){
   if(type==='bar'||type==='lobby'&&plan.get(sideKey(r.x1,r.z1,3))?.role!=='special'){const c=hand(kit,cx-hx+FACE+1.9,cz-hz+FACE,2);if(type==='lobby')THINGS.keys.make(c,luck);else bottles(c,luck);c.done();}
   islands(kit,r,{cx,cz,hx,hz,luck,seats,list:FLOOR[type],bare:area==='service'||area==='kitchen'||area==='archive'||area==='spa'||area==='atrium'});
   walls(kit,{cx,cz,hx,hz,luck,area,plan,r,seats,list:DRESS[type]});
-  if(r.h>=2.95&&area!=='service'&&area!=='kitchen'&&area!=='archive'&&area!=='spa'&&area!=='atrium')bagged(kit,cx,cz,r.h,luck);
+  if((area==='archive'||area==='service'||area==='kitchen')&&hx>=6&&hz>=6)
+    workLight(kit,cx+hx-4,r.h,cz+hz-4,area==='archive');
+  if(r.h>=2.95&&area!=='service'&&area!=='kitchen'&&area!=='archive'&&area!=='spa'&&area!=='atrium')bagged(kit,cx,cz,r.h);
   ground(kit,r,{cx,cz,hx,hz,luck,plan,soiled:['service','kitchen','archive'].includes(area),wet:area==='spa'||area==='atrium'});
 }
 /** What the bar still has. The gaps are where the good ones stood. */
