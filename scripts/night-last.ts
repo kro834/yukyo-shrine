@@ -5,6 +5,8 @@ import {RITE_RADIUS} from '../app/shrine-goal.ts';
 import {apart,toward,turn} from './night-feet.ts';
 import {cellOf,middle} from './night-sheet.ts';
 import type {Seen,Visitor} from './night-visitor.ts';
+/** The mark on the map lies at the front edge of the altar, the ring is drawn round its middle. */
+const MARKED=.85;
 export class Last{
  private readonly v:Visitor;private route:number[]=[];private think=0;private spot:Position|null=null;private spotFor=0;private wait=0;private pick=-1;private asked=0;
  /** The gate stands open: told by the end of the rite, and kept over a capture. */
@@ -12,7 +14,7 @@ export class Last{
  constructor(v:Visitor){this.v=v;}
  reset(){this.route=[];this.think=this.spotFor=this.wait=0;this.spot=null;this.pick=-1;}
  act(dt:number){
-  const {v}=this,{w}=v.world,rite=w.riteStatus(),altar=v.sheet.marks(0).find(m=>m.kind==='altar'),it=v.pursuer(5);
+  const {v}=this,{w}=v.world,rite=w.riteStatus(),mark=v.sheet.marks(0).find(m=>m.kind==='altar'),altar=mark&&{x:mark.x,z:mark.z+MARKED},it=v.pursuer(5);
   if(w.crouching)w.toggleCrouch();
   if(rite)this.open=false;else if(this.ringing)this.open=true;this.ringing=!!rite;
   if(it&&it.at===v.t&&it.distance<9&&v.defend(dt,it))return;
@@ -63,7 +65,8 @@ export class Last{
     if(best>=0){this.pick=out;this.route=[...mine.way(best),out];}else{sheet.forget();}
    }
   }
-  const {route}=this;while(route.length&&(route[0]===here||apart(v.p,middle(route[0]))<1.4))route.shift();
+  const {route}=this;// The last cell is one he does not know yet: from its threshold he sees nothing of what lies behind, so he goes right in.
+  while(route.length&&(route[0]===here&&route.length>1||apart(v.p,middle(route[0]))<1.4))route.shift();
   for(let k=Math.min(3,route.length-1);k>0;k--)if(route[k]===here){route.splice(0,k+1);break;}
   if(!route.length){feet.rest(dt,v.world.camera.rotation.y+dt*3);return;}
   if(!feet.go(route.slice(0,4).map(middle),1,true,dt)||feet.stuck>1){

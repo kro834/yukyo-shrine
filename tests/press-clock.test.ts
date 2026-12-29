@@ -1,7 +1,8 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {CardInput} from '../app/card-input.ts';
-import {REST,rested,replay,type PressEvent} from '../app/press-clock.ts';
+import {pressedAt,REST,rested,replay,type PressEvent} from '../app/press-clock.ts';
 import {lanternsLit} from '../app/seals.ts';
 const HOLD=.45,FRAMES=[4,16.7,33,70,100,140,250,500,900];
 /** Plays a list of pointer events through frames of one length, exactly as the cards do. */
@@ -25,4 +26,11 @@ test('no slice is longer than the cards accept and nothing runs backwards',()=>{
 test('a press that still belongs to the run does not leave the result; lanterns stand for ninths that are done',()=>{
  assert.ok(!rested(1000,1690,REST.result)&&rested(1000,1701,REST.result));assert.ok(!rested(0,299,REST.again)&&rested(0,300,REST.again));
  assert.deepEqual([NaN,-1,0,.11,1/9,.5,8/9,.999,1,2].map(lanternsLit),[0,0,0,0,1,4,8,8,9,9]);
+});
+test('a double click stays a double click behind a long frame',()=>{
+ // Heard a second apart, pressed 120 ms apart: the question of the book may not be answered by it.
+ const first=pressedAt({nativeEvent:{timeStamp:5000}}),second=pressedAt({nativeEvent:{timeStamp:5120}});assert.ok(!rested(first,second,REST.again));
+ assert.ok(rested(first,pressedAt({nativeEvent:{timeStamp:5300}}),REST.again));assert.ok(pressedAt({nativeEvent:{timeStamp:0}})>0,'an event without a time counts as now');
+ const book=readFileSync(new URL('../app/pause-book.tsx',import.meta.url),'utf8'),result=readFileSync(new URL('../app/result.tsx',import.meta.url),'utf8');
+ assert.match(book,/onClick=\{e=>\{const now=pressedAt\(e\)/);assert.match(result,/onPointerDownCapture=\{e=>\{shy\.current=early\(pressedAt\(e\)\)/);
 });

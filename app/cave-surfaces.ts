@@ -32,8 +32,8 @@ export function caveDeckLimit(deck:readonly {x:number;z:number}[], underside=4.5
     // transition band (roof limit becomes >=10m beyond it).
     for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
       if(!grid[slot(cx+dx,cz+dz)])continue;
-      const ex=Math.max(0,Math.abs(x-(cx+dx)*CELL)-HALF-1.5);
-      const ez=Math.max(0,Math.abs(z-(cz+dz)*CELL)-HALF-1.5);
+      const ex=Math.max(0,Math.abs(x-(cx+dx)*CELL)-HALF-CELL);
+      const ez=Math.max(0,Math.abs(z-(cz+dz)*CELL)-HALF-CELL);
       distance=Math.min(distance,Math.sqrt(ex*ex+ez*ez));
     }
     return underside+distance*.8;

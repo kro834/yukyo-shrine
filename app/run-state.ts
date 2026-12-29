@@ -1,3 +1,4 @@
+import {hypot2} from './spatial.ts';
 import type * as THREE from 'three';
 import type {CircusPlan} from './circus-types.ts';
 import type {CircusRuntime} from './circus-runtime.ts';
@@ -57,4 +58,4 @@ export const createMoment=():Moment=>({mode:'normal',omen:NEUTRAL_OMEN,awake:fal
 /** On the lift or the cart, or in the air: the legs, the hands and the bell have to wait. */
 export const riding=({elevator,circus,works}:Pick<Place,'elevator'|'circus'|'works'>)=>!!elevator?.riding||!!circus?.riding||!!works?.riding;
 /** Metres over the ground, whatever the storeys. */
-export const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z);
+export const apart=(a:Position,b:Position)=>hypot2(a.x-b.x,a.z-b.z);

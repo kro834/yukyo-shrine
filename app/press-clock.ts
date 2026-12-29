@@ -16,3 +16,5 @@ export function replay(from:number,now:number,events:readonly PressEvent[],was:b
 /** The result arrives under thumbs that were still running: for this long a press only ends the entrance of the page. The second question of the book waits as well, or a double click would answer it. Seconds. */
 export const REST={result:.7,again:.3} as const;
 export const rested=(since:number,now:number,wait:number)=>now-since>=wait*1000;
+/** When the hand pressed, not when the page got round to it: behind a long frame the two presses of a double click are heard far apart. */
+export const pressedAt=(e:{nativeEvent:{timeStamp:number}})=>e.nativeEvent.timeStamp||performance.now();

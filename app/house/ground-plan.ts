@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {DIR,band,type Dir,type Garden,type Motif} from '../corridor-plans.ts';
+import {DIR,UNDER_CANVAS,band,type Dir,type Garden,type Motif} from '../corridor-plans.ts';
 import {underUpperDeck} from '../ground-clearance.ts';
 import {seededRandom} from '../seeded-random.ts';
 import type {Kit} from '../build-kit.ts';
@@ -21,7 +21,8 @@ export function survey(layout:Layout):Survey{
   const old=known.get(layout.plan);if(old)return old;
   const {plan,relief}=layout,plots=new Map<string,Plot>(),of=new Map<number,Plot[]>(),taken=(x:number,z:number)=>(layout.structures?.at(x,z)??-1)>=0,at=(x:number,z:number)=>plots.get(x+','+z);
   const deck=(x:number,z:number)=>underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2),ground=(g:Garden)=>relief.gardens[g.id].ground;
-  for(const garden of plan.gardens)for(const [x,z] of garden.cells)if(!taken(x,z)&&!plan.grid.has(x+','+z))plots.set(x+','+z,{x,z,garden,bridge:false,wet:WET.has(garden.motif),mine:QUIET.has(garden.motif),level:ground(garden),sky:garden.sky,deck:deck(x,z),over:garden});
+  // Under the big top there is neither water nor a lid: big-top.ts lays its own ground.
+  for(const garden of plan.gardens)if(!UNDER_CANVAS.has(garden.motif))for(const [x,z] of garden.cells)if(!taken(x,z)&&!plan.grid.has(x+','+z))plots.set(x+','+z,{x,z,garden,bridge:false,wet:WET.has(garden.motif),mine:QUIET.has(garden.motif),level:ground(garden),sky:garden.sky,deck:deck(x,z),over:garden});
   for(const c of plan.cells)if(c.section==='bridge'&&!taken(c.x,c.z)){
     const around=DIR.flatMap(([dx,dz])=>{const p=at(c.x+dx,c.z+dz);return p&&!p.bridge?[p.garden]:[];});if(!around.length)continue;
     // Stilts reach down to the lower of two waters; the higher one is held back by a weir along the bridge.

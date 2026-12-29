@@ -19,7 +19,9 @@ export type Bridge={a:number;b:number;second:boolean;style:BridgeStyle;cells:rea
 /** `court` belongs to the drawing, `yard` is where the fourth room is missing, `side` was opened by the seed, `moat` lies between the buildings. */
 export type GardenType='court'|'yard'|'side'|'moat';
 /** What stands in a garden. `torii`, `pond`, `moat` hold black water, `shaft` has no ground; the rest is ground with a few low things on it. */
-export type Motif='torii'|'shaft'|'well'|'pond'|'moat'|'cherry'|'vermilion'|'gravel'|'bamboo'|'jizo'|'stone'|'basin'|'moss'|'tsubo'|'light';
+export type Motif='torii'|'shaft'|'well'|'pond'|'moat'|'cherry'|'vermilion'|'gravel'|'bamboo'|'jizo'|'stone'|'basin'|'moss'|'tsubo'|'light'|'arena'|'seats';
+/** What lies inside the big top: a roof hangs over it already, and house/big-top.ts alone draws it. */
+export const UNDER_CANVAS:ReadonlySet<Motif>=new Set<Motif>(['arena','seats']);
 export type Garden={id:number;building:number;type:GardenType;/** Night sky above; false below the upper decks and in stages with a roof. */sky:boolean;cells:readonly At[];motif:Motif;/** Its stone lantern, always on the northern rim. */lamp:At|null;/** 大庭: the one of its motif in this world. */great:boolean};
 /** One side of a walkable cell that faces a garden. `rail` is boarded to 1.1 m and open above it, `lattice` is closed to sight and light. */
 export type GardenEdge={x:number;z:number;dir:Dir;garden:number;bay:'rail'|'lattice'};
@@ -314,7 +316,23 @@ function* draw(input:PlanInput):Generator<void,CorridorPlan>{
  yield;
  // The old cistern keeps its pool: the middle of the four court cells nearest to the centre of its building, in the first cistern that has a court.
  let pool:{x:number;z:number}|null=null;{const wet=new Set(live.filter(g=>g.type==='court').flatMap(g=>g.cells.map(([x,z])=>at(x,z))));let best=Infinity;for(const b of buildings)if(b.kind==='cistern'&&!pool)for(let x=b.cx-8;x<b.cx+8;x++)for(let z=b.cz-8;z<b.cz+8;z++){if(![0,SPAN,1,SPAN+1].every(o=>wet.has(at(x,z)+o)))continue;const d=(x+.5-b.cx)**2+(z+.5-b.cz)**2;if(d<best){best=d;pool={x:(x+.5)*4,z:(z+.5)*4};}}}
+ // 10. After everything has been chosen: no draw, no number and no motif of any other garden knows of these.
+ if(stage==='circus'&&chosen[12]==='ring')openRing(grid,live,kept);
  return {cells:[...grid.values()],grid,rooms,buildings,bridges,gardens:live,edges:kept,backs,connections,ends,lanterns:buildings.map((b,i)=>{const c=found[i];if(!c)notes.push('no crossing in '+i);return [c?.x??b.cx,c?.z??b.cz] as const;}),pool,lowered:lowered.map(c=>({x:c.x,z:c.z,sky:!deck(c.x,c.z)})),notes,attempt:0};
+}
+/** 大天幕: the four pockets between the inner alleys are the ring, open to every side, the eight outside of them the seats, open towards the ring. Each is walled in by floor on all four sides, so nothing here needs a back. */
+function openRing(grid:ReadonlyMap<string,PlanCell>,gardens:Garden[],edges:GardenEdge[]){
+ const pocket=(motif:Motif,x1:number,x2:number,z1:number,z2:number)=>{
+  const id=gardens.length,cells:[number,number][]=[];for(let x=x1;x<=x2;x++)for(let z=z1;z<=z2;z++)cells.push([x,z]);
+  gardens.push({id,building:12,type:'court',sky:false,cells,motif,lamp:null,great:motif==='arena'});
+  for(const [x,z] of cells)for(const [dx,dz] of DIR){
+   const u=x+dx,v=z+dz;if(!grid.has(key(u,v))||Math.abs(u)>3||Math.abs(v)>3)continue;
+   edges.push({x:u,z:v,dir:DIR.findIndex(([a,b])=>a===-dx&&b===-dz) as Dir,garden:id,bay:'rail'});
+  }
+ };
+ const near=[[-2,-1],[1,2]] as const,far=[[-7,-4],[4,7]] as const;
+ for(const [z1,z2] of near)for(const [x1,x2] of near)pocket('arena',x1,x2,z1,z2);
+ for(const [a,b] of far)for(const [c,d] of near){pocket('seats',c,d,a,b);pocket('seats',a,b,c,d);}
 }
 /** What stands in the gardens. A stream of its own: another motif never moves a wall. */
 function dress(gardens:Garden[],buildings:readonly Building[],stage:string,seed:number){

@@ -6,7 +6,7 @@ import {OpenDoorWatch,openDoorHear} from './open-door-watch.ts';
 import type {Ground} from './run-ground.ts';
 import {apart,type Moment,type Place} from './run-state.ts';
 import {hotelLeafBounds,openPursuedDoor,segmentBlocked} from './shrine-gameplay.ts';
-import {pointHits} from './spatial.ts';
+import {hypot2,pointHits} from './spatial.ts';
 import {floorBand} from './vertical-layout.ts';
 const STILL:Position={x:0,z:0};
 /** How far a door is heard, in running steps. One that is slid is silent. */
@@ -55,7 +55,7 @@ export function createRunDoors({camera,doors,enemies,cues,works}:Place,now:Momen
     /** 使う is held; a doorway crossed meanwhile is drawn shut. */
     hold(down:boolean){reach.held=down;},
     get front(){return ahead();},get behind(){return hands.behind;},
-    get sprinting(){return Math.hypot(reach.wish.x,reach.wish.z)>=SPRINTING;},
+    get sprinting(){return hypot2(reach.wish.x,reach.wish.z)>=SPRINTING;},
     /** True when a door was meant, even if its leaf moves only once the body is through. */
     press(){const front=ahead(),acted=apply(hands.press(reach,front));return acted||!!front||!!hands.behind;},
     /** What the masks hear of a door that was burst or slammed. */

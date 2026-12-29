@@ -99,11 +99,18 @@ test('two houses in one page may dress the same kind differently, and the same h
  const second=raise([enemy(0,'normal')],()=>{},{design:kind=>kind==='hatred'?other:design(kind)});assert.notEqual(shape(second),first);assert.deepEqual(built,['hatred0']);second.bodies.dispose();
  const third=raise([enemy(0,'normal')]);assert.equal(shape(third),first);assert.deepEqual(built,['hatred0']);third.bodies.dispose();
 });
+/** Two legs that swing with the steps, with or without anything on their bones. */
+const legs=(shown:boolean):Design=>({variants:1,build(s){s.bone('hips',null,[0,.9,0]);for(const [k,x] of [['L',.1],['R',-.1]] as const){s.bone('thigh'+k,'hips',[x,.88,0]);s.bone('shin'+k,'thigh'+k,[x,.48,.02]);s.bone('foot'+k,'shin'+k,[x,.08,0]);if(shown)s.limb([[x,.02,0],[x,.4,0]],[.05,.05],{around:6,stuff:{color:'#302822',rough:.9},bind:'foot'+k});}s.limb([[0,.9,0],[0,1.5,0]],[.1,.1],{around:6,stuff:{color:'#302822',rough:.9},bind:'hips'});},
+ joints(r){for(const k of ['L','R'])r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);},pose(f){f.rig.solve();f.stride.feet.forEach((p,i)=>f.rig.reach(i?'legL':'legR',new THREE.Vector3(p.x,.08+p.y,p.z),new THREE.Vector3(0,0,1)));}});
 test('every body in sight darkens the floor under itself and under each loaded foot, on slopes along the slope, in one call',()=>{
- const slope=(x:number,z:number)=>z*.2,w=raise([enemy(0,'normal',0,5),enemy(1,'listener',0,90)],()=>{},{ground:slope}),m=new THREE.Matrix4(),v=new THREE.Vector3(),wall=()=>false;w.bodies.update(16,{x:0,z:0},125,false,wall);
+ designs.set('legs',legs(true));designs.set('skirt',legs(false));const slope=(x:number,z:number)=>z*.2,w=raise([enemy(0,'legs',0,5),enemy(1,'listener',0,90)],()=>{},{ground:slope}),m=new THREE.Matrix4(),v=new THREE.Vector3(),wall=()=>false;w.bodies.update(16,{x:0,z:0},125,false,wall);
  assert.equal(w.shade.count,3,'nobody behind the wall');assert.equal(w.shade.castShadow,false);
  for(let i=0;i<3;i++){w.shade.getMatrixAt(i,m);for(const p of [[0,0],[.9,0],[0,.9],[-.6,-.6]]){v.set(p[0],0,p[1]).applyMatrix4(m);assert.ok(Math.abs(v.y-slope(v.x,v.z)-.012)<.002,`${v.y-slope(v.x,v.z)}`);}}
  w.bodies.withoutActors(()=>assert.equal(w.shade.visible,false));assert.equal(w.shade.visible,true);w.bodies.setEnabled(false);assert.equal(w.shade.visible,false);w.bodies.dispose();
+ // The small ones lie where the feet are drawn, which is not always where the steps were planned; legs that only move a skirt have none.
+ const flat=raise([enemy(0,'legs',0,5)]),e=flat.enemies.actors[0],foot=new THREE.Vector3();let t=1000,seen=0;for(let i=0;i<90;i++){e.position.z+=3/60;flat.bodies.update(t+=1000/60);flat.scene.updateMatrixWorld(true);
+  for(let k=1;k<flat.shade.count;k++){flat.shade.getMatrixAt(k,m);const near=['footL','footR'].map(n=>flat.root('legs').getObjectByName(n)!.getWorldPosition(foot).setY(0).distanceTo(v.setFromMatrixPosition(m).setY(0)));assert.ok(Math.min(...near)<1e-6);seen++;}}
+ assert.ok(seen>90);flat.bodies.dispose();const skirt=raise([enemy(0,'skirt',0,5)]);skirt.bodies.update(16);assert.equal(skirt.shade.count,1);skirt.bodies.dispose();
 });
 test('the beam of the torch is the only light that is held back for beings, and never twice',()=>{
  const w=raise([enemy(0,'normal')]),material=(w.figures()[0].getObjectByName('figure') as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial,lib=THREE.ShaderLib.standard;

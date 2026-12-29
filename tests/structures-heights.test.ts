@@ -183,6 +183,14 @@ test('triangles, pieces and lamps stay inside the figures in every house',()=>{
     assert.equal(c.lamps,k===taiko?2:3,where);
   });
 });
+test('the bridge of the concert hall shows white keys and black ones',()=>{
+  for(const mobile of [false,true]){
+    const kit=kitFor('orchestra',mobile),area:Record<string,number>={},{add}=kit;kit.add=(...a:Parameters<typeof add>)=>{const P=a[0].getAttribute('position'),n=(a[0].index?.count??P.count)/3;area[a[1]]=(area[a[1]]??0)+n;return add(...a);};
+    for(const _ of taiko.build(kit,lay(taiko,0,0,10,-20,'orchestra'),{stage:'orchestra',fine:!mobile,random:seededRandom(5)}));
+    // Paper wears the pattern of an old wallpaper, brown as the boards beside it: nobody saw a key.
+    assert.ok(area.circusIvoryPaint>20&&area.black>10,JSON.stringify(area));assert.equal(area.paper,undefined);
+  }
+});
 /** Highest upward face at a point, at most `reach` over `from`. */
 function drawn(k:Kind,p:Placed,mobile:boolean,stage:StageId='shrine'){
   const kit=kitFor(stage,mobile);for(const _ of k.build(kit,p,{stage,fine:!mobile,random:seededRandom(5)}));

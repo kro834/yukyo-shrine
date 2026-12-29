@@ -1,7 +1,7 @@
 import type {ItemKind} from './item-bag.ts';
 import {enemyDirection} from './enemy-direction.ts';
 import type {Position} from './movement.ts';
-import {NightClock,chooseSleepers,nightConfig,type NightEvent} from './night-clock.ts';
+import {NightClock,chooseSleepers,nightConfig,type NightEvent,type NightInput} from './night-clock.ts';
 import type {RunProgress} from './run-progress.ts';
 import {riding,type Moment,type Place} from './run-state.ts';
 import type {Tools} from './run-tools.ts';
@@ -24,6 +24,7 @@ export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
   // Every bell of the night hangs in the tower, if there is one: he hears from where, and how far away.
   const tower=layout.structures.placed.find(p=>p.kind==='shoro')?.centre;
   const from=()=>{if(!tower)return {};const d=enemyDirection(camera.position,tower,camera.rotation.y);return {distance:d.distance,angle:d.angle};};
+  const NOW:NightInput={liveDt:0,elapsed:0,chasing:false,riding:false,player:camera.position,floor:0};
   const asleep=()=>{let n=0;for(const e of enemies.actors)if(e.dormant)n++;return n;};
   const stillSealed=()=>{let n=0;for(const id of sealed)if(enemies.dormantIds.has(id))n++;return n;};
   const toll=(ev:Extract<NightEvent,{kind:'toll'}>)=>{
@@ -49,7 +50,8 @@ export function createNight(place:Place,now:Moment,run:RunProgress,tools:Tools){
     /** The spot the bell calls to, from the first hum until the hunt is over. */
     get spot(){return clock.state==='warning'||clock.state==='hunt'&&!deserted?clock.origin:null;},
     step(live:number,chase:boolean){
-      for(const ev of clock.step({liveDt:live,elapsed:run.elapsed,chasing:chase,riding:riding(place),player:camera.position,floor:now.elevation})){
+      NOW.liveDt=live;NOW.elapsed=run.elapsed;NOW.chasing=chase;NOW.riding=riding(place);NOW.floor=now.elevation;
+      for(const ev of clock.step(NOW)){
         if(ev.kind==='warning'){deserted=false;cues.push({kind:'bell',beat:'warning',count:1,...from()});}
         else if(ev.kind==='toll')toll(ev);
         else if(ev.kind==='hunt-end')huntEnds(ev.survived);

@@ -13,7 +13,7 @@ test('close to a wall the lamp gives way',()=>{
  assert.equal(torchPower(.3),16);assert.equal(torchPower(0),16);assert.ok(Math.abs(torchPower(2.6)-125)<1,'paper two steps away');assert.equal(torchPower(5.2),330);assert.equal(torchPower(30),330);assert.equal(torchPower(NaN),330);
  let last=0;for(let d=0;d<5;d+=.01){const p=torchPower(d);assert.ok(p>=last-1e-9);last=p;}
  const {camera,torch}=rig();torch.update(camera,.016,{free:20});assert.equal(torch.beam.intensity,330);torch.update(camera,.016,{free:.3});assert.ok(torch.beam.intensity>100,'the hold takes a moment');for(let i=0;i<120;i++)torch.update(camera,.016,{free:.3});assert.ok(Math.abs(torch.beam.intensity-16)<.1);
- torch.update(camera,.016,{free:.3,dim:.6});assert.ok(Math.abs(torch.beam.intensity-9.6)<.1);torch.update(camera,NaN,{free:NaN,dim:NaN,sway:NaN,stride:NaN});assert.ok(Number.isFinite(torch.beam.intensity)&&Number.isFinite(torch.beam.position.x));torch.dispose();
+ torch.update(camera,.016,{free:.3,dim:.6});assert.ok(torch.beam.intensity>14,'it sinks, it does not jump');for(let i=0;i<60;i++)torch.update(camera,.016,{free:.3,dim:.6});assert.ok(Math.abs(torch.beam.intensity-9.6)<.1);torch.update(camera,NaN,{free:NaN,dim:NaN,sway:NaN,stride:NaN});assert.ok(Number.isFinite(torch.beam.intensity)&&Number.isFinite(torch.beam.position.x));torch.dispose();
 });
 
 test('the burst is a flash of the lamp over the very cone that stuns',()=>{

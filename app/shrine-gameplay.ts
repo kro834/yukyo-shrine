@@ -6,7 +6,7 @@ import type {NoiseCause} from './attention.ts';
 import {RIFT,riftDestination} from './parallel-threat.ts';
 import {movePlayer,BOUNDS,SPRINT_SPEED,RADIUS,type Position,type Obstacle} from './movement.ts';
 import type {Cell,DoorSpec} from './shrine-layout.ts';
-import {nearbyObstacles,pointHits,rayHits,segmentHits} from './spatial.ts';
+import {hypot2,nearbyObstacles,pointHits,rayHits,segmentHits,withoutBoxes} from './spatial.ts';
 import {DoorIndex} from './door-index.ts';
 import type {DoorLeaf} from './door-motion.ts';
 import {NavField} from './nav-field.ts';
@@ -28,6 +28,10 @@ export function hotelLeafBounds(d:DoorSpec,progress:number):Obstacle{
 }
 /** Openings per second. The hands ask for another speed for one movement; a leaf at rest has forgotten it. */
 const DOOR_SPEED=2;
+/** Where the box of an open leaf waits. */
+const GONE=1e6;
+/** All the ground that a hinged leaf passes over. */
+const swept=(d:DoorSpec):Obstacle=>{const all={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};for(let i=0;i<=20;i++){const b=hotelLeafBounds(d,i/20);all.minX=Math.min(all.minX,b.minX-.1);all.maxX=Math.max(all.maxX,b.maxX+.1);all.minZ=Math.min(all.minZ,b.minZ-.1);all.maxZ=Math.max(all.maxZ,b.maxZ+.1);}return all;};
 export class Doors {
   states:DoorLeaf[];
   frames:Obstacle[];
@@ -49,6 +53,27 @@ export class Doors {
   }
   framesFor(floor=0){return this.states.filter(d=>Math.abs((d.spec.floor??0)-floor)<.5).flatMap(({spec:d})=>[-1,1].map(s=>{const half=d.opening?d.opening/2:1.52,center=(2+half)/2,span=(2-half)/2;return {minX:d.x+(d.alongX?s*center:0)-(d.alongX?span:.19),maxX:d.x+(d.alongX?s*center:0)+(d.alongX?span:.19),minZ:d.z+(d.alongX?0:s*center)-(d.alongX?.19:span),maxZ:d.z+(d.alongX?0:s*center)+(d.alongX?.19:span)};}));}
   blockers(floor=0){const old=this.blockerCache.get(floor);if(old?.revision===this.blockerRevision)return old.items;const items=this.states.filter(d=>(d.spec.opening||d.progress<.92)&&Math.abs((d.spec.floor??0)-floor)<.5).map(d=>d.spec.opening?hotelLeafBounds(d.spec,d.progress):doorBox(d.spec));this.blockerCache.set(floor,{revision:this.blockerRevision,items});return items;}
+  /** Changes whenever the answer of `blockers` does. */
+  get revision(){return this.blockerRevision;}
+  private readonly standing=new Map<number,{revision:number;boxes:Obstacle[];leaves:DoorLeaf[]}>();
+  /** The leaves of a storey as one list for as long as the house stands: a box moves with its leaf, and that of an open paper door waits
+   * where nobody walks. A new list for every door that slides would have thousands of walls put together and sorted anew. */
+  walls(floor=0):Obstacle[]{
+    let held=this.standing.get(floor);
+    if(!held){
+      const leaves=this.states.filter(d=>Math.abs((d.spec.floor??0)-floor)<.5);held={revision:-1,boxes:leaves.map(d=>d.spec.opening?swept(d.spec):doorBox(d.spec)),leaves};this.standing.set(floor,held);
+      // Sorted now, while every box fills all the room it will ever need.
+      pointHits(held.boxes,0,0,0);
+    }
+    if(held.revision!==this.blockerRevision){
+      held.revision=this.blockerRevision;const {boxes,leaves}=held;
+      for(let i=0;i<leaves.length;i++){
+        const {spec,progress}=leaves[i],box=boxes[i];if(!spec.opening){const shut=progress<.92,half=spec.alongX?1.48:.13;if(shut!==box.minX<GONE){box.minX=shut?spec.x-half:GONE;box.maxX=shut?spec.x+half:GONE;}continue;}
+        const at=hotelLeafBounds(spec,progress);box.minX=at.minX;box.maxX=at.maxX;box.minZ=at.minZ;box.maxZ=at.maxZ;
+      }
+    }
+    return held.boxes;
+  }
   nearest(player:Position,yaw:number,walls:Obstacle[],floor=0):DoorLeaf|null{return this.states[this.index.nearest(player.x,player.z,yaw,walls,floor)]??null;}
   interact(player:Position,yaw:number,walls:Obstacle[],floor=0){const d=this.nearest(player,yaw,walls,floor);if(!d)return false;d.speed=DOOR_SPEED;d.open=!d.open;return true;}
   update(dt:number,player:Position,floor=0){
@@ -62,6 +87,9 @@ export class Doors {
   }
 }
 export const STUN_SECONDS=9;
+/** Places of the map that all searches of one step may look at; a house has three to four thousand. Whoever comes later waits for one of the
+ * next steps, in the order of asking. Nobody who hunts ever waits. */
+export const WAY_PLACES=10000;
 /** Runtime node searches look no farther than this; only one-off setup scans the whole map. */
 export const ROUTE_SEARCH=24;
 /** Whoever walks so long and so far without leaving a spot of `metres` hangs on a corner, and takes the middle of so many cells to
@@ -108,7 +136,7 @@ function flightOf(p:Position,floor:number):Transit|undefined{for(const s of TRAN
 /** The nearest flight that leads up from, or down from, this storey. */
 function flightFrom(p:Position,floor:number,ascending:boolean):Transit|undefined{
  let best:Transit|undefined,least=Infinity;
- for(const s of TRANSITS)if((ascending?s.low:s.high)===floor){const d=Math.hypot((s.minX+s.maxX)/2-p.x,(ascending?s.minZ:s.maxZ)-p.z);if(d<least){best=s;least=d;}}
+ for(const s of TRANSITS)if((ascending?s.low:s.high)===floor){const d=hypot2((s.minX+s.maxX)/2-p.x,(ascending?s.minZ:s.maxZ)-p.z);if(d<least){best=s;least=d;}}
  return best;
 }
 /** Where a body of this size may not stand; on a flight of stairs the flight itself is no wall. */
@@ -119,20 +147,26 @@ function bodyBlocked(walls:Obstacle[],x:number,z:number,climbing:boolean){
 /** `movePlayer` with yaw 0, written into the point itself. A dozen masks take this step sixty times a second, and
  * every point, closure and list left behind is paid for in one long pause later. */
 export function advance(p:Position,x:number,z:number,delta:number,walls:Obstacle[],climbing=false){
- const magnitude=Math.max(1,Math.hypot(x,z)),distance=SPRINT_SPEED*Math.max(0,Math.min(delta,.05)),dx=x/magnitude*distance,dz=z/magnitude*distance,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/(RADIUS*.45)));
+ const magnitude=Math.max(1,hypot2(x,z)),distance=SPRINT_SPEED*Math.max(0,Math.min(delta,.05)),dx=x/magnitude*distance,dz=z/magnitude*distance,steps=Math.max(1,Math.ceil(hypot2(dx,dz)/(RADIUS*.45)));
  for(let i=0;i<steps;i++){
   const px=Math.max(BOUNDS.minX+RADIUS,Math.min(BOUNDS.maxX-RADIUS,p.x+dx/steps));if(!bodyBlocked(walls,px,p.z,climbing))p.x=px;
   const pz=Math.max(BOUNDS.minZ+RADIUS,Math.min(BOUNDS.maxZ-RADIUS,p.z+dz/steps));if(!bodyBlocked(walls,p.x,pz,climbing))p.z=pz;
  }
 }
 const NO_WALLS:Obstacle[]=[];
+const FLIGHTS:readonly Obstacle[]=[...STAIRS,...HIGH_STAIRS];
+/** A rift opens within 26 m of what the mask remembers: walls farther away need not be asked. */
+const RIFT_ROOM=27;
 /** One storey of the navigation graph in whole numbers, beside the text-keyed maps that rides, omens and tests read. */
 class Storey{
  readonly field:NavField;readonly points:readonly Position[];
- private readonly links:readonly (readonly number[])[];/** The gated passage of every node, −1 for none, and which passages are shut. */private readonly passage:Int16Array;private shut=new Uint8Array(0);private readonly self:Int32Array;private readonly from:Int32Array;private readonly queue:Int32Array;private readonly probe={x:0,z:0};
+ /** Neighbours of node i are next[first[i]] … next[first[i+1]-1], in the order of the graph. */private readonly first:Int32Array;private readonly next:Int32Array;/** For every such step whether a machine bars it: 0 not asked yet, 1 free, 2 barred. It holds for `asked`. */private readonly bars:Uint8Array;private asked:Obstacle[]|null=null;
+ /** Nodes that the last way took to find. */spent=0;
+ /** The gated passage of every node, −1 for none, and which passages are shut. */private readonly passage:Int16Array;private shut=new Uint8Array(0);private readonly self:Int32Array;private readonly from:Int32Array;private readonly queue:Int32Array;private readonly probe={x:0,z:0};
  constructor(readonly nodes:ReadonlyMap<string,Position>,graph:ReadonlyMap<string,readonly string[]>,private readonly walls:Obstacle[]){
   this.field=new NavField(nodes,graph);this.points=[...nodes.values()];const n=this.points.length;
-  this.links=this.field.keys.map(k=>(graph.get(k)??[]).map(to=>this.field.indexOf(to)).filter(i=>i>=0));
+  const links=this.field.keys.map(k=>(graph.get(k)??[]).map(to=>this.field.indexOf(to)).filter(i=>i>=0));
+  this.first=new Int32Array(n+1);links.forEach((to,i)=>{this.first[i+1]=this.first[i]+to.length;});this.next=Int32Array.from(links.flat());this.bars=new Uint8Array(this.next.length);
   this.passage=new Int16Array(n).fill(-1);this.self=Int32Array.from({length:n},(_,i)=>i);this.from=new Int32Array(n);this.queue=new Int32Array(n);
  }
  setPassages(list:readonly (readonly string[])[]){this.passage.fill(-1);list.forEach((cells,p)=>{for(const k of cells){const i=this.field.indexOf(k);if(i>=0)this.passage[i]=p;}});this.shut=new Uint8Array(list.length);}
@@ -146,25 +180,33 @@ class Storey{
  /** The nearest node in clear line of `p`, −1 for none. With a `within` radius of up to 8 m only the surrounding
   * 5×5 cells are searched: a whole-map scan behind an enclosed point must never run per frame. */
  nearest(p:Position,within=Infinity,machines=NO_WALLS):number{
-  const cx=Math.round(p.x/4),cz=Math.round(p.z/4);let best=-1,least=within;
-  const weigh=(i:number)=>{const q=this.points[i],d=Math.hypot(q.x-p.x,q.z-p.z);if(d<least&&!segmentHits(this.walls,p.x,p.z,q.x,q.z)&&!segmentHits(machines,p.x,p.z,q.x,q.z)){best=i;least=d;}};
-  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){const i=this.inCell(cx+dx,cz+dz);if(i>=0)weigh(i);}
-  if(best<0&&within>8)for(let i=0;i<this.points.length;i++)weigh(i);
+  const cx=Math.round(p.x/4),cz=Math.round(p.z/4),{points}=this;let best=-1,least=within;
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){const i=this.inCell(cx+dx,cz+dz);if(i<0)continue;const d=this.reach(p,i,least,machines);if(d<least){best=i;least=d;}}
+  if(best<0&&within>8)for(let i=0;i<points.length;i++){const d=this.reach(p,i,least,machines);if(d<least){best=i;least=d;}}
   return best;
+ }
+ /** Metres to a node in clear line; `most` and more is as good as never. */
+ private reach(p:Position,i:number,most:number,machines:Obstacle[]){const q=this.points[i],d=hypot2(q.x-p.x,q.z-p.z);return d<most&&!segmentHits(this.walls,p.x,p.z,q.x,q.z)&&!segmentHits(machines,p.x,p.z,q.x,q.z)?d:Infinity;}
+ private barred(edge:number,at:number,to:number,machines:Obstacle[]){
+  const known=this.bars[edge];if(known)return known>1;const p=this.points[at],q=this.points[to],bars=segmentHits(machines,p.x,p.z,q.x,q.z);this.bars[edge]=bars?2:1;return bars;
  }
  /** The nearest node farther than `beyond` metres, walls or not. */
  beside(p:Position,beyond:number,within=Infinity):Position|null{
-  let best:Position|null=null,least=within;for(const q of this.points){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d>beyond&&d<least){best=q;least=d;}}return best;
+  // Whatever lies outside of the cells around is at least ten metres away.
+  const cx=Math.round(p.x/4),cz=Math.round(p.z/4),{points}=this;let best=-1,least=within;
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){const i=this.inCell(cx+dx,cz+dz);if(i<0)continue;const q=points[i],d=hypot2(q.x-p.x,q.z-p.z);if(d>beyond&&(d<least||d===least&&i<best)){best=i;least=d;}}
+  if(best<0||least>=10)for(let i=0;i<points.length;i++){const q=points[i],d=hypot2(q.x-p.x,q.z-p.z);if(d>beyond&&(d<least||d===least&&i<best)){best=i;least=d;}}
+  return best<0?null:points[best];
  }
  /** A shut passage holds back whoever only wants to pass: it is entered only by a way that ends in it.
   * `centred`: by way of the node beside it in any case, never straight past a corner. */
  route(start:Position,target:Position,within=Infinity,machines=NO_WALLS,centred=false):Position[]{
-  const {points,links,from,queue,passage}=this,a=this.nearest(start,within,machines),b=a<0?-1:this.nearest(target,within,machines);if(b<0)return [];
-  from.fill(-1);from[a]=a;queue[0]=a;
-  for(let head=0,tail=1;head<tail&&from[b]<0;head++){const at=queue[head],p=points[at];for(const to of links[at])if(from[to]<0&&(passage[to]===passage[b]||!this.closed(at,to))&&!segmentHits(machines,p.x,p.z,points[to].x,points[to].z)){from[to]=at;queue[tail++]=to;}}
-  if(from[b]<0)return [];
+  const {points,first:edge,next,from,queue,passage}=this,a=this.nearest(start,within,machines),b=a<0?-1:this.nearest(target,within,machines);this.spent=0;if(b<0)return [];
+  from.fill(-1);from[a]=a;queue[0]=a;let head=0;const goal=passage[b],asks=machines.length>0;if(asks&&this.asked!==machines){this.asked=machines;this.bars.fill(0);}
+  for(let tail=1;head<tail&&from[b]<0;head++){const at=queue[head];for(let i=edge[at],end=edge[at+1];i<end;i++){const to=next[i];if(from[to]<0&&(passage[to]===goal||!this.closed(at,to))&&!(asks&&this.barred(i,at,to,machines))){from[to]=at;queue[tail++]=to;}}}
+  this.spent=head;if(from[b]<0)return [];
   const way:Position[]=[];for(let k=b;k!==a;k=from[k])way.push(points[k]);way.reverse();
-  const first=way[0],on=points[a];if(Math.hypot(on.x-start.x,on.z-start.z)>.3&&(centred||!first||segmentHits(this.walls,start.x,start.z,first.x,first.z)||segmentHits(machines,start.x,start.z,first.x,first.z)))way.unshift(on);
+  const first=way[0],on=points[a];if(hypot2(on.x-start.x,on.z-start.z)>.3&&(centred||!first||segmentHits(this.walls,start.x,start.z,first.x,first.z)||segmentHits(machines,start.x,start.z,first.x,first.z)))way.unshift(on);
   return way;
  }
 }
@@ -173,7 +215,7 @@ class Storey{
  * The callback updates ramp height and capture at each actual travelled point.
  */
 export function moveFinaleToward(position:Position,target:Position,speed:number,dt:number,obstacles:Obstacle[],onStep?:(point:Position)=>boolean){
- const dx=target.x-position.x,dz=target.z-position.z,length=Math.hypot(dx,dz);
+ const dx=target.x-position.x,dz=target.z-position.z,length=hypot2(dx,dz);
  if(length<1e-9||speed<=0||dt<=0)return position;
  const distance=Math.min(length,speed*dt),steps=Math.max(1,Math.ceil(distance/(RADIUS*.4))),step=distance/steps;
  let next=position;
@@ -188,7 +230,7 @@ export function moveFinaleToward(position:Position,target:Position,speed:number,
 export function openPursuedDoor(doors:Doors,e:Enemy,walls:Obstacle[],dt:number,hold?:number|null){
   if(mannerStands(e.manner)||e.stand){e.doorWait=0;return false;}
   const d=(e.brain.mode==='chase'||e.investigate||e.patrol)&&e.brain.mode!=='stunned'?doors.nearest(e.position,e.facing+Math.PI,walls,floorBand(e.floor)):null;
-  const close=d&&!d.open&&Math.hypot(d.spec.x-e.position.x,d.spec.z-e.position.z)<1.65;
+  const close=d&&!d.open&&hypot2(d.spec.x-e.position.x,d.spec.z-e.position.z)<1.65;
   e.doorWait=close?e.doorWait+dt:0;
   const delay=isFinale(e.kind)?FINALE_BALANCE[e.kind].doorDelay:hold??(e.brain.mode==='chase'||e.investigate?.8:1.5);
   if(close&&e.doorWait>delay){d.speed=DOOR_SPEED;d.open=true;e.doorWait=0;if(isFinale(e.kind)){e.planIn=0;e.route=[];e.waypoint=null;}return true;}return false;
@@ -205,7 +247,7 @@ export const looksPast=(e:Enemy,distance:number)=>e.brain.mode==='chase'&&distan
  * but they fill its places. Else a chase would still draw a crowd with every step of the flight. */
 const engaged=(e:Enemy,floor:number)=>!e.dormant&&Math.abs(floorBand(e.floor)-floor)<=.3&&(e.brain.mode==='chase'||e.brain.mode==='patrol'&&!!e.investigate);
 /** A guard leaves its post for nothing that lies beyond its leash; only the bell's hunters are sent past it. */
-const onLeash=(e:Enemy,p:Position)=>!e.leash||Math.hypot(p.x-e.leash.home.x,p.z-e.leash.home.z)<=e.leash.metres;
+const onLeash=(e:Enemy,p:Position)=>!e.leash||hypot2(p.x-e.leash.home.x,p.z-e.leash.home.z)<=e.leash.metres;
 /** A noise is judged by the storey it is on. */
 const storeyFloor=(floor:number)=>floor>7.2?9.6:floor>2.4?UPPER_HEIGHT:0;
 /** A leap from a stage: `wait` seconds at the edge, then `seconds` under way. `clock` runs from the first moment. */
@@ -248,6 +290,10 @@ export class Enemies {
   /** What the present division of the rounds was made for: number of stops, then id, storey and home of every mask. */
   private readonly ownedFor:number[]=[];
   private squadCooldown=0;
+  /** Who waits for a way, and to where; first come, first served. `step`: when it last asked. */
+  private readonly asking:{e:Enemy;goal:Position;upstairs:number;machines:Obstacle[];step:number;since:number}[]=[];private steps=0;
+  /** Places that may be looked at in one step, and the longest that anybody has waited in this night, in seconds. */
+  wayPlaces=WAY_PLACES;longestWait=0;/** Places looked at in this step. */looked=0;
   private finaleObservation:{point:Position;floor:number;velocity:Position}|null=null;
   patrolTargets:PatrolTarget[]=[];
   humanMotion=false;
@@ -326,7 +372,7 @@ export class Enemies {
   private graphOf(floor:number){return floor>9?this.thirdGraph:floor?this.upperGraph:this.graph;}
   /** Machines stand on the ground floor only. */
   private machines(floor:boolean|number){return floor?NO_WALLS:this.mechanismWalls;}
-  nodesNear(point:Position,floor:number,radius:number){return this.storey(floorBand(floor)).points.filter(p=>Math.hypot(p.x-point.x,p.z-point.z)<=radius);}
+  nodesNear(point:Position,floor:number,radius:number){return this.storey(floorBand(floor)).points.filter(p=>hypot2(p.x-point.x,p.z-point.z)<=radius);}
   private thirdWalls:Obstacle[];
   private thirdNodes:Map<string,Position>;
   private thirdGraph:Map<string,string[]>;
@@ -340,7 +386,9 @@ export class Enemies {
     this.areaAt=createAreaLookup(cells);
     this.storeys=[new Storey(this.nodes,this.graph,this.walls),new Storey(this.upperNodes,this.upperGraph,this.upperWalls),new Storey(this.thirdNodes,this.thirdGraph,this.thirdWalls)];this.fields=this.storeys.map(s=>[new Int32Array(s.points.length),new Int32Array(s.points.length)]);
     const homes=[...this.nodes.values()].filter(n=>!barred(n)),upperHomes=[...this.upperNodes.values()],thirdHomes=[...this.thirdNodes.values()];
-    this.actors=[{x:0,z:-64},{x:-44,z:-44},{x:44,z:-80},{x:44,z:148},{x:132,z:172},{x:128,z:-116},{x:-144,z:-100},{x:-52,z:76},{x:-120,z:100},{x:100,z:-36},{x:-28,z:124},{x:92,z:148}].map((p,id)=>{const homeFloor=id===3||id===10?4.8:id===7||id===11?9.6:0,home=(homeFloor>9?thirdHomes:homeFloor?upperHomes:homes).reduce((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)<Math.hypot(b.x-p.x,b.z-p.z)?a:b);return {traitTime:0,flankPoint:null,id,kind:roster?.length?roster[id%roster.length]:ROSTER[id],home:{...home},homeFloor,searchBranches:0,position:{...home},facing:0,brain:new EnemyBrain(),waypoint:null,planIn:0,step:0,route:[],investigate:null,searchTime:0,lastNode:null,visits:new Map<string,number>(),doorWait:0,floor:homeFloor,destinationFloor:homeFloor,lastSeenFloor:homeFloor,patrol:null};});
+    this.actors=[{x:0,z:-64},{x:-44,z:-44},{x:44,z:-80},{x:44,z:148},{x:132,z:172},{x:128,z:-116},{x:-144,z:-100},{x:-52,z:76},{x:-120,z:100},{x:100,z:-36},{x:-28,z:124},{x:92,z:148}].map((p,id)=>{const homeFloor=id===3||id===10?4.8:id===7||id===11?9.6:0,home=(homeFloor>9?thirdHomes:homeFloor?upperHomes:homes).reduce((a,b)=>hypot2(a.x-p.x,a.z-p.z)<hypot2(b.x-p.x,b.z-p.z)?a:b);return {traitTime:0,flankPoint:null,id,kind:roster?.length?roster[id%roster.length]:ROSTER[id],home:{...home},homeFloor,searchBranches:0,position:{...home},facing:0,brain:new EnemyBrain(),waypoint:null,planIn:0,step:0,route:[],investigate:null,searchTime:0,lastNode:null,visits:new Map<string,number>(),doorWait:0,floor:homeFloor,destinationFloor:homeFloor,lastSeenFloor:homeFloor,patrol:null,
+     // Every field from the beginning: if each mask gained them one by one, in its own order, no compiled step would last.
+     heard:undefined,heardAt:undefined,manner:undefined,order:undefined,leash:undefined,unseenFor:undefined,pin:undefined,detour:undefined,alert:undefined,alertSource:undefined,suspect:undefined,hunting:undefined,dormant:undefined,wakeIn:undefined,wakeTurn:undefined,riftWindup:undefined,gaze:undefined,stand:undefined,stoodAt:undefined,dip:undefined,swings:undefined,rushYaw:undefined,seenLow:undefined};});
   }
   addPatrolTargets(points:{id:string;position:Position;floor:number}[]){
     if(!this.patrolTargets.length){
@@ -348,7 +396,7 @@ export class Enemies {
       for(const [nodes,floor] of [[this.nodes,0],[this.upperNodes,UPPER_HEIGHT],[this.thirdNodes,9.6]] as const)for(const p of nodes.values()){
         // A part of the house that consists of such a bridge alone keeps its stop: everything drawn after the rounds counts them.
         const bank=floor?null:this.aside?.(p)??null;if(!floor&&(bank?this.barred(bank):this.barred(p)))continue;
-        const x=Math.floor(p.x/24),z=Math.floor(p.z/24),id=floor+':'+x+','+z,distance=Math.hypot(p.x-x*24-12,p.z-z*24-12)+(bank?1000:0);
+        const x=Math.floor(p.x/24),z=Math.floor(p.z/24),id=floor+':'+x+','+z,distance=hypot2(p.x-x*24-12,p.z-z*24-12)+(bank?1000:0);
         if(!sectors.has(id)||distance<sectors.get(id)!.distance)sectors.set(id,{point:bank??p,floor,distance});
       }
       for(const [id,t] of sectors)this.patrolTargets.push({id,point:t.point,floor:t.floor,visits:0,lastVisited:0});
@@ -407,14 +455,14 @@ export class Enemies {
   /** The nearest walkable node in clear line of `p`; `within` as in `Storey.nearest`. */
   private closest(p:Position,upper:boolean|number=false,within=Infinity){
     const storey=this.storey(upper),i=storey.nearest(p,within,this.machines(upper));if(i<0)return null;
-    const point=storey.points[i];return {key:storey.field.keys[i],point,distance:Math.hypot(point.x-p.x,point.z-p.z)};
+    const point=storey.points[i];return {key:storey.field.keys[i],point,distance:hypot2(point.x-p.x,point.z-p.z)};
   }
   /** Default options reproduce running-footstep hearing exactly; a bell narrows the radius and the audience. */
   hear(position:Position,floor=0,opts?:HearOptions){
     const balance=this.balanceAt(position,floor),nextFloor=storeyFloor(floor),budget=opts?.budget;
     const eligible:{e:Enemy;d:number}[]=[];
     for(const e of this.actors){
-      const d=Math.hypot(e.position.x-position.x,e.position.z-position.z);
+      const d=hypot2(e.position.x-position.x,e.position.z-position.z);
       if(e.dormant){if(d<=WAKE_HEAR&&Math.abs(floorBand(e.floor)-nextFloor)<.3)this.wake(e);else continue;}
       // One that has just turned away lets mere noise pass for a while, unless it is after the visitor again; the bell still calls it.
       if(e.brain.mode==='stunned'||e.brain.mode==='chase'||e.manner?.phase==='giveup'||budget!==undefined&&opts?.cause!=='bell'&&!engaged(e,nextFloor)&&mannerWeary(e.manner,this.manner,this.patrolClock)||!onLeash(e,position))continue;
@@ -448,7 +496,7 @@ export class Enemies {
   /** The bell's hunters converge on nodes around where the visitor stood at the warning, never on the live position. */
   hunt(origin:Position,floor:number,count:number,seconds:number,random:()=>number){
     const band=floorBand(floor),nodes=this.nodesNear(origin,band,HUNT_RADIUS),fallback=this.closest(origin,band)?.point??origin;
-    const chosen=this.actors.filter(e=>!isFinale(e.kind)&&!e.dormant&&e.brain.mode==='patrol'&&Math.abs(floorBand(e.floor)-band)<.3).map(e=>({e,d:Math.hypot(e.position.x-origin.x,e.position.z-origin.z)})).sort((a,b)=>a.d-b.d||a.e.id-b.e.id).slice(0,Math.max(0,count));
+    const chosen=this.actors.filter(e=>!isFinale(e.kind)&&!e.dormant&&e.brain.mode==='patrol'&&Math.abs(floorBand(e.floor)-band)<.3).map(e=>({e,d:hypot2(e.position.x-origin.x,e.position.z-origin.z)})).sort((a,b)=>a.d-b.d||a.e.id-b.e.id).slice(0,Math.max(0,count));
     for(const {e} of chosen){const target=nodes.length?nodes[Math.min(nodes.length-1,Math.floor(random()*nodes.length))]:fallback;this.attend(e,target,band,seconds*this.difficulty.search,4);e.hunting=seconds;}
     return chosen.map(c=>c.e);
   }
@@ -460,7 +508,7 @@ export class Enemies {
   wake(e:Enemy){if(!e.dormant)return;e.dormant=false;this.dormantIds.delete(e.id);e.brain.reacquireDelay=Math.max(e.brain.reacquireDelay,1.5);e.planIn=0;e.wakeTurn=WAKE_TURN_SECONDS;}
   /** Wake up to `count` sleepers that the visitor cannot see and is not near; returns how many woke. */
   wakeBatch(count:number,player:Position,playerFloor:number,blockers:Obstacle[],force=false){
-    const sleepers=this.actors.filter(e=>e.dormant).map(e=>({e,d:Math.hypot(e.position.x-player.x,e.position.z-player.z)})).sort((a,b)=>b.d-a.d);
+    const sleepers=this.actors.filter(e=>e.dormant).map(e=>({e,d:hypot2(e.position.x-player.x,e.position.z-player.z)})).sort((a,b)=>b.d-a.d);
     let woke=0;
     for(const {e,d} of sleepers){
       if(woke>=count)break;
@@ -493,15 +541,15 @@ export class Enemies {
     if(this.finalKind)return this.finalKind;
     this.flights.clear();this.finalKind=random()<.5?'hatred':'wrath';this.regularActors=this.actors;
     const level=floorBand(floor),nodes=level>9?this.thirdNodes:level>4?this.upperNodes:this.nodes;
-    const all=[...nodes.values()].filter(p=>Math.hypot(p.x-player.x,p.z-player.z)>=22&&Math.hypot(p.x-player.x,p.z-player.z)<=38);
+    const all=[...nodes.values()].filter(p=>hypot2(p.x-player.x,p.z-player.z)>=22&&hypot2(p.x-player.x,p.z-player.z)<=38);
     const avoidBearing=avoid?Math.atan2(avoid.x-player.x,avoid.z-player.z):null;
     const away=avoidBearing===null?[]:all.filter(p=>{const b=Math.atan2(p.x-player.x,p.z-player.z);return Math.abs(Math.atan2(Math.sin(b-avoidBearing),Math.cos(b-avoidBearing)))>Math.PI/2;});
     const candidates=away.length?away:all;
-    const home=candidates[Math.min(candidates.length-1,Math.floor(random()*candidates.length))]??[...nodes.values()].reduce((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)>Math.hypot(b.x-player.x,b.z-player.z)?a:b);
+    const home=candidates[Math.min(candidates.length-1,Math.floor(random()*candidates.length))]??[...nodes.values()].reduce((a,b)=>hypot2(a.x-player.x,a.z-player.z)>hypot2(b.x-player.x,b.z-player.z)?a:b);
     const boss:Enemy={...this.actors[0],id:12,kind:this.finalKind,home:{...home},position:{...home},homeFloor:level,floor:level,destinationFloor:level,lastSeenFloor:level,brain:new EnemyBrain(),route:[],waypoint:null,investigate:null,searchTime:0,searchBranches:0,planIn:0,traitTime:0,flankPoint:null,visits:new Map(),patrol:null,doorWait:0,lastNode:null,step:0,facing:Math.atan2(player.x-home.x,player.z-home.z),wakeIn:omenSeconds,wakeTurn:0,alertSource:undefined,alert:0,suspect:null,hunting:0,dormant:false,pin:null,detour:false,manner:null,order:null,heard:null,leash:null,unseenFor:0,heardAt:0,gaze:0,stand:null,dip:-1,swings:0,rushYaw:null,seenLow:false};
     this.finaleObservation=null;this.actors=[boss];this.patrolOwners.clear();this.ownedFor.length=0;return this.finalKind;
   }
-  reset(){this.rifts.clear();this.den?.reset();this.flights.clear();if(this.regularActors){this.actors=this.regularActors;this.regularActors=null;}this.finalKind=null;this.finaleObservation=null;this.squadCooldown=0;this.patrolClock=0;for(const t of this.patrolTargets){t.visits=0;t.lastVisited=0;}for(const e of this.actors){e.position={...e.home};e.riftWindup=0;e.traitTime=0;e.flankPoint=null;e.brain=new EnemyBrain();e.brain.reacquireDelay=4;e.waypoint=null;e.route=[];e.planIn=0;e.investigate=null;e.searchTime=0;e.doorWait=0;e.floor=e.homeFloor;e.destinationFloor=e.homeFloor;e.searchBranches=0;e.patrol=null;e.alert=0;e.suspect=null;e.hunting=0;e.wakeIn=0;e.wakeTurn=0;e.manner=null;e.order=null;e.facing=0;e.step=0;e.lastNode=null;e.visits.clear();e.pin=null;e.detour=false;e.heard=null;e.heardAt=0;e.stoodAt=undefined;e.swings=0;foldUp(e);}this.applyDormant();}
+  reset(){this.asking.length=0;this.longestWait=0;this.rifts.clear();this.den?.reset();this.flights.clear();if(this.regularActors){this.actors=this.regularActors;this.regularActors=null;}this.finalKind=null;this.finaleObservation=null;this.squadCooldown=0;this.patrolClock=0;for(const t of this.patrolTargets){t.visits=0;t.lastVisited=0;}for(const e of this.actors){e.position={...e.home};e.riftWindup=0;e.traitTime=0;e.flankPoint=null;e.brain=new EnemyBrain();e.brain.reacquireDelay=4;e.waypoint=null;e.route=[];e.planIn=0;e.investigate=null;e.searchTime=0;e.doorWait=0;e.floor=e.homeFloor;e.destinationFloor=e.homeFloor;e.searchBranches=0;e.patrol=null;e.alert=0;e.suspect=null;e.hunting=0;e.wakeIn=0;e.wakeTurn=0;e.manner=null;e.order=null;e.facing=0;e.step=0;e.lastNode=null;e.visits.clear();e.pin=null;e.detour=false;e.heard=null;e.heardAt=0;e.stoodAt=undefined;e.swings=0;foldUp(e);}this.applyDormant();}
   // What needs a closure lives in methods of its own: inside the loop of `update` it would cost every mask a scope in every step.
   /** The next stretch of a search: the neighbour visited least. A mask that still owes one turns back at a dead end (`owed`). */
   private searchOn(e:Enemy,upstairs:number,owed:boolean){
@@ -520,11 +568,26 @@ export class Enemies {
     choices.sort((a,b)=>((e.visits.get(a)??0)+(a===e.lastNode?4:0))-((e.visits.get(b)??0)+(b===e.lastNode?4:0))||((a.charCodeAt(0)+e.id+e.step)%7)-((b.charCodeAt(0)+e.id+e.step)%7));
     e.lastNode=current.key;e.waypoint=choices[0]?nodes.get(choices[0])!:null;
   }
+  private findWay(e:Enemy,goal:Position,upstairs:number,machines:Obstacle[]){
+    const storey=this.storey(upstairs);e.route=storey.route(e.position,goal,ROUTE_SEARCH,machines);this.looked+=storey.spent;e.planIn=isFinale(e.kind)?FINALE_BALANCE[e.kind].replan:.9+e.id*.017;
+  }
+  /** Those who have waited come first. Whoever did not ask again in the last step needs no way any more. */
+  private serveWays(){
+    this.looked=0;this.steps++;const {asking}=this;let n=0;
+    while(n<asking.length&&this.looked<this.wayPlaces){const a=asking[n++];if(a.step!==this.steps-1||a.e.dormant||a.e.brain.mode==='stunned'||floorBand(a.e.floor)!==a.upstairs)continue;this.longestWait=Math.max(this.longestWait,this.patrolClock-a.since);this.findWay(a.e,a.goal,a.upstairs,a.machines);}
+    if(n)asking.splice(0,n);
+  }
+  /** True when the way was found at once. */
+  private askWay(e:Enemy,goal:Position,upstairs:number,machines:Obstacle[]){
+    const {asking}=this;let i=0;while(i<asking.length&&asking[i].e!==e)i++;
+    if(e.brain.mode==='chase'||i===asking.length&&!i&&this.looked<this.wayPlaces){if(i<asking.length)asking.splice(i,1);this.findWay(e,goal,upstairs,machines);return true;}
+    const a=asking[i]??={e,goal:{x:0,z:0},upstairs,machines,step:0,since:this.patrolClock};a.goal.x=goal.x;a.goal.z=goal.z;a.upstairs=upstairs;a.machines=machines;a.step=this.steps;return false;
+  }
   /** A line that is clear for the eyes can hold a body at the end of a wall for good: it slides off the straight way,
    * loses the line, comes back, and hangs there. */
   private unsnag(e:Enemy,errand:Position,upstairs:number,machines:Obstacle[],step:number,dt:number){
     const at=e.position,pin=e.pin??={x:at.x,z:at.z,since:0,walked:0};
-    if(Math.hypot(at.x-pin.x,at.z-pin.z)>SNAG.metres){pin.x=at.x;pin.z=at.z;pin.since=pin.walked=0;return;}
+    if(hypot2(at.x-pin.x,at.z-pin.z)>SNAG.metres){pin.x=at.x;pin.z=at.z;pin.since=pin.walked=0;return;}
     pin.since+=dt;pin.walked+=step;if(pin.since<SNAG.seconds||pin.walked<SNAG.walked)return;
     pin.since=pin.walked=0;const way=this.storey(upstairs).route(at,errand,ROUTE_SEARCH,machines,true);
     if(way.length){way.length=Math.min(way.length,SNAG.cells);e.route=way;e.detour=true;}
@@ -552,7 +615,7 @@ export class Enemies {
   private besidePoint(point:Position,floor:number,from:Position):Position{
     const band=floorBand(floor),{nodes}=this.storey(band),graph=this.graphOf(band),here=this.closest(point,band,ROUTE_SEARCH);let best=point,near=Infinity;
     if(here){
-      const ring=[...graph.get(here.key)??[]].sort(),weigh=(keys:readonly string[])=>{for(const key of keys){const p=nodes.get(key)!,d=Math.hypot(p.x-from.x,p.z-from.z);if(d<near&&Math.hypot(p.x-point.x,p.z-point.z)>=3){best=p;near=d;}}};
+      const ring=[...graph.get(here.key)??[]].sort(),weigh=(keys:readonly string[])=>{for(const key of keys){const p=nodes.get(key)!,d=hypot2(p.x-from.x,p.z-from.z);if(d<near&&hypot2(p.x-point.x,p.z-point.z)>=3){best=p;near=d;}}};
       // At a dead end the only neighbour may lie too close to a point that is not in the middle of its cell.
       weigh(ring);if(best===point)for(const key of ring)weigh([...graph.get(key)??[]].sort());
     }
@@ -563,7 +626,7 @@ export class Enemies {
     let caught=false;
     e.position=moveFinaleToward(e.position,goal,speed,dt,walls,point=>{
       e.position=point;e.floor=floorHeightAt(point,e.floor);
-      if(Math.hypot(player.x-point.x,player.z-point.z)>=.8||Math.abs(playerFloor-e.floor)>=.6)return false;
+      if(hypot2(player.x-point.x,player.z-point.z)>=.8||Math.abs(playerFloor-e.floor)>=.6)return false;
       const storey=floorBand(e.floor),ramp=rampAt(point,e.floor);
       caught=!rayHits(storey>9?third:storey?upper:ground,point.x,e.floor+(this.humanMotion?1.62:2.05),point.z,player.x,playerFloor+1.5,player.z,stair&&ramp===stair?stair.footprint:undefined);
       return caught;
@@ -577,7 +640,7 @@ export class Enemies {
       if(this.actors[0].brain.stunRemaining<=0){
         const velocity={x:0,z:0};
         if(old&&Math.abs(old.floor-playerFloor)<.3){
-          const dx=player.x-old.point.x,dz=player.z-old.point.z,length=Math.hypot(dx,dz);
+          const dx=player.x-old.point.x,dz=player.z-old.point.z,length=hypot2(dx,dz);
           // Time-stop repositioning and teleports cannot become extreme lead targets.
           if(length<=SPRINT_SPEED*dt*1.25+.02){
             const rate=Math.min(SPRINT_SPEED,length/dt),blend=1-Math.exp(-dt*12);
@@ -588,13 +651,13 @@ export class Enemies {
         this.finaleObservation={point:{x:player.x,z:player.z},floor:playerFloor,velocity};
       }
     }
-    this.den?.step(dt,player,playerFloor);
+    this.den?.step(dt,player,playerFloor);this.serveWays();
     let caught=false;this.patrolClock+=dt;this.squadCooldown=Math.max(0,this.squadCooldown-dt);
     let sighting:{source:Enemy;point:Position;floor:number}|null=null;
     for(const e of this.actors){
       const omniscient=isFinale(e.kind);if(!omniscient&&!this.bodies.has(e.position)){e.position={x:e.position.x,z:e.position.z};this.bodies.add(e.position);}
       const at=e.position,upstairs=floorBand(e.floor),small=e.kind==='mire',open=upstairs?null:this.lowWalls,blockers=upstairs>9?thirdBlockers:upstairs?upperBlockers:small&&open?open:groundBlockers,machines=small&&!upstairs?this.mechanismSmall:this.machines(upstairs),den=upstairs?null:this.den,level=Math.abs(playerFloor-e.floor)<1;
-      const dx=player.x-at.x,dz=player.z-at.z,distance=Math.hypot(dx,dz);
+      const dx=player.x-at.x,dz=player.z-at.z,distance=hypot2(dx,dz);
       if(e.dormant){if(level&&this.playerMoving&&(distance<WAKE_CONTACT||(!this.playerCrouching&&distance<this.notice.darkRadius)))this.wake(e);continue;}
       const flight=this.flights.size?this.flights.get(e.id):undefined;if(flight&&this.fly(e,flight,dt))continue;
       if((e.wakeTurn??0)>0&&e.brain.mode!=='stunned'){e.wakeTurn=Math.max(0,(e.wakeTurn??0)-dt);const corridor=this.storey(upstairs).beside(at,.5,40);if(corridor)e.facing=turnToward(e.facing,Math.atan2(corridor.x-at.x,corridor.z-at.z),dt);continue;}
@@ -673,7 +736,7 @@ export class Enemies {
         const memory=e.brain.lastSeen??e.investigate;
         if(!memory){rift.windup=0;e.riftWindup=0;}else if(rift.windup>0){
           rift.windup=Math.max(0,rift.windup-activeDt);e.riftWindup=rift.windup;
-          if(rift.windup===0){const target=riftDestination(this.storey(upstairs).points,memory,player,[...blockers,...this.mechanismWalls],rift.serial++);rift.cooldown=graded?RIFT_COOLDOWN:RIFT.cooldown;if(graded)e.stand={why:'landed',left:STAND.landed,whole:STAND.landed};
+          if(rift.windup===0){const {x,z}=memory,target=riftDestination(this.storey(upstairs).points,memory,player,[...nearbyObstacles(blockers,x-RIFT_ROOM,z-RIFT_ROOM,x+RIFT_ROOM,z+RIFT_ROOM),...this.mechanismWalls],rift.serial++);rift.cooldown=graded?RIFT_COOLDOWN:RIFT.cooldown;if(graded)e.stand={why:'landed',left:STAND.landed,whole:STAND.landed};
             if(target){e.position=target;e.route=[];e.waypoint=null;e.planIn=0;e.facing=Math.atan2(memory.x-target.x,memory.z-target.z);}continue;
           }continue;
         }else {rift.cooldown=Math.max(0,rift.cooldown-activeDt);if(rift.cooldown===0&&distance>18){rift.windup=RIFT.windup;e.riftWindup=RIFT.windup;continue;}}
@@ -687,7 +750,7 @@ export class Enemies {
         const away=e.leash?null:leaveStop(this.patrolTargets,at,upstairs);if(away)this.walkTo(e,away);continue;
       }
       if(e.brain.mode==='patrol'&&!e.investigate){
-        if(e.patrol&&Math.abs(e.floor-e.patrol.floor)<.3&&Math.hypot(at.x-e.patrol.point.x,at.z-e.patrol.point.z)<.45){e.patrol.visits++;e.patrol.lastVisited=this.patrolClock;if(graded&&this.humanMotion){const stops=e.swings??0,whole=stopSeconds(e.kind,e.id,stops);e.stand={why:'stop',left:whole,whole};e.swings=stops+1;}if(e.order?.stop===e.patrol.id)e.order.arrived=true;e.patrol=null;}
+        if(e.patrol&&Math.abs(e.floor-e.patrol.floor)<.3&&hypot2(at.x-e.patrol.point.x,at.z-e.patrol.point.z)<.45){e.patrol.visits++;e.patrol.lastVisited=this.patrolClock;if(graded&&this.humanMotion){const stops=e.swings??0,whole=stopSeconds(e.kind,e.id,stops);e.stand={why:'stop',left:whole,whole};e.swings=stops+1;}if(e.order?.stop===e.patrol.id)e.order.arrived=true;e.patrol=null;}
         if(!e.patrol)this.assignPatrol(e);else e.destinationFloor=e.patrol.floor;
       }
       // Whoever is down there already does not stop to stare: it is looking for him.
@@ -712,7 +775,7 @@ export class Enemies {
       if(e.kind==='fox'&&e.flankPoint&&distance<=(graded?SWING.least:7)){if(graded)swingOver(e);else e.flankPoint=null;}
       if(e.kind==='fox'&&e.brain.mode==='chase'&&sees&&goal&&distance>(graded?SWING.least:7)){
         if(!e.flankPoint&&e.planIn<=0){const side=(e.id+(graded?e.swings??0:0))%2?1:-1,target={x:goal.x-dz/Math.max(1,distance)*4*side,z:goal.z+dx/Math.max(1,distance)*4*side};const flank=this.closest(target,upstairs,3);if(flank){e.flankPoint={...flank.point};if(graded)e.dip=0;}e.planIn=1.8;}
-        if(e.flankPoint){if(Math.hypot(e.flankPoint.x-at.x,e.flankPoint.z-at.z)>.65)goal=e.flankPoint;else if(graded)swingOver(e);else e.flankPoint=null;}
+        if(e.flankPoint){if(hypot2(e.flankPoint.x-at.x,e.flankPoint.z-at.z)>.65)goal=e.flankPoint;else if(graded)swingOver(e);else e.flankPoint=null;}
       }
       // Between the posts it finds its own way; before a shut mouth it runs to the nearest one and waits there.
       let crawl=false;if(goal&&den){const next=den.path(at,goal,small||omniscient);if(next){goal=next;crawl=den.holds(at,.7);}}
@@ -721,23 +784,23 @@ export class Enemies {
       let stairTravel=false;const aim=this.aim;
       if(goal&&targetStair&&(currentStair===targetStair||!onStair&&(upstairs===targetStair.low||upstairs===targetStair.high))){
         aim.x=(targetStair.minX+targetStair.maxX)/2;aim.z=upstairs===targetStair.low?targetStair.minZ-1:targetStair.maxZ+1;
-        stairTravel=currentStair===targetStair||Math.hypot(at.x-aim.x,at.z-aim.z)<1.4&&Math.abs(at.x-aim.x)<.6;
+        stairTravel=currentStair===targetStair||hypot2(at.x-aim.x,at.z-aim.z)<1.4&&Math.abs(at.x-aim.x)<.6;
         goal=placed(aim,stairTravel?player:aim);
       }else if(goal&&(onStair||e.destinationFloor!==upstairs)){
         const ascending=currentStair?e.destinationFloor>=currentStair.high:e.destinationFloor>upstairs,stair=currentStair??flightFrom(at,upstairs,ascending)!;
         aim.x=(stair.minX+stair.maxX)/2;aim.z=ascending?stair.minZ-1:stair.maxZ+1;
-        stairTravel=onStair||Math.hypot(at.x-aim.x,at.z-aim.z)<1.4&&Math.abs(at.x-aim.x)<.6;
+        stairTravel=onStair||hypot2(at.x-aim.x,at.z-aim.z)<1.4&&Math.abs(at.x-aim.x)<.6;
         if(stairTravel)aim.z=ascending?stair.maxZ+1:stair.minZ-1;goal=aim;
       }
       const errand=goal;
       if(goal){
         e.planIn-=activeDt;const detour=!!e.detour&&e.route.length>0;e.detour=detour;
         if(!stairTravel&&!crawl&&(detour||segmentBlocked(at,goal,blockers)||segmentBlocked(at,goal,machines))){
-          if(!detour&&e.planIn<=0&&(!e.route.length||e.brain.mode==='chase'||e.investigate||segmentBlocked(at,e.route[0],machines))){e.route=this.storey(upstairs).route(at,goal,ROUTE_SEARCH,machines);e.planIn=isFinale(e.kind)?FINALE_BALANCE[e.kind].replan:.9+e.id*.017;}
-          while(e.route[0]&&Math.hypot(e.route[0].x-at.x,e.route[0].z-at.z)<.22)e.route.shift();
+          if(!detour&&e.planIn<=0&&(!e.route.length||e.brain.mode==='chase'||e.investigate||segmentBlocked(at,e.route[0],machines))){if(!this.askWay(e,goal,upstairs,machines)&&!e.route.length)continue;}
+          while(e.route[0]&&hypot2(e.route[0].x-at.x,e.route[0].z-at.z)<.22)e.route.shift();
           goal=e.route[0]??(detour?goal:null);
         }else if(e.route.length)e.route=[];
-        if(!search&&e.investigate&&Math.abs(e.floor-e.destinationFloor)<.3&&Math.hypot(e.investigate.x-at.x,e.investigate.z-at.z)<.4){e.investigate=null;goal=null;
+        if(!search&&e.investigate&&Math.abs(e.floor-e.destinationFloor)<.3&&hypot2(e.investigate.x-at.x,e.investigate.z-at.z)<.4){e.investigate=null;goal=null;
           const nodes=this.storey(upstairs).nodes,graph=this.graphOf(upstairs);
           if(rules&&manner&&mannerArrived(manner,rules)==='hop'){
             const from=this.closest(at,upstairs,ROUTE_SEARCH),hop=from&&traceHop(from.key,heading(manner),nodes,graph);
@@ -754,7 +817,7 @@ export class Enemies {
       }
       if(!goal){
         e.planIn-=activeDt;
-        if(!e.waypoint||Math.hypot(e.waypoint.x-at.x,e.waypoint.z-at.z)<.15||e.planIn<=0){
+        if(!e.waypoint||hypot2(e.waypoint.x-at.x,e.waypoint.z-at.z)<.15||e.planIn<=0){
           this.wander(e,upstairs,blockers);
           // Whoever has an errand and no way yet looks for one again soon: every step of the stroll used to put it off by three seconds.
           if(omniscient)e.planIn=.22;else if(!errand)e.planIn=3;
@@ -763,12 +826,12 @@ export class Enemies {
       }
       if(goal){
         if(graded&&e.kind==='crusher')goal=this.rushLine(e,goal,onStair);
-        const gx=goal.x-at.x,gz=goal.z-at.z,len=Math.hypot(gx,gz);
-        const {order}=e,sweeping=order&&!order.arrived&&e.patrol&&Math.hypot(e.patrol.point.x-at.x,e.patrol.point.z-at.z)>SWEEP_NEAR?order.pace:0;
+        const gx=goal.x-at.x,gz=goal.z-at.z,len=hypot2(gx,gz);
+        const {order}=e,sweeping=order&&!order.arrived&&e.patrol&&hypot2(e.patrol.point.x-at.x,e.patrol.point.z-at.z)>SWEEP_NEAR?order.pace:0;
         const chase=chaseSpeed(e.kind,base.chase,balance.speed,this.difficulty.speed),stroll=Math.max(2.6,base.patrol*movementScale*this.difficulty.speed)*(round?LISTENER_PACE:1);
         let speed:number;
         if(omniscient){
-          const kind=e.kind as FinaleKind,fromAltar=this.ring?Math.hypot(at.x-this.ring.center.x,at.z-this.ring.center.z):0;
+          const kind=e.kind as FinaleKind,fromAltar=this.ring?hypot2(at.x-this.ring.center.x,at.z-this.ring.center.z):0;
           // Hatred's clock also runs backwards, where a distance by time alone would not know which way it went: take the mean of both ends.
           speed=this.humanMotion?2.75:kind==='hatred'?(finaleSpeed(kind,oldTraitTime,this.difficulty.speed)+finaleSpeed(kind,e.traitTime,this.difficulty.speed))/2:finaleDistance(kind,oldTraitTime,activeDt,this.difficulty.speed)/activeDt;
           if(this.ring)speed*=fromAltar<this.ring.radius?this.ring.scale:fromAltar>RITE_CALL_BEYOND?this.ring.call??1:1;
@@ -779,7 +842,7 @@ export class Enemies {
         if(len>.03){
           const desiredFacing=Math.atan2(gx,gz);e.facing=this.humanMotion?turnToward(e.facing,desiredFacing,activeDt,2.4):desiredFacing;
           if(!omniscient){advance(at,gx/len,gz/len,Math.min(dt,len/speed)*speed/SPRINT_SPEED,blockers,stairTravel);e.floor=floorHeightAt(at,e.floor);}
-          else if(this.charge(e,goal,speed,activeDt,stairTravel?blockers.filter(o=>!STAIRS.includes(o)&&!HIGH_STAIRS.includes(o)):blockers,player,playerFloor,targetStair,groundBlockers,upperBlockers,thirdBlockers))caught=true;
+          else if(this.charge(e,goal,speed,activeDt,stairTravel?withoutBoxes(blockers,FLIGHTS):blockers,player,playerFloor,targetStair,groundBlockers,upperBlockers,thirdBlockers))caught=true;
           // Whoever waits for a door is not lost.
           if(errand&&!stairTravel&&!e.doorWait){const step=Math.min(activeDt,.05);this.unsnag(e,errand,upstairs,machines,Math.min(len,speed*step),step);}
         }
@@ -788,8 +851,8 @@ export class Enemies {
     // A report is a finite memory of an actual sighting, never the hidden player's position.
     if(sighting){
       const {source,point,floor}=sighting,signal=source.kind==='watcher'&&this.notice.seconds>0;
-      const responders=this.actors.filter(a=>a!==source&&!a.dormant&&a.brain.mode==='patrol'&&a.brain.reacquireDelay===0&&!a.investigate&&a.manner?.phase!=='giveup'&&onLeash(a,point)&&Math.abs(a.floor-floor)<.3&&Math.hypot(a.position.x-point.x,a.position.z-point.z)<(signal?SIGNAL.radius:56))
-        .sort((a,b)=>Math.hypot(a.position.x-point.x,a.position.z-point.z)-Math.hypot(b.position.x-point.x,b.position.z-point.z)||a.id-b.id).slice(0,source.kind==='watcher'?2:1);
+      const responders=this.actors.filter(a=>a!==source&&!a.dormant&&a.brain.mode==='patrol'&&a.brain.reacquireDelay===0&&!a.investigate&&a.manner?.phase!=='giveup'&&onLeash(a,point)&&Math.abs(a.floor-floor)<.3&&hypot2(a.position.x-point.x,a.position.z-point.z)<(signal?SIGNAL.radius:56))
+        .sort((a,b)=>hypot2(a.position.x-point.x,a.position.z-point.z)-hypot2(b.position.x-point.x,b.position.z-point.z)||a.id-b.id).slice(0,source.kind==='watcher'?2:1);
       for(const a of responders){breakStand(a);a.heard=null;a.investigate=a===responders[0]||!this.notice.seconds?{...point}:this.besidePoint(point,floor,a.position);a.destinationFloor=floor;a.searchTime=signal?SIGNAL.search:12;a.searchBranches=2;a.route=[];a.waypoint=null;a.planIn=0;}
       this.squadCooldown=6;
     }

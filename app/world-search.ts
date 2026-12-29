@@ -23,7 +23,7 @@ import {seededRandom} from './seeded-random.ts';
 import type {ShrineGoal} from './shrine-goal.ts';
 import type {Doors} from './shrine-gameplay.ts';
 import {SPAWN} from './shrine-layout.ts';
-import {segmentHits} from './spatial.ts';
+import {hypot2,segmentHits} from './spatial.ts';
 import {stageLook} from './stage-look.ts';
 import type {StageId} from './stage-profile.ts';
 import {HIGH_STAIRS,floorBand} from './vertical-layout.ts';
@@ -63,7 +63,7 @@ function placeLanterns(list:readonly District[],{layout,enemies,obstacles,enemyW
 function mortals(lamps:House['lamps'],named:House['namedLamps']|undefined,goal:ShrineGoal,sites:readonly Site[]):FateLamp[]{
   const owned=new Set(named?[...named.values()].flat():[]);
   const spots=[SPAWN,goal.altar,...sites.map(s=>s.position)],flights=[...STAIRS,...HIGH_STAIRS];
-  const keep=(p:Position)=>spots.some(s=>Math.hypot(p.x-s.x,p.z-s.z)<KEEP)||flights.some(s=>Math.hypot(Math.max(s.minX-p.x,0,p.x-s.maxX),Math.max(s.minZ-p.z,0,p.z-s.maxZ))<KEEP);
+  const keep=(p:Position)=>spots.some(s=>hypot2(p.x-s.x,p.z-s.z)<KEEP)||flights.some(s=>hypot2(Math.max(s.minX-p.x,0,p.x-s.maxX),Math.max(s.minZ-p.z,0,p.z-s.maxZ))<KEEP);
   return lamps.map((l,id)=>({id,x:l.position.x,z:l.position.z,floor:l.floor,keep:owned.has(id)||keep(l.position)}));
 }
 const holds=(r:Layout['rooms'][number],p:Position)=>p.x>=r.x1*4-2&&p.x<=r.x2*4+2&&p.z>=r.z1*4-2&&p.z<=r.z2*4+2;
@@ -102,10 +102,10 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
     flame.x=eye.x+(x-eye.x)*way;flame.y=eye.y+(y-eye.y)*way;flame.z=eye.z+(z-eye.z)*way;return !lightBlocked(eye,flame,walls)&&!(layout.hill&&!band&&l.floor<UPSTAIRS&&layout.hill(eye.x,eye.z,eye.y,flame.x,flame.z,flame.y-(layout.raised(flame.x,flame.z)??0)));
   };
   /** The altar's own lamp burns whatever the night takes, and its body is no wall to it. */
-  const altarBody=goal.walls[goal.walls.length-1],atAltar=()=>band===0&&Math.hypot(goal.altar.x-here.x,goal.altar.z-here.z)<=LAMP_LIT.radius&&!segmentHits(walls,here.x,here.z,goal.altar.x,goal.altar.z,altarBody);
+  const altarBody=goal.walls[goal.walls.length-1],atAltar=()=>band===0&&hypot2(goal.altar.x-here.x,goal.altar.z-here.z)<=LAMP_LIT.radius&&!segmentHits(walls,here.x,here.z,goal.altar.x,goal.altar.z,altarBody);
   /** How far a lamp shines through the haze of this stage, and whether its storeys look down on each other. */
   const reach=fogReach(stage,stageLook(stage).density,'light'),terraced=stage==='mountain'||stage==='parallel';
-  const inSight=(l:FateLamp)=>Math.hypot(l.x-here.x,l.z-here.z)<reach&&(floorBand(l.floor)===band?shines(l):terraced);
+  const inSight=(l:FateLamp)=>hypot2(l.x-here.x,l.z-here.z)<reach&&(floorBand(l.floor)===band?shines(l):terraced);
   const burning=(district:number)=>{const s=lanterns.states[siteAt[district]];return s==='lit'||s==='homeward';};
 
   function nightOf(omens:readonly OmenId[]){const more=omens.includes('newmoon')?NEW_MOON:0,{dead,cap}=LAMP_FATE[stage],night=new LampFate(gallery?{lamps:mortal,order:[],dead:0,cap:0}:{lamps:mortal,order,dead:dead+more,cap});night.start();return night;}

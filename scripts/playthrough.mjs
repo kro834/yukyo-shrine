@@ -263,7 +263,8 @@ async function play(view,{tour}){
   const still=await measure('standing'),thumb=await measure('moving',i=>device.drive({forward:i%20<16?1:0,turn:Math.sin(i/9)*.1}));await device.stop();await cdp.send('Profiler.disable');const nodes=(await qa('audit',{})).nodes;r.hud={seen,still,thumb,nodes};
   if(check('the profile can tell React apart',seen.react>0,seen.react+' ms while the map opens; needs a server that hands out single files')){check('React stands still for 6 s in 25 ms',still.react<=25,still.react+' ms');check('React with a moving stick in 40 ms',thumb.react<=40,thumb.react+' ms');}check('at most 30 layouts in 6 s',still.layouts<=30,still.layouts);check('at most 140 nodes in play',nodes<=140,nodes);
  };
- const seek=async color=>(await qa('beads')).filter(b=>b.color===color||b.dropped).sort((a,b)=>Number(b.dropped)-Number(a.dropped)||near(a,s)-near(b,s))[0]??null;
+ /** A bead in the hand vanishes from the scene with the next picture, and without pictures not at all. */
+ const taken=new Set(),seek=async color=>(await qa('beads')).filter(b=>b.dropped||b.color===color&&!taken.has(b.id)).sort((a,b)=>Number(b.dropped)-Number(a.dropped)||near(a,s)-near(b,s))[0]??null;
  const total=()=>s.held.blue+s.held.red+s.held.gold;
  const fetch=async color=>{
   for(let i=0;i<10;i++){
@@ -273,7 +274,7 @@ async function play(view,{tour}){
    const end=await walk(bead,{near:.9,until:got});if(end==='caught')continue;
    if(!got()&&end==='there'){// Gold has to be taken by hand.
     await face(bead,.3);for(let k=0;k<4&&!got();k++){await device.tap('use');await move({forward:1},5);}await device.stop();}
-   if(got()){say('took '+bead.id);await screen('bead-'+color);return true;}
+   if(got()){if(!bead.dropped)taken.add(bead.id);say('took '+bead.id);await screen('bead-'+color);return true;}
    if(end==='lost')say('no way to '+bead.id);
   }
   throw new Stop('could not take a '+color+' bead');

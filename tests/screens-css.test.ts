@@ -79,6 +79,8 @@ test('words on a painted place keep a dark edge or a pool, and the notch keeps i
   ['the pause book begins below the notch',/\.pause\{inset:var\(--safe-t\) 0 0;/],
   ['a row of many answers starts where the others do',/\.row\[data-many\]>:first-child\{flex-basis:calc\(\(100% - /],
   ['the ledger fades where it goes on',/\.ledger\{[^}]*mask:linear-gradient\(#000 calc\(100% - 18px\),#0000\)/],
+  ['on a short phone at 150 % 踏み入れる stays on the page and long names take two columns',/\(height<700px\)\{\.choice\{gap:var\(--d4\)\}\.tile>span:not\(\.sr\)\{white-space:normal;max-height:68cqh/],
+  ['オーケストラ・ツー stands clear of the rank on low screens',/\.goshuin h1\{left:calc\(36\*var\(--u\)\)/],
   ['a night of the records is one row',/\.book-nights div\{display:flex;flex-wrap:wrap;min-height:0\}/],
  ] as const)assert.match(css,rule,what);
 });

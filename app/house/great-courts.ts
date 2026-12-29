@@ -1,4 +1,5 @@
 import type {Motif} from '../corridor-plans.ts';
+import {raiseBigTop} from './big-top.ts';
 import type {Kit} from '../build-kit.ts';
 import type {StageId} from '../stage-profile.ts';
 import {carousel} from './court-carousel.ts';
@@ -25,5 +26,5 @@ export function* raiseGreatCourts(kit:Kit):Generator<void>{
     const court=courtOf(kit,garden);kit.level(kit.layout.relief.gardens[garden.id].ground);
     if(court.cells.length||garden.motif==='torii')yield* dress(court);kit.air=null;
   }
-  kit.level(0);
+  yield* raiseBigTop(kit);kit.level(0);
 }

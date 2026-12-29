@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {DIR,band,key as cellKey,type Dir} from '../corridor-plans.ts';
+import {DIR,UNDER_CANVAS,band,key as cellKey,type Dir} from '../corridor-plans.ts';
 import {leafCard} from '../garden-materials.ts';
 import {seededRandom} from '../seeded-random.ts';
 import type {Wall} from '../shrine-layout.ts';
@@ -41,13 +41,15 @@ function* survey(kit:Kit):Generator<void,Map<string,Side>>{
   // A deck over either side of the wall ends it: over the garden it would stand in the deck, over the house there is no roof to build.
   const lidOver=(garden:number,gx:number,gz:number,x=gx,z=gz)=>{const g=plan.gardens[garden];return cellUnderDeck(x,z)||cellUnderDeck(gx,gz)?UNDER_DECK:g.sky?null:relief.gardens[garden].ground+(LID[stage]??4.5)+.05;};
   let seen=0;
+  // Behind the canvas of the seats there is no house front.
+  const canvas=(garden:number)=>garden>=0&&UNDER_CANVAS.has(plan.gardens[garden].motif);
   for(const e of plan.edges){
-    if(++seen%200===0)yield;const c=layout.grid.get(cellKey(e.x,e.z));if(!c)continue;const cover=covers.get(cellKey(e.x,e.z));
+    if(canvas(e.garden))continue;if(++seen%200===0)yield;const c=layout.grid.get(cellKey(e.x,e.z));if(!c)continue;const cover=covers.get(cellKey(e.x,e.z));
     sides.set(sideKey(e.x,e.z,e.dir),{x:e.x,z:e.z,dir:e.dir,garden:e.garden,what:'rail',level:cover?.level??crest(layout,e.x,e.z),top:cover?.h??(c.sky?0:c.h),roof:cover?'full':null,lid:null});
   }
   yield;seen=0;
   for(const w of layout.walls){
-    if(w.garden===undefined||w.open)continue;if(++seen%120===0)yield;const [x,z]=insideOf(w),dir=dirOf(-w.insideX,-w.insideZ),c=layout.grid.get(cellKey(x,z));if(!c||taken(x+DIR[dir][0],z+DIR[dir][1]))continue;
+    if(w.garden===undefined||w.open||canvas(w.garden))continue;if(++seen%120===0)yield;const [x,z]=insideOf(w),dir=dirOf(-w.insideX,-w.insideZ),c=layout.grid.get(cellKey(x,z));if(!c||taken(x+DIR[dir][0],z+DIR[dir][1]))continue;
     const lane=openLane(stage,c),lid=lidOver(w.garden,x+DIR[dir][0],z+DIR[dir][1],x,z),level=crest(layout,x,z),
       // One bay of rock among roofs is a slab on edge: caves have a cliff only where the garden itself lies under rock or a deck.
       rock=w.kind==='cave'&&c.section!=='room'&&lid!==null&&!circus&&!kit.gothic&&!kit.hotel;

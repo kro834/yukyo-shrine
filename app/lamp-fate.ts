@@ -1,3 +1,4 @@
+import {hypot2} from './spatial.ts';
 import type {Position} from './movement.ts';
 import type {StageId} from './stage-profile.ts';
 import {floorBand} from './vertical-layout.ts';
@@ -22,7 +23,7 @@ function servedBy(nodes:ReadonlyMap<string,Position>,graph:ReadonlyMap<string,re
  return lamp=>{
   // The lamp's own cell, otherwise the nearest free one beside it: a lamp often hangs over a pillar or a table.
   const cx=Math.round(lamp.x/CELL),cz=Math.round(lamp.z/CELL);let start=-1,best=Infinity;
-  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const id=ids.get((cx+dx)+','+(cz+dz));if(id===undefined)continue;const far=dx||dz?1+Math.hypot(spots[id].x-lamp.x,spots[id].z-lamp.z):0;if(far<best){best=far;start=id;}}
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const id=ids.get((cx+dx)+','+(cz+dz));if(id===undefined)continue;const far=dx||dz?1+hypot2(spots[id].x-lamp.x,spots[id].z-lamp.z):0;if(far<best){best=far;start=id;}}
   if(start<0)return new Int32Array(0);
   seen[start]=++round;queue[0]=start;let size=1;
   for(let step=0,head=0;step<KEEP_STEPS;step++)for(const end=size;head<end;head++)for(let i=first[queue[head]];i<first[queue[head]+1];i++){const to=next[i];if(seen[to]!==round){seen[to]=round;queue[size++]=to;}}
@@ -68,7 +69,7 @@ export class LampFate{
  takeRoom(room:{x1:number;x2:number;z1:number;z2:number}|null,at:Position){
   if(!room)return;const inside=(l:FateLamp)=>l.x>=room.x1*CELL-CELL/2&&l.x<=room.x2*CELL+CELL/2&&l.z>=room.z1*CELL-CELL/2&&l.z<=room.z2*CELL+CELL/2;
   // What is not in the order may not go: somebody would be left in the dark.
-  let best:number|null=null,near=Infinity;for(const id of this.order){const l=this.lamps.get(id)!;if(this.out.has(id)||!inside(l))continue;const far=Math.hypot(l.x-at.x,l.z-at.z);if(far<near){near=far;best=id;}}
+  let best:number|null=null,near=Infinity;for(const id of this.order){const l=this.lamps.get(id)!;if(this.out.has(id)||!inside(l))continue;const far=hypot2(l.x-at.x,l.z-at.z);if(far<near){near=far;best=id;}}
   if(best===null)return;const known=this.doomed.findIndex(d=>d.id===best);if(known>=0)this.doomed.splice(known,1);this.doomed.unshift({id:best,taken:true});
  }
  /** Lamps that go out now. A few gutter before the visitor's eyes after each toll; the others wait until nobody looks. */
@@ -87,7 +88,7 @@ export class LampFate{
  nearest(p:Position,floor:number,radius:number,clear?:(lamp:FateLamp)=>boolean):FateLamp|null{
   const band=floorBand(floor),x2=Math.round((p.x+radius)/CELL),z2=Math.round((p.z+radius)/CELL);let best:FateLamp|null=null,near=radius;
   for(let x=Math.round((p.x-radius)/CELL);x<=x2;x++)for(let z=Math.round((p.z-radius)/CELL);z<=z2;z++)for(const l of this.byCell.get(x*ROW+z)??NONE){
-   if(this.out.has(l.id)||floorBand(l.floor)!==band)continue;const far=Math.hypot(l.x-p.x,l.z-p.z);if(far<=near&&(!clear||clear(l))){near=far;best=l;}
+   if(this.out.has(l.id)||floorBand(l.floor)!==band)continue;const far=hypot2(l.x-p.x,l.z-p.z);if(far<=near&&(!clear||clear(l))){near=far;best=l;}
   }
   return best;
  }

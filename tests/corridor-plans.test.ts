@@ -94,6 +94,11 @@ test('no floor but a bridge is open to both hands, and a few houses stay blind',
 test('every ceiling clears the tallest mask, and none rises into a deck',()=>each((w,plan)=>{
  for(const c of plan.cells){if(c.h<2.8-1e-6)assert.fail(`${w.id}: ${c.h} at ${c.x},${c.z}`);if(c.h>4.5&&deck(c.x,c.z)&&!['stair','room','rail'].includes(c.section))assert.fail(`${w.id}: ${c.h} below a deck at ${c.x},${c.z}`);}
 }));
+test('seven stages have their courts and open sides, two have none, and no bridge goes bare where there is no sky',()=>each((w,plan)=>{
+ const closed=w.stage==='parallel'||w.stage==='mountain',sky=['shrine','outer','circus','error'].includes(w.stage),courts=plan.gardens.filter(g=>g.type==='court').length;
+ if(closed){assert.equal(plan.gardens.length+plan.edges.length,0,w.id);assert.deepEqual(plan.bridges.filter(b=>b.style!=='roofed'&&b.style!=='moon').map(b=>b.style),[],w.id);return;}
+ assert.ok(courts>=4&&plan.edges.filter(e=>e.bay==='rail').length>100,`${w.id}: ${courts} courts`);if(!sky)assert.ok(plan.gardens.every(g=>!g.sky)&&plan.bridges.every(b=>b.style!=='bare'),w.id+': night indoors');
+}));
 test('no garden is a floor, every great court stands once, and every stone lantern stands in its garden',()=>each((w,plan)=>{
  for(const g of plan.gardens){for(const [x,z] of g.cells)if(plan.grid.has(key(x,z)))assert.fail(`${w.id}: garden on floor at ${x},${z}`);if(g.lamp)assert.ok(g.cells.some(([x,z])=>x===g.lamp![0]&&z===g.lamp![1]),w.id+': a lantern outside garden '+g.id);}
  const {pool}=plan;if(pool)for(const u of [0,1])for(const v of [0,1])assert.ok(plan.gardens.some(g=>g.type==='court'&&g.cells.some(([x,z])=>x===(pool.x-2)/4+u&&z===(pool.z-2)/4+v)),w.id+': the pool on dry land');

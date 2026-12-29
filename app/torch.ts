@@ -32,7 +32,7 @@ export class Torch{
  /** On or off, as the visitor left it. */
  visible=true;
  readonly beam=new THREE.SpotLight('#edf1ee',POWER,REACH,CONE,.4,2);
- private readonly aim=new THREE.Quaternion();private readonly from=new THREE.Vector3(NaN,0,0);private level=0;private warm=true;private hold=NaN;private land=NaN;private fired=Infinity;private soft=false;private uniforms:LampFieldUniforms|null=null;
+ private readonly aim=new THREE.Quaternion();private readonly from=new THREE.Vector3(NaN,0,0);private level=0;private warm=true;private hold=NaN;private land=NaN;private fired=Infinity;private soft=false;private low=1;private uniforms:LampFieldUniforms|null=null;
  constructor(scene:THREE.Scene){
   const s=this.beam.shadow;this.beam.map=createFlashlightOptics();this.beam.castShadow=true;s.mapSize.set(1024,1024);s.bias=-.00015;s.normalBias=.03;s.camera.near=.1;s.camera.far=REACH;s.autoUpdate=false;s.needsUpdate=true;
   scene.add(this.beam,this.beam.target);
@@ -64,7 +64,8 @@ export class Torch{
   const free=o.free===undefined||!Number.isFinite(o.free)?NaN:Math.min(REACH,Math.max(0,o.free)),power=torchPower(free);
   if(jump||Number.isNaN(this.hold))this.hold=power;else this.hold+=(power-this.hold)*(1-Math.exp(-step/HOLD));
   if(jump||Number.isNaN(this.land)||Number.isNaN(free))this.land=free;else this.land+=(free-this.land)*(1-Math.exp(-step/.06));
-  const burst=spent(this.fired),steady=this.hold*this.level*share(o.dim,1);this.fired+=step;
+  const dim=share(o.dim,1);if(jump)this.low=dim;else this.low+=(dim-this.low)*(1-Math.exp(-step*9));
+  const burst=spent(this.fired),steady=this.hold*this.level*this.low;this.fired+=step;
   beam.intensity=steady+(Math.max(steady,burstPower(this.soft,this.hold))-steady)*burst;beam.angle=CONE+(BURST-CONE)*burst;
   right.set(1,0,0).applyQuaternion(camera.quaternion);beam.position.copy(camera.position).addScaledVector(right,.16+.012*body*Math.sin(stride));beam.position.y-=.20+.010*body*Math.cos(stride*2);
   ahead.set(0,0,-1).applyQuaternion(this.aim);

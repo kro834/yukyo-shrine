@@ -35,16 +35,23 @@ function raise(stage:StageId,seed:number){
 // Not the first numbers that come to hand: in each of these a red bead once lay behind a gate, and together they have the turning drum, the low house, the circus, the mountain railway and the wide doors of the hotel.
 const HOUSES=([['outer',1],['circus',4],['mountain',8],['ultrareal',7]] as const).map(([stage,seed])=>raise(stage,seed));
 
-test('nothing one looks for lies behind a gate that a bell shuts, in water or in a low passage, and nobody lives there',()=>{
- let kept=0;const barred=(h:typeof HOUSES[number],p:Position)=>h.gated.has(cellOf(p))||h.layout.structures.reserved(Math.round(p.x/4),Math.round(p.z/4));
- /** A blue bead keeps its room when a structure takes that over: it may share a cell with water or a low place, never the spot. */
- const inWater=(h:typeof HOUSES[number],p:Position)=>{const own=h.layout.structures.placed[h.layout.structures.at(Math.round(p.x/4),Math.round(p.z/4))];if(!own)return false;const q=own.local(p.x,p.z);return own.plan.zones.some(z=>['low','wade','reserved'].includes(z.kind)&&z.rects.some(([a,b,c,d])=>q.x>a-.2&&q.x<c+.2&&q.z>b-.2&&q.z<d+.2));};
- for(const h of HOUSES){assert.ok(h.gated.size>0);for(const c of h.layout.walked)if(h.layout.structures.reserved(c.x,c.z))kept++;
-  for(const [what,list] of [['bead',h.beads],['mirror',h.mirrorPickups],['note',h.notes],['tool',h.itemPickups]] as const)for(const t of list)if(!t.floor&&('color' in t&&t.color==='blue'?h.gated.has(cellOf(t.position))||inWater(h,t.position):barred(h,t.position)))assert.fail(`${h.id}: ${what} ${'id' in t?t.id:''} on ${cellOf(t.position)}`);
-  for(const e of h.enemies.actors)if(e.homeFloor<1&&barred(h,e.home))assert.fail(`${h.id}: ${e.kind} lives on ${cellOf(e.home)}`);
+test('nothing one looks for lies behind a gate that a bell shuts, and nobody lives there',()=>{
+ for(const h of HOUSES){assert.ok(h.gated.size>0);
+  for(const [what,list] of [['bead',h.beads],['mirror',h.mirrorPickups],['note',h.notes],['tool',h.itemPickups]] as const)for(const t of list)if(!t.floor&&h.gated.has(cellOf(t.position)))assert.fail(`${h.id}: ${what} ${'id' in t?t.id:''} on ${cellOf(t.position)}`);
+  for(const e of h.enemies.actors)if(e.homeFloor<1&&h.gated.has(cellOf(e.home)))assert.fail(`${h.id}: ${e.kind} lives on ${cellOf(e.home)}`);
   assert.ok(!h.gated.has(cellOf(h.goal.altar)));for(const s of h.lanterns)assert.ok(!h.gated.has(s.cell),h.id+' lantern '+s.cell);
  }
- assert.ok(kept>5,'structures keep some cells for themselves: '+kept);
+});
+test('nothing lies in water or in a low passage of a structure, and nobody lives there',()=>{
+ // In 外縁/3 a mask and in サーカス/5 a mirror would, if the places where masks go were not told of the kept cells.
+ for(const h of [...HOUSES,...([['outer',3],['circus',5]] as const).map(([stage,seed])=>({...furnished(evening(stage,seed)),id:stage+'/'+seed}))]){
+  const {structures}=h.layout,x=(p:Position)=>Math.round(p.x/4),z=(p:Position)=>Math.round(p.z/4),kept=(p:Position)=>structures.reserved(x(p),z(p));assert.ok(h.layout.walked.some(c=>structures.reserved(c.x,c.z)),h.id);
+  /** A blue bead keeps its room when a structure moves in: it may share a cell with a low place, never the spot. */
+  const wet=(p:Position)=>{const own=structures.placed[structures.at(x(p),z(p))];if(!own)return false;const q=own.local(p.x,p.z);return own.plan.zones.some(o=>['low','wade','reserved'].includes(o.kind)&&o.rects.some(([a,b,c,d])=>q.x>a-.2&&q.x<c+.2&&q.z>b-.2&&q.z<d+.2));};
+  for(const b of h.beads)if(!b.floor&&(b.color==='blue'?wet(b.position):kept(b.position)))assert.fail(`${h.id}: ${b.id} on ${cellOf(b.position)}`);
+  for(const t of [...h.mirrorPickups,...h.notes,...h.itemPickups])if(!t.floor&&kept(t.position))assert.fail(`${h.id}: a find on ${cellOf(t.position)}`);
+  for(const e of h.enemies.actors)if(e.homeFloor<1&&kept(e.home))assert.fail(`${h.id}: ${e.kind} lives on ${cellOf(e.home)}`);
+ }
 });
 test('a body gets into every cell of the house and out of it nowhere',()=>{
  for(const {id,layout,body} of HOUSES){

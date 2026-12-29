@@ -1,5 +1,5 @@
 import {openColour,type Blind,type Gate,type MoonDoor,type Movers,type Plane} from './movers.ts';
-import {pointHits} from './spatial.ts';
+import {hypot2,pointHits} from './spatial.ts';
 /** How the three movers move. Pure: bodies and the bell go in, boxes, veils and opening shares come out. A mover never closes on a body, never asks who stands behind it, and never announces an enemy. */
 export type Body={x:number;z:number;vx:number;vz:number;visitor:boolean;/** Seconds of touching before a leaf gives way to a mask; finale pursuers bring .18 and .12. */wait?:number;/** The gated passage in which a mask's way ends, −1 for none: its gates hold back whoever only wants to pass, never somebody who is sent there. */into?:number;/** Stunned, asleep or held by stopped time: it is in the way and pushes nothing. */still?:boolean};
 export type MoverBox={minX:number;maxX:number;minZ:number;maxZ:number;minY?:number;maxY?:number};
@@ -36,7 +36,8 @@ export class LeafPair{
   }
   this.wait=touch?this.wait+dt:0;const least=this.least(bodies),want=!!o.force||hand||pushed||least>0&&this.p>0;
   if(want){if(!this.open&&this.p<=0)this.by=o.force?null:hand?'visitor':'mask';this.open=true;this.idle=0;}else if(this.open&&!o.keep){this.idle+=dt;if(this.idle>LEAF.hold&&!near)this.open=false;}
-  const goal=this.open?1:o.rest??0;this.p=goal>this.p?Math.min(goal,this.p+dt/(o.opening??LEAF.open)):Math.max(goal,Math.min(least,this.p),this.p-dt/(o.closing??LEAF.close));
+  const goal=this.open?1:o.rest??0;if(goal===this.p)return;
+  this.p=goal>this.p?Math.min(goal,this.p+dt/(o.opening??LEAF.open)):Math.max(goal,Math.min(least,this.p),this.p-dt/(o.closing??LEAF.close));
  }
  boxes():MoverBox[]{return this.p>=1?[]:[-1,1].map(s=>this.place(s,{minX:0,maxX:0,minZ:0,maxZ:0,maxY:LEAF.height}));}
  /** Writes where one of the two leaves stands into a box of its own. */
@@ -71,8 +72,8 @@ export class MoverRuntime{
  }
  /** The end has come: everything is open or about to be, and stays so. */
  get ended(){return this.omen>=0;}
- private far(p:Plane){const v=this.visitor;return v?Math.hypot(p.x-v.x,p.z-v.z):Infinity;}
- private crowded(p:Plane){for(const b of this.bodies)if(Math.hypot(b.x-p.x,b.z-p.z)<1.2)return true;return false;}
+ private far(p:Plane){const v=this.visitor;return v?hypot2(p.x-v.x,p.z-v.z):Infinity;}
+ private crowded(p:Plane){for(const b of this.bodies)if(hypot2(b.x-p.x,b.z-p.z)<1.2)return true;return false;}
  private tell(what:HouseCue['what'],by:HouseCue['by'],p:Plane){this.told.push({kind:'house',what,by,x:p.x,z:p.z});}
  /** The list is the same one every time and holds until the next step. */
  step(dt:number,live:number,bodies:readonly Body[],night:NightState):readonly HouseCue[]{
@@ -96,15 +97,15 @@ export class MoverRuntime{
  /** The bell gates. On a first night a bell in the first three minutes leaves them alone. */
  private stepGates(dt:number,live:number,night:NightState,quiet:boolean){
   if(night.tolls!==this.rung){
-   if(!quiet&&this.omen<0){this.swapped++;for(const b of this.blinds)if(!isFinite(b.start)&&b.blind.lot<this.swapped&&b.blind.lot<2)b.start=this.time+BLIND.delay+(night.origin?Math.hypot(b.blind.x-night.origin.x,b.blind.z-night.origin.z):0)/BLIND.wave;}
+   if(!quiet&&this.omen<0){this.swapped++;for(const b of this.blinds)if(!isFinite(b.start)&&b.blind.lot<this.swapped&&b.blind.lot<2)b.start=this.time+BLIND.delay+(night.origin?hypot2(b.blind.x-night.origin.x,b.blind.z-night.origin.z):0)/BLIND.wave;}
    this.rung=night.tolls;
   }
   // First every new way opens; only then do routes change over and the old ways close. Beside somebody who is being chased nothing moves in either direction, and the whole swap waits.
   const called=openColour(this.swapped,this.omen>=0);let ready=true;for(const {gate,pair} of this.gates)if((called==='both'||gate.colour===called)&&pair.p<GATE.free)ready=false;
-  if(ready)this.open=called;this.creep=night.warning?Math.min(1,this.creep+live/2):0;
+  const hand=dt>live?dt:live;if(ready)this.open=called;this.creep=night.warning?Math.min(1,this.creep+live/2):0;
   for(let i=0;i<this.gates.length;i++){
    const {gate,pair}=this.gates[i],way=this.gateWays[i],own=called==='both'||gate.colour===called,p=pair.p,still=this.omen<0&&night.chased&&(p===0||p>=GATE.free)&&this.far(gate)<GATE.calm,stays=own?!still||p>0:!ready||still&&p>0;
-   way.force=stays;way.opening=own?GATE.swing:LEAF.open;way.closing=this.swinging.has(gate)?GATE.swing:LEAF.close;pair.step(stays?live:Math.max(dt,live),this.bodies,way);if(own)pair.by=null;
+   way.force=stays;way.opening=own?GATE.swing:LEAF.open;way.closing=this.swinging.has(gate)?GATE.swing:LEAF.close;pair.step(stays?live:hand,this.bodies,way);if(own)pair.by=null;
    if(!own&&p>=GATE.free&&pair.p<p&&!night.warning&&!pair.by)this.swinging.add(gate);if(pair.p===0)this.swinging.delete(gate);
    // The leaves that will close lean in by a hand's breadth while the bell gathers.
    if(own&&night.warning&&this.omen<0&&!quiet&&p>=GATE.free&&!still&&!this.crowded(gate))pair.p=1-GATE.creep/LEAF.travel*this.creep;

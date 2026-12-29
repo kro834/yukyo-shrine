@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {DIR,type Dir} from '../corridor-plans.ts';
+import {DIR,UNDER_CANVAS,type Dir} from '../corridor-plans.ts';
 import {ALL,NY,PY} from '../static-batch.ts';
 import type {Cell} from '../shrine-layout.ts';
 import type {StageId} from '../stage-profile.ts';
@@ -35,7 +35,8 @@ export function* raiseRails(kit:Kit):Generator<void>{
   const {edges,covers}=openSides(layout),skin=SKIN(stage),taken=(x:number,z:number)=>(layout.structures?.at(x,z)??-1)>=0;
   for(const cell of layout.cells){
     const k=cell.x+','+cell.z,own=edges.get(k),cover=covers.get(k),bridge=cell.section==='bridge';
-    if(!own&&!bridge||taken(cell.x,cell.z))continue;
+    // The ring has a fence of its own (big-top.ts) and the canopy for a roof.
+    if(!own&&!bridge||taken(cell.x,cell.z)||own?.some(e=>UNDER_CANVAS.has(layout.plan.gardens[e.garden].motif)))continue;
     if(bridge)buildDeck(kit,cell);
     for(const edge of own??[]){
       const l=turnAt(layout,edge,-1),r=turnAt(layout,edge,1),bay:Bay={edge,frame:edgeFrame(kit,cell.x,cell.z,edge.dir),cell,ends:[l[0],r[0]],beside:[l[1],r[1]],skin};

@@ -153,3 +153,25 @@ test('no slit opens in the circus between a canvas wall and the cloth over it',(
   }
   assert.ok(high>20,'high '+high);
 });
+test('no two faces of the ceilings, beams and gates lie in one plane and flicker, and an open rib of the Gothic hall ends on a corbel',()=>{
+  const FACE=[[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]] as const;let faces=0;
+  for(const [stage,seed] of [['shrine',7],['orchestra',1]] as const){
+    const planes=new Map<string,{material:string;at:string;lo:readonly number[];hi:readonly number[]}[]>(),found:string[]=[];let corbels=0;
+    raised(stage,seed,function*(kit:Kit){
+      const {box,geometry}=kit.batch;
+      kit.batch.box=(m,x,y,z,w,h,d,uv,mask=63,style)=>{
+        const mid=[x,y,z],half=[w/2,h/2,d/2];
+        if(y>2.4)FACE.forEach(([axis,sign],f)=>{
+          if(!(mask>>f&1))return;faces++;const [a,b]=[0,1,2].filter(i=>i!==axis),lo=[mid[a]-half[a],mid[b]-half[b]],hi=[mid[a]+half[a],mid[b]+half[b]],plane=(mid[axis]+sign*half[axis]).toFixed(3),k=[f,plane,Math.round(x/4),Math.round(z/4)].join(),list=planes.get(k)??planes.set(k,[]).get(k)!;
+          for(const o of list){const area=Math.max(0,Math.min(hi[0],o.hi[0])-Math.max(lo[0],o.lo[0]))*Math.max(0,Math.min(hi[1],o.hi[1])-Math.max(lo[1],o.lo[1]));/* Two ends of one stuff side by side look like one; where two beams cross, the grain of their undersides does not. */if(area>(f===3?.015:o.material===m?.06:.03))found.push(`${stage} ${seed} ${m} and ${o.material} in ${k}: ${area.toFixed(2)} m²`);}
+          list.push({material:m,at:k,lo,hi});
+        });
+        box.call(kit.batch,m,x,y,z,w,h,d,uv,mask,style);
+      };
+      kit.batch.geometry=(m,g)=>{if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox!;if(m==='stone'&&Math.abs(b.min.y-3.08)<.01&&Math.abs(b.max.y-3.52)<.01)corbels++;geometry.call(kit.batch,m,g);};
+      yield* both(kit);
+    });
+    assert.deepEqual(found.slice(0,12),[]);if(stage==='orchestra')assert.ok(corbels>100,'corbels '+corbels);
+  }
+  assert.ok(faces>2000,'faces '+faces);
+});

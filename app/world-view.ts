@@ -55,6 +55,8 @@ const FIGURES_TO=[80,125] as const;
 const LAMP_SHADOW=11;
 /** How far ahead the flashlight feels for a wall. */
 const TORCH_FEELS=36;
+/** Share of the lamp that still reaches the house while the map is held into its light. */
+const READING=.6;
 /** Share of the finest shape that a figure has on a phone. */
 const PHONE_FIGURES=.58;
 const developing=!!(import.meta as unknown as {env?:{DEV?:boolean}}).env?.DEV;
@@ -134,7 +136,7 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   /** A lamp held close to a wall or to the floor must not burn it out. */
   const carryTorch=(dt:number,view:ViewNow)=>{
     way.set(0,0,-1).applyQuaternion(camera.quaternion);const {x,y,z}=camera.position,fall=way.y<0?(y-now.elevation)/-way.y:Infinity;
-    torch.update(camera,dt,{sway:view.sway,stride:view.stride,still:view.reducedMotion,free:Math.min(fall,rayDistance(now.collision(),x,y,z,way.x,way.y,way.z,TORCH_FEELS)),lift:heights.eye(x,z,y)});
+    torch.update(camera,dt,{sway:view.sway,stride:view.stride,still:view.reducedMotion,dim:view.map?READING:undefined,free:Math.min(fall,rayDistance(now.collision(),x,y,z,way.x,way.y,way.z,TORCH_FEELS)),lift:heights.eye(x,z,y)});
   };
   const feel=(dt:number,view:ViewNow)=>{
     const {danger}=now,felt=mood.step(dt,{state:view.menu||goal.completed?'none':danger.state,gaze:goal.completed?0:danger.gaze,distance:danger.distance,timeStop:goal.completed?0:timeStop.remaining,gallery:now.mode==='gallery',

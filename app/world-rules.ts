@@ -25,7 +25,7 @@ import {createRunStructures} from './run-structures.ts';
 import {createThreat} from './run-threat.ts';
 import {createTools} from './run-tools.ts';
 import {GOAL} from './shrine-goal.ts';
-import {rayHits} from './spatial.ts';
+import {hypot2,rayHits} from './spatial.ts';
 import {stageRules} from './stage-profile.ts';
 import type {MoodInput} from './screen-mood.ts';
 import type {Run,RulesView,SearchStep} from './world-contract.ts';
@@ -64,7 +64,8 @@ export function createRules(site:Site){
   const occupants=()=>{
     let n=0;const stand=(x:number,z:number,y:number)=>{const o=crowd[n]??={x:0,z:0,y:0};n++;o.x=x;o.z=z;o.y=y+EYES;};
     if(!circus!.riding)stand(camera.position.x,camera.position.z,now.elevation);
-    if(now.mode!=='gallery'&&stage!=='mountain')for(const e of enemies.actors)stand(e.position.x,e.position.z,e.floor);
+    // A sleeper on the rails would hold a passenger for good: no bell wakes it as long as somebody rides.
+    if(now.mode!=='gallery'&&stage!=='mountain')for(const e of enemies.actors)if(!e.dormant||!circus!.riding)stand(e.position.x,e.position.z,e.floor);
     crowd.length=n;return crowd;
   };
   /** Everybody who can push a leaf of the house or stand in its way; one list, and one body each for as long as the house stands. */
@@ -85,7 +86,7 @@ export function createRules(site:Site){
   /** Which bridges the masks may count on. */
   const openWays=()=>{ways=movers.open;const sheet=search.map();if(sheet)sheet.open=ways;enemies.shutPassages(p=>passageShut(p,ways),layout.movers.pairs.length*2);};
   const inSight=(p:Position)=>{
-    const {x,y,z}=camera.position,dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz),k=Math.max(0,1-.6/Math.max(d,.6));
+    const {x,y,z}=camera.position,dx=p.x-x,dz=p.z-z,d=hypot2(dx,dz),k=Math.max(0,1-.6/Math.max(d,.6));
     return d<=SWAP.near&&(-Math.sin(camera.rotation.y)*dx-Math.cos(camera.rotation.y)*dz)>=SWAP.view*d&&!rayHits(now.walls,x,y,z,x+dx*k,1.5,z+dz*k);
   };
   /** What of it reaches ear and eye. Not one of these cues comes from a mask. */

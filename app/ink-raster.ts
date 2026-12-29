@@ -127,7 +127,7 @@ export function northOf(view:MapView,inset:number):{x:number;y:number}{
 export const inkTransform=(v:MapView)=>{const k=v.cell/CELL_PX,at=(c:number)=>-(c+HALF+.5)*CELL_PX;return `translate(${v.cx.toFixed(2)}px,${v.cy.toFixed(2)}px) rotate(${v.turn.toFixed(4)}rad) scale(${k.toFixed(4)}) translate(${at(v.x).toFixed(2)}px,${at(v.z).toFixed(2)}px)`;};
 /** What only the holder of the sheet knows. */
 export type MapSay={/** Which bell gates stand open, how it was before the last bell, and how far the change has come through the paper, 0 to 1. */open?:OpenGates;was?:OpenGates;bled?:number;
- /** Where on the canvas the visitor's own mark lies; names keep clear of it. */me?:{x:number;y:number}|null;/** The sheet lies still: a name may take its second place. */still?:boolean};
+ /** Where on the canvas the visitor's own mark lies; names keep clear of it. */me?:{x:number;y:number}|null;/** Where the letter of the north lies over the sheet. */north?:{x:number;y:number}|null;/** The sheet lies still: a name may take its second place. */still?:boolean};
 const QUIET:MapSay={};
 /** The list of openings is the same object until the ink changes; walking on known ground needs no new thought. */
 const posts=new WeakMap<object,ReturnType<typeof signposts>>(),postsOf=(ink:Ink)=>{const list=ink.frontier();let p=posts.get(list);if(!p)posts.set(list,p=signposts(ink));return p;};
@@ -148,9 +148,9 @@ const inside=(margin:number)=>spot.x>-margin&&spot.y>-margin&&spot.x<view_.width
 function aside(/** Pixels by which it is wider than a thing. */own=0){
  for(let tries=0,moved=true;moved&&tries<3;tries++){moved=false;for(let i=0;i<fixed.n;i++){const a=fixed.x[i],b=fixed.y[i],far=fixed.r[i]+own,dx=spot.x-a,dy=spot.y-b,d=Math.hypot(dx,dy);if(d>=far-.01)continue;moved=true;if(d<1){spot.x=a+(cos+sin)*far*.7072;spot.y=b+(sin-cos)*far*.7072;}else{spot.x=a+dx/d*far;spot.y=b+dy/d*far;}}}
 }
-/** Free pixels round an upright box; negative where something lies on it. */
+/** Free pixels round an upright box; negative where something lies on it, the more the deeper: an opening smaller than the box would otherwise pass for one that only touches it. */
 function room(x:number,y:number,w:number,h:number,me:MapSay['me']){
- const {width,height,pin}=view_,gap=(a:number,b:number,r:number)=>Math.hypot(Math.max(0,Math.abs(a-x)-w),Math.max(0,Math.abs(b-y)-h))-r;
+ const {width,height,pin}=view_,gap=(a:number,b:number,r:number)=>{const u=Math.abs(a-x)-w,v=Math.abs(b-y)-h;return (u>0&&v>0?Math.hypot(u,v):Math.max(u,v))-r;};
  let free=Math.min(x-w,y-h,width-x-w,height-y-h)-pin*.55;for(let i=0;i<taken.n&&free>-9;i++)free=Math.min(free,gap(taken.x[i],taken.y[i],taken.r[i]));for(let i=0;i<holes.n&&free>-9;i++)free=Math.min(free,gap(holes.x[i],holes.y[i],holes.r[i]));return me?Math.min(free,gap(me.x,me.y,pin*.6)):free;
 }
 /** Words give way: they fade as something comes near, so that nothing flickers while the sheet turns. On a sheet that lies still half a word would only look like a mistake. */
@@ -171,6 +171,9 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
   const {x,y}=at(m.x/4,m.z/4),r=m.radius/4*view.cell;if(!inside(r))continue;
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.globalAlpha=.16;ctx.fillStyle=skin.danger;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=skin.danger;ctx.lineWidth=Math.max(1.5,pin*.1);ctx.setLineDash([pin*.42,pin*.22]);ctx.stroke();ctx.setLineDash([]);
  }else if(m.kind==='lantern'||m.kind==='clue'){at(m.x/4,m.z/4);fixed.add(spot.x,spot.y,pin*1.25);if(m.kind==='lantern')stroke(m,fixed,pin*.85);}
+ if(say.north)taken.add(say.north.x,say.north.y,pin*.75);
+ // The stones of the bell gates step aside for nothing: where they lie is what they say. So everything else does.
+ if(sketch)for(const m of sketch.marks)if(m.kind==='gate'&&shown(ink,m)){at(m.x,m.z);if(inside(pin))fixed.add(spot.x,spot.y,stone*1.3+pin*.55);}
  // First everything finds its place, then it is drawn. Kana keep theirs and lie on top. A thing under one moves aside, an opening under either is left out; nothing is cut in half by the frame.
  // Plates are the largest marks: they go before the things, which then step aside from them too.
  for(const m of marks){
@@ -190,7 +193,6 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
   if(marks.some(m=>m.kind==='bead'&&(m.colour??'blue')===colour&&m.x/4>=r.x1-.5&&m.x/4<=r.x2+.5&&m.z/4>=r.z1-.5&&m.z/4<=r.z2+.5))continue;
   aside();fixed.add(spot.x,spot.y,pin*.7);taken.add(spot.x,spot.y,pin*.4);spots.x[spots.n-1]=spot.x;spots.y[spots.n-1]=spot.y;
  }
- // The stones of the bell gates lie on their doorsteps and step aside for nothing: where they lie is what they say.
  const gates=taken.n;if(sketch)for(const m of sketch.marks){if(m.kind!=='gate'||!shown(ink,m))continue;at(m.x,m.z);if(inside(edge))taken.add(spot.x,spot.y,stone*1.3);}
  // On a small sheet neighbouring openings run together: then one of them speaks for both.
  const r=Math.max(3.2,Math.min(pin*.26,view.cell*.44));
@@ -236,14 +238,15 @@ function house(ctx:CanvasRenderingContext2D,n:SketchName,skin:Readonly<MapSkin>,
  const write=(text:string,x:number,top:number,px:number)=>{ctx.font=`600 ${px.toFixed(1)}px ${skin.serif}`;ctx.lineWidth=px*.34;for(const pass of [0,1])for(let i=0;i<text.length;i++){const y=top+(i+.5)*px*1.06;if(pass)ctx.fillText(text[i],x,y);else ctx.strokeText(text[i],x,y);}};
  write(what,x-(place?small/2:0),y-h,px);if(place)write(place,x+px/2,y-h,small);ctx.globalAlpha=1;
 }
-/** The name of a structure under its plate; as far as something lies there, above it. */
+/** The name of a structure under its plate; as far as something lies there, above it, and on a sheet that lies still beside it. */
 function caption(ctx:CanvasRenderingContext2D,x:number,y:number,m:Extract<MapMark,{kind:'plate'}>,box:number,skin:Readonly<MapSkin>,say:MapSay){
  const text=m.name!,px=Math.max(11,view_.pin*.56),w=text.length*px/2,h=px*.55,down=box*.5+px*.8,mark=taken.n;
  // Its own arrow is no place for its name.
  const a=arrowOf(m,view_.turn);if(a!==null){const side=m.rise?box*.36:0;for(const t of [.75,1])taken.add(x+side+Math.sin(a)*box*t,y-Math.cos(a)*box*t,box*.2);}
- const low=faint(room(x,y+down,w,h,say.me)+3,say.still),high=(1-low)*faint(room(x,y-down,w,h,say.me)+3,say.still);taken.n=mark;
+ // While the sheet turns a name may graze its neighbours, otherwise it would never stand still; on the table it has the whole choice.
+ const slack=say.still?0:3,beside=box*.5+px*.45+w,low=faint(room(x,y+down,w,h,say.me)+slack,say.still),high=(1-low)*faint(room(x,y-down,w,h,say.me)+slack,say.still),side=!say.still||low||high?0:room(x+beside,y,w,h,say.me)>=-1?1:room(x-beside,y,w,h,say.me)>=-1?-1:0;taken.n=mark;
  ctx.font=`600 ${px.toFixed(1)}px ${skin.serif}`;ctx.lineJoin='round';ctx.strokeStyle=skin.ground;ctx.lineWidth=px*.34;ctx.fillStyle=skin.gold;
- for(const [b,alpha] of [[y+down,low],[y-down,high]] as const)if(alpha>.05){written(x,b,w,h,alpha);ctx.globalAlpha=alpha;ctx.strokeText(text,x,b);ctx.fillText(text,x,b);}
+ const write=(a:number,b:number,alpha:number)=>{if(alpha<=.05)return;written(a,b,w,h,alpha);ctx.globalAlpha=alpha;ctx.strokeText(text,a,b);ctx.fillText(text,a,b);};write(x,y+down,low);write(x,y-down,high);if(side)write(x+beside*side,y,1);
  ctx.globalAlpha=1;
 }
 /** Where the arrow of a one-way structure points on the canvas, clockwise from up; null: it has none. */

@@ -265,7 +265,7 @@ test('on every upright of the raised decks a rail or a shoe ends where the light
 test('the lamp of the bell deck burns for the bell, for the deck and for the boards under the bell',()=>{
   for(const stage of STAGE_ORDER)for(const turn of [0,3,5]){
     const p=lay(shoro,shoro.plans[0],turn,stage),kit=createBuildKit({stage,seed:7,layout:{} as never,mobile:false,obstacles:[],site:{} as never}),hung:{u:number;v:number;floor:number}[]=[],{fixture}=kit;
-    kit.fixture=(...a:Parameters<typeof fixture>)=>{const at=p.local(a[0],a[2]);hung.push({u:at.x,v:at.z,floor:a[4]});return fixture(...a);};for(const _ of shoro.build(kit,p,{stage,fine:true,random:seededRandom(5)}));
+    kit.fixture=(...a:Parameters<typeof fixture>)=>{const at=p.local(a[0],a[2]);hung.push({u:at.x,v:at.z,floor:a[4]!});return fixture(...a);};for(const _ of shoro.build(kit,p,{stage,fine:true,random:seededRandom(5)}));
     // Over the deck the view counts a lamp to the ground storey; over the shut middle its height alone decides.
     const loft=(q:{u:number;v:number})=>Math.abs(q.u)<2&&Math.abs(q.v)<2,deck=(q:{u:number;v:number})=>q.u>2&&q.u<6&&q.v<2;
     assert.ok(hung.some(q=>loft(q)&&q.floor===4.8),stage+': bell');assert.ok(hung.some(q=>loft(q)&&q.floor===0),stage+': boards under the bell');assert.ok(hung.some(deck),stage+': deck');

@@ -108,6 +108,8 @@ test('every lamp the cord and the bells turn burns on the wall with the candela 
   for(const _ of hanging.build(kit,p,{stage:'parallel',fine:true,random:seededRandom(77)}));
   const hung=kit.lamps(),field=hung.map(l=>Math.max(0,l.power)),ctx=context(),shares={...ctx,power:(name:string,cd:number)=>{for(const id of kit.named.get(name)!)field[id]=Math.max(0,hung[id].power*(cd/(hung[id].power||1)));}} as never,rule=hanging.rule!(p,shares),of=(name:string)=>field[kit.named.get(name)![0]],cord=p.point(1.3,.6+2);
   assert.deepEqual([of('hang-last'),of('hang-low')],[0,6],'as the title shows it, before any rule has spoken');
+  // A lamp built with less than nothing must stay in the light map: handed over to the one real light it would be left out here and burn with nothing there.
+  assert.ok(hung.every(l=>l.power>0||!l.shadowPosition));assert.equal(hung[kit.named.get('hang-last')![0]].power,-5);
   rule.step!(.1,cord,0);assert.deepEqual([of('hang-last'),of('hang-low')],[0,6]);rule.toll!(3);assert.deepEqual([of('hang-last'),of('hang-low'),of('hang-room')],[5,0,0]);
   rule.step!(.5,cord,0);rule.use!(cord,0);assert.ok(field.every(cd=>cd===0));rule.reset!();assert.deepEqual([of('hang-last'),of('hang-low')],[0,6]);
 });

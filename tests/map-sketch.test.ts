@@ -84,6 +84,15 @@ void test('an open gate and a shut one differ in shape, not only in colour',()=>
  // The open white one is filled with light, the open black one is a hole.
  const fills=(black:boolean)=>draw(black,true).filter(l=>l[0]==='=fillStyle').at(-1)![1];assert.notEqual(fills(false),fills(true));
 });
+void test('on the sheet, too, the open gate is the open one and the bar of the other lies across its way',()=>{
+ const {plan,sketch}=house('shrine'),ink=new Ink(plan),both=[0,1].map(n=>of(sketch,'gate').find(g=>g.n===n)!);
+ for(const g of both)for(const open of ['white','black'] as const){
+  const one=new Ink(plan);one.copy(g.by);const {calls,ctx}=recorder();paintMarks(ctx,[],one,view,MAP_SKIN,{open});
+  const x=400+g.x*view.cell,y=400+g.z*view.cell,from=calls.findIndex(c=>c[0]==='arc'&&Math.abs((c[1] as number)-x)<.01&&Math.abs((c[2] as number)-y)<.01),own=calls.slice(from,from+24),bar=own.findIndex((c,i)=>c[0]==='moveTo'&&own[i+1]?.[0]==='lineTo'&&own[i+2]?.[0]==='stroke');assert.ok(from>=0);
+  assert.equal(bar<0,(g.n===0)===(open==='white'));if(bar>=0){const [a,b]=[own[bar],own[bar+1]] as [string,number,number][];assert.ok(Math.abs((g.along?a[2]-b[2]:a[1]-b[1]))<.01,'across the way');}
+ }
+ ink.all();assert.ok(new Set(of(sketch,'gate').map(g=>g.along)).size===2,'both directions occur');
+});
 void test('at the bell the old signs stay under the new ones until these have come through',()=>{
  const {plan,sketch}=house('shrine'),ink=new Ink(plan);ink.all();const arcs=(say:Parameters<typeof paintMarks>[5])=>{const {calls,ctx}=recorder();paintMarks(ctx,[],ink,view,MAP_SKIN,say);return calls.filter(c=>c[0]==='arc').length;};
  const still=arcs({open:'black',was:'black',bled:1}),half=arcs({open:'black',was:'white',bled:.5});assert.ok(of(sketch,'gate').length>0&&half>still);assert.equal(arcs({open:'black',was:'white',bled:1}),still);
@@ -96,6 +105,31 @@ void test('names stand in columns as on the boards, and give way to things',()=>
  const x=400+n.x*8,y=400+n.z*8;assert.equal(words({me:{x,y}}),'','the visitor is never written over');
  assert.equal(words({marks:[{kind:'note',x:n.x*4,z:n.z*4}]}),'','nor is a thing');
 });
+/** An opening is a rhombus of one move and three lines; where they lie, and how large they are. */
+const rhombs=(calls:Call[])=>calls.flatMap((c,i)=>c[0]==='moveTo'&&calls[i+4]?.[0]==='closePath'&&calls[i+1][1]!==c[1]&&calls[i+2][1]===c[1]?[{x:c[1] as number,y:calls[i+1][2] as number,r:(calls[i+1][1] as number)-(c[1] as number)}]:[]);
+void test('no opening is drawn through the name of a structure, however small the sheet',()=>{
+ let written=0,crossed=0;
+ for(const stage of ['shrine','outer','circus','abyss'] as const){
+  const {layout,plan}=house(stage),{plan:{lanterns}}=layout;
+  for(const [k,from] of lanterns.entries())for(const [cell,pin] of [[3.1,16],[6,28]]){
+   const ink=new Ink(plan);for(let i=0;i<plan.cell.length;i++)if(plan.cell[i]&&Math.hypot(i%SPAN-HALF-from[0],(i/SPAN|0)-HALF-from[1])<6+k%7)ink.copy([i]);
+   const {calls,ctx}=recorder();paintMarks(ctx,layout.structures.placed.map(p=>({kind:'plate' as const,x:p.centre.x,z:p.centre.z,sign:p.name[0],used:true,name:p.name})),ink,{...view,cell,pin},MAP_SKIN,{still:true});
+   const open=rhombs(calls),px=Math.max(11,pin*.56);for(const c of calls)if(c[0]==='fillText'&&(c[1] as string).length>1){written++;for(const o of open){const u=Math.abs(o.x-(c[2] as number))-(c[1] as string).length*px/2,v=Math.abs(o.y-(c[3] as number))-px*.55;if(Math.max(u,v)<o.r-2.1)crossed++;}}
+  }
+ }
+ assert.ok(written>100,'names: '+written);assert.equal(crossed,0);
+});
+void test('what lies beside a bell gate steps aside, for where the stone lies is what it says',()=>{
+ const {plan,sketch}=house('shrine'),ink=new Ink(plan);ink.all();
+ for(const g of of(sketch,'gate'))for(const [dx,dz] of [[0,0],[.6,0],[0,-.6]])for(const turn of [0,1]){
+  const {calls,ctx}=recorder(),v={...view,turn};paintMarks(ctx,[{kind:'note',x:(g.x+dx)*4,z:(g.z+dz)*4}],ink,v);const c=Math.cos(turn),n=Math.sin(turn),x=400+(g.x*c-g.z*n)*8,y=400+(g.x*n+g.z*c)*8,to=calls.find(c=>c[0]==='translate');if(!to){assert.ok(Math.max(Math.abs(x-400),Math.abs(y-400))>400-view.pin*2,'only the frame may take it away');continue;}
+  assert.ok(Math.hypot((to[1] as number)-x,(to[2] as number)-y)>=view.pin/2+2.9,'the note hides the gate at '+g.x+','+g.z);
+ }
+});
+void test('the letter of the north cuts no opening in half',()=>{
+ const {plan,sketch}=house('shrine'),ink=new Ink(plan);ink.copy([sketch.names[12].by]);const draw=(north?:{x:number;y:number})=>{const {calls,ctx}=recorder();paintMarks(ctx,[],ink,view,MAP_SKIN,{north});return rhombs(calls);},[first]=draw();
+ assert.ok(first);assert.ok(!draw({x:first.x+view.pin*.5,y:first.y}).some(o=>o.x===first.x&&o.y===first.y));
+});
 void test('a brushed mark keeps its picture',()=>{
  // A square with a hole: two outlines, the inner one the other way round.
  const d=brushPath(['####','#..#','#..#','####']);assert.equal(d.split('Z').length-1,2);assert.equal((d.match(/Q/g)??[]).length,8);
@@ -105,6 +139,14 @@ void test('a brushed mark keeps its picture',()=>{
   let area=0;for(const loop of d.split('Z').filter(Boolean)){const p=[...loop.matchAll(/Q(-?[\d.]+) (-?[\d.]+)/g)].map(m=>[+m[1],+m[2]]);p.forEach(([x,y],i)=>{const [a,b]=p[(i+1)%p.length];area+=(x*b-a*y)/2;});}
   const dabs=rows.join('').split('#').length-1;assert.ok(Math.abs(area-dabs)<dabs*.12+2,kind.id+' '+area+' '+dabs);
  }}
+});
+void test('the twelve moons grow from a sickle to the full one, and a leap points where it leads',()=>{
+ const {plan,sketch}=house('shrine'),ink=new Ink(plan);ink.copy(of(sketch,'moon').flatMap(m=>m.by));const {calls,ctx}=recorder();paintCells(ctx,ink,allCells());
+ // The bright side is half a disc and half an ellipse, which takes away from it until the moon is half full and adds to it afterwards.
+ const light=calls.filter(c=>c[0]==='ellipse'&&(c.at(-3) as number)===Math.PI/2).map(c=>(c.at(-1)?-1:1)*(c[3] as number)/(c[4] as number)),order=of(sketch,'moon').map(m=>m.n);assert.equal(light.length,12);
+ const sorted=light.map((l,i)=>[order[i],l]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]);sorted.forEach((l,i)=>assert.ok(!i||l>sorted[i-1],'phase '+i));assert.ok(sorted[0]<-.7&&Math.abs(sorted[11]-1)<1e-9);
+ const tips=(way:number|undefined,turn:number)=>{const {calls,ctx}=recorder();paintMarks(ctx,[{kind:'plate',x:0,z:0,sign:'舞',used:false,...way===undefined?{}:{way}}],new Ink(plan),{...view,turn});return calls.filter(c=>c[0]==='lineTo').map(c=>[(c[1] as number)-400,(c[2] as number)-400]).sort((a,b)=>Math.hypot(b[0],b[1])-Math.hypot(a[0],a[1]))[0];};
+ for(const [way,turn,x,y] of [[0,0,0,-1],[2,0,1,0],[4,0,0,1],[2,Math.PI/2,0,1]]){const [a,b]=tips(way,turn),far=Math.hypot(a,b);assert.ok(far>view.pin*1.2&&Math.abs(a/far-x)<.01&&Math.abs(b/far-y)<.01,way+' '+turn);}assert.ok(Math.hypot(...tips(undefined,0) as [number,number])<view.pin*1.2,'nothing points out of a structure one leaves as one came');
 });
 void test('HALF of the raster holds every house',()=>{for(const stage of stages){const {sketch}=house(stage);for(const m of sketch.marks)assert.ok(Math.abs(m.x)<=HALF&&Math.abs(m.z)<=HALF);}});
 void test('no sheet is raised in one piece',()=>{
@@ -121,5 +163,5 @@ void test('a hoist has a plate on both sheets it joins, and both are pressed onc
  const look=(x:number,z:number,elevation:number)=>map.look(1,{position:{x,z},yaw:0,elevation,torch:true},()=>false,()=>false),plates=(floor:0|1)=>source.marks(floor).flatMap(m=>m.kind==='plate'?[[m.used,m.rise,m.way]]:[]);
  look(stand.x+4,stand.z,4.8);assert.deepEqual(plates(0),[]);assert.deepEqual(plates(1),[[false,-1,undefined]],'seen from the gallery above');
  look(stand.x,stand.z,0);assert.deepEqual(plates(0),[[true,1,undefined]]);assert.deepEqual(plates(1),[[true,-1,undefined]]);
- map.reset({whole:false,needsLight:false});assert.deepEqual([plates(0),plates(1)],[[],[]]);
+ map.reset({whole:false,needsLight:false});assert.deepEqual([plates(0),plates(1)],[[],[]]);look(stand.x+4,stand.z,4.8);assert.deepEqual(plates(1),[[false,-1,undefined]],'a new night has not stood on anything');
 });

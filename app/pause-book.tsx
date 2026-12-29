@@ -16,7 +16,7 @@ import {PACTS,type PactId} from './pacts';
 import {Sign,type SignName} from './place-backdrop';
 import {PLAY_MODES,modeAids} from './play-mode';
 import type {Preferences} from './preferences';
-import {REST,rested} from './press-clock';
+import {pressedAt,REST,rested} from './press-clock';
 import type {Session} from './screen-flow';
 import {cover} from './seals';
 import {Segments,SettingsPanel} from './settings-panel';
@@ -31,7 +31,7 @@ const DEVICE_WORD:Readonly<Record<Device,string>>={kbm:'キーとマウス',pad:
 function Twice({first,again,onSure}:{first:string;again:string;onSure:()=>void}){
  const [asked,setAsked]=useState(false),since=useRef(0);
  useEffect(()=>{if(!asked)return;const t=setTimeout(()=>setAsked(false),5000);return()=>clearTimeout(t);},[asked]);
- return <button type="button" className="quiet twice" data-asked={asked||undefined} aria-live="polite" onBlur={()=>setAsked(false)} onClick={()=>{const now=performance.now();if(!asked){since.current=now;setAsked(true);}else if(rested(since.current,now,REST.again))onSure();}}>{asked?again:first}</button>;
+ return <button type="button" className="quiet twice" data-asked={asked||undefined} aria-live="polite" onBlur={()=>setAsked(false)} onClick={e=>{const now=pressedAt(e);if(!asked){since.current=now;setAsked(true);}else if(rested(since.current,now,REST.again))onSure();}}>{asked?again:first}</button>;
 }
 type BookProps={session:Session;/** Why the night stopped, when nobody asked it to. */halt?:string|null;status:PauseStatus;map:()=>MapSource|null;notes:readonly NoteEntry[];prefs:Preferences;onPrefs:(p:Partial<Preferences>)=>void;bindings:Bindings;onBindings:(b:Bindings)=>void;devices:ReadonlySet<Device>;guidance:GuidanceStore;onHintsReset:()=>void;tuning:Tuning;/** Above zero while the browser does not give the pointer back yet. */resumeWait:number;onResume:()=>void;onRestart:()=>void;onTitle:()=>void;nav:MenuNav;/** The device in hand; without it the one seen last. */device?:Device};
 /** 控えの帖: four leaves. It opens on the map, with the way back to the night under the thumb. */

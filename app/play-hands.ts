@@ -11,7 +11,7 @@ import {viewDelta} from './view-controls.ts';
 import type {Preferences} from './preferences.ts';
 type Pos={x:number;y:number;z:number};
 /** What the hands need of a world. */
-export type PlayBody={/** Radians by which the world itself has turned the visitor since the last question. */takeTurn?():number;readonly crouching:boolean;readonly riding:boolean;canRun():boolean;toggleCrouch():boolean;hold(down:boolean):void;resetHands():void;step(dt:number):boolean;
+export type PlayBody={/** Radians by which the world itself has turned the visitor since the last question. */takeTurn?():number;readonly crouching:boolean;readonly riding:boolean;canRun():boolean;toggleCrouch(on?:boolean):boolean;hold(down:boolean):void;resetHands():void;step(dt:number):boolean;
  travel(v:{x:number;z:number},heading:number,running:boolean,dt:number):Pos&{running:boolean};move(x:number,z:number,yaw:number,sprint:boolean,dt:number):Pos&{running:boolean};camera:{position:{set(x:number,y:number,z:number):unknown};rotation:{readonly y:number;set(x:number,y:number,z:number):unknown}}};
 export type Leave='hidden'|'blur'|'lock'|'pad';
 /** What the thumbs do; null without a touch layer. `look` is in CSS px. */
@@ -89,7 +89,7 @@ export function createHands(root:HTMLElement,host:{playing():boolean;prefs():Pre
   body(w:PlayBody,thumbs:Thumbs,dt:number,steps:{count:number;dt:number},hotel:boolean,bob:(running:boolean,moving:boolean)=>number):{caught:boolean;running:boolean}{
    const p=host.prefs(),o={sensitivity:p.stickSensitivity,invertY:p.invertY},keys=act.move(),arrow=act.look(),t=thumbs?.stick,crouch=act.crouch(p.crouchMode);
    if(w.riding){turn.reset();loco.reset();}
-   if(crouch&&(crouch==='toggle'||w.crouching!==(crouch==='down')))w.toggleCrouch();if(crouch&&w.crouching)loco.duck();
+   if(crouch)w.toggleCrouch(crouch==='toggle'?undefined:crouch==='down');if(crouch&&w.crouching)loco.duck();
    if(!w.canRun())act.dropSprint();
    const far=Math.max(Math.hypot(raw.mx,raw.my),Math.hypot(keys.x,keys.z),t?Math.hypot(t.x,t.z):0),run=act.sprint(p.sprintMode,far>=.3,dt)||!!t?.run;
    const s=moveStick(raw.mx,raw.my,run),x=s.x+keys.x+(t?.x??0),z=s.z+keys.z+(t?.z??0);

@@ -1,3 +1,4 @@
+import {hypot2} from './spatial.ts';
 import {floorHeightAt} from './annex.ts';
 import {noiseHear} from './attention.ts';
 import {QuietSteps,RunningSteps} from './footsteps.ts';
@@ -44,7 +45,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
   };
   const uphill=(way:Position)=>now.elevation<.5?paceAhead(raised,camera.position.x,camera.position.z,way.x,way.z):1;
   const arrive=(to:Position,asked:boolean,allowed:boolean,wish:number,dt:number)=>{
-    legs.moving=Math.hypot(to.x-camera.position.x,to.z-camera.position.z)>.0001;legs.running=allowed&&legs.moving;legs.wish=Math.min(1,wish);
+    legs.moving=hypot2(to.x-camera.position.x,to.z-camera.position.z)>.0001;legs.running=allowed&&legs.moving;legs.wish=Math.min(1,wish);
     stamina.step(dt,asked,legs.moving,legs.running);now.elevation=floorHeightAt(to,now.elevation);if(now.elevation<.5)low.step(to.x,to.z);
     return {x:to.x,y:now.elevation+posture.step(dt)-(works?.dip??0),z:to.z,running:legs.running};
   };
@@ -54,7 +55,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
     move(x:number,z:number,yaw:number,sprint:boolean,dt:number){
       dt=passed(dt);const ride=carried(dt);if(ride)return ride;
       ground.refresh();if(hands.waiting)hands.walk({x:0,z:0},dt);
-      if(low.forced)sprint=false;const wish=Math.hypot(x,z),allowed=posture.resolve(sprint,wish>.05)&&stamina.canSprint,way=worldVelocity({x,z},yaw);let pace=(posture.crouching?CROUCH_PACE:1)*uphill(way)*slowed();
+      if(low.forced)sprint=false;const wish=hypot2(x,z),allowed=posture.resolve(sprint,wish>.05)&&stamina.canSprint,way=worldVelocity({x,z},yaw);let pace=(posture.crouching?CROUCH_PACE:1)*uphill(way)*slowed();
       if(hotel){const blend=1-Math.exp(-dt*STROLL.glide);glide.x+=(x-glide.x)*blend;glide.z+=(z-glide.z)*blend;x=glide.x;z=glide.z;pace*=allowed?STROLL.run:STROLL.walk;}
       headed(way,(allowed?SPRINT_SPEED:WALK_SPEED)*pace);
       return arrive(movePlayer(camera.position,x,z,yaw,allowed,dt*pace,now.walls),sprint,allowed,wish,dt);
@@ -63,7 +64,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
     travel(v:Position,heading:number,running:boolean,dt:number){
       dt=passed(dt);const ride=carried(dt);if(ride)return ride;
       ground.refresh();
-      if(low.forced)running=false;const speed=Math.hypot(v.x,v.z),allowed=posture.resolve(running,speed>MOVING)&&stamina.canSprint,slow=(posture.crouching?CROUCH_PACE:1)*uphill(worldVelocity(v,heading))*slowed(),wish=worldVelocity({x:v.x*slow,z:v.z*slow},heading);
+      if(low.forced)running=false;const speed=hypot2(v.x,v.z),allowed=posture.resolve(running,speed>MOVING)&&stamina.canSprint,slow=(posture.crouching?CROUCH_PACE:1)*uphill(worldVelocity(v,heading))*slowed(),wish=worldVelocity({x:v.x*slow,z:v.z*slow},heading);
       hands.walk(wish,dt);headed(wish,1);
       const k=(allowed?hands.pace:1)/SPRINT_SPEED;
       return arrive(movePlayer(camera.position,wish.x*k,wish.z*k,0,true,dt,now.walls),running,allowed,speed/WALK_SPEED,dt);
@@ -81,7 +82,7 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
       if(quiet.update(dt,legs.moving&&!legs.running,posture.crouching)||heard)cues.push({kind:'step',surface:surfaceFor(stage,footing(),now.elevation),pace:heard?'run':posture.crouching?'crouch':'walk'});
       gait.moving=legs.moving;gait.running=legs.running;spent();
     },
-    toggleCrouch(){if(!goal.completed&&!riding(place))low.toggle();return posture.crouching;},
+    toggleCrouch(on?:boolean){if(!goal.completed&&!riding(place))low.toggle(on);return posture.crouching;},
     /** On its feet and rested, as after a capture and at the start of a run. */
     reset(){posture.reset();low.reset();stamina.reset();halt();gait.moving=gait.running=false;},
   };

@@ -76,14 +76,14 @@ export class Eyes{
  }
  /** Whether anything but paper stands between two points on this storey. */
  clear(a:Position,b:Position){return !segmentHits(this.world.w.obstacles,a.x,a.z,b.x,b.z);}
- private leaves=new Set<Obstacle>();private doorsAt:unknown=-1;private houseAt=-1;private cell=-1;private readonly hung=new Map<number,DoorLeaf[]>();
+ private leaves=new Set<Obstacle>();private doorsAt=-1;private houseAt=-1;private cell=-1;private readonly hung=new Map<number,DoorLeaf[]>();
  /** Whatever would open to this body: a leaf that is slid or pushed, a door of the moon, a gate of the colour of the hour or one that he
   * stands behind. All of that is seen from where he is about to walk. An open leaf on hinges is a board that sticks out. */
  private yielding(){
-  const {rules,camera:{position:p},place}=this.world,{houseMovers:m}=rules,doors=place.doors as typeof place.doors&{walls?:(floor:number)=>Obstacle[];revision?:number},floor=rules.view.elevation>4?UPPER_HEIGHT:0,list=doors.walls?.(floor)??doors.blockers(floor),cell=(Math.round(p.x)*4096+Math.round(p.z))*2+(floor?1:0);
-  if((doors.revision??list)===this.doorsAt&&cell===this.cell&&this.houseAt===m.revision)return this.leaves;
-  this.doorsAt=doors.revision??list;this.cell=cell;this.houseAt=m.revision;const out=this.leaves=new Set<Obstacle>();
-  let leaves=this.hung.get(floor);if(!leaves)this.hung.set(floor,leaves=doors.states.filter(d=>Math.abs((d.spec.floor??0)-floor)<.5));if(!doors.walls)leaves=leaves.filter(d=>d.spec.opening||d.progress<.92);
+  const {rules,camera:{position:p},place}=this.world,{houseMovers:m}=rules,{doors}=place,floor=rules.view.elevation>4?UPPER_HEIGHT:0,list=doors.walls(floor),cell=(Math.round(p.x)*4096+Math.round(p.z))*2+(floor?1:0);
+  if(doors.revision===this.doorsAt&&cell===this.cell&&this.houseAt===m.revision)return this.leaves;
+  this.doorsAt=doors.revision;this.cell=cell;this.houseAt=m.revision;const out=this.leaves=new Set<Obstacle>();
+  let leaves=this.hung.get(floor);if(!leaves)this.hung.set(floor,leaves=doors.states.filter(d=>Math.abs((d.spec.floor??0)-floor)<.5));
   for(let i=0;i<list.length;i++)if(!(leaves[i].spec.opening&&(leaves[i].open||leaves[i].progress>.1)))out.add(list[i]);
   m.walls.forEach((box,i)=>{const n=i>>1,g=m.gates[n-m.moons.length];if(!g||m.open==='both'||g.gate.colour===m.open||(p.x-g.gate.x)*g.gate.out[0]+(p.z-g.gate.z)*g.gate.out[1]<0)out.add(box);});
   return out;

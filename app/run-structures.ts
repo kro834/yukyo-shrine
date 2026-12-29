@@ -1,3 +1,4 @@
+import {hypot2} from './spatial.ts';
 import {UPPER_HEIGHT} from './annex.ts';
 import {machineHear} from './attention.ts';
 import type {Obstacle,Position} from './movement.ts';
@@ -33,11 +34,11 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
     // A lamp that has gone out for good stays out.
     power(lamp,candela,seconds){for(const id of house?.namedLamps.get(lamp)??[]){search.power(id,candela>0);if(!search.dead.has(id))signals.lamp?.(id,candela/(house!.lamps[id].power||1),seconds);}},
     cue(name:StructureCue,at){
-      const dx=at.x-here.x,dz=at.z-here.z,distance=Math.hypot(dx,dz);if(distance>EARSHOT)return;
+      const dx=at.x-here.x,dz=at.z-here.z,distance=hypot2(dx,dz);if(distance>EARSHOT)return;
       const a=Math.atan2(dx,-dz)+camera.rotation.y;cues.push({kind:'structure',name,distance,angle:Math.atan2(Math.sin(a),Math.cos(a)),...(name==='creak'?{height:raised(at.x,at.z)??0}:{})});
     },
     say(line,oncePerRun){if(oncePerRun){if(told.has(line))return;told.add(line);}cues.push({kind:'say',line});},
-    masksNear(at,metres){if(!now.awake)return 0;let n=0;for(const e of enemies.actors)if(e.floor<.5&&Math.hypot(e.position.x-at.x,e.position.z-at.z)<=metres)n++;return n;},
+    masksNear(at,metres){if(!now.awake)return 0;let n=0;for(const e of enemies.actors)if(e.floor<.5&&hypot2(e.position.x-at.x,e.position.z-at.z)<=metres)n++;return n;},
     phase:()=>own.night?.clock.phase??0,
   };
   const run=createStructureRuntime(plan,ctx,()=>own.lessMotion),masks:Follower[]=[],low=()=>now.elevation<.5,store=plan.placed.findIndex(p=>p.kind==='azekura');
@@ -84,7 +85,7 @@ export function createRunStructures({seed,stage,camera,layout,enemies,signals,cu
     /** For the ear: water and a wheel near by, and the places that swallow the tone of the house. One reused object. */
     murmur(){
       murmur.stream=murmur.stillness=0;if(!low())return murmur;
-      for(const p of streams)murmur.stream=Math.max(murmur.stream,1-Math.hypot(p.x-here.x,p.z-here.z)/WASH);
+      for(const p of streams)murmur.stream=Math.max(murmur.stream,1-hypot2(p.x-here.x,p.z-here.z)/WASH);
       for(const p of still)for(const c of p.cells){const d=Math.max(Math.abs(c.x*4-here.x),Math.abs(c.z*4-here.z))-2;murmur.stillness=Math.max(murmur.stillness,Math.min(1,1-d/STILL));}
       return murmur;
     },

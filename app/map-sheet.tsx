@@ -35,7 +35,7 @@ function Carried({source,bus}:{source:()=>MapSource|null;bus:MotionBus}){
   const inkCtx=fresh(inkCanvas,SPAN*CELL_PX),marksCtx=marksCanvas.getContext('2d')!;
   let style=getComputedStyle(el),skin=readSkin(style),size=0,pin=0,scale=1,painted:Ink|null=null,marks:readonly MapMark[]=[],asked=-Infinity,revision=-1,last='',todo:number[][]=[],changed=-Infinity;
   // Written over in every frame: a walk may not leave a heap of small objects behind.
-  let view:MapView|undefined;const say:Required<Pick<MapSay,'bled'>>&MapSay={open:undefined,was:undefined,bled:1,me:{x:0,y:0}};
+  let view:MapView|undefined;const say:Required<Pick<MapSay,'bled'>>&MapSay={open:undefined,was:undefined,bled:1,me:{x:0,y:0},north:{x:0,y:0}};
   const measure=()=>{style=getComputedStyle(el);skin=readSkin(style);size=el.clientWidth;pin=pinOf(style);scale=ratio();fresh(marksCanvas,Math.round(size*scale));last='';};
   const write=(f:MotionFrame)=>{
    const map=latest.current();show(map?.legible?'1':'0');if(!map?.legible||!size)return;
@@ -55,7 +55,7 @@ function Carried({source,bus}:{source:()=>MapSource|null;bus:MotionBus}){
    const bled=Math.min(1,(now-changed)/1000/BLEED);if(bled!==say.bled){say.bled=bled;last='';}
    view=carriedView(f,size,pin,view);const pose=inkTransform(view);move(pose);if(pose===last)return;last=pose;
    const n=northOf(view,pin*.95);point(`translate(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px) translate(-50%,-50%)`);
-   marksCtx.setTransform(scale,0,0,scale,0,0);marksCtx.clearRect(0,0,size,size);say.me!.x=view.cx;say.me!.y=view.cy;paintMarks(marksCtx,marks,ink,view,skin,say);paintIcon(marksCtx,'here',view.cx,view.cy,pin*1.1,skin.here,skin.ground);
+   marksCtx.setTransform(scale,0,0,scale,0,0);marksCtx.clearRect(0,0,size,size);say.me!.x=view.cx;say.me!.y=view.cy;say.north!.x=n.x;say.north!.y=n.y;paintMarks(marksCtx,marks,ink,view,skin,say);paintIcon(marksCtx,'here',view.cx,view.cy,pin*1.1,skin.here,skin.ground);
   };
   measure();const watch=new ResizeObserver(()=>{measure();write(bus.frame);});watch.observe(el);const off=bus.on(write);
   let alive=true;void lettersLate()?.then(()=>{if(alive){last='';write(bus.frame);}});

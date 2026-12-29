@@ -81,7 +81,7 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
   sound.frame(heard);
  };
  const paint=(time:number,menu:boolean)=>{
-  const p=prefs();seen.menu=menu;seen.reducedMotion=p.lessMotion;seen.softFlash=p.softFlash;seen.beatAge=sound.beatAge();
+  const p=prefs();seen.menu=menu;seen.map=map;seen.reducedMotion=p.lessMotion;seen.softFlash=p.softFlash;seen.beatAge=sound.beatAge();
   seen.sway=swinging()&&sway>GAIT.torch?sway:undefined;seen.stride=stride;world.render(time,seen);
  };
  const speak=(dt:number,metres:number)=>{eye.yaw=camera.rotation.y;eye.x=camera.position.x;eye.z=camera.position.z;said.device=hands.devices.current;said.mapOpen=map;said.metres=metres;loop.frame(dt,world,eye,said);};

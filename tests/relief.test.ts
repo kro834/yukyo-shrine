@@ -34,10 +34,14 @@ test('rooms, crossings, doors, both ends of every bridge and the place of every 
  for(const [x,z] of plan.lanterns)for(let t=-3;t<=3;t+=.5)for(const [u,v] of [[t,0],[0,t]])if(plan.grid.has(key(Math.round((x*4+u)/4),Math.round((z*4+v)/4))))assert.ok(Math.abs(lift(x*4+u,z*4+v)-lift(x*4,z*4))<1e-6,`${w.id}: the lantern at ${x},${z}`);
 }));
 test('the first building, the great stair, the open country and all that lies below a deck stay at zero',()=>each((w,plan,{lift})=>{
- const zero=(c:PlanCell)=>c.section==='stair'||c.section==='land'||deck(c.x,c.z)||c.building===12&&c.section!=='bridge';let n=0;
+ const over=new Set(plan.bridges.flatMap(b=>b.cells.map(c=>key(...c))));
+ const zero=(c:PlanCell)=>c.section==='stair'||c.section==='land'||deck(c.x,c.z)||c.building===12&&c.section!=='bridge'||/* The lift of the hotel. */w.stage==='ultrareal'&&c.building===17&&!over.has(key(c.x,c.z));let n=0;
  for(const c of plan.cells)if(zero(c)){n++;if(Math.abs(lift(c.x*4,c.z*4))>SAME)assert.fail(`${w.id}: ${lift(c.x*4,c.z*4)} m at ${c.x},${c.z}`);}assert.ok(n>200);
 }));
 test('a garden lies below every floor beside it, the ponds of a building at one level, and no water stands over the edge of a dyke',()=>each((w,plan,{lift,gardens})=>{
+ // The far walls of a garden stand on the highest floor at its rim.
+ const rim=gardens.map(()=>-Infinity);for(const g of plan.gardens)for(const [x,z] of g.cells)DIR.forEach(([a,b])=>{if(plan.grid.has(key(x+a,z+b)))for(const t of [-2+1e-6,2-1e-6])rim[g.id]=Math.max(rim[g.id],lift((x+a)*4+t,(z+b)*4),lift((x+a)*4,(z+b)*4+t));});
+ for(const g of plan.gardens)if(isFinite(rim[g.id]))assert.ok(Math.abs(gardens[g.id].eaves-rim[g.id])<1e-3,`${w.id}: the eaves of garden ${g.id}`);
  const water=new Map<number,number>();for(const g of plan.gardens)if(g.motif==='pond'){const {ground}=gardens[g.id];assert.equal(water.get(g.building)??ground,ground,`${w.id}: two levels in the ponds of ${g.building}`);water.set(g.building,ground);}
  for(const e of plan.edges)for(const t of [-1.9,1.9]){const [dx,dz]=DIR[e.dir],floor=lift(e.x*4+(dx?dx*1.9:t),e.z*4+(dz?dz*1.9:t));if(floor-gardens[e.garden].ground<.45-1e-4)assert.fail(`${w.id}: garden ${e.garden} at ${e.x},${e.z}`);}
  for(const b of plan.backs)if(b.dyke)assert.ok(gardens[b.garden].ground<=-.45+1e-4,`${w.id}: water over the dyke at ${b.x},${b.z}`);
@@ -49,6 +53,8 @@ test('the ground hides two bodies from each other or from neither, and flat grou
    const a=cells[Math.floor(random()*cells.length)],b=cells[Math.floor(random()*cells.length)];if(Math.hypot(a.x-b.x,a.z-b.z)>10)continue;asked++;const [p,q]=[a,b].map(c=>[c.x*4,c.z*4] as const);
    const there=relief.blocked(...p,1.68,...q,1.5);if(relief.blocked(...q,1.5,...p,1.68)!==there)assert.fail(`${w.id}: ${a.x},${a.z} and ${b.x},${b.z}`);if(there)hidden++;
   }
+  // Seen from the floor of a room, whatever hangs far above it is behind the ceiling.
+  if(!relief.flat)for(const r of plan.rooms){if(relief.blocked(r.x1*4,r.z1*4,1.68,r.x2*4,r.z2*4,1.5))assert.fail(w.id+': a hill in a room');if(!relief.blocked(r.x1*4,r.z1*4,1.68,r.x2*4,r.z2*4,30))assert.fail(w.id+': through a ceiling');}
   const {cells:[a,b]}=plan;assert.equal(FLAT.blocked(a.x*4,a.z*4,1.68,b.x*4,b.z*4,-9),false);
  });
  assert.ok(hidden>30,'hills do hide: '+hidden);

@@ -25,7 +25,7 @@ test('circus world integrates riding, free look, freeze, all devices, capture an
   assert.notEqual(w.burst(),null,'R2 remains available during a ride');
   caught=true;w.step(.016);assert.equal(w.riding,false);assert.equal(w.circusStatus()!.moving,false);assert.equal(w.collection().blue,0);assert.equal(w.camera.position.y,1.68);caught=false;
   w.setMode('gallery');
-  for(const device of plan.devices){face(device.control,device.position);assert.match(w.focus()!.detail,new RegExp(device.name));w.interact();for(let i=0;i<240;i++)w.step(.016);assert.equal(w.circusStatus()!.devices.find(s=>s.id===device.id)!.progress,1);}
+  for(const device of plan.devices){face(device.control,device.position);assert.match(w.focus()!.detail,new RegExp(device.kind==='lure'?'誘導灯':device.name));w.interact();for(let i=0;i<240;i++)w.step(.016);assert.equal(w.circusStatus()!.devices.find(s=>s.id===device.id)!.progress,1);}
   w.setMode('normal');const lure=plan.devices.find(d=>d.kind==='lure')!;face(lure.control,lure.position);w.interact();w.step(.016);assert.equal(hear,1);w.step(.016);assert.equal(hear,1);
   w.setMode('gallery');assert.ok(w.circusStatus()!.devices.every(d=>d.progress===0));
  }finally{w.dispose();}

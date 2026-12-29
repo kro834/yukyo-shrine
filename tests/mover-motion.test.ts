@@ -84,6 +84,18 @@ test('the bell warns before anything moves: the leaves only lean, and nobody is 
  // The bell was a dream after all, or the gallery: they lean back.
  for(let t=0;t<4;t+=.05)run.step(.05,.05,[HIM],night());assert.ok(run.gates.every(q=>q.pair.p===(q.gate.colour==='white'?1:0)));
 });
+test('after the last hour the moons one has passed stay parted until one has left the lane, before it they shut behind him',()=>{
+ for(const phase of [1,2] as const){
+  const run=new MoverRuntime(movers),b:Body={x:lane,z:middle+24,vx:0,vz:-3.4,visitor:true};for(;b.z>middle;b.z-=3.4*.05)run.step(.05,.05,[b],night({phase,tolls:phase}));
+  // Two pairs beside him are his own doing in any hour.
+  const passed=()=>run.moons.filter(m=>m.door.z>middle+6);assert.ok(passed().length>=4);for(const m of passed())assert.equal(m.pair.p,phase===2?1:0,`hour ${phase}, moon ${m.door.index}`);
+  b.vz=0;b.x=HIM.x;b.z=HIM.z;for(let t=0;t<9;t+=.05)run.step(.05,.05,[b],night({phase,tolls:phase}));assert.ok(run.moons.every(m=>m.pair.p===0),'a moon door forgets to shut');
+ }
+});
+test('on the first evening the moons begin to shut only when nobody is near them',()=>{
+ const run=new MoverRuntime(movers,true),b:Body={x:lane,z:middle+22+19,vx:0,vz:0,visitor:true},wait=(from:number)=>{for(let t=0;t<9;t+=.05)run.step(.05,.05,[b],night({live:from+t,firstNight:true}));};
+ wait(EVENING+20);assert.ok(run.moons.every(m=>m.pair.p===1),'they shut before his eyes');b.z+=3;wait(EVENING+40);assert.ok(run.moons.every(m=>m.pair.p===0));
+});
 test('blinds hide a face and never the feet, and roll up in lots, one bell after another',()=>{
  const run=new MoverRuntime(movers);assert.ok(run.blinds.length>=6);assert.equal(run.veils().length,run.blinds.length);
  for(const v of run.veils()){assert.equal(v.minY,BLIND.minY);assert.ok(BLIND.minY>=1&&BLIND.minY<=1.1);}

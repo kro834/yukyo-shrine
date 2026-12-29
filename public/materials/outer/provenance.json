@@ -1,29 +1,9 @@
 {
   "verifiedAtUtc": "2026-09-07T11:58:54.8475572Z",
-  "method": "Official API URLs; file lengths and MD5 hashes matched metadata; JPEG dimensions decoded and HDR Radiance header parsed",
-  "count": 4,
-  "totalBytes": 3156026,
+  "method": "Official API URLs; file lengths and MD5 hashes matched metadata; JPEG dimensions decoded",
+  "count": 3,
+  "totalBytes": 1883214,
   "assets": [
-    {
-      "filename": "qwantani_moonrise_puresky_1k.hdr",
-      "bytes": 1272812,
-      "width": 1024,
-      "height": 512,
-      "md5": "8d4bec4de92078db61192f9caa7c2a72",
-      "id": "qwantani_moonrise_puresky",
-      "map": "hdri",
-      "description": "Free 24K HDRI, unclipped. Clear moonrise night with crisp stars and high-contrast cool-blue light, ideal for night renders, reflections, and cinematic work.",
-      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_moonrise_puresky_1k.hdr",
-      "source": "https://polyhaven.com/a/qwantani_moonrise_puresky",
-      "metadata": "https://api.polyhaven.com/files/qwantani_moonrise_puresky",
-      "tileMillimetres": null,
-      "authors": {
-        "Greg Zaal": "Photography",
-        "Jarod Guest": "Processing"
-      },
-      "license": "CC0-1.0",
-      "licenseSource": "https://polyhaven.com/license"
-    },
     {
       "filename": "grass_path_2_diff_1k.jpg",
       "bytes": 716010,

@@ -4,7 +4,7 @@ import type {MenuNav} from './menu-input';
 import {PlaceBackdrop,Print,RankSeal,Sign} from './place-backdrop';
 import {PLAY_MODES} from './play-mode';
 import type {ScoreResult} from './records';
-import {REST,rested} from './press-clock';
+import {pressedAt,REST,rested} from './press-clock';
 import type {Session} from './screen-flow';
 import {RANK} from './seals';
 import {STAGES} from './stage-profile';
@@ -15,10 +15,10 @@ export function Result({session,result,facts,best,next,onSame,onNext,onElsewhere
  const ref=useRef<HTMLDivElement>(null),place=STAGES[session.stage],omen=result.omenMultiplier??1;
  const opened=useRef(0),shy=useRef(false),[whole,setWhole]=useState(!!still);useEffect(()=>{opened.current=performance.now();},[]);
  /** True while a press still belongs to the run; it shows the whole page and nothing more. */
- const early=()=>{if(rested(opened.current,performance.now(),REST.result))return false;setWhole(true);return true;};
+ const early=(at=performance.now())=>{if(rested(opened.current,at,REST.result))return false;setWhole(true);return true;};
  useScope(ref,nav,{back:onTitle,take:m=>{shy.current=false;return early()&&(m==='confirm'||m==='back');}});
  return <div data-ui="" className="screen" data-still={still||undefined}><main ref={ref} className="view result" aria-labelledby="result-title" data-still={whole||undefined}
-  onPointerDownCapture={()=>{shy.current=early();}} onClickCapture={e=>{const no=shy.current||early();shy.current=false;if(no){e.preventDefault();e.stopPropagation();}}}>
+  onPointerDownCapture={e=>{shy.current=early(pressedAt(e));}} onClickCapture={e=>{const no=shy.current||early();shy.current=false;if(no){e.preventDefault();e.stopPropagation();}}}>
   <PlaceBackdrop stage={session.stage} mode="result" still={!!still}/><div className="result-shade" aria-hidden="true"/>
   <section className="goshuin paper" aria-label="踏破のしるし"><p className="v goshuin-mode">踏破　{PLAY_MODES.find(m=>m.id===session.mode)!.name}</p><h1 id="result-title" className="v" style={{'--n':[...place.name].length} as CSSProperties}><Print text="幽境之印"/><span>{place.name}</span></h1>
    <span className="goshuin-rank" role="img" aria-label={result.rank?`位 ${RANK[result.rank].sign} (${result.rank})`:'踏破'}><RankSeal rank={result.rank}/>{result.rank&&<b aria-hidden="true">{result.rank}</b>}</span></section>

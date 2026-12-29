@@ -123,6 +123,8 @@ export type RulesView={
 export type ViewNow={
   /** Where the interface keeps what is picked up; without it a thing fades where it hung. */slots?:TakeSlots;
   menu?:boolean;reducedMotion?:boolean;softFlash?:boolean;
+  /** The map is in the hands: the lamp points at the paper, and less of it reaches the house. */
+  map?:boolean;
   /** Seconds since the heart was last heard; null while it is silent. */
   beatAge?:number|null;
   /** 0–1: how much the torch follows the steps; and the phase of the step in radians. */
@@ -144,7 +146,7 @@ export type RunControls={
   move(x:number,z:number,yaw:number,sprint:boolean,dt:number):{x:number;y:number;z:number;running:boolean};
   /** Radians by which a machine has turned the visitor since the last question. */
   takeTurn?():number;
-  canRun():boolean;resetHands():void;toggleCrouch():boolean;
+  canRun():boolean;resetHands():void;/** `on`: a held key says which way it goes; without it the posture changes. */toggleCrouch(on?:boolean):boolean;
   /** True when the visitor was caught in this step. */
   step(dt:number):boolean;
   burst():number|null;stopTime():boolean;useMirror():boolean;

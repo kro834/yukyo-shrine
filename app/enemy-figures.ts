@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {STAIRS} from './annex.ts';
 import {castInSlices,Figure,type Being,type Design} from './figures/figure.ts';
 import {composeFinish} from './material-finish.ts';
-import {FloorShade} from './enemy-shade.ts';
+import {FloorShade,type Print} from './enemy-shade.ts';
 import type {Preferences} from './preferences.ts';
 import type {GroundHeight} from './relief.ts';
 import type {Enemies} from './shrine-gameplay.ts';
@@ -30,7 +30,7 @@ export type EnemyLook={
  /** Kinds that enter later and must be complete before they do. */
  later?:readonly string[];
 };
-type Body={figure:Figure;echo:THREE.SkinnedMesh;id:number;kind:string;/** Clock of its last step, and whether it was drawn then. */at:number;drawn:boolean;/** How far its back is bent. */bend:number;/** Thickness of the mat it stands on, eased: a body does not hop over an edge as a foot does. */laid:number};
+type Body={figure:Figure;echo:THREE.SkinnedMesh;id:number;kind:string;/** Clock of its last step, and whether it was drawn then. */at:number;drawn:boolean;/** How far its back is bent. */bend:number;/** Thickness of the mat it stands on, eased: a body does not hop over an edge as a foot does. */laid:number;/** Feet that can be seen: their bones, how high these are at rest, and where they stand now. */soles:readonly {bone:number;rest:number}[];prints:Print[]};
 /** Nearer than this a body stays although a corner hides it: a lamp may throw its shadow into view. */
 const SHADE=16,ARRIVE=4;
 /** Who is hidden and farther away than this walks by a slower clock: nobody can tell, and it is soon enough for his feet. */
@@ -70,9 +70,11 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
  let enabled=true,stage:THREE.Camera|undefined,standing=0;
  const add=function*(id:number,kind:string){
   const nth=count.get(kind)??0,design=look.design(kind);count.set(kind,nth+1);
-  const figure=new Figure('horror-'+kind,design,yield* castInSlices(kind,design,look.detail??1,nth),nth);
+  const shape=yield* castInSlices(kind,design,look.detail??1,nth),figure=new Figure('horror-'+kind,design,shape,nth),{rig}=figure,rays=shape.outline.length/shape.sculpt.names.length;
+  // Some walk on legs that are only there to move a skirt: what carries no surface throws no shade.
+  const soles=rig.joined().filter(l=>l.name.startsWith('leg')&&[l.lower,l.end].some(bone=>Number.isFinite(shape.outline[bone*rays]))).map(l=>({bone:l.end,rest:rig.rested(l.end).y}));
   // It carries the height of its ground itself: feet, hem and hair have to know it, not only the picture.
-  figure.root.visible=false;figure.root.userData.lift=0;scene.add(figure.root);all.push({figure,echo:figure.echo(aura),id,kind,at:-Infinity,drawn:false,bend:0,laid:0});
+  figure.root.visible=false;figure.root.userData.lift=0;scene.add(figure.root);all.push({figure,echo:figure.echo(aura),id,kind,at:-Infinity,drawn:false,bend:0,laid:0,soles,prints:soles.map(()=>({x:0,z:0,y:0}))});
  };
  for(const e of enemies.actors){yield* add(e.id,e.kind);yield 'figure';}
  for(const kind of look.later??[]){yield* add(12,kind);yield 'figure';}
@@ -97,9 +99,11 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
  /** The rules know one flat floor. For the length of one call the being is lent the height it is drawn at, so that body,
   * feet and cloth reckon in one measure; nobody else can look meanwhile. */
  const move=(b:Body,e:Being,time:number,drawn:boolean)=>{const flat=standing=e.floor,goal=stoop(e),mat=flat<.5?mats(e.position.x,e.position.z):0,seconds=(time-b.at)/1000,eased=seconds>=0&&seconds<.5;b.bend=eased?goal+(b.bend-goal)*Math.exp(-seconds*BOW):goal;b.laid=eased?mat+(b.laid-mat)*Math.exp(-seconds*ONTO):mat;e.floor=height(e)+b.laid;try{b.figure.animate(e,time,drawn,underfoot,b.bend<.002?0:b.bend);}finally{e.floor=flat;}b.at=time;b.drawn=drawn;
-  if(!drawn)return;const {root,stride,uniforms}=b.figure;at.x=root.position.x;at.y=root.position.y;at.z=root.position.z;at.yaw=root.rotation.y;at.feet=stride.feet;at.presence=uniforms.presence.value;shade.add(at,underfoot);
+  if(!drawn)return;const {root,uniforms,rig,size}=b.figure,s=Math.sin(root.rotation.y)*size,c=Math.cos(root.rotation.y)*size;
+  for(let i=0;i<b.soles.length;i++){const {bone,rest}=b.soles[i],m=rig.frames[bone].elements,p=b.prints[i];p.x=root.position.x+m[12]*c+m[14]*s;p.z=root.position.z-m[12]*s+m[14]*c;p.y=root.position.y+(m[13]-rest)*size;}
+  at.x=root.position.x;at.y=root.position.y;at.z=root.position.z;at.yaw=root.rotation.y;at.feet=b.prints;at.presence=uniforms.presence.value;shade.add(at,underfoot);
  };
- const at={feet:[] as readonly unknown[],x:0,y:0,z:0,yaw:0,presence:1};
+ const at={feet:[] as readonly Print[],x:0,y:0,z:0,yaw:0,presence:1};
  const pose=()=>{shade.begin();all.forEach((b,i)=>{const r=b.figure.root;r.visible=b.echo.visible=true;b.figure.uniforms.presence.value=1;r.position.set((i%5-2)*.5,-1.4,-3-(i/5|0)).applyMatrix4(stage!.matrixWorld);at.x=r.position.x;at.y=r.position.y;at.z=r.position.z;shade.add(at,()=>at.y);});shade.end();};
  const culled=(value:boolean)=>{for(const b of all)b.figure.mesh.frustumCulled=b.echo.frustumCulled=value;};
  return {
@@ -109,7 +113,7 @@ export function* raiseEnemies(scene:THREE.Scene,enemies:Enemies,look:EnemyLook){
   shown:()=>all.map(b=>b.figure),
   /** Settles when no picture of theirs is on its way. */
   get arrived(){return surfaces.arrived;},
-  setQuality(quality:Preferences['quality']){surfaces.setQuality(quality);},
+  setQuality(quality:Preferences['quality']){surfaces.setQuality(quality);for(const b of all)b.figure.fine(quality!=='low'&&(look.detail??1)===1);},
   /** Stands one of every figure in front of the camera during `draw`, so that nothing about them is new later on. Wherever
    * the ground puts them, each one is drawn. */
   rehearse(camera:THREE.Camera,draw:()=>void){stage=camera;culled(false);try{draw();}finally{stage=undefined;culled(true);hide();for(const b of all){b.echo.visible=b.drawn=false;}}},
