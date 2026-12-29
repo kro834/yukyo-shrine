@@ -75,7 +75,7 @@ function letGo(this:THREE.BufferAttribute){this.array=new Float32Array(0);}
 /** Raises the whole house piece by piece: materials, cells, walls, rooms, stage scenery, storeys, and the furniture that
  * is drawn on its own. Every `yield` is a point where the browser may draw a frame before going on. */
 export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offline,altarRoomId,lit,circusPlan,elevator,structures}:HouseSite){
-  const gothic=stage==='orchestra',circus=stage==='circus',parallel=stage==='parallel',mountain=stage==='mountain',hotel=stage==='ultrareal';
+  const circus=stage==='circus',parallel=stage==='parallel',mountain=stage==='mountain',hotel=stage==='ultrareal';
   // A room that became a structure is drawn by that alone.
   yield;const layout=withYards(withoutStructures(place));
   yield;
@@ -154,7 +154,7 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   yield 'dynamics';yield 'props';const hotelBeds=new HotelBeds(scene,furnishings.beds.map(b=>({...b,y:layout.land(b.x,b.z)})),mats.hotelLinen,mats.hotelOak,!offline);
   const scannedProps=new ScannedProps(scene,furnishings.scanned.map(p=>({...p,y:p.y+layout.land(p.x,p.z)})),!offline);
   const shrubs=new ShrubMeshes(scene,landforms?shrubPlacements(layout,seed,landforms.height,obstacles,plants):[],mobile,!offline,lit);
-  return {mats,waterClock,waterReflection,syncBankPath,water,landforms,field,staticTiles,tile:batch.tile,reach,seen,lamps:kit.lamps(),namedLamps:kit.named,shaded:kit.shaded(),circusMeshes,anomalies,hotelBeds,elevatorMeshes,scannedProps,shrubs,lookouts};
+  return {mats,waterClock,waterReflection,syncBankPath,water,landforms,field,staticTiles,tile:batch.tile,reach,seen,lamps:kit.lamps(),pools:kit.pools,namedLamps:kit.named,shaded:kit.shaded(),circusMeshes,anomalies,hotelBeds,elevatorMeshes,scannedProps,shrubs,lookouts};
 }
 /** Everything a raised house hands to the picture. */
 export type House=ReturnType<typeof raiseHouse> extends Generator<unknown,infer H>?H:never;

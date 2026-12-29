@@ -10,9 +10,9 @@ import {GARDEN_UV} from './garden-materials.ts';
 import {createTatamiGeometry,tatamiPlacementsForRectangle,TATAMI} from './tatami-geometry.ts';
 import {ceramicJar,ceramicSeal} from './ceramic-jar.ts';
 import {lanternBody} from './lantern-body.ts';
-import {seededRandom} from './seeded-random.ts';
 import {areaLamp,hex,linear,type Rgb} from './stage-look.ts';
 import type {MaterialKey} from './world-materials.ts';
+import type {LightPool} from './lamp-field.ts';
 import type {Obstacle} from './movement.ts';
 import type {StageId} from './stage-profile.ts';
 import type {createSectorLayout} from './sector-layout.ts';
@@ -120,7 +120,6 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   const cylinder=(x:number,y:number,z:number,r:number,h:number,m:MaterialKey,r2=r)=>add(new THREE.CylinderGeometry(r,r2,h,12).translate(x,y,z),m);
   const jar=(x:number,y:number,z:number)=>{add(ceramicJar().translate(x,y,z),'pottery');const seal=ceramicSeal(x*.7+z);add(seal.paper.translate(x,y,z),'paper');add(seal.cord.translate(x,y,z),'rope');};
   const block=(x:number,z:number,w:number,d:number,maxY=3.4)=>obstacles.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,maxY});
-  const natureRandom=seededRandom(seed^0x72851);
   const rock=(x:number,y:number,z:number,w:number,h:number,d:number)=>{
     const g=new THREE.BoxGeometry(w,h,d,3,3,3),p=g.getAttribute('position');
     for(let i=0;i<p.count;i++){const px=p.getX(i),py=p.getY(i),pz=p.getZ(i),noise=Math.sin((px+x)*3.17+(py+y)*4.11+(pz+z)*2.37)*.11;p.setXYZ(i,px+noise,py+noise,pz+noise);}
@@ -132,6 +131,11 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   const hung:Lamp[]=[];
   // Under the edge of a deck a lamp may not hang inside the slab, and one that would hang above it is not there at all.
   const underfoot=(x:number,z:number)=>mountain?mountainHeight(z):batch.lift?.(x,z)??0;
+  // Fill from a fixed diffuser is part of the finish. Giving it a fixture ID would reshuffle which lamps go out.
+  const pools:LightPool[]=[];
+  const pool=(x:number,y:number,z:number,radius:number,color:string,power:number,floor=kit.floor)=>{
+    pools.push({x,y,z,radius,color:linear(color),power,floor,lift:underfoot(x,z)});
+  };
   const hang=(x:number,y:number,z:number,shadowDrop:number,o:Pick<Lamp,'floor'|'power'|'paper'|'color'>)=>{
     const position=new THREE.Vector3(x,kit.ground&&underUpperDeck(x-.5,x+.5,z-.5,z+.5)?Math.min(y,3.6):y,z),below=position.y-shadowDrop;
     // The one lamp that casts a live shadow does so from below its own housing, which would otherwise eclipse it.
@@ -156,7 +160,7 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   /** One entry per lamp of the baked light field. A colour says what light it is; how much of it, the power. */
   const lamps=()=>hung.map(({position,floor,color,shadowPosition,power,lift},id)=>({id,position,floor,shadowPosition,power,lift,
     color:fullLight(color??areaLamp(stage,floor?'hall':layout.grid.get(Math.round(position.x/4)+','+Math.round(position.z/4))?.kind??'hall'))}));
-  return Object.assign(kit,{stage,seed,layout,mobile,hotel,mountain,parallel,circus,gothic,site,batch,obstacles,stand,level,add,box,boards,cylinder,jar,block,rock,fixture,circusFixture,lantern,lamps,lampName,named:named as ReadonlyMap<string,readonly number[]>,dispose,
+  return Object.assign(kit,{stage,seed,layout,mobile,hotel,mountain,parallel,circus,gothic,site,batch,obstacles,stand,level,add,box,boards,cylinder,jar,block,rock,fixture,circusFixture,lantern,lamps,pools,pool,lampName,named:named as ReadonlyMap<string,readonly number[]>,dispose,
     /** Lamps that show a paper shade of their own and therefore a halo when no glow pass runs. */
     shaded:()=>hung.filter(l=>l.paper).map(({position:{x,y,z},lift})=>new THREE.Vector3(x,y+lift,z))});
 }
