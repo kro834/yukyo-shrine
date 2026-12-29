@@ -2,8 +2,8 @@ import type {MeshStandardMaterial} from 'three';
 /** Decouple measured linen reflectance from illumination baked into the weave photo. */
 export function fabricFinish(material:MeshStandardMaterial,pale=false,photographicLinen=false){
  material.color.set(pale?'#bdb6a5':'#4e4a43');material.roughness=pale?.98:.94;
- const previous=material.onBeforeCompile;
- material.customProgramCacheKey=()=>`linen-reflectance-v2-${pale?'pale':'dark'}-${photographicLinen?'photo':'legacy'}`;
+ const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
+ material.customProgramCacheKey=()=>`linen-reflectance-v2-${pale?'pale':'dark'}-${photographicLinen?'photo':'legacy'}-${key}`;
  material.onBeforeCompile=(shader,renderer)=>{
   previous.call(material,shader,renderer);
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`

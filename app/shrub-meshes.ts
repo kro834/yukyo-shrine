@@ -5,7 +5,9 @@ import type {ShrubPlacement} from './shrub-placement.ts';
 import {propTransform} from './scanned-props.ts';
 import {finiteFixture} from './finite-fixture.ts';
 
-export const SHRUB_LIMITS={low:{count:6,range:20},medium:{count:12,range:28},high:{count:20,range:34},ultra:{count:24,range:38}} as const;
+export const SHRUB_LIMITS={low:{count:6,range:20},medium:{count:12,range:28},high:{count:14,range:30},ultra:{count:24,range:38}} as const;
+/** Metres to walk before the nearest shrubs are chosen again. */
+const STEP=.2;
 type Part={mesh:THREE.InstancedMesh;normal:THREE.Texture|null;roughness:THREE.Texture|null};
 /** Four botanical shapes share one texture set. Only the closest small subset
  * draws, independent of stage size; mobile is capped at six shrubs. */
@@ -13,9 +15,10 @@ export class ShrubMeshes{
  readonly ready:Promise<void>;
  private parts:Part[]=[];private textures=new Set<THREE.Texture>();private disposed=false;
  private quality:GraphicsQuality='low';private viewer=new THREE.Vector3();
- private scene:THREE.Scene;private placements:ShrubPlacement[];private mobile:boolean;
- constructor(scene:THREE.Scene,placements:ShrubPlacement[],mobile:boolean,enabled=true){
-  this.scene=scene;this.placements=placements;this.mobile=mobile;
+ /** Where the viewer stood when the nearest were chosen last. */private readonly chosen=new THREE.Vector3(NaN,0,0);
+ private scene:THREE.Scene;private placements:ShrubPlacement[];private mobile:boolean;private finish:(material:THREE.MeshStandardMaterial)=>void;
+ constructor(scene:THREE.Scene,placements:ShrubPlacement[],mobile:boolean,enabled=true,finish:(material:THREE.MeshStandardMaterial)=>void=finiteFixture){
+  this.finish=finish;this.scene=scene;this.placements=placements;this.mobile=mobile;
   this.ready=enabled&&placements.length?this.load():Promise.resolve();
  }
  private async load(){
@@ -35,7 +38,7 @@ export class ShrubMeshes{
     const g=o.geometry.clone().applyMatrix4(o.matrixWorld);g.computeBoundingBox();
     g.applyMatrix4(propTransform(g.boundingBox!,{width:1.1,height:.85,depth:1.1}));g.computeBoundingSphere();
     const m=original.clone();m.alphaMap=alpha;m.alphaTest=.5;m.transparent=false;m.side=THREE.DoubleSide;m.metalness=0;m.metalnessMap=null;m.roughness=.9;
-    finiteFixture(m);for(const t of [m.map,m.normalMap,m.roughnessMap,alpha])if(t)t.anisotropy=2;
+    this.finish(m);for(const t of [m.map,m.normalMap,m.roughnessMap,alpha])if(t)t.anisotropy=2;
     const mesh=new THREE.InstancedMesh(g,m,24);mesh.count=0;mesh.name='bank-shrubs';mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;
     this.parts.push({mesh,normal:m.normalMap,roughness:m.roughnessMap});this.scene.add(mesh);
    }
@@ -52,10 +55,11 @@ export class ShrubMeshes{
   for(const p of this.parts){const m=p.mesh.material as THREE.MeshStandardMaterial,detail=this.quality==='high'||this.quality==='ultra';
    m.normalMap=detail?p.normal:null;m.roughnessMap=this.quality==='low'?null:p.roughness;m.needsUpdate=true;
   }
-  this.update(this.viewer);
+  this.chosen.x=NaN;this.update(this.viewer);
  }
+ get meshes():readonly THREE.Object3D[]{return this.parts.map(p=>p.mesh);}
  update(viewer:{x:number;y?:number;z:number}){
-  this.viewer.set(viewer.x,viewer.y??1.68,viewer.z);if(!this.parts.length)return;
+  this.viewer.set(viewer.x,viewer.y??1.68,viewer.z);if(!this.parts.length||this.chosen.distanceTo(this.viewer)<STEP)return;this.chosen.copy(this.viewer);
   const limit=SHRUB_LIMITS[this.quality],selected=this.placements.map(p=>({p,d:Math.hypot(p.x-viewer.x,p.z-viewer.z)})).filter(q=>q.d<limit.range).sort((a,b)=>a.d-b.d).slice(0,limit.count);
   for(const part of this.parts)part.mesh.count=0;
   const matrix=new THREE.Matrix4();

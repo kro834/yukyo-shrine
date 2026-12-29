@@ -1,6 +1,7 @@
 import type {CircusPlan,CircusPoint} from './circus-types.ts';
 import type {Cell,Room} from './shrine-layout.ts';
 import {mountainHeight} from './mountain-terrain.ts';
+import {nearbyObstacles} from './spatial.ts';
 export const MINE_SPEED=16;
 export const MOUNTAIN_AREAS={ridge:'霧に沈む稜線',guide:'山腹ガイドウェイ',mine:'旧鉱山の逃走坑道',shelter:'無人の登山小屋',ore:'鉱石の選別場',reservoir:'融雪の貯水洞',summit:'雲上の観測所'} as const;
 export function mountainArea(c:{kind:string;x:number;z:number}){
@@ -27,7 +28,7 @@ export function createMountainPlan(layout:{grid:Map<string,Cell>;obstacles:reado
  }
  const track:CircusPoint[]=[];
  for(let i=0;i<raw.length;i++){const a=raw[i],b=raw[(i+1)%raw.length],steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.5));for(let j=0;j<steps;j++)track.push({x:a.x+(b.x-a.x)*j/steps,z:a.z+(b.z-a.z)*j/steps});}
- const safe=(p:CircusPoint,r:number)=>layout.grid.has(Math.round(p.x/4)+','+Math.round(p.z/4))&&!layout.obstacles.some(o=>p.x>o.minX-r&&p.x<o.maxX+r&&p.z>o.minZ-r&&p.z<o.maxZ+r);
+ const safe=(p:CircusPoint,r:number)=>!!layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))&&layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))!.section!=='structure'&&!nearbyObstacles(layout.obstacles as {minX:number;maxX:number;minZ:number;maxZ:number}[],p.x-r,p.z-r,p.x+r,p.z+r).some(o=>p.x>o.minX-r&&p.x<o.maxX+r&&p.z>o.minZ-r&&p.z<o.maxZ+r);
  for(const p of track)if(!safe(p,.74))throw Error('Mountain railway intersects a wall at '+p.x+','+p.z);
  const specs=[[-32,0,'旧坑口'],[-32,-76,'排水坑の退避所'],[-32,-152,'麓の積出場'],[32,-152,'登山口'],[32,-76,'一合目の分岐'],[32,0,'山腹の駅'],[32,76,'雲海の桟道'],[32,152,'山頂の観測所'],[-32,152,'尾根の帰還口'],[-32,76,'旧坑道の上口']] as const;
  const stations=specs.map(([x,z,name],i)=>({id:'mine-'+i,name,position:{x,z},exit:{x:x-Math.sign(x)*1.25,z}}));

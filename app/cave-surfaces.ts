@@ -10,8 +10,11 @@ export type CaveOptions = {
   // The helper calls this at original wall planes as well as ceiling vertices.
   ceilingLimit?:(x:number,z:number)=>number;
 };
-type Run = {start:number;end:number;walls:CaveWall[]};
+type Run = {start:number;end:number;walls:CaveWall[];visit:number};
+type Edge = {x:number;z:number;alongX:boolean};
 const CELL=4, HALF=2, SKIRT=-.16;
+// Neighbourhoods are asked for once per vertex: plain tables of cells −128…127 instead of maps with text keys.
+const SPAN=256, slot=(x:number,z:number)=>(x+SPAN/2)*SPAN+z+SPAN/2;
 const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=(x:number)=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 
@@ -20,7 +23,7 @@ const smooth=(x:number)=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
  * Use all SECOND_DECK.cells, not just cells directly above this cave.
  */
 export function caveDeckLimit(deck:readonly {x:number;z:number}[], underside=4.5){
-  const grid=new Set(deck.map(c=>c.x+','+c.z));
+  const grid=new Uint8Array(SPAN*SPAN);for(const c of deck)grid[slot(c.x,c.z)]=1;
   return (x:number,z:number)=>{
     const cx=Math.round(x/CELL),cz=Math.round(z/CELL);
     let distance=Infinity;
@@ -28,10 +31,10 @@ export function caveDeckLimit(deck:readonly {x:number;z:number}[], underside=4.5
     // 7-cell square finds the entire
     // transition band (roof limit becomes >=10m beyond it).
     for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
-      if(!grid.has((cx+dx)+','+(cz+dz)))continue;
-      const ex=Math.max(0,Math.abs(x-(cx+dx)*CELL)-HALF-1.5);
-      const ez=Math.max(0,Math.abs(z-(cz+dz)*CELL)-HALF-1.5);
-      distance=Math.min(distance,Math.hypot(ex,ez));
+      if(!grid[slot(cx+dx,cz+dz)])continue;
+      const ex=Math.max(0,Math.abs(x-(cx+dx)*CELL)-HALF-CELL);
+      const ez=Math.max(0,Math.abs(z-(cz+dz)*CELL)-HALF-CELL);
+      distance=Math.min(distance,Math.sqrt(ex*ex+ez*ez));
     }
     return underside+distance*.8;
   };
@@ -46,7 +49,7 @@ export function createCaveSurfaces(
   options:CaveOptions={},
 ){
   const cells=allCells.filter(c=>c.kind==='cave');
-  const grid=new Map(cells.map(c=>[c.x+','+c.z,c]));
+  const grid:(CaveCell|undefined)[]=Array.from({length:SPAN*SPAN});for(const c of cells)grid[slot(c.x,c.z)]=c;
   const walls=allWalls.filter(w=>w.kind==='cave'&&!w.twoSided);
   const roofSegments=options.detail==='low'?4:6;
   const wallSegments=options.detail==='low'?4:6;
@@ -76,58 +79,57 @@ export function createCaveSurfaces(
     let run:Run|undefined;
     for(const w of line){
       const t=w.alongX?w.x:w.z;
-      if(!run||t-HALF>run.end+.001)run={start:t-HALF,end:t+HALF,walls:[]};
+      if(!run||t-HALF>run.end+.001)run={start:t-HALF,end:t+HALF,walls:[],visit:0};
       run.end=t+HALF;run.walls.push(w);wallRuns.set(w,run);
     }
   }
-  const runBins=new Map<string,Set<Run>>();
-  for(const w of walls){const key=Math.floor(w.x/CELL)+','+Math.floor(w.z/CELL);
-    if(!runBins.has(key))runBins.set(key,new Set());runBins.get(key)!.add(wallRuns.get(w)!);
-  }
+  const runBins:(Run[]|undefined)[]=Array.from({length:SPAN*SPAN});
+  for(const w of walls){const run=wallRuns.get(w)!,list=runBins[slot(Math.floor(w.x/CELL),Math.floor(w.z/CELL))]??=[];if(!list.includes(run))list.push(run);}
   // The roof extends .24m into the surrounding rock at real exterior walls.
   // Its parameter-domain border stays on the layout grid, so adjoining roof
   // cells still sample the same transformed edge. Run ends return to zero.
+  let visits=0;
   const roofXZ=(x:number,z:number)=>{
-    const bx=Math.floor(x/CELL),bz=Math.floor(z/CELL),visited=new Set<Run>();let ox=0,oz=0;
-    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const run of runBins.get((bx+dx)+','+(bz+dz))??[]){
-      if(visited.has(run))continue;visited.add(run);const w=run.walls[0];
+    const bx=Math.floor(x/CELL),bz=Math.floor(z/CELL),visit=++visits;let ox=0,oz=0;
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const runs=runBins[slot(bx+dx,bz+dz)];if(runs)for(const run of runs){
+      if(run.visit===visit)continue;run.visit=visit;const w=run.walls[0];
       const t=w.alongX?x:z,d=(x-w.x)*w.insideX+(z-w.z)*w.insideZ;
       if(t<run.start||t>run.end||d<-.01||d>1.1)continue;
       const ends=smooth(Math.min(t-run.start,run.end-t)/.85);
       const depth=.24*ends*smooth(1-d/1.1);
       ox-=w.insideX*depth;oz-=w.insideZ*depth;
-    }
+    }}
     return [x+ox,z+oz];
   };
 
   // Boundaries include portals: the rock ceiling returns to a plain opening
   // edge at material transitions. Boundary distance is world-space, not per-cell.
-  const boundaryBins=new Map<string,{x:number;z:number;alongX:boolean}[]>();
+  const boundaryBins:(Edge[]|undefined)[]=Array.from({length:SPAN*SPAN});
   for(const c of cells)for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
-    if(grid.has((c.x+dx)+','+(c.z+dz)))continue;
+    if(grid[slot(c.x+dx,c.z+dz)])continue;
     const edge={x:c.x*CELL+dx*HALF,z:c.z*CELL+dz*HALF,alongX:!!dz};
-    const bx=Math.floor(edge.x/CELL),bz=Math.floor(edge.z/CELL),key=bx+','+bz;
-    if(!boundaryBins.has(key))boundaryBins.set(key,[]);boundaryBins.get(key)!.push(edge);
+    (boundaryBins[slot(Math.floor(edge.x/CELL),Math.floor(edge.z/CELL))]??=[]).push(edge);
   }
   const edgeDistance=(x:number,z:number)=>{
-    const bx=Math.floor(x/CELL),bz=Math.floor(z/CELL);let d=3;
-    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(const e of boundaryBins.get((bx+dx)+','+(bz+dz))??[]){
+    const bx=Math.floor(x/CELL),bz=Math.floor(z/CELL);let d=9;
+    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){const edges=boundaryBins[slot(bx+dx,bz+dz)];if(edges)for(const e of edges){
       const a=e.alongX?Math.max(0,Math.abs(x-e.x)-HALF):Math.abs(x-e.x);
       const b=e.alongX?Math.abs(z-e.z):Math.max(0,Math.abs(z-e.z)-HALF);
-      d=Math.min(d,Math.hypot(a,b));
-    }
-    return d;
+      d=Math.min(d,a*a+b*b);
+    }}
+    return Math.sqrt(d);
   };
-  const heights=new Map<string,number>();
+  const heights=new Map<number,number>();
   const heightAt=(x:number,z:number)=>{
-    const key=x+','+z,cached=heights.get(key);if(cached!==undefined)return cached;
+    // An eighth of a millimetre per step: well below the distance between two samples of one patch.
+    const key=Math.round((x+512)*8192)*8388608+Math.round((z+512)*8192),cached=heights.get(key);if(cached!==undefined)return cached;
     const cx=Math.round(x/CELL),cz=Math.round(z/CELL);let base=-Infinity;
     // Upper envelope: adjacent cells of different heights share the same roof.
     // A taller bay lifts its neighbours smoothly instead of opening a vertical gap.
     for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
-      const c=grid.get((cx+dx)+','+(cz+dz));if(!c)continue;
+      const c=grid[slot(cx+dx,cz+dz)];if(!c)continue;
       const ex=Math.max(0,Math.abs(x-c.x*CELL)-HALF),ez=Math.max(0,Math.abs(z-c.z*CELL)-HALF);
-      const d=Math.hypot(ex,ez);
+      const d=Math.sqrt(ex*ex+ez*ez);
       if(d<3.5)base=Math.max(base,c.h-1.8*d);
     }
     if(!Number.isFinite(base))throw new Error('Cave height requested outside its surface domain');
@@ -167,7 +169,7 @@ export function createCaveSurfaces(
   };
 
   const roof=(c:CaveCell)=>{
-    if(!grid.has(c.x+','+c.z))throw new Error('Cannot create cave roof for a non-cave cell');
+    if(!grid[slot(c.x,c.z)])throw new Error('Cannot create cave roof for a non-cave cell');
     return makePatch(roofSegments,roofSegments,(u,v)=>{
       const x=c.x*CELL-HALF+u*CELL,z=c.z*CELL-HALF+v*CELL;
       const [px,pz]=roofXZ(x,z);return new THREE.Vector3(px,heightAt(x,z),pz);

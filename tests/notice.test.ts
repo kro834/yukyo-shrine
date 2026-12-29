@@ -218,7 +218,9 @@ test('Enemies: suspicion halts the enemy on its route and turns it toward the vi
  assert.deepEqual(e.suspect,{x:20,z:0});assert.equal(e.brain.mode,'patrol');
 });
 test('Enemies: breaking line of sight at alert 0.5 leaves patrol and searches the suspect point for 8 s × area',async()=>{
- const {e,step}=await fixture('factory'),player={x:20,z:0},wall=[{minX:9,maxX:10,minZ:-3,maxZ:3}];e.facing=Math.PI/2;
+ const {enemies,e,step}=await fixture('factory'),player={x:20,z:0},wall=[{minX:9,maxX:10,minZ:-3,maxZ:3}];e.facing=Math.PI/2;
+ // One cell has no ways: this is about where it wants to go, not about how near it comes.
+ (enemies as unknown as {approach():void}).approach=()=>{};
  for(let i=0;i<7;i++)step(player,.05,true);close(e.alert!,.5,.05);assert.deepEqual(e.suspect,player);
  for(let i=0;i<40&&e.suspect;i++)step(player,.05,true,wall);
  assert.equal(e.suspect,null);assert.ok(e.alert!<FORGET_AT);assert.equal(e.brain.mode,'patrol');

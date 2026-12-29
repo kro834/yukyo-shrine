@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {Enemies,Doors,type Enemy} from '../app/shrine-gameplay.ts';
 import {createLayout} from '../app/shrine-layout.ts';
 import {upperDoors} from '../app/annex.ts';
-import {createDoorMeshes} from '../app/shrine-actors.ts';
+import {createDoorLeaves} from '../app/door-leaves.ts';
 import {enemyFloorHint} from '../app/enemy-direction.ts';
 import {WALK_SPEED,SPRINT_SPEED} from '../app/movement.ts';
 test('all sectors and every expansion room have one matching-floor patrol owner',()=>{
@@ -44,16 +44,16 @@ test('blue-area enemies pursue faster than walking while remaining outrunnable',
  const l=createLayout(),e=new Enemies(l.cells,l.obstacles),a=e.actors[0];e.actors=[a];a.position={x:0,z:0};a.facing=0;
  e.update(.05,{x:0,z:8},[]);assert.equal(a.brain.mode,'chase');assert.ok(a.position.z/.05>WALK_SPEED);assert.ok(a.position.z/.05<SPRINT_SPEED);
 });
-test('310 fusuma share four geometry buffers and cull rendering without changing blockers',t=>{
+test('310 fusuma are four draws of what is in sight, and drawing them changes no blocker',t=>{
  t.mock.method(THREE.TextureLoader.prototype,'load',()=>new THREE.Texture());
- const doors=new Doors([...createLayout().doors,...upperDoors]),scene=new THREE.Scene(),render=createDoorMeshes(scene,doors);
- const buffers=new Set<THREE.BufferGeometry>();scene.traverse(o=>{if(o instanceof THREE.Mesh)buffers.add(o.geometry);});assert.equal(doors.states.length,310);assert.equal(buffers.size,4);
- const fixed=doors.blockers(),leaf=scene.getObjectsByProperty('name','fusuma-leaf')[0],root=leaf.parent!;
- render.update({x:10000,z:10000},72);assert.equal(root.visible,false);assert.equal(doors.blockers(),fixed);
- doors.states[0].open=true;for(let i=0;i<11;i++)doors.update(.05,{x:10000,z:10000});render.update({x:10000,z:10000});assert.ok(Math.abs(leaf.position.x-3.02)<1e-6);
- render.update({x:doors.states[0].spec.x,z:doors.states[0].spec.z});assert.equal(root.visible,true);assert.notEqual(doors.blockers(),fixed);
- const version=leaf.matrixWorld.elements.slice();render.update();assert.deepEqual(leaf.matrixWorld.elements,version);
- render.dispose();
+ const doors=new Doors([...createLayout().doors,...upperDoors]),scene=new THREE.Scene(),leaves=createDoorLeaves(scene,doors.states,'paper',()=>{}),everywhere=()=>true;
+ const meshes=scene.children as THREE.InstancedMesh[],leaf=meshes.find(m=>m.name==='fusuma-paper')!,at=new THREE.Matrix4(),place=new THREE.Vector3(),read=(slot:number)=>{leaf.getMatrixAt(slot,at);return place.setFromMatrixPosition(at);};
+ assert.equal(doors.states.length,310);assert.equal(meshes.length,4);assert.ok(meshes.every(m=>!m.visible));
+ const fixed=doors.blockers(),{spec}=doors.states[0];leaves.update({x:10000,z:10000},72,everywhere);assert.equal(leaves.visible,0);assert.equal(doors.blockers(),fixed);
+ leaves.update(spec,1,everywhere);assert.equal(leaves.visible,1);assert.ok(read(0).distanceTo(new THREE.Vector3(spec.x,spec.floor??0,spec.z))<1e-6);
+ doors.states[0].open=true;for(let i=0;i<11;i++)doors.update(.05,{x:10000,z:10000});leaves.update(spec,1,everywhere);assert.ok(Math.abs(Math.hypot(read(0).x-spec.x,read(0).z-spec.z)-3.02)<1e-5);assert.notEqual(doors.blockers(),fixed);
+ leaves.update(spec,1,()=>false);assert.equal(leaves.visible,0,'a door behind a wall is not drawn');
+ leaves.dispose();assert.equal(scene.children.length,0);
 });
 test('enemy direction distinguishes a different floor from an immediate same-floor threat',()=>{
  assert.equal(enemyFloorHint(0,4.8),'above');assert.equal(enemyFloorHint(9.6,4.8),'below');assert.equal(enemyFloorHint(4.8,4.8),'same');

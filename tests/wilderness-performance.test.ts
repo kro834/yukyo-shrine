@@ -5,12 +5,12 @@ import {Doors,Enemies,EnemyBrain} from '../app/shrine-gameplay.ts';
 import {flashHits,lightBlocked} from '../app/flash-visibility.ts';
 import {BurstInput} from '../app/burst-input.ts';
 import {BurstRecharge} from '../app/burst-recharge.ts';
-import {ButtonEdges} from '../app/input-actions.ts';
+import {padPresses} from './pad-presses.ts';
 import {PerformanceBudget,simulationSteps} from '../app/performance-budget.ts';
 import {movePlayer} from '../app/movement.ts';
 import {STAIR_LIGHT_VOLUMES} from '../app/stair-light.ts';
 import {TimeStop} from '../app/time-stop.ts';
-import {viewDelta} from '../app/view-controls.ts';
+import {LookResponse} from '../app/look-response.ts';
 import {DEFAULTS} from '../app/preferences.ts';
 
 test('cave and paddy circuits have distinct entrances and the market grows by more than half',()=>{
@@ -46,10 +46,8 @@ test('flash reaches visible head, low furniture and same-stair targets, but cann
 });
 
 test('partial R2 trigger presses fire once with hysteresis; released triggers can fire again',()=>{
- const edges=new ButtonEdges(),pad=(value:number)=>({mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:false,value:i===7?value:0}))});
- assert.equal(edges.update(pad(.2)).burst,false);assert.equal(edges.update(pad(.3)).burst,true);
- assert.equal(edges.update(pad(.23)).burst,false);assert.equal(edges.update(pad(.7)).burst,false);
- edges.update(pad(.1));assert.equal(edges.update(pad(.3)).burst,true);
+ const pressed=padPresses(),pad=(value:number)=>({mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:false,value:i===7?value:0}))});
+ assert.deepEqual([.2,.3,.23,.7,.1,.3].map(v=>pressed(pad(v)).includes('burst')),[false,true,false,false,false,true]);
 });
 
 test('brief input buffer bridges recharge completion but never queues a distant or repeated flash',()=>{
@@ -63,7 +61,8 @@ test('phone graphics stay within a pixel budget, reduce sustained lag and recove
  const phone=new PerformanceBudget({touch:true,cores:4,memory:2}),desktop=new PerformanceBudget({touch:false,cores:12,memory:16});
  assert.equal(phone.quality('medium'),'low');assert.equal(desktop.quality('medium'),'medium');
  const ratio=phone.pixelRatio('medium',1170,2532,3);assert.ok(ratio<1);assert.ok(1170*2532*ratio**2<=700001);
- for(let i=0;i<180;i++)phone.observe(50);assert.ok(phone.scale<1);assert.ok(phone.scale>=.6);
+ // A card that is slow because of the picture: the smaller it is drawn, the quicker it gets.
+ for(let i=0;i<180;i++)phone.observe(50*phone.scale**2);assert.ok(phone.scale<1);assert.ok(phone.scale>=.6);
  const slow=phone.scale;for(let i=0;i<900;i++)phone.observe(16);assert.ok(phone.scale>slow);assert.ok(phone.scale<=1);
  const before=phone.scale;for(let i=0;i<10;i++)phone.observe(5000,false);assert.equal(phone.scale,before,'background tabs do not degrade the budget');
  assert.equal(desktop.pixelRatio('medium',1280,720,2),1.5);
@@ -79,8 +78,8 @@ test('ten-fps simulation retains sprint distance and wall collision and expires 
  let blocked={x:0,z:0};const steps=simulationSteps(.15);
  for(let i=0;i<steps.count;i++)blocked=movePlayer(blocked,1,0,0,true,steps.dt,[{minX:.9,maxX:1.1,minZ:-5,maxZ:5}]);
  assert.ok(blocked.x<.5);assert.equal(simulationSteps(10).dt*simulationSteps(10).count,.15,'resuming cannot cause a long catch-up teleport');
- const fast=viewDelta('gamepad',1,1,1/60,DEFAULTS),slow=viewDelta('gamepad',1,1,.1,DEFAULTS);
- assert.ok(Math.abs(fast.yaw*60-slow.yaw*10)<1e-6);assert.ok(Math.abs(fast.pitch*60-slow.pitch*10)<1e-6);
+ const turned=(hz:number)=>{const look=new LookResponse();let yaw=0;for(let i=0;i<hz;i++)yaw+=look.step(1,0,1/hz,{sensitivity:DEFAULTS.stickSensitivity,invertY:false}).yaw;return yaw;};
+ assert.ok(Math.abs(turned(60)/turned(20)-1)<.03,'a second of full stick turns as far at 20 as at 60 frames');
 });
 
 test('L2 stops enemy time for ten seconds and cannot be stacked or held to restart',()=>{
@@ -90,9 +89,8 @@ test('L2 stops enemy time for ten seconds and cannot be stacked or held to resta
  assert.equal(stop.active,true);assert.equal(enemySeconds,0);assert.equal(brain.stunRemaining,9);
  stop.step(.1);assert.equal(stop.active,false);assert.ok(Math.abs(stop.cooldown-20)<1e-6);assert.equal(stop.use(),false);
  assert.ok(Math.abs(stop.step(.1)-.1)<1e-6);stop.step(19.9);assert.equal(stop.use(),true);
- const edge=new ButtonEdges(),pad=(value:number)=>({mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:false,value:i===6?value:0}))});
- assert.equal(edge.update(pad(.3)).timeStop,true);assert.equal(edge.update(pad(1)).timeStop,false);assert.equal(edge.update(pad(1)).burst,false);
- edge.update(pad(0));assert.equal(edge.update(pad(.3)).timeStop,true);
+ const pressed=padPresses(),pad=(value:number)=>({mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:false,value:i===6?value:0}))});
+ assert.deepEqual([.3,1,1,0,.3].map(v=>pressed(pad(v)).join()),['timeStop','','','','timeStop']);
 });
 
 test('near-ready flash resolves in the same slow frame that recharge completes',()=>{

@@ -15,7 +15,7 @@ export class HotelBeds {
     if(!this.disposed){const geometry=o.geometry.clone().applyMatrix4(o.matrixWorld);const uv=geometry.getAttribute('uv');if(uv)for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));
      this.geometries.push(geometry);const groups=new Map<string,HotelBed[]>();for(const p of this.beds){const key=Math.floor(p.x/24)+':'+Math.floor(p.z/24);if(!groups.has(key))groups.set(key,[]);groups.get(key)!.push(p);}
      for(const group of groups.values()){const mesh=new THREE.InstancedMesh(geometry,o.name==='bed_base'?this.wood:this.linen,group.length),matrix=new THREE.Matrix4();mesh.name='hotel-bed-'+o.name;mesh.castShadow=mesh.receiveShadow=true;
-      group.forEach((p,i)=>{matrix.compose(new THREE.Vector3(p.x,0,p.z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.yaw),new THREE.Vector3(p.width/1.65,1,1));mesh.setMatrixAt(i,matrix);});mesh.computeBoundingSphere();this.scene.add(mesh);this.meshes.push(mesh);
+      group.forEach((p,i)=>{matrix.compose(new THREE.Vector3(p.x,p.y??0,p.z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.yaw),new THREE.Vector3(p.width/1.65,1,1));mesh.setMatrixAt(i,matrix);});mesh.computeBoundingSphere();this.scene.add(mesh);this.meshes.push(mesh);
      }
     }
     o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());

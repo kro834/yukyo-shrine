@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLayout} from '../app/shrine-layout.ts';
 import {Enemies,Doors,openPursuedDoor,segmentBlocked} from '../app/shrine-gameplay.ts';
-import {ButtonEdges} from '../app/input-actions.ts';
+import {padPresses} from './pad-presses.ts';
 const layout=createLayout(),doors=new Doors(layout.doors),walls=[...layout.obstacles,...doors.frames];
 test('standard and raw Sony Circle map to the same interaction, never Cross',()=>{
  for(const [mapping,circle,cross] of [['standard',1,0],['',2,1]] as const){
    const p=(button:number)=>({id:'Sony DualSense 054c',mapping,axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:i===button}))});
-   const e=new ButtonEdges();assert.equal(e.update(p(cross)).interact,false);e.update(p(-1));
-   assert.equal(e.update(p(circle)).interact,true);assert.equal(e.update(p(circle)).interact,false);
+   const pressed=padPresses();assert.ok(!pressed(p(cross)).includes('use'));pressed(p(-1));
+   assert.deepEqual(pressed(p(circle)),['use']);assert.deepEqual(pressed(p(circle)),[]);
  }
 });
 test('pursuers route around a wall to a remembered position, not the hidden player',()=>{

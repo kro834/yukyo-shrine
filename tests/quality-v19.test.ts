@@ -6,17 +6,19 @@ import {BOUNDS} from '../app/movement.ts';
 import {SurfaceLibrary} from '../app/surface-library.ts';
 import {createWorld} from '../app/shrine-world.ts';
 
-test('5 by5 shuffled sectors retain87 chambers,30 themes,13 blue chambers and all40 neighboring connections',()=>{
+test('25 buildings keep 87 chambers, 30 themes, 13 blue chambers, and their bridges join all of them',()=>{
  const arrangements=new Set<string>();
  for(let seed=1;seed<=120;seed++){
   const l=createSectorLayout(seed);assert.equal(l.sectors.length,25);assert.equal(l.rooms.length,87);assert.equal(l.rooms.filter(r=>r.bead).length,13);assert.equal(new Set(l.rooms.filter(r=>r.themeId).map(r=>r.themeId)).size,30);
   arrangements.add(l.sectors.map(s=>s.kind+':'+s.rotation+':'+s.variant).join(','));
-  for(let i=0;i<25;i++){const s=l.sectors[i],cx=(s.col-2)*19,cz=(s.row-2)*19;
-   if(s.col<4){if(i!==12)assert.notEqual(s.kind,l.sectors[i+1].kind,`seed${seed} horizontal repeat`);for(let x=cx+8;x<=cx+11;x++)assert.ok(l.grid.has(x+','+cz));}
-   if(s.row<4){assert.notEqual(s.kind,l.sectors[i+5].kind,`seed${seed} vertical repeat`);for(let z=cz+8;z<=cz+11;z++)assert.ok(l.grid.has(cx+','+z));}
-  }
+  for(let i=0;i<25;i++){const s=l.sectors[i];if(s.col<4&&i!==12)assert.notEqual(s.kind,l.sectors[i+1].kind,`seed${seed} horizontal repeat`);if(s.row<4)assert.notEqual(s.kind,l.sectors[i+5].kind,`seed${seed} vertical repeat`);}
+  // All 40 neighbours are joined, each by a bridge that leads from one building into the next.
+  const met=new Set([12]),joins=[...l.connections].map(k=>k.split(':').map(Number));for(const b of l.plan.bridges)for(const [x,z] of b.cells)assert.ok(l.grid.has(x+','+z),`seed${seed} bridge`);
+  assert.equal(joins.length,40,`seed${seed}`);// Between 13 and 18 stand the stairs of the annex: these two neighbours have no bridge.
+  for(const [a,b] of joins)assert.ok(a===13&&b===18||l.plan.bridges.some(v=>v.a===a&&v.b===b),`seed${seed} ${a}:${b}`);
+  for(let grew=true;grew;){grew=false;for(const {a,b} of l.plan.bridges)if(met.has(a)!==met.has(b)){met.add(a).add(b);grew=true;}}assert.equal(met.size,25,`seed${seed} buildings`);
   for(const r of l.rooms)assert.ok(l.doors.filter(d=>d.room===r.id||d.rooms?.includes(r.id)).length>=2,`seed${seed} room${r.id}`);
-  if(seed<=20){const seen=new Set(['0,0']),queue=['0,0'];for(let i=0;i<queue.length;i++){const c=l.grid.get(queue[i])!;let degree=0;for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const key=(c.x+dx)+','+(c.z+dz);if(!l.grid.has(key))continue;degree++;if(!seen.has(key)){seen.add(key);queue.push(key);}}assert.ok(degree>=2,`seed${seed} dead end${queue[i]}`);assert.ok(c.x*4-2>=BOUNDS.minX&&c.x*4+2<=BOUNDS.maxX&&c.z*4-2>=BOUNDS.minZ&&c.z*4+2<=BOUNDS.maxZ);}assert.equal(seen.size,l.cells.length);}
+  if(seed<=20){const seen=new Set(['0,3']),queue=['0,3'];for(let i=0;i<queue.length;i++){const c=l.grid.get(queue[i])!;let degree=0;for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const key=(c.x+dx)+','+(c.z+dz);if(!l.grid.has(key))continue;degree++;if(!seen.has(key)){seen.add(key);queue.push(key);}}assert.ok(degree>=2||c.section==='structure',`seed${seed} dead end${queue[i]}`);assert.ok(c.x*4-2>=BOUNDS.minX&&c.x*4+2<=BOUNDS.maxX&&c.z*4-2>=BOUNDS.minZ&&c.z*4+2<=BOUNDS.maxZ);}assert.equal(seen.size,l.walked.length);}
  }
  assert.equal(arrangements.size,120);
 });

@@ -17,6 +17,20 @@ export function surfaceUV(g:THREE.BufferGeometry,scale:number,grain?:'timber'|'t
   }
   return;
  }
+ if(g instanceof THREE.LatheGeometry){
+  // Going round, every vertex of a turned piece would choose a side of the box projection for itself, and between two
+  // choices the picture is pulled into streaks. It is wound about the axis instead: whole turns where the picture fits,
+  // else to the far side and back, so that no line shows where it closes.
+  const {points,phiLength}=g.parameters,run=[0];for(let j=1;j<points.length;j++)run.push(run[j-1]+points[j].distanceTo(points[j-1]));
+  const length=run[run.length-1]||1,around=phiLength*run.reduce((sum,r,j)=>sum+(j?(r-run[j-1])*(points[j].x+points[j-1].x)/2:0),0)/length*scale,turns=Math.round(around);
+  for(let i=0;i<uv.count;i++){
+   const j=i%points.length,u=uv.getX(i),fold=1-Math.abs(2*u-1);
+   if(grain==='timber-photo')uv.setXY(i,.035+run[j]/length*.93,.76+fold*.045);
+   else if(grain==='timber')uv.setXY(i,.212+.076*fold,run[j]*scale);
+   else uv.setXY(i,phiLength<6.28?u*around:turns&&Math.abs(turns/around-1)<.34?u*turns:fold*around/2,run[j]*scale);
+  }
+  return;
+ }
  if(g instanceof THREE.TubeGeometry){
   const {path,radius}=g.parameters,length=path.getLength();
   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*length*scale,uv.getY(i)*2*Math.PI*radius*scale);

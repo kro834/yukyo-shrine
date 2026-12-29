@@ -13,11 +13,13 @@ import type {WorldCue} from '../app/world-cues.ts';
 // where the visitor was caught, and the capture-side clock / finale rules around it.
 type Target=Parameters<Enemies['addPatrolTargets']>[0][number];
 type Point={x:number;z:number};
-const DT=.05,RING=.35,DRIFT=.12,TOLL_SECONDS=150;
+const DT=.05,RING=.35,CLOTH=.20,SWAY=.06,TOLL_SECONDS=190,WARN_SECONDS=12,CAPTURE=.25,CALM_SECONDS=45,STREAK_SECONDS=15;
 const close=(actual:number,expected:number,epsilon=1e-9,message?:string)=>assert.ok(Math.abs(actual-expected)<=epsilon,message??`${actual} ≉ ${expected}`);
 const flat=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 /** dropHeld lays `n` held beads at angle i·2π/n on a .35 m ring. */
 const ringAt=(p:Point,i:number,n:number,radius=RING)=>({x:p.x+Math.cos(i*Math.PI*2/n)*radius,z:p.z+Math.sin(i*Math.PI*2/n)*radius});
+/** What a bell says without the direction it comes from, which it only has where a bell tower stands. */
+const plain=(c:WorldCue|undefined)=>{if(c?.kind!=='bell')return c;const {distance,angle,wait,...said}=c;assert.ok(wait===undefined||wait>0&&wait<2);assert.equal(distance===undefined,angle===undefined);assert.ok(distance===undefined||distance>0&&Math.abs(angle!)<=Math.PI);return said;};
 const ofKind=<K extends WorldCue['kind']>(cues:readonly WorldCue[],kind:K)=>cues.filter((c):c is Extract<WorldCue,{kind:K}>=>c.kind===kind);
 
 test('dropHeld lays only held beads on a .35 m ring; scatterDropped sends an unrecovered bundle home',()=>{
@@ -65,13 +67,16 @@ function harness(t:TestContext,seed:number){
  const step=()=>{assert.equal(w.step(DT),false);return w.drainCues();};
  const capture=()=>{s.force=true;try{return w.step(DT);}finally{s.force=false;}};
  const mesh=(id:string)=>{const m=w.scene.getObjectByName('magatama-'+id);assert.ok(m,'mesh '+id);return m;};
- const glows=()=>w.scene.children.filter(o=>o.name==='magatama-drop-glow'&&o.visible);
+ /** The cloth on which a capture leaves the beads together. */
+ const cloth=()=>{const all=w.scene.children.filter(o=>o.name==='item-bundle');assert.equal(all.length,1);return all[0];};
  const offerAtAltar=()=>{const a=w.altarPosition;stand({x:a.x,z:a.z-2});w.camera.rotation.y=Math.PI;try{return w.interact();}finally{w.camera.rotation.y=0;}};
- return {w,s,bead,groundBlues,reds,stand,fraction,steps,step,capture,mesh,glows,offerAtAltar};
+ const fallen=()=>{const {dropped,scattered}=w.captureReport();return {dropped,scattered};};
+ const bundle=()=>{const b=w.marks().bundle;return b&&{...b};};
+ return {w,s,bead,groundBlues,reds,stand,fraction,steps,step,capture,mesh,cloth,offerAtAltar,fallen,bundle};
 }
 
 test('banked capture: offerings stay, held beads drop as a bundle, recover with a running tally, a second capture scatters, toll wake-ups survive capture',async t=>{
- const h=harness(t,17),{w,stand,fraction,step,steps,capture,mesh,glows}=h;
+ const h=harness(t,17),{w,stand,fraction,step,steps,capture,mesh,cloth,fallen,bundle}=h;
  try{
   w.setMode('normal');w.drainCues();
   const blues=h.groundBlues();assert.ok(blues.length>=5);
@@ -93,27 +98,27 @@ test('banked capture: offerings stay, held beads drop as a bundle, recover with 
    assert.equal(ofKind(w.drainCues(),'caught').length,1);
    c=w.collection();
    assert.deepEqual({blue:c.blue,red:c.red,gold:c.gold,blueOffered:c.blueOffered,redOffered:c.redOffered,unlocked:c.unlocked,dropped:c.dropped},{blue:0,red:0,gold:0,blueOffered:2,redOffered:0,unlocked:false,dropped:3},'offerings stay on the altar; only held beads drop');
-   assert.deepEqual(w.captureReport(),{dropped:3,scattered:0});
-   assert.equal(fraction(),.95,'.45 of pickups plus the .6 capture penalty stops at the .95 ceiling');
+   assert.deepEqual(fallen(),{dropped:3,scattered:0});
+   close(fraction(),.45+CAPTURE,5*DT/TOLL_SECONDS,'.45 of pickups plus the .25 capture penalty');
    assert.ok(flat(w.camera.position,P)>24,'the visitor wakes more than 24 m from the bundle');
    // The first held bead lies at angle 0 of the ring: exactly 0.35 m east of the capture point.
-   const dir=w.bundleDirection();assert.ok(dir);assert.equal(dir.count,3);
+   const dir=bundle();assert.ok(dir);assert.equal(dir.count,3);
    const expected=enemyDirection(w.camera.position,{x:P.x+RING,z:P.z},w.camera.rotation.y);
    close(dir.distance,expected.distance);close(dir.angle,expected.angle);assert.ok(dir.distance>24-RING);
-   stand(P);const fromCapture=w.bundleDirection()!;close(fromCapture.distance,RING,1e-9,'the bundle ring has a .35 m radius');
+   stand(P);const fromCapture=bundle()!;close(fromCapture.distance,RING,1e-9,'the bundle ring has a .35 m radius');
    w.render(1000);
-   for(const b of held){const m=mesh(b.id),r=flat(m.position,P);assert.equal(m.visible,true,b.id);assert.ok(r>=RING-DRIFT-1e-9&&r<=RING+DRIFT+1e-9,`${b.id} lies ${r.toFixed(3)} m from the capture point`);close(m.position.y,.95,.07+1e-9);}
+   for(const b of held){const m=mesh(b.id),r=flat(m.position,P);assert.equal(m.visible,true,b.id);close(r,CLOTH,1e-6,`${b.id} lies ${r.toFixed(3)} m from the capture point`);assert.ok(m.position.y>.02&&m.position.y<.08,'on the cloth, not in the air');}
    for(const b of [b0,b1])assert.equal(mesh(b.id).visible,false,'offered beads stay collected');
    const still=mesh(untouched.id);assert.equal(still.position.x,untouched.home.x);assert.equal(still.position.z,untouched.home.z);
-   const g=glows();assert.equal(g.length,3,'each dropped bead carries a pale glow');for(const s of g){close(s.position.y,.55);assert.ok(flat(s.position,P)<=RING+DRIFT+1e-9);}
+   assert.equal(cloth().visible,true,'they lie together on one cloth');close(flat(cloth().position,P),0,1e-6);close(cloth().position.y,0,1e-6);
   });
 
   await t.test('(b) recovery emits a running per-colour tally, no pickup cue and no night advance',()=>{
-   // `first` is the earliest still-dropped bead in bead order, which bundleDirection() points at.
+   // `first` is the earliest still-dropped bead in bead order, which the bundle mark points at.
    const tallies=[{i:0,first:0,tally:{blue:1,red:0,gold:0}},{i:2,first:1,tally:{blue:1,red:1,gold:0}},{i:1,first:1,tally:{blue:2,red:1,gold:0}}];
    let left=3,last:WorldCue|undefined;
    for(const {i,first,tally} of tallies){
-    stand(P);const pointing=w.bundleDirection();assert.ok(pointing);assert.equal(pointing.count,left);
+    stand(P);const pointing=bundle();assert.ok(pointing);assert.equal(pointing.count,left);
     close(pointing.distance,RING,1e-9,'from the capture point the bundle is .35 m away');close(pointing.angle,enemyDirection(P,ringAt(P,first,3),0).angle,1e-9,'ring slot '+first);
     // One metre out along the bead's own ring direction: .65 m to that bead, >1.15 m to the others.
     stand(ringAt(P,i,3,1));const before=fraction(),cues=step();left--;
@@ -125,23 +130,24 @@ test('banked capture: offerings stay, held beads drop as a bundle, recover with 
    }
    assert.ok(last&&last.kind==='recover');
    assert.equal(last.blue+last.red+last.gold,w.captureReport().dropped,'the final cue covers the whole bundle');
-   const c=w.collection();assert.deepEqual([c.blue,c.red,c.dropped],[2,1,0]);assert.equal(w.bundleDirection(),null);
-   w.render(1100);assert.equal(glows().length,0);for(const b of held)assert.equal(mesh(b.id).visible,false);
+   const c=w.collection();assert.deepEqual([c.blue,c.red,c.dropped],[2,1,0]);assert.equal(bundle(),null);
+   w.render(1100);assert.equal(cloth().visible,false,'nothing is left of the cloth');for(const b of held)assert.equal(mesh(b.id).visible,false);
   });
 
   await t.test('(c) a second capture while beads are still dropped scatters them home',()=>{
-   stand(P2);assert.equal(capture(),true);assert.deepEqual(w.captureReport(),{dropped:3,scattered:0});w.drainCues();
+   stand(P2);assert.equal(capture(),true);assert.deepEqual(fallen(),{dropped:3,scattered:0});w.drainCues();
    // The tally restarted after the last bundle was fully recovered.
    stand(ringAt(P2,2,3,1));assert.deepEqual(ofKind(step(),'recover'),[{kind:'recover',count:1,blue:0,red:1,gold:0}]);
    assert.deepEqual([w.collection().red,w.collection().dropped],[1,2]);
    stand(P3);assert.equal(capture(),true);
-   assert.deepEqual(w.captureReport(),{dropped:1,scattered:2},'the two unrecovered blues scatter; the held red drops');
+   assert.deepEqual(fallen(),{dropped:1,scattered:2},'the two unrecovered blues scatter; the held red drops');
    const c=w.collection();assert.deepEqual([c.blue,c.red,c.dropped,c.blueOffered],[0,0,1,2]);
-   w.render(2000);
-   for(const b of [b2,b3]){const m=mesh(b.id);assert.equal(m.visible,true);assert.equal(m.position.x,b.home.x,b.id+' back home');assert.equal(m.position.z,b.home.z,b.id+' back home');}
-   const r=flat(mesh(red.id).position,P3);assert.ok(r>=RING-DRIFT-1e-9&&r<=RING+DRIFT+1e-9);
-   assert.equal(glows().length,1,'only the new bundle glows');
-   const dir=w.bundleDirection();assert.ok(dir);assert.equal(dir.count,1);close(dir.distance,flat(w.camera.position,{x:P3.x+RING,z:P3.z}));
+   // Only what can be seen from where one stands is drawn: go and look.
+   const waking={x:w.camera.position.x,z:w.camera.position.z};
+   for(const b of [b2,b3]){stand({x:b.home.x,z:b.home.z+1.2});w.render(2000);const m=mesh(b.id);assert.equal(m.visible,true,b.id);assert.ok(flat(m.position,b.home)<=SWAY,b.id+' hangs at home again, swaying on its cord');}
+   stand(P3);w.render(2016);assert.ok(flat(mesh(red.id).position,P3)<=RING+1e-6);
+   assert.ok(cloth().visible&&flat(cloth().position,P3)<=RING+1e-6,'the cloth lies where the visitor was caught last');stand(waking);
+   const dir=bundle();assert.ok(dir);assert.equal(dir.count,1);close(dir.distance,flat(w.camera.position,{x:P3.x+RING,z:P3.z}));
    // A scattered bead is an ordinary bead again: picking it up is a pickup, not a recovery.
    stand(b2.home);const cues=step();assert.deepEqual(ofKind(cues,'pickup'),[{kind:'pickup',color:'blue'}]);assert.equal(ofKind(cues,'recover').length,0);
    assert.deepEqual([w.collection().blue,w.collection().dropped],[1,1]);
@@ -153,8 +159,8 @@ test('banked capture: offerings stay, held beads drop as a bundle, recover with 
    const args=()=>wake.mock.calls.map(c=>({count:c.arguments[0],force:c.arguments[4]}));
    assert.equal(w.nightStatus().sleeping,5,'normal starts with 3+2 sleepers');
    let toll:WorldCue|undefined;
-   for(let i=0;i<1500&&!toll;i++){assert.equal(wake.mock.callCount(),0,'no wake-up is attempted before a toll');toll=step().find(c=>c.kind==='bell'&&c.beat==='toll');}
-   assert.deepEqual(toll,{kind:'bell',beat:'toll',count:2},'the first toll rings the second phase in');
+   for(let i=0;i<4000&&!toll;i++){assert.equal(wake.mock.callCount(),0,'no wake-up is attempted before a toll');toll=step().find(c=>c.kind==='bell'&&c.beat==='toll');}
+   assert.deepEqual(plain(toll),{kind:'bell',beat:'toll',count:2},'the first toll rings the second phase in');
    assert.deepEqual([w.nightStatus().tolls,w.nightStatus().state,w.nightStatus().sleeping],[1,'hunt',5]);
    assert.deepEqual(args(),[{count:3,force:false}],'the first toll asks for the first batch of three');
    // Through the hunt and the lull (55 s) the deferred wake-up keeps retrying.
@@ -166,7 +172,7 @@ test('banked capture: offerings stay, held beads drop as a bundle, recover with 
    assert.ok(args().every(a=>a.count===3&&a.force===false));
    const before=wake.mock.callCount();
    assert.equal(capture(),true);assert.equal(wake.mock.callCount(),before,'no wake-up on the capture frame');
-   assert.deepEqual(w.captureReport(),{dropped:1,scattered:1});assert.equal(w.nightStatus().sleeping,5);
+   assert.deepEqual(fallen(),{dropped:1,scattered:1});assert.equal(w.nightStatus().sleeping,5);
    steps(200);
    // 65 s after the toll: the minute would have forced the wake-up had the capture not restarted it.
    const after=args().slice(before);assert.equal(after.length,200,'the pending wake-up retries every frame after respawn');
@@ -181,8 +187,8 @@ test('banked capture: offerings stay, held beads drop as a bundle, recover with 
  }finally{w.dispose();}
 });
 
-test('finale re-arm and night clock: a locked gate gets the full 6 s omen and resumes the clock (clearPhase follows the latest finale); an unlocked gate re-arms in 4 s with the clock stopped',async t=>{
- const h=harness(t,17),{w,stand,fraction,step,steps,capture}=h;
+test('finale re-arm and night clock: the first omen lasts 6 s, every later one 4; a locked gate resumes the clock meanwhile, an unlocked one leaves it stopped',async t=>{
+ const h=harness(t,17),{w,stand,fraction,step,steps,capture,fallen}=h;
  try{
   w.setMode('normal',{omens:['ushimitsu']});w.drainCues();
   assert.equal(w.nightStatus().startTolls,1);assert.equal(w.nightStatus().phase,1);
@@ -193,56 +199,28 @@ test('finale re-arm and night clock: a locked gate gets the full 6 s omen and re
 
   await t.test('(e) the gold pickup stops the night clock',()=>{
    steps(20);const before=fraction();assert.ok(before>0);
-   stand(gold.home);const cues=step();
+   stand(gold.home);assert.deepEqual(ofKind(step(),'gold-touch'),[{kind:'gold-touch'}],'walking over the gold only brushes it');assert.equal(w.finale,null);
+   const touched=fraction();assert.equal(w.interact(),'gold');const cues=step();
    assert.deepEqual(ofKind(cues,'pickup'),[{kind:'pickup',color:'gold'}]);assert.ok(w.finale);
    assert.deepEqual(cues.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:3}]);
    assert.equal(w.omenRemaining(),6,'the first finale has the full six-second omen');
    assert.equal(w.nightStatus().clearPhase,1,'clearPhase records the night phase at the finale');
-   frozen=fraction();assert.equal(frozen,before,'the gold frame does not advance the clock');
+   frozen=fraction();assert.ok(frozen>before);assert.equal(frozen,touched,'the gold frame does not advance the clock');
    steps(100);assert.equal(fraction(),frozen,'the clock is stopped during the finale');
   });
 
-  await t.test('(e)+(d) a capture with the gate locked resumes the clock, and the finale re-arms after 12 s with the full omen',()=>{
-   const dropAt=w.camera.position.clone();
-   assert.equal(capture(),true);assert.equal(w.finale,null);
-   assert.deepEqual(w.captureReport(),{dropped:1,scattered:0});assert.deepEqual([w.collection().gold,w.collection().dropped],[0,1]);
-   assert.equal(fraction(),frozen+.6,'the capture adds .6 to the resumed clock');assert.equal(w.nightStatus().state,'calm');
-   w.drainCues();
-   stand(dropAt);const before=fraction(),cues=step();
-   assert.deepEqual(ofKind(cues,'recover'),[{kind:'recover',count:1,blue:0,red:0,gold:1}]);
-   assert.equal(ofKind(cues,'pickup').length,0);assert.equal(w.finale,null,'no finale during the 12 s grace');
-   close(fraction()-before,DT/TOLL_SECONDS,1e-9,'the clock runs again');
-   const mid=fraction();steps(100);close(fraction(),mid+100*DT/TOLL_SECONDS,1e-9,'and keeps advancing');
-   const {seconds,cues:rearm}=untilFinale(300),graceSeconds=DT+100*DT+seconds;
-   assert.ok(w.finale,'the held gold re-arms the finale');
-   assert.ok(graceSeconds>12-1e-6&&graceSeconds<12+DT+1e-6,`re-armed ${graceSeconds.toFixed(2)} s after the capture`);
-   assert.equal(ofKind(rearm,'finale').length,1);
-   assert.deepEqual(rearm.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:3}],'a re-arm on a locked gate tolls three times');
-   assert.equal(w.omenRemaining(),6,'a re-arm on a locked gate gets the full six-second omen');
-   assert.equal(w.nightStatus().clearPhase,1);
-   frozen=fraction();steps(40);assert.equal(fraction(),frozen,'the clock stops again');
-  });
-
-  await t.test('(d)+(e) a second locked capture re-arms with the full omen again, and clearPhase follows the latest finale',()=>{
-   const dropAt=w.camera.position.clone();
-   assert.equal(capture(),true);assert.equal(w.finale,null);assert.deepEqual(w.captureReport(),{dropped:1,scattered:0});
-   assert.equal(fraction(),.95,'the resumed clock takes the .6 penalty up to the .95 ceiling');
-   w.drainCues();
-   // Leave the gold where it fell: the resumed clock holds calm for 25 s, warns for 12 s, then tolls into 丑三つ時.
-   let toll:WorldCue|undefined,seconds=0;
-   for(let i=0;i<1200&&!toll;i++){toll=step().find(c=>c.kind==='bell'&&c.beat==='toll');seconds+=DT;}
-   assert.deepEqual(toll,{kind:'bell',beat:'toll',count:3},'the resumed night tolls its third bell');
-   assert.ok(seconds>37-1e-6&&seconds<37+2*DT+1e-6,`tolled ${seconds.toFixed(2)} s after the capture`);
-   assert.deepEqual([w.nightStatus().phase,w.nightStatus().clearPhase],[2,1],'clearPhase still records the earlier finale');
-   assert.equal(w.finale,null,'a dropped gold bead does not count toward the finale');
-   stand(dropAt);const cues=step();
-   assert.deepEqual(ofKind(cues,'recover'),[{kind:'recover',count:1,blue:0,red:0,gold:1}]);
-   assert.ok(w.finale,'with the grace long over the recovered gold re-arms at once');
-   assert.equal(ofKind(cues,'finale').length,1);
-   assert.deepEqual(cues.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:3}],'still locked: three tolls');
-   assert.equal(w.omenRemaining(),6,'still locked: the full six-second omen');
-   assert.equal(w.nightStatus().clearPhase,2,'clearPhase is overwritten by the latest finale');
-   frozen=fraction();steps(20);assert.equal(fraction(),frozen,'the clock stops for the new finale');
+  await t.test('(e)+(d) caught with the gate locked: the last pursuer takes no bead, the clock runs through the 6 s it stays away, and it comes back with the short omen',()=>{
+   for(let k=0;k<2;k++){
+    assert.equal(capture(),true);assert.equal(w.finale,null);
+    assert.deepEqual(fallen(),{dropped:0,scattered:0});assert.deepEqual([w.collection().gold,w.collection().dropped],[1,0]);
+    assert.equal(fraction(),frozen+CAPTURE,'the capture adds .25 to the resumed clock');assert.equal(w.nightStatus().state,'calm');
+    w.drainCues();const before=fraction();steps(100);close(fraction()-before,100*DT/TOLL_SECONDS,1e-9,'the clock runs again');assert.equal(w.finale,null);
+    const {seconds,cues:rearm}=untilFinale(300),graceSeconds=100*DT+seconds;
+    assert.ok(w.finale,'the held gold re-arms the finale');assert.ok(graceSeconds>6-1e-6&&graceSeconds<6+DT+1e-6,`re-armed ${graceSeconds.toFixed(2)} s after the capture`);
+    assert.equal(ofKind(rearm,'finale').length,1);assert.deepEqual(rearm.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:2}],'a pursuer that comes back tolls twice');
+    assert.equal(w.omenRemaining(),4,'and stirs for four seconds');assert.equal(w.nightStatus().clearPhase,1);
+    frozen=fraction();steps(40);assert.equal(fraction(),frozen,'the clock stops again');
+   }
   });
 
   await t.test('(e)+(d) a capture with the gate unlocked leaves the clock stopped and re-arms with the 4 s omen',()=>{
@@ -251,12 +229,12 @@ test('finale re-arm and night clock: a locked gate gets the full 6 s omen and re
    assert.equal(w.collection().unlocked,true);assert.equal(w.collection().gold,0);assert.ok(w.finale);
    frozen=fraction();
    assert.equal(capture(),true);assert.equal(w.finale,null);
-   assert.deepEqual(w.captureReport(),{dropped:0,scattered:0},'nothing was held');
+   assert.deepEqual(fallen(),{dropped:0,scattered:0},'nothing was held');
    assert.equal(fraction(),frozen,'no capture penalty and no resume once the gate is open');
    w.drainCues();
    const {seconds,cues}=untilFinale(300);
    assert.ok(w.finale,'the offered gold re-arms the finale');
-   assert.ok(seconds>12-1e-6&&seconds<12+DT+1e-6,`re-armed ${seconds.toFixed(2)} s after the capture`);
+   assert.ok(seconds>6-1e-6&&seconds<6+DT+1e-6,`re-armed ${seconds.toFixed(2)} s after the capture`);
    assert.equal(fraction(),frozen,'the clock stayed stopped through the grace');
    assert.deepEqual(cues.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:2}],'an unlocked re-arm tolls twice');
    assert.equal(w.omenRemaining(),4,'an unlocked re-arm gets the short omen');

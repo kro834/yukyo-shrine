@@ -1,7 +1,11 @@
 import {seededRandom} from './seeded-random.ts';
 import {expandAreas} from './expansion-areas.ts';
-export type Cell = {x:number;z:number;h:number;kind:'hall'|'passage'|'stone'|'factory'|'bath'|'cistern'|'shop'|'cave'|'field'|'yokocho'};
-export type Wall = {x:number;z:number;alongX:boolean;h:number;insideX:number;insideZ:number;twoSided?:boolean;kind?:Cell['kind']};
+import type {Section} from './corridor-plans.ts';
+export type CellKind='hall'|'passage'|'stone'|'factory'|'bath'|'cistern'|'shop'|'cave'|'field'|'yokocho';
+export type Cell = {x:number;z:number;h:number;kind:CellKind;/** How this piece of corridor is built; absent on the upper decks. */section?:Section;/** Index of the place it belongs to, 0–24. */building?:number;/** Carries the lamp of its stretch. */lamp?:boolean;/** Nothing above it but the night. */sky?:boolean};
+export type Wall = {x:number;z:number;alongX:boolean;h:number;insideX:number;insideZ:number;twoSided?:boolean;kind?:Cell['kind'];
+  /** What stands here instead of a wall: a boarded rail that is open above 1.1 m, or a lattice up to the eaves. */open?:'rail'|'lattice';
+  /** The garden on the far side: this wall has an outside. */garden?:number};
 export type Room = {id:string;themeId?:string;bead?:boolean;x1:number;x2:number;z1:number;z2:number;style:'tatami'|'store'|'ritual'|'stone';h:number};
 export type DoorSpec = {id:string;x:number;z:number;alongX:boolean;room:string;rooms?:string[];floor?:number;opening?:number};
 export const CELL=4;

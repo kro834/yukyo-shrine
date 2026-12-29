@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLayout,SPAWN} from '../app/shrine-layout.ts';
 import {movePlayer,BOUNDS,RADIUS,stick} from '../app/movement.ts';
-import {ButtonEdges,TouchInput,allowMouseLook} from '../app/input-actions.ts';
-import {GamepadSession,readGamepad,type Pad} from '../app/gamepad-input.ts';
+import {GamepadSession,defaultMapping,mappedInput,type Pad} from '../app/gamepad-input.ts';
 import {sanitizePreferences,DEFAULTS} from '../app/preferences.ts';
+import {touchLayout} from '../app/touch-layout.ts';
+import {TouchRouter} from '../app/touch-router.ts';
+import {handsRig} from './hands-rig.ts';
+import {padPresses} from './pad-presses.ts';
 const pad=(axes=[0,0,0,0],pressed:number[]=[],index=0):Pad=>({id:'DualSense',index,mapping:'standard',connected:true,axes,buttons:Array.from({length:18},(_,i)=>({pressed:pressed.includes(i)}))});
 test('all rooms and corridors form one connected walkable complex',()=>{
  const l=createLayout(),start=Math.round(SPAWN.x/4)+','+Math.round(SPAWN.z/4);
@@ -45,42 +48,33 @@ test('normal sprint speed, analog movement and yaw orientation',()=>{
  const turned=movePlayer({x:0,z:0},0,-1,Math.PI/2,false,.05,[]);assert.ok(turned.x<0);assert.ok(Math.abs(turned.z)<1e-12);
 });
 test('DualSense uses independent left/right sticks, L1 sprint and drift filtering',()=>{
- const p=readGamepad(pad([.6,-.8,.5,-.3],[4]));assert.ok(p.move.x>0&&p.move.z<0&&p.look.x>0&&p.look.z<0);assert.equal(p.sprint,true);
+ const held=pad([.6,-.8,.5,-.3],[4]),p=mappedInput(held,defaultMapping(held));assert.ok(p.move.x>0&&p.move.z<0&&p.look.x>0&&p.look.z<0);assert.equal(p.sprint,true);
  assert.deepEqual(stick(.02,-.04),{x:0,z:0});
 });
 test('R1 switches exactly once per press, not each frame while held',()=>{
- const edges=new ButtonEdges();assert.equal(edges.update(pad()).flashlight,false);
- assert.equal(edges.update(pad([0,0,0,0],[5])).flashlight,true);
- for(let i=0;i<600;i++)assert.equal(edges.update(pad([0,0,0,0],[5])).flashlight,false);
- assert.equal(edges.update(pad()).flashlight,false);assert.equal(edges.update(pad([0,0,0,0],[5])).flashlight,true);
+ const pressed=padPresses(),none=[0,0,0,0];assert.deepEqual(pressed(pad()),[]);assert.deepEqual(pressed(pad(none,[5])),['light']);
+ for(let i=0;i<600;i++)assert.deepEqual(pressed(pad(none,[5])),[]);
+ assert.deepEqual(pressed(pad()),[]);assert.deepEqual(pressed(pad(none,[5])),['light']);
 });
 test('R1 is independent of L1 sprint and Options menu',()=>{
- const edges=new ButtonEdges();const both=pad([0,-1,0,0],[4,5]);assert.ok(edges.update(both).flashlight);assert.ok(readGamepad(both).sprint);
- edges.update(pad());assert.ok(edges.update(pad([0,0,0,0],[9])).menu);assert.equal(readGamepad(pad([0,0,0,0],[5])).sprint,false);
+ const pressed=padPresses();assert.deepEqual(pressed(pad([0,-1,0,0],[4,5])),['sprint','light']);pressed(pad());assert.deepEqual(pressed(pad([0,0,0,0],[9])),['menu']);
 });
-test('three fingers can move, look and sprint without stealing pointer capture',()=>{
- const t=new TouchInput();t.start(11,'move',50,200);t.start(22,'look',300,200);t.start(33,'sprint',230,200);
- t.move(11,70,160);const look=t.move(22,330,180);
- assert.ok(t.x>0&&t.z<0&&t.sprint);assert.deepEqual(look,{yaw:30,pitch:-20});
- t.end(22);assert.ok(t.sprint&&t.z<0);t.end(33);assert.equal(t.sprint,false);assert.ok(t.z<0);t.end(11);assert.equal(t.z,0);
+const glass=touchLayout(390,844,{top:47,right:0,bottom:34,left:0}),fingers=()=>new TouchRouter(glass,{enabled:{use:true,burst:true,light:true},petals:{},instantKit:false});
+test('three fingers can move, look and press without stealing each other',()=>{
+ const t=fingers(),key=glass.slots.light;t.down(11,84,682,0);t.down(22,300,300,0);t.down(33,key.x,key.y,0);
+ t.move(11,104,642,.05);t.move(22,330,280,.05);t.step(.09,.09,false);const look=t.look(1);
+ assert.ok(t.stick.x>0&&t.stick.z<0);assert.ok(look.x>0&&look.y<0);assert.ok(t.take().some(e=>e.type==='press'&&e.slot==='light'));
+ t.up(22,.2);t.up(33,.2);assert.ok(t.stick.z<0);t.up(11,.3);assert.equal(t.stick.z,0);assert.equal(t.touching,false);
 });
-test('cancelled and duplicate touch pointers cannot leave stuck movement',()=>{
- const t=new TouchInput();assert.ok(t.start(1,'move',0,0));assert.equal(t.start(2,'move',1,1),false);t.move(1,200,-200);assert.ok(Math.hypot(t.x,t.z)<=1.00001);t.start(3,'sprint',0,0);t.clear();assert.deepEqual([t.x,t.z,t.sprint,t.pointers.size],[0,0,false,0]);
+test('a cancelled touch leaves neither movement nor a held key behind',()=>{
+ const t=fingers();t.down(1,84,682,0);t.move(1,84,482,.05);t.step(.2,.1,false);assert.ok(Math.hypot(t.stick.x,t.stick.z)<=1.00001&&t.stick.z<0);t.clear();assert.deepEqual([t.stick.x,t.stick.z,t.stick.run,t.touching],[0,0,false,false]);
 });
-test('emulated pointer events cannot reveal touch controls during held controller input',()=>{
- const s=new GamepadSession();for(let i=0;i<540;i++){s.poll([pad([0,-1,0,0])]);assert.equal(s.useTouch(),false);assert.equal(s.mode,'gamepad');assert.equal(allowMouseLook(s.mode,false,true),false);}
- s.poll([pad()]);assert.equal(s.mode,'gamepad');assert.equal(s.useTouch(),true);assert.equal(s.mode,'touch');
+test('mouse events a system makes up while a stick is held neither turn the view nor bring the glass keys back',()=>{
+ const r=handsRig(),pushed=[pad([0,-1,0,0])];r.frame(pushed);r.frame(pushed);for(let i=0;i<540;i++){r.fire('mousemove',{movementX:8,movementY:0,buttons:0});r.frame(pushed);assert.equal(r.hands.devices.current,'pad');}
+ assert.equal(r.at.yaw,0);assert.ok(r.at.z<0);r.hands.dispose();
 });
-test('disconnect recovers touch and selects an active second controller',()=>{
- const s=new GamepadSession();s.poll([pad()]);assert.equal(s.poll([pad(),pad([1,0,0,0],[],2)]).pad?.index,2);assert.equal(s.poll([]).mode,'touch');assert.ok(s.useTouch());
-});
-test('opening settings with a mouse preserves controller mode after sensitivity changes',()=>{
- const s=new GamepadSession();s.poll([pad([0,-1,0,0])]);assert.equal(s.allowsMenuPointer(),false);
- s.poll([pad()]);assert.equal(s.allowsMenuPointer(),true);assert.equal(s.mode,'gamepad');
- sanitizePreferences({...DEFAULTS,stickSensitivity:2});assert.equal(s.mode,'gamepad');assert.equal(allowMouseLook(s.mode,false,true),false);
-});
-test('mouse look requires pointer lock and stops in menus',()=>{
- assert.equal(allowMouseLook('touch',false,true),true);assert.equal(allowMouseLook('touch',false,false),false);assert.equal(allowMouseLook('touch',true,true),false);assert.equal(allowMouseLook('gamepad',false,true),false);
+test('a second pad that is used takes over; without any the hands are empty',()=>{
+ const s=new GamepadSession();s.poll([pad()]);assert.equal(s.poll([pad(),pad([1,0,0,0],[],2)]).pad?.index,2);assert.equal(s.poll([]).pad,null);
 });
 test('stored preference corruption is bounded without losing safe defaults',()=>{
  assert.deepEqual(sanitizePreferences(null),DEFAULTS);

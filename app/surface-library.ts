@@ -4,6 +4,9 @@ import type {Preferences} from './preferences.ts';
 type DetailMaps={full?:THREE.Texture;normal?:THREE.Texture;roughness?:THREE.Texture};
 type Surface={full:THREE.Texture;small:THREE.Texture;relief?:THREE.Texture;normal?:THREE.Texture;roughness?:THREE.Texture;metalness?:THREE.Texture;ultra:DetailMaps;bump:number;normalStrength:number;preserveFinish:boolean;photographic:boolean;repeat:[number,number]};
 export type SurfaceOptions={bump?:number;tint?:string;normal?:string;roughness?:string;metalness?:string;normalStrength?:number;preserveFinish?:boolean;lowSize?:128|256;repeat?:[number,number];ultra?:{full:string;normal:string;roughness:string}};
+/** One texel that stands in until a photograph arrives. A material is complete from the start this way, so its shader is
+ * built while the game loads and never again in the middle of a chase. */
+const standIn=(r:number,g:number,b:number,color=false)=>{const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1);t.name='stand-in';t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return t;};
 /** Owns asynchronous texture loads; late High downloads cannot override a newer Low selection. */
 export class SurfaceLibrary {
   private quality:Preferences['quality']='low';
@@ -17,6 +20,7 @@ export class SurfaceLibrary {
   private programs:Map<THREE.MeshStandardMaterial,{compile:THREE.MeshStandardMaterial['onBeforeCompile'];key:()=>string}>;
   private anisotropy:number;
   private loader:THREE.TextureLoader;
+  private readonly plain={map:standIn(255,255,255,true),bumpMap:standIn(128,128,128),normalMap:standIn(128,128,255),roughnessMap:standIn(255,255,255),metalnessMap:standIn(255,255,255)};
   private lightingFinish?: (material:THREE.MeshStandardMaterial)=>void;
   constructor(materials:THREE.Material[],anisotropy:number,loader=new THREE.TextureLoader()){
     this.anisotropy=anisotropy;this.loader=loader;
@@ -27,8 +31,18 @@ export class SurfaceLibrary {
     texture.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;
     texture.wrapS=texture.wrapT=THREE.RepeatWrapping;this.textures.add(texture);return true;
   }
+  private waiting=0;private settled:(()=>void)[]=[];
+  /** Settles when no picture is on its way. */
+  get arrived(){return this.waiting?new Promise<void>(resolve=>this.settled.push(resolve)):Promise.resolve();}
+  private load(url:string,use:(texture:THREE.Texture<HTMLImageElement>)=>void){
+    this.waiting++;const end=()=>{if(--this.waiting===0)for(const f of this.settled.splice(0))f();};
+    this.loader.load(url,texture=>{try{use(texture);}finally{end();}},undefined,end);
+  }
+  /** What a material will need once everything has arrived. */
+  private expected=new Map<THREE.MeshStandardMaterial,SurfaceOptions>();
   add(url:string,targets:THREE.MeshStandardMaterial[],options:SurfaceOptions={}){
-    this.loader.load(url,full=>{
+    for(const material of targets)this.expected.set(material,options);this.apply(targets);
+    this.load(url,full=>{
       if(!this.own(full,true))return;
       const canvas=document.createElement('canvas'),size=options.lowSize??(options.normal?256:128);canvas.width=canvas.height=size;canvas.getContext('2d')?.drawImage(full.image,0,0,size,size);
       const small=new THREE.CanvasTexture(canvas);this.own(small,true);
@@ -37,33 +51,38 @@ export class SurfaceLibrary {
       for(const material of targets){this.surfaces.set(material,surface);if(options.tint)material.color.set(options.tint);}
       if(photographic){let requested=false;const loadDetails=()=>{
         if(requested||this.disposed)return;requested=true;
-        for(const [map,path] of [['normal',options.normal],['roughness',options.roughness],['metalness',options.metalness]] as const)if(path)this.loader.load(path,texture=>{
-          if(!this.own(texture))return;surface[map]=texture;this.apply();
+        for(const [map,path] of [['normal',options.normal],['roughness',options.roughness],['metalness',options.metalness]] as const)if(path)this.load(path,texture=>{
+          if(!this.own(texture))return;surface[map]=texture;this.apply(targets);
         });
       };this.details.push(loadDetails);if(this.quality==='high'||this.quality==='ultra')loadDetails();}
       if(options.ultra){let requested=false;const loadUltra=()=>{
         if(requested||this.disposed)return;requested=true;
-        for(const map of ['full','normal','roughness'] as const)this.loader.load(options.ultra![map],texture=>{
-          if(!this.own(texture,map==='full'))return;surface.ultra[map]=texture;this.apply();
+        for(const map of ['full','normal','roughness'] as const)this.load(options.ultra![map],texture=>{
+          if(!this.own(texture,map==='full'))return;surface.ultra[map]=texture;this.apply(targets);
         });
       };this.ultraDetails.push(loadUltra);if(this.quality==='ultra')loadUltra();}
-      this.apply();
+      this.apply(targets);
     });
   }
   setQuality(quality:Preferences['quality']){this.quality=quality;if(quality==='high'||quality==='ultra')for(const load of this.details)load();if(quality==='ultra')for(const load of this.ultraDetails)load();this.apply();}
   setLightingFinish(finish:(material:THREE.MeshStandardMaterial)=>void){this.lightingFinish=finish;this.apply();}
-  preserveBaseFinish(...materials:THREE.MeshStandardMaterial[]){for(const m of materials)this.baseFinishes.add(m);this.apply();}
-  private apply(){
-    const ultra=this.quality==='ultra',high=this.quality==='high'||ultra,low=this.quality==='low';
-    for(const [m,program] of this.programs){
-      const surface=this.surfaces.get(m),procedural=this.baseFinishes.has(m)||high&&(!surface?.photographic||surface.preserveFinish);
+  preserveBaseFinish(...materials:THREE.MeshStandardMaterial[]){for(const m of materials)this.baseFinishes.add(m);this.apply(materials);}
+  /** A picture that arrives concerns its own materials only; a hundred of them must not each touch every material. */
+  private apply(only:Iterable<THREE.MeshStandardMaterial>=this.programs.keys()){
+    const ultra=this.quality==='ultra',high=this.quality==='high'||ultra,low=this.quality==='low',plain=this.plain;
+    for(const m of only){
+      const program=this.programs.get(m);if(!program)continue;
+      const surface=this.surfaces.get(m),options=this.expected.get(m),photographic=!!options?.normal,procedural=this.baseFinishes.has(m)||high&&(!photographic||!!options?.preserveFinish);
       let changed=this.variants.get(m)!==procedural;
       if(changed){m.onBeforeCompile=procedural?program.compile:()=>{};m.customProgramCacheKey=()=>procedural?program.key():'surface-albedo-v20';this.variants.set(m,procedural);}
+      if(options){
+        const detail:DetailMaps&{full?:THREE.Texture}=surface?ultra?{...surface,...surface.ultra}:surface:{};
+        const next={map:(low?surface?.small:detail.full)??plain.map,bumpMap:high&&!photographic&&options.bump?surface?.relief??plain.bumpMap:null,normalMap:high&&photographic?detail.normal??plain.normalMap:null,roughnessMap:high&&options.roughness?detail.roughness??plain.roughnessMap:null,metalnessMap:high&&options.metalness?surface?.metalness??plain.metalnessMap:null};
+        // Swapping one picture for another is free; only gaining or losing a map means a new shader.
+        for(const key of ['map','bumpMap','normalMap','roughnessMap','metalnessMap'] as const)if(m[key]!==next[key]){if(!m[key]!==!next[key])changed=true;m[key]=next[key];}
+        m.bumpScale=options.bump??0;m.normalScale.setScalar(options.normalStrength??1);
+      }
       if(surface){
-        const detail=ultra?{...surface,...surface.ultra}:surface;
-        const next={map:low?surface.small:detail.full!,bumpMap:high?surface.relief??null:null,normalMap:high?detail.normal??null:null,roughnessMap:high?detail.roughness??null:null,metalnessMap:high?surface.metalness??null:null};
-        for(const key of ['map','bumpMap','normalMap','roughnessMap','metalnessMap'] as const)if(m[key]!==next[key]){m[key]=next[key];changed=true;}
-        m.bumpScale=surface.bump;m.normalScale.setScalar(surface.normalStrength);
         for(const t of [surface.full,surface.small,surface.relief,surface.normal,surface.roughness,surface.metalness,...Object.values(surface.ultra)])if(t)t.repeat.set(...surface.repeat);
         for(const t of [surface.full,surface.relief,surface.normal,surface.roughness,surface.metalness,...Object.values(surface.ultra)])if(t){const anisotropy=Math.min(ultra?16:high?8:4,this.anisotropy);if(t.anisotropy!==anisotropy){t.anisotropy=anisotropy;t.needsUpdate=true;}}
         const smallAnisotropy=Math.min(2,this.anisotropy);if(surface.small.anisotropy!==smallAnisotropy){surface.small.anisotropy=smallAnisotropy;surface.small.needsUpdate=true;}
@@ -72,6 +91,6 @@ export class SurfaceLibrary {
       if(changed)m.needsUpdate=true;
     }
   }
-  dispose(){this.disposed=true;for(const t of this.textures)t.dispose();this.textures.clear();this.details=[];this.ultraDetails=[];}
+  dispose(){this.disposed=true;for(const t of [...this.textures,...Object.values(this.plain)])t.dispose();this.textures.clear();this.details=[];this.ultraDetails=[];}
 }
 

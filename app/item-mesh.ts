@@ -1,78 +1,73 @@
 import * as THREE from 'three';
-import {THROW,WARD,type ItemPickup,type ThrownBells,type Wards} from './item-bag.ts';
-const BELL_RADIUS=.065,FADE_SECONDS=1.5;
-/** A brass suzu on a red cord and a paper ward with a vermilion seal. Faint
- * emission and a glow sprite keep pickups findable without adding a scene light.
- * An armed ward draws its reach as a thin red ring on the floor. Thrown bells
- * carry world heights; on terraced stages `terrain` removes the height that the
- * render pass lifts every root object by. */
-export function createItemMeshes(scene:THREE.Scene,pickups:ItemPickup[],glowTex:THREE.Texture,terrain?:(z:number)=>number){
- const brass=new THREE.MeshStandardMaterial({color:'#b8913f',metalness:.85,roughness:.3,emissive:'#5a3d12',emissiveIntensity:.35});
- const dark=new THREE.MeshStandardMaterial({color:'#140d07',roughness:.85});
- const cord=new THREE.MeshStandardMaterial({color:'#a3232d',roughness:.6,emissive:'#6d1219',emissiveIntensity:.25});
- const paper=new THREE.MeshStandardMaterial({color:'#e9dfc6',roughness:.92,emissive:'#f1dfb8',emissiveIntensity:.28,side:THREE.DoubleSide});
- const ink=new THREE.MeshStandardMaterial({color:'#2a1d16',roughness:.9,side:THREE.DoubleSide});
- const seal=new THREE.MeshStandardMaterial({color:'#b3242a',roughness:.55,emissive:'#7a1016',emissiveIntensity:.35,side:THREE.DoubleSide});
- const ringMat=new THREE.MeshBasicMaterial({color:'#c4262c',transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide});
- const glows={bell:new THREE.SpriteMaterial({map:glowTex,color:'#ffd690',transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}),ward:new THREE.SpriteMaterial({map:glowTex,color:'#ff9a86',transparent:true,opacity:.45,depthWrite:false,blending:THREE.AdditiveBlending})};
- const sphere=new THREE.SphereGeometry(BELL_RADIUS,18,12),slot=new THREE.BoxGeometry(.012,.05,.134),loop=new THREE.TorusGeometry(.02,.006,6,14),tail=new THREE.CylinderGeometry(.004,.004,.12,5);
- const strip=new THREE.PlaneGeometry(.075,.24),stroke=new THREE.PlaneGeometry(.012,.12),stamp=new THREE.CircleGeometry(.021,16),ring=new THREE.RingGeometry(WARD.radius-.025,WARD.radius+.025,72);
- const bell=(hanging:boolean)=>{
-  const g=new THREE.Group();g.add(new THREE.Mesh(sphere,brass));
-  // The suzu's sound slot crosses the lower half.
-  const s=new THREE.Mesh(slot,dark);s.position.y=-.046;g.add(s);
-  const l=new THREE.Mesh(loop,cord);l.position.y=BELL_RADIUS+.016;g.add(l);
-  if(hanging)for(const side of [-1,1]){const t=new THREE.Mesh(tail,cord);t.position.set(side*.012,BELL_RADIUS+.07,0);t.rotation.z=side*.2;g.add(t);}
-  return g;
+import {THROW,type ItemPickup,type PlacedWard,type ThrownBells,type Wards} from './item-bag.ts';
+import {lieOn} from './ground-tilt.ts';
+import type {GroundHeight} from './relief.ts';
+import {THROWN,throwOffset} from './relics/motion.ts';
+import type {Relics} from './relics/relics.ts';
+import {bellRadius,ringArm,ringGeometry,ringMaterial,ringRest,BELL_RING,RING_OVER,type RingState} from './relics/ring.ts';
+/** Height of the bell's middle when it lies on its flange (it touches the floor there), and the seconds in which it goes. */
+const BELL_LIES=.055,FADE_SECONDS=1.5;
+/** 札の結界 allows four; one more place lets the last one burn while the next is laid. */
+const PLACES=5,/** Height of the sheet over the floor. */SHEET_OVER=.016,BURN_SECONDS=1.4;
+type Place={readonly sheet:THREE.Mesh;/** Laid down in passing, never twice at the same angle. */readonly turn:number;readonly paper:THREE.MeshStandardMaterial;readonly ring:THREE.Mesh;readonly ink:RingState;ward:PlacedWard|null;/** When it was armed and when it caught fire, in seconds of the place. */armed:number;lit:number;floor:number};
+const NOWHERE:readonly {x:number;y:number;z:number}[]=[];
+/** Bells and wards: hanging in the corridors, in flight, on the floor, and going up in flames. Thrown bells carry world
+ * heights; `ground` takes away the height by which the picture lifts every root object, and tells how the floor slopes.
+ * Call `update` after `relics.step`. */
+export function createItemMeshes(scene:THREE.Scene,pickups:ItemPickup[],relics:Relics,ground?:GroundHeight){
+ const hung=pickups.map(p=>relics.hang(scene,'item-pickup',p.kind,p.kind,p)),flat=ringGeometry(),bellInk=ringMaterial(true),bellRing=new THREE.Mesh(flat,bellInk.material),thrown:THREE.Mesh[]=[],places:Place[]=[],hand=new THREE.Vector3(),[right,down,ahead]=THROWN.hand,slope=new THREE.Quaternion();
+ const add=(m:THREE.Mesh,name:string)=>{m.name=name;m.visible=false;scene.add(m);return m;};add(bellRing,'bell-ring');
+ const bellMesh=(i:number)=>thrown[i]??(thrown[i]=add(relics.loose('bell'),'item-bell'));
+ const newPlace=():Place=>{
+  const n=places.length,paper=relics.material(),sheet=add(relics.loose('ward',paper),'item-ward'),{material,state}=ringMaterial(),ring=add(new THREE.Mesh(flat,material),'ward-ring');
+  const p:Place={sheet,turn:n*2.1+.3,paper,ring,ink:state,ward:null,armed:NaN,lit:NaN,floor:0};places.push(p);return p;
  };
- const ward=()=>{
-  const g=new THREE.Group();g.add(new THREE.Mesh(strip,paper));
-  for(const side of [-1,1]){const w=new THREE.Mesh(stroke,ink);w.position.set(0,.02,side*.0015);g.add(w);const m=new THREE.Mesh(stamp,seal);m.position.set(0,-.075,side*.002);g.add(m);}
-  return g;
+ // Both are made before the first ward is laid, so that their shaders are ready with those of the house.
+ newPlace();
+ const known=(w:PlacedWard)=>{for(const p of places)if(p.ward===w)return true;return false;};
+ const free=()=>places.find(p=>!p.ward&&Number.isNaN(p.lit))??(places.length<PLACES?newPlace():places.reduce((a,b)=>!b.ward&&(a.ward||b.lit<a.lit)?b:a));
+ const lay=(ward:PlacedWard)=>{
+  const p=free();lieOn(slope,ground,ward.position.x,ward.position.z,ward.floor);p.ward=ward;p.armed=p.lit=NaN;p.paper.userData.own.relicBurn.value=0;p.ink.burn.value=0;
+  p.sheet.position.set(ward.position.x,ward.floor+SHEET_OVER,ward.position.z);p.sheet.rotation.set(-Math.PI/2,p.turn,0,'YXZ');p.sheet.quaternion.premultiply(slope);
+  p.ring.position.set(ward.position.x,ward.floor+RING_OVER,ward.position.z);p.ring.quaternion.copy(slope);p.floor=ward.floor;
  };
- const pickupRoots=pickups.map((p,i)=>{
-  const root=new THREE.Group();root.name='item-pickup';root.position.set(p.position.x,p.floor+.95,p.position.z);
-  const body=p.kind==='bell'?bell(true):ward();body.name='item-body';root.add(body);
-  const glow=new THREE.Sprite(glows[p.kind]);glow.scale.setScalar(.6);root.add(glow);
-  root.rotation.y=i*1.3;scene.add(root);return root;
- });
- const bellRoots:THREE.Group[]=[],wardRoots:{root:THREE.Group;halo:THREE.Mesh}[]=[];
- const bellRoot=(i:number)=>{while(bellRoots.length<=i){const root=bell(false);root.name='item-bell';scene.add(root);bellRoots.push(root);}return bellRoots[i];};
- const wardRoot=(i:number)=>{
-  while(wardRoots.length<=i){
-   const n=wardRoots.length,root=new THREE.Group();root.name='item-ward';
-   const body=ward();body.rotation.set(-Math.PI/2,n*2.1+.4,0,'YXZ');body.position.y=.012;root.add(body);
-   const halo=new THREE.Mesh(ring,ringMat);halo.rotation.x=-Math.PI/2;halo.position.y=.02;root.add(halo);
-   scene.add(root);wardRoots.push({root,halo});
-  }
-  return wardRoots[i];
- };
- const grade=(z:number)=>terrain?Math.atan(terrain(z+.5)-terrain(z-.5)):0;
- // The ring material has its own program; a hidden ward built now lets the first-frame warm-up compile it instead of the first chase.
- wardRoot(0).root.visible=false;
+ let last=0;
  return {
-  update(time:number,bells:ThrownBells,wards:Wards){
-   pickupRoots.forEach((m,i)=>{m.visible=!pickups[i].collected;if(m.visible){m.rotation.y=time*.0005+i*1.3;m.position.y=pickups[i].floor+.95+Math.sin(time*.0016+i)*.05;}});
-   const points=bells.positions();
-   bells.items.forEach((b,i)=>{
-    const root=bellRoot(i),p=points[i],yaw=b.path.landing.x*1.3+b.path.landing.z*.7;root.visible=true;
-    root.position.set(p.x,p.y-(terrain?.(p.z)??0)+BELL_RADIUS,p.z);
-    if(b.landed){root.rotation.set(0,yaw,.45);root.scale.setScalar(Math.max(0,Math.min(1,(THROW.restSeconds-b.rest)/FADE_SECONDS)));}
-    else{root.rotation.set(b.t*16,yaw,b.t*5);root.scale.setScalar(1);}
-   });
-   for(let i=bells.items.length;i<bellRoots.length;i++)bellRoots[i].visible=false;
-   ringMat.opacity=.26+.06*Math.sin(time*.003);
-   wards.placed.forEach((w,i)=>{
-    const {root,halo}=wardRoot(i);root.visible=true;root.position.set(w.position.x,w.floor,w.position.z);
-    // Follow the slope so the 1.3 m ring neither floats nor sinks on a hillside.
-    root.rotation.x=-grade(w.position.z);halo.visible=w.armed;
-   });
-   for(let i=wards.placed.length;i<wardRoots.length;i++)wardRoots[i].root.visible=false;
+  /** `seconds`: the clock of the place, which stands still while time is stopped. */
+  update(seconds:number,bells:ThrownBells,wards:Wards){
+   const eye=relics.eye,camera=eye?.camera,sees=(x:number,z:number,floor:number)=>!eye||eye.sees(x,z,floor),again=seconds<last;last=seconds;
+   bellRing.visible=false;const ways=bells.items.length?bells.positions():NOWHERE;
+   for(let i=0;i<bells.items.length;i++){
+    const b=bells.items[i],m=bellMesh(i),{x,y,z}=ways[i],yaw=b.path.landing.x*1.3+b.path.landing.z*.7;m.visible=sees(x,z,b.floor);m.position.set(x,y-(ground?.(x,z,b.floor)??0)+BELL_LIES,z);
+    if(!b.landed){
+     m.rotation.set(b.t*16,yaw,b.t*5);m.scale.setScalar(1);
+     // The path begins at the eye, the hand is below and beside it.
+     if(camera&&b.t<THROWN.seconds)m.position.add(hand.set(right,down,ahead).multiplyScalar(throwOffset(b.t)).applyQuaternion(camera.quaternion));
+     continue;
+    }
+    m.rotation.set(0,yaw,.45);m.scale.setScalar(Math.max(0,Math.min(1,(THROW.restSeconds-b.rest)/FADE_SECONDS)));
+    if(b.heard&&b.rest<BELL_RING){bellRing.visible=m.visible;bellInk.state.radius.value=bellRadius(b.rest);bellRing.position.set(x,m.position.y-BELL_LIES+RING_OVER,z);lieOn(bellRing.quaternion,ground,x,z,b.floor);}
+   }
+   for(let i=bells.items.length;i<thrown.length;i++)thrown[i].visible=false;
+   for(const w of wards.placed)if(!known(w))lay(w);
+   for(const p of places){
+    // A new night begins with bare floors; only a ward that has done its work burns.
+    if(p.ward&&!wards.placed.includes(p.ward)){p.lit=again||!p.ward.armed?NaN:seconds;p.ward=null;}
+    if(again&&!p.ward)p.lit=NaN;
+    const burning=(seconds-p.lit)/BURN_SECONDS;if(burning>=1)p.lit=NaN;
+    p.sheet.visible=p.ring.visible=(p.ward!==null||burning<1)&&sees(p.sheet.position.x,p.sheet.position.z,p.floor);if(!p.sheet.visible)continue;
+    if(p.ward){if(!p.ward.armed)p.armed=NaN;else if(Number.isNaN(p.armed))p.armed=seconds;p.ink.arm.value=ringArm(p.ward.arming);p.ink.rest.value=ringRest(seconds-p.armed);}
+    else p.paper.userData.own.relicBurn.value=p.ink.burn.value=1-(1-burning)**2;
+   }
+  },
+  /** Draws one frame with both rings in it, for shaders that must be ready before the first ward. */
+  rehearse(camera:THREE.Camera,draw:()=>void){
+   const shown=[places[0].ring.material,bellInk.material].map(ink=>{const m=new THREE.Mesh(flat,ink);m.frustumCulled=false;m.position.set(0,-1,-3).applyQuaternion(camera.quaternion).add(camera.position);scene.add(m);return m;});
+   try{draw();}finally{for(const m of shown)m.removeFromParent();}
   },
   dispose(){
-   for(const m of [...pickupRoots,...bellRoots,...wardRoots.map(w=>w.root)])m.removeFromParent();
-   for(const g of [sphere,slot,loop,tail,strip,stroke,stamp,ring])g.dispose();
-   for(const m of [brass,dark,cord,paper,ink,seal,ringMat,glows.bell,glows.ward])m.dispose();
+   for(const m of [...hung,...thrown,bellRing,...places.flatMap(p=>[p.sheet,p.ring])])m.removeFromParent();
+   flat.dispose();bellInk.material.dispose();for(const p of places)(p.ring.material as THREE.Material).dispose();
   },
  };
 }

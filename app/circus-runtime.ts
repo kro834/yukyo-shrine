@@ -102,10 +102,11 @@ export class CircusRuntime {
   private destinationStation = 0;
   private passenger = false;
   private pendingLure?: CircusPoint;
-  private readonly blockerCache = new Map<
-    boolean,
-    { signature: string; obstacles: Obstacle[] }
-  >();
+  private readonly blockerCache = new Map<boolean, Obstacle[]>();
+  private readonly barsAt: Record<'with' | 'without', number[]> = {
+    with: [],
+    without: [],
+  };
 
   private readonly motion: {maxSpeed:number;acceleration:number;braking:number};
   constructor(plan: CircusPlan, motion={maxSpeed:MAX_SPEED,acceleration:ACCELERATION,braking:BRAKING}) {
@@ -191,12 +192,12 @@ export class CircusRuntime {
       const verb =
         device.kind === 'turntable'
           ? target > 0.5
-            ? '回転板を戻す'
-            : '回転板を90°回す'
+            ? '戻す'
+            : '90°回す'
           : device.kind === 'lure'
             ? target > 0.5
-              ? '誘導灯を消す'
-              : '誘導灯を点ける'
+              ? '消す'
+              : '点ける'
             : opening
               ? '閉じる'
               : '開く';
@@ -204,7 +205,7 @@ export class CircusRuntime {
         distance: d,
         near: {
           id: `device:${device.id}`,
-          label: `〇 ${device.name}を${verb}`,
+          label: `〇 ${device.kind === 'lure' ? '誘導灯' : device.name}を${verb}`,
         },
       });
     });
@@ -287,9 +288,8 @@ export class CircusRuntime {
   }
 
   blockers(includeCart = true): Obstacle[] {
-    const signature = this.blockerSignature(includeCart);
     const cached = this.blockerCache.get(includeCart);
-    if (cached?.signature === signature) return cached.obstacles;
+    if (!this.barsMoved(includeCart) && cached) return cached;
     const obstacles: Obstacle[] = [];
     if (includeCart) {
       const cart = this.sample(this.cartDistance);
@@ -366,7 +366,7 @@ export class CircusRuntime {
         );
       }
     }
-    this.blockerCache.set(includeCart, { signature, obstacles });
+    this.blockerCache.set(includeCart, obstacles);
     return obstacles;
   }
 
@@ -536,17 +536,24 @@ export class CircusRuntime {
     );
   }
 
-  private blockerSignature(includeCart: boolean) {
-    const movingDevices = this.devices
-      .filter(
-        ({ device }) =>
-          device.kind === 'curtain' ||
-          device.kind === 'turntable' ||
-          device.kind === 'drawbridge',
+  /** Numbers, not a text of them: this is asked several times in every step. */
+  private barsMoved(includeCart: boolean) {
+    const at = this.barsAt[includeCart ? 'with' : 'without'];
+    const cart = includeCart ? this.cartDistance : -1;
+    let moved = at[0] !== cart;
+    at[0] = cart;
+    for (let i = 0; i < this.devices.length; i++) {
+      const { device, progress } = this.devices[i];
+      if (
+        device.kind !== 'curtain' &&
+        device.kind !== 'turntable' &&
+        device.kind !== 'drawbridge'
       )
-      .map(({ id, progress }) => `${id}:${progress}`)
-      .join('|');
-    return `${includeCart ? this.cartDistance : 'no-cart'}|${movingDevices}`;
+        continue;
+      if (at[i + 1] !== progress) moved = true;
+      at[i + 1] = progress;
+    }
+    return moved;
   }
 }
 

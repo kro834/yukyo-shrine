@@ -6,7 +6,7 @@ import {Posture,STAND_EYE,CROUCH_EYE,CROUCH_PACE} from '../app/posture.ts';
 import {createWorld} from '../app/shrine-world.ts';
 import {DEFAULTS} from '../app/preferences.ts';
 import {WALK_SPEED} from '../app/movement.ts';
-import {ButtonEdges} from '../app/input-actions.ts';
+import {padPresses} from './pad-presses.ts';
 import type {Cell} from '../app/shrine-layout.ts';
 const corridor:Cell[]=Array.from({length:12},(_,x)=>({x,z:0,h:4,kind:'hall'}));
 const glance=(crouching:boolean,distance:number,finale=false)=>{
@@ -32,7 +32,7 @@ test('posture eases the eye height and any sprint request stands the visitor up'
 test('Triangle and R3 toggle crouch once per press',()=>{
  for(const button of [3,11]){
   const pad=(pressed:boolean)=>({id:'DualSense',mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:pressed&&i===button}))});
-  const edges=new ButtonEdges();assert.equal(edges.update(pad(true)).crouch,true);assert.equal(edges.update(pad(true)).crouch,false);assert.equal(edges.update(pad(false)).crouch,false);
+  const pressed=padPresses();assert.deepEqual([true,true,false,true].map(on=>pressed(pad(on)).join()),['crouch','','','crouch']);
  }
 });
 test('world crouch halves the walking pace, lowers the view, informs enemies and resets on capture',t=>{

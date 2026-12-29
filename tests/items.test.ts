@@ -1,12 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {ItemBag,ITEM_CAPS,THROW,throwArc,ThrownBells,WARD,Wards,bellHear,placeItemPickups,collectItems,type ItemPickup,type ThrowPath} from '../app/item-bag.ts';
-import {createItemMeshes} from '../app/item-mesh.ts';
+import {ItemBag,ITEM_CAPS,THROW,throwArc,ThrownBells,WARD,Wards,bellHear,collectItems,type ItemPickup,type ThrowPath} from '../app/item-bag.ts';
 import {Enemies,EnemyBrain,ENEMY_PROFILES,STUN_SECONDS,type Enemy} from '../app/shrine-gameplay.ts';
-import {createLayout,SPAWN} from '../app/shrine-layout.ts';
+import {createLayout} from '../app/shrine-layout.ts';
 import {createAreaLookup,AREA_MULTIPLIERS,RED_AREAS} from '../app/area-rules.ts';
-import {ButtonEdges} from '../app/input-actions.ts';
-import {seededRandom} from '../app/seeded-random.ts';
+import {padPresses} from './pad-presses.ts';
 import {STAND_EYE} from '../app/posture.ts';
 import {createWorld} from '../app/shrine-world.ts';
 import {DEFAULTS} from '../app/preferences.ts';
@@ -21,24 +19,18 @@ const arm=(wards:Wards,actors:readonly Enemy[]=[],stun=()=>{})=>{for(let t=0;t<W
 
 test('ItemBag: caps 3 bells and 2 wards, starts with one bell, nightmare with none',()=>{
  assert.deepEqual(ITEM_CAPS,{bell:3,ward:2});
- assert.deepEqual(new ItemBag().snapshot(),{bell:1,ward:0,selected:'bell'});
- assert.deepEqual(new ItemBag({bell:0}).snapshot(),{bell:0,ward:0,selected:'bell'},'nightmare');
+ const held=(bag:ItemBag)=>[bag.bell,bag.ward];
+ assert.deepEqual(held(new ItemBag()),[1,0]);
+ assert.deepEqual(held(new ItemBag({bell:0})),[0,0],'nightmare');
  assert.equal(new ItemBag({bell:1+1}).bell,2,'静寂 adds a bell');
- assert.deepEqual(new ItemBag({bell:9,ward:-3}).snapshot(),{bell:3,ward:0,selected:'bell'});
+ assert.deepEqual(held(new ItemBag({bell:9,ward:-3})),[3,0]);
  const bag=new ItemBag();
  assert.equal(bag.grant('bell',5),2);assert.equal(bag.bell,3);assert.equal(bag.grant('bell'),0);assert.equal(bag.bell,3);
  assert.equal(bag.grant('ward'),1);assert.equal(bag.grant('ward',4),1);assert.equal(bag.ward,2);assert.equal(bag.grant('ward'),0);
  assert.equal(bag.grant('ward',-2),0);assert.equal(bag.ward,2);
  assert.equal(bag.take('ward'),true);assert.equal(bag.ward,1);
- bag.loseCarried();assert.deepEqual([bag.bell,bag.ward],[0,0]);assert.equal(bag.take('bell'),false);assert.equal(bag.take('ward'),false);assert.equal(bag.bell,0);
+ bag.loseCarried();assert.deepEqual(held(bag),[0,0]);assert.equal(bag.take('bell'),false);assert.equal(bag.take('ward'),false);assert.equal(bag.bell,0);
 });
-test('ItemBag: cycle alternates the selection and select picks one directly',()=>{
- const bag=new ItemBag();assert.equal(bag.selected,'bell');
- assert.equal(bag.cycle(),'ward');assert.equal(bag.cycle(),'bell');assert.equal(bag.cycle(),'ward');assert.equal(bag.selected,'ward');
- bag.select('bell');assert.equal(bag.selected,'bell');bag.select('bell');assert.equal(bag.selected,'bell');
- bag.loseCarried();bag.select('ward');assert.equal(bag.snapshot().selected,'ward','an empty slot can still be selected');
-});
-
 test('throwArc: a level throw from standing eye height lands 9-14 m ahead on open ground',()=>{
  for(const yaw of [0,.7,Math.PI/2,2.5,-1.2,Math.PI]){
   const path=throwArc(eye,yaw,0,[],flat),d=span(eye,path.landing);
@@ -135,6 +127,7 @@ const fixture=()=>{const l=createLayout(),enemies=new Enemies(l.cells,l.obstacle
 const reset=(e:Enemy,position:Position,floor=0)=>{e.position=position;e.floor=floor;e.brain=new EnemyBrain();e.investigate=null;e.searchTime=0;e.searchBranches=0;e.dormant=false;};
 test('bellHear: only the two nearest eligible same-floor actors respond, with one branch and a short search',()=>{
  const {enemies}=fixture(),[normal,listener,watcher,stalker,,listener2,watcher2]=enemies.actors,bell={x:0,z:0};
+ stalker.kind='stalker';listener2.kind='listener';watcher2.kind='watcher';
  reset(normal,{x:3,z:0});normal.brain.mode='chase';
  reset(watcher,{x:0,z:4});watcher.brain.stun(5);
  reset(stalker,{x:-5,z:0},4.8);
@@ -263,38 +256,14 @@ test('Wards: a real finale boss is stunned 2.5 s through stunActor',()=>{
  assert.equal(boss.brain.mode,'stunned');assert.equal(boss.brain.stunRemaining,2.5);assert.equal(wards.bossImmune,8);
 });
 
-test('ButtonEdges: standard touchpad/D-pad up use an item, L3 and D-pad left/right cycle, once per press',()=>{
+test('touchpad and D-pad up use the tool that helps, left the bell, right the ward, once per press',()=>{
  const pad=(mapping:string,pressed:number[])=>({id:'Sony Interactive Entertainment DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c)',mapping,axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:pressed.includes(i)}))});
- for(const [field,buttons] of [['item',[17,12]],['itemCycle',[10,14,15]]] as const)for(const b of buttons){
-  const edges=new ButtonEdges();
-  assert.equal(edges.update(pad('standard',[b]))[field],true,field+' '+b);assert.equal(edges.update(pad('standard',[b]))[field],false,'held');
-  assert.equal(edges.update(pad('standard',[]))[field],false);assert.equal(edges.update(pad('standard',[b]))[field],true,'pressed again');
+ for(const [action,buttons] of [['item',[17,12]],['bell',[14]],['ward',[15]]] as const)for(const b of buttons){
+  const pressed=padPresses();assert.deepEqual([[b],[b],[],[b]].map(on=>pressed(pad('standard',on)).join()),[action,'','',action],action+' '+b);
  }
- const standard=new ButtonEdges().update(pad('standard',[13,11,3]));assert.equal(standard.item,false);assert.equal(standard.itemCycle,false);
- const raw=(b:number)=>new ButtonEdges().update(pad('',[b]));
- assert.equal(raw(13).item,true,'raw Sony touchpad');assert.equal(raw(12).item,false,'raw 12 is the PS button');assert.equal(raw(17).item,false);
- assert.equal(raw(10).itemCycle,true);assert.equal(raw(14).itemCycle,false);assert.equal(raw(15).itemCycle,false);
- const edges=new ButtonEdges();assert.equal(edges.update(pad('',[13])).item,true);assert.equal(edges.update(pad('',[13])).item,false);
+ assert.deepEqual([13,12].map(b=>padPresses()(pad('',[b])).join()),['item',''],'raw Sony: the touchpad is 13, and 12 is the PS button');
 });
 
-test('placeItemPickups: four supplies, two of each, three on the ground, 40 m apart and clear of keepouts',()=>{
- for(const seed of [1,5,23,71,99]){
-  const l=createLayout(seed),enemies=new Enemies(l.cells,l.obstacles);enemies.addPatrolTargets([]);
-  const keepout=[{position:SPAWN,floor:0,radius:16},{position:{x:0,z:-60},floor:0,radius:10},{position:{x:40,z:40},floor:0,radius:5},{position:{x:-60,z:20},floor:0,radius:6},{position:{x:80,z:20},floor:4.8,radius:5}];
-  const items=placeItemPickups(enemies.patrolTargets,keepout,seededRandom(seed^0x1e3a));
-  assert.equal(items.length,4);assert.deepEqual(items.map(p=>p.kind).sort(),['bell','bell','ward','ward']);
-  assert.deepEqual(items.map(p=>p.id),['item-0','item-1','item-2','item-3']);assert.ok(items.every(p=>!p.collected));
-  assert.equal(items.filter(p=>p.floor===0).length,3,'seed '+seed);
-  assert.deepEqual(new Set(items.filter(p=>p.floor===0).map(p=>p.kind)),new Set(['bell','ward']));
-  for(const p of items)for(const k of keepout)assert.ok(Math.abs(k.floor-p.floor)>.3||span(p.position,k.position)>=k.radius);
-  for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)assert.ok(span(items[i].position,items[j].position)+Math.abs(items[i].floor-items[j].floor)*6>=40,`seed ${seed}: ${i}-${j}`);
-  assert.deepEqual(placeItemPickups(enemies.patrolTargets,keepout,seededRandom(seed^0x1e3a)),items,'deterministic per seed');
-  const site=enemies.patrolTargets.find(t=>t.point.x===items[0].position.x&&t.point.z===items[0].position.z)!;items[0].position.x+=1;assert.notEqual(site.point.x,items[0].position.x,'pickups copy their site');
- }
- const ground=Array.from({length:30},(_,i)=>({point:{x:(i%6)*30,z:Math.floor(i/6)*30},floor:0}));
- const flat=placeItemPickups(ground,[],seededRandom(4));assert.equal(flat.length,4,'a single-storey stage still gets every supply');assert.ok(flat.every(p=>p.floor===0));
- assert.equal(placeItemPickups(ground,[],seededRandom(4),2).length,2);assert.deepEqual(placeItemPickups([],[],seededRandom(4)),[]);
-});
 test('collectItems: walking onto a supply on the same floor collects it unless a wall or a full slot is in the way',()=>{
  const pickups:ItemPickup[]=[{id:'a',kind:'bell',position:{x:0,z:0},floor:0,collected:false},{id:'b',kind:'ward',position:{x:0,z:1},floor:0,collected:false},{id:'c',kind:'ward',position:{x:0,z:.5},floor:4.8,collected:false},{id:'d',kind:'bell',position:{x:6,z:0},floor:0,collected:false}];
  const bag=new ItemBag({bell:3});
@@ -306,37 +275,8 @@ test('collectItems: walking onto a supply on the same floor collects it unless a
  const bag2=new ItemBag({bell:0});assert.deepEqual(collectItems(pickups,bag2,{x:5,z:.5},0,[wall]),['bell']);assert.deepEqual(collectItems(pickups,bag2,{x:0,z:.5},4.8,[]),['ward']);
 });
 
-test('item meshes: floating pickups, a flying then resting bell, and a red 1.3 m ring only on an armed ward',()=>{
- const scene=new THREE.Scene(),tex=new THREE.Texture(),pickups:ItemPickup[]=[{id:'item-0',kind:'bell',position:{x:3,z:4},floor:0,collected:false},{id:'item-1',kind:'ward',position:{x:-3,z:4},floor:4.8,collected:false}];
- const meshes=createItemMeshes(scene,pickups,tex),named=(n:string)=>scene.children.filter(o=>o.name===n);
- const bells=new ThrownBells(),wards=new Wards();
- meshes.update(0,bells,wards);assert.equal(named('item-pickup').length,2);assert.ok(named('item-pickup').every(o=>o.visible));
- assert.ok(named('item-pickup')[1].position.y>4.8+.5);
- let lights=0;scene.traverse(o=>{if(o instanceof THREE.Light)lights++;});assert.equal(lights,0,'no scene lights');
- pickups[0].collected=true;meshes.update(16,bells,wards);assert.equal(named('item-pickup')[0].visible,false);
- bells.throw(path,0);bells.step(path.seconds/2,0,()=>{});meshes.update(32,bells,wards);
- const bell=named('item-bell')[0],mid=bells.positions()[0];assert.ok(bell.visible);close(bell.position.x,mid.x);close(bell.position.z,mid.z);assert.ok(bell.position.y>mid.y);
- bells.step(path.seconds,.05,()=>{});meshes.update(48,bells,wards);close(bell.position.y,.065,1e-9,'rests on the floor');
- wards.place({x:1,z:2},0,false);meshes.update(64,bells,wards);
- const ward=named('item-ward')[0],ring=ward.children.find(o=>o instanceof THREE.Mesh&&o.geometry instanceof THREE.RingGeometry) as THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;
- assert.ok(ward.visible);assert.equal(ring.visible,false,'no ring while arming');
- const {innerRadius,outerRadius}=ring.geometry.parameters;close((innerRadius+outerRadius)/2,WARD.radius);assert.ok(outerRadius-innerRadius<=.06);
- assert.ok(ring.material.transparent&&ring.material.color.r>ring.material.color.g*3,'faint red');
- arm(wards);meshes.update(80,bells,wards);assert.equal(ring.visible,true);
- wards.step(.05,.05,[actor({x:1,z:2})],()=>{});meshes.update(96,bells,wards);assert.equal(ward.visible,false,'a burnt ward disappears');
- for(let t=0;t<THROW.restSeconds-1;t+=.05)bells.step(.05,.05,()=>{});meshes.update(112,bells,wards);assert.ok(bell.visible&&bell.scale.x<1&&bell.scale.x>0,'fading');
- for(let i=0;i<30;i++)bells.step(.05,.05,()=>{});meshes.update(128,bells,wards);assert.equal(bell.visible,false);
- meshes.dispose();assert.equal(scene.children.filter(o=>o.name.startsWith('item-')).length,0);
-});
-test('item meshes: on a terraced stage a bell keeps its world height after the render lift',()=>{
- const scene=new THREE.Scene(),terrain=(z:number)=>Math.max(0,-z)*.5,meshes=createItemMeshes(scene,[],new THREE.Texture(),terrain),bells=new ThrownBells(),wards=new Wards();
- const arc=throwArc({x:0,y:STAND_EYE,z:0},0,0,[],p=>terrain(p.z));bells.throw(arc,0);bells.step(5,.05,()=>{});wards.place({x:0,z:-4},0,false);meshes.update(0,bells,wards);
- const bell=scene.children.find(o=>o.name==='item-bell')!,landing=arc.points.at(-1)!;close(bell.position.y+terrain(bell.position.z),landing.y+.065,1e-9);
- const ward=scene.children.find(o=>o.name==='item-ward')!;assert.equal(ward.position.y,0);assert.ok(ward.rotation.x>0,'the ring tilts with the slope');
- meshes.dispose();
-});
 
-type ItemWorld={useItem():string;selectItem(kind:'bell'|'ward'):void;cycleItem():unknown;itemStatus():{bell:number;ward:number;selected:string;placed:number}};
+type ItemWorld={useItem(kind?:'bell'|'ward'):string;itemStatus():{bell:number;ward:number;placed:number}};
 const worldFor=(seed:number)=>{
  const g=globalThis as unknown as Record<string,unknown>;g.innerWidth=1280;g.innerHeight=720;g.devicePixelRatio=1;
  const canvas={getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})};
@@ -350,10 +290,10 @@ test('world: items in the gallery are a no-op and never call hear()',t=>{
  const {world,items}=worldFor(71);
  try{
   world.setMode('gallery');const heard=hear.mock.callCount(),before=items.itemStatus();
-  for(const kind of ['bell','ward'] as const){items.selectItem(kind);assert.equal(items.useItem(),'blocked');}
+  for(const kind of ['bell','ward',undefined] as const)assert.equal(items.useItem(kind),'blocked');
   for(let i=0;i<80;i++)world.step(.05);
   assert.equal(hear.mock.callCount(),heard);assert.equal(items.itemStatus().bell,before.bell);assert.equal(items.itemStatus().placed,0);
-  assert.ok(world.scene.children.filter(o=>o.name==='item-pickup').length===4);
+  assert.ok(world.scene.children.filter(o=>o.name==='item-pickup').length>=8);
  }finally{world.dispose();}
 });
 test('world: a placed ward survives a capture while carried items are lost',t=>{
@@ -363,7 +303,7 @@ test('world: a placed ward survives a capture while carried items are lost',t=>{
   world.setMode('normal');world.drainCues();assert.equal(items.itemStatus().bell,1);
   for(const p of world.scene.children.filter(o=>o.name==='item-pickup'&&o.position.y<2)){if(items.itemStatus().ward>0)break;world.camera.position.set(p.position.x,1.68,p.position.z);world.step(.05);}
   assert.ok(items.itemStatus().ward>0,'a ground ward supply was collected');
-  items.selectItem('ward');assert.equal(items.useItem(),'placed');assert.equal(items.itemStatus().placed,1);
+  assert.equal(items.useItem('ward'),'placed');assert.equal(items.itemStatus().placed,1);
   update.mock.mockImplementation(()=>true);world.step(.05);update.mock.mockImplementation(()=>false);
   const after=items.itemStatus();assert.equal(after.bell,0);assert.equal(after.ward,0);assert.equal(after.placed,1);
  }finally{world.dispose();}
@@ -372,14 +312,14 @@ test('world: a thrown bell spends a bell and rings through hear() with the bell 
  const hear=t.mock.method(Enemies.prototype,'hear',()=>0);t.mock.method(Enemies.prototype,'update',()=>false);
  const {world,items}=worldFor(71);
  try{
-  world.setMode('normal');world.camera.rotation.set(0,0,0);items.selectItem('bell');
+  world.setMode('normal');world.camera.rotation.set(0,0,0);
   const rings=()=>hear.mock.calls.filter(c=>(c.arguments[2] as {limit?:number}|undefined)?.limit===2);
-  assert.equal(world.stopTime(),true);assert.equal(items.useItem(),'thrown');assert.equal(items.itemStatus().bell,0);
+  assert.equal(items.useItem('ward'),'noWard');assert.equal(world.stopTime(),true);assert.equal(items.useItem(),'thrown','with nobody behind, the key throws the bell');assert.equal(items.itemStatus().bell,0);
   for(let i=0;i<60;i++)world.step(.05);
   assert.equal(rings().length,0,'no ring while time is stopped');world.render(100);assert.ok(world.scene.children.some(o=>o.name==='item-bell'&&o.visible),'the landed bell lies in view of the scene');
   for(let i=0;i<200&&!rings().length;i++)world.step(.05);
   assert.equal(rings().length,1);const [point,floor,opts]=rings()[0].arguments as [Position,number,{branches:number;sameFloor:boolean}];
   assert.equal(floor,0);assert.equal(opts.branches,1);assert.equal(opts.sameFloor,true);assert.ok(span(point,world.camera.position)<=14.5);
-  for(let i=0;i<40;i++)world.step(.05);assert.equal(rings().length,1);assert.equal(items.useItem(),'empty');
+  for(let i=0;i<40;i++)world.step(.05);assert.equal(rings().length,1);assert.equal(items.useItem(),'noBell');
  }finally{world.dispose();}
 });

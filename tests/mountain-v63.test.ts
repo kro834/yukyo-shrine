@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createSectorLayout} from '../app/sector-layout.ts';
 import {createMountainPlan,MINE_SPEED} from '../app/mountain-plan.ts';
-import {mountainHeight,mountainGrade,mountainGeometry,mountainRender} from '../app/mountain-terrain.ts';
+import {mountainHeight,mountainGrade,mountainGeometry} from '../app/mountain-terrain.ts';
+import {createGroundRender} from '../app/ground-render.ts';
+import {FLAT,groundLift} from '../app/relief.ts';
 import {CircusRuntime} from '../app/circus-runtime.ts';
 import {SPRINT_SPEED} from '../app/movement.ts';
 import {flashHits} from '../app/flash-visibility.ts';
@@ -33,9 +35,8 @@ test('five terraces are continuous with level building pads and actual ascent',(
 });
 test('terrain render applies once to frames, follows actors and restores local state every frame',()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),beam=new THREE.SpotLight();scene.add(beam,beam.target);camera.position.set(0,1.68,120);beam.position.copy(camera.position);beam.target.position.set(0,1.68,128);
- const actor=new THREE.Group();actor.position.set(0,0,120);scene.add(actor);const frame=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),1);frame.setMatrixAt(0,new THREE.Matrix4().makeTranslation(0,0,120));scene.add(frame);
- for(let i=0;i<50;i++){const restore=mountainRender(scene,camera,beam);assert.ok(Math.abs(actor.position.y-mountainHeight(120))<1e-9);assert.ok(Math.abs(camera.position.y-actor.position.y-1.68)<1e-9);const m=new THREE.Matrix4();frame.getMatrixAt(0,m);assert.ok(Math.abs(m.elements[13]-mountainHeight(120))<1e-5);restore();assert.equal(actor.position.y,0);assert.equal(camera.position.y,1.68);}
- frame.geometry.dispose();(frame.material as THREE.Material).dispose();
+ const actor=new THREE.Group();actor.position.set(0,0,120);scene.add(actor);const land=groundLift(FLAT,mountainHeight),view=createGroundRender(scene,camera,beam,{relief:FLAT,land,ground:land,raised:()=>null},new Set());
+ for(let i=0;i<50;i++){view.raise();assert.ok(Math.abs(actor.position.y-mountainHeight(120))<1e-9);assert.ok(Math.abs(camera.position.y-actor.position.y-1.68)<1e-9);assert.equal(actor.matrixWorld.elements[13],actor.position.y);view.lower();assert.equal(actor.position.y,0);assert.equal(camera.position.y,1.68);}
 });
 test('flash cone accounts for a target above the player on the ascent',()=>{
  const origin={x:0,y:1.68,z:33},target={x:0,z:40};const pitch=-Math.atan2(mountainHeight(40)-mountainHeight(33),7);

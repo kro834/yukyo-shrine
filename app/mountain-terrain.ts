@@ -23,20 +23,3 @@ export function mountainGeometry(g:THREE.BufferGeometry){
  * Static terrain is baked once; movable roots and lights receive their own datum.
  * Restoring in finally prevents cumulative elevation or changing input behaviour.
  */
-export function mountainRender(scene:THREE.Scene,camera:THREE.Camera,beam:THREE.SpotLight){
- const restored:{object:THREE.Object3D;y:number}[]=[],mat=new THREE.Matrix4();
- const lift=(object:THREE.Object3D,height:number)=>{restored.push({object,y:object.position.y});object.position.y+=height;object.updateMatrix();object.updateMatrixWorld(true);};
- for(const o of scene.children){
-  if(o.userData.mountainTerrain||o===beam||o===beam.target||o===camera||o.name==='airborne-dust')continue;
-  if(o instanceof THREE.DirectionalLight||o instanceof THREE.HemisphereLight)continue;
-  if(o instanceof THREE.InstancedMesh){
-   if(!o.userData.mountainLifted){for(let i=0;i<o.count;i++){o.getMatrixAt(i,mat);mat.elements[13]+=mountainHeight(mat.elements[14]);o.setMatrixAt(i,mat);}o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();o.userData.mountainLifted=true;}
-   continue;
-  }
-  if(o instanceof THREE.Points){if(!o.geometry.userData.mountainTerrain)mountainGeometry(o.geometry);continue;}
-  // Root groups of all actors, doors, pickups and the altar are local to a site.
-  lift(o,mountainHeight(o.position.z));
- }
- const base=mountainHeight(camera.position.z);lift(camera,base);lift(beam,base);lift(beam.target,base);
- return ()=>{for(const {object,y} of restored){object.position.y=y;object.updateMatrix();object.updateMatrixWorld(true);}};
-}

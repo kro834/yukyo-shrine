@@ -1,3 +1,4 @@
+import {atOnce} from './build-progress.ts';
 /** Shared occupancy for returning paths above lowered real-world landscapes. */
 export type GridCell={x:number;z:number;h:number;kind:string};
 export type SectorLike={id:string;x1:number;x2:number;z1:number;z2:number;kind:string;rotation:number};
@@ -23,15 +24,19 @@ const key=(x:number,z:number)=>x+','+z;
 function closeLandformLeaves<T extends GridCell>(source:Map<string,T>,grid:Map<string,T>,sector:SectorLike,required:Set<string>){
  const inside=(x:number,z:number)=>x>=sector.x1&&x<=sector.x2&&z>=sector.z1&&z<=sector.z2;
  const degree=(k:string)=>{const c=grid.get(k)!;return DIRS.reduce((n,[dx,dz])=>n+(grid.has(key(c.x+dx,c.z+dz))?1:0),0);};
- const isField=(k:string)=>{const c=source.get(k);return !!c&&c.kind==='field'&&inside(c.x,c.z);};
+ // Only field cells of this sector ever go; what is left in the end does not depend on the order in which leaves are asked.
+ const own=new Set<string>();for(let x=sector.x1;x<=sector.x2;x++)for(let z=sector.z1;z<=sector.z2;z++){const k=key(x,z);if(source.get(k)?.kind==='field')own.add(k);}
  const queue:string[]=[];const queued=new Set<string>();
- const enqueue=(k:string)=>{if(isField(k)&&!required.has(k)&&grid.has(k)&&degree(k)<2&&!queued.has(k)){queued.add(k);queue.push(k);}};
- for(const k of grid.keys())enqueue(k);
- for(let i=0;i<queue.length;i++){
-  const k=queue[i];queued.delete(k);const c=grid.get(k);if(!c||required.has(k)||degree(k)>=2)continue;
-  grid.delete(k);
-  for(const [dx,dz] of DIRS)enqueue(key(c.x+dx,c.z+dz));
- }
+ const enqueue=(k:string)=>{if(own.has(k)&&!required.has(k)&&grid.has(k)&&degree(k)<2&&!queued.has(k)){queued.add(k);queue.push(k);}};
+ const prune=()=>{
+  queue.length=0;queued.clear();for(const k of own)enqueue(k);
+  for(let i=0;i<queue.length;i++){
+   const k=queue[i];queued.delete(k);const c=grid.get(k);if(!c||required.has(k)||degree(k)>=2)continue;
+   grid.delete(k);
+   for(const [dx,dz] of DIRS)enqueue(key(c.x+dx,c.z+dz));
+  }
+ };
+ prune();
  // A required cell may be a leaf only because its authored route ended at a
  // closed sector side.  Join it through original field cells to a different
  // retained node; do not use its sole current neighbour as the target.
@@ -60,19 +65,16 @@ function closeLandformLeaves<T extends GridCell>(source:Map<string,T>,grid:Map<s
  }
  // Restored links can expose old optional leaves; prune them once more.  The
  // required set now has a second route, so it is never removed.
- queue.length=0;queued.clear();for(const k of grid.keys())enqueue(k);
- for(let i=0;i<queue.length;i++){
-  const k=queue[i];queued.delete(k);const c=grid.get(k);if(!c||required.has(k)||degree(k)>=2)continue;
-  grid.delete(k);for(const [dx,dz] of DIRS)enqueue(key(c.x+dx,c.z+dz));
- }
+ prune();
 }
 
-export function planOuterLandforms<T extends GridCell>(source:Map<string,T>,sectors:readonly SectorLike[],rooms:readonly RoomLike[],protectedCell:(cell:T)=>boolean=()=>false){
+/** One field at a time: every `yield` is a point where the browser may draw a frame. */
+export function* raiseOuterLandforms<T extends GridCell>(source:Map<string,T>,sectors:readonly SectorLike[],rooms:readonly RoomLike[],protectedCell:(cell:T)=>boolean=()=>false):Generator<void,{grid:Map<string,T>;regions:Region<T>[]}>{
  const grid=new Map(source),regions:Region<T>[]=[];
  const cleanup:{sector:SectorLike;required:Set<string>}[]=[];
  const fields=sectors.filter(s=>s.kind==='field').sort((a,b)=>a.z1-b.z1||a.x1-b.x1);
- fields.forEach((s,index)=>{
-  const identity=LANDSCAPES[index%LANDSCAPES.length],cx=(s.x1+s.x2)/2,cz=(s.z1+s.z2)/2,keep=new Set<string>(),required=new Set<string>(),routes:P[]=[];
+ for(const [index,s] of fields.entries()){
+  yield;const identity=LANDSCAPES[index%LANDSCAPES.length],cx=(s.x1+s.x2)/2,cz=(s.z1+s.z2)/2,keep=new Set<string>(),required=new Set<string>(),routes:P[]=[];
   const add=(x:number,z:number,mandatory=false)=>{if(x<s.x1||x>s.x2||z<s.z1||z>s.z2)return;const k=key(x,z);if(source.has(k)){keep.add(k);if(mandatory)required.add(k);routes.push([x,z]);}};
   const local=([x,z]:P):P=>{for(let i=0;i<s.rotation;i++)[x,z]=[-z,x];return [cx+x,cz+z];};
   const line=(a:P,b:P,mandatory=false)=>{let [x,z]=a;add(x,z,mandatory);while(x!==b[0]){x+=Math.sign(b[0]-x);add(x,z,mandatory);}while(z!==b[1]){z+=Math.sign(b[1]-z);add(x,z,mandatory);}};
@@ -93,19 +95,21 @@ export function planOuterLandforms<T extends GridCell>(source:Map<string,T>,sect
   for(let x=s.x1;x<=s.x2;x++)for(let z=s.z1;z<=s.z2;z++){const k=key(x,z),c=source.get(k);if(c&&!keep.has(k)&&c.kind==='field'){grid.delete(k);removed.push(c);}}
   cleanup.push({sector:s,required});
   regions.push({sectorId:s.id,identity,cx,cz,rotation:s.rotation,removed,routeCells:routes});
- });
+ }
  // Deletions in a later field can turn a connector beside an earlier field into
  // a leaf.  Run after every field has been carved, with a second pass for links
  // restored by a neighbouring field's mandatory route.
- for(let pass=0;pass<2;pass++)for(const {sector,required} of cleanup)closeLandformLeaves(source,grid,sector,required);
+ for(let pass=0;pass<2;pass++)for(const {sector,required} of cleanup){yield;closeLandformLeaves(source,grid,sector,required);}
  // Rendering and placement consume the final topology, including trimmed stubs
  // and restored loops, rather than the earlier authored route sketch.
  for(const r of regions){
-  const s=fields.find(s=>s.id===r.sectorId)!;
+  yield;const s=fields.find(s=>s.id===r.sectorId)!;
   r.removed=[...source.values()].filter(c=>c.kind==='field'&&c.x>=s.x1&&c.x<=s.x2&&c.z>=s.z1&&c.z<=s.z2&&!grid.has(key(c.x,c.z)));
   r.routeCells=[...grid.values()].filter(c=>c.x>=s.x1&&c.x<=s.x2&&c.z>=s.z1&&c.z<=s.z2).map(c=>[c.x,c.z] as const);
  }
  return {grid,regions};
 }
+/** The same at once. */
+export const planOuterLandforms=<T extends GridCell>(source:Map<string,T>,sectors:readonly SectorLike[],rooms:readonly RoomLike[],protectedCell?:(cell:T)=>boolean)=>atOnce(raiseOuterLandforms(source,sectors,rooms,protectedCell));
 
 export function bankHeight(distance:number,depth=1.8,slopeWidth=4.8){const t=Math.max(0,Math.min(1,distance/slopeWidth));return -depth*t;}

@@ -16,10 +16,11 @@ const rows=[
 ] as const;
 export const NEW_HORROR_AREAS:readonly Theme[]=rows.map(([id,name,floor,wall,accent,light])=>({id,name,floor,wall,accent,light}));
 export const horrorArea=(id?:string)=>NEW_HORROR_AREAS.find(t=>t.id===id)??outerArea(id)??ORCHESTRA_ROOMS.find(t=>t.id===id)??ERROR_ROOMS.find(t=>t.id===id);
-type Builder=OuterBuilder&{jar?:(x:number,y:number,z:number)=>void};
+/** `second` may put something else in the place of the second of two equal pieces, inside the same collision box. */
+type Builder=OuterBuilder&{jar?:(x:number,y:number,z:number)=>void;second?:(x:number,z:number,w:number,d:number,h:number)=>boolean};
 /** Shared material batches, recessed corners and overhead motifs keep all doors clear. */
 export function buildHorrorArea(r:Room,b:Builder,reserved=false){
- if(buildErrorRoom(r,b,reserved))return;
+ if(buildErrorRoom(r,b))return;
  const orchestra=ORCHESTRA_ROOMS.find(t=>t.id===r.themeId);
  if(orchestra){
   const x=(r.x1+r.x2)*2,z=(r.z1+r.z2)*2;
@@ -43,6 +44,9 @@ export function buildHorrorArea(r:Room,b:Builder,reserved=false){
   const x=cx+side*3,z=cz+side*3,m=t.accent;
   const beam=(dx:number,y:number,dz:number,w:number,h:number,d:number,mat:Mat=m)=>box(x+dx,y,z+dz,w,h,d,mat);
   const vessel=(dx:number,y:number,dz:number,rad:number,h:number,mat:Mat=m,base=rad)=>cylinder(x+dx,y,z+dz,rad,h,mat,base);
+  // Corner objects are outside every room's central circulation cross; what hangs overhead stops nobody.
+  const solid=![0,7,11,23,26,28].includes(n);if(solid)block(x,z,1.85,1.5,2.5);
+  if(solid&&side>0&&b.second?.(x,z,1.85,1.5,2.3))continue;
   switch(n){
    case 0: for(let j=-2;j<=2;j++){beam(j*.25,2.3,0,.018,1.8,.018);beam(0,1.6+j*.22,0,1.2,.018,.02);}break;
    case 1: for(let tier=0;tier<3;tier++){beam(0,.4+tier*.6,-tier*.13,1.65,.08,.6,'dark');for(let j=-1;j<=1;j++){vessel(j*.5,.65+tier*.6,-tier*.13,.05,.28,'paper',.16);vessel(j*.5,.8+tier*.6,-tier*.13,.065,.1,'tile');}}break;
@@ -75,8 +79,6 @@ export function buildHorrorArea(r:Room,b:Builder,reserved=false){
    case 28: for(let j=-2;j<=2;j++){beam(j*.32,2.4+Math.abs(j)*.17,0,.24,.018,.1,'paper');beam(j*.32,2.45+Math.abs(j)*.17,0,.05,.13,.14,'paper');beam(j*.32,2.85,0,.012,.6,.012,'rope');}break;
    case 29: beam(0,1.4,0,.55,1.6,.06,'paper');beam(0,2.13,0,1.55,.38,.075,'paper');beam(0,1.52,.04,.58,.1,.06,'rope');beam(0,2.8,0,.02,.7,.02,'rope');break;
   }
-  // Corner objects are outside every room's central circulation cross.
-  if(![0,7,11,23,26,28].includes(n))block(x,z,1.85,1.5,2.5);
  }
 }
 

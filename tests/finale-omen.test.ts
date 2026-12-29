@@ -22,7 +22,7 @@ test('a finale that begins right after the first actor wakes keeps a clean omen:
   assert.equal(first.dormant,true,'seed 17 puts the first actor among the sleepers');
   enemies.wake(first);assert.equal(first.wakeTurn,WAKE_TURN_SECONDS);
   const gold=points.find(p=>p.id==='room:gold-yokocho');assert.ok(gold);
-  w.camera.position.set(gold.position.x,1.68,gold.position.z);assert.equal(w.step(.05),false);
+  w.camera.position.set(gold.position.x,1.68,gold.position.z);assert.equal(w.press(),'gold');assert.equal(w.step(.05),false);
   assert.ok(w.finale);const boss=enemies.actors[0];assert.equal(enemies.actors.length,1);
   assert.equal(boss.wakeTurn,0,'the boss does not inherit the sleeper\'s wake turn');assert.equal(boss.alertSource,undefined);
   const facing=boss.facing,bearing=Math.atan2(w.camera.position.x-boss.home.x,w.camera.position.z-boss.home.z);

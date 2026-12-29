@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const require=createRequire(import.meta.url),root=fileURLToPath(new URL('../',import.meta.url));
 let playwright;try{playwright=require('playwright');}catch{playwright=require(path.join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
-const font=(await readFile(path.join(root,'public/fonts/yukyo-mincho-v62.woff2'))).toString('base64');
+const font=(await readFile(path.join(root,'public/fonts/yukyo-mincho-v67.woff2'))).toString('base64');
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
 <defs><radialGradient id="night" cx="45%" cy="30%" r="80%"><stop stop-color="#392320"/><stop offset=".55" stop-color="#191516"/><stop offset="1" stop-color="#100f10"/></radialGradient>
 <linearGradient id="gold" x2=".6" y2="1"><stop stop-color="#ead4a8"/><stop offset=".5" stop-color="#c3a174"/><stop offset="1" stop-color="#8c6844"/></linearGradient>

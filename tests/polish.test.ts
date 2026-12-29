@@ -6,7 +6,8 @@ import {placeMagatama,collectMagatama} from '../app/magatama.ts';
 import {upperPartitions,upperBarriers} from '../app/annex.ts';
 import {Enemies,ENEMY_PROFILES} from '../app/shrine-gameplay.ts';
 import {SPRINT_SPEED} from '../app/movement.ts';
-import {TouchInput} from '../app/input-actions.ts';
+import {touchLayout} from '../app/touch-layout.ts';
+import {TouchRouter} from '../app/touch-router.ts';
 test('spatial broad phase includes every intersecting wall, including negative cell boundaries',()=>{
  const walls=createLayout().obstacles;
  for(let i=0;i<200;i++){
@@ -33,8 +34,7 @@ test('nine regular enemy types have different sensing roles and all can be outru
  assert.ok(ENEMY_PROFILES.stalker.chase>ENEMY_PROFILES.normal.chase);
  for(const actor of enemies.actors)assert.ok(ENEMY_PROFILES[actor.kind].chase<SPRINT_SPEED);
 });
-test('touch dash toggles once, survives movement release, and resets on clearing input',()=>{
- const t=new TouchInput();assert.equal(t.toggleSprint(),true);
- t.start(1,'move',0,0);t.move(1,0,-42);t.end(1);assert.equal(t.sprint,true);
- assert.equal(t.toggleSprint(),false);t.toggleSprint();t.clear();assert.equal(t.sprint,false);
+test('the outer ring starts the run, letting go of the stick or clearing the glass ends it',()=>{
+ const t=new TouchRouter(touchLayout(390,844,{top:47,right:0,bottom:34,left:0}),{enabled:{},petals:{},instantKit:false}),push=(id:number,at:number)=>{t.down(id,84,682,at);t.move(id,84,602,at+.02);for(let i=1;i<=8;i++)t.step(at+.02+i/60,1/60,false);};
+ push(1,0);assert.equal(t.stick.run,true);t.up(1,.3);t.step(.9,.1,false);assert.equal(t.stick.run,false,'after the moment a thumb needs to take hold again');push(2,1);assert.equal(t.stick.run,true);t.clear();assert.equal(t.stick.run,false);
 });

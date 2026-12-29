@@ -7,15 +7,18 @@ export const PHASE_NAMES=['宵の刻','夜半の刻','丑三つ時'] as const;
 export type NightConfig={tollSeconds:number;warnSeconds:number;huntSeconds:number;lullSeconds:number;hunters:number;sleepers:readonly [number,number];blueBalance:readonly [number,number,number];fog:readonly [number,number,number];pickup:{blue:number;red:number};capture:number;calmAfterCapture:number;purify:{blue:number;red:number};deferMax:number;firstWarningAfter:number;startTolls:number};
 export type NightInput={liveDt:number;elapsed:number;chasing:boolean;riding:boolean;player:Position;floor:number};
 export type NightEvent=|{kind:'warning';origin:Position;floor:number;first:boolean}|{kind:'toll';tolls:number;phase:NightPhase;origin:Position;floor:number;wake:number}|{kind:'hunt-end';survived:boolean}|{kind:'lull-end'};
-const MODE_NIGHT={normal:{tollSeconds:150,hunters:2,sleepers:[3,2]},hard:{tollSeconds:130,hunters:3,sleepers:[2,2]},nightmare:{tollSeconds:110,hunters:4,sleepers:[2,1]}} as const;
-const MAX_FRACTION=.999,CAPTURE_CEILING=.95,EPSILON=1e-9;
-export function nightConfig(mode:PlayMode,omen:Partial<Pick<NightConfig,'tollSeconds'|'hunters'|'startTolls'>>&{tollScale?:number;extraHunters?:number;extraSleepers?:number}={}):NightConfig{
- const shared={warnSeconds:12,huntSeconds:35,lullSeconds:20,blueBalance:[0,.25,.55] as const,fog:[1,1.2,1.45] as const,pickup:{blue:.1,red:.25},capture:.6,calmAfterCapture:25,purify:{blue:.15,red:.4},deferMax:30,firstWarningAfter:25};
- if(mode==='gallery')return {...shared,tollSeconds:Infinity,hunters:0,sleepers:[0,0],blueBalance:[0,0,0],fog:[1,1,1],pickup:{blue:0,red:0},capture:0,purify:{blue:0,red:0},firstWarningAfter:Infinity,startTolls:0};
+/** What the mode decides of the bell. */
+export const MODE_NIGHT={normal:{tollSeconds:190,hunters:2,sleepers:[3,2]},hard:{tollSeconds:160,hunters:3,sleepers:[2,2]},nightmare:{tollSeconds:130,hunters:4,sleepers:[2,1]}} as const;
+/** Harder nights burn more incense for a capture and leave less time to get away from it. */
+const MODE_CAPTURE={normal:{capture:.25,calmAfterCapture:45},hard:{capture:.35,calmAfterCapture:35},nightmare:{capture:.45,calmAfterCapture:25}} as const;
+const MAX_FRACTION=.999,CAPTURE_CEILING=.95,BURN_HOLD=10,EPSILON=1e-9;
+export function nightConfig(mode:PlayMode,omen:Partial<Pick<NightConfig,'tollSeconds'|'hunters'|'startTolls'>>&{tollScale?:number;extraHunters?:number;extraSleepers?:number;firstWarningAfter?:number}={}):NightConfig{
+ const shared={warnSeconds:12,huntSeconds:35,lullSeconds:20,blueBalance:[0,.25,.55] as const,fog:[1,1.2,1.45] as const,pickup:{blue:.1,red:.25},purify:{blue:.15,red:.4},deferMax:30,firstWarningAfter:Number.isFinite(omen.firstWarningAfter)?Math.max(0,omen.firstWarningAfter!):25};
+ if(mode==='gallery')return {...shared,tollSeconds:Infinity,hunters:0,sleepers:[0,0],blueBalance:[0,0,0],fog:[1,1,1],pickup:{blue:0,red:0},capture:0,calmAfterCapture:0,purify:{blue:0,red:0},firstWarningAfter:Infinity,startTolls:0};
  const base=MODE_NIGHT[mode],[early,late]=base.sleepers,extra=Math.round(omen.extraSleepers??0);
  // Batches always sum to the sleeper count: extras join the late batch, removals come off the early one.
  const sleepers:[number,number]=extra>=0?[early,late+extra]:[Math.max(0,early+extra),Math.max(0,late+Math.min(0,early+extra))];
- return {...shared,tollSeconds:(omen.tollSeconds??base.tollSeconds)*(omen.tollScale??1),hunters:Math.max(0,Math.round((omen.hunters??base.hunters)+(omen.extraHunters??0))),sleepers,startTolls:Math.max(0,Math.floor(omen.startTolls??0))};
+ return {...shared,...MODE_CAPTURE[mode],tollSeconds:(omen.tollSeconds??base.tollSeconds)*(omen.tollScale??1),hunters:Math.max(0,Math.round((omen.hunters??base.hunters)+(omen.extraHunters??0))),sleepers,startTolls:Math.max(0,Math.floor(omen.startTolls??0))};
 }
 export class NightClock{
  tolls=0;fraction=0;state:'calm'|'warning'|'hunt'|'lull'='calm';left=0;origin:Position|null=null;originFloor=0;deferred=0;calmHold=0;huntBroken=false;stopped=false;revision=0;
@@ -28,14 +31,14 @@ export class NightClock{
  private advance(amount:number){this.fraction=Math.max(0,Math.min(MAX_FRACTION,this.fraction+amount));}
  private calm(){this.state='calm';this.left=0;this.origin=null;this.deferred=0;this.huntBroken=false;}
  step(input:NightInput):NightEvent[]{
-  const events:NightEvent[]=[],c=this.config,dt=Number.isFinite(input.liveDt)?Math.max(0,input.liveDt):0;
+  const events:NightEvent[]=[],c=this.config,dt=Number.isFinite(input.liveDt)?Math.max(0,input.liveDt):0,elapsed=Number.isFinite(input.elapsed)?input.elapsed:0;
   if(this.stopped||dt<=0||!Number.isFinite(c.tollSeconds))return events;
   const hold=this.calmHold;this.calmHold=Math.max(0,hold-dt);this.advance(dt/c.tollSeconds);
   // Every window carries the part of the frame after its true start, so the timeline does not depend on frame size.
   let time=dt;
   if(this.state==='calm'){
-   if(this.fraction<this.threshold||input.elapsed<c.firstWarningAfter||this.calmHold>0||input.riding)return events;
-   time=Math.max(0,Math.min(dt,dt-hold,(this.fraction-this.threshold)*c.tollSeconds,input.elapsed-c.firstWarningAfter));
+   if(this.fraction<this.threshold||elapsed<c.firstWarningAfter||this.calmHold>0||input.riding)return events;
+   time=Math.max(0,Math.min(dt,dt-hold,(this.fraction-this.threshold)*c.tollSeconds,elapsed-c.firstWarningAfter));
    this.state='warning';this.left=c.warnSeconds;this.deferred=0;this.origin={x:input.player.x,z:input.player.z};this.originFloor=floorBand(input.floor);this.revision++;
    events.push({kind:'warning',origin:{...this.origin},floor:this.originFloor,first:this.warnings++===0});
   }
@@ -57,15 +60,38 @@ export class NightClock{
  }
  noteChase(){if(this.state==='hunt'&&!this.stopped)this.huntBroken=true;}
  pickup(color:'blue'|'red'|'gold'){if(this.stopped||color==='gold')return;const amount=this.config.pickup[color];if(amount>0){this.advance(amount);this.revision++;}}
+ /** Somebody strikes the bell himself. Out of the calm or the lull the ordinary warning begins now, with this spot; one that is
+  * already on only changes its spot. Refused while the hunt runs, in the finale and where no bell is hung. A calm granted
+  * before holds the toll back as it does every other. */
+ strike(origin:Position,floor:number){
+  const c=this.config;if(this.stopped||this.state==='hunt'||!Number.isFinite(c.tollSeconds))return false;
+  // The incense stands where it stands when the bell calls by itself, so that the bar tells the truth and an offering still silences it.
+  if(this.state!=='warning'){this.state='warning';this.left=c.warnSeconds;this.deferred=0;this.fraction=Math.max(this.fraction,this.threshold);this.warnings++;}
+  this.origin={x:origin.x,z:origin.z};this.originFloor=floorBand(floor);this.revision++;return true;
+ }
  /** An offering that drops the bar below the warning line silences a pending (not yet rung) bell. */
  purify(used:{blue:number;red:number;gold?:number}){
   if(this.stopped)return 0;
-  const before=this.fraction;this.advance(-(Math.max(0,used.blue)*this.config.purify.blue+Math.max(0,used.red)*this.config.purify.red));
+  const before=this.fraction;this.advance(-((Math.max(0,used.blue)||0)*this.config.purify.blue+(Math.max(0,used.red)||0)*this.config.purify.red));
   const removed=before-this.fraction;
   if(removed>0){if(this.state==='warning'&&this.fraction<this.threshold)this.calm();this.revision++;}
   return removed;
  }
- captured(){if(this.stopped)return;this.fraction=Math.min(CAPTURE_CEILING,this.fraction+this.config.capture);this.calmHold=this.config.calmAfterCapture;if(this.state==='hunt')this.huntBroken=true;this.revision++;}
+ /** The incense stands full again: the other way out of a pact. A pending bell falls silent, a rung one runs its course. */
+ renew(){if(this.stopped||this.fraction<=0)return;this.fraction=0;if(this.state==='warning')this.calm();this.revision++;}
+ /** Incense paid away at once. The hold keeps the bell from answering before the visitor has left the altar. */
+ burn(amount:number){if(this.stopped||!(amount>0)||!Number.isFinite(this.config.tollSeconds))return;this.fraction=Math.max(this.fraction,Math.min(CAPTURE_CEILING,this.fraction+amount));this.calmHold=Math.max(this.calmHold,BURN_HOLD);this.revision++;}
+ /** Quiet granted from outside: no warning for this long. It never shortens a calm already given. */
+ rest(seconds:number){if(this.stopped||!Number.isFinite(seconds)||seconds<=this.calmHold)return;this.calmHold=seconds;this.revision++;}
+ /** Live seconds until the next warning if nothing else happens; 0 while one is pending, Infinity without a bell. */
+ warningIn(elapsed:number){
+  const c=this.config;if(this.stopped||!Number.isFinite(c.tollSeconds))return Infinity;
+  if(this.state==='warning')return 0;
+  const after=this.state==='hunt'?this.left+c.lullSeconds:this.state==='lull'?this.left:0;
+  return Math.max(0,after,this.calmHold,(this.threshold-this.fraction)*c.tollSeconds,c.firstWarningAfter-(Number.isFinite(elapsed)?elapsed:0));
+ }
+ /** `extra`: seconds of calm on top, for captures in quick succession. */
+ captured(extra=0){if(this.stopped)return;this.fraction=Math.min(CAPTURE_CEILING,this.fraction+this.config.capture);this.calmHold=Math.max(this.calmHold,this.config.calmAfterCapture+(extra>0&&Number.isFinite(extra)?extra:0));if(this.state==='hunt')this.huntBroken=true;this.revision++;}
  stop(){if(this.stopped)return;this.stopped=true;this.calm();this.revision++;}
  /** A finale cleared by a capture with the gate still locked hands the night back to the clock. */
  resume(){if(!this.stopped)return;this.stopped=false;this.revision++;}

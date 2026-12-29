@@ -1,20 +1,79 @@
 # 幽境 / YUKYO
 
-DualSense・タッチ・キーボードに対応した、一人称視点のブラウザホラーゲームです。ランダム生成の三層構造を探索し、勾玉を集めて祭壇からの脱出を目指します。敵のいないギャラリーモード、ノーマル、ハード、最高難度の悪夢を選択できます。各ステージには物語を綴る手記が隠され、クリアするとS〜Dの評価と記録が残ります。
+灯りで道を読み、闇で勾玉を探す。一人称視点のブラウザホラーゲームです。夜ごとに組み替わる回廊を歩き、勾玉を祭壇へ捧げて、封門から外へ出ます。影は足音を立てません。
 
-**[ブラウザでプレイ](https://kro834.github.io/yukyo-shrine/)**
+**[ブラウザでプレイ](https://kro834.github.io/yukyo-shrine/)**（インストール不要。DualSense などのコントローラー、キーボードとマウス、タッチに対応）
 
-## 自動公開
+## 遊び方
 
-`main` へのpush・PRのマージ直後に、GitHub Actionsが自動公開を開始します。回帰テストを3分割し、型検査・ビルドと並列で実行して、すべて成功した内容をGitHub Pagesへ公開します。定期実行の待ち時間はありませんが、検証・ビルド・配信には数分かかります。PCやCodexの起動、公開依頼、個人のアクセストークン設定は不要です。失敗した場合は以前の公開版が残り、GitHubの「Actions」で原因を確認できます。
+1. **辻行灯に火を移す。** 炎の数だけ、その界隈に勾玉が残っています。炎は次の勾玉の方角へ傾きます。火は影も呼ぶので、長居はできません。
+2. **灯りを消して、襖を見る。** 目が闇に慣れると、勾玉のある部屋の襖だけが、その色に滲みます。
+3. **勾玉を祭壇へ捧げる。** 青六つ、赤二つ、金一つ。どれか一つの組が揃えば封門が動きます。捧げた勾玉は、捕まっても失いません。
+4. **最後の夜を越える。** 条件が揃うと、憎悪か憤怒が追ってきます。祭壇の輪の中で八秒を耐えれば門が開きます。
 
-連続して更新された場合は、古いビルド・テストを中止して最新の変更を優先します。公開直前にも `main` の最新コミットか確認し、古い版による上書きを防ぎます。すでに始まった配信処理だけは最後まで完了させます。公開済みの変更はページの再読み込みで利用できます（プレイ中のゲームを強制再起動しません）。
+影に見つかったら、襖を抜けて閉める、角を曲がる、閃光を浴びせる、時を止める、鈴で気をそらす、御札で足を止める、の六つが逃げ道です。暗がりで立ち止まっている相手を、影はほとんど見つけられません。
 
-公開処理は `.github/workflows/pages.yml` で管理しています。GitHub Pages用のビルドでは `NEXT_PUBLIC_BASE_PATH=/yukyo-shrine` を設定し、`pnpm build` の後に `node scripts/prepare-pages.mjs` を実行します。通常の `pnpm dev` は引き続きルートURLで動作します。
+### 夜の決まり
 
-## はじめに
+| 名前 | 内容 |
+| --- | --- |
+| 夜の鐘 | 線香が燃え尽きるたびに鳴ります。鳴る前の余韻のあいだに、立っていた場所から離れてください。鐘が鳴るたびに灯りが減り、眠っていた影が起きます。 |
+| 白戸と黒戸 | 二本の橋で結ばれた棟には、白い戸と黒い戸があります。鐘が鳴るたびに、開いている方が入れ替わります。 |
+| 絵図 | 歩いた道は墨になり、まだ見ていない先には金の点が打たれます。影は描かれません。 |
+| 契り | 捧げ物の節目に、祭壇が一つの取引を持ちかけます。得るものと差し出すものが、必ず対になっています。断っても構いません。 |
+| 今宵の兆し | 同じ場所の二度目からは、新月、静寂、長夜、雨夜、丑の刻参りのどれかが夜に付きます。 |
+| 手記 | 場所ごとに三つ。余白の一字が、金や赤の眠る辻を教えます。集めた手記は記録帳で読み返せます。 |
 
-Node.js 24 と pnpm を用意し、次のコマンドで起動します。
+### 難しさ
+
+ギャラリー、ノーマル、ハード、悪夢から選べます。ギャラリーには影がいないので、建物と景色をゆっくり見て回れます。悪夢では息が続かず、祭壇の方角は灯りを消している間しか分かりません。
+
+## 操作
+
+割り当ては「設定」の「操作」で変えられます。画面の案内は、いま使っている機器の表記に自動で切り替わります。
+
+| 動作 | DualSense | キーボードとマウス | タッチ |
+| --- | --- | --- | --- |
+| 歩く / 見る | 左スティック / 右スティック | W A S D / マウス、矢印キー | 左側をドラッグ / それ以外をドラッグ |
+| 走る | L1（押している間）、L3（走り続ける） | Shift | スティックを輪の外まで押す |
+| 屈む | △、R3 | C | 屈む |
+| 使う（襖、行灯、祭壇、仕掛け） | ○ | E、左クリック | 使う、または画面の中央付近をタップ |
+| 灯り | R1 | F | 灯り |
+| 閃光 | R2 | Q、右クリック | 閃光 |
+| 時止め | L2 | T | 時止め |
+| 道具（鈴、御札） | タッチパッド、↑ / ← 鈴 / → 御札 | R / 1 鈴 / 2 御札 | 道具（長押しで選ぶ） |
+| 鏡 | □ | V | 道具の中の鏡 |
+| 振り向く（押す）/ 背後を見る（押し続ける） | × | Space、中クリック | 走っている間の「背後」、またはスティックを強く引く |
+| 絵図 | Create、↓ | Tab、M | 上の方位の帯をタップ |
+| メニュー | Options | Esc、P | 右上の中断のしるし |
+
+走る、屈むは「押している間」と「切り替え」を選べます。文字の大きさ、動きを減らす（機器の設定に合わせる、入、切）、閃光を弱める、振動の強さ、タッチの左右入れ替えとボタンの大きさも設定にあります。
+
+## 九つの場所
+
+| 場所 | 舞台 |
+| --- | --- |
+| 祭殿回廊 | 灯りの残る回廊と、忘れられた街 |
+| 深淵 | 低い岩盤、埋没した横丁、地下水槽 |
+| 外縁 | 月下のあぜ道、廃駅、廃校舎 |
+| オーケストラ・ツー | ゴシック建築の暗い音楽堂 |
+| 夜廻りサーカス | トロッコと可動装置のある大天幕 |
+| エラー | 二種類の能面が巡る、異常な能舞台 |
+| パラレルワールド | 空中の渡り場、家、庭園がつながる街 |
+| 霧嶺 | 霧の高山、廃坑、高速トロッコ |
+| ウルトラリアル | 三階を結ぶエレベーターと客室を備えた、陰鬱なホテル |
+
+回廊は種（シード）から毎回組み立てられます。中庭と堀を囲む回廊、百柱の間、千本鳥居、登廊、迷い路地、月送りといった棟が橋で結ばれ、床には高低差があります。棟の外や庭には、鐘楼、栄螺堂、輪蔵、太鼓橋、懸け舞台、大屋根、校倉、水車小屋などの建物が、夜ごとに六つか七つ建ちます。同じ種なら、建物も勾玉も最後の夜も同じです。
+
+## 画質
+
+「設定」の描画品質は、低、中、高、最高の四段階です。パソコンの初期値は高、スマートフォンは低です。画面の解像度は、フレームレートを保てるように自動で上下します。
+
+## 開発
+
+直し方の手引きは [AGENTS.md](AGENTS.md)、いまの状態と残っている仕事は [docs/HANDOVER.md](docs/HANDOVER.md)、ほかのAIに渡す文は [docs/PROMPT.md](docs/PROMPT.md) にあります。
+
+Node.js 24 と pnpm を用意してください。
 
 ```sh
 git clone https://github.com/kro834/yukyo-shrine.git
@@ -23,154 +82,45 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-起動時に表示されるローカルURLをブラウザで開いてください。`pnpm build` の静的クライアント出力先は `dist/client` です。
-
-| ステージ | 舞台 |
+| 目的 | コマンド |
 | --- | --- |
-| 祭殿回廊 | 灯りの残る和風回廊と、忘れられた街 |
-| 深淵 | 低い岩盤、埋没した横丁、地下水槽 |
-| 外縁 | 月下のあぜ道、廃駅、廃校舎 |
-| オーケストラ・ツー | ゴシック建築の暗い音楽堂 |
-| 夜廻りサーカス | トロッコと可動装置のある大天幕 |
-| エラー | 二種類の能面の敵が巡る異常な能舞台 |
-| パラレルワールド | 空中の渡り場、家、庭園がつながる街 |
-| 霧嶺 | 霧の高山、廃坑、高速トロッコ |
-| ウルトラリアル | 三階を結ぶエレベーターと多様な客室を備えた陰鬱なホテル |
+| 開発サーバー | `pnpm dev` |
+| 静的ビルド（出力は `dist/client`） | `pnpm build` |
+| 回帰テスト | `node --experimental-transform-types --test tests/*.test.ts` |
+| 型検査 | `node node_modules/typescript/bin/tsc --noEmit` |
+| 題名から結果まで自動で遊ぶ | `node scripts/playthrough.mjs --view 1280x720` |
+| 描画の重さを測る | `node scripts/bench-views.mjs --stage all` |
+| 画面の配置を窓と文字の大きさごとに測る | `node scripts/page-layout.mjs` |
+| 途中で邪魔が入る場面を確かめる | `node scripts/page-edges.mjs` |
+| 写した絵が灯りの約束を守っているか測る | `python3 scripts/picture-gate.py <フォルダー>` |
+| 間引きで消えた物がないか調べる | `node --experimental-transform-types scripts/visibility-proof.mjs` |
+| 規則だけで夜を何度も過ごす | `node --experimental-transform-types scripts/night-sim.ts shrine normal typical 1 2 3` |
 
-## 夜刻アップデート（コアループ刷新）
+テストは TypeScript のパラメーター プロパティを使うため、Node 22 と 24 のどちらでも `--experimental-transform-types` が要ります。ブラウザを使う道具には Playwright と、動いている開発サーバーが必要です。
 
-- **気配**：見つかる・見つからないの二択ではなく、敵の注意が段階的に高まります。灯りを点けていると距離に応じて気づかれ、消灯していても至近距離で「動けば」気配を悟られます。立ち止まる・しゃがむ・遮蔽物で切る、が対策です。気づかれかけた敵は立ち止まり、首をこちらへ傾けます。
-- **夜刻の鐘**：線香が燃え尽きるごとに鐘が鳴ります。12秒前に余韻が響き、そのとき立っていた場所へ影が集まります。鐘が鳴るたび夜が深まり（宵→夜半→丑三つ時）、眠っていた影が目覚め、青い回廊の安全が薄れます。祭壇への奉納は夜を祓って鐘を遠ざけ、鐘を凌げばバーストが再充填され道具を授かります。
-- **眠る影**：開始時、何体かの影は壁を向いて立ち尽くしています。鐘か、至近での動き、走る足音、鈴、バーストで目覚めます。
-- **奉納は残る・落とし物**：捕まっても祭壇への奉納は失われません。持っていた勾玉は捕まった場所に落ち、近くの影が見張ります。拾い直すか、別の勾玉を探すかの選択になります。
-- **道具（鈴・御札）**：タッチパッド/↑ または R で使用、L3 または 1・2 で持ち替え。鈴は投げた先へ近くの影を二体まで誘います。御札は足元に置き、追ってくる影だけを縛ります。
-- **前兆と封門の儀**：条件が揃うと鐘が三つ鳴り、祭壇の反対側に追跡者が現れます。奉納後は祭壇の輪の中で8秒耐える儀式が始まり、輪の中では追跡者の速さがダッシュを超えません。
-- **今宵の兆し**：同じステージ・モードの二回目以降は、夜ごとに兆し（新月・静寂・長夜・雨夜・丑の刻参り）が引かれ、鐘や影の数、聴力が変わります。評価にも倍率が付きます。
-- **余剰奉納**：封門が開いた後も、余った勾玉を祭壇に捧げると点になります。
+### ソースの見取り図
 
-## 本格化アップデート
+| 場所 | 役割 |
+| --- | --- |
+| `app/shrine.tsx`, `app/night.ts`, `app/shell.ts` | 画面の流れと、一晩の始まりから終わりまで |
+| `app/world-contract.ts` | 世界と画面の間の取り決め |
+| `app/shrine-world.ts`, `app/world-rules.ts`, `app/world-search.ts`, `app/world-view.ts` | 世界の組み立て、規則、探索、描画 |
+| `app/formations.ts`, `app/corridor-plans.ts`, `app/sector-layout.ts`, `app/relief.ts` | 回廊の図面、配置、高低差 |
+| `app/house/` | 回廊、庭、橋、見付、動く戸の造作 |
+| `app/structures/` | 建物。一種類につき一つのファイル |
+| `app/figures/` | 影の骨格、衣、歩き方と、一体ごとの造形 |
+| `app/relics/` | 勾玉、鈴、御札、鏡、手記の造形と質感 |
+| `app/shrine-gameplay.ts`, `app/encounter-director.ts`, `app/enemy-manner.ts` | 影の目と耳、出会いの間合い、追い方 |
+| `app/static-field.ts`, `app/frame-pipeline.ts`, `app/lamp-field.ts` | まとめ描き、後処理、灯りの地図 |
 
-- **しゃがみ**：△ / R3 / C キー / タッチボタン。移動は半分の速さになり、灯りを点けていても通常の敵に見つかる距離が短くなります。ダッシュ操作で立ち上がります。
-- **手記と記録帳**：各ステージに浮かぶ巻物が三つ。拾った手記はタイトル画面の「記録帳」に残り、縦書きで読めます。
-- **評価と記録**：クリア時に探索時間・復活回数・追跡回避・手記から得点とS〜Dの評価を算出し、ステージとモードごとの最速時間と最高評価を保存します。
-- **悪夢**：敵の感覚・速度・捜索が最も鋭く、スタミナは常に有効。祭壇の針は灯りを消している間だけ現れます。
-- **音響**：環境音、警戒度と連動する心音、床材ごとの足音、各種効果音をすべてブラウザ内で合成します（外部音源なし）。敵は従来どおり無音です。
-- **画面**：タイトル画面、ステージ詳細と記録、一時停止メニュー（目的・やり直し・タイトルへ）、目的表示、ステージ導入演出、捕獲演出、フィルムグレイン。
+床の高低差は絵だけのもので、当たり判定、視線、足音は平らな図の上で計算します。新しい乱数を足すときは `seededRandom(seed ^ 定数)` で別の流れを作り、既存の配置を動かさないでください。
 
-`app/` にゲームと描画処理、`public/` に配信素材、`tests/` に回帰テスト、`assets/blender/` と `scripts/` にモデル制作関連のファイルがあります。素材の出典は [MATERIALS.md](MATERIALS.md)、[モデルの出典](public/models/SOURCES.md)、[ホテル素材の出典](public/models/hotel/SOURCES.md) を参照してください。
+素材の出典は [MATERIALS.md](MATERIALS.md)、[モデルの出典](public/models/SOURCES.md)、[ホテル素材の出典](public/models/hotel/SOURCES.md) にあります。音はすべてブラウザの中で合成しています。
 
-以下はゲーム仕様と実装の詳細です。ステージ固有の移動速度・敵・仕掛けには、それぞれ専用の調整があります。
+### 公開
 
-An original, silent-enemy first-person horror game. The screen stays fixed during exploration. Three connected storeys sit above a seeded, shuffled 5 by 5 ground-floor layout with87 chambers,30 additional room themes and shrine, alley, sweet-shop, cave, field, factory, bathhouse and cistern sectors. Geometry and navigation share occupancy data; doors and stairs use matching-floor collision.
+プルリクエストを出すと、GitHub Actions が回帰テスト、型検査、ビルドを行います。`main` に取り込むと同じ検査をもう一度行い、すべて通った内容だけを GitHub Pages に公開します。失敗したときは前の版が残ります。`main` への直接の push は受け付けません。続けて更新したときは古い処理を止め、最新のコミットだけを公開します。設定は `.github/workflows/pages.yml` にあり、`NEXT_PUBLIC_BASE_PATH=/yukyo-shrine` を付けた `pnpm build` のあとに `node scripts/prepare-pages.mjs` を実行します。
 
-## Objectives and final pursuit
+### 確かめていないこと
 
-Collect and offer **six blue OR two red OR one gold magatama**. Partial offerings accumulate. The compass points to the randomly located altar; the gate behind it opens after the offering and crossing the gate completes the stage.
-
-As soon as held plus offered beads satisfy any route, all12 ordinary enemies disappear. Exactly one randomly chosen **憎悪 (Hatred)** or **憤怒 (Wrath)** spawns22–38m away where possible. It always pursues the player's current position, including other floors, but still routes around physical walls and uses stairs. Hatred moves at6.4m/s; Wrath varies between5.4–7.6m/s. Player sprint remains faster. R2 stun and L2 time stop also affect the final pursuer. The transition grants two additional consumable mirror charges once.
-
-Capture restores the ordinary roster, empties held/offered beads and mirrors, clears transient threat state and revives the player at another safe ground-floor location. The warning meter reflects live chase or nearby investigation; carried beads affect difficulty but do not permanently fill this meter.
-
-## Modes and stages
-
-Choose any of the nine stages listed above from the initial screen, then start with Gallery, Normal, Hard or Nightmare. Nightmare raises enemy sensing, speed and search beyond Hard, always limits sprinting and shows the altar needle only while the flashlight is off. Every stage is available immediately, with no clear or unlock requirement. Gallery provides safe sightseeing with no active enemies. After clearing, select another stage or regenerate the same one. A stage change recreates the world and input lifecycle while retaining preferences.
-
-Abyss has lower cave ceilings, damp dark surfaces, fewer inter-sector links and longer enemy searches. Outer Reach emphasizes open fenced fields, moonlit sky, alleys and shops, with wider detection and faster pursuit. Both preserve all bead routes and tested ground navigation.
-
-Outer Reach also contains eight exclusive nostalgic interiors, placed in eight separate random sectors without replacing the original30 themes: 終電の去った木造駅, 夕暮れの廃校舎, 閉館した銀映館, 祭りのあとの縁日, 雨待ちの旧旅籠, 忘れ湯の浴場, 宛先のない郵便局 and 夕凪の蓄音室. Low timber ceilings, corner wall linings, shaded lamps and distinct furniture establish their identities. Room IDs, bead routes and altar selection are preserved; furnishings leave the offset entrance cross clear.
-
-Six outdoor sectors now have different returning route plans: 月見の土手, 水際の遊歩道, 終電後の高架下, 団地裏の緑道, 旧水門の管理道 and 夕暮れの農道. Walking crests stay at the navigation floor while actual banks descend0.65–2.2m to water or dry ground. Continuous slopes, shared edge normals and triangle-sampled vegetation prevent visible gaps and floating grass. Optional dead-end stubs are trimmed; protected room/upper-floor connections receive alternate routes. Every field keeps its room entrances.
-
-Weathered bus shelters, concrete underpass bays, floodgate machinery and residential service alleys occupy selected straight paths. Bench slats, roof ribs, drains, cable trays, meters, condensers and railings are modeled without text. Their real solid footprints preserve a1.6m central walking strip; perpendicular junctions, doors and stairs remain open. Structures above4.45m avoid upper-floor footprints. Placement and collision use the same final seeded grid.
-
-The civic kits are authored at their final4m width, preserving round pipe sections,76mm shelter posts and460mm bench seats. Equipment feet and drainage grates meet the ground; the world owns the walking surface, avoiding overlapping slabs and visible striping. Vertical concrete has its own wall photograph, while metal cabinets retain paint or enamel. A20-seed audit of116,726 adjacent edges found no new passage blockage from these kits.
-
-Orchestra Two is a dark Gothic music complex: black stone walls, pointed arches, blind tracery windows, wooden sliding doors and sparse warm fixtures. Four exclusive rooms contain a pipe organ, abandoned string instruments, a closed curtained stage and old clocks. It retains the three-floor layout, all objective routes and the existing controls, with longer enemy searches and reduced ambient light. Dedicated rooms occupy four separate sectors and leave stair volumes and door approaches clear.
-
-Selected chambers contain CC0 scanned wooden chairs, stools and ceramic vases with shared local instancing, conservative collision bounds and soft contact shading. Scans load asynchronously with fitted local fallbacks; Low disables normal and ARM sampling, while higher settings restore material detail. Sources and licenses are recorded in `public/models/SOURCES.md`. Recessed fusuma panels, dished pulls and Gothic oak panels preserve the original sliding envelope. Stage changes dispose model textures, geometry and door instance buffers.
-
-Ordinary room and door paper uses a restrained aged-wallpaper photograph, and tatami uses a measured straw-mat photograph with separate cloth edging and whole0.9×1.8m mats. All three maps share the same cropped UVs; mat crowns remain within the prior finished-floor height. Low retains256px albedo for these fine patterns while omitting their relief maps. The flashlight sits slightly below and to the right of the eye and its lower intensity preserves surface highlights.
-
-## Controls
-
-| Action | DualSense | Keyboard / touch |
-| --- | --- | --- |
-| Move / look | L / R sticks | WASD / mouse or arrows; multitouch pads and view dragging |
-| Sprint | Hold L1 | Hold Shift; touch dash toggles |
-| Flashlight | R1 | F / light button |
-| Fusuma / altar | Circle | E / nearby Circle action |
-| Forward burst | R2 | Q / burst button |
-| Time stop | L2 | T / time-stop button |
-| Consumable mirror | Square | V / mirror button |
-| Crouch | Triangle or R3 | C / crouch button |
-| Pause menu and settings | Options | P or O / settings button |
-
-Burst affects visible enemy bodies within10m and the forward120-degree cone for9 simulation seconds, with14s recharge. Time stop lasts10s with30s recharge. A mirror reveals enemies for12s, consumes one charge and cannot stack while active. Normal enemies are hidden behind walls unless a mirror is active. Running emits footsteps and attracts investigation of the last heard location; normal enemies do not detect dark, quiet walking. Breaking sight ends normal visual pursuit after0.65s with reacquisition grace. The final pursuer intentionally ignores these stealth acquisition rules.
-
-Four additional ordinary profiles have distinct rigs and behaviour: **泥這い** detects flashlight illumination from a low stance, **鐘守** investigates distant running and searches several branches, **狐面の影** approaches a visible target from the side, and **枯枝の巡礼** alternates a visible wind-up, fast rush and recovery. All enemy movement remains silent.
-
-Controller use hides touch controls and suppresses emulated mouse look. The cursor stays hidden during play and is visible in settings. Actual OS confinement relies on browser pointer lock through a user gesture; a site cannot disable an external desktop controller-to-mouse mapper outside that lock. Touch supports moving while toggling dash/light and using abilities. Optional stamina is off by default.
-
-## Rendering
-
-Photographic local PBR textures, scale-correct timber UVs, aged plaster, tatami fibres, washi and worn metal complement original geometry. Layered alley storefronts use wood, shutters, short curtains, eaves, utility fittings, gutters and irregular damp pavement. No reference-game images or text signs are embedded in the world.
-
-Narrow passages have recessed plaster/shoji, individual waist boards, timber returns and ceiling joinery within the navigation envelope. Suspended lamps fit below the ceiling. Continuous photographic board crops avoid artificial joints on posts; prominent timber edges are chamfered with indexed geometry. The six special enemies wear layered clothing shaped around shoulders, chest and waist, with obi, cuffs, articulated fingers and grounded split-toe footwear. Sculpted masks and skin gain local, distance-filtered surface detail on High and Ultra; normalized linen reflectance preserves the distinction between pale and dark clothing at every quality.
-
-Desktop High and Ultra use one nearby hanging fixture's downward shadow, with stable ownership and a fade before changing fixtures. Static rooms reuse the shadow atlas; nearby moving enemies, doors, collectibles and the opening goal refresh it. Mobile, Low and Medium omit this additional shadow pass.
-
-Lanterns use fitted curved shades, caps and bamboo ribs. Continuous, distance-filtered transmission varies the emission itself, preserving paper detail without seams on curved surfaces. Emissive materials retain consistent intensity across quality changes; bloom halos are restrained. Recreated effects explicitly release their high-pass materials. Unowned shadow fixtures remain hidden until their depth atlas can be initialized, avoiding discarded PCF draws in unlit areas.
-
-The internal glow follows the shade's lower and upper caps instead of repeating with the texture. A nearby flashlight retains the paper's warm gradient, and close halos fade without changing room-light intensity or the user's exposure setting.
-
-Caves use continuous vaulted surfaces, outward weathered wall relief, sealed floor seams and lantern suspension matched to the actual ceiling. Field tiles share slight ground relief and exact edges; grass roots follow the rendered triangles. Curved opaque grasses sit in patches, with taller plants behind exterior fences and outside walkable cells. High and Ultra blend matched albedo/normal/roughness offsets to soften repeated rock and earth textures. Lower settings omit this shader; mobile cave tessellation and distance-capped foliage limit added geometry.
-
-Low omits relief maps, shadows and postprocessing; phones start on Low. Medium retains bloom and shadows. High uses1K PBR detail and contact occlusion. Ultra lazily loads2K maps for four major surfaces,32-sample AO, higher flashlight shadows and reflection targets. Rendering resolution adapts within device pixel budgets; mobile omits planar reflections. Static geometry is batched in24m chunks, spatially culled, and enemy parts are merged while animated joints remain independent.
-
-See [MATERIALS.md](MATERIALS.md) and bundled provenance JSON for official CC0 material sources. This is realtime graphics with remaining geometric simplifications; photographic equivalence is not claimed.
-
-## Night clock, noticing, sleepers, tools and the rite
-
-Enemies.notice gives each ordinary enemy a 0–1 alert gauge. A lit or running visitor fills it over about 1.2 s at the edge of sight (faster up close, instant inside nearSight or when running within 12 m); a moving visitor in the dark fills it within 2.4 m (normal) scaled per enemy kind, halved behind the enemy. Crouching slows both fills. Between 0.35 and 1 the enemy halts and turns toward the visitor; if the gauge decays below 0.2 the enemy searches the last suspected point for 8 s. The final pursuers ignore the gauge. Gallery uses NOTICE_OFF, which reproduces the previous instant rule.
-
-The night clock (app/night-clock.ts) burns an incense fraction on live time (150/130/110 s per toll for normal/hard/nightmare) plus 0.10 per blue and 0.25 per red pickup. Twelve seconds before a toll a warning snapshots the visitor's position; at the toll 2/3/4 hunters converge on nodes within 12 m of that snapshot, a batch of sleepers wakes (never within 20 m or in view), blue-area multipliers lerp toward 1 (0.40 → 0.55 → 0.73) and fog thickens. Offering purifies 0.15 per blue and 0.40 per red. Surviving the 35 s hunt without a chase refills burst and grants a tool. Capture adds 0.6 and holds warnings for 25 s. The clock stops when the finale begins.
-
-Sleepers are chosen per seed (5/4/3 by mode, never the gold guardian, at least one awake actor per storey). Capture keeps offerings and the open gate, drops held beads in a 0.35 m ring at the capture point (snapped to a nav node on ramps) and sends the nearest regular enemy to search there for 40 s; a second capture scatters the previous bundle home. The finale re-arms 12 s after a respawn.
-
-Items (app/item-bag.ts): bells (cap 3) and wards (cap 2), four pickups per map, +1 ward at the finale. A thrown bell flies at 13 m/s with gravity, stops at walls, and when it lands the two nearest same-floor patrollers within clamp(0.3×hearing, 10, 45) m investigate for max(14, d/3.6+6) s; thrown during a time stop it rings when time resumes. A ward arms in 0.6 s and stuns only a chasing enemy that crosses within 1.3 m (6 s, or 2.5 s for a final pursuer followed by 8 s of immunity).
-
-The finale opens with a 6 s omen during which the pursuer stands motionless, spawned preferably on the far side from the altar. The unlocking offering starts an 8 s rite accrued on live time within 7 m of the altar; inside that ring the pursuer's speed is scaled so it stays below the sprint speed (hatred ×0.6, wrath ×0.459). Omens (app/run-omens.ts) are drawn per seed after the first run of a stage and mode; 丑の刻参り unlocks after a ranked clear. Scoring adds survived tolls (+150 each, cap 5), a phase bonus (宵 +600, 夜半 +250) and surplus offerings (blue +200, red +500, cap 1200), multiplied by the omen.
-
-## Presentation, sound and progression
-
-A title screen leads to stage selection with per-stage records. The pause menu shows the current objective and run statistics, offers restart (a new seed, same mode) or return to title behind a second confirming press, and hosts the document, view, graphics, sound and control settings. Starting a stage plays a letterboxed prologue; capture shows a brief red-black sequence before waking elsewhere.
-
-Crouching halves walking pace and lowers the eye to 1.02m. Ordinary enemies see a crouched visitor over 60% of their usual range and aim their line of sight at the lowered body; the final pursuer ignores posture. Any sprint request stands the visitor up.
-
-Each stage hides three documents (27 in total) on reachable patrol points: two on the ground floor and one upstairs, at least 48m apart where possible and clear of the spawn, altar, magatama and mirrors. Placement uses its own seeded stream, so magatama, mirror and finale choices for a seed are unchanged. Found documents persist in `localStorage` (`yukyo-archive-v1`).
-
-A clear scores exploration time (full value within ten minutes, none after forty), a deathless bonus or capture penalty, escapes and documents, multiplied by 1.2 on Hard and 1.5 on Nightmare. S needs 6000 points. Best time, score and rank per stage and mode persist in `yukyo-records-v1`; Gallery walks count as clears without a rank.
-
-All audio is synthesized with Web Audio after the first user gesture, and nothing is downloaded. Stage beds combine detuned drones, gusting filtered noise and stage layers (rain, hum, shimmer), plus sparse events such as creaks, drips, insects, bells, a music box or noh drums. The heartbeat follows the on-screen threat meter; footsteps depend on the surface; time stop and menus muffle the bed. Enemies remain silent. Master, ambience and effect volumes are stored with the other preferences.
-
-The UI font subsets were rebuilt as v66 from the recorded Noto sources to cover the new copy.
-
-## Development and verification
-
-- `pnpm dev` starts the local site; `pnpm build` produces the static client.
-- `node --experimental-transform-types --test tests/*.test.ts` runs the regression suite (Node24 used). Type transformation is required on Node 22 and 24 because several modules use TypeScript parameter properties.
-- `node node_modules/typescript/bin/tsc --noEmit` checks types.
-
-Tests cover input transitions, concurrent touch actions, slider sensitivity, cursor state policy, all objective routes, furnished connectivity, stairs, door interaction, rendering resource/texture lifetimes, final pursuit transitions,32 real-ramp pursuit cases, mirror grants and reset, and threat/freeze/stun reliability.
-
-Installed Chrome visual and interaction QA covers desktop and an emulated iPhone viewport. Stage-selection and final-pursuit UI fixtures are exercised separately from actual collection/capture simulations. Physical DualSense, iOS Safari and low-end hardware performance remain untested in this environment.
-
-Spatial inspiration: https://www.spaceonigirigames.com/shadowcorridor2 . Maps, rigs, UI and fixtures are original; no game branding, map, screenshot or audio is redistributed.
-
-## Night Circus
-
-The fifth initially selectable stage, 夜廻りサーカス, retains the seeded5×5 sectors,87 rooms and three floors. A rounded254m rail loop connects four stations in the central big top. Circle (keyboard E, or the contextual touch button) calls an empty cart or boards the waiting cart. It accelerates to7m/s, stops for people on the track and automatically dismounts at the next station's clear exit. Camera look, light and combat abilities remain usable. Menus pause the ride; L2 freezes it with the world. Capture/restart releases the rider and resets apparatus.
-
-Four optional mechanisms add alternative tactics: sliding curtain,90° rotating concealment wall, hinged stage bridge and a lure that sends enemies to its activation location. Devices wait while someone occupies the moving part's sweep. Rendered and collidable geometry use the same dimensions, and enemies route around closed mechanisms while retaining ordinary door interaction. Stable static collision indices are shared with the small changing mechanism groups.
-
-Twenty continuous red/ivory canopy panels cover the big top, with low interior screens preserving standing-eye concealment. Recessed room props distinguish dressing rooms, costume stores, workshops, spectator seating, trunks, carnival booths, mirrors and dining rooms. Weathered fabric and photographic timber are batched and distance culled; apparatus adds42 meshes and3380 triangles. No text is added to the3D environment.
+ブラウザでの確認は、ソフトウェア描画の Chromium で行っています。実物の DualSense、iOS の Safari、実機のスマートフォンと GPU での速さは、この環境では確かめていません。

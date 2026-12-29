@@ -17,34 +17,40 @@ export const CIRCUS_MATERIALS={
 } as const;
 export type CircusMaterial=keyof typeof CIRCUS_MATERIALS|'wood'|'planks'|'rope';
 export type CircusAdd=(g:THREE.BufferGeometry,material:CircusMaterial)=>void;
-type Cell={x:number;z:number;h:number;kind:string};
-type Wall={x:number;z:number;h:number;alongX:boolean;insideX:number;insideZ:number;twoSided?:boolean};
-type Layout={grid:Map<string,Cell>;rooms?:readonly {x1:number;x2:number;z1:number;z2:number}[]};
+type Cell={x:number;z:number;h:number;kind:string;section?:string;lamp?:boolean};
+type Wall={x:number;z:number;h:number;alongX:boolean;insideX:number;insideZ:number;twoSided?:boolean;open?:unknown};
+type Layout={grid:Map<string,Cell>;walls?:readonly Wall[];rooms?:readonly {x1:number;x2:number;z1:number;z2:number}[]};
 const box=(add:CircusAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:CircusMaterial)=>add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),m);
 const cylinder=(add:CircusAdd,x:number,y:number,z:number,r:number,h:number,m:CircusMaterial,rb=r,segments=12)=>add(new THREE.CylinderGeometry(r,rb,h,segments).translate(x,y,z),m);
 function rod(add:CircusAdd,a:THREE.Vector3,b:THREE.Vector3,r:number,m:CircusMaterial){const delta=b.clone().sub(a),g=new THREE.CylinderGeometry(r,r,delta.length(),6);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));g.translate(...a.clone().add(b).multiplyScalar(.5).toArray());add(g,m);}
 export const circusCentral=(x:number,z:number)=>Math.abs(x)<=34&&Math.abs(z)<=34;
 export const circusRoofHeight=(x:number,z:number)=>6.15+5.85*(1-Math.min(1,Math.max(Math.abs(x),Math.abs(z))/34));
 
-/** Return true when the caller should skip the normal ground-cell floor/ceiling.
- * The central roof is emitted separately, including above nonwalkable gaps.
- * Other circus aisles have segmented low backstage rafters; all remain <=4.35 m.
- */
-export function buildCircusCell(c:Cell,add:CircusAdd,fixture?:(x:number,y:number,z:number,color:string)=>void){
- const x=c.x*4,z=c.z*4;
- box(add,x,-.13,z,4,.26,4,'planks');
+/** Height of the cloth over a cell: the canopy over the ring (but the low ways behind the seats end where their lining does, and
+ * the canopy is seen above them), the real height of the plan over halls, crossings and the file
+ * of hoops, and the low backstage canvas of 4.25 m, where the walls end, over everything else. */
+export function circusCeiling(c:Cell){
+ if(circusCentral(c.x*4,c.z*4))return c.section==='low'?c.h:circusRoofHeight(c.x*4,c.z*4);
+ return c.section==='hall'?c.h:c.section==='crossing'||c.section==='torii'?Math.min(c.h,5):Math.min(c.h,4.25);
+}
+/** Without `o` the cell of the old lattice. `bare`: the floor is somebody else's; `open`: so is the ceiling; `dark`: no lamp;
+ * `beside`: where the lamp hangs when the middle has to stay clear for tall masks.
+ * The central roof is emitted separately, including above nonwalkable gaps. */
+export function buildCircusCell(c:Cell,add:CircusAdd,fixture?:(x:number,y:number,z:number,color:string)=>void,o:{bare?:boolean;open?:boolean;dark?:boolean;beside?:readonly [x:number,z:number]}={}){
+ const x=c.x*4,z=c.z*4,central=circusCentral(x,z),ceiling=circusCeiling(c);
+ if(!o.bare)box(add,x,-.13,z,4,.26,4,'planks');
  // Small sunk board joints; no floor geometry rises into the walking surface.
- if(!circusCentral(x,z)){
-  const y=Math.min(c.h,4.25);
-  box(add,x,y+.035,z,4,.07,4,(Math.floor(c.x/3)+Math.floor(c.z/3))%2?'circusDark':'circusRed');
-  box(add,x,y-.10,z,4,.13,.08,'circusMetal');
+ if(!central&&!o.open){
+  box(add,x,ceiling+.035,z,4,.07,4,(Math.floor(c.x/3)+Math.floor(c.z/3))%2?'circusDark':'circusRed');
+  // A low ceiling keeps its batten above the cloth, where no mask can touch it.
+  if(ceiling>=3)box(add,x,ceiling-.10,z,4,.13,.08,'circusMetal');
  }
- const central=circusCentral(x,z),lit=central?(c.x===0||c.z===0)&&(c.x+c.z)%4===0:(c.x+c.z)%7===0;
- if(lit){
-  const ceiling=central?circusRoofHeight(x,z):Math.min(c.h,4.25),y=Math.min(3.38,ceiling-.48);
-  buildCircusLamp(add,x,y,z);
-  rod(add,new THREE.Vector3(x,y+.282,z),new THREE.Vector3(x,ceiling-.05,z),.012,'rope');
-  fixture?.(x,y-.04,z,'#cda16d');
+ const lit=central?(c.x===0||c.z===0)&&(c.x+c.z)%4===0:c.section&&c.section!=='room'&&c.section!=='stair'?c.lamp===true:(c.x+c.z)%7===0;
+ if(lit&&!o.dark){
+  const [lx,lz]=central||!o.beside?[x,z]:o.beside,y=Math.min(3.38,ceiling-.48);
+  buildCircusLamp(add,lx,y,lz);
+  rod(add,new THREE.Vector3(lx,y+.282,lz),new THREE.Vector3(lx,ceiling-.05,lz),.012,'rope');
+  fixture?.(lx,y-.04,lz,'#cda16d');
  }
  return true;
 }
@@ -55,15 +61,15 @@ export function buildCircusCell(c:Cell,add:CircusAdd,fixture?:(x:number,y:number
 export function buildCircusWall(w:Wall,add:CircusAdd,lightweight=false){
  const tentBoundary=!w.twoSided&&circusCentral(w.x,w.z)&&Math.max(Math.abs(w.x),Math.abs(w.z))>=33.9;
  const top=tentBoundary?circusRoofHeight(w.x,w.z):Math.min(w.h,4.25);
- const g=hangingCanvas(4,top,w.x*.31+w.z*.17,.062,lightweight);
+ const g=hangingCanvas(4.06,top,w.x*.31+w.z*.17,.062,lightweight);
  if(!w.alongX)g.rotateY(Math.PI/2);
  g.translate(w.x,0,w.z);
  const stripe=((Math.round(w.x/4)+Math.round(w.z/4))%4+4)%4;add(g,stripe===0?'circusIvory':'circusRed');
- // Thin lacing/hem stays in the existing wall's collision thickness.
- for(const y of [.12,Math.max(.3,top-.16)])box(add,w.x,y,w.z,w.alongX?4:.10,.035,w.alongX?.10:4,'rope');
+ // The rope it hangs from stays in the wall's own thickness and shows on both of its sides; the hem is sewn by the fabric's finish.
+ const rope=new THREE.CylinderGeometry(.036,.036,4,lightweight?4:5,1,true);if(w.alongX)rope.rotateZ(Math.PI/2);else rope.rotateX(Math.PI/2);add(rope.translate(w.x,Math.max(.3,top-.15),w.z),'rope');
  for(const t of [-1.75,1.75]){
   const x=w.x+(w.alongX?t:0)+w.insideX*.09,z=w.z+(w.alongX?0:t)+w.insideZ*.09;
-  const eye=new THREE.CircleGeometry(.028,6);eye.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(w.insideX,0,w.insideZ)));eye.translate(x,top-.11,z);add(eye,'circusBrass');
+  const eye=new THREE.CircleGeometry(.032,5);eye.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(w.insideX,0,w.insideZ)));eye.translate(x,top-.11,z);add(eye,'circusBrass');
  }
  return true;
 }
@@ -97,20 +103,40 @@ function buildCanopyPanels(add:CircusAdd){
   rod(add,seamPoint(.8),seamPoint(seamRadius-.06),.018,'rope');
  }
 }
+/** The side cloth that closes the tent between the eaves of the canopy and whatever ends lower: another house's wall, or a way out. */
+function buildSideCloth(layout:Layout,add:CircusAdd){
+ if(!layout.walls)return;
+ const walls=new Map(layout.walls.map(w=>[w.x+','+w.z,w])),edge=34;
+ for(let bay=-8;bay<=8;bay++)for(const [x,z] of [[bay*4,-edge],[bay*4,edge],[-edge,bay*4],[edge,bay*4]]){
+  const w=walls.get(x+','+z),shut=w&&!w.open;if(shut&&!w.twoSided)continue;
+  const low=shut?Math.min(w.h,4.25)-.12:4.18,top=circusRoofHeight(x,z)+.02;if(top-low<.2)continue;
+  const g=hangingCanvas(4.02,top-low,x*.23+z*.41,.05,true);if(Math.abs(x)===edge)g.rotateY(Math.PI/2);
+  // A hand inside the edge, so that it hangs in front of the lower wall and not in it.
+  add(g.translate(x-Math.sign(Math.abs(x)===edge?x:0)*.13,low,z-Math.sign(Math.abs(z)===edge?z:0)*.13),(bay&3)===0?'circusIvory':'circusRed');
+ }
+}
+/** Points of the route, half a metre apart, that one straight rail covers. */
+const RAIL_POINTS=8;
 /** Static rails, boarding marks, control hardware and a complete radial-panel big top.
  * Every geometry is in world space. No new movement obstacles are introduced.
  * Functional moving apparatus is provided by circus-dynamics.ts.
  */
 export function buildCircusScenery(plan:CircusPlan,layout:Layout,add:CircusAdd,fixture:(x:number,y:number,z:number,color:string)=>void){
  if(!plan.track.length)return;
- const total=plan.track.length;
- for(let i=0;i<total;i++){
-  const a=plan.track[i],b=plan.track[(i+1)%total],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<1e-6)continue;
-  const nx=-dz/len,nz=dx/len,yaw=Math.atan2(dx,dz);
-  for(const side of [-1,1])add(new THREE.BoxGeometry(.055,.045,len+.006).rotateY(yaw).translate((a.x+b.x)/2+nx*side*.41,.027,(a.z+b.z)/2+nz*side*.41),'circusMetal');
-  if(i%2===0){add(new THREE.BoxGeometry(1.12,.027,.12).rotateY(yaw).translate(a.x,.01,a.z),'wood');
-   for(const side of [-1,1])cylinder(add,a.x+nx*side*.41,.057,a.z+nz*side*.41,.026,.024,'circusBrass',.026,6);
-  }
+ const total=plan.track.length,step=(i:number)=>{const a=plan.track[i%total],b=plan.track[(i+1)%total];return {a,dx:b.x-a.x,dz:b.z-a.z,len:Math.hypot(b.x-a.x,b.z-a.z)};};
+ // On a straight one length of rail lies over eight points of the route.
+ for(let i=0;i<total;){
+  const {a,dx,dz,len}=step(i);if(len<1e-6){i++;continue;}
+  let run=1,whole=len;while(run<RAIL_POINTS&&i+run<total){const n=step(i+run);if(Math.abs(n.dx*dz-n.dz*dx)>1e-9*len||n.len<1e-6)break;whole+=n.len;run++;}
+  const ux=dx/len,uz=dz/len,yaw=Math.atan2(dx,dz);
+  for(const side of [-1,1])add(new THREE.BoxGeometry(.055,.045,whole+.006).rotateY(yaw).translate(a.x+ux*whole/2-uz*side*.41,.027,a.z+uz*whole/2+ux*side*.41),'circusMetal');
+  i+=run;
+ }
+ for(let i=0;i<total;i+=2){
+  const {a,dx,dz,len}=step(i);if(len<1e-6)continue;const nx=-dz/len,nz=dx/len,yaw=Math.atan2(dx,dz);
+  add(new THREE.BoxGeometry(1.12,.027,.12).rotateY(yaw).translate(a.x,.01,a.z),'wood');
+  // Heads of the spikes: from above, and nobody ever sees them otherwise, a square of brass is enough.
+  for(const side of [-1,1])add(new THREE.PlaneGeometry(.05,.05).rotateX(-Math.PI/2).rotateY(yaw+.4).translate(a.x+nx*side*.47,.030,a.z+nz*side*.47),'circusBrass');
  }
  for(const station of plan.stations){
   // Boarding area is paint/inlay flush with the existing floor, never a raised box.
@@ -130,7 +156,7 @@ export function buildCircusScenery(plan:CircusPlan,layout:Layout,add:CircusAdd,f
   const plaque=new THREE.RingGeometry(.12,.19,4);plaque.rotateX(-Math.PI/2);plaque.rotateY(device.yaw);plaque.translate(x,.014,z);add(plaque,'circusIvoryPaint');
  }
  // The central 68 m canopy stays clear of upper decks beginning at 50 m.
- buildCanopyPanels(add);
+ buildCanopyPanels(add);buildSideCloth(layout,add);
  // Four masts stand only in actual nonwalkable pockets. No pole at the turntable.
  for(const sx of [-1,1])for(const sz of [-1,1]){
   const x=sx*28.3,z=sz*28.3;

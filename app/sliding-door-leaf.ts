@@ -55,8 +55,9 @@ function moulding(rect:Rect,side:number,gothic:boolean){
 }
 
 function paperPane(rect:Rect,side:number,phase:number){
- const b=builder(),nx=8,ny=12;
- const at=(i:number,j:number):P=>{const u=i/nx,v=j/ny;
+ // The lines lie where the shade of the frame ends: twenty fields show what ninety-six did.
+ const b=builder(),U=[0,.09,.5,.91,1],V=[0,.05,.2,.6,.93,1],nx=U.length-1,ny=V.length-1;
+ const at=(i:number,j:number):P=>{const u=U[i],v=V[j];
   // Gently bowed paper is pinned along the frame. No loose torn edges
   // or holes that would disagree with the leaf's opaque collision volume.
   const warp=Math.sin(Math.PI*u)*Math.sin(Math.PI*v)*Math.sin(u*8+v*5+phase)*.0022;

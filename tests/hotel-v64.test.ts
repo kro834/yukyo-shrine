@@ -6,9 +6,8 @@ import {hotelLiftBlockers,HOTEL_LIFT} from '../app/hotel-layout.ts';
 import {createSectorLayout} from '../app/sector-layout.ts';
 import {Doors,hotelLeafBounds} from '../app/shrine-gameplay.ts';
 import {movePlayer} from '../app/movement.ts';
-import {hotelHuman} from '../app/hotel-human.ts';
-import {mergeEnemyParts} from '../app/enemy-batches.ts';
-import {EnemyBrain,type Enemy} from '../app/shrine-gameplay.ts';
+import {cast,Figure,type Being} from '../app/figures/figure.ts';
+import {bodyOf} from '../app/figures/company.ts';
 import {readFileSync} from 'node:fs';
 
 test('hotel elevator rides through all floors without teleporting or moving while paused',()=>{
@@ -54,8 +53,11 @@ test('Blender bed contains actual linen geometry and no embedded third-party tex
  assert.equal(json.images,undefined);const duvet=json.nodes.find((n:{name:string})=>n.name==='duvet'),mesh=json.meshes[duvet.mesh],a=json.accessors[mesh.primitives[0].attributes.POSITION];
  assert.ok(a.count>3000);assert.ok(a.max[1]-a.min[1]>.15);assert.ok(bytes.length<1_500_000);
 });
-test('human rig remains human-sized and has no glowing face material',()=>{
- const root=new THREE.Group(),material=new THREE.MeshStandardMaterial();hotelHuman(root,'hotelStaff',{cloth:material,paleCloth:material,skin:material,black:material,cord:material},mergeEnemyParts);
- root.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());assert.ok(size.y>1.6&&size.y<1.9);assert.ok(size.x<.8);assert.ok(bounds.min.y>=-.02);
- root.traverse(o=>{if(o instanceof THREE.Mesh){const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i++)assert.ok(Number.isFinite(p.getY(i)));o.geometry.dispose();}});material.dispose();
+test('both people of the house are human-sized and have no glowing face',()=>{
+ const v=new THREE.Vector3();for(const kind of ['hotelStaff','hotelGuest'])for(let n=0;n<(bodyOf(true)(kind).variants??1);n++){
+  const design=bodyOf(true)(kind),figure=new Figure(kind,design,cast(kind,design,1,n),n),e={id:n,kind,position:{x:0,z:0},facing:0,floor:0,brain:{mode:'patrol',lastSeen:null},alert:0,searchTime:0,investigate:null,suspect:null} as unknown as Being;
+  for(let i=1;i<=30;i++)figure.animate(e,1000+i*16);figure.root.updateMatrixWorld(true);const bounds=new THREE.Box3(),count=figure.mesh.geometry.getAttribute('position').count;for(let i=0;i<count;i++)bounds.expandByPoint(figure.mesh.getVertexPosition(i,v).applyMatrix4(figure.mesh.matrixWorld));
+  const size=bounds.getSize(new THREE.Vector3());/* One of the guests is a small woman. */assert.ok(size.y>(kind==='hotelStaff'?1.6:1.5)&&size.y<1.9,`${kind} ${n}: ${size.y} m high`);assert.ok(size.x<.8,`${kind} ${n}: ${size.x} m wide`);assert.ok(bounds.min.y>=-.02);
+  assert.equal(figure.uniforms.ember.value,0);assert.equal(figure.material.emissive.getHex(),0);assert.equal(figure.root.getObjectsByProperty('isLight',true).length,0);figure.dispose();
+ }
 });

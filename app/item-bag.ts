@@ -1,23 +1,21 @@
 import {BOUNDS,type Obstacle,type Position} from './movement.ts';
 import {segmentBlocked,type Enemy,type HearOptions} from './shrine-gameplay.ts';
 import {isFinale} from './enemy-traits.ts';
-import {placeNotes} from './lore.ts';
 import {nearbyObstacles} from './spatial.ts';
 import {floorBand} from './vertical-layout.ts';
 export type ItemKind='bell'|'ward';
 export const ITEM_CAPS={bell:3,ward:2} as const;
-const capped=(kind:ItemKind,n:number)=>Math.max(0,Math.min(ITEM_CAPS[kind],Math.floor(Number.isFinite(n)?n:0)));
+const whole=(n:number)=>Math.max(0,Math.floor(Number.isFinite(n)?n:0));
 /** The visitor's 鈴 and 御札. A capture empties the bag; wards already on the floor stay. */
 export class ItemBag{
- bell:number;ward:number;selected:ItemKind='bell';
- constructor(start:{bell?:number;ward?:number}={}){this.bell=capped('bell',start.bell??1);this.ward=capped('ward',start.ward??0);}
+ /** Per bag, because a pact can widen a slot for the rest of the run. */
+ readonly caps:{bell:number;ward:number}={...ITEM_CAPS};
+ bell:number;ward:number;
+ constructor(start:{bell?:number;ward?:number}={}){this.bell=Math.min(this.caps.bell,whole(start.bell??1));this.ward=Math.min(this.caps.ward,whole(start.ward??0));}
  /** Returns how many were actually added under the cap. */
- grant(kind:ItemKind,count=1){const before=this[kind];this[kind]=capped(kind,before+Math.max(0,Math.floor(count)));return this[kind]-before;}
- select(kind:ItemKind){this.selected=kind;}
- cycle(){this.selected=this.selected==='bell'?'ward':'bell';return this.selected;}
+ grant(kind:ItemKind,count=1){const added=Math.max(0,Math.min(whole(count),this.caps[kind]-this[kind]));this[kind]+=added;return added;}
  take(kind:ItemKind){if(this[kind]<=0)return false;this[kind]--;return true;}
  loseCarried(){this.bell=0;this.ward=0;}
- snapshot(){return {bell:this.bell,ward:this.ward,selected:this.selected};}
 }
 /** Speed is 13, not the drafted 10.5: with 12 m/s² gravity and a .18 rad loft a level
  * throw from standing eye height then lands 9.6 m out (14.1 m at +.3 rad) instead of 7.2 m. */
@@ -82,12 +80,15 @@ export function bellHear(search=1,red=false):HearOptions{
 }
 export const WARD={arm:.6,radius:1.3,spacing:1.6,max:2,stun:6,bossStun:2.5,bossImmune:8} as const;
 export type PlacedWard={position:Position;floor:number;arming:number;get armed():boolean};
-/** Paper wards bind only a pursuer in full chase; patrols, searches and hunts walk over them. */
+/** Paper wards bind only a pursuer in full chase; patrols, searches and hunts walk over them unless a pact says otherwise. */
 export class Wards{
  placed:PlacedWard[]=[];bossImmune=0;
+ max:number=WARD.max;bindsPatrol=false;
+ /** Live seconds after which a burnt ward comes back to the hand; 0 = never. */
+ returns=0;private burnt:number[]=[];
  place(position:Position,floor:number,onRamp:boolean):'placed'|'ramp'|'near'|'full'{
   if(onRamp)return 'ramp';
-  if(this.placed.length>=WARD.max)return 'full';
+  if(this.placed.length>=this.max)return 'full';
   if(this.placed.some(w=>Math.abs(w.floor-floor)<.3&&Math.hypot(w.position.x-position.x,w.position.z-position.z)<WARD.spacing))return 'near';
   this.placed.push({position:{x:position.x,z:position.z},floor,arming:WARD.arm,get armed(){return this.arming<=1e-6;}});
   return 'placed';
@@ -97,33 +98,33 @@ export class Wards{
  step(dt:number,liveDt:number,actors:readonly Enemy[],stun:(e:Enemy,seconds:number)=>void){
   for(const w of this.placed)w.arming=Math.max(0,w.arming-(Math.max(0,dt)||0));
   if(!(liveDt>1e-6))return [];
+  for(let i=0;i<this.burnt.length;i++)this.burnt[i]-=liveDt;
   if(!actors.some(e=>isFinale(e.kind)&&e.brain.mode==='stunned'))this.bossImmune=Math.max(0,this.bossImmune-liveDt);
   const hits:{ward:PlacedWard;enemy:Enemy}[]=[];
   for(const ward of [...this.placed]){
    if(!ward.armed)continue;
    let enemy:Enemy|null=null,best:number=WARD.radius;
    for(const e of actors){
-    if(e.brain.mode!=='chase'||(isFinale(e.kind)&&this.bossImmune>0)||Math.abs(floorBand(e.floor)-ward.floor)>.3||hits.some(h=>h.enemy===e))continue;
+    if(!this.binds(e)||(isFinale(e.kind)&&this.bossImmune>0)||Math.abs(floorBand(e.floor)-ward.floor)>.3||hits.some(h=>h.enemy===e))continue;
     const d=Math.hypot(e.position.x-ward.position.x,e.position.z-ward.position.z);if(d<=best){best=d;enemy=e;}
    }
    if(!enemy)continue;
    const boss=isFinale(enemy.kind);stun(enemy,boss?WARD.bossStun:WARD.stun);if(boss)this.bossImmune=WARD.bossImmune;
-   this.placed.splice(this.placed.indexOf(ward),1);hits.push({ward,enemy});
+   this.placed.splice(this.placed.indexOf(ward),1);hits.push({ward,enemy});if(this.returns>0)this.burnt.push(this.returns);
   }
   return hits;
  }
+ // A sleeper is not walking, and a pursuer still held by its omen has not begun to.
+ private binds(e:Enemy){return e.brain.mode==='chase'||this.bindsPatrol&&e.brain.mode==='patrol'&&!e.dormant&&!((e.wakeIn??0)>0);}
+ /** Wards back in the hand since the last call, at most `room`; the others wait until there is room. */
+ returned(room=Infinity){let n=0;for(let i=0;i<this.burnt.length&&n<room;)if(this.burnt[i]<=1e-6){this.burnt.splice(i,1);n++;}else i++;return n;}
  snapshot(){return {placed:this.placed.length};}
- reset(){this.placed=[];this.bossImmune=0;}
+ reset(){this.placed=[];this.bossImmune=0;this.max=WARD.max;this.bindsPatrol=false;this.returns=0;this.burnt=[];}
 }
 export type ItemPickup={id:string;kind:ItemKind;position:Position;floor:number;collected:boolean};
-/** Four supplies spread like the documents (three on the ground floor, 40 m apart),
- * alternating 鈴 and 御札 so each kind is split across the map. */
-export function placeItemPickups(sites:readonly {point:Position;floor:number}[],keepout:readonly {position:Position;floor:number;radius:number}[],random:()=>number,count=4):ItemPickup[]{
- return placeNotes(sites,keepout,random,count,3,40).map((s,i)=>({id:'item-'+i,kind:i%2?'ward':'bell',position:s.point,floor:s.floor,collected:false}));
-}
 /** A full slot leaves the pickup where it lies. */
 export function collectItems(pickups:ItemPickup[],bag:ItemBag,player:Position,floor:number,walls:Obstacle[]):ItemKind[]{
  const found:ItemKind[]=[];
- for(const p of pickups)if(!p.collected&&bag[p.kind]<ITEM_CAPS[p.kind]&&Math.abs(floor-p.floor)<.6&&Math.hypot(player.x-p.position.x,player.z-p.position.z)<1.45&&!segmentBlocked(player,p.position,walls)){p.collected=true;bag.grant(p.kind);found.push(p.kind);}
+ for(const p of pickups)if(!p.collected&&bag[p.kind]<bag.caps[p.kind]&&Math.abs(floor-p.floor)<.6&&Math.hypot(player.x-p.position.x,player.z-p.position.z)<1.45&&!segmentBlocked(player,p.position,walls)){p.collected=true;bag.grant(p.kind);found.push(p.kind);}
  return found;
 }

@@ -1,13 +1,17 @@
 import * as THREE from 'three';
+import {atOnce} from './build-progress.ts';
 import {createCivicLandmark,type CivicLandmarkId,type CivicMaterial} from './civic-landmarks.ts';
 import {chamferedBox} from './chamfered-box.ts';
 import type {Obstacle} from './movement.ts';
 
 export type CivicSite={id:CivicLandmarkId;x:number;z:number;quarterTurns:number};
 /** A 4 m pedestrian street: keep the central 1.6 m clear and share solid footprints. */
-export function buildCivicScene(sites:readonly CivicSite[],add:(g:THREE.BufferGeometry,m:CivicMaterial)=>void,height:(x:number,z:number)=>number){
+export const buildCivicScene=(...ask:Parameters<typeof raiseCivicScene>)=>atOnce(raiseCivicScene(...ask));
+/** The same, one building at a time. */
+export function* raiseCivicScene(sites:readonly CivicSite[],add:(g:THREE.BufferGeometry,m:CivicMaterial)=>void,height:(x:number,z:number)=>number){
  const colliders:Obstacle[]=[];
  for(const site of sites){
+  yield;
   const kit=createCivicLandmark(site.id),angle=site.quarterTurns*Math.PI/2;
   const point=(x:number,z:number)=>({x:site.x+x*Math.cos(angle)-z*Math.sin(angle),z:site.z+x*Math.sin(angle)+z*Math.cos(angle)});
   for(const part of kit.parts){

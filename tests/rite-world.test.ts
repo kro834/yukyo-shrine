@@ -10,7 +10,7 @@ import type {WorldCue} from '../app/world-cues.ts';
 // finale has begun demands the rite; it accrues only while a pursuer exists and the
 // visitor stands inside the altar ring, and its cues fire on step edges.
 type Points=Parameters<Enemies['addPatrolTargets']>[0];
-const STEP=.05,GRACE_STEPS=12/STEP,RITE_STEPS=RITE_SECONDS/STEP,OPEN_STEPS=22;
+const STEP=.05,GRACE_STEPS=6/STEP,RITE_STEPS=RITE_SECONDS/STEP,OPEN_STEPS=22;
 const close=(actual:number,expected:number,message?:string)=>assert.ok(Math.abs(actual-expected)<1e-9,message??`${actual} ≉ ${expected}`);
 const riteBeats=(cues:readonly WorldCue[])=>cues.flatMap(c=>c.kind==='rite'?[c.beat]:[]);
 
@@ -31,7 +31,7 @@ function riteWorld(t:TestContext,seed:number){
  const step=()=>{const caught=w.step(STEP);cues.push(...w.drainCues());return caught;};
  const take=()=>cues.splice(0);
  const front=()=>{w.camera.position.set(altar.x,1.68,altar.z-2);w.camera.rotation.y=Math.PI;};
- const takeGold=()=>{w.camera.position.set(gold.position.x,1.68,gold.position.z);step();};
+ const takeGold=()=>{w.camera.position.set(gold.position.x,1.68,gold.position.z);w.press();step();};
  const capture=()=>{forceCapture=true;try{return step();}finally{forceCapture=false;}};
  // The closed seal across the gate opening (ShrineGoal's CLOSED blocker, shifted and scaled with the goal).
  const sealed=()=>w.obstacles.some(o=>Math.abs(o.minZ-(gate.z-.1))<1e-6&&Math.abs(o.maxZ-(gate.z+.15))<1e-6&&Math.abs((o.minX+o.maxX)/2-gate.x)<1e-6&&o.maxX-o.minX>2);
@@ -52,7 +52,7 @@ test('an unlocking offering during the finale starts the rite on the next step, 
   const offerCues=w.drainCues();
   assert.deepEqual(offerCues.filter(c=>c.kind==='offer'),[{kind:'offer',unlocked:true,rite:true}]);
   assert.deepEqual(riteBeats(offerCues),[],'interact() itself does not emit the start cue');
-  assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS});
+  assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS,breath:0});
   assert.equal(sealed(),true);assert.equal(w.completed,false);
   assert.equal(w.interact(),'empty');assert.deepEqual(riteBeats(w.drainCues()),[],'a second interact() cannot restart the rite');
   const beats:{beat:string;at:number}[]=[];let n=0;
@@ -126,7 +126,7 @@ test('a capture during the rite keeps its progress; the grace neither accrues it
    if(n===100){const furthest=walkIntoGate(check);front();assert.ok(furthest<w.goalPosition.z-.1,'the seal holds during the grace: z='+furthest);}
    else{step();check();}
   }
-  assert.ok(n>=GRACE_STEPS&&n<=GRACE_STEPS+1,'the finale re-arms when the 12 s grace runs out, step '+n);
+  assert.ok(n>=GRACE_STEPS&&n<=GRACE_STEPS+1,'the finale re-arms when the 6 s grace runs out, step '+n);
   assert.ok(w.finale);
   const graceCues=take();
   assert.deepEqual(riteBeats(graceCues),[],'the grace and re-arm emit no rite cue');
@@ -148,22 +148,21 @@ test('an offering made in the grace after a capture still demands the rite, whic
   front();take();
   assert.equal(capture(),true,'caught beside the altar before offering');
   assert.equal(w.finale,null);assert.equal(w.collection().unlocked,false);assert.equal(w.riteStatus(),null);
-  assert.equal(w.captureReport().dropped,1);assert.equal(w.collection().gold,0);assert.equal(w.collection().dropped,1);
-  assert.ok(Math.hypot(w.camera.position.x-altar.x,w.camera.position.z-altar.z+2)>20,'respawned away from the dropped gold');
+  assert.equal(w.captureReport().dropped,0);assert.equal(w.collection().gold,1,'the last pursuer takes no bead');assert.equal(w.collection().dropped,0);
+  assert.ok(Math.hypot(w.camera.position.x-altar.x,w.camera.position.z-altar.z)>RITE_RADIUS,'respawned outside the ring');
   take();front();step();let n=1;
-  assert.deepEqual(take().filter(c=>c.kind==='recover'),[{kind:'recover',count:1,blue:0,red:0,gold:1}]);
-  assert.equal(w.collection().gold,1);assert.equal(w.finale,null,'recovering the gold inside the grace does not re-arm early');
+  assert.deepEqual(take().filter(c=>c.kind==='recover'),[]);assert.equal(w.finale,null,'the gold in the hand does not re-arm it early');
   front();assert.equal(w.nearAltar(),true);
   assert.equal(w.interact(),'offered');assert.equal(w.collection().unlocked,true);assert.equal(w.finale,null);
-  assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS},'the rite is demanded although no pursuer exists');
+  assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS,breath:0},'the rite is demanded although no pursuer exists');
   assert.equal(sealed(),true);assert.deepEqual(riteBeats(w.drainCues()),[]);
   step();n++;assert.deepEqual(riteBeats(take()),['start'],'the start cue follows on the next step');
   const check=()=>{n++;if(w.finale)return;assert.equal(w.riteStatus()!.progress,0,'no accrual before the re-arm (step '+n+')');assert.equal(w.completed,false);assert.equal(sealed(),true,'the gate stays closed through the grace (step '+n+')');};
   while(!w.finale&&n<GRACE_STEPS+5){
-   if(n===120){const furthest=walkIntoGate(check);front();assert.ok(furthest<w.goalPosition.z-.1,'the seal holds during the grace: z='+furthest);}
+   if(n===60){const furthest=walkIntoGate(check);front();assert.ok(furthest<w.goalPosition.z-.1,'the seal holds during the grace: z='+furthest);}
    else{step();check();}
   }
-  assert.ok(n>=GRACE_STEPS&&n<=GRACE_STEPS+1,'the finale re-arms when the 12 s grace runs out, step '+n);
+  assert.ok(n>=GRACE_STEPS&&n<=GRACE_STEPS+1,'the finale re-arms when the 6 s grace runs out, step '+n);
   assert.ok(w.finale);
   const graceCues=take();assert.deepEqual(riteBeats(graceCues),[],'no second start cue at the re-arm');
   assert.equal(graceCues.filter(c=>c.kind==='finale').length,1);
