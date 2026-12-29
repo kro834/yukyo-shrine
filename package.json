@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "vinext dev --port 5176",
+    "devices": "node scripts/devices/build.mjs",
     "build": "node --import ./scripts/graceful-exit.mjs node_modules/vinext/dist/cli.js build",
     "start": "wrangler dev --config dist/server/wrangler.json",
     "lint": "oxlint",

@@ -2,7 +2,7 @@ import {STAIRS} from './annex.ts';
 import {fireHear} from './attention.ts';
 import {raiseMap,storeyOf} from './carried-map.ts';
 import type {CircusPlan} from './circus-types.ts';
-import {CrossingLanterns,lanternBlocker,lanternCue,lanternLight,lanternSites,readLantern,type LanternEvent,type Site} from './crossing-lanterns.ts';
+import {CrossingLanterns,beadStamp,lanternBlocker,lanternCue,lanternLight,lanternSites,readLantern,type LanternEvent,type Site} from './crossing-lanterns.ts';
 import {DARK,DoorReader,NightEyes,UPPER_ROOMS,doorGlow,glowDoors,roomBeads} from './dark-sight.ts';
 import {districtAt,districts,searchLine,type District,type DistrictOf} from './districts.ts';
 import {isFinale} from './enemy-traits.ts';
@@ -124,7 +124,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   /** Which rooms hold a bead changes when one is taken, falls or goes home. A flame that was put out unseen goes on counting
    * in the visitor's mind: a number that stood still would give it away. */
   const recount=()=>{
-    let key=0;for(const b of beads)key=Math.imul(key,5)+(b.collected||b.offered?1:0)+(b.dropped?2:0)|0;
+    const key=beadStamp(beads,0);
     if(key===beadKey)return;beadKey=key;lit=roomBeads(beads,rooms);
     sites.forEach((s,i)=>{if(lanterns.states[i]==='snuffed'&&map.reading(s.index))map.changed(s,readLantern(s,beads,districtOf));});
   };

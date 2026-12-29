@@ -1,9 +1,11 @@
 import type {Obstacle} from './movement.ts';
 type Index={length:number;bins:(Obstacle[]|undefined)[]};
-const SIZE=128,HALF=64,METRES=8,NONE:Obstacle[]=[];
+// One bin per four-metre cell cuts down the boxes tested on each step. The same 128 bins still
+// cover the whole playable range (−284 to +202) with the origin shifted north. Keep far rays unchanged.
+const SIZE=128,ORIGIN=72,METRES=4,MAX_RAY=2048,NONE:Obstacle[]=[];
 const cache=new WeakMap<Obstacle[],Index>(),groups=new WeakMap<Obstacle[],Obstacle[][]>();
 /** Everything beyond the grid shares its border bins, so no obstacle is ever lost; NaN lands in the first. */
-const bin=(v:number)=>{const i=Math.floor(v/METRES)+HALF;return i>0?i>SIZE-1?SIZE-1:i:0;};
+const bin=(v:number)=>{const i=Math.floor(v/METRES)+ORIGIN;return i>0?i>SIZE-1?SIZE-1:i:0;};
 /** Below this many boxes a plain loop beats the index, and lists of moving parts stay free to change in place. */
 const SMALL=64;
 /** Keep static broad-phase bins reusable when a small set of machines moves. */
@@ -81,7 +83,7 @@ function first(items:Obstacle[],any:boolean,best:number):number{
     // Only the stretch of the line inside this column of bins, with a millimetre of slack so that a shared border counts on
     // both sides. A line that hardly moves sideways would divide by almost nothing: it takes the whole length.
     let t1=0,t2=1;
-    if(from!==to&&(dx>.001||dx<-.001)){const west=((way>0?x:x+1)-HALF)*METRES,east=((way>0?x+1:x)-HALF)*METRES;if(x!==from)t1=Math.max(0,(west-ax)/dx-1e-6);if(x!==to)t2=Math.min(1,(east-ax)/dx+1e-6);}
+    if(from!==to&&(dx>.001||dx<-.001)){const west=((way>0?x:x+1)-ORIGIN)*METRES,east=((way>0?x+1:x)-ORIGIN)*METRES;if(x!==from)t1=Math.max(0,(west-ax)/dx-1e-6);if(x!==to)t2=Math.min(1,(east-ax)/dx+1e-6);}
     if(t1>best)break;
     const z1=bin(az+dz*t1-steep*.001),z2=bin(t2===1?bz:az+dz*t2+steep*.001);
     for(let z=z1,left=(z2-z1)*steep;left>=0;left--,z+=steep){const list=bins[x*SIZE+z];if(!list)continue;const t=firstOf(list,any,best);if(t<best){if(any)return t;best=t;}}
@@ -112,6 +114,6 @@ function covers(list:readonly Obstacle[],x:number,z:number,margin:number){
 }
 /** Metres to the first box in a direction of any length, at most `max`; 0 from inside one. */
 export function rayDistance(items:Obstacle[],x:number,y:number,z:number,rx:number,ry:number,rz:number,max:number):number{
-  const length=Math.hypot(rx,ry,rz),reach=Math.min(max,SIZE*METRES*2)/length;if(!(max>0))return 0;if(!(length>0))return max;
+  const length=Math.hypot(rx,ry,rz),reach=Math.min(max,MAX_RAY)/length;if(!(max>0))return 0;if(!(length>0))return max;
   const dx=rx*reach,dy=ry*reach,dz=rz*reach;L[0]=x;L[1]=y;L[2]=z;L[3]=dx;L[4]=dy;L[5]=dz;tall=true;skip=undefined;if(!Number.isFinite(x+y+z+dx+dy+dz))return max;const t=first(items,false,1);return t<1?t*reach*length:max;
 }

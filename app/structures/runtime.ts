@@ -1,6 +1,6 @@
 import type {Obstacle,Position} from '../movement.ts';
 import type {SightDoor} from '../sightlines.ts';
-import {segmentHits} from '../spatial.ts';
+import {hypot2,segmentHits} from '../spatial.ts';
 import {turned} from './lift.ts';
 import {DIR,SIZE,openMouths} from './plan.ts';
 import {Carry,Drop,type Follower,type Send} from './ride.ts';
@@ -35,12 +35,15 @@ export class StructureRuntime{
   lookout=-1;
   /** Structures from which he has looked round this night. */
   readonly surveyed=new Set<number>();
+  // Bells change their state, never the set of curtains or low openings. Walk just those on every step.
+  private readonly cloths:Cloth[];private readonly crawl:Obstacle[];
   private readonly houses:House[];private readonly areas:(Area[]|undefined)[]=new Array(SPAN*SPAN);
   private readonly lists:Record<Who,Obstacle[]>={visitor:[],'visitor-low':[],masks:[]};
   private rider:House|null=null;private tolls=0;private tied=false;private bound=0;private still=0;private readonly last={x:NaN,z:NaN};private standing=true;
   constructor(readonly plan:StructurePlan,private readonly ctx:RuleContext,kinds:readonly Pick<Kind,'id'|'rule'>[],lessMotion:()=>boolean=()=>false){
     const rules=new Map(kinds.map(k=>[k.id,k.rule]));
     this.houses=plan.placed.map(p=>this.open(p,rules.get(p.kind)?.(p,ctx),lessMotion));
+    this.cloths=this.houses.flatMap(h=>h.cloths);this.crawl=this.houses.flatMap(h=>h.crawl);
     this.sightDoors=this.houses.flatMap(h=>[...h.leaves,...h.cloths]);
     plan.placed.forEach((p,structure)=>this.spread(p,structure));
     this.rebuild();
@@ -83,7 +86,7 @@ export class StructureRuntime{
   gates(who:Who):Obstacle[]{return this.lists[who];}
   /** New lists whenever a state has changed; between two changes everybody holds the same arrays. */
   private refresh(){
-    let changed=false;for(const h of this.houses){const s=h.rule?.state()??0;if(s!==h.state){h.state=s;changed=true;}}
+    let changed=false;for(let i=0;i<this.houses.length;i++){const h=this.houses[i],s=h.rule?.state()??0;if(s!==h.state){h.state=s;changed=true;}}
     if(changed)this.rebuild();return changed;
   }
   private rebuild(){
@@ -138,8 +141,8 @@ export class StructureRuntime{
   /** `move`: where the visitor wants to go, in world directions. While a ride lasts, it alone says where he is. */
   step(dt:number,p:Position,floor:number,move:Position=NOBODY,/** Time as the hands feel it: a stagger lasts as long while the clock stands still. */felt?:number):Ride|null{
     this.bound=Math.max(0,this.bound-dt);let ride:Ride|null=null;
-    for(const h of this.houses){
-      const free=!this.rider||this.rider===h;
+    for(let i=0;i<this.houses.length;i++){
+      const h=this.houses[i],free=!this.rider||this.rider===h;
       const own=h.rule?.step?.(dt,p,floor)??null;
       let next=own&&free?own:null;
       if(!next&&h.drop){const drops=h.drop.step(dt,p,floor,free&&!this.refuses(h,true)?move:NOBODY,felt);if(drops&&free){if(!this.rider)h.used++;next=drops;}}
@@ -149,19 +152,19 @@ export class StructureRuntime{
     this.brush(p,floor);this.refresh();return ride;
   }
   private brush(p:Position,floor:number){
-    for(const h of this.houses)for(const c of h.cloths)c.progress=floor<.5&&(p.x-c.at.x)**2+(p.z-c.at.z)**2<c.near*c.near||this.ctx.masksNear(c.at,c.near)>0?1:0;
+    for(const c of this.cloths)c.progress=floor<.5&&(p.x-c.at.x)**2+(p.z-c.at.z)**2<c.near*c.near||this.ctx.masksNear(c.at,c.near)>0?1:0;
   }
   /** What the visitor learns by standing somewhere: that a mouth is low, that a place looks far. */
   private notice(dt:number,p:Position,floor:number){
-    this.lookout=-1;const moved=Math.hypot(p.x-this.last.x,p.z-this.last.z);this.last.x=p.x;this.last.z=p.z;this.still=moved>.3*dt?0:this.still+dt;
+    this.lookout=-1;const moved=hypot2(p.x-this.last.x,p.z-this.last.z);this.last.x=p.x;this.last.z=p.z;this.still=moved>.3*dt?0:this.still+dt;
     if(floor>.5)return;
-    if(this.standing)for(const h of this.houses)for(const o of h.crawl)if(p.x>o.minX-1&&p.x<o.maxX+1&&p.z>o.minZ-1&&p.z<o.maxZ+1)this.ctx.say(LOW_LINE,true);
+    if(this.standing)for(const o of this.crawl)if(p.x>o.minX-1&&p.x<o.maxX+1&&p.z>o.minZ-1&&p.z<o.maxZ+1)this.ctx.say(LOW_LINE,true);
     const a=this.area('lookout',p.x,p.z);if(!a)return;this.lookout=a.structure;
     if(this.still>=a.value&&!this.surveyed.has(a.structure)){this.surveyed.add(a.structure);this.ctx.say(LOOKED_LINE,true);}
   }
   /** After `step`: the mask on the visitor's heels leaps after him. Returns its id, or −1. */
   follow(dt:number,masks:Iterable<Follower>,visitor:Position,send:Send):number{
-    let id=-1;for(const h of this.houses)if(h.carry)id=Math.max(id,h.carry.step(dt,masks,visitor,send));return id;
+    let id=-1;for(let i=0;i<this.houses.length;i++){const carry=this.houses[i].carry;if(carry)id=Math.max(id,carry.step(dt,masks,visitor,send));}return id;
   }
   /** Moves a body out of a gate that has closed on it, by the shortest way that is free. Null: nothing holds it. */
   evict(p:Position,dt:number,who:Who='visitor-low'):Position|null{
@@ -181,8 +184,8 @@ export class StructureRuntime{
   /** `seen(cellCode(x,z))`: is this cell, or one that touches it, listed by the sight system right now? Carried out where
    * nobody looks, and never undone by looking. */
   settle(seen:(cell:number)=>boolean,p:Position,dt:number){
-    for(const h of this.houses){
-      if(!h.due.length)continue;
+    for(let n=0;n<this.houses.length;n++){
+      const h=this.houses[n];if(!h.due.length)continue;
       let watched=false;for(let i=0;i<h.watched.length&&!watched;i++)watched=seen(h.watched[i]);
       h.unseen=watched?0:h.unseen+dt;
       const x=Math.max(h.minX-p.x,p.x-h.maxX,0),z=Math.max(h.minZ-p.z,p.z-h.maxZ,0);
@@ -204,10 +207,10 @@ export class StructureRuntime{
   private screens:Obstacle[]=[];private blinds:readonly Obstacle[]|null=null;private drawn=-1;
   /** All that hangs between two pairs of eyes now: the blinds of the house and every curtain nobody stands at. The same list until one of them moves. */
   veils(blinds:readonly Obstacle[]):Obstacle[]{
-    let drawn=0,n=0;for(const h of this.houses)for(const c of h.cloths){if(!c.progress)drawn|=1<<n;n++;}
+    let drawn=0;for(let n=0;n<this.cloths.length;n++)if(!this.cloths[n].progress)drawn|=1<<n;
     if(blinds===this.blinds&&drawn===this.drawn)return this.screens;
     this.blinds=blinds;this.drawn=drawn;this.screens=[...blinds];
-    for(const h of this.houses)for(const {spec:{x,z,alongX},progress} of h.cloths)if(!progress){const w=alongX?1.1:.05,d=alongX?.05:1.1;this.screens.push({minX:x-w,maxX:x+w,minZ:z-d,maxZ:z+d,maxY:2.4});}
+    for(const {spec:{x,z,alongX},progress} of this.cloths)if(!progress){const w=alongX?1.1:.05,d=alongX?.05:1.1;this.screens.push({minX:x-w,maxX:x+w,minZ:z-d,maxZ:z+d,maxY:2.4});}
     return this.screens;
   }
   /** Its state as it was last published: what gates, sight doors and the picture agree on. */
