@@ -21,7 +21,7 @@ const glsl=(v:number)=>v.toFixed(4);
 export function edgeFinish(material:MeshStandardMaterial){
  const known=EDGE_WEAR[material.name],wear=known??PLAIN_WEAR;
  composeFinish(material,'edge-v2-'+(known?material.name:'plain'),shader=>{
-  shader.vertexShader='attribute vec4 aEdge;\nattribute vec4 aBox;\nvarying vec4 vEdge;\nflat varying vec3 vBox;\nvarying vec3 vBoxWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvEdge=aEdge;vBox=floor(aBox.xyz*255.0+.5);vBoxWorld=transformed;');
+  shader.vertexShader='attribute vec4 aEdge;\nattribute vec4 aBox;\n#define PIECE_MARK aBox.w\nvarying vec4 vEdge;\nflat varying vec3 vBox;\nvarying vec3 vBoxWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvEdge=aEdge;vBox=floor(aBox.xyz*255.0+.5);vBoxWorld=transformed;');
   shader.fragmentShader=`varying vec4 vEdge;
 flat varying vec3 vBox;
 varying vec3 vBoxWorld;

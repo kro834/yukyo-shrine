@@ -13,12 +13,20 @@ export class HotelAtmosphere {
  gain(p:{x:number;y:number;z:number}){return hotelVoltage(p,this.time.value,!!this.active.value);}
  /** Use the same voltage curve for the visible diffuser and its pooled light. */
  finish(material:THREE.MeshStandardMaterial){
-  const compile=material.onBeforeCompile,key=material.customProgramCacheKey(),time=this.time,active=this.active;
-  material.customProgramCacheKey=()=>key+'-hotel-voltage-v65';
+  const compile=material.onBeforeCompile.bind(material),key=material.customProgramCacheKey(),time=this.time,active=this.active;
+  material.customProgramCacheKey=()=>key+'-hotel-voltage-v66';
   material.onBeforeCompile=(shader,renderer)=>{
-   compile.call(material,shader,renderer);shader.uniforms.hotelTime=time;shader.uniforms.hotelActive=active;
+   compile(shader,renderer);shader.uniforms.hotelTime=time;shader.uniforms.hotelActive=active;
    shader.vertexShader='varying vec3 vHotelPosition;\n'+shader.vertexShader;
-   shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvHotelPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+   // The centre of each pendant lies on the two-metre grid. One fitting belongs to one circuit even
+   // when its glass straddles a district edge. Sample a metre inside the circuit so perspective
+   // interpolation cannot round an exact boundary down. Wall lamps retain their own positions.
+   shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
+    vHotelPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    #ifdef PIECE_MARK
+     if(PIECE_MARK>.5)vHotelPosition.xz=floor(.5*vHotelPosition.xz+.5)*2.+1.;
+    #endif
+   `);
    shader.fragmentShader='varying vec3 vHotelPosition; uniform float hotelTime; uniform float hotelActive;\n'+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
     float hs = floor((vHotelPosition.x+2.)/16.) + floor((vHotelPosition.z+2.)/16.)*7. + floor(vHotelPosition.y/4.8)*13.;

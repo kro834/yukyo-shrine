@@ -44,7 +44,27 @@ float lampLevel(vec3 p){return lampStorey(p.y-lampGround(p));}
 const begin=THREE.ShaderChunk.lights_fragment_begin;
 const direct='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 /** The same district voltage curve as `hotelVoltage`, evaluated where the lamp hangs. */
-export const SAG=`float lampVoltage(vec3 at){float s=abs(floor((at.x+2.)/16.)+floor((at.z+2.)/16.)*7.+floor(at.y/4.8)*13.),t=mod(lampSag.x+s*17.31,76.);return 1.-lampSag.y*.84*smoothstep(0.,1.6,t)*(1.-smoothstep(4.,6.8,t));}\n`;
+export const SAG=`
+float districtVoltage(float s){
+ float t=mod(lampSag.x+abs(s)*17.31,76.);
+ return 1.-lampSag.y*.84*smoothstep(0.,1.6,t)*(1.-smoothstep(4.,6.8,t));
+}
+float lampVoltage(vec3 at){return districtVoltage(floor((at.x+2.)/16.)+floor((at.z+2.)/16.)*7.+floor(at.y/4.8)*13.);}
+// The field returns a weighted centre, which can drift across a circuit boundary as
+// neighbouring lights blend. Soften that join over the last half metre only. A fitting
+// centred on the boundary belongs wholly to the next circuit, like the glass above it.
+float fieldVoltage(vec3 at){
+ vec2 grid=(at.xz+2.5)/16.,cell=floor(grid),edge=(grid-cell)*16.;
+ float s=cell.x+cell.y*7.+floor(at.y/4.8)*13.,v=districtVoltage(s);
+ if(edge.x<.5)v=mix(districtVoltage(s-1.),v,smoothstep(0.,.5,edge.x));
+ if(edge.y<.5){
+  float w=districtVoltage(s-7.);
+  if(edge.x<.5)w=mix(districtVoltage(s-8.),w,smoothstep(0.,.5,edge.x));
+  v=mix(w,v,smoothstep(0.,.5,edge.y));
+ }
+ return v;
+}
+`;
 /** How much stronger the moon shines on a house with gardens than on open country, and on what lies under its eaves: boards
  * are three times darker than gravel, clouds and the low moon take most of it away, and a lantern always hangs beside them.
  * There it is bluer as well, because brown wood turns the colour of the moon into grey. Chosen by pictures under a cloud that left
@@ -101,7 +121,7 @@ function lightLoop(sag:boolean,lift:number|null){
  if(lampLit>.0005){
   vec3 lampOffset=lampSample.xyz/lampSample.w,lampPlace=vec3(lampFrom.x+lampOffset.x,lampLow+lampUv.z*4.8+lampOffset.z,lampFrom.z+lampOffset.y),lampVector=lampPlace-lampAt;
   ${lift===null?'':SILL(lift)}
-  ${sag?'lampLit*=lampVoltage(lampPlace);':''}
+  ${sag?'lampLit*=fieldVoltage(lampPlace);':''}
   // One lamp nearby is drawn as a real light with shadows; the map steps back around it, but only within that light's
   // cone, or the walls beside the lamp would darken as one walks up to it.
   vec3 lampUnder=lampOwner.xyz-vec3(0.0,${LAMP_CONE.drop.toFixed(2)},0.0)-lampAt;float lampCone=smoothstep(${Math.cos(LAMP_CONE.angle).toFixed(4)},${Math.cos(LAMP_CONE.angle*(1-LAMP_CONE.penumbra)).toFixed(4)},lampUnder.y*inversesqrt(dot(lampUnder,lampUnder)+1e-4));
@@ -148,7 +168,7 @@ export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/**
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
 export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
- composeFinish(material,'lamp-field-v12'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+ composeFinish(material,'lamp-field-v13'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
   Object.assign(shader.uniforms,uniforms);const kind=sag+'|'+lift;let loop=patched.get(kind);if(!loop)patched.set(kind,loop=lightLoop(sag,lift));
   shader.uniforms.lampDiffuseKeep={value:material.name==='rock'?1:0};
   // A shade finish that ran before this one asks how brightly the lamp inside burns.

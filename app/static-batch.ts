@@ -70,6 +70,8 @@ export class StaticBatch{
  private buffers=new Map<string,Map<number,Buffers>>();private keys=new Map<string,number>();
  readonly regions:Region[]=[];
  pieces=0;
+ /** A finish may mark a fitting for the vertex shader in the spare byte of aBox. */
+ marked=false;
  /** Which storey the pieces written next belong to. */
  placing:Placing=(minY,maxY)=>{const y=(minY+maxY)/2,level=y<4.4?0:y<9.3?1:2;return {level,tall:level>0||maxY>4.5};};
  /** Metres that the ground adds, at every point, to what is written next; null on level ground at zero. Pictures of boards,
@@ -81,6 +83,7 @@ export class StaticBatch{
  constructor(tile=12){this.tile=tile;}
  /** Sets every vertex written since `first` on the ground. */
  private settle(b:Buffers,first:number){
+  if(this.marked)for(let i=first;i<b.vertices;i++)b.box[i*4+3]=255;
   const {lift,tilt:[sx,sz]}=this;if(!lift)return;
   const p=b.position,n=b.normal,leans=sx!==0||sz!==0;
   for(let i=first;i<b.vertices;i++){
