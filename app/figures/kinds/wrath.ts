@@ -16,7 +16,7 @@ export const wrath:Design={
   }
   s.bone('jaw','head',[0,2.150,.030]);for(let i=0;i<4;i++)s.bone('scarf'+i,'chest',[[-.38,-.13,.11,.35][i],1.92,0]);
   for(const [name,a] of PLATES)s.bone('skirt-'+name,'hips',[Math.sin(a)*.29,1.075,Math.cos(a)*.21]);
-  yield;trunk(s);yield;arms(s);yield;leg(s,'L');yield;leg(s,'R');yield;skirt(s);yield;scarf(s);yield;head(s);yield;hand(s,[-.40,.98,0],1.24);
+  yield;yield* trunk(s);yield;yield* arms(s);yield;leg(s,'L');yield;leg(s,'R');yield;skirt(s);yield;scarf(s);yield;head(s);yield;hand(s,[-.40,.98,0],1.24);
  },
  joints(r){for(const k of ['L','R'])r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);r.limb('armR','armR','foreR','handR',[-1,0,-.3]);},
  /** The two halves of its step are not alike: it limps on the piece of rock under its left sole. */

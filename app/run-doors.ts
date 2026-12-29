@@ -1,7 +1,7 @@
 import {noiseHear} from './attention.ts';
 import {DoorIndex} from './door-index.ts';
 import {DoorHands,frontDoor,type DoorEvent,type DoorLeaf,type HandsInput} from './door-motion.ts';
-import {RADIUS,type Position} from './movement.ts';
+import {RADIUS,type Obstacle,type Position} from './movement.ts';
 import {OpenDoorWatch,openDoorHear} from './open-door-watch.ts';
 import type {Ground} from './run-ground.ts';
 import {apart,type Moment,type Place} from './run-state.ts';
@@ -13,6 +13,8 @@ const STILL:Position={x:0,z:0};
 const NOISE={slide:0,shoulder:1.35,slam:1} as const;
 /** Every leaf a runner can meet, reach or draw shut lies within these metres. */
 const REACH=7;
+/** Metres from the middle of a doorway within which its leaf can touch a body. */
+const SWING=2.2;
 /** From this speed on a press at a door means the one that will soon lie behind. */
 const SPRINTING=6;
 /** Doors: how they answer the visitor's body and hand, how masks open them, and what an open one gives away. */
@@ -35,12 +37,21 @@ export function createRunDoors({camera,doors,enemies,cues,works}:Place,now:Momen
     return true;
   };
   /** A hinged leaf swings into the room. It pushes whoever stands there aside, or they could not take a step once it is open. */
-  const giveWay=()=>{
-    const p=camera.position,room=RADIUS+.001;lookAround();
-    for(const {spec,progress} of near){
+  const aside=(p:Position,leaves:readonly DoorLeaf[],walls:Obstacle[])=>{
+    const room=RADIUS+.001;
+    for(const {spec,progress} of leaves){
       const b=hotelLeafBounds(spec,progress);if(p.x<=b.minX-RADIUS||p.x>=b.maxX+RADIUS||p.z<=b.minZ-RADIUS||p.z>=b.maxZ+RADIUS)continue;
-      const ways=[{x:b.minX-room,z:p.z},{x:b.maxX+room,z:p.z},{x:p.x,z:b.minZ-room},{x:p.x,z:b.maxZ+room}].sort((u,v)=>apart(u,p)-apart(v,p)),free=ways.find(w=>!pointHits(now.walls,w.x,w.z,RADIUS));
+      const ways=[{x:b.minX-room,z:p.z},{x:b.maxX+room,z:p.z},{x:p.x,z:b.minZ-room},{x:p.x,z:b.maxZ+room}].sort((u,v)=>apart(u,p)-apart(v,p)),free=ways.find(w=>!pointHits(walls,w.x,w.z,RADIUS));
       if(free){p.x=free.x;p.z=free.z;}
+    }
+  };
+  const beside:DoorLeaf[]=[],stand=(i:number)=>{beside.push(doors.states[i]);};
+  /** Masks as well: one that opened a door towards itself stood behind the leaf for the rest of the night, the last pursuer too. */
+  const giveWay=()=>{
+    lookAround();aside(camera.position,near,now.walls);if(!now.awake)return;
+    for(const e of enemies.actors){
+      if(e.dormant)continue;const floor=floorBand(e.floor);beside.length=0;index.around(e.position.x,e.position.z,floor,SWING,stand);
+      if(beside.length)aside(e.position,beside,floor>9?ground.third:floor>4?ground.upper:ground.masks);
     }
   };
   /** Nothing that was half done with a door survives a capture, a ride or a new run. */

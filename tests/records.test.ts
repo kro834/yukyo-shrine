@@ -40,7 +40,7 @@ test('the objective advances from collecting to offering to the gate, naming the
  assert.equal(objective('nightmare',{...base,unlocked:true,finale:'hatred'}).title,'封門をくぐれ');assert.match(objective('normal',{...base,unlocked:true,finale:'hatred'}).detail,/祭壇の奥/);
 });
 test('without the new fields the score keeps exactly the four original lines',()=>{
- for(const patch of [{},{deaths:2},{elapsed:1800,escapes:0,notes:0},{hunts:0,surplus:{blue:0,red:0}}])assert.deepEqual(scoreRun(run(patch)).lines.map(l=>l.label),['探索時間',(patch as Partial<RunSummary>).deaths?'復活':'無傷踏破','追跡回避','手記']);
+ for(const patch of [{},{deaths:2},{elapsed:1800,escapes:0,notes:0},{hunts:0,surplus:{blue:0,red:0}}])assert.deepEqual(scoreRun(run(patch)).lines.map(l=>l.label),['探索時間',(patch as Partial<RunSummary>).deaths?'囚われ':'無傷踏破','振り切り','手記']);
  assert.equal(scoreRun(run({})).score,6350);assert.equal(scoreRun(run({})).omenMultiplier,undefined);
 });
 test('surviving tolls, sealing the gate early and surplus beads append lines after the original four',()=>{

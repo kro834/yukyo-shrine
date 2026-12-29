@@ -4,9 +4,10 @@ import {atOnce} from './build-progress.ts';
 import {raiseNight,type Night} from './open-air.ts';
 import {Sightlines,type SightDoor} from './sightlines.ts';
 import {HIGH_STAIRS,SECOND_DECK,THIRD_DECK} from './vertical-layout.ts';
-import {STAIRS} from './annex.ts';
+import {STAIRS,VOID_CELLS} from './annex.ts';
 import {underUpperDeck} from './ground-clearance.ts';
 import {parallelOpen} from './parallel-world.ts';
+import {withYards} from './house/yards.ts';
 
 type Layout=ReturnType<typeof createSectorLayout>;
 type Wall=Layout['walls'][number];
@@ -56,10 +57,12 @@ function closes(stage:StageId,layout:Layout){
 }
 const high=(w:Wall)=>w.h>=2.6,SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const;
 const skyAbove=(stage:StageId,c:{x:number;z:number;kind:string})=>stage!=='abyss'&&stage!=='orchestra'&&stage!=='ultrareal'&&(c.kind==='yokocho'||c.kind==='field')&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2);
-function grid(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean,lamps=false){
+function grid(stage:StageId,plain:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean,lamps=false){
+ // What stands in the mass of a stage without a sky has a yard round it, which eyes and lamps reach like a garden.
+ const layout=withYards(plain);
  const parallel=stage==='parallel',covered=stage==='abyss'||stage==='orchestra'||stage==='ultrareal',annex=[];for(let x=ANNEX.x1;x<=ANNEX.x2;x++)for(let z=ANNEX.z1;z<=ANNEX.z2;z++)annex.push({x,z});
  const well=(list:readonly {minX:number;maxX:number;minZ:number;maxZ:number}[])=>{const cells=[];for(let x=-50;x<=50;x++)for(let z=-50;z<=50;z++)if(list.some(s=>between(x*4,s.minX,s.maxX)&&between(z*4,s.minZ-2,s.maxZ+2)))cells.push({x,z});return cells;};
- const lower=well(STAIRS),upper=well(HIGH_STAIRS);
+ const lower=[...well(STAIRS),...VOID_CELLS],upper=well(HIGH_STAIRS);
  // Eyes and lamps reach into the gardens over the rails, and end at their far sides.
  const sky=new Map(layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>[x+','+z,g.sky] as const))),gardens=layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>({x,z})));
  const outdoor=({x,z}:{x:number;z:number})=>{const k=x+','+z,c=layout.grid.get(k);return c?c.sky===true||(parallel?parallelOpen(c.kind):stage!=='circus'&&skyAbove(stage,c)):sky.get(k)??true;};

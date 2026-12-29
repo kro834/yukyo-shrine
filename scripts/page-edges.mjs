@@ -108,7 +108,7 @@ const cases={
  },
  async context(){
   await go('^はじめる');await enter();await page.evaluate(()=>window.__yukyo.world.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());await sleep(300);await step(4);ok('a lost picture is a fault',s.phase==='fault',s.phase);await shot('fault');
-  await button('ステージ選択へ戻る');ok('and leads to the places',s.phase==='select',s.phase);ok('no canvas is left',!await canvases());
+  await button('場所を選び直す');ok('and leads to the places',s.phase==='select',s.phase);ok('no canvas is left',!await canvases());
  },
  async reload(){const before=await stored(PREFS);await page.reload();await arrived();ok('the page remembers its visitor',await stored(PREFS)===before&&!!await qa('locate',{css:'button',text:'^はじめる'}),before);await shot('title');},
 };

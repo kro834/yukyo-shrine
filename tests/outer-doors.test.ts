@@ -19,13 +19,13 @@ test('nostalgic interiors allow actual door interaction and walking from both si
    const rooms=new Set(w.layout.rooms.filter(r=>themes.has(r.themeId??'')).map(r=>r.id));
    const meshes=w.scene.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh&&!o.matrixAutoUpdate);
    for(const d of w.layout.doors.filter(d=>(d.rooms??[d.room]).some(id=>rooms.has(id))))for(const side of [-1,1]){
-    const nx=d.alongX?0:side,nz=d.alongX?side:0;
+    const nx=d.alongX?0:side,nz=d.alongX?side:0,floor=w.layout.ground(d.x+nx,d.z+nz,0);
     w.camera.position.set(d.x+nx,1.68,d.z+nz);w.camera.rotation.y=Math.atan2(nx,nz);
     assert.ok(w.nearDoor(),seed+'/'+d.id+' prompt');assert.ok(w.interact());
     for(let i=0;i<12;i++)w.step(.05);
     w.render(frame+=16);assert.ok(doors.every(m=>m.count>0),'the open door itself is among what is looked through');
     for(const y of [.52,1.5,1.68]){
-     const from=new THREE.Vector3(d.x+nx,y,d.z+nz),direction=new THREE.Vector3(-nx,0,-nz),ray=new THREE.Raycaster(from,direction,.02,1.98);
+     const from=new THREE.Vector3(d.x+nx,floor+y,d.z+nz),direction=new THREE.Vector3(-nx,0,-nz),ray=new THREE.Raycaster(from,direction,.02,1.98);
      assert.equal(ray.intersectObjects(meshes,false).length,0,seed+'/'+d.id+' rendered opening at '+y);
     }
     for(let i=0;i<5;i++){const p=w.move(-nx,-nz,0,true,.05);w.camera.position.set(p.x,p.y,p.z);}

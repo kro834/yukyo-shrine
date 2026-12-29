@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {circusCeiling} from '../circus-scenery.ts';
-import {DIR,type Dir} from '../corridor-plans.ts';
+import {DIR,UNDER_CANVAS,type Dir} from '../corridor-plans.ts';
 import {underUpperDeck} from '../ground-clearance.ts';
 import {NY,PX,NX,PZ,NZ} from '../static-batch.ts';
 import {pieceHash,plankCrop} from '../timber-crop.ts';
@@ -67,7 +67,7 @@ export function openSides(layout:Layout){
   const old=known.get(layout.plan);if(old)return old;
   // The circus hangs its cloth over lanes and fields too, at a height of its own.
   const {stage}=layout,tent=stage==='circus',edges=new Map<string,OpenEdge[]>(),covers=new Map<string,Cover>();
-  for(const e of layout.plan.edges){const k=e.x+','+e.z,list=edges.get(k);if(list)list.push(e);else edges.set(k,[e]);}
+  for(const e of layout.plan.edges){if(UNDER_CANVAS.has(layout.plan.gardens[e.garden]?.motif))continue;const k=e.x+','+e.z,list=edges.get(k);if(list)list.push(e);else edges.set(k,[e]);}
   // The way out to the gate of the first court has no edge in the plan, but the eaves of the house run on over it.
   const court=layout.structures?.placed.find(p=>p.kind==='court'),yard=court&&layout.plan.gardens.find(g=>g.cells.some(([x,z])=>layout.structures!.at(x,z)===court.index));
   if(court&&yard)for(const c of layout.cells)for(const d of [0,1,2,3] as const){

@@ -58,6 +58,20 @@ function kerb(kit:Kit,sx:number,sz:number,random:()=>number){
     if(k===burst)for(let i=0;i<3;i++){const a=from+span*(k+.3+random()*.5),r=RING-.35-random()*.35;kit.add(set(turned([[.16+random()*.1,0],[.13,.07],[0,.11]],6),Math.cos(a)*r*sx,.01,Math.sin(a)*r*sz,random()*6),'linen');}
   }
 }
+/** Where an alley cuts the kerb its circle goes on in paint, level with the boards: from the walks one sees neither the
+ * sawdust nor the kerb behind the fence, and without this nobody would know that the four pockets are one ring. */
+export function* raiseCrossings(kit:Kit):Generator<void>{
+  const half=Math.asin(2/RING),n=9,span=half*2/n;
+  for(let q=0;q<4;q++){
+    for(let k=0;k<n;k++){
+      const a=q*Math.PI/2-half+span*(k+.04),b=a+span*.92,p:number[]=[],uv:number[]=[];
+      for(const [t,r] of [[a,RING-.2],[b,RING-.2],[b,RING+.24],[a,RING+.24]]){p.push(Math.sin(t)*r,.009,Math.cos(t)*r);uv.push(t*RING,r);}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();
+      kit.add(g,k&1?'circusPaint':'circusIvoryPaint');
+    }
+    yield;
+  }
+}
 /** Staves in two colours under a brass rim. */
 function tub(put:Put,y:number,h:number,r:number,n:number,x=0,z=0){
   for(let k=0;k<n;k++){

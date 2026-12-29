@@ -25,12 +25,12 @@ const TRUNK:Record<'chest'|'belly'|'pelvis',readonly Level[]>={
  belly:[[1.342,.300,.196],[1.22,.302,.205],[1.10,.292,.200]],
  pelvis:[[1.125,.292,.205],[1.112,.325,.238],[1.045,.338,.250],/* From here down it is hollow behind: when it leans into the rush the cloth hangs plumb and needs that room. */[1.030,.302,.200,0,.018],[.92,.270,.165,0,.040],[.85,.19,.125,0,.035]],
 };
-export function trunk(s:Sculpt){
+export function* trunk(s:Sculpt){
  for(const [k,d] of [['L',1],['R',-1]] as const){
   const half=d>0?{from:0,to:Math.PI}:{from:-Math.PI,to:0};
   block(s,{levels:TRUNK.chest,...half,nu:23,nv:16,rows:RIBBED,lean:1.25,bind:'chest'+k,seed:11+d,square:1.12,relief:muscle,warp:askew,ash:.62,chip:.010,cuts:[false,true]});
-  block(s,{levels:TRUNK.belly,...half,nu:20,nv:8,lean:1.22,bind:'belly'+k,seed:21+d,square:1.1,relief:muscle,warp:askew,ash:.45,chip:.008,splits:1});
-  block(s,{levels:TRUNK.pelvis,...half,nu:15,nv:6,bind:'pelvis'+k,seed:31+d,square:1.1,warp:askew,ash:.6,chip:.012,relief:(x,y,z)=>-.016*Math.abs(Math.sin(Math.atan2(x,z)*7+y*16))*smooth(1.03,1.05,y)});
+  yield;block(s,{levels:TRUNK.belly,...half,nu:20,nv:8,lean:1.22,bind:'belly'+k,seed:21+d,square:1.1,relief:muscle,warp:askew,ash:.45,chip:.008,splits:1});
+  yield;block(s,{levels:TRUNK.pelvis,...half,nu:15,nv:6,bind:'pelvis'+k,seed:31+d,square:1.1,warp:askew,ash:.6,chip:.012,relief:(x,y,z)=>-.016*Math.abs(Math.sin(Math.atan2(x,z)*7+y*16))*smooth(1.03,1.05,y)});yield;
  }
  core(s,[...TRUNK.chest.slice(3)],'chest',{thin:.125,seed:3,heat:.8,around:14,warp:askew});core(s,[[1.40,.302,.198],...TRUNK.belly.slice(1),[1.02,.29,.2]],'spine',{thin:.120,seed:5,heat:.8,around:14,warp:askew});
  // Neck as thick as the jaw, sunk between the shoulders.
@@ -94,13 +94,14 @@ function foot(s:Sculpt,k:'L'|'R',d:number){
  const nr=along(s,9);if(d>0)facets(s,{nu:nr,nv:4,bind:'footL',seed:91,stuff:STONE,ash:0,shade:p=>.42+.5*smooth(-.005,.035,p.y)*noise(p.x*30,p.y*50,p.z*30),at:(i,j,p)=>{const a=i%nr/nr*Math.PI*2,k=[0,.88,1.05,.93,0][j],n=Math.min(1.04,.74+.56*noise(Math.sin(a)*2.9+4,Math.cos(a)*2.9,j*.5))-.20*Math.exp(-(((a-.9)/.35)**2)),bump=j===1?.007*(noise(i*1.7,3.3)-.5):0;p.set(x0+.016+Math.sin(a)*.106*k*n,[.041,.041,.019,.0,.0][j]+bump,.034+Math.cos(a)*(Math.cos(a)<0?.125:.165)*k*n);}});
 }
 /** The one arm that is left, and where the other one burnt through. */
-export function arms(s:Sculpt){
+export function* arms(s:Sculpt){
  const swell=(x:number,y:number,_z:number,front:number)=>.022*mound(x,y,0,1.75,.12,.10)+(front>0?.020*mound(x,y,.01,1.56,.07,.10):.016*mound(x,y,.0,1.58,.07,.12))-.012*line(x,y,[[-.09,1.67],[0,1.625],[.09,1.66]],.022)+.018*mound(x,y,-.02,1.23,.07,.10);
  block(s,{levels:[[1.900,.030,.030,-.352],[1.880,.072,.080,-.354],[1.83,.098,.105,-.357],[1.76,.106,.112,-.364],[1.64,.092,.096,-.386],[1.50,.084,.088,-.413],[1.388,.075,.079,-.434]],from:-Math.PI,to:Math.PI,nu:13,nv:9,bind:'armR',seed:101,square:1.1,relief:swell,cuts:[false,true],ash:.7,chip:.012,wall:.05});
  core(s,[[1.60,.09,.09,-.394],[1.37,.075,.08,-.438]],'armR',{thin:.030,around:7,heat:.6});knuckle(s,[-.44,1.36,0],.071,'foreR',105,-.022);
  const fore:readonly Level[]=[[1.342,.072,.076,-.439],[1.25,.084,.088,-.432],[1.14,.072,.076,-.420],[1.04,.056,.060,-.408],[.985,.052,.056,-.401]];
- for(const front of [true,false]){const h=Math.PI/2;block(s,{levels:fore,from:front?-h:h,to:front?h:3*h,nu:7,nv:8,bind:front?'foreR':'foreR-back',seed:front?111:113,square:1.15,relief:swell,wall:.04,chip:.010,ash:.4});}
+ for(const front of [true,false]){yield;const h=Math.PI/2;block(s,{levels:fore,from:front?-h:h,to:front?h:3*h,nu:7,nv:8,bind:front?'foreR':'foreR-back',seed:front?111:113,square:1.15,relief:swell,wall:.04,chip:.010,ash:.4});}
  core(s,fore,'foreR',{thin:.030,around:7,heat:.8,seed:4});
+ yield;
  // The stump is hollow at its end, like the rest of it.
  block(s,{levels:[[1.895,.034,.034,.350],[1.870,.078,.082,.352],[1.80,.102,.108,.360],[1.68,.092,.096,.402],[1.59,.084,.088,.434]],from:-Math.PI,to:Math.PI,nu:12,nv:6,bind:'armL',seed:121,square:1.1,relief:swell,cuts:[false,true],ash:.7,chip:.016,wall:.05});
  block(s,{levels:[[1.582,.080,.084,.437],[1.53,.074,.078,.456],[1.485,.066,.070,.466]],from:-Math.PI,to:Math.PI,nu:11,nv:3,bind:'stump',seed:123,cuts:[true,true],ash:.5,chip:.045,wall:.030});

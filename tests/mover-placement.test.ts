@@ -24,5 +24,9 @@ for(const [stage,seed] of [['orchestra',17],['parallel',42]] as const)test(`${st
  const off=(p:Position,what:string)=>assert.ok(!gated.has(Math.round(p.x/4)+','+Math.round(p.z/4)),what);
  for(const b of held.beads)if(!b.floor)off(b.position,b.id);for(const m of held.mirrorPickups)if(!m.floor)off(m.position,m.id);for(const n of held.notes)if(!n.floor)off(n.position,'note '+n.id);for(const i of held.itemPickups)if(!i.floor)off(i.position,i.kind);
  for(const t of held.enemies.patrolTargets)if(!t.floor)off(t.point,'round '+t.id);for(const e of held.enemies.actors)if(!e.homeFloor)off(e.home,e.kind);
+ // The house of a seed holds what it held: only what would lie on such a bridge has moved.
+ const same=(what:string,p:Position,floor:number,q:Position)=>{if(floor||!gated.has(Math.round(p.x/4)+','+Math.round(p.z/4)))assert.deepEqual({x:q.x,z:q.z},{x:p.x,z:p.z},what+' has moved for nothing');};
+ free.beads.forEach((b,i)=>same(b.id,b.position,b.floor,held.beads[i].position));free.mirrorPickups.forEach((m,i)=>same(m.id,m.position,m.floor,held.mirrorPickups[i].position));
+ free.enemies.patrolTargets.forEach((t,i)=>same('round '+t.id,t.point,t.floor,held.enemies.patrolTargets[i].point));free.enemies.actors.forEach((e,i)=>same('the home of '+e.kind,e.home,e.homeFloor,held.enemies.actors[i].home));
  assert.deepEqual([held.draws,held.next,held.enemies.patrolTargets.length,held.beads.length],[free.draws,free.next,free.enemies.patrolTargets.length,free.beads.length]);
 });

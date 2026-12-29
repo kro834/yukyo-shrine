@@ -45,7 +45,7 @@
  .ring .relic[data-relic=mirror]{background-position:100% 0}.ring .relic[data-relic=bell]{background-position:0 50%}.ring .relic[data-relic=ward]{background-position:33.333% 50%}
  .ring .seal-count{position:absolute;right:0;bottom:0;display:grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.75em;background:var(--konshi-0);font:600 12px/1 var(--sans);font-variant-numeric:tabular-nums}
  .ring[data-text=large] .seal-count{font-size:14px}
- .ring-menu{position:relative;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}.ring-menu [data-fill]{fill:currentColor;stroke:none}
+ .ring-menu{position:relative;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round}
 
  /* A finger is answered before anything is decided; a hint lights the key it names. */
  .ring [data-lit] .plate,.ring [data-hint] .plate{border-width:2.6px;border-color:var(--gilt-hi)}

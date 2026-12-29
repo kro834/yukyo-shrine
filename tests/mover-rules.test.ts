@@ -59,11 +59,22 @@ test('a mask at a leaf is told of by nobody',()=>{
  if(opened)assert.ok(!heard().includes('leaf'),'the ear hears a mask');assert.ok(opened||m.pair.p>0,'the mask went through');
 });
 
+test('a mask that stands still and listens beside a leaf pushes nothing',()=>{
+ begin();const m=movers.moons[6],e=enemies.actors.find(e=>e.homeFloor<1&&!e.leash)!;for(const o of enemies.actors)o.dormant=o!==e;stand({x:m.door.x+60,z:m.door.z});
+ const listens=(on:boolean)=>{m.pair.set(0);for(let i=0;i<24;i++){e.position={x:m.door.x,z:m.door.z+1};e.facing=Math.PI;e.manner=null;e.stand=on?{why:'listen',left:5,whole:5}:null;enemies.attend(e,{x:m.door.x,z:m.door.z-9},0,60,0);if(on)e.stand={why:'listen',left:5,whole:5};w.step(DT);}return m.pair.p;};
+ assert.equal(listens(true),0);assert.ok(listens(false)>0,'and one that walks does');
+});
+
 test('a hanging blind hides a face from him and him from the face, never from one that is close behind',()=>{
  begin();const b=movers.blinds.find(b=>!pointHits(place.obstacles,b.blind.x+(b.blind.alongX?0:9),b.blind.z+(b.blind.alongX?9:0),.6)&&!pointHits(place.obstacles,b.blind.x-(b.blind.alongX?0:3),b.blind.z-(b.blind.alongX?3:0),.6))!.blind,[dx,dz]=b.alongX?[0,1]:[1,0];
  const e=enemies.actors.find(e=>e.homeFloor<1)!,see=(far:number,rolled:boolean)=>{begin();for(const o of enemies.actors)o.dormant=o!==e;for(const q of movers.blinds)q.roll=rolled?1:0;if(rolled)movers.reset(),movers.blinds.forEach(q=>{q.start=0;q.roll=.49;});
   stand({x:b.x-dx*2,z:b.z-dz*2},Math.atan2(-dx,-dz));e.position={x:b.x+dx*far,z:b.z+dz*far};e.facing=Math.atan2(-dx,-dz);e.brain.mode='patrol';e.route=[];let notice=0;for(let i=0;i<12;i++){e.position={x:b.x+dx*far,z:b.z+dz*far};e.facing=Math.atan2(-dx,-dz);w.step(DT);notice=Math.max(notice,w.noticeLevel());if((e.brain.mode as string)==='chase')notice=1;}return notice;};
  assert.equal(see(9,false),0,'behind the slats');assert.ok(see(9,true)>0,'and seen once they are up');
+ // Each side by itself, or the two would hide each other's mistakes: what the mask feels, and what he is told of one that feels something.
+ for(const rolled of [false,true]){
+  see(9,rolled);assert.equal((e.alert??0)>0||(e.brain.mode as string)==='chase',rolled,'what the mask feels');
+  e.brain.mode='patrol';e.alert=.7;e.alertSource='lit';e.position={x:b.x+dx*9,z:b.z+dz*9};assert.equal(w.noticeLevel(),rolled?.7:0,'what he is told');
+ }
  // Already after him and within eight metres: he runs under the blind and is not lost for that.
  begin();for(const o of enemies.actors)o.dormant=o!==e;stand({x:b.x-dx*3,z:b.z-dz*3});e.position={x:b.x+dx*2,z:b.z+dz*2};e.facing=Math.atan2(-dx,-dz);e.brain.mode='chase';e.brain.lastSeen={x:camera.position.x,z:camera.position.z};w.step(DT);assert.equal(e.brain.mode,'chase');assert.ok(BLIND.near>=5);
 });
@@ -102,6 +113,39 @@ test('caught on a gated bridge: what he held lies on the bank, and he wakes on n
   let caught=false;for(let i=0;i<200&&!caught;i++)caught=w.step(DT);assert.ok(caught);const bank=landingOf(layout.movers,layout.plan,middle.x,middle.z)!,fallen=place.beads.find(b=>b.dropped&&!b.collected)!;
   assert.ok(apart(fallen.position,{x:bank[0]*4,z:bank[1]*4})<2.6,`passage ${p}: ${keyOf(fallen.position)} is not the bank ${bank}`);assert.ok(!gated.has(keyOf(fallen.position)));assert.ok(!gated.has(keyOf(camera.position)));
  }
+});
+
+test('a bridge that a bell can shut is never the place where he wakes',()=>{
+ const gated=gatedCells(layout.movers,layout.plan),e=enemies.actors.find(e=>e.homeFloor<1&&!e.leash)!,halls=enemies.patrolTargets.filter(t=>!t.floor);let woken=0;
+ // The last draw of a whole life in this house: sixty awakenings after captures all over it.
+ begin();for(let n=0;n<60;n++){
+  for(const o of enemies.actors)o.dormant=o!==e;const here=halls[n*7%halls.length].point;stand(here);e.position={x:here.x,z:here.z};e.floor=e.destinationFloor=e.lastSeenFloor=0;e.brain.reacquireDelay=e.brain.stunRemaining=0;e.brain.mode='chase';e.brain.lastSeen={...here};e.stand=null;
+  let caught=false;for(let i=0;i<20&&!caught;i++)caught=w.step(DT);if(!caught)continue;woken++;assert.ok(!gated.has(keyOf(camera.position)),'he wakes on '+keyOf(camera.position));
+ }
+ assert.ok(woken>30,'only '+woken+' captures');
+});
+
+test('the masks count on the bridges of the present colour, also after a bell and again on a new evening; whoever is sent onto a shut one comes in',()=>{
+ const list=passages(layout.movers,layout.plan),pair=layout.movers.pairs[0],inside=new Map<string,number>();list.forEach((cells,p)=>cells.forEach(k=>inside.set(k,p)));const e=enemies.actors.find(e=>e.homeFloor<1&&!e.leash)!;
+ /** Passages that the way of a mask touches which is sent from one bank to the other. */
+ const across=(n:number)=>{
+  const {from,to}=layout.plan.bridges[n];alone();stand({x:0,z:0});e.dormant=false;e.position={x:from[0]*4,z:from[1]*4};e.floor=e.destinationFloor=0;e.brain.mode='patrol';e.brain.stunRemaining=0;e.stand=null;enemies.attend(e,{x:to[0]*4,z:to[1]*4},0,60,0);e.route=[];e.planIn=e.wakeTurn=e.wakeIn=e.hunting=0;e.manner=null;w.step(DT);
+  // Without a route it sees its goal and goes straight over the bridge.
+  return new Set((e.route.length?e.route:[at(list[n===pair.white?0:1][0])]).map(p=>inside.get(keyOf(p))??-1).filter(p=>p>=0));
+ };
+ const honest=(when:string)=>{assert.notEqual(movers.open,'both');for(const n of [pair.white,pair.black])for(const p of across(n))assert.ok(!passageShut(p,movers.open),`${when}: a way through shut passage ${p}`);const used=across(movers.open==='white'?pair.white:pair.black);assert.ok(used.has(movers.open==='white'?0:1),when+': the open one is walked');};
+ begin();honest('at first');alone();stand({x:0,z:0});toll();wait(8,alone);assert.equal(movers.open,'black');honest('after the bell');begin();assert.equal(movers.open,'white');w.step(DT);assert.ok(!heard().includes('swap'),'no knock at the beginning of a run');honest('on a new evening');
+ // Sent from the bank to somebody who stands on the shut one: the gate obeys, and he is caught.
+ begin();alone();const bank=layout.plan.bridges[pair.black].from,middle=at(list[1][list[1].length>>1]);stand(middle);e.dormant=false;e.position={x:bank[0]*4,z:bank[1]*4};e.floor=e.destinationFloor=0;e.brain.reacquireDelay=0;enemies.attend(e,middle,0,60,1);
+ let caught=false,t=0;for(;t<15&&!caught;t+=DT)caught=w.step(DT);assert.ok(caught,'a shut bridge is a hiding place');
+});
+
+test('whoever walks on another storey over a leaf opens nothing down here',()=>{
+ begin();alone();stand({x:52,z:25.4});walk(0,3.4,.6);assert.ok(w.soundState().elevation>4,'he is upstairs');const m=movers.moons[4];stand({x:m.door.x,z:m.door.z+1});
+ // Half open, a leaf gives way to anybody who is as near as this.
+ m.pair.set(.5);for(let i=0;i<30;i++){m.pair.p<.5||(m.pair.p=.5);w.step(DT);}assert.equal(m.pair.p,0,'his place counts, but not his storey');
+ begin();const e=enemies.actors.find(e=>e.homeFloor>1&&e.homeFloor<9)!;for(const o of enemies.actors)o.dormant=o!==e;stand({x:0,z:0});for(let i=0;i<20;i++){e.position={x:m.door.x,z:m.door.z+.9};e.floor=4.8;e.facing=Math.PI;w.step(DT);assert.equal(m.pair.p,0,'a mask upstairs');}
+ walk(0,.5,.2);assert.equal(w.soundState().elevation,0);
 });
 
 test('the end opens everything, it stays open, and a new run begins as the first evening did',()=>{

@@ -77,7 +77,7 @@ export function createRules(site:Site){
     if(now.elevation<.5){const b=pusher(n++,camera.position);b.visitor=true;b.still=false;b.vx=legs.way.x*legs.pace;b.vz=legs.way.z*legs.pace;b.wait=undefined;b.into=-1;}
     if(now.mode!=='gallery')for(const e of enemies.actors){
       if(e.floor>=.5)continue;
-      const b=pusher(n++,e.position),still=live<=0||!!e.dormant||e.brain.mode==='stunned'||(e.wakeIn??0)>0,walks=!still&&!mannerStands(e.manner)&&!((e.wakeTurn??0)>0);
+      const b=pusher(n++,e.position),still=live<=0||!!e.dormant||e.brain.mode==='stunned'||(e.wakeIn??0)>0,walks=!still&&!mannerStands(e.manner)&&!e.stand&&!((e.wakeTurn??0)>0);
       b.visitor=false;b.still=still;b.vx=walks?Math.sin(e.facing):0;b.vz=walks?Math.cos(e.facing):0;b.wait=isFinale(e.kind)?FINALE_BALANCE[e.kind].doorDelay:undefined;b.into=enemies.boundFor(e);
     }
     pushers.length=n;return pushers;

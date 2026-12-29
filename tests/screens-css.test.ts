@@ -34,7 +34,7 @@ test('every note is signed with one or two characters and lies on one of three s
 });
 test('names of places break between their words and nowhere else',()=>{
  for(const id of STAGE_ORDER){const name=STAGES[id].name,cut=soft(name);assert.equal(cut.replaceAll('\u200b',''),name);for(const part of cut.split('\u200b'))assert.ok(part.length<=7,name+': '+part);}
- assert.match(css,/\.screen\{line-break:strict\}/);assert.match(css,/\.scroll-text p\{word-break:normal\}/);
+ assert.match(css,/\.screen\{line-break:strict\}/);assert.match(css,/\.scroll-text p\{word-break:normal[;}]/);
 });
 test('the picture and the sheets of the style agree on where a page is held upright',()=>{
  assert.deepEqual([...new Set([...css.matchAll(/aspect-ratio(?:<|>=)(\d+\/\d+)/g)].map(m=>m[1]))],['1/1','2/1']);assert.match(read('place-backdrop.tsx'),/const shape=w<h\?2:h<480\?1:0;/);

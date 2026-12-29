@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
 import * as THREE from 'three';
 import {cast,type Design} from '../app/figures/figure.ts';
+import {Sculpt} from '../app/figures/sculpt.ts';
 import {bows,halts,play,scenes} from './figure-scenes.ts';
 
 /** Every body is put through the same scenes: asleep, waking, walking, suspecting, opening, startle, chase, trace, look, search, giving up, struck,
@@ -11,8 +12,9 @@ const HERE=new URL('../app/figures/kinds/',import.meta.url),only=process.env.KIN
  kinds=readdirSync(HERE).filter(f=>f.endsWith('.ts')&&f!=='sample.ts'&&!f.startsWith('_')).map(f=>f.slice(0,-3)).filter(k=>!only||only.includes(k));
 /** Farthest any thread may be from the axis: a corridor is narrow and nobody may be touched by what is not there. */
 const REACH:Record<string,number>={stalker:.8,mire:.8,/* Her hem trails for three pictures when she gets up again; struck, he drops the corner of his load beside him. */errorWatch:.61,normal:.62},FINALE=new Set(['hatred','wrath','hatredHotel','wrathHotel']),CRAWLS=new Set(['stalker','mire']);
+/** Out of a grasp bent double, which the scene gives them from one picture to the next, the column of faces and the cabinet have far to go back. */
+const RISES:Record<string,number>={hatred:.66,watcher:.48};
 /** The first picture of these scenes throws the quarry from eight metres away to one, or starts an attack in its middle, which no night does. */
-const /** Out of a grasp bent double, which this scene gives them from one picture to the next, the column of faces and the cabinet have far to go back. */RISES:Record<string,number>={hatred:.66,watcher:.48};
 const LEAPS=new Set(['near','near and low','struck in the run']),/** The one great wooden arm folds up over its shoulder when a blow takes it out of the run; everybody else falls slower. */FOLDS:Record<string,number>={wrath:.5},/** Bent double, the rim of a hat or of a hem may dip into the boards where nobody sees it; the column of faces is pushed into them as a whole. */DIPS:Record<string,number>={hatred:.30},/** Here the feet are placed by the body, not by the walk. */OWN=new Set(['waking','stunned']),/** Here it has just halted, and some draw a foot in along the boards. */HALTS=new Set(['look','giving up','startle']),/** A pile of storeys that has just stood up on its legs again, a pilgrim who shuffles round on the spot without lifting his sandals, and one landing of the great wooden man. */SHUFFLES:Record<string,number>={crusher:.02,pilgrim:.03,wrath:.015};
 const mm=(x:number)=>(x*1000).toFixed(x<.01?2:0)+' mm';
 for(const kind of kinds)void test(kind+' keeps its measures, its stillness and its feet through every state',async t=>{
@@ -20,10 +22,12 @@ for(const kind of kinds)void test(kind+' keeps its measures, its stillness and i
  const variants=design.variants??1,most=FINALE.has(kind)?22000:14000,wide=REACH[kind]??.6,triangles:number[]=[],faults:string[]=[],check=(ok:boolean,text:string)=>{if(!ok)faults.push(text);};
  for(let n=0;n<variants;n++){
   const a=performance.now(),{geometry:g,sculpt}=cast(kind,design,1,n),ms=performance.now()-a,tri=g.index!.count/3;triangles.push(tri);
+  // Points that come between two pauses: the measure of a slice that does not depend on the machine. Six thousand are about fifty milliseconds.
+  const again=new Sculpt(1),work=again.slices(()=>design.build(again,n));let was=0,lump=0;while(!work.next().done){lump=Math.max(lump,again.vertices-was);was=again.vertices;}check(lump<=6000,`variant ${n}: ${lump} points in one slice`);
   check(sculpt.names.length<=48,`${sculpt.names.length} bones`);check(tri<=most,`variant ${n}: ${tri} triangles`);
   for(const [name,attribute] of Object.entries(g.attributes))for(const x of (attribute as THREE.BufferAttribute).array as Float32Array)if(!Number.isFinite(x)){faults.push(name+' holds something that is no number');break;}
   const run=play(kind,design,n);
-  t.diagnostic(`variant ${n}: ${sculpt.names.length} bones, ${tri} triangles, built in ${ms.toFixed(0)} ms, ${run.cost.toFixed(2)} ms a frame`);
+  t.diagnostic(`variant ${n}: ${sculpt.names.length} bones, ${tri} triangles, at most ${lump} points at once, built in ${ms.toFixed(0)} ms, ${run.cost.toFixed(2)} ms a frame`);
   for(const s of run.scenes){
    t.diagnostic(`  ${s.name.padEnd(22)} reach ${s.wide.toFixed(2)}  height ${s.low.toFixed(2)}…${s.high.toFixed(2)}  fastest ${mm(s.jump)}  stir ${mm(s.stir)}  foot slip ${mm(s.slip)}`);
    check(s.wide<=wide+.01,`${s.name}: ${s.wide.toFixed(3)} m from the axis`);check(s.high<=2.76,`${s.name}: ${s.high.toFixed(2)} m high`);check(s.low>=-.045,`${s.name}: ${s.low.toFixed(3)} m under the floor`);

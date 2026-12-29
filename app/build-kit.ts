@@ -42,8 +42,8 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   // Ordinary walls hide what stays below them; anything taller can show over them from an open-air cell.
   batch.placing=(minY,maxY)=>{if(kit.air)return {level:0,tall:false,garden:true};const y=(minY+maxY)/2,level=kit.ground||y<4.4?0:y<9.3?1:2;return {level,tall:level>0||maxY>(circus?3.4:parallel?2.9:4.57)};};
   const relief=layout.relief??FLAT;
-  /** What is written next stands on ground of this height. */
-  const level=(y:number)=>{batch.lift=y?()=>y:null;batch.tilt=EVEN;};
+  /** What is written next stands on ground of this height. On the mountain every piece is bent onto its terrace by `add`; to lift it here as well would hang it in the sky. */
+  const level=(y:number)=>{batch.lift=y&&!mountain?()=>y:null;batch.tilt=EVEN;};
   /** What is written next stands on the floor of this cell, which may climb. */
   const stand=(cx:number,cz:number)=>{
     if(relief.flat)return;

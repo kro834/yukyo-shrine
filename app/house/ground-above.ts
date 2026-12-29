@@ -6,6 +6,7 @@ import type {MaterialKey} from '../world-materials.ts';
 import {cellUnderDeck,crest} from './bridges.ts';
 import {edgeFrame} from './frame.ts';
 import {Sheet,WET,chance,joined,squaresOf,survey,type Plot} from './ground-plan.ts';
+import {OPEN_ABOVE,type Yard} from './yards.ts';
 /** What hangs over a garden without a sky. Below a deck its underside; elsewhere the rock of 深淵, the ceiling of the opera
  * with its one pale lamp a court, or the glass roof of the hotel. */
 export const CEILING={abyss:8,orchestra:9,ultrareal:6} as const,/** Height of the underside of a deck and of its beams. */DECK=4.5,BEAM=.3;
@@ -13,14 +14,14 @@ export const CEILING={abyss:8,orchestra:9,ultrareal:6} as const,/** Height of th
  * all. Where the floors round one water lie metres apart, the measure from the ground alone would put the rock into the face of
  * whoever stands on the upper one. */
 export const CLEARANCE={abyss:5.6,orchestra:4.95,ultrareal:4.55} as const;
-const usual=({stage,layout}:Pick<Kit,'stage'|'layout'>,g:Garden)=>layout.relief.gardens[g.id].ground+(CEILING[stage as keyof typeof CEILING]??DECK);
+const usual=({stage,layout}:Pick<Kit,'stage'|'layout'>,g:Garden)=>(g as Yard).lid??layout.relief.gardens[g.id].ground+(CEILING[stage as keyof typeof CEILING]??DECK);
 /** Underside of what hangs over a garden, metres above the storey. */
 export const lidOf=(kit:Pick<Kit,'stage'|'layout'>,g:Garden)=>Math.max(usual(kit,g),kit.layout.relief.gardens[g.id].eaves+(CLEARANCE[kit.stage as keyof typeof CLEARANCE]??-Infinity));
 const heightOver=(kit:Kit,p:Plot)=>p.deck?DECK:lidOf(kit,p.over);
 /** Lumps of the rock that hang into the cave, 0 at the walls would show a slit, so it only ever comes down. */
 const lump=(x:number,z:number)=>{const a=Math.sin(x*.31+z*.17)*Math.cos(z*.27-x*.11),b=chance(x,z,11);return .12+.55*(.5+.5*a)+.7*b*b;};
 export function* raiseCeilings(kit:Kit):Generator<void>{
-  const map=survey(kit.layout),plots=[...map.plots.values()].filter(p=>!p.sky);if(!plots.length)return;
+  const map=survey(kit.layout),open=bareTops(kit,map),plots=[...map.plots.values(),...open.values()].filter(p=>!p.sky);if(!plots.length)return;
   const {stage}=kit,rock=stage==='abyss',over=new Map<string,Plot[]>();for(const p of plots){const k=(p.deck?'d':'c')+Math.round(heightOver(kit,p)*1000),l=over.get(k);if(l)l.push(p);else over.set(k,[p]);}
   const key:MaterialKey=rock?'rock':stage==='ultrareal'?'parallelWindow':'dark';
   for(const list of over.values()){
@@ -32,7 +33,7 @@ export function* raiseCeilings(kit:Kit):Generator<void>{
     // The roof of a bridge reaches up to where the beams of a deck would hang.
     for(const p of list){if(p.bridge&&deck)continue;if(deck)beams(kit,p);else if(stage==='ultrareal')mullions(kit,p,y);else coffer(kit,p,y);yield;}
   }
-  for(const p of plots){kit.level(0);steps(kit,map,p,rock);yield;}
+  for(const p of plots){kit.level(0);steps(kit,map,open,p,rock);yield;}
   kit.level(0);if(!rock)yield* paleLamps(kit);
 }
 /** Two beams a cell carry the deck, with the grain of the boards between them running across. */
@@ -54,12 +55,27 @@ function rocks(kit:Kit,p:Plot,y:number){
 }
 /** The top of the building on a cell: the hole that it makes in a ceiling is closed above it, and never in front of it. */
 const roofOf=({layout}:Kit,x:number,z:number)=>{const s=layout.structures.placed[layout.structures.at(x,z)];return (s.level??0)+s.top+.05;};
+/** A bridge that one walks over, and the stepping cells before a mouth, are no buildings: what hangs over the garden round them runs on over
+ * them. Otherwise it would be closed towards each of them from its own top up, and two bare walls would hang in the air on either side of the way. */
+function bareTops(kit:Kit,map:ReturnType<typeof survey>){
+  const {layout}=kit,out=new Map<string,Plot>(),{structures}=layout;if(!structures)return out;
+  const cells=structures.placed.flatMap(p=>[...OPEN_ABOVE.has(p.kind)?p.cells.map(c=>[c.x,c.z] as const):[],...p.mouths.flatMap(m=>m.stub)]);
+  // From the garden inwards, so that a cell in the middle hangs from its neighbour.
+  for(let left=cells.length,n=0;left&&n<8;n++)for(const [x,z] of cells){
+    const k=x+','+z;if(out.has(k)||map.at(x,z))continue;let best:Plot|undefined;
+    for(const [dx,dz] of DIR){const q=map.at(x+dx,z+dz)??out.get((x+dx)+','+(z+dz));if(q&&(!best||heightOver(kit,q)>heightOver(kit,best)))best=q;}
+    if(best){out.set(k,{...best,x,z,bridge:true,deck:cellUnderDeck(x,z)});left--;}
+  }
+  return out;
+}
 /** Where the ceiling next door hangs lower, or there is none at all behind a bridge, an upright face closes the gap. */
-function steps(kit:Kit,map:ReturnType<typeof survey>,p:Plot,rock:boolean){
+function steps(kit:Kit,map:ReturnType<typeof survey>,open:ReadonlyMap<string,Plot>,p:Plot,rock:boolean){
   const {layout}=kit;
   const y=heightOver(kit,p),n=kit.mobile?1:2,wall:MaterialKey=rock?'rock':kit.gothic?'parallelVelvet':kit.hotel?'parallelPaint':'dark';
   for(const d of [0,1,2,3] as const){
-    const q=map.at(p.x+DIR[d][0],p.z+DIR[d][1]),side=map.side(p,d);let low:number;
+    const nx=p.x+DIR[d][0],nz=p.z+DIR[d][1],q=map.at(nx,nz)??open.get(nx+','+nz),built=(layout.structures?.at(nx,nz)??-1)>=0,way=open.has(p.x+','+p.z),side=way&&built?'structure':map.side(p,d);let low:number;
+    // Behind a stepping cell there may be nothing at all.
+    if(way&&!q&&!built&&!layout.grid.has(nx+','+nz))low=layout.relief.lift(p.x*4,p.z*4)+3;else
     if(q){low=q.sky?y-.3:heightOver(kit,q);if(low>y-.01)continue;}
     // House walls, galleries and the backs of the mass reach up to the usual height of the ceiling by themselves.
     else if(p.deck)continue;

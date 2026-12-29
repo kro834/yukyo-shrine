@@ -11,7 +11,7 @@ export const BLIND={minY:1.05,maxY:3,half:.025,delay:4.8,wave:22,roll:1.6,/** A 
 export const FIRST_NIGHT=180;
 export const MOON={rest:20,linger:6,step:.09} as const;
 export class LeafPair{
- /** Share of the opening, 0 shut, 1 open. */p=0;/** Who made it part last; null when the house or the bell did. A leaf that a mask has pushed is never told of. */by:'visitor'|'mask'|null=null;
+ /** Share of the opening, 0 shut, 1 open. */p=0;/** Who made it part or kept it from closing last; null when the house or the bell did. What a mask has pushed or held is never told of, neither then nor when it falls shut behind it. */by:'visitor'|'mask'|null=null;
  private open=false;private idle=0;private wait=0;readonly plane:Plane;
  constructor(plane:Plane,p=0){this.plane=plane;this.p=p;this.open=p>0;}
  set(p:number){this.p=p;this.open=p>0;this.idle=this.wait=0;this.by=null;}
@@ -23,21 +23,22 @@ export class LeafPair{
  }
  /** `may`: whom the pair obeys. `ahead`: it parts in time for a visitor who walks or runs towards it. `keep`: it stays as it is once open.
   * Thirty pairs ask a dozen bodies in every step, so nothing in here makes an object. */
- step(dt:number,bodies:readonly Body[],o:{may:(b:Body,side:number)=>boolean;ahead:boolean;keep?:boolean;force?:boolean;opening?:number;closing?:number;rest?:number}){
-  const {x,z,alongX}=this.plane;let hand=false,pushed=false,touch=false,patience:number=LEAF.wait,near=false;
+ step(dt:number,bodies:readonly Body[],o:{may:(b:Body,side:number)=>boolean;ahead:boolean;keep?:boolean;force?:boolean;opening?:number;closing?:number;/** Seconds in which it may close, where they are not those in which it opens. */fall?:number;rest?:number}){
+  const {x,z,alongX}=this.plane;let hand=false,pushed=false,touch=false,within=false,patience:number=LEAF.wait,near=false;
   for(let i=0;i<bodies.length;i++){
    // Distance across the plane, position along it, speed towards it.
    const b=bodies[i],u=alongX?b.z-z:b.x-x,d=Math.abs(u);if(b.still||Math.abs(alongX?b.x-x:b.z-z)>LEAF.lane)continue;
    const side=Math.sign(u)||1,toward=-side*(alongX?b.vz:b.vx);
    if(b.visitor){
+    if(d<LEAF.radius+LEAF.thick+.02&&Math.abs(alongX?b.x-x:b.z-z)<LEAF.half+LEAF.radius)within=true;
     const ahead=o.ahead&&toward>.3&&d<LEAF.ahead+LEAF.lead*toward;if(d>LEAF.behind&&!ahead||!o.may(b,side))continue;
     if(d<=LEAF.behind)near=true;if(ahead||d<LEAF.near&&(toward>.1||this.p>0))hand=true;
    }else if(d<LEAF.touch&&(toward>.05||this.p>0)&&o.may(b,side)){touch=true;patience=Math.min(patience,b.wait??LEAF.wait);if(this.p>0||this.wait>=patience)pushed=true;}
   }
   this.wait=touch?this.wait+dt:0;const least=this.least(bodies),want=!!o.force||hand||pushed||least>0&&this.p>0;
-  if(want){if(!this.open&&this.p<=0)this.by=o.force?null:hand?'visitor':'mask';this.open=true;this.idle=0;}else if(this.open&&!o.keep){this.idle+=dt;if(this.idle>LEAF.hold&&!near)this.open=false;}
+  if(want){if(!o.force)this.by=hand||within?'visitor':'mask';else if(!this.open&&this.p<=0)this.by=null;this.open=true;this.idle=0;}else if(this.open&&!o.keep){this.idle+=dt;if(this.idle>LEAF.hold&&!near)this.open=false;}
   const goal=this.open?1:o.rest??0;if(goal===this.p)return;
-  this.p=goal>this.p?Math.min(goal,this.p+dt/(o.opening??LEAF.open)):Math.max(goal,Math.min(least,this.p),this.p-dt/(o.closing??LEAF.close));
+  this.p=goal>this.p?Math.min(goal,this.p+dt/(o.opening??LEAF.open)):Math.max(goal,Math.min(least,this.p),this.p-(o.fall??dt)/(o.closing??LEAF.close));
  }
  boxes():MoverBox[]{return this.p>=1?[]:[-1,1].map(s=>this.place(s,{minX:0,maxX:0,minZ:0,maxZ:0,maxY:LEAF.height}));}
  /** Writes where one of the two leaves stands into a box of its own. */
@@ -62,10 +63,10 @@ export class MoverRuntime{
  private rung=0;private swapped=0;private time=0;private away=0;private omen=-1;private creep=0;private woken=false;private readonly swinging=new Set<Gate>();
  private visitor:Body|null=null;private bodies:readonly Body[]=[];private boxList:MoverBox[]|null=null;private veilList:MoverBox[]=[];
  private readonly moonWay={may:()=>true,ahead:true,force:false,keep:false};
- private readonly gateWays:readonly {may:(b:Body)=>boolean;ahead:boolean;force:boolean;opening:number;closing:number}[];
+ private readonly gateWays:readonly {may:(b:Body)=>boolean;ahead:boolean;force:boolean;opening:number;closing:number;fall:number}[];
  constructor(movers:Movers,firstNight=false){
   this.moons=movers.moons.map(door=>({door,pair:new LeafPair(door)}));this.gates=movers.gates.map(gate=>({gate,pair:new LeafPair(gate)}));this.blinds=movers.blinds.map(blind=>({blind,roll:0,start:Infinity}));
-  this.gateWays=movers.gates.map(g=>({may:b=>(b.x-g.x)*g.out[0]+(b.z-g.z)*g.out[1]<0||b.into===g.passage,ahead:false,force:false,opening:0,closing:0}));
+  this.gateWays=movers.gates.map(g=>({may:b=>(b.x-g.x)*g.out[0]+(b.z-g.z)*g.out[1]<0||b.into===g.passage,ahead:false,force:false,opening:0,closing:0,fall:0}));
   this.pairs=[...this.moons.map(m=>m.pair),...this.gates.map(g=>g.pair)];this.placed=new Float64Array(this.pairs.length).fill(-1);this.walls=this.pairs.flatMap(p=>p.boxes());
   // An open leaf lies within the place of a shut one: an index made now, while all are shut, stays true for good.
   pointHits(this.walls,0,0,0);this.reset(firstNight);
@@ -105,12 +106,14 @@ export class MoverRuntime{
   const hand=dt>live?dt:live;if(ready)this.open=called;this.creep=night.warning?Math.min(1,this.creep+live/2):0;
   for(let i=0;i<this.gates.length;i++){
    const {gate,pair}=this.gates[i],way=this.gateWays[i],own=called==='both'||gate.colour===called,p=pair.p,still=this.omen<0&&night.chased&&(p===0||p>=GATE.free)&&this.far(gate)<GATE.calm,stays=own?!still||p>0:!ready||still&&p>0;
-   way.force=stays;way.opening=own?GATE.swing:LEAF.open;way.closing=this.swinging.has(gate)?GATE.swing:LEAF.close;pair.step(stays?live:hand,this.bodies,way);if(own)pair.by=null;
+   way.force=stays;way.opening=own?GATE.swing:LEAF.open;way.closing=this.swinging.has(gate)?GATE.swing:LEAF.close;
+   // What the bell shuts stands still with the time; what the visitor's hand has opened shuts behind him all the same.
+   way.fall=!stays&&pair.by==='visitor'?hand:live;pair.step(stays?live:hand,this.bodies,way);if(own)pair.by=null;
    if(!own&&p>=GATE.free&&pair.p<p&&!night.warning&&!pair.by)this.swinging.add(gate);if(pair.p===0)this.swinging.delete(gate);
    // The leaves that will close lean in by a hand's breadth while the bell gathers.
    if(own&&night.warning&&this.omen<0&&!quiet&&p>=GATE.free&&!still&&!this.crowded(gate))pair.p=1-GATE.creep/LEAF.travel*this.creep;
    // What a hand has opened shuts by itself behind it; of a mask's hand nobody is told, neither when it comes nor when it has gone.
-   const master=own||this.swinging.has(gate)?'bell':pair.by==='visitor'?p===0?'visitor':'house':null;
+   const master=own||!pair.by&&this.swinging.has(gate)?'bell':pair.by==='visitor'?p===0?'visitor':'house':null;
    if(master&&(p===0&&pair.p>0||p>=GATE.free&&pair.p<GATE.free))this.tell('gate',master,gate);
   }
  }

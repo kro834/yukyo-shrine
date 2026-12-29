@@ -6,7 +6,7 @@ import {edgeFrame,type EdgeFrame} from './frame.ts';
 import {Sheet} from './ground-plan.ts';
 import {raiseBackstage} from './big-top-backstage.ts';
 import {raiseRigging} from './big-top-rigging.ts';
-import {programme,raiseQuarter,raiseWire} from './big-top-ring.ts';
+import {programme,raiseCrossings,raiseQuarter,raiseWire} from './big-top-ring.ts';
 import {raiseSeats} from './big-top-seats.ts';
 
 /** 大天幕: the inside of the big top. The four pockets between the alleys are the ring, the eight behind them the seats. No
@@ -16,7 +16,7 @@ export function* raiseBigTop(kit:Kit):Generator<void>{
   kit.level(relief.gardens[pockets[0].id].ground);
   for(const g of pockets){earth(kit,g);yield;}
   const evening=programme(kit.seed,pockets.filter(g=>g.motif==='arena'));for(const p of evening)yield* raiseQuarter(kit,kit.seed,p);yield* raiseWire(kit,evening);
-  kit.level(0);
+  kit.level(0);yield* raiseCrossings(kit);
   yield* raiseSeats(kit,kit.seed,pockets.filter(g=>g.motif==='seats'));yield* raiseRigging(kit,kit.seed);yield* raiseBackstage(kit,kit.seed);
   for(const e of plan.edges)if(UNDER_CANVAS.has(plan.gardens[e.garden].motif)){fence(kit,edgeFrame(kit,e.x,e.z,e.dir),e.garden);yield;}
 }

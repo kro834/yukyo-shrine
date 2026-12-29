@@ -21,25 +21,27 @@ export function* raiseRigging(kit:Kit,seed:number):Generator<void>{
 const local=(f:EdgeFrame,t:number,y:number,u:number):V3=>{const [x,z]=f.point(t,u);return [x,y,z];};
 /** One glass bulb in its socket. Most have gone out long ago. */
 function bulb(f:EdgeFrame,at:V3,lit:boolean,fine:boolean){const [t,y,u]=at,g=lit||fine?new THREE.IcosahedronGeometry(lit?.062:.052,lit?1:0):new THREE.TetrahedronGeometry(.06);f.put(g.translate(t,y,-u),lit?'circusGlow':'circusIvoryPaint');}
-/** The painted arch over the way north. It frames からくり緞帳 for whoever comes in from the south. */
+/** The painted arch over the way north. It frames からくり緞帳 for whoever comes in from the south. The night begins there, 28 m
+ * away, behind the turning screen and the lamp over it: the arch hangs so high that its lower edge clears the one and its name the other. */
+export const ARCH={width:10,low:4.45} as const;
 function* proscenium(f:EdgeFrame,kit:Kit,random:()=>number):Generator<void>{
-  const {IN,OUT,LEFT,RIGHT}=f,fine=!kit.mobile,width=8.4,height=width*352/1024,low=CLEAR+.02,depth=2.46;
+  const {IN,OUT,LEFT,RIGHT}=f,fine=!kit.mobile,width=ARCH.width,height=width*352/1024,{low}=ARCH,depth=2.46,wide=width/8.4;
   for(const s of [-1,1]){
     // A turned column on its box, in the two colours, with a gilt capital.
-    const t=s*(ASIDE+.38),n=fine?12:8;f.box(t,.18,depth,.52,1.26,.52,'circusDark',ALL&~NY);f.box(t,.84,depth,.6,.08,.6,'circusBrass',ALL);
-    for(let k=0;k<7;k++)f.put(new THREE.CylinderGeometry(.17-k*.004,.174-k*.004,.36,n,1,true).translate(t,1.06+k*.36,-depth),k&1?'circusIvoryPaint':'circusPaint');
-    f.put(turned([[.15,3.38],[.18,3.42],[.17,3.48],[.27,3.62],[.27,3.68],[0,3.69]],n).translate(t,0,-depth),'circusBrass');
+    const t=s*3.3,n=fine?12:8;f.box(t,.18,depth,.52,1.26,.52,'circusDark',ALL&~NY);f.box(t,.84,depth,.6,.08,.6,'circusBrass',ALL);
+    const drums=9,tall=(low-.19-.88)/drums;for(let k=0;k<drums;k++)f.put(new THREE.CylinderGeometry(.19-(k+1)*.004,.19-k*.004,tall,n,1,true).translate(t,.88+(k+.5)*tall,-depth),k&1?'circusIvoryPaint':'circusPaint');
+    f.put(turned([[.15,0],[.19,.04],[.18,.10],[.30,.24],[.30,.31],[0,.32]],n).translate(t,low-.21,-depth),'circusBrass');
     // Heavy cloth beside it, tied back at the height of a hand.
-    const g=hangingCanvas(.92,3.5,s*1.7,.06,!fine),p=g.getAttribute('position');for(let i=0;i<p.count;i++){const y=p.getY(i),tie=Math.exp(-((y-1.25)**2)/.35);p.setX(i,p.getX(i)*(1-.45*tie)+s*.16*tie);}g.computeVertexNormals();f.put(g.translate(s*3.56,.05,-depth-.16),'circusRed');
-    f.box(s*3.70,1.27,depth+.14,.56,.07,.2,'circusBrass',IN|OUT|LEFT|RIGHT|PY);yield;
+    const g=hangingCanvas(1.25,low+.15,s*1.7,.06,!fine),p=g.getAttribute('position');for(let i=0;i<p.count;i++){const y=p.getY(i),tie=Math.exp(-((y-1.25)**2)/.35);p.setX(i,p.getX(i)*(1-.45*tie)+s*.16*tie);}g.computeVertexNormals();f.put(g.translate(s*4.12,.05,-depth-.16),'circusRed');
+    f.box(s*4.27,1.27,depth+.14,.74,.07,.2,'circusBrass',IN|OUT|LEFT|RIGHT|PY);yield;
   }
   const y=low+height/2;f.put(archCard(width,height).translate(0,y,-depth+.16),'circusBill');f.put(archCard(width,height).rotateY(Math.PI).translate(0,y,-depth-.03),'circusBill');
   // The laths behind the boards, by which it hangs.
-  for(const t of [-2.9,0,2.9])f.box(t,low+height*.62+(t?-.12:.1),depth+.02,.07,height*.62,.05,'circusDark',ALL);
-  for(const s of [-1,1])kit.add(limb([local(f,s*2.9,low+height*.76,depth+.05),local(f,s*3.3,circusRoofHeight(0,14.6)-.1,depth+.3)],()=>.016,3,{coat:'metre'}),'rope');
+  for(const t of [-3.4,0,3.4])f.box(t,low+height*.62+(t?-.12:.1),depth+.02,.07,height*.62,.05,'circusDark',ALL);
+  for(const s of [-1,1])kit.add(limb([local(f,s*3.4,low+height*.76,depth+.05),local(f,s*3.8,circusRoofHeight(0,14.6)-.1,depth+.3)],()=>.016,3,{coat:'metre'}),'rope');
   yield;
   // Bulbs along the lower edge of the arch, and up both its sides. Three of them still burn.
-  const line:V3[]=[],arch=(k:number):V3=>{const a=(k+.5)/16*2-1,rise=1-a*a;return [a*2.46,low+.20+rise*.60,depth-.21];};for(let k=0;k<16;k++)line.push(arch(k));for(const s of [-1,1])for(let k=0;k<4;k++)line.push([s*3.92,low+.24+k*.36,depth-.21]);
+  const line:V3[]=[],arch=(k:number):V3=>{const a=(k+.5)/16*2-1,rise=1-a*a;return [a*2.46*wide,low+(.20+rise*.60)*wide,depth-.21];};for(let k=0;k<16;k++)line.push(arch(k));for(const s of [-1,1])for(let k=0;k<4;k++)line.push([s*3.92*wide,low+(.24+k*.36)*wide,depth-.21]);
   const lit=new Set<number>();while(lit.size<3)lit.add(Math.floor(random()*line.length));line.forEach((p,i)=>bulb(f,p,lit.has(i),fine));
 }
 /** A board on two thin posts. Smaller than the arch, for the ways that are none. */

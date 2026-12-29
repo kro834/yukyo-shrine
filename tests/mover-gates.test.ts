@@ -96,3 +96,24 @@ test('beside a chased visitor the swap waits, everywhere else it does not, and w
  for(let t=0;t<9;t+=.05){run.step(.05,.05,[me],night({tolls:1}));if(run.open==='black')assert.ok(run.gates.every(q=>q.gate.colour==='white'||q.pair.p>=GATE.free));else assert.ok(run.gates.every(q=>q.gate.colour==='black'||q.pair.p>=GATE.free),'the old way is still there');}
  assert.equal(run.open,'black');for(const q of run.gates)assert.equal(q.pair.p,q.gate.colour==='black'?1:0);
 });
+
+test('a mask that holds a gate open while the bell shuts it, or slips through it, is told of by nobody, neither then nor afterwards',()=>{
+ const {movers}=layoutOf('shrine',17),g=movers.gates.find(q=>q.colour==='white')!,me:Body={x:g.x+g.out[0]*20,z:g.z+g.out[1]*20,vx:0,vz:0,visitor:true};
+ const night1=(who:'nobody'|'slips through'|'sleeps in it'|'the visitor')=>{
+  const run=new MoverRuntime(movers),it:Body={x:g.x,z:g.z,vx:0,vz:0,visitor:who==='the visitor',into:-1,still:who==='sleeps in it'},told:string[]=[];
+  for(let t=0;t<18;t+=.05){
+   const there=who==='slips through'?t>4&&t<6:who!=='nobody'&&t<10,s=who==='slips through'?(t-4)*2-1.6:0;it.x=g.x+g.out[0]*s;it.z=g.z+g.out[1]*s;it.vx=s?g.out[0]*2:0;it.vz=s?g.out[1]*2:0;
+   for(const c of run.step(.05,.05,it.visitor?[there?it:me]:there?[me,it]:[me],night({tolls:1})))if(c.what==='gate'&&apart(c,g)<.1)told.push(c.by);
+  }
+  assert.equal(run.gates.find(q=>q.gate===g)!.pair.p,0,who+': it shuts in the end');return told;
+ };
+ assert.deepEqual(night1('nobody'),['bell']);assert.deepEqual(night1('slips through'),['bell'],'a second closing gives the mask away');assert.deepEqual(night1('sleeps in it'),[],'a gate that shuts long after all the others gives the mask away');
+ assert.deepEqual(night1('the visitor'),['house'],'what he held himself he hears');
+});
+
+test('stopped time holds a gate that is shutting as well as one that is opening, and what a hand has opened shuts all the same',()=>{
+ const {movers}=layoutOf('shrine',17),run=new MoverRuntime(movers),far:Body={...FAR,vx:0,vz:0,visitor:true},shares=()=>run.gates.map(q=>q.pair.p),rung=night({tolls:1}),wait=(seconds:number,live:number,b=far)=>{for(let t=0;t<seconds;t+=.05)run.step(.05,live,[b],rung);};
+ wait(1.2,.05);let was=shares();assert.ok(was.some(p=>p>0&&p<1));wait(3,0);assert.deepEqual(shares(),was,'while the new way opens');
+ wait(2.6,.05);was=shares();assert.equal(run.open,'black');assert.ok(run.gates.some(q=>q.gate.colour==='white'&&q.pair.p>0&&q.pair.p<GATE.free),'the old one is on its way');wait(3,0);assert.deepEqual(shares(),was,'while the old one shuts');
+ wait(9,.05);const q=run.gates.find(q=>q.gate.colour==='white')!,{x,z,out}=q.gate;wait(.8,0,{x:x-out[0],z:z-out[1],vx:out[0]*3,vz:out[1]*3,visitor:true});assert.equal(q.pair.p,1);wait(2,0);assert.equal(q.pair.p,0);
+});

@@ -28,8 +28,8 @@ export function scoreRun(r:RunSummary):ScoreResult{
  const elapsed=Math.max(0,r.elapsed),deaths=Math.max(0,Math.floor(r.deaths)),escapes=Math.max(0,Math.floor(r.escapes)),notes=Math.max(0,Math.floor(r.notes));
  const lines:ScoreLine[]=[
   {label:'探索時間',detail:clock(elapsed),points:Math.round(4000*Math.min(1,Math.max(0,(2400-elapsed)/1800)))},
-  deaths?{label:'復活',detail:deaths+'回',points:-600*deaths}:{label:'無傷踏破',detail:'復活なし',points:1000},
-  {label:'追跡回避',detail:escapes+'回',points:Math.min(8,escapes)*150},
+  deaths?{label:'囚われ',detail:deaths+'回',points:-600*deaths}:{label:'無傷踏破',detail:'囚われなし',points:1000},
+  {label:'振り切り',detail:escapes+'回',points:Math.min(8,escapes)*150},
   {label:'手記',detail:notes+' / '+r.notesTotal,points:notes*300},
  ];
  const hunts=Math.max(0,Math.floor(r.hunts??0)||0),blue=Math.max(0,Math.floor(r.surplus?.blue??0)||0),red=Math.max(0,Math.floor(r.surplus?.red??0)||0);

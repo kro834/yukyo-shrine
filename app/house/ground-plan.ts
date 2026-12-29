@@ -4,13 +4,14 @@ import {underUpperDeck} from '../ground-clearance.ts';
 import {seededRandom} from '../seeded-random.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
+import {DOCK,SERVICE} from './yards.ts';
 /** What lies under every cell without a floor, and under every plank: which garden, how high, water or ground. */
 export type Layout=Kit['layout'];
 /** Metres from the ground of a garden down to its water. The surface is level in the whole garden. */
 export const WATER=-.15;
 export const WET:ReadonlySet<Motif>=new Set(['moat','pond','torii']);
 /** The motifs of this unit; the others belong to the great courts. */
-export const QUIET:ReadonlySet<Motif>=new Set(['moat','pond','moss','stone','basin','tsubo','light']);
+export const QUIET:ReadonlySet<Motif>=new Set(['moat','pond','moss','stone','basin','tsubo','light',DOCK,SERVICE]);
 export type Plot={x:number;z:number;garden:Garden;/** A cell with planks over it: the water runs on below. */bridge:boolean;wet:boolean;/** Drawn here, not by the great courts. */mine:boolean;
   /** Height of the ground, metres above the storey. */level:number;/** Nothing but the night above it. */sky:boolean;/** Below an upper deck. */deck:boolean;/** The garden whose ceiling runs over it. */over:Garden};
 /** What a plot meets on one side. `same` runs on, `step` is another garden, `house` a wall or rail that brings its own foot, `mass` a wall of the outer world, `grove` trees, `landing` floor that nobody closes below, `structure` somebody else's building. */
@@ -22,13 +23,16 @@ export function survey(layout:Layout):Survey{
   const {plan,relief}=layout,plots=new Map<string,Plot>(),of=new Map<number,Plot[]>(),taken=(x:number,z:number)=>(layout.structures?.at(x,z)??-1)>=0,at=(x:number,z:number)=>plots.get(x+','+z);
   const deck=(x:number,z:number)=>underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2),ground=(g:Garden)=>relief.gardens[g.id].ground;
   // Under the big top there is neither water nor a lid: big-top.ts lays its own ground.
-  for(const garden of plan.gardens)if(!UNDER_CANVAS.has(garden.motif))for(const [x,z] of garden.cells)if(!taken(x,z)&&!plan.grid.has(x+','+z))plots.set(x+','+z,{x,z,garden,bridge:false,wet:WET.has(garden.motif),mine:QUIET.has(garden.motif),level:ground(garden),sky:garden.sky,deck:deck(x,z),over:garden});
+  const lay=(garden:Garden)=>{for(const [x,z] of garden.cells)if(!taken(x,z)&&!plan.grid.has(x+','+z))plots.set(x+','+z,{x,z,garden,bridge:false,wet:WET.has(garden.motif),mine:QUIET.has(garden.motif),level:ground(garden),sky:garden.sky,deck:deck(x,z),over:garden});};
+  for(const garden of plan.gardens)if(!UNDER_CANVAS.has(garden.motif)&&!('towers' in garden))lay(garden);
   for(const c of plan.cells)if(c.section==='bridge'&&!taken(c.x,c.z)){
     const around=DIR.flatMap(([dx,dz])=>{const p=at(c.x+dx,c.z+dz);return p&&!p.bridge?[p.garden]:[];});if(!around.length)continue;
     // Stilts reach down to the lower of two waters; the higher one is held back by a weir along the bridge.
     const wet=around.filter(g=>WET.has(g.motif)),lowest=(wet.length?wet:around).reduce((a,b)=>ground(b)<ground(a)?b:a),over=around.reduce((a,b)=>ground(b)>ground(a)?b:a);
     plots.set(c.x+','+c.z,{x:c.x,z:c.z,garden:lowest,bridge:true,wet:wet.length>0,mine:true,level:ground(lowest),sky:around.some(g=>g.sky),deck:deck(c.x,c.z),over});
   }
+  // The yards of the towers come last: no bridge takes its water from one.
+  for(const garden of plan.gardens)if('towers' in garden)lay(garden);
   for(const p of plots.values()){const list=of.get(p.garden.id);if(list)list.push(p);else of.set(p.garden.id,[p]);}
   const side=(p:Plot,d:Dir):Side=>{
     const x=p.x+DIR[d][0],z=p.z+DIR[d][1],n=at(x,z);if(n)return n.wet===p.wet&&Math.abs(n.level-p.level)<.01?'same':'step';

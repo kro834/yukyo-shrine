@@ -8,6 +8,7 @@ import type {Kit} from '../build-kit.ts';
 import {cellUnderDeck,crest,openLane,openSides,roofedStage,sheets,type Point} from './bridges.ts';
 import {bayOf,buildEnd,buildFoot,buildFront,buildPrecinctFront,facadeSkin,FACE,PRECINCT,type End,type Front} from './facades.ts';
 import {edgeFrame} from './frame.ts';
+import type {Yard} from './yards.ts';
 import {dirOf,firstFront,insideOf,litWall} from './panels.ts';
 export {litWall} from './panels.ts';
 
@@ -39,7 +40,7 @@ function* survey(kit:Kit):Generator<void,Map<string,Side>>{
   const {layout,stage}=kit,{plan,relief,structures}=layout,sides=new Map<string,Side>(),{covers}=openSides(layout),circus=stage==='circus';
   const taken=(x:number,z:number)=>(structures?.at(x,z)??-1)>=0;
   // A deck over either side of the wall ends it: over the garden it would stand in the deck, over the house there is no roof to build.
-  const lidOver=(garden:number,gx:number,gz:number,x=gx,z=gz)=>{const g=plan.gardens[garden];return cellUnderDeck(x,z)||cellUnderDeck(gx,gz)?UNDER_DECK:g.sky?null:relief.gardens[garden].ground+(LID[stage]??4.5)+.05;};
+  const lidOver=(garden:number,gx:number,gz:number,x=gx,z=gz)=>{const g=plan.gardens[garden];return cellUnderDeck(x,z)||cellUnderDeck(gx,gz)?UNDER_DECK:g.sky?null:((g as Yard).lid??relief.gardens[garden].ground+(LID[stage]??4.5))+.05;};
   let seen=0;
   // Behind the canvas of the seats there is no house front.
   const canvas=(garden:number)=>garden>=0&&UNDER_CANVAS.has(plan.gardens[garden].motif);

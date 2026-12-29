@@ -187,7 +187,7 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
   <div className="stick" aria-hidden="true"><i className="stick-run"><i/></i><i className="stick-base"/><i className="stick-knob"/></div>
   <Use at={s.use} press={press} store={store}/><Kit at={s.kit} press={press} store={store} counts={bag}/><Power id="burst" at={s.burst} press={press} store={store}/><Light at={s.light} press={press} store={store}/><Crouch at={s.crouch} press={press} store={store}/><Power id="stop" at={s.stop} press={press} store={store}/>
   <button type="button" tabIndex={-1} className="seal spot" data-slot="run" data-state="ready" data-off={runMode!=='button'||undefined} style={place(s.run)} aria-label="走る" onClick={e=>{if(e.detail===0)press('run');}}>{runMode==='button'&&<><i className="plate"/><Word text="走る"/></>}</button>
-  <button type="button" tabIndex={-1} className="seal spot" data-slot="menu" data-state="ready" style={place(s.menu)} aria-label="中断" onClick={e=>{if(e.detail===0)press('menu');}}><i className="plate"/><svg className="ring-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.2H20M5.6 12H18.4M3.2 18H20.8"/><path data-fill="" d="M20 6.2L18.1 4L17.2 6.2ZM18.4 12L16.6 9.9L15.7 12ZM20.8 18L18.8 15.7L17.8 18Z"/></svg></button>
+  <button type="button" tabIndex={-1} className="seal spot" data-slot="menu" data-state="ready" style={place(s.menu)} aria-label="中断" onClick={e=>{if(e.detail===0)press('menu');}}><i className="plate"/><svg className="ring-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5.4V18.6M15.6 5.4V18.6"/></svg></button>
   <Petals at={layout.petals} press={press} counts={bag} seen={opened}/>
  </div>;
 }

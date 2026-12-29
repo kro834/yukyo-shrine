@@ -83,7 +83,7 @@ function Whole({source}:{source:()=>MapSource|null}){
  return <section className="map map-whole" aria-label="絵図">
   <div ref={sheet} className="map-sheet"><canvas ref={canvas} className="map-marks" aria-hidden="true"/><b className="map-north" aria-hidden="true">北</b></div>
   <div className="map-side">
-   <div className="map-top"><header className="map-head"><h3 className="map-place">{map.place}</h3><p className="map-rooms"><b>{map.inks[0].walkedRooms}</b> / {map.rooms} 室</p></header>
+   <div className="map-top"><header className="map-head"><h3 className="map-place">{map.place}</h3>{map.inks[0].walkedRooms>0&&<p className="map-rooms"><b>{map.inks[0].walkedRooms}</b> / {map.rooms} 室</p>}</header>
    {known.length>1&&<fieldset className="map-floors" aria-label="階">{known.map(f=><button key={f} type="button" className="map-floor" aria-pressed={f===floor} onClick={()=>setFloor(f)}>{FLOORS[f]}</button>)}</fieldset>}</div>
    {key.length>0&&<ul className="map-key">{key.map(k=><li key={k.id} data-kind={k.id}><Sign icon={k.icon}/>{k.word}</li>)}</ul>}
   </div>

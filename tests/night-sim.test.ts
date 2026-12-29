@@ -26,3 +26,24 @@ test('a mask whose round leads into the shut gate has been there once it stands 
  for(let t=0;t<12&&!stop.visits;t+=.05)es.update(.05,{x:-1000,z:-1000},gate);
  assert.equal(stop.visits,1);assert.notEqual(e.patrol,stop);
 });
+test('a mask that opens a door towards itself is not held behind the leaf',()=>{
+ const {w,camera,place:{enemies,doors}}=raise('ultrareal',5);w.setMode('normal');camera.position.set(0,1.68,14);
+ const e=enemies.actors.find(a=>a.homeFloor===0&&!a.leash)!;enemies.actors=[e];let tried=0;
+ for(const {spec} of doors.states.filter(d=>d.spec.opening&&!d.spec.floor&&Math.hypot(d.spec.x-camera.position.x,d.spec.z-camera.position.z)>70)){
+  if(tried===8)break;const n=spec.alongX?{x:0,z:1}:{x:1,z:0},beside={x:spec.x+n.x*.98-n.z*.41,z:spec.z+n.z*.98+n.x*.41},behind={x:spec.x-n.x*2,z:spec.z-n.z*2};
+  if(enemies.nodesNear(behind,0,.1).length===0)continue;tried++;
+  Object.assign(e,{position:{...beside},floor:0,dormant:false,facing:Math.atan2(-n.x,-n.z),stand:null,investigate:null,route:[],planIn:0,pin:null,order:null,destinationFloor:0,patrol:{id:'there',point:behind,floor:0,visits:0,lastVisited:0}});e.brain.mode='patrol';e.brain.reacquireDelay=60;
+  const goal=e.patrol!;for(let t=0;t<12&&!goal.visits;t+=.05)w.step(.05);
+  assert.equal(goal.visits,1,`${spec.id}: stands at ${e.position.x.toFixed(2)}, ${e.position.z.toFixed(2)}, the door at ${spec.x}, ${spec.z}`);
+ }
+ assert.equal(tried,8);
+});
+test('a mask that is called over a rail to where no way leads does not dance on the spot until it forgets',()=>{
+ const cells=[{x:20,z:20,kind:'hall' as const},{x:20,z:21,kind:'hall' as const}];for(let x=-6;x<=6;x++)for(let z=-6;z<=6;z++)cells.push({x,z,kind:'hall' as const});
+ const rail=[{minX:70,maxX:90,minZ:85.4,maxZ:85.6}],es=new Enemies(cells as never,rail),e=es.actors.find(a=>a.homeFloor===0&&!a.leash)!;es.actors=[e];es.addPatrolTargets([]);let longest=0;
+ for(let k=0;k<40;k++){
+  Object.assign(e,{position:{x:80,z:80+k*.1},floor:0,dormant:false,investigate:{x:80,z:94},destinationFloor:0,searchTime:60,searchBranches:0,planIn:k*.13%.9,route:[],waypoint:null,pin:null,stand:null});
+  let from={...e.position},since=0;for(let t=0;t<14&&e.investigate;t+=.05){es.update(.05,{x:-1000,z:-1000},rail);since+=.05;if(Math.hypot(e.position.x-from.x,e.position.z-from.z)>.8){from={...e.position};since=0;}longest=Math.max(longest,since);}
+ }
+ assert.ok(longest<4,`on one spot for ${longest.toFixed(1)} s`);
+});

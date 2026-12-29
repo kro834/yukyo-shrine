@@ -1,4 +1,4 @@
-import {STAIRS,stairRails,upperDoors,upperPartitions} from './annex.ts';
+import {STAIRS,VOID_CELLS,stairRails,upperDoors,upperPartitions} from './annex.ts';
 import {RED_AREAS} from './area-rules.ts';
 import type {CircusPlan} from './circus-types.ts';
 import type {Reading,Site} from './crossing-lanterns.ts';
@@ -34,8 +34,8 @@ const isRed=(kind:string)=>kind==='yokocho'||(RED_AREAS as readonly string[]).in
 const middle=(s:{minX:number;maxX:number})=>(s.minX+s.maxX)/2;
 /** Flights rise toward +z: the way up begins in the cell before the foot, the way down in the one behind the head. */
 const FLIGHTS=[STAIRS,HIGH_STAIRS].flatMap((list,low)=>list.flatMap(s=>[{x:middle(s),z:s.minZ-2,floor:low as Storey,up:true},{x:middle(s),z:s.maxZ+2,floor:low+1 as Storey,up:false}]));
-/** The deck's own table leaves out the first storey of the annex, which would be a hole in the sheet. */
-const SECOND=[...SECOND_DECK.cells,...Array.from({length:108},(_,i)=>({x:12+i%12,z:Math.floor(i/12),kind:'hall'})).filter(c=>!SECOND_DECK.grid.has(c.x+','+c.z))];
+/** The deck's own table leaves out the first storey of the annex, which would be a hole in the sheet. The one real hole is the void of the great hall. */
+const SECOND=[...SECOND_DECK.cells,...Array.from({length:108},(_,i)=>({x:12+i%12,z:Math.floor(i/12),kind:'hall'})).filter(c=>!SECOND_DECK.grid.has(c.x+','+c.z)&&!VOID_CELLS.some(v=>v.x===c.x&&v.z===c.z))];
 
 /** A piece of work under the name of its step. */
 function* named<T>(name:string,work:Generator<void,T>):Generator<string,T>{for(;;){const step=work.next();yield name;if(step.done)return step.value;}}

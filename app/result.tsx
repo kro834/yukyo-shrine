@@ -36,5 +36,5 @@ const SILENT:MenuNav={subscribe:()=>()=>{},scroll:()=>()=>{},holding:false};
 /** Nothing can be shown, so nothing is painted: a lamp that is out, a sentence and a way back. Without `nav` the keyboard still reaches the button by itself. */
 export function Fault({text,onBack,nav=SILENT}:{text:string;onBack:()=>void;nav?:MenuNav}):ReactElement{
  const ref=useRef<HTMLDivElement>(null);useScope(ref,nav,{back:onBack});
- return <div data-ui="" className="screen"><main ref={ref} className="view fault"><Sign name="lantern"/><div role="alert"><p>{text}</p></div><button type="button" className="leaf" data-first="" onClick={onBack}>ステージ選択へ戻る</button></main></div>;
+ return <div data-ui="" className="screen"><main ref={ref} className="view fault"><Sign name="lantern"/><div role="alert"><p>{text}</p></div><button type="button" className="leaf" data-first="" onClick={onBack}>場所を選び直す</button></main></div>;
 }

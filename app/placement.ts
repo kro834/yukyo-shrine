@@ -39,16 +39,21 @@ export function* placeEverything({stage,seed,layout,doors,obstacles,goal,random}
   yield 'enemies';
   const beads=placeMagatama(layout.rooms,obstacles,upperFixed);
   yield 'blue beads';
-  beads.push(...yield* raiseRedMagatama(layout.cells.filter(c=>!shuts.has(c.x+','+c.z)),halls,obstacles,seededRandom(seed^0x5231)));
+  const reds=(cells:typeof layout.cells)=>raiseRedMagatama(cells,halls,obstacles,seededRandom(seed^0x5231)),red=yield* reds(layout.cells);
+  // Only what would lie on such a bridge moves. Were its cells left out from the beginning, the same number would point to another place
+  // in every red kind that has one, and no house would hold the beads it held.
+  if(red.some(b=>gated(b.position))){const aside=yield* reds(layout.cells.filter(c=>!shuts.has(c.x+','+c.z)));red.forEach((b,i)=>{if(gated(b.position))red[i]=aside[i];});}
+  beads.push(...red);
   yield 'red beads';
-  const goldPoints=halls.filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!gated(p)&&!pointHits(obstacles,p.x,p.z,1));
-  if(!goldPoints.length)throw new Error('No accessible gold location');
-  const goldPosition=chooseReadableMagatama(goldPoints,halls,obstacles,random);
+  const goldPoints=halls.filter(p=>layout.grid.get(Math.round(p.x/4)+','+Math.round(p.z/4))?.kind==='yokocho'&&!pointHits(obstacles,p.x,p.z,1)),freeGold=goldPoints.filter(p=>!gated(p));
+  if(!freeGold.length)throw new Error('No accessible gold location');
+  // One number, asked twice where the first answer lies on such a bridge.
+  const lot=random(),choose=(points:Position[])=>chooseReadableMagatama(points,halls,obstacles,()=>lot),first=choose(goldPoints),goldPosition=gated(first)?choose(freeGold):first;
   yield 'gold';
   // The strongest walker keeps the gold: near enough to be met there, never on top of it. Where no such post exists it
   // starts at the far end of the gold alleys.
   const pursuer=enemies.actors.find(e=>e.kind==='danger')??enemies.actors.find(e=>e.kind==='errorWeep'&&e.homeFloor===0)??enemies.actors[0],fromSpawn=(p:Position)=>Math.hypot(p.x-SPAWN.x,p.z-SPAWN.z);
-  const home=guardPost(goldPosition,new Map([...enemies.nodes].filter(([k])=>!shuts.has(k))),enemies.pathsTo(goldPosition),SPAWN,goal.altar)??goldPoints.reduce((a,b)=>fromSpawn(a)>fromSpawn(b)?a:b);
+  const home=guardPost(goldPosition,new Map([...enemies.nodes].filter(([k])=>!shuts.has(k))),enemies.pathsTo(goldPosition),SPAWN,goal.altar)??freeGold.reduce((a,b)=>fromSpawn(a)>fromSpawn(b)?a:b);
   pursuer.home={...home};pursuer.position={...home};pursuer.leash={home:pursuer.home,metres:LEASH};
   beads.push({id:'gold-yokocho',position:goldPosition,floor:0,color:'gold',collected:false,offered:false,home:{...goldPosition,floor:0}});
   enemies.addPatrolTargets([...beads.map(b=>({id:'room:'+b.id,position:b.position,floor:b.floor})),...layout.expansionAreas.map(r=>({id:r.id,position:{x:(r.x1+r.x2)*2,z:(r.z1+r.z2)*2},floor:0}))]);

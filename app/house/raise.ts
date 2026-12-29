@@ -51,6 +51,8 @@ import {raiseRails,roofedCells} from './gardens.ts';
 import {raiseGreatCourts} from './great-courts.ts';
 import {raiseGateFrames} from './movers.ts';
 import {raiseSections} from './sections.ts';
+import {withYards} from './yards.ts';
+import {raiseYardThings} from './yard-things.ts';
 export type HouseSite={
   stage:StageId;seed:number;scene:THREE.Scene;layout:ReturnType<typeof createSectorLayout>;
   /** Boxes of the ground floor: the house adds its furniture to them. */
@@ -63,7 +65,7 @@ const ROOF=4.6;
 /** Metres to which a phone draws the dressing of the gardens. */
 const GARDENS_ON_PHONES=36;
 /** What throws no shadow of its own: lamps, water, and what lies flat or is too fine for a shadow map. */
-const SHADOWLESS=new Set<MaterialKey>(['light','coolLight','grass','moss','gravel','pond','foliage','sign']);
+const SHADOWLESS=new Set<MaterialKey>(['light','coolLight','grass','moss','gravel','pond','foliage','sign','circusBill']);
 /** Once a buffer lies on the graphics card, its copy in memory has done its work: some two hundred megabytes, which a phone
  * needs for other things. A lost card ends the night anyway, so nobody will ever ask for the copy again. */
 function letGo(this:THREE.BufferAttribute){this.array=new Float32Array(0);}
@@ -72,7 +74,7 @@ function letGo(this:THREE.BufferAttribute){this.array=new Float32Array(0);}
 export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offline,altarRoomId,lit,circusPlan,elevator,structures}:HouseSite){
   const gothic=stage==='orchestra',circus=stage==='circus',parallel=stage==='parallel',mountain=stage==='mountain',hotel=stage==='ultrareal';
   // A room that became a structure is drawn by that alone.
-  yield;const layout=withoutStructures(place);
+  yield;const layout=withYards(withoutStructures(place));
   yield;
   if(stage==='outer')yield 'land';const cave=createCaveSurfaces(layout.cells,layout.walls,seed,{detail:mobile?'low':'high',ceilingLimit:caveDeckLimit(SECOND_DECK.cells)});
   const landforms=stage==='outer'?yield* raiseOuterLandformSurfaces(layout.grid,layout.landforms,{belowUpperDeck,subdivisions:mobile?4:6}):undefined;
@@ -94,7 +96,7 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   yield;buildPosts(kit,posts);yield;if(!circus)buildTransoms(kit);
   for(const n of layout.narrows){yield;kit.stand(Math.round(n.x/4),Math.round(n.z/4));buildNarrow(kit,n);}
   kit.level(0);
-  for(const raise of [raiseSections,raiseEnds,raiseBoards,raiseRails,raiseEaves,raiseGreatCourts,raiseGardenGround,raiseGateFrames]){yield* raise(kit);kit.level(0);kit.air=null;kit.ground=true;kit.floor=0;}
+  for(const raise of [raiseSections,raiseEnds,raiseBoards,raiseRails,raiseEaves,raiseGreatCourts,raiseGardenGround,raiseYardThings,raiseGateFrames]){yield* raise(kit);kit.level(0);kit.air=null;kit.ground=true;kit.floor=0;}
   // The pool of the old cistern lies in a court of its building; a world without such a court has none.
   const {pool,gardens:courts}=layout.plan,poolCourt=pool?courts.find(g=>g.cells.some(([x,z])=>Math.abs(x*4-pool.x)<=2&&Math.abs(z*4-pool.z)<=2)):undefined;
   const water=new THREE.Mesh(new THREE.PlaneGeometry(4.85,6.85),new THREE.MeshPhysicalMaterial({color:'#17332f',metalness:0,roughness:.13,ior:1.333,clearcoat:0}));water.material.name='pool';water.rotation.x=-Math.PI/2;water.visible=!!poolCourt;if(pool&&poolCourt)water.position.set(pool.x,(layout.relief.gardens[poolCourt.id]?.ground??0)+.024,pool.z);scene.add(water);

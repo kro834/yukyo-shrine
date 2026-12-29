@@ -55,12 +55,12 @@ function MapLeaf({session,status:s,map,resumeWait,onResume,onRestart,onTitle}:Bo
   {source?<MapSheet source={give} view="whole" bus={bus}/>:<p className="pause-blank">絵図はまだ白い</p>}
   <div className="pause-now" data-scroll="">
    <h3>{s.objective.title}</h3><p className="pause-detail">{s.objective.detail}</p>
-   <dl className="pause-facts"><div><dt>時間</dt><dd>{s.time}</dd></div><div><dt>夜</dt><dd>{s.phase}</dd></div><div><dt>囚われ</dt><dd>{s.captures}</dd></div><div><dt>振り切り</dt><dd>{s.escapes}</dd></div><div><dt>鐘</dt><dd>{s.bells}</dd></div><div><dt>手記</dt><dd>{s.notes[0]} / {s.notes[1]}</dd></div></dl>
    {s.pacts.length+s.omens.length>0&&<ul className="pause-bonds">{s.pacts.map(b=><li key={b.id} data-spent={b.spent||undefined}><b>{PACTS[b.id].name}</b><span>{b.spent?'もう果たされた':<>授 {PACTS[b.id].gives}<br/>代 {PACTS[b.id].costs}</>}</span></li>)}{s.omens.map(o=><li key={o.name}><b>{o.name}</b><span>{o.line}</span></li>)}</ul>}
+   <dl className="pause-facts"><div><dt>時間</dt><dd>{s.time}</dd></div><div><dt>夜</dt><dd>{s.phase}</dd></div><div><dt>囚われ</dt><dd>{s.captures}</dd></div><div><dt>振り切り</dt><dd>{s.escapes}</dd></div><div><dt>鐘</dt><dd>{s.bells}</dd></div><div><dt>手記</dt><dd>{s.notes[0]} / {s.notes[1]}</dd></div></dl>
   </div>
   <div className="pause-acts">
    <button type="button" className="leaf" data-first="" aria-disabled={resumeWait>0||undefined} onClick={onResume}>{resumeWait>0?<span role="status">カーソルを固定しています…</span>:'探索に戻る'}</button>
-   <Twice first="最初からやり直す" again={session.replay?'もう一度押すと、同じ夜を最初から':'もう一度押すと、新しい配置で最初から'} onSure={onRestart}/>
+   <Twice first="最初からやり直す" again={session.replay?'もう一度押すと、同じ夜を\u200b最初から':'もう一度押すと、新しい配置で\u200b最初から'} onSure={onRestart}/>
    <Twice first="タイトルへ戻る" again="もう一度押すと、タイトルへ戻る" onSure={onTitle}/>
   </div>
  </>;

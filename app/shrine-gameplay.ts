@@ -15,7 +15,7 @@ import {createAreaLookup,AREA_MULTIPLIERS,type AreaColor} from './area-rules.ts'
 import {SECOND_DECK,THIRD_DECK,HIGH_STAIRS,highRails,highCaps,deckFurnitureWalls,floorBand} from './vertical-layout.ts';
 import {flashHits,lightBlocked} from './flash-visibility.ts';
 import type {Hill} from './relief.ts';
-import {STAIRS,UPPER_HEIGHT,floorHeightAt,upperPartitions,upperBarriers,stairRails,upperDoors} from './annex.ts';
+import {STAIRS,UPPER_HEIGHT,floorHeightAt,upperPartitions,upperBarriers,stairRails,upperDoors,VOID} from './annex.ts';
 import {CROUCH_NEAR,CROUCH_SIGHT,CROUCH_TARGET,STAND_TARGET} from './posture.ts';
 import type {Den} from './structures/kinds/azekura.ts';
 import {BLIND} from './mover-motion.ts';
@@ -276,7 +276,7 @@ function* raiseDecks():Generator<void,readonly [Ways,Ways]>{
   const second=[...SECOND_DECK.walls,...deckFurnitureWalls(4.8),...highRails,...upperPartitions,...upperBarriers,...stairRails,...new Doors(upperDoors).framesFor(UPPER_HEIGHT)],third=[...THIRD_DECK.walls,...deckFurnitureWalls(9.6),...highRails,...highCaps];
   const beside=(stairs:readonly Obstacle[])=>({x,z}:{x:number;z:number})=>!stairs.some(s=>x*4>=s.minX&&x*4<=s.maxX&&z*4>=s.minZ&&z*4<=s.maxZ),annex:{x:number;z:number}[]=[];
   for(let x=12;x<=23;x++)for(let z=0;z<=8;z++)annex.push({x,z});
-  return aloft=[yield* raiseStorey([...annex.filter(beside(STAIRS)),...SECOND_DECK.cells.filter(beside(HIGH_STAIRS))],second),yield* raiseStorey(THIRD_DECK.cells.filter(beside(HIGH_STAIRS)),third)];
+  return aloft=[yield* raiseStorey([...annex.filter(beside([...STAIRS,VOID])),...SECOND_DECK.cells.filter(beside(HIGH_STAIRS))],second),yield* raiseStorey(THIRD_DECK.cells.filter(beside(HIGH_STAIRS)),third)];
 }
 /** Everything the masks have to know about the ways of a house, ground storey first. Every `yield` lets the browser draw a frame. */
 export function* raiseWays(cells:readonly Cell[],walls:Obstacle[]):Generator<void,readonly [Ways,Ways,Ways]>{return [yield* raiseStorey(cells,walls),...yield* raiseDecks()];}
@@ -593,7 +593,11 @@ export class Enemies {
     if(hypot2(at.x-pin.x,at.z-pin.z)>SNAG.metres){pin.x=at.x;pin.z=at.z;pin.since=pin.walked=0;return;}
     pin.since+=dt;pin.walked+=step;if(pin.since<SNAG.seconds||pin.walked<SNAG.walked)return;
     pin.since=pin.walked=0;const way=this.storey(upstairs).route(at,errand,ROUTE_SEARCH,machines,true);
-    if(way.length){way.length=Math.min(way.length,SNAG.cells);e.route=way;e.detour=true;}
+    const end=way.length?way[way.length-1]:null;
+    // It was called to where no way leads, over a rail or out in the air, and is as near as legs can bring it: it looks round from here.
+    if(e.brain.mode!=='chase'&&e.investigate&&(!end||hypot2(end.x-errand.x,end.z-errand.z)>5&&hypot2(end.x-at.x,end.z-at.z)<3)){e.investigate={x:at.x,z:at.z};return;}
+    if(!end)return;
+    way.length=Math.min(way.length,SNAG.cells);e.route=way;e.detour=true;
   }
   /** It has found the visitor or lost them: what it was doing on its own account ends. A landing goes on when it loses them, not when it finds them. */
   private turned(e:Enemy){
