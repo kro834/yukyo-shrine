@@ -150,6 +150,7 @@ pnpm build                    # 静的ビルド。出力は dist/client
 | 道具 | 使い道 |
 | --- | --- |
 | `node scripts/playthrough.mjs --base http://localhost:<番号>` | 題名から結果まで、鍵盤、指、コントローラーで自動で遊ぶ |
+| `node scripts/page-edges.mjs --base …` | 夜の邪魔を一つずつ起こす：幕のあいだに画面を回す、窓を離れる、コントローラーを抜く、描画が途切れる、続けて遊ぶ |
 | `node scripts/page-layout.mjs --base …` | 画面の配置を、窓と文字の大きさごとに測る |
 | `node scripts/bench-views.mjs --base … --stage all` | 描画の回数、三角形、時間を測る |
 | `node --experimental-transform-types scripts/night-sim.ts shrine normal typical 1 2 3` | 規則だけで夜を過ごし、出会いや時間を数える |

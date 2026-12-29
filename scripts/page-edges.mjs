@@ -98,10 +98,11 @@ const cases={
   await page.evaluate(()=>{const w=window.__yukyo.world,known=w.known.bind(w),run=w.runStatus.bind(w);w.known=()=>({...known(),state:'chase'});w.runStatus=()=>({...run(),state:'chase',pressure:.9});});await step(40);await shot('chase');
   await menu();await twice('最初からやり直す');await go('もう一度押すと');await step(20);ok('nobody hunts any more',await page.evaluate(()=>window.__yukyo.store.get().threat!=='chase'));await enter();
  },
+ /** The page with the result takes no press before it has been seen for a moment, and that moment is measured by the clock of the robot. */
  async again(){
-  const {seed}=await flow();await page.evaluate(()=>{Object.defineProperty(window.__yukyo.world,'completed',{configurable:true,value:true});});await step(4);ok('the gate leads to the result',s.phase==='result',s.phase);await sleep(1000);await step(4);await shot('result');
+  const {seed}=await flow();await page.evaluate(()=>{Object.defineProperty(window.__yukyo.world,'completed',{configurable:true,value:true});});await step(4);ok('the gate leads to the result',s.phase==='result',s.phase);await step(150);await shot('result');
   const kept=await stored(RECORDS),last=await stored(LAST);ok('the night is written down',!!kept,kept);const f=await go('同じ夜をもう一度');ok('the same night again',f.seed===seed&&f.replay===true,[seed,f]);await enter();
-  await page.evaluate(()=>{Object.defineProperty(window.__yukyo.world,'completed',{configurable:true,value:true});});await step(4);await sleep(1000);await step(4);ok('a night played again changes no record',await stored(RECORDS)===kept&&await stored(LAST)===last);
+  await page.evaluate(()=>{Object.defineProperty(window.__yukyo.world,'completed',{configurable:true,value:true});});await step(154);ok('a night played again changes no record',await stored(RECORDS)===kept&&await stored(LAST)===last);
   await button('ほかの場所へ');ok('and leads to the places',s.phase==='select',s.phase);
  },
  async gallery(){
@@ -110,7 +111,7 @@ const cases={
  },
  /** A phone has no memory for the nights before. */
  async forgotten(){
-  await qa('release');await sleep(600);for(let i=0;i<3;i++){await cdp.send('HeapProfiler.collectGarbage');await sleep(200);}
+  await qa('release');await qa('forget');await sleep(600);for(let i=0;i<3;i++){await cdp.send('HeapProfiler.collectGarbage');await sleep(200);}
   const [all,alive]=await page.evaluate(()=>[window.__worlds.length,window.__worlds.filter(r=>r.deref()).length]);say('heap',Math.round((await metricsOf(cdp)).JSHeapUsedSize/1048576)+' MB after '+all+' nights');ok('nights that are over leave the memory',!alive,alive+' of '+all);await step(2);
  },
  async context(){

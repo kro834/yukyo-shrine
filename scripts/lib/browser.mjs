@@ -297,5 +297,5 @@ export function probe({seed,scale,clock,storage,blind}){
  };
  /** For a pad or the arrow keys: which way the wanted control lies from the one that has the focus. */
  const bearing=o=>{const t=locate(o),a=document.activeElement;if(!t)return null;if(t.focused)return 'here';if(!a||a===document.body)return 'down';const r=a.getBoundingClientRect(),dx=t.x-(r.left+r.right)/2,dy=t.y-(r.top+r.bottom)/2;return Math.abs(dy)>=Math.min(24,r.height*.6)?dy>0?'down':'up':dx>0?'right':'left';};
- window.__qa={advance,release,snapshot,plan,steer,beads,foes,lanterns,audit,locate,bearing,turnTo,canvasShare,padOn,padOff,padSet,links,slow,lengths,tasks,rejections,between,forget:()=>{route=null;},mark:w=>{where=w;},get driven(){return driven;},get world(){hook();return world;}};
+ window.__qa={advance,release,snapshot,plan,steer,beads,foes,lanterns,audit,locate,bearing,turnTo,canvasShare,padOn,padOff,padSet,links,slow,lengths,tasks,rejections,between,forget:()=>{route=null;if(!find())world=null;},mark:w=>{where=w;},get driven(){return driven;},get world(){hook();return world;}};
 }
