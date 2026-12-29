@@ -15,24 +15,24 @@ const HANDLE:Vec=[-.362,.700,.004],HOOK:Vec=[.219,.724,.036];
 const FEET=[{x:-.092,z:.005,phase:0},{x:.092,z:.005,phase:.55}];
 const TAU=Math.PI*2,clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x;
 
-function body(s:Sculpt,variant:number){
+function* body(s:Sculpt,variant:number){
  bipedBones(s,{hips:.90,spine:1.045,chest:1.180,neck:1.415,head:1.505,chestZ:-.012,neckZ:-.018,headZ:-.004,shoulder:SHOULDER,elbow:ELBOW,wrist:WRIST,stance:STANCE,knee:.480,ankle:ANKLE,kneeZ:.012});
  for(const k of ['L','R'] as const){s.bone('hem'+k,'shin'+k,[k==='L'?.10:-.10,.40,0]);if(variant!==1)s.bone('sleeve'+k,'fore'+k,[k==='L'?.232:-.232,1.000,-.036]);}
- guestHead(s,HEADS[variant]);
+ yield;guestHead(s,HEADS[variant]);yield;
  for(const [k,d] of [['L',1],['R',-1]] as const){guestHand(s,k,[WRIST[0]*d,WRIST[1],WRIST[2]],variant?1.06:.95);forearm(s,k,[ELBOW[0]*d,ELBOW[1],ELBOW[2]],[WRIST[0]*d,WRIST[1]+.02,WRIST[2]]);}
  // One slipper only, and never on the same foot.
- legAndFoot(s,'L',STANCE,ANKLE,variant===1?'shoe':variant?'bare':'slipper');legAndFoot(s,'R',STANCE,ANKLE,variant===1?'shoe':variant?'slipper':'bare');
+ yield;legAndFoot(s,'L',STANCE,ANKLE,variant===1?'shoe':variant?'bare':'slipper');legAndFoot(s,'R',STANCE,ANKLE,variant===1?'shoe':variant?'slipper':'bare');
  const key=variant?1:-1;roomKey(s,[HOOK[0]*key,HOOK[1],HOOK[2]]);
  if(variant===1){
   const wet=soaked();sheet(s,yukata,{rows:UNDER_ROWS,stripes:11,stuff:YUKATA,blend:cotton(0),turned:true});band(s,yukata,{...yukataBand(1.10,1.16),steps:20});
-  sheet(s,coat,{rows:COAT_ROWS,columns:37,edge:.014,stuff:COAT,blend:wet,turned:true});band(s,coat,coatCollar(wet));coatTrim(s);
-  sleeve(s,'L',coatSleeve(1,wet));sleeve(s,'R',coatSleeve(-1,wet));suitcase(s,HANDLE);
+  yield;sheet(s,coat,{rows:COAT_ROWS,columns:37,edge:.014,stuff:COAT,blend:wet,turned:true});band(s,coat,coatCollar(wet));coatTrim(s);
+  yield;sleeve(s,'L',coatSleeve(1,wet));sleeve(s,'R',coatSleeve(-1,wet));suitcase(s,HANDLE);
  }else{
-  const cloth=cotton(variant?0:1);sheet(s,yukata,{rows:variant?HER_ROWS.filter(y=>y<1.12||y>1.24):HER_ROWS,stripes:variant?13:15,stuff:YUKATA,blend:cloth,turned:true});band(s,yukata,yukataBand(1.03,1.10));sash(s);
+  const cloth=cotton(variant?0:1);sheet(s,yukata,{rows:variant?HER_ROWS.filter(y=>y<1.12||y>1.24):HER_ROWS,stripes:variant?13:15,stuff:YUKATA,blend:cloth,turned:true});yield;band(s,yukata,yukataBand(1.03,1.10));sash(s);
   if(!variant){sleeve(s,'L',yukataSleeve(1,cloth));sleeve(s,'R',yukataSleeve(-1,cloth));}
   else{
    for(const [k,d] of [['L',1],['R',-1]] as const){const y=yukataSleeve(d,cloth);sleeve(s,k,{...y,rows:y.rows.slice(0,4),seam:0});sleeve(s,k,jacketSleeve(d));}
-   sheet(s,jacket,{rows:JACKET_ROWS,columns:27,edge:.020,stuff:PADDED,turned:true});band(s,jacket,jacketBand());
+   yield;sheet(s,jacket,{rows:JACKET_ROWS,columns:27,edge:.020,stuff:PADDED,turned:true});band(s,jacket,jacketBand());
   }
  }
 }
@@ -94,7 +94,7 @@ function pose(f:Frame){
  // ---- feet: one drags its slipper, the bare one is set down with care
  // A sole that carries weight keeps the direction in which it was put down.
  const ankle=r.joint('footL').y,slip=r.has('slipper')?Math.sign(r.joint('slipper').x):0,yaw=b('hips').y;
- s.feet.forEach((foot,i)=>{const side=i?1:-1,k=i?'L':'R',drag=side===slip,rear=stun*apart*(foot.z<s.feet[1-i].z?1:0),p=foot.pitch*(drag?.55:.9)*(1-crouched)+rear*.75,lift=foot.y*(drag?.10:cased?.8:1),back=p>0?.12:-.045;
+ s.feet.forEach((foot,i)=>{const side=i?1:-1,k=i?'L':'R',drag=side===slip,rear=stun*apart*(foot.z<s.feet[1-i].z?1:0),p=foot.pitch*(drag?.55:.9)*(1-crouched)+rear*.75,ground=foot.under??0,lift=ground+(foot.y-ground)*(drag?.10:cased?.8:1),back=p>0?.12:-.045;
   // A step that only brings him to a stand is short, and in full stride no foot swings farther than it will land.
   const home=m.home[i]=foot.load||snap?0:clamp(m.home[i]+dt*(s.speed<.2?6:-10)),done=smooth(0,1,home),from=Math.hypot(foot.x,foot.z),short=foot.load||from<.347?1:(.347+(from-.347)*.3)/from;
   const turn=m.toes[i]=snap?heading:foot.load&&s.moving<.5?m.toes[i]:m.toes[i]+Math.atan2(Math.sin(heading-m.toes[i]),Math.cos(heading-m.toes[i]))*(1-Math.exp(-dt*(6+40*home+30*s.moving))),toes=clamp(Math.atan2(Math.sin(turn-heading),Math.cos(turn-heading)),-1.1,1.1)*(1-crouched);
@@ -163,4 +163,10 @@ export const hotelGuest:Design={
  // Only his head comes round at first. The hips and the feet stay as they stood until the shoulders have followed.
  hold:f=>f.felt?0:f.read==='startle'?1:f.read==='suspect'?1-smooth(0,1,memory(f.rig).round):0,
  pose,
+ bent(f,share){
+  const r=f.rig,cased=r.has('case'),key=Math.sign(r.joint('key').x),h=handBones(key>0?'L':'R'),hook=r.bone('hook');r.at(h.tips,v,[HOOK[0]*key-.006*key,HOOK[1]-.006,HOOK[2]]);hook.position.lerp(v,share);
+  if(!cased)return;const k=key>0?'R':'L',d=-key,c=r.bone('case'),low=GRIP+CASE_SIZE[1]*2+.01,away=(f.sleep>0||f.stun>0)?0:share,held=handBones(k);if(!away)return;
+  r.at('arm'+k,w);r.at(held.hand,v);v.set(mix(v.x,w.x+d*.10,away),mix(v.y,Math.max(v.y,low+.115),away),mix(v.z,w.z+.10,away));r.reach('arm'+k,v,pole.set(d,.1,-.7));
+  r.at(held.fingers,v,[WRIST[0]*d-.022*d,WRIST[1]-.112,WRIST[2]+.002]);c.position.lerp(v.setY(Math.max(v.y,low)),away);euler.setFromQuaternion(c.quaternion,'YXZ');c.rotation.set(mix(euler.x,0,away),euler.y,mix(euler.z,0,away),'XYZ');
+ },
 };

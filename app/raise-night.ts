@@ -15,8 +15,8 @@ export function drawDusk({stage,mode}:Session,seed:number,{records,guidance}:Ret
 /** Share of the lanterns that the building takes; the rest is for the graphics card. */
 const BUILT=.6;
 /** Left alone, the browser keeps the memory of the graphics card until it finds the time to look for it: too late for a phone that
- * builds the next night at once. Giving it back may have to wait for the card, so the next screen is shown first. */
-const strike=(world:ShrineWorld)=>{world.dispose();setTimeout(()=>world.renderer.forceContextLoss(),300);};
+ * builds the next night at once. Taking a world down costs several frames and may have to wait for the card, so the next screen is shown first. */
+const strike=(world:ShrineWorld)=>{setTimeout(()=>{world.dispose();world.renderer.forceContextLoss();},300);};
 /** From an empty canvas to a night that waits for the first step. `signal` calls it off at any moment and is also the end of
  * a finished night: whatever stands by then is taken down. */
 export async function raiseNight(canvas:HTMLCanvasElement,session:Session,dusk:Dusk,desk:NightDesk,signal:AbortSignal,report:(share:number,label:string)=>void):Promise<Night|null>{

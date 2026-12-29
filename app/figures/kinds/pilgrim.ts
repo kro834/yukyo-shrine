@@ -65,7 +65,7 @@ const frameTurn=(r:Rig,name:string,out:THREE.Quaternion)=>out.setFromRotationMat
 
 /** A place on the floor as he sees it, forward z and left x in his own measure, and back again. The body turns later than
  * `facing`, and only the stride remembers by how much once that is more than `lead` may be. */
-const heading=(f:Frame)=>(f.stride as unknown as {last:{facing:number}|null}).last?.facing??f.e.facing,
+const heading=(f:Frame)=>f.yaw,
  seen=(f:Frame,x:number,z:number):[number,number]=>{const s=f.stride.size,a=heading(f),dx=(x-f.e.position.x)/s,dz=(z-f.e.position.z)/s;return [dx*Math.cos(a)-dz*Math.sin(a),dx*Math.sin(a)+dz*Math.cos(a)];},
  inWorld=(f:Frame,x:number,z:number):[number,number]=>{const s=f.stride.size,a=heading(f);return [f.e.position.x+(x*Math.cos(a)+z*Math.sin(a))*s,f.e.position.z+(z*Math.cos(a)-x*Math.sin(a))*s];};
 /** The staff's own footfall. It is no foot of the body, so the stride does not know it: it is set down in the world a
@@ -153,6 +153,14 @@ function legs(f:Frame,m:Memory,a:Attitude,kneel:number){
 export const pilgrim:Design={
  variants:2,build:body,beat:e=>beat(e.traitTime),feet:FEET,walk:PACE,
  joints(r){bipedLimbs(r);hems.set(r,HEM.map(({name,tip:at,a})=>{const tune:SpringTuning={stiff:9,keep:.88,gravity:7,limit:Math.cos(a)>.5?.42:Math.cos(a)<-.5?.15:.20,floor:.08,legs:Math.cos(a)<-.5?undefined:.07};r.spring([name,name+'b'],at,tune);return tune;}));},
+ /** Bent double he drags the staff along, its foot ahead of him and close above the floor: his hand has grown to it. It tips first and
+  * comes down after that, or its foot would have to fly out from under him. */
+ bent(f,share){
+  const r=f.rig,staff=r.bone('staff');r.at('armR',v1);along.set(0,1,0).applyQuaternion(staff.quaternion).lerp(v2.set(-.04,.16,-1).normalize(),share*(2-share)).normalize();grip.copy(staff.position).lerp(v2.set(v1.x-.05,.27,v1.z+.08),share*share);
+  // Its foot slides along the boards while the hand goes down, never through them.
+  const steep=Math.min(1,Math.max(.05,(grip.y-.02)/r.joint('staff').y)),flat=Math.sqrt(along.x*along.x+along.z*along.z);if(along.y>steep){const k=flat>1e-4?Math.sqrt(1-steep*steep)/flat:0;along.set(k?along.x*k:0,steep,k?along.z*k:-Math.sqrt(1-steep*steep));}
+  holdStaff(along,v1,grip,q4);staff.position.copy(grip);staff.quaternion.copy(q4);wrist.fromArray(HEEL).applyQuaternion(q4).add(grip);r.reach('armR',wrist,pole.set(-1,.2,-.6));
+ },
  pose(f){
   const r=f.rig,b=(n:string)=>r.bone(n),w=f.stride;let m=memories.get(r);if(!m)memories.set(r,m={key:'',since:9,rise:0,t:-9,last:null,from:null,foot:null,x:NaN,z:NaN,rest:1,before:1,stood:FEET.map(()=>({x:0,y:0,z:0})),off:FEET.map(()=>({x:0,y:0,z:0}))});
   const here=f.e.position,walks=f.dt>0&&Math.hypot(here.x-m.x,here.z-m.z)/f.dt>.04;m.x=here.x;m.z=here.z;m.before=m.rest;m.rest=walks?0:Math.min(1,m.rest+f.dt/(f.read==='stunned'?.16:.24));

@@ -46,7 +46,7 @@ export function* sketchWork({plan,movers,relief,structures}:SketchSource):Genera
  }
  for(const c of relief.climbs)if(Math.abs(c.to-c.from)>=STEEP&&!['torii','room','structure',undefined].includes(section(c.x,c.z)))marks.push({kind:'step',x:c.x,z:c.z,along:c.alongX?0:1,n:c.to>c.from?1:-1,by:[cellIndex(c.x,c.z)]});
  plan.gardens.forEach((g,k)=>{
-  const n=(COURTS as readonly Motif[]).indexOf(g.motif);if(n<0||!(g.great||g.motif==='torii'||HOLE.has(g.motif))||g.type==='side'||g.type==='yard')return;
+  const n=(COURTS as readonly Motif[]).indexOf(g.motif);if(n<0||!g.cells.length||!(g.great||g.motif==='torii'||HOLE.has(g.motif))||g.type==='side'||g.type==='yard')return;
   const mx=g.cells.reduce((a,p)=>a+p[0],0)/g.cells.length,mz=g.cells.reduce((a,p)=>a+p[1],0)/g.cells.length;let [x,z]=g.cells[0];for(const [a,b] of g.cells)if(Math.hypot(a-mx,b-mz)<Math.hypot(x-mx,z-mz))[x,z]=[a,b];
   // A house may stand in the middle of the court by now; then its own plate says enough.
   if(structures.at(x,z)>=0||structures.at(Math.round(mx),Math.round(mz))>=0)return;marks.push({kind:'court',x,z,along:0,n,by:rim[k]});

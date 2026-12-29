@@ -30,7 +30,7 @@ export async function openBrowser({width=1280,height=720,touch=false,base='http:
  try{
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,...(touch?{isMobile:true,hasTouch:true,userAgent:PHONE}:{})}),page=await context.newPage(),cdp=await context.newCDPSession(page),troubles=[];
   page.on('pageerror',e=>troubles.push({kind:'error',text:String(e?.stack??e).slice(0,400)}));
-  page.on('console',m=>{const text=m.text().slice(0,400);if(m.type()==='error')troubles.push({kind:'console',text,at:m.location()?.url?.replace(base,'')});else if(m.type()==='warning'&&/THREE|WebGL|shader|programGuard/i.test(text)&&!/GPU stall due to ReadPixels|software WebGL/i.test(text))troubles.push({kind:'warning',text});});
+  page.on('console',m=>{const text=m.text().slice(0,400);if(m.type()==='error')troubles.push({kind:'console',text,at:m.location()?.url?.replace(base,'')});else if(m.type()==='warning'&&/THREE|WebGL|shader|programGuard/i.test(text)&&!/GPU stall due to ReadPixels|software WebGL|KHR_parallel_shader_compile/i.test(text))troubles.push({kind:'warning',text});});
   page.on('response',r=>{if(r.status()>=400&&!/favicon/.test(r.url()))troubles.push({kind:'request',text:r.status()+' '+r.url().replace(base,'')});});
   page.on('crash',()=>troubles.push({kind:'error',text:'the page crashed'}));
   // Thread time, not wall time: on a busy machine half of a wall millisecond belongs to somebody else.
@@ -127,10 +127,15 @@ export function probe({seed,scale,clock,storage,blind}){
  // --- The canvas ----------------------------------------------------------------------------------------------------
  let world=null,share=scale;const shell=()=>window.__yukyo??null,find=()=>shell()?.world??window.__yukyoWorld??null;
  const hook=()=>{
-  const w=find();if(!w||w===world)return;world=w;route=null;
+  const w=find();if(!w||w===world)return;world=w;route=null;watch();
   const {render}=w;w.render=function(...a){if(blind||driven&&!draw)return;return render.apply(w,a);};
   const {renderer}=w,ratio=renderer.setPixelRatio;renderer.setPixelRatio=function(r){return ratio.call(renderer,r*share);};w.resize?.();
  };
+ /** Bodies are only moved when they are drawn, which the robot mostly skips, so it asks the rules where the masks are. The
+  * development server gives a file that was saved in the meantime another address: only the game's own copy knows them. */
+ let hunters=null,watched=null;performance.setResourceTimingBufferSize?.(5000);
+ const watch=()=>{const url=performance.getEntriesByType('resource').map(e=>e.name).filter(n=>n.includes('/app/shrine-gameplay.ts')).at(-1);if(!url||url===watched)return;watched=url;
+  import(url).then(({Enemies})=>{const {update}=Enemies.prototype;Enemies.prototype.update=function(...a){hunters=this;return update.apply(this,a);};},()=>{});};
  const canvasShare=s=>{share=s;world?.resize?.();};
 
  // --- The virtual pad -----------------------------------------------------------------------------------------------
@@ -216,7 +221,7 @@ export function probe({seed,scale,clock,storage,blind}){
   const out=[];world.scene.traverse(o=>{const m=/^magatama-(?!drop-glow)(.+)$/.exec(o.name);if(!m||!o.visible)return;const v=o.getWorldPosition(o.position.clone()),lift=world.terrainHeight?.(v.z)??0;if(v.y-lift<4)out.push({id:m[1],color:m[1].startsWith('gold')?'gold':m[1].startsWith('red')?'red':'blue',dropped:false,x:v.x,z:v.z});});return out;
  };
  const foes=()=>{
-  const list=world.enemies?.actors;if(list)return list.map(e=>({kind:e.kind,x:e.position.x,z:e.position.z,floor:e.floor,mode:e.brain?.mode,dormant:!!e.dormant})).filter(e=>Math.abs(e.floor-0)<1);
+  const list=(world.enemies??hunters)?.actors;if(list)return list.map(e=>({kind:e.kind,x:e.position.x,z:e.position.z,floor:e.floor,mode:e.brain?.mode,dormant:!!e.dormant})).filter(e=>Math.abs(e.floor-0)<1);
   return world.scene.children.filter(o=>o.name.startsWith('horror-')&&o.visible&&o.position.y<4).map(o=>({kind:o.name.slice(7),x:o.position.x,z:o.position.z,floor:0}));
  };
  /** Crossing lanterns. A world that does not name them still has them as walls of one size; whether they burn it then only tells by what they have said. */
@@ -280,7 +285,7 @@ export function probe({seed,scale,clock,storage,blind}){
     say('overlap',a.e,a.text+' / '+b.text,pathOf(b.e)+' '+Math.round(w)+' x '+Math.round(h));
    }
    const page=document.scrollingElement;if(page&&(page.scrollWidth>W+1||page.scrollHeight>H+1)&&getComputedStyle(document.body).overflow!=='hidden'&&getComputedStyle(page).overflow!=='hidden')faults.push({kind:'page scrolls',at:'html',text:'',detail:page.scrollWidth+' x '+page.scrollHeight});
-   return {faults,words:words.length,controls:presses.filter(o=>o.live).length,nodes:document.querySelectorAll('body :not(script,style,link,template)').length};
+   return {faults,words:words.length,controls:presses.filter(o=>o.live).length,nodes:document.querySelectorAll('body *:not(script,style,link,template)').length};
   }finally{style.remove();}
  };
  /** Finds a control by selector or by what it says; the middle of what is visible of it. */

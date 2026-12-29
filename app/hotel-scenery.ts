@@ -82,6 +82,8 @@ export function buildHotelRoom(r:Room,add:HotelAdd,fixture:HotelFixture,block:(x
  if(['single','double','twin','suite','executive','penthouse'].includes(type)){
   const width=type==='single'||type==='twin'?1.05:1.65,sites=type==='twin'?[x,x+2.7]:[x];
   for(const bx of sites){beds.push({x:bx,z,yaw:0,width});block(bx,z,width+.25,2.45,1.13);p(bx,1.0,z-1.09,width+.22,1.2,.12,'hotelOak',.035);
+   // Twin beds share the table between them: a second one would stand right behind the door in the middle of the wall.
+   if(bx>x)continue;
    const tx=bx+width/2+.52;p(tx,.28,z-.65,.7,.56,.65,'hotelOak',.025);hotelLamp(add,tx,.56,z-.65,fixture);block(tx,z-.65,.75,.72,.57);
    p(tx,.34,z-.315,.58,.008,.015,'black');p(tx,.29,z-.299,.12,.025,.027,'hotelBrass');
    // Personal belongings left behind stay within the existing furniture bounds.

@@ -149,9 +149,9 @@ function arms(f:Frame,run:number,near:number,part:number,hook:number,leaf:number
 
 export const normal:Design={
  variants:2,
- build(s,variant){
+ *build(s,variant){
   bipedBones(s,{hips:HIPS,spine:1.16,chest:1.40,neck:1.86,head:2.11,shoulder:[ASIDE.arm,1.80,-.01],elbow:[ASIDE.arm,1.51,-.016],wrist:[ASIDE.arm,1.225,.001],stance:ASIDE.leg,knee:.53,kneeZ:.014});
-  robeBones(s);robe(s,variant);head(s,variant);limbs(s);
+  yield;robeBones(s);yield;robe(s,variant);yield;head(s,variant);yield;limbs(s);
  },
  joints(r){
   bipedLimbs(r);const cloth:SpringTuning[]=[],tune=(t:SpringTuning)=>{const own={...t};cloth.push(own);return own;};

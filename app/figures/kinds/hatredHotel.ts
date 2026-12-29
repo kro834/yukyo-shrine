@@ -19,19 +19,17 @@ const V=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z),flip=(a:THREE.Vec
 const SHUT=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0,0,-1),V(1,0,0),V(0,-1,0))),SHUT_AT=V(-.078,1.300,.145);
 const OVER={L:between(GRIP.ahead,GRIP.palm,V(-.90,.36,-.03),V(0,.04,-1)),R:between(flip(GRIP.ahead),GRIP.palm,V(.90,.42,-.05),V(0,.02,-1))},OVER_AT={L:V(.118,1.196,.190),R:V(-.110,1.314,.192)};
 
-/** Place in the cycle at which both feet may leave the ground next. */
-const READY=.6;
 /** 2.9 footfalls a second, .95 m each: longer than anybody walks in a house. Faster than he ever goes, the steps stay as short as the corridor asks. */
 const PACE=gait(.52,.338,.66,.03,{plant:.445,roll:.62});
 /** 総支配人. The tallest and thinnest man in the house comes towards you at an even walk, holding out the register, which has one empty line. */
 export const hatredHotel:Design={
- build(s){
+ *build(s){
   bipedBones(s,{hips:1.015,spine:1.12,chest:1.32,neck:1.585,head:1.665,neckZ:-.012,headZ:-.002,shoulder:SHOULDER,elbow:ELBOW,wrist:WRIST,stance:STANCE,knee:KNEE,ankle:ANKLE});
   headBones(s);bookBones(s);
   for(const [k,d] of [['L',1],['R',-1]] as const){s.bone('tail'+k,'hips',[d*.075,1.0,-.100]);s.bone('tail'+k+'b','tail'+k,[d*.085,.78,-.130]);s.bone('toe'+k,'foot'+k,[d*STANCE,.022,TOE]);}
-  coat(s);shirt(s);head(s);book(s);
-  s.limb([[0,1.52,-.012],[0,1.60,-.010]],[.046,.046],{around:12,steps:1,stuff:THROAT,bind:handOver(['chest','neck'],[1.56],.03)});
-  for(const [k,d] of [['L',1],['R',-1]] as const){sleeve(s,k,d,ELBOW,WRIST);hand(s,k,d);leg(s,k,d,STANCE,KNEE,ANKLE);}
+  yield;coat(s);yield;shirt(s);yield;head(s);yield;book(s);
+  yield;s.limb([[0,1.52,-.012],[0,1.60,-.010]],[.046,.046],{around:12,steps:1,stuff:THROAT,bind:handOver(['chest','neck'],[1.56],.03)});
+  yield;for(const [k,d] of [['L',1],['R',-1]] as const){sleeve(s,k,d,ELBOW,WRIST);hand(s,k,d);leg(s,k,d,STANCE,KNEE,ANKLE);}
  },
  joints(r){
   for(const [k,d] of [['L',1],['R',-1]] as const){r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,[POLE[0]*d,POLE[1],POLE[2]]);r.spring(['tail'+k+'b'],[d*.09,.52,-.150],{stiff:11,keep:.84,gravity:8,limit:.7});}
@@ -48,10 +46,6 @@ const soles:Record<'L'|'R',Sole>={L:{at:V(0,0,0),hold:new THREE.Quaternion(),kne
  * man whose head does not move. Struck, he stands with his heels together, as one does for a bow. */
 function step(f:Frame,away:number,turned:number){
  const g=f.stride,slow=1-smooth(2.9,3.6,g.speed),struck=f.read==='stunned';
- // He stands ready with the weight on both feet. In the first picture of a walk the right foot leaves and the left one follows
- // when the step is only half as long: he starts at full pace, and a foot that waited its turn would be left behind.
- // Speed is smoothed, so its first value tells the pace he sets out at; at paces he never walks the first foot stands longer.
- if(!g.moving)g.phase=READY;else if(g.phase>READY&&g.phase<READY+1.6*g.dt&&g.moving<.7)g.phase+=mix(.16,-.36,smooth(3,6,g.speed/(1-Math.exp(-14*g.dt))));
  // Once his heels are together the old stride is forgotten: he goes on from where he is seen to stand.
  if(struck&&f.stun>.9&&g.feet.some(x=>Math.abs(x.z-HOME)>.01))g.sample({brain:{mode:'stunned'}},NaN);
  for(const [k,side] of SIDES){

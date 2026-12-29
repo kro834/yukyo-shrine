@@ -34,7 +34,7 @@ const LEAN=.78,REACH=1.9;
 /** The part of the whole that a body going "forward" must have. */
 const TOWARDS=.6;
 export const STAGGER_PACE=.55;
-/** Seconds a step counts for the knees while time is stopped: they belong to the visitor, who goes on living, and nobody tells them the clock of the hands. */
+/** Seconds a step counts for the knees while time is stopped, if the caller does not tell them the clock of the hands: they belong to the visitor, who goes on living. */
 const HELD=1/40;
 
 /** A gap in a rail and the way down from it: the visitor's own part. Nothing falls that does not want to: a quarter of a
@@ -69,9 +69,10 @@ export class Drop{
     this.level=this.roped||this.lessMotion();this.brink=Math.min(.4,this.share)*fall;this.ctx.cue(this.roped?'rope':'leap',this.edge);
   }
   get roped(){return roped(this.high-this.low,this.spec.fall);}
-  /** `wish`: where the visitor wants to go, in world directions, any length. The returned object is one and the same. */
-  step(dt:number,p:Position,floor:number,wish:Position):Ride|null{
-    if(!(dt>0)){if(this.riding)return this.pose();this.knees+=HELD;return null;}
+  /** `wish`: where the visitor wants to go, in world directions, any length. The returned object is one and the same.
+   * `felt`: seconds that passed for the visitor himself, with time stopped or not. */
+  step(dt:number,p:Position,floor:number,wish:Position,felt=HELD):Ride|null{
+    if(!(dt>0)){if(this.riding)return this.pose();this.knees+=felt>0?felt:0;return null;}
     const {spec}=this;
     if(!this.riding){
       this.knees+=dt;

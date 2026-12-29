@@ -20,6 +20,7 @@ import hoist from './kinds/hoist.ts';
 import narabi from './kinds/narabi.ts';
 import rinzo from './kinds/rinzo.ts';
 import sazae from './kinds/sazae.ts';
+import {around} from './kinds/sazae-wall.ts';
 import shoro from './kinds/shoro.ts';
 import suisha from './kinds/suisha.ts';
 import taiko from './kinds/taiko.ts';
@@ -89,12 +90,14 @@ function hood(kit:Kit,p:Placed,key:MaterialKey){
 
 /** The stepping cells between a structure and its lane: a plank way on short stones with a hand rail, the same everywhere. */
 function buildStubs(kit:Kit,p:Placed){
+  // Its posts reach the bed, however deep the water beside it is.
+  const {low}=around(kit,p),foot=Math.min(-1.44,low-.35);
   for(const m of p.mouths)for(const [x,z] of m.stub){
     const b=bench(kit,x*SIZE,z*SIZE,(m.to+3&3)),fine=!kit.mobile;                      // local z runs along the way
     for(const u of [-1.55,0,1.55])b.box(u,-.28,0,.16,.2,SIZE,'dark');
     if(fine)for(let n=0;n<13;n++)b.box(0,-.09,-1.85+n*3.7/12,3.5,.09,.285,'planks');else b.box(0,-.09,0,3.5,.09,SIZE,'planks');
     for(const s of [-1,1]){
-      for(const v of [-1.9,0,1.9]){b.box(s*1.82,-.6,v,.13,1.68,.13,'dark');if(fine)b.box(s*1.82,-.75,v,.36,.2,.36,'stone');}
+      for(const v of [-1.9,0,1.9]){b.box(s*1.82,(.24+foot)/2,v,.13,.24-foot,.13,'dark');if(fine)b.box(s*1.82,Math.min(-.75,low-.05),v,.36,.2,.36,'stone');}
       b.box(s*1.82,.98,0,.11,.09,SIZE,'dark');if(fine)b.box(s*1.82,.5,0,.05,.08,SIZE,'wood');
     }
     b.done();

@@ -54,8 +54,8 @@ export class Night{
   film.length=0;
  }
  private linger(p:Position,floor:number){
-  const {anchor:a,world:{w},t}=this;
-  if(Math.hypot(p.x-a.x,p.z-a.z)>1.5||Math.abs(floor-a.floor)>1||w.riding){if(t-a.t>=15)this.stops.push({t:+a.t.toFixed(1),seconds:+(t-a.t).toFixed(1),x:+a.x.toFixed(1),z:+a.z.toFixed(1),floor:a.floor,mood:a.mood.join(', ')});a.x=p.x;a.z=p.z;a.t=t;a.floor=floor;a.mood.length=0;}
+  const {anchor:a,t}=this;
+  if(Math.hypot(p.x-a.x,p.z-a.z)>1.5||Math.abs(floor-a.floor)>1){if(t-a.t>=15)this.stops.push({t:+a.t.toFixed(1),seconds:+(t-a.t).toFixed(1),x:+a.x.toFixed(1),z:+a.z.toFixed(1),floor:a.floor,mood:a.mood.join(', ')});a.x=p.x;a.z=p.z;a.t=t;a.floor=floor;a.mood.length=0;}
   const {doing}=this.visitor;if(a.mood.length<8&&!a.mood.includes(doing))a.mood.push(doing);
  }
  row(cut:boolean):Row{

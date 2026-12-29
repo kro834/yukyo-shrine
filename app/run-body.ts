@@ -30,7 +30,9 @@ export function createBody(place:Place,now:Moment,ground:Ground,hands:RunDoors){
   const headed=(to:Position,pace:number)=>{legs.way.x=to.x;legs.way.z=to.z;legs.pace=pace;};
   /** Water round the knees, a stagger after a leap. */
   const slowed=()=>works?.pace(camera.position,now.elevation)??1;
-  const footing=()=>layout.structures.at(Math.round(camera.position.x/4),Math.round(camera.position.z/4))<0?kindHere():'passage';
+  /** In the first court of these two places one walks on slabs a finger under the water. */
+  const wading=stage==='shrine'||stage==='abyss';
+  const footing=()=>{const i=layout.structures.at(Math.round(camera.position.x/4),Math.round(camera.position.z/4));return i<0?kindHere():wading&&layout.structures.placed[i].kind==='court'?'pond':'passage';};
   const stay=(p:Placed)=>({x:p.x,y:p.y,z:p.z,running:false});
   /** A clock that has lost its way moves nobody; let through, it would leave the eyes and the breath without a value for good. */
   const passed=(dt:number)=>dt>0?dt:0;

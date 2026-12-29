@@ -20,8 +20,9 @@ const chest=(b:Below,x:number,z:number,w:number,d:number,h0:number,h1:number,bat
   b.quad(at(p,h0,q),at(p,h0,-q),at(r,h1,-s),at(r,h1,s));b.quad(at(-p,h0,-q),at(-p,h0,q),at(-r,h1,s),at(-r,h1,-s));b.quad(at(-r,h1,s),at(r,h1,s),at(r,h1,-s),at(-r,h1,-s));
 };
 type Garden={rows:number;fine:boolean;random:()=>number;/** middle of the house */hx:number;hz:number;/** middle of the gate */gx:number;gz:number};
-// The front faces whoever comes in: the first look down from the mouth goes over the garden and into the lit room.
-export const gardenOf=(rows:number,fine:boolean,random:()=>number):Garden=>{const {mid,south}=pondOf(rows);return {rows,fine,random,hx:-2.3,hz:mid-2.4,gx:4.3,gz:south-2.6};};
+// The front faces whoever comes in, and the house stands as far north as the pond lets it: from the place where the night begins the edge
+// of the boards hides everything steeper than 23°, and nearer than this its lit front lay behind them.
+export const gardenOf=(rows:number,fine:boolean,random:()=>number):Garden=>{const {north,south}=pondOf(rows);return {rows,fine,random,hx:-2.3,hz:north+3.6,gx:4.3,gz:south-2.6};};
 /** Half length and half depth of the house, floor, lintel, eave. */
 const L=3.3,W=2.6,FLOOR=.5,HEAD=2.35,EAVE=2.8;
 const doorFlame=(g:Garden):Flame=>[g.hx+2.64,1.35,g.hz+W+.3,[1.3,.58,.20]],frontFlame=(g:Garden):Flame=>[g.hx,1.5,g.hz+W+.2,[2.2,1,.35]],eastFlame=(g:Garden):Flame=>[g.hx+L+.25,1.5,g.hz+.4,[1.1,.5,.17]],gateFlame=(g:Garden):Flame=>[g.gx-.95,1.75,g.gz-.35,[1.5,.72,.27]];

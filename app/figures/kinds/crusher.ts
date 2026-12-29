@@ -126,15 +126,16 @@ function shed(r:Rig,off:number){
 }
 export const crusher:Design={
  variants:2,
- build(s,variant){
+ *build(s,variant){
   const thick=variant?[.20,.16,.12,.09,.24,.14]:THICK,levels:{bone:string;y:number;thick:number}[]=[];let y=FLOOR,shut=0;const floors:number[]=[];
   s.bone('base',null,[0,0,0]);thick.forEach((t,i)=>{levels.push({bone:'storey'+(i+1),y,thick:t});floors.push(shut);s.bone('storey'+(i+1),'base',[0,y,0]);shut+=t;y+=t+(GAPS[i]??0);});
   levels.forEach((l,i)=>s.bone('dash'+(i+1),l.bone,[0,l.y+l.thick/2,.17]));
   const joint=levels[4].y-GAPS[3]/2;s.bone('head','base',[0,joint,0]);
   for(const [k,d] of [['L',1],['R',-1]] as const){s.bone('thigh'+k,'base',[LEG.stance*d,LEG.hip,0]);s.bone('shin'+k,'thigh'+k,[LEG.stance*d,LEG.knee,LEG.kneeZ]);s.bone('foot'+k,'shin'+k,[LEG.stance*d,LEG.ankle,0]);}
-  house(s,levels,variant===1,(bone,home,front,at,t,i)=>remnant(s,bone,home,front,at,t,i+1+variant*7,(h,side)=>stripe(floors[i]+h*t+variant*3.7,side)));
-  for(let i=0;i<5;i++)if(i!==3)dark(s,levels[i].bone,levels[i+1].bone,levels[i].y+thick[i],levels[i+1].y);
-  sleepingJoint(s,'head',[0,joint,.100]);legs(s,LEG,'storey1',FLOOR);
+  // One storey at a time: `house` passes over the holes in a list and still counts them.
+  for(let i=0;i<levels.length;i++){const one:typeof levels=[];one[i]=levels[i];yield;house(s,one,variant===1,(bone,home,front,at,t,i)=>remnant(s,bone,home,front,at,t,i+1+variant*7,(h,side)=>stripe(floors[i]+h*t+variant*3.7,side)));}
+  yield;for(let i=0;i<5;i++)if(i!==3)dark(s,levels[i].bone,levels[i+1].bone,levels[i].y+thick[i],levels[i+1].y);
+  yield;sleepingJoint(s,'head',[0,joint,.100]);yield;legs(s,LEG,'storey1',FLOOR);
  },
  joints(r){for(const k of ['L','R'])r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);},
  feet:[{x:-LEG.stance,z:0,phase:0},{x:LEG.stance,z:0,phase:.5}],walk:gait(.85,.19,.40,.05,{plant:.28}),

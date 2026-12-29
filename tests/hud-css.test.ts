@@ -25,6 +25,22 @@ test('colours are written once, as tokens; braces and nesting are plain enough f
 });
 test('the note keeps to its corner on a low screen, whatever comes earlier in the sheet',()=>{
  const low=css.match(/@container stage \(height<480px\)[^{]*\{\s*\.note-card\{([^}]*)\}((?:[^{}]*\{[^{}]*\})*)/);assert.ok(low);
- assert.match(low[1],/top:62px;right:auto;left:/);assert.match(low[2],/\.note-card small\{position:absolute;opacity:0\}/,'it would reach the ring of the thumb in large letters');
+ assert.match(low[1],/top:64px;right:auto;left:/);assert.match(low[2],/\.note-card small\{position:absolute;opacity:0\}/,'it would reach the ring of the thumb in large letters');
  for(const m of css.slice(low.index!+low[0].length).matchAll(/\.note-card\{([^}]*)\}/g))assert.doesNotMatch(m[1],/(?:^|;)(?:top|right|left):/,'a later rule would undo it');
+});
+test('the ink under a line of words never lies over the band, the beads or a slip of paper',()=>{
+ for(const part of ['.strip','.tray','.note-card'])assert.ok([...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].some(([,heads,body])=>heads.split(',').some(h=>h.trim()===part)&&/z-index:1\b/.test(body)),part);
+ for(const part of ['.tell','.hand','.prompt'])for(const [,heads,body] of css.matchAll(/([^{}]+)\{([^}]*)\}/g))if(heads.split(',').some(h=>h.trim()===part))assert.doesNotMatch(body,/z-index/,part);
+});
+test('who asks the game for less movement gets it in the night as well, not only who asks the machine',()=>{
+ const own=css.match(/\.stage\[data-still\] \*,\.stage\[data-still\] ::before,\.stage\[data-still\] ::after\{([^}]*)\}/);assert.ok(own);
+ assert.match(own[1],/animation-duration:\.01ms!important/);assert.match(own[1],/transition-duration:\.01ms!important/);
+});
+test('the sheets of the night keep to their size',()=>{
+ for(const [f,most] of [['hud',30],['map',7],['touch',10]] as const)assert.ok(readFileSync(new URL(`../app/${f}.css`,import.meta.url)).length<=most*1024,f);
+});
+test('on a lying phone a slip hangs clear of the signs above it, and the arc of the idle stick is not drawn over its words',()=>{
+ const low=css.match(/height<480px\) and \(aspect-ratio>=3\/4\)\{\.note-card\{top:(\d+)px/),band=css.match(/\.strip\{top:10px;--w:260px\}/);
+ assert.ok(low&&band);assert.ok(+low[1]>=10+52+2,'the band is 52 px high there and the signs stand on its foot');
+ assert.match(css.slice(css.indexOf('@layer state{')),/\.stage:has\(\.note-card\) \.stick:not\(\[data-live\]\) \.stick-run\{visibility:hidden\}/);
 });

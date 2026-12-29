@@ -64,7 +64,7 @@ const quiet={addEventListener(){},removeEventListener(){}} as unknown as Documen
 const buses=(nodes:FakeNode[])=>{
  const into=(target:FakeNode,kind?:string)=>nodes.find(n=>n.targets.includes(target)&&(!kind||n.kind===kind))!;
  const reverb=nodes.find(n=>n.kind==='convolver')!,master=into(nodes.find(n=>n.kind==='compressor')!),ambience=into(into(master,'filter'));
- return {send:into(reverb),effects:nodes.find(n=>n.kind==='gain'&&n.targets.includes(master)&&!reverb.targets.includes(n))!,bed:into(ambience)};
+ return {send:into(reverb),effects:nodes.find(n=>n.kind==='gain'&&n.targets.includes(master)&&!reverb.targets.includes(n))!,/* behind the gain that quiets the house while the bell calls */bed:into(into(ambience))};
 };
 /** A running soundscape on a full-rate fake context, so every bell partial is synthesized. */
 const live=()=>{

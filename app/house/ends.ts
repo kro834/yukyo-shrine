@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {DIR,type ViewEnd} from '../corridor-plans.ts';
 import {SCROLLS,scrollCard} from './boards.ts';
-import {boatCeiling} from './cells.ts';
+import {bayOf,boatCeiling,wayOf} from './cells.ts';
 import {edgeFrame,type EdgeFrame} from './frame.ts';
 import {NY,PY} from '../static-batch.ts';
 import {parallelOpen} from '../parallel-world.ts';
@@ -10,6 +10,7 @@ import {gatedCells} from '../movers.ts';
 import {seededRandom} from '../seeded-random.ts';
 import type {Kit} from '../build-kit.ts';
 import type {SectorLayout} from '../sector-layout.ts';
+import type {Cell} from '../shrine-layout.ts';
 import type {StageId} from '../stage-profile.ts';
 import type {MaterialKey} from '../world-materials.ts';
 
@@ -34,6 +35,16 @@ export function maskHomes(layout:SectorLayout){
   for(const c of layout.walked){if(shuts.has(c.x+','+c.z)||layout.structures.reserved(c.x,c.z))continue;HOMES.forEach(([x,z],i)=>{const d=Math.hypot(c.x*4-x,c.z*4-z);if(d<=near[i][0])near[i]=[d,c.x*4,c.z*4];});}
   return near.map(([,x,z])=>({x,z}));
 }
+/** What a lamp of sections.ts or cells.ts takes of the wall at the end of a view. `foot`: the andon among the feet of the gates
+ * stands right before it, and is itself what one walks towards. `head`: on a wall of a low cell its lamp may hang from 1.95 m up. */
+export function lampBefore(layout:SectorLayout,stage:StageId,c:Cell,dir:number):'foot'|'head'|null{
+  if(!c.lamp||stage==='ultrareal'||stage==='parallel'||stage==='mountain')return null;
+  if(c.section==='torii'){
+    const kit={layout} as Kit,{open}=wayOf(kit,c),closed=[0,1,2,3].filter(d=>!open[d]),walls=closed.filter(d=>bayOf(kit,c,d)!=='rail'),list=walls.length?walls:closed;
+    return list[(Math.floor((c.x+c.z)/3)&1)%list.length]===dir?'foot':null;
+  }
+  return c.h<3.2&&c.section!=='hall'&&stage!=='orchestra'&&stage!=='circus'?'head':null;
+}
 /** What stands at the end of every long view of a world, from the seed alone. */
 export function planEnds(layout:SectorLayout,seed:number,stage:StageId):End[]{
   const random=seededRandom(seed^END_STREAM),out:End[]=[],walls=new Map(layout.walls.map(w=>[w.x+','+w.z,w])),doors=new Set(layout.doors.map(d=>d.x+','+d.z));let last:EndSort|null=null;
@@ -41,8 +52,9 @@ export function planEnds(layout:SectorLayout,seed:number,stage:StageId):End[]{
     // Drawn for every end alike, so that a wall that a structure took does not shift the stream for all others.
     const roll=random(),pick=Math.floor(random()*1024),[dx,dz]=DIR[e.dir],x=e.x*4+dx*2,z=e.z*4+dz*2,c=layout.grid.get(e.x+','+e.z),wall=walls.get(x+','+z);
     if(!c||c.section==='structure'||layout.structures.at(e.x,e.z)>=0||!wall||wall.open||doors.has(x+','+z))continue;
+    const lamp=lampBefore(layout,stage,c,e.dir);if(lamp==='foot')continue;
     const open=stage==='parallel'&&parallelOpen(c.kind)||stage==='mountain'&&mountainOutdoor(c),free=open||c.kind==='cave'||c.kind==='field',works=c.kind==='yokocho'||c.kind==='factory'||c.kind==='cistern';
-    const may=SORTS.filter(k=>k!==last&&!(free&&(k==='shoji'||k==='alcove'))&&!(works&&k==='alcove'));
+    const may=SORTS.filter(k=>k!==last&&!((free||lamp)&&(k==='shoji'||k==='alcove'))&&!(works&&k==='alcove'));
     // In a hall the views end side by side on one wall: there the neighbours differ too, as far as five sorts go round.
     const beside=new Set(out.filter(o=>o.dir===e.dir&&Math.abs(o.x-e.x)+Math.abs(o.z-e.z)<=2).map(o=>o.sort)),other=may.filter(k=>!beside.has(k)),allowed=other.length?other:may,sort=allowed[Math.floor(roll*allowed.length)];last=sort;
     out.push({...e,sort,pick,free});
@@ -53,7 +65,7 @@ export function planEnds(layout:SectorLayout,seed:number,stage:StageId):End[]{
 /** Deals the four twins to ends with a plain wall, far from everybody who might be mistaken for one. */
 function placeTwins(ends:End[],layout:SectorLayout,stage:StageId,random:()=>number){
   const homes=maskHomes(layout),alleys=layout.cells.filter(c=>c.kind==='yokocho'),order=ends.map((e,i)=>({e,i,roll:random()})).sort((a,b)=>a.roll-b.roll),far=(e:End)=>{let d=Infinity;for(const c of alleys)d=Math.min(d,Math.hypot(c.x-e.x,c.z-e.z)*4);return d;};
-  const fit=order.filter(({e})=>{const c=layout.grid.get(e.x+','+e.z)!;return !e.free&&c.kind!=='yokocho'&&homes.every(h=>Math.hypot(h.x-e.x*4,h.z-e.z*4)>=TWIN_CLEAR.home)&&layout.plan.lanterns.every(([x,z])=>Math.abs(x-e.x)+Math.abs(z-e.z)>=TWIN_CLEAR.lantern);}).map(o=>({...o,far:Math.min(far(o.e),TWIN_CLEAR.home+GUARD_FROM_ALLEY)})).sort((a,b)=>b.far-a.far||a.roll-b.roll);
+  const fit=order.filter(({e})=>{const c=layout.grid.get(e.x+','+e.z)!;return !e.free&&c.kind!=='yokocho'&&!lampBefore(layout,stage,c,e.dir)&&homes.every(h=>Math.hypot(h.x-e.x*4,h.z-e.z*4)>=TWIN_CLEAR.home)&&layout.plan.lanterns.every(([x,z])=>Math.abs(x-e.x)+Math.abs(z-e.z)>=TWIN_CLEAR.lantern);}).map(o=>({...o,far:Math.min(far(o.e),TWIN_CLEAR.home+GUARD_FROM_ALLEY)})).sort((a,b)=>b.far-a.far||a.roll-b.roll);
   const taken:End[]=[],kinds=TWINS.map(k=>({k,roll:random()})).sort((a,b)=>a.roll-b.roll).map(o=>o.k);
   for(const {e} of fit){if(taken.length===kinds.length)break;if(taken.some(o=>Math.hypot(o.x-e.x,o.z-e.z)*4<TWIN_CLEAR.apart))continue;e.twin=kinds[taken.length];taken.push(e);}
 }
@@ -105,9 +117,9 @@ const ALL_BUT_BACK=(f:Wall)=>f.IN|f.LEFT|f.RIGHT|PY|NY;
 /** 床の間: a hollow with a scroll and one candle, kept for somebody who is late. */
 function alcove(f:Wall,e:End,look:EndLook){
   const {IN,plain}=f,top=Math.min(2.2,f.top),floor=.35,s=e.pick&1?1:-1,u=1.67,deep=.42;
-  f.box(0,(floor+top)/2,WALL+.01,1.8,top-floor,.02,look.back,IN);f.box(0,floor/2,1.60,1.8,floor,.26,look.shelf,IN|PY);f.box(0,floor-.045,1.465,1.8,.09,.03,look.frame,IN|PY|NY);
+  f.box(0,(floor+top)/2,WALL+.01,1.8,top-floor,.02,look.back,IN);f.box(0,floor/2,1.605,1.8,floor,.25,look.shelf,IN|PY);f.box(0,floor-.045,1.465,1.8,.09,.03,look.frame,IN|PY|NY);
   // One post is squared, the other is a tree as it grew.
-  f.box(-s*.96,top/2,u,.12,top,deep,look.frame,side(f));f.put(flat(round(.062,.078,top,plain?6:8),s*.955,top/2,1.53),look.shelf);f.box(s*.98,top/2,1.74,.12,top,.28,look.frame,side(f));
+  f.box(-s*.96,(top-.06)/2,u,.12,top-.06,deep,look.frame,side(f));f.put(flat(round(.062,.078,top,plain?6:8),s*.955,top/2,1.53),look.shelf);f.box(s*.98,top/2,1.74,.12,top,.28,look.frame,side(f));
   f.box(0,top+.01,u,2.12,.14,deep,look.frame,ALL_BUT_BACK(f));f.box(0,top-.20,1.60,1.80,.05,.16,look.shelf,IN|NY);
   const y=(floor+top)/2+.06,tall=Math.min(1.5,top-floor-.36);scroll(f,e.pick>>1,-s*.12,y,1.69,.45,tall);
   for(const a of [-1,1])f.box(-s*.12,y+a*tall/2,1.685,.53,.034,.034,look.frame,ALL_BUT_BACK(f));
@@ -141,7 +153,7 @@ function cups(f:Wall,e:End,look:EndLook){
   f.box(0,y-.10,1.448,.86,.24,.006,'linen',IN);
   // A little screen of paper keeps the draught from the flame, and carries it down the whole corridor.
   f.box(0,y+.205,1.68,.40,.33,.02,f.kit.parallel?'coolLight':'light',IN);for(const a of [-1,1])f.box(a*.21,y+.20,1.675,.022,.40,.03,look.frame,IN);
-  f.box(0,y+.385,1.675,.44,.022,.03,look.frame,IN);candle(f,look,0,y,1.60,.09);
+  f.box(0,y+.385,1.672,.44,.022,.03,look.frame,IN);candle(f,look,0,y,1.60,.09);
   for(let i=0;i<5;i++){
     const t=(i-2)*.225,u=i===2?1.49:1.55,g=round(.044,.029,.066,n);
     if(i===fallen)f.put(leaned(g,1.45,t+.02,y+.042,u),look.cup);
@@ -189,13 +201,13 @@ function kimono(f:Wall,e:End,look:EndLook){
   CLOTH.forEach(([y,w,d],j)=>{for(let i=0;i<=columns;i++){const a=i/columns*2-1,fold=Math.cos(a*Math.PI*3.5)*.012*(1-j/CLOTH.length);p.push(a*w,y,d*Math.sqrt(Math.max(0,1-a*a*.96))+fold);uv.push(a*w,y);if(i&&j){const q=j*(columns+1)+i,b=q-columns-1;index.push(b-1,b,q,b-1,q,q-1);}}});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();f.put(flat(g,0,0,u),'black');
   // Daylight between sleeve and body says that these are sleeves.
-  for(const a of [-1,1]){f.box(a*.4025,1.60,u,.285,.80,.05,'black',side(f)|NY);f.box(a*.29,1.87,u,.06,.27,.05,'black',f.IN|NY);f.put(flat(new THREE.CircleGeometry(.042,plain?8:12),a*.43,1.70,u-.0265),'linen');}
+  for(const a of [-1,1]){f.box(a*.4025,1.60,u,.285,.80,.05,'black',side(f)|NY);f.box(a*.29,1.87,u,.06,.27,.044,'black',f.IN|NY);f.put(flat(new THREE.CircleGeometry(.042,plain?8:12),a*.43,1.70,u-.0265),'linen');}
   f.put(flat(new THREE.CircleGeometry(.045,plain?8:12),0,1.88,u-.066),'linen');f.box(0,2.045,u,.23,.03,.09,'linen',side(f)|PY);f.box(0,1.32,u-.062,.545,.27,.012,'steel',side(f)|PY|NY);f.box(0,1.32,u-.070,.55,.022,.010,'linen',f.IN);
   f.put(flat(round(.013,.013,1.26,6).rotateZ(Math.PI/2),0,1.985,u),look.shelf);for(const a of [-1,1])f.box(a*.645,1.985,u,.035,.045,.045,'gold',ALL_BUT_BACK(f));
   for(const a of [-1,1]){f.box(a*.60,1.0,u+.03,.04,1.99,.04,look.shelf,side(f));f.box(a*.60,.03,1.59,.07,.06,.27,look.shelf,ALL_BUT_BACK(f));}
   f.box(0,.24,u+.03,1.2,.035,.03,look.shelf,f.IN|PY);
   // It hangs before lit paper: from afar one sees only its outline.
-  f.box(0,1.16,1.735,1.62,2.08,.01,'washiLit',f.IN);for(const a of [-1,1])f.box(a*.84,1.12,1.75,.07,2.24,.24,look.frame,side(f));f.box(0,2.20,1.75,1.75,.06,.24,look.frame,ALL_BUT_BACK(f));for(const t of [-.42,.42])f.box(t,1.16,1.722,.022,2.08,.016,look.frame,side(f));
+  f.box(0,1.16,1.735,1.62,2.08,.01,'washiLit',f.IN);for(const a of [-1,1])f.box(a*.84,1.085,1.75,.07,2.17,.24,look.frame,side(f));f.box(0,2.20,1.75,1.75,.06,.24,look.frame,ALL_BUT_BACK(f));for(const t of [-.42,.42])f.box(t,1.16,1.722,.022,2.08,.016,look.frame,side(f));
   f.fixture(.55,1.35,1.30,look.color,0,END_POWER);
 }
 /** A small cabinet for an image, its two doors open: nothing is in it. */

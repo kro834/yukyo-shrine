@@ -111,13 +111,13 @@ const placeFeet=(f:Frame,m:Memory,live:boolean,fresh:boolean,q:number)=>{
 
 export const stalker:Design={
  variants:2,
- build(s,variant){
+ *build(s,variant){
   const bone=(name:string,up:string|null,at:Vec)=>s.bone(name,up,at);bone('hips',null,JOINT.hips);bone('spine','hips',JOINT.spine);bone('chest','spine',JOINT.chest);bone('neck','chest',JOINT.neck);bone('head','neck',JOINT.head);
   const joints=SIDES.map(([k,d])=>{
    const shoulder=mirror(SHOULDER,d),wrist=mirror(WRIST,d),elbow=bend(shoulder,wrist,ARM,mirror(ELBOW_POLE,d)),hip=mirror(HIP,d),ankle=ankleAt(d),knee=bend(hip,ankle,LEG,mirror(KNEE_POLE,d));
    bone('arm'+k,'chest',shoulder);bone('fore'+k,'arm'+k,elbow);bone('hand'+k,'fore'+k,wrist);bone('thigh'+k,'hips',hip);bone('shin'+k,'thigh'+k,knee);bone('foot'+k,'shin'+k,ankle);return {elbow,wrist,knee,ankle,instep:instepAt(d)};});
   bone('apron','hips',APRON);for(const [name,a,at] of TAILS)bone(name,Math.abs(a)<1?'apron':'hips',at);ragBones(s);
-  trunk(s,variant);head(s);SIDES.forEach(([,d],i)=>{limbs(s,d,joints[i],variant);hand(s,d);foot(s,d);});rag(s,variant);
+  yield;trunk(s,variant);yield;head(s);SIDES.forEach(([,d],i)=>{limbs(s,d,joints[i],variant);hand(s,d);foot(s,d);});yield;rag(s,variant);
  },
  joints(r){
   for(const [k,d] of SIDES){r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,mirror(KNEE_POLE,d));r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,mirror(ELBOW_POLE,d));}

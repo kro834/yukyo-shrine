@@ -12,7 +12,8 @@ import {around,type Around} from './sazae-wall.ts';
 // 懸造り: a stage on crossed stilts over black water, half of it under a roof thrown against the rock, one gap in its rail.
 // Local metres: stage x −6…2, z −4…4, landing x −6…−2, z −8…−4, ramp in the column x 2…6 from the south.
 
-const B=1.3,TOP=3*B,DEEP=-.5,GAP={x:-4,z:-4,w:1.6} as const,WATER=-.17;
+const B=1.3,TOP=3*B,DEEP=-.5,/** Metres over the boards of the stage at which the map of the light changes storeys, and every upright its tone: there a rail, a
+ * ledge or the edge of a metal shoe lies on each of them. */SEAM=4.62-TOP,GAP={x:-4,z:-4,w:1.6} as const,WATER=-.17;
 /** `at`: column of the landing. Everything else keeps its place, so one builder serves the court of 霧嶺 as well. */
 function stage(foot:Dir,landing:Dir,at=0,rows:readonly string[]=['v##','ooo','ooo','##o']):Plan{
   const c=(i:number,j:number):CellAt=>[i+at,j],k=(i:number,j:number)=>(i+at)+','+j,level=flat(TOP),lifts:Record<string,Shape>={
@@ -74,11 +75,12 @@ function rail(b:Bench,l:Look,fine:boolean,h:Ground,p:readonly [number,number],q:
   at.forEach(([x,y,z],i)=>{
     const end=i===0||i===n;if(end&&!(i?last:first))return;
     const w=end?.15:.085,top=end?1.06:.9;b.box(x,y+top/2-.06,z,w,top+.12,w,l.rail,ALL&~(NY|PY));if(end)b.box(x,y+top+.05,z,.19,.1,.19,l.cap,ALL&~NY);
+    if(fine&&end&&Math.abs(y-TOP)<.02)b.box(x,TOP+SEAM-.02,z,.19,.07,.19,l.cap);
   });
   for(let i=0;i<n;){
     // As far as the slope stays the same it is one piece of wood.
     let k=i+1;while(k<n&&Math.abs((at[k+1][1]-at[k][1])-(at[i+1][1]-at[i][1]))<.004)k++;
-    for(const [y,w,t] of fine?[[.92,.10,.075],[.52,.05,.07],[.16,.06,.09]]:[[.92,.10,.09],[.42,.06,.12]])b.beam([at[i][0],at[i][1]+y,at[i][2]],[at[k][0],at[k][1]+y,at[k][2]],w,t,l.rail,false);
+    for(const [y,w,t] of fine?[[.92,.10,.075],[SEAM-.02,.11,.07],[.16,.06,.09]]:[[.92,.10,.09],[SEAM-.02,.12,.07]])b.beam([at[i][0],at[i][1]+y,at[i][2]],[at[k][0],at[k][1]+y,at[k][2]],w,t,l.rail,false);
     i=k;
   }
 }
@@ -145,7 +147,7 @@ function deck(b:Bench,l:Look,fine:boolean){
   for(const x of [-4,0])for(const z of [-2,2])b.box(x,TOP-.075,z,4,.02,4,'dark',NY);
   // Three boards that hang by one nail each: this is where it gives way, and people have gone.
   const hang=(x:number,drop:number,out:number,twist:number)=>b.beam([x,TOP-.05,-3.98],[x+twist,TOP-drop,-4-out],.22,.045,l.board);
-  hang(-4.5,.85,.42,.06);hang(-3.95,.5,.62,-.05);hang(-3.42,1.15,.2,.03);
+  hang(-4.5,.85,.42,.06);hang(-3.95,.5,.62,-.05);if(fine)hang(-3.42,1.15,.2,.03);
   // Light from below stands in the cracks.
   if(fine)for(const [x,z,d] of [[-4.86,-2.6,1.5],[-4.0,-2.35,1.9],[-3.14,-2.7,1.1]])b.box(x,TOP+.004,z,.022,.004,d,'light',PY);
 }
@@ -159,7 +161,7 @@ function stair(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground,water:number){
   b.box(5.88,(DEEP+TOP-1)/2,-3.8,.17,TOP-1-DEEP,.17,l.post,ALL&~(PY|NY));b.box(5.88,1.1,-1.9,.09,.17,3.7,l.tie,ALL&~NY);b.box(4,1.1,-3.8,3.7,.17,.09,l.tie,ALL&~NY);
   // The pier in which the stair turns carries the corner of the hall: a cabinet nobody has opened for long.
   b.box(2,(DEEP+TOP)/2,0,1,TOP-DEEP,1,l.kerb,ALL&~(PY|NY));b.box(2,TOP+1.1,0,.96,2.2,.96,l.back,ALL&~NY);
-  for(const y of [.12,2.2])b.box(2,TOP+y,0,1.08,.12,1.08,l.tie);
+  for(const y of fine?[.12,SEAM-.025,2.2]:[.12,2.2])b.box(2,TOP+y,0,1.08,y>.2&&y<2?.08:.12,1.08,l.tie);
   for(const [dx,dz] of fine?[[-1,0],[0,-1]]:[[-1,0]]){b.box(2+dx*.485,TOP+1.18,dz*.485,dx?.02:.62,1.3,dz?.02:.62,l.tie,ALL&~(PY|NY));b.box(2+dx*.5,TOP+1.18,dz*.5,dx?.012:.03,1.24,dz?.012:.03,l.cap,ALL);}
 }
 function rails(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground,deep:number){
@@ -170,7 +172,7 @@ function rails(b:Bench,l:Look,p:Placed,fine:boolean,h:Ground,deep:number){
   r([2.1,4],[2.1,7.9],1,0);r([2.1,.5],[2.1,4],1,0,false,false);
   if(foot!==1)b.box(6,(2.35+deep)/2,4,.94,2.35-deep,.94,l.kerb,ALL&~NY);
   // Two taller posts say that this is no hole in the rail but a place.
-  for(const x of [-4.8,-3.2]){b.box(x,TOP+.62,-4,.2,1.24,.2,l.post,ALL&~(PY|NY));b.box(x,TOP+1.29,-4,.27,.12,.27,l.cap);}
+  for(const x of [-4.8,-3.2]){b.box(x,TOP+.62,-4,.2,1.24,.2,l.post,ALL&~(PY|NY));b.box(x,TOP+1.29,-4,.27,.12,.27,l.cap);if(fine)b.box(x,TOP+SEAM-.025,-4,.25,.08,.25,l.cap);}
 }
 
 // ---- The hall ------------------------------------------------------------------------------------------------------
@@ -208,7 +210,7 @@ function* shell(b:Bench,l:Look,o:Shell):Generator<void>{
 /** Posts, ties and bracket sets that carry it; blinds half let down at the back, over them the dark. */
 function frame(b:Bench,l:Look,fine:boolean,brackets:boolean){
   const {ye}=HALL,head=ye-(brackets?.5:.14),xs=[-5.72,-2,1.72],zs=[0,3.75];
-  for(const x of xs)for(const z of zs)if(!(x>1&&z===0)){b.post(x,z,TOP,head,.15,l.post,false,fine?7:5);}
+  for(const x of xs)for(const z of zs)if(!(x>1&&z===0)){b.post(x,z,TOP,head,.15,l.post,false,fine?7:5);b.lathe(fine?[[.18,0],[.18,SEAM+.02],[.14,SEAM+.05]]:[[.19,0],[.15,SEAM+.04]],TOP,l.cap,fine?7:5,x,z);}
   b.box(2,(TOP+2.2+head)/2,0,.3,head-TOP-2.2,.3,l.post,ALL&~(PY|NY));
   for(const z of zs){b.box(-2,head-.14,z,7.8,.24,.12,l.tie,ALL&~(PX|NX));if(fine)b.box(-2,TOP+2.12,z,7.5,.1,.16,l.tie,ALL&~(PX|NX));}
   for(const x of [xs[0],xs[2]])b.box(x,head-.14,1.9,.12,.24,3.8,l.tie,ALL&~(PZ|NZ));

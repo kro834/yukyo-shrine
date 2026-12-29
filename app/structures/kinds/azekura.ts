@@ -80,7 +80,9 @@ function* underneath(b:Bench,p:Placed,look:Look,fine:boolean,random:()=>number):
   if(look.seals)hatch(b,fine);
   const mouths=openMouths(p).map(m=>m[2]);
   for(const d of SIDES){
-    const open=mouths.includes(d);
+    const open=mouths.includes(d),deep=HULL-.36;
+    // The ledge on top of the rim: whoever stands before it looks down behind its edge, and saw through the whole house there.
+    b.quad(look.rim,on(d,-RIM,RIM,DECK+.06),on(d,RIM,RIM,DECK+.06),on(d,deep,deep,DECK+.06),on(d,-deep,deep,DECK+.06));
     if(open){
       for(const e of [-1,1]){const [a,c]=e<0?[-RIM,-MOUTH-.1]:[MOUTH+.1,RIM];rim(b,look,d,a,c,RIM_LOW);skirt(b,look,d,a,c,fine,random);b.quad(look.rim,...(e<0?[on(d,c,RIM,RIM_LOW),on(d,c,HULL,RIM_LOW),on(d,c,HULL,CLEAR),on(d,c,RIM,CLEAR)] as const:[on(d,a,HULL,RIM_LOW),on(d,a,RIM,RIM_LOW),on(d,a,RIM,CLEAR),on(d,a,HULL,CLEAR)] as const));}
       rim(b,look,d,-MOUTH-.1,MOUTH+.1,CLEAR);

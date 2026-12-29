@@ -32,7 +32,7 @@ const bend=(r:Rig,k:Side,p:Stance)=>{
  const d=side(k);b('arm').rotation.set(p.arm-p.ahead*.34,0,d*p.out*.16);b('fore').rotation.set(p.elbow-p.ahead*.30,0,d*p.out*.30);
 };
 
-const build=(s:Sculpt,variant:number)=>{
+function* build(s:Sculpt,variant:number){
  const pale:Side=variant===1?'R':'L';
  for(const k of SIDES){const d=side(k),m=([x,y,z]:Vec):Vec=>[d*x,y,z];
   s.bone('hip'+k,null,[0,HIPS,0]);s.bone('spine'+k,'hip'+k,SPINE);s.bone('chest'+k,'spine'+k,CHEST);s.bone('neck'+k,'chest'+k,NECK);s.bone('head'+k,'neck'+k,HEAD);
@@ -40,10 +40,10 @@ const build=(s:Sculpt,variant:number)=>{
   s.bone('front'+k,'hip'+k,FRONT);s.bone('lap'+k,'hip'+k,[0,LAP,FRONT[2]]);s.bone('back'+k,'hip'+k,[0,.95,-.03]);}
  // The name of the void tells the pose which half is the pale one.
  const hollow=s.bone('void'+pale,null,[0,.02,0]);s.bone('thread',null,[0,.9,-.2]);
- for(const k of SIDES){const g:Page={s,k,d:side(k),pale:k===pale,few:s.detail<.8,bare:variant===2};coat(g);arm(g);leg(g);head(g);}
+ for(const k of SIDES){const g:Page={s,k,d:side(k),pale:k===pale,few:s.detail<.8,bare:variant===2};coat(g);arm(g);yield;leg(g);head(g);yield;}
  s.net({nu:1,nv:1,exact:true,flip:true,stuff:HOLE,occlusion:0,bind:hollow,at:(u,v,out)=>{out.set((u-.5)*.5,.02+1.96*v,0);}});
- sewn(s,pale,variant===2);
-};
+ yield;sewn(s,pale,variant===2);
+}
 /** What is only there when he is down: nine stitches across two bent backs, and the unprinted reverse of the sheet, which
  * has slid over everything pale. Both are laid where the struck body will be, because the thread has only one bone. */
 function sewn(s:Sculpt,pale:Side,bare:boolean){
@@ -145,7 +145,7 @@ function drape(r:Rig,k:Side,p:Stance){
 }
 
 function pose(f:Frame){
- const {rig:r,stride:w,e,dt}=f,pale:Side=r.has('voidL')?'L':'R',truth=e.facing+(e.gaze??0)-f.lead,ahead:Side=w.phase<.5?'R':'L';
+ const {rig:r,stride:w,e,dt}=f,pale:Side=r.has('voidL')?'L':'R',truth=f.yaw,ahead:Side=w.phase<.5?'R':'L';
  const woke=1.5*(.5-Math.sin(Math.asin(Math.max(-1,Math.min(1,2*f.sleep-1)))/3)),stand=f.stand?.why==='landed'?f.stand:null,landed=stand?(stand.whole-stand.left)/stand.whole*.8:-1;
  let m=MEMORY.get(r);
  // A struck body is not posed again until it may move, and has to go on from where it lies.

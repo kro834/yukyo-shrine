@@ -63,9 +63,9 @@ function habit(f:Frame){
 /** 三方: an offering stand where the head should be, dead level, open to three sides, and empty. */
 export const danger:Design={
  walk:gait(.99,.142,.40,.03),
- build(s){
-  robe(s);s.bone('stand','chest',[0,FOOT,0]);stand(s);PAPERS.forEach(([name,yaw],i)=>paper(s,name,yaw,i*3+1));
-  for(const [k,d] of SIDES)arm(s,k,d);
+ *build(s){
+  robe(s);s.bone('stand','chest',[0,FOOT,0]);yield;stand(s);PAPERS.forEach(([name,yaw],i)=>paper(s,name,yaw,i*3+1));
+  yield;for(const [k,d] of SIDES)arm(s,k,d);
  },
  joints(r){
   for(const [k,d] of SIDES)r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,[d,.45,0]);

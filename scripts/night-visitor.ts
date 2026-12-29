@@ -29,7 +29,7 @@ export class Visitor{
  readonly mine=new Flood();readonly theirs=new Flood();private readonly last:Last;
  private errand:Errand|null=null;private wait=0;private spin=0;private startled=0;private fleeing=false;private safeFor=9;private hiding=0;private calmUntil=0;private halt=0;private toss:number|null=null;private aiming=-1;private glance=0;private glanceAt=0;
  private readonly refused=new Map<string,number>();private readonly machineAt=new Map<string,number>();private readonly kana=new Map<number,string>();private readonly told=new Map<string,{colour:string;count:number|null;lean:number|null}>();
- private here:Floor=0;private cell=-1;private room=0;private rethink=0;private wardAt=-9;private duck=0;private rode=0;private kindle=0;private scan=0;private readFor=0;private readKey='';private dodged=0;private willing=true;private moved=0;private pacing=0;/** Where he came from, when he hides. */private watchful=0;private blockedAt=-9;private climb:Position|null=null;private flash:boolean;
+ private here:Floor=0;private cell=-1;private room=0;private rethink=0;private wardAt=-9;private duck=0;private rode=0;private kindle=0;private scan=0;private readFor=0;private readKey='';private dodged=0;private willing=true;private moved=0;private readonly pace:Position={x:0,z:0};private paceAt=0;private strodeAt=0;private pacing=0;/** Where he came from, when he hides. */private watchful=0;private blockedAt=-9;private climb:Position|null=null;private flash:boolean;
  constructor(world:World,who:Character,seed:number,flash=true){
   this.world=world;this.who=who;this.traits=TRAITS[who];this.flash=flash;this.eyes=new Eyes(world);this.feet=new Feet(world,this.eyes);this.sheet=new Sheet(()=>world.w.mapSource()!);
   this.random=seededRandom((Math.imul(seed,7919)^0xabc^who.length*0x51d)>>>0);this.last=new Last(this);
@@ -307,7 +307,7 @@ export class Visitor{
  follow(dt:number,run:boolean,gaze:number|null=null):boolean{
   const e=this.errand!,{route}=e,p=this.p;if(this.climb)return this.flight(dt);
   if(e.floor!==this.here)return false;
-  while(route.length&&(this.cell===route[0]&&(route.length>1||!e.end&&apart(p,middle(route[0]))<1.5)||route.length>1&&apart(p,middle(route[0]))<1.4))route.shift();
+  while(route.length&&(this.cell===route[0]&&route.length>1||(route.length>1||!e.end)&&apart(p,middle(route[0]))<1.5))route.shift();
   // He may already have come farther than the next cell.
   for(let k=Math.min(3,route.length-1);k>0;k--)if(route[k]===this.cell){route.splice(0,k);break;}
   if(e.kind==='plate'&&!route.length&&(!e.end||apart(p,e.end)<.5)){e.about??=this.inside();if(e.about.length){e.end=e.about.shift()!;return true;}}
@@ -317,7 +317,10 @@ export class Visitor{
    return e.kind==='lantern'||e.kind==='altar';
   }
   const way=[...route.slice(0,4).map(middle),...route.length<4&&e.end?[e.end]:[]],stray=run?0:(this.who==='careful'?.45:.3)*Math.sin(this.t*1.1);
-  if(this.feet.go(way,e.end&&route.length<2?.45:1.5,run,dt,gaze,stray)&&this.feet.stuck<1.1)return true;
+  // A point that cannot be reached to the inch would otherwise keep him standing beside it.
+  if(apart(p,this.pace)>.6||this.t-this.strodeAt>.12){this.pace.x=p.x;this.pace.z=p.z;this.paceAt=this.t;}else if(this.t-this.paceAt>2.2){this.paceAt=this.t;return this.balked(e,dt);}
+  this.strodeAt=this.t;
+  if(this.feet.go(way,e.end&&route.length<2?.4:1.2,run,dt,gaze,stray)&&this.feet.stuck<1.1)return true;
   return this.balked(e,dt);
  }
  /** Round the floor of the building he has come to: whatever can be worked there hangs or stands somewhere on it. */

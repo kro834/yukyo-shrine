@@ -43,8 +43,9 @@ test('no straight line of more than thirteen cells, the great stair, the railway
  const rail=(c:PlanCell)=>w.stage==='mountain'&&(Math.abs(c.x)===8||Math.abs(c.z)===46&&Math.abs(c.x)<=8),free=(x:number,z:number)=>{const c=plan.grid.get(key(x,z));return drawn(c)&&!['stair','rail','land'].includes(c.section)&&!(w.stage==='circus'&&c.building===12)&&!rail(c);};
  for(const c of plan.cells)for(const [dx,dz] of [[1,0],[0,1]]){if(!free(c.x,c.z)||free(c.x-dx,c.z-dz))continue;let n=1;while(free(c.x+dx*n,c.z+dz*n))n++;if(n>13)assert.fail(`${w.id}: ${n} cells from ${c.x},${c.z}`);}
 }));
-test('no two neighbours are drawn alike, and nothing high stands below the upper decks',()=>each((w,plan)=>{
+test('no two neighbours are drawn alike, no drawing stands more than four times, and nothing high stands below the upper decks',()=>each((w,plan)=>{
  plan.buildings.forEach((b,i)=>{if(b.form==='land')return;assert.ok(!(i%5&&plan.buildings[i-1].form===b.form)&&!(i>=5&&plan.buildings[i-5].form===b.form),w.id+' '+b.name);assert.ok(!b.under||!['nakaniwa','ohiroma','senbon','noboriro','sando'].includes(b.form),w.id+' '+b.name+' below a deck');});
+ const often=new Map<string,number>();for(const {form} of plan.buildings)if(form!=='land')often.set(form,(often.get(form)??0)+1);assert.ok(Math.max(...often.values())<=(w.stage==='outer'?5:4),w.id+' '+JSON.stringify([...often]));
  const named=plan.buildings.filter(b=>b.form!=='land').map(b=>b.name);assert.equal(new Set(named).size,named.length,w.id+': two places of one name');
 }));
 test('every join that was asked for is built, the bridge of the moon always, and no two buildings are joined twice over',()=>{
@@ -62,6 +63,16 @@ test('every join that was asked for is built, the bridge of the moon always, and
 test('eight pairs of buildings or more have a second bridge, with its landings five cells from those of the first',()=>each((w,plan)=>{
  const second=plan.bridges.filter(b=>b.second);assert.ok(second.length>=8,w.id+' '+second.length);
  for(const b of second){const one=plan.bridges.find(o=>!o.second&&o.a===b.a&&o.b===b.b)!;for(const end of ['from','to'] as const){const [x,z]=b[end],[u,v]=one[end],along=b.b===b.a+1?Math.abs(z-v):Math.abs(x-u);assert.ok(along>=5,`${w.id} ${b.a}:${b.b} ${along}`);}}
+}));
+test('whoever is followed finds another way after fourteen cells at most, on the mountain after eighteen',()=>each((w,plan,net)=>{
+ const far=steps(net,net.names.filter((_,i)=>net.next[i].length>=3)),most=w.stage==='mountain'?18:14;net.names.forEach((k,i)=>{if(far[i]<0||far[i]>most)assert.fail(`${w.id}: ${k} is ${far[i]} cells from any choice`);});
+}));
+test('a door stands in the middle of its side, below a ceiling that leaves room for its frame',()=>each((w,plan)=>{
+ for(const d of w.layout.doors){
+  for(const id of d.rooms??[]){const r=w.layout.rooms.find(r=>r.id===id)!,off=Math.abs(d.alongX?d.x-(r.x1+r.x2)*2:d.z-(r.z1+r.z2)*2);if(off>2.01)assert.fail(`${w.id}: ${d.id} is ${off} m beside the middle`);}
+  // The hotel and the parallel world have low ceilings everywhere, a lane has them by its nature.
+  if(w.stage!=='ultrareal'&&w.stage!=='parallel')for(const s of [-2,2]){const c=plan.grid.get(key(Math.round((d.x+(d.alongX?0:s))/4),Math.round((d.z+(d.alongX?s:0))/4)));if(c&&c.section!=='room'&&c.section!=='lane'&&c.h<3.45)assert.fail(`${w.id}: ${c.h} m before ${d.id}`);}
+ }
 }));
 test('two buildings side by side are never far apart on foot',()=>each((w,plan,net)=>{
  // From the way nearest to the middle of the one to that of the other.
@@ -85,6 +96,7 @@ test('every ceiling clears the tallest mask, and none rises into a deck',()=>eac
 }));
 test('no garden is a floor, every great court stands once, and every stone lantern stands in its garden',()=>each((w,plan)=>{
  for(const g of plan.gardens){for(const [x,z] of g.cells)if(plan.grid.has(key(x,z)))assert.fail(`${w.id}: garden on floor at ${x},${z}`);if(g.lamp)assert.ok(g.cells.some(([x,z])=>x===g.lamp![0]&&z===g.lamp![1]),w.id+': a lantern outside garden '+g.id);}
+ const {pool}=plan;if(pool)for(const u of [0,1])for(const v of [0,1])assert.ok(plan.gardens.some(g=>g.type==='court'&&g.cells.some(([x,z])=>x===(pool.x-2)/4+u&&z===(pool.z-2)/4+v)),w.id+': the pool on dry land');
  const great=plan.gardens.filter(g=>g.great).map(g=>g.motif);assert.equal(new Set(great).size,great.length,w.id+' '+great);
 }));
 test('only what has the night above it stands without a roof',()=>each((w,plan)=>{

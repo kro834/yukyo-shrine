@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {DIR} from '../app/corridor-plans.ts';
 import {BOARD,boardPlace,bridgeMouths,nameCard,nameParts,raiseBoards,scrollCard,SCROLLS,signPicture} from '../app/house/boards.ts';
-import {boatCeiling} from '../app/house/cells.ts';
+import {boatCeiling,buildCell} from '../app/house/cells.ts';
 import {END_POWER,maskHomes,planEnds,raiseEnds,TWIN_CLEAR,TWINS} from '../app/house/ends.ts';
 import {buildNarrow,lampSide,NICHE_POWER} from '../app/house/narrows.ts';
 import {NICHE} from '../app/narrow-interior.ts';
+import {raiseSections} from '../app/house/sections.ts';
+import {NX,NY,NZ,PX,PY,PZ} from '../app/static-batch.ts';
 import type {Kit} from '../app/build-kit.ts';
 import {gatedCells} from '../app/movers.ts';
 import {Doors,Enemies} from '../app/shrine-gameplay.ts';
@@ -26,9 +28,63 @@ test('nothing of a lining stands out of its plane or comes under 2.80 m over the
       const n=cells.get(Math.round((p.min[0]+p.max[0])/8)+','+Math.round((p.min[2]+p.max[2])/8));assert.ok(n,stage+': a piece outside every lined cell');
       const c=n.alongX?2:0,at=c?n.z:n.x,near=Math.max(p.min[c]-at,at-p.max[c]);
       if(near<.68)assert.ok(p.min[1]>=2.797,`${stage}: ${p.material} hangs at ${p.min[1].toFixed(3)} over the middle`);
-      // Stages with walls of their own have reliefs of a few centimetres, as they always had.
-      if(p.min[1]<2.3&&p.max[1]>.03)assert.ok(near>=(PLAIN.has(stage)?1.359:1.22),`${stage}: ${p.material} stands ${near.toFixed(3)} from the middle at ${p.min[1].toFixed(2)}`);
+      // Stages with walls of their own have reliefs of a few centimetres, as they always had. The rail of an alley's front (yokocho-front.ts) lies 6 mm before its wall.
+      const plane=!PLAIN.has(stage)?1.22:layout.grid.get(Math.round(n.x/4)+','+Math.round(n.z/4))!.kind==='yokocho'?1.353:1.359;
+      if(p.min[1]<2.3&&p.max[1]>.03)assert.ok(near>=plane,`${stage}: ${p.material} stands ${near.toFixed(3)} from the middle at ${p.min[1].toFixed(2)}`);
     }
+  }
+});
+/** Every upright or level face that is drawn of the boxes of one part, by the four metres in which the middle of its box lies. */
+type Box={material:string;min:number[];max:number[];faces:number};
+const SIDES=[[NX,PX],[NY,PY],[NZ,PZ]];
+function boxesOf(stage:(typeof STAGES)[number],seed:number,raise:(kit:Kit)=>Iterable<unknown>,mobile=false){
+  const cells=new Map<string,Box[]>(),put=(b:Box)=>{const k=Math.round((b.min[0]+b.max[0])/8)+','+Math.round((b.min[2]+b.max[2])/8);let l=cells.get(k);if(!l)cells.set(k,l=[]);l.push(b);};
+  const {layout}=raised(stage,seed,function*(kit){
+    const {batch}=kit,{box,board}=batch;
+    batch.box=(m,x,y,z,w,h,d,uv,faces=63,style)=>{put({material:m,min:[x-w/2,y-h/2,z-d/2],max:[x+w/2,y+h/2,z+d/2],faces});box.call(batch,m,x,y,z,w,h,d,uv,faces,style);};
+    batch.board=(m,axis,sign,plane,min,max,...rest)=>{const a=axis===0?1:0,c=axis===2?1:2,lo=[plane,plane,plane],hi=[plane,plane,plane];lo[a]=min[0];lo[c]=min[1];hi[a]=max[0];hi[c]=max[1];put({material:m,min:lo,max:hi,faces:SIDES[axis][sign>0?1:0]});board.call(batch,m,axis,sign,plane,min,max,...rest);};
+    yield* raise(kit);
+  },{mobile});
+  return {cells,layout};
+}
+test('no two faces of a lining or of the end of a view lie in one plane, where their grains would flicker',()=>{
+  for(const [stage,raise,mobile] of [['shrine',raiseNarrows,false],['shrine',raiseNarrows,true],['abyss',raiseNarrows,false],['shrine',raiseEnds,false],['abyss',raiseEnds,false],['outer',raiseEnds,true]] as const){
+    let area=0,worst=['',0] as [string,number];
+    for(const list of boxesOf(stage,1,raise,mobile).cells.values())for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)for(let x=0;x<3;x++)for(const s of [0,1]){
+      const a=list[i],b=list[j],pa=s?a.max[x]:a.min[x],pb=s?b.max[x]:b.min[x];if(!(a.faces&SIDES[x][s])||!(b.faces&SIDES[x][s])||Math.abs(pa-pb)>.0012)continue;
+      const [p,q]=[0,1,2].filter(v=>v!==x),wide=Math.min(a.max[p],b.max[p])-Math.max(a.min[p],b.min[p]),tall=Math.min(a.max[q],b.max[q])-Math.max(a.min[q],b.min[q]);if(wide<.004||tall<.004)continue;
+      const c=[0,0,0];c[p]=(Math.min(a.max[p],b.max[p])+Math.max(a.min[p],b.min[p]))/2;c[q]=(Math.min(a.max[q],b.max[q])+Math.max(a.min[q],b.min[q]))/2;c[x]=(s?Math.max(pa,pb):Math.min(pa,pb))+(s?.003:-.003);
+      if(list.some(o=>o!==a&&o!==b&&c.every((v,k)=>o.min[k]<v&&o.max[k]>v)))continue;
+      area+=wide*tall;if(wide*tall>worst[1])worst=[`${a.material} and ${b.material} at ${c.map(v=>v.toFixed(2))}`,wide*tall];
+    }
+    // What is left are slivers of a few square centimetres in dark corners.
+    assert.ok(area<.15&&worst[1]<.004,`${stage}: ${area.toFixed(2)} m2 in one plane, worst ${worst}`);
+  }
+});
+test('where a lining ends one never looks in behind its boards',()=>{
+  const {cells,layout}=boxesOf('outer',3,raiseNarrows),lined=new Set(layout.narrows.map(n=>n.x+','+n.z));let fronts=0,timber=0,lids=0;
+  for(const n of layout.narrows){
+    const c=layout.grid.get(n.x/4+','+n.z/4)!,list=cells.get(n.x/4+','+n.z/4)!,t=n.alongX?0:2,u=2-t,at=t?n.z:n.x,mid=u?n.z:n.x,alley=c.kind==='yokocho'&&!boatCeiling({stage:'outer',...flags('outer'),layout} as Kit,c);
+    for(const s of [-1,1] as const){
+      if(lined.has((n.x+(n.alongX?s*4:0))+','+(n.z+(n.alongX?0:s*4))))continue;
+      for(const sign of [-1,1]){
+        // The face that closes the wall at its end, seen from the crossing: from the corner post to the solid house behind.
+        const closed=list.some(b=>{const edge=s>0?b.max[t]-at:at-b.min[t],near=sign>0?b.min[u]-mid:mid-b.max[u],far=sign>0?b.max[u]-mid:mid-b.min[u];return edge>1.97&&edge<=2.0001&&!!(b.faces&SIDES[t][s>0?1:0])&&near<1.55&&near>1.36&&far>1.599&&b.min[1]<.01&&b.max[1]>(alley?2.9:c.h-.6);});
+        assert.ok(closed,`${c.kind} ${n.x/4},${n.z/4} towards ${s}: open on side ${sign}`);if(alley)fronts++;
+        if(!alley){const inner=list.some(b=>b.material==='wood'&&Math.abs((s>0?b.max[t]-at:at-b.min[t])-2)<.001&&b.max[t]-b.min[t]<.04&&!!(b.faces&SIDES[u][sign>0?0:1])&&b.max[1]-b.min[1]>2);assert.ok(!inner,'its edge lies behind the post, not in one plane with it');timber++;}
+      }
+    }
+    if(c.lamp&&!alley){const lid=list.find(b=>b.material==='dark'&&Math.abs(b.max[0]-b.min[0]-.28)<.001&&Math.abs(b.max[2]-b.min[2]-.28)<.001);assert.ok(lid&&lid.faces&PY,'the lid of an andon is closed above');lids++;}
+  }
+  assert.ok(fronts>4&&timber>4&&lids>2,`${fronts} fronts, ${timber} timber, ${lids} lids`);
+});
+test('no lamp of the gates or of a low cell stands in the end of a view',()=>{
+  const overlap=(a:Piece,b:Piece)=>Math.min(...[0,1,2].map(i=>Math.min(a.max[i],b.max[i])-Math.max(a.min[i],b.min[i])));
+  for(const [stage,seed] of [['abyss',1],['error',2],['circus',2],['shrine',1],['outer',2]] as const){
+    const layout=layoutOf(stage,seed),at=layout.plan.ends.map(e=>layout.grid.get(e.x+','+e.z)!).filter(c=>c?.lamp),ends=raised(stage,seed,raiseEnds).pieces;
+    const lamps=[...raised(stage,seed,function*(kit){for(const c of at){kit.stand(c.x,c.z);buildCell(kit,c);yield;}}).pieces,...raised(stage,seed,raiseSections).pieces].filter(p=>/light|glow|lit$/i.test(p.material)&&at.some(c=>Math.abs((p.min[0]+p.max[0])/2-c.x*4)<2&&Math.abs((p.min[2]+p.max[2])/2-c.z*4)<2));
+    assert.ok(lamps.length>0,stage);
+    for(const l of lamps)for(const p of ends)assert.ok(overlap(l,p)<.01,`${stage} ${seed}: a lamp at ${l.min.map(v=>v.toFixed(2))} stands in ${p.material}`);
   }
 });
 test('every lined cell with a lamp has one andon, low and in the wall, and the sides alternate',()=>{

@@ -152,7 +152,8 @@ function explore(r:Robot,p:Placed,used:Set<string>){
 for(const stage of STAGES)test(`${stage}: from the start on foot through every structure of the house, in at each mouth and out again`,t=>{
   for(const seed of [1,2,5,17]){
     const r=robot(stage,seed),used=new Set<string>();r.start('gallery');
-    for(const p of r.plan.placed)explore(r,p,used);
+    // 遠い家 has no mouth: it is a house one sees and never gets to.
+    for(const p of r.plan.placed)if(p.mouths.length)explore(r,p,used);
     assert.ok(r.go([cellCode(0,3)]),r.where()+': no way back to the start');
     t.diagnostic(`${stage} ${seed}: ${r.plan.placed.map(p=>p.kind).join(' ')} · ${Math.round(r.clock)} s · ${[...used].map(u=>u.replace(/^\d+/,'')).join(' ')} · eyes ${r.worst.toFixed(2)} m`);
   }

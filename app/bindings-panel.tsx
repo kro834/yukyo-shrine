@@ -1,12 +1,14 @@
 import {useEffect,useRef,useState,type ReactElement} from 'react';
 import {ACTIONS,ACTION_NAMES,assign,bindable,DEFAULT_BINDINGS,type ActionId,type Bindings,type Family,type Token} from './bindings';
+import {KeyCap} from './glyph';
 import {actionGlyph,padFamily,tokenGlyph,type Glyph,type PadFamily} from './input-glyphs';
 import type {Device} from './input-device';
 import type {MenuNav} from './menu-input';
 import {Segments} from './settings-panel';
-/** The sign of one key or button as it is printed on the thing in the player's hands. */
+/** The sign of one key or button as it is printed on the thing in the player's hands. The four face buttons look as they do in the night: a pad without a name is told by the place alone. */
 export function KeySign({glyph}:{glyph:Glyph}){
- return <span className="key-sign" data-shape={glyph.shape} role="img" aria-label={glyph.aria}>{glyph.shape==='place'?<i aria-hidden="true" data-place={glyph.place}/>:<b aria-hidden="true">{glyph.label}</b>}</span>;
+ if(glyph.shape==='place'||glyph.shape==='round')return <KeyCap glyph={glyph}/>;
+ return <span className="key-sign" data-shape={glyph.shape} role="img" aria-label={glyph.aria}><b aria-hidden="true">{glyph.label}</b></span>;
 }
 /** Names the pad that is connected, so that the signs match it; an unknown one gets signs that are true on every pad. */
 export function usePadFamily(choice:'auto'|PadFamily):PadFamily{

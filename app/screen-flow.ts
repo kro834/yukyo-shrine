@@ -20,7 +20,7 @@ const ROADS:Readonly<Record<Phase,Partial<Record<FlowEvent['type'],Phase>>>>={
  fault:{choose:'select',title:'title'},
 };
 /** The keys are the names of the steps in raiseWorld; a step without a name keeps the line that stands. */
-export const VEIL_LABELS:Readonly<Record<string,string>>={start:'回廊を組んでいます',batch:'回廊を組んでいます',dynamics:'襖を立てています',props:'襖を立てています',enemies:'闇を満たしています',beads:'闇を満たしています',lamps:'灯りをともしています',prepare:'灯りをともしています'};
+export const VEIL_LABELS:Readonly<Record<string,string>>={start:'回廊を組んでいます',batch:'回廊を組んでいます',dynamics:'襖を立てています',props:'襖を立てています',enemies:'闇を満たしています',beads:'闇を満たしています',air:'灯りをともしています',lamps:'灯りをともしています',prepare:'灯りをともしています'};
 export const FIRST_SESSION:Session={stage:'shrine',mode:'normal',replay:false};
 export const initialFlow=(session:Session=FIRST_SESSION):Flow=>({phase:'title',session,share:0,label:VEIL_LABELS.start,fault:null});
 export function flow(f:Flow,e:FlowEvent):Flow{

@@ -78,7 +78,7 @@ function tread(f:Frame,m:Memory){
 /** At the halt nothing is put right: the loaded stilt stands where it stood, and a foot in the air stays in the air. Struck, both drop.
  * The stride has already let go of the walk by then, so the places are those of the picture before, kept as places in the room. */
 function halt(f:Frame,m:Memory,entered:boolean,fresh:boolean,struckBefore:boolean){
- const e=f.e,yaw=e.facing+(e.gaze??0)-f.lead,c=Math.cos(yaw),n=Math.sin(yaw),size=f.stride.size,struck=f.read==='stunned',halted=f.read==='suspect'||struck;
+ const e=f.e,yaw=f.yaw,c=Math.cos(yaw),n=Math.sin(yaw),size=f.stride.size,struck=f.read==='stunned',halted=f.read==='suspect'||struck;
  const note=()=>m.feet.forEach((p,i)=>{const q=m.last[i];q.x=e.position.x+(p.x*c+p.z*n)*size;q.z=e.position.z+(p.z*c-p.x*n)*size;q.y=p.y;});
  if(fresh)note();
  if(entered&&halted){const high=m.last[0].y>m.last[1].y?0:1;m.froze=1;m.held=f.t-f.dt;m.stop.x=e.position.x;m.stop.z=e.position.z;m.last.forEach((p,i)=>Object.assign(m.spots[i],p,{down:struck||i!==high||p.y<.16}));m.off.forEach(o=>{o.left=0;});}
@@ -111,14 +111,14 @@ const frame=(r:Rig,name:string)=>r.frames[r.names.indexOf(name)];
 
 export const watcher:Design={
  variants:2,
- build(s,variant){
+ *build(s,variant){
   const d=variant?-1:1,X=.150;
   s.bone('hips',null,[0,1.42,0]);s.bone('spine','hips',[0,1.53,0]);s.bone('chest','spine',[0,1.76,0]);s.bone('neck','chest',[0,2.045,0]);s.bone('cabinet','neck',[0,NECK_TOP,0]);
   s.bone('leafOver','cabinet',leafAt(d,true));s.bone('leafUnder','cabinet',leafAt(d,false));const [kx,ky,kz]=KNOT(d);s.bone('cordA','leafOver',[kx+d*.002,ky-.010,kz+.005]);s.bone('cordB','leafOver',[kx+d*.002,ky-.010,kz-.005]);
   for(const [which,k] of [['Long',d],['Short',-d]] as const){const [top,elbow,wrist]=which==='Long'?REACH.long:REACH.short;s.bone('arm'+which,'chest',[k*X,top,0]);s.bone('fore'+which,'arm'+which,[k*X,elbow,-.006]);s.bone('hand'+which,'fore'+which,[k*X,wrist,0]);}
   for(const [k,side] of [['L',1],['R',-1]] as const){s.bone('thigh'+k,'hips',[side*HIP.x,HIP.y,0]);s.bone('shin'+k,'thigh'+k,[side*HIP.x,KNEE,0]);s.bone('foot'+k,'shin'+k,[side*.12,TIP,0]);}
   s.bone('strawL','shinL',[.166,.594,-.009]);SKIRT.bones(s);
-  cabinet(s,d,variant);leaves(s,d);neck(s);robe(s,d);arm(s,'Long',d);arm(s,'Short',-d);stilt(s,'L',1);stilt(s,'R',-1);
+  yield;cabinet(s,d,variant);yield;leaves(s,d);yield;neck(s);yield;robe(s,d);yield;arm(s,'Long',d);yield;arm(s,'Short',-d);yield;stilt(s,'L',1);yield;stilt(s,'R',-1);
  },
  joints(r){
   for(const k of ['L','R'])r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);for(const k of ['Long','Short'])r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,[0,0,-1]);

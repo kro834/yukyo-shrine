@@ -6,7 +6,7 @@ import {hand,head} from './_wrath-head.ts';
 import {pose} from './_wrath-pose.ts';
 
 export const wrath:Design={
- build(s){
+ *build(s){
   s.bone('hips',null,[0,1.02,0]);s.bone('spine','hips',[0,1.12,0]);s.bone('chest','spine',[0,1.36,0]);s.bone('neck','chest',[0,1.95,0]);s.bone('head','neck',[0,2.06,.02]);
   s.bone('armR','chest',[-.36,1.78,0]);s.bone('foreR','armR',[-.44,1.36,0]);s.bone('handR','foreR',[-.40,.98,0]);s.bone('fingersA','handR',[-.43,.856,.004]);s.bone('fingersB','handR',[-.37,.856,.004]);s.bone('thumb','handR',[-.446,.940,.010]);s.bone('foreR-back','foreR',[-.42,1.15,-.05]);
   s.bone('armL','chest',[.36,1.80,0]);s.bone('stump','armL',[.445,1.57,0]);
@@ -16,7 +16,7 @@ export const wrath:Design={
   }
   s.bone('jaw','head',[0,2.150,.030]);for(let i=0;i<4;i++)s.bone('scarf'+i,'chest',[[-.38,-.13,.11,.35][i],1.92,0]);
   for(const [name,a] of PLATES)s.bone('skirt-'+name,'hips',[Math.sin(a)*.29,1.075,Math.cos(a)*.21]);
-  trunk(s);arms(s);leg(s,'L');leg(s,'R');skirt(s);scarf(s);head(s);hand(s,[-.40,.98,0],1.24);
+  yield;trunk(s);yield;arms(s);yield;leg(s,'L');yield;leg(s,'R');yield;skirt(s);yield;scarf(s);yield;head(s);yield;hand(s,[-.40,.98,0],1.24);
  },
  joints(r){for(const k of ['L','R'])r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);r.limb('armR','armR','foreR','handR',[-1,0,-.3]);},
  /** The two halves of its step are not alike: it limps on the piece of rock under its left sole. */

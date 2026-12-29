@@ -6,6 +6,7 @@ import {ALL,NX,NY,NZ,PX,PY,PZ} from '../../static-batch.ts';
 import {areaLamp} from '../../stage-look.ts';
 import {bench,type Bench,type P3} from '../joinery.ts';
 import {planLift} from '../lift.ts';
+import {frameTop} from '../../house/walls.ts';
 import {box,DIR,plan} from '../plan.ts';
 import type {MoverPart} from '../movers.ts';
 import type {Kind,Placed,Rule,RuleContext,Shape,Skin} from '../types.ts';
@@ -17,8 +18,6 @@ import {facing,gone} from './court-hanging.ts';
 
 /** Inner face of the walls, height of the lintel, of the ceiling, of the eaves and of the ridge. */
 const U=5.82,V=7.82,LINTEL=7,CEILING=9.1,EAVE=8.4,RIDGE=13.4;
-/** The house's own sliding doors end here, frame included; above it both faces of the wall are ours. */
-const leafOf=(stage:StageId)=>stage==='ultrareal'?3.1:stage==='parallel'?2.93:3.4;
 /** The bed lies between the lines on which people walk from door to door; whoever crosses it wades over a soft mound. */
 const BED={u:2,half:1.95,long:4,pitch:.15};
 /** The hollow under the turned quilt: a crouched body fits, open to the east and to the south. */
@@ -26,7 +25,8 @@ const DEN=[.9,-1.25,3.25,1.5] as const,CLEAR=1.15;
 const LAMP={u:-5.25,v:-7.2},TRAY={u:5.13,v:0},FIRE={u:-5.22,v:4},CUSHION={u:-2,v:-4},CORD={u:-2,v:.2},SCREEN={u:2,v:-4.4,w:2.9};
 const MOON='#A9BEE0',EMBER='#FF8C4C';
 /** Light is kept by storeys, and the second begins halfway up these walls. Every lamp of the room has its image in that border, or
- * the light would end on paper and plaster as if cut with a ruler. */
+ * the light would end on paper and plaster as if cut with a ruler. Nor may an upper one hang over the bed: over a floor with a height of its
+ * own the game counts it to the ground storey. */
 const imaged=(y:number)=>2*4.62-y;
 /** The full quilt ends just under 1.1 m: from there on the runtime takes a gate for a wall of the house and hides rooms behind it. */
 const SOFT=1.095;
@@ -77,7 +77,7 @@ function stick(b:Bench,w:Bay,key:MaterialKey,a:number,y:number,wide:number,high:
   b.box(p[0],y,p[2],w.nu?deep:wide,high,w.nu?wide:deep,key,ALL&~back);
 }
 function* walls(b:Bench,bays:readonly Bay[],skin:Skin,cloth:Cloth):Generator<void>{
-  const {fine}=skin,leaf=leafOf(skin.stage);
+  const {fine}=skin,leaf=frameTop(skin.stage);
   for(const w of bays){
     const foot=w.door?leaf:0;
     if(w.nu>0){
@@ -101,8 +101,9 @@ function* walls(b:Bench,bays:readonly Bay[],skin:Skin,cloth:Cloth):Generator<voi
   b.done();yield;
 }
 function floorAndCeiling(b:Bench,skin:Skin){
-  // Six mats: drawn as sheets, because a box of this material is laid out in mats of the ordinary size.
-  for(let i=0;i<3;i++)for(let j=0;j<2;j++){const u=(i-1)*3.94,v=(j-.5)*7.9,h=3.92/2,q=(x0:number,x1:number,y:number,key:MaterialKey)=>facing(b,key,[[x0,y,v-3.94],[x1,y,v-3.94],[x1,y,v+3.94],[x0,y,v+3.94]],[0,1,0]);
+  // Six mats: drawn as sheets, because a box of this material is laid out in mats of the ordinary size. They touch: through a slit of
+  // two centimetres the pale ground under the house shone in white dashes.
+  for(let i=0;i<3;i++)for(let j=0;j<2;j++){const u=(i-1)*3.94,v=(j-.5)*7.9,h=3.94/2,q=(x0:number,x1:number,y:number,key:MaterialKey)=>facing(b,key,[[x0,y,v-3.95],[x1,y,v-3.95],[x1,y,v+3.95],[x0,y,v+3.95]],[0,1,0]);
     q(u-h,u+h,.004,clothOf(skin.stage).mat);for(const s of [-1,1])q(u+s*h-(s>0?.2:0),u+s*h+(s>0?0:.2),.012,'tatamiTrim');}
   facing(b,'planks',[[-U,CEILING,-V],[U,CEILING,-V],[U,CEILING,V],[-U,CEILING,V]],[0,-1,0]);
   for(let k=1;k<(skin.fine?7:3);k++){const v=-V+2*V*k/(skin.fine?7:3);b.beam([-U,CEILING-.09,v],[U,CEILING-.09,v],.16,.18,'dark',false,false);}
@@ -113,7 +114,7 @@ function floorAndCeiling(b:Bench,skin:Skin){
 function* outside(b:Bench,bays:readonly Bay[],skin:Skin,cloth:Cloth):Generator<void>{
   const {fine}=skin,far=skin.stage==='outer';
   for(const w of bays){
-    const front=w.nu>0,foot=w.door?leafOf(skin.stage):w.beyond?3.3:0,skinned=-.2;
+    const front=w.nu>0,foot=w.door?frameTop(skin.stage):w.beyond?3.3:0,skinned=-.2;
     if(front){sheet(b,w,'dark',-2,2,0,1.25,skinned,true);sheet(b,w,'washiLit',-2,2,1.25,LINTEL,skinned,true);sheet(b,w,'plaster',-2,2,LINTEL,EAVE,skinned,true);
       for(const a of fine?[-1,0,1]:[0])stick(b,w,'dark',a,(1.3+LINTEL)/2,.08,LINTEL-1.3,skinned,.06,true);for(let k=1;k<(fine?6:4);k++)stick(b,w,'dark',0,1.25+(LINTEL-1.25)*k/(fine?6:4),4,.08,skinned,.05,true);
       stick(b,w,'dark',0,LINTEL+.1,4,.3,skinned,.14,true);stick(b,w,'dark',2,LINTEL/2,.34,LINTEL,skinned,.16,true);}
@@ -196,7 +197,9 @@ function* things(b:Bench,skin:Skin,cloth:Cloth):Generator<void>{
     for(const s of [-1,1])for(const t of [-1,1])b.box(u+s*.5,1.6,v+t*.5,.09,3.2,.09,'dark');if(fine)for(const y of [1.3,2.1])b.box(u,y,v,1.03,.05,1.03,'dark');
     b.fixture(u+.62,2.95,v+.62,color,12,'grand');b.fixture(u+.62,imaged(2.95),v+.62,color,11,'grand-high');}
   // What comes through seven metres of paper is colder than any lamp, and it does not go out with the second bell.
-  for(const v of [-4.1,4.1]){b.fixture(U-1.1,2.8,v,MOON,4.5);b.fixture(U-1.1,imaged(2.8),v,MOON,4.1);}b.fixture(FIRE.u,1.35,FIRE.v,EMBER,2.4);
+  for(const v of [-4.1,4.1]){b.fixture(U-1.1,2.8,v,MOON,6);b.fixture(U-1.1,imaged(2.8),v,MOON,6);}
+  // The embers shine out over the front edge of their box: straight above it their image would paint a red spot under the ceiling.
+  for(const y of [1.35,imaged(1.35)])b.fixture(FIRE.u+.75,y,FIRE.v,EMBER,2.4);
   // 膳: supper, served to somebody who has not come yet. Legs, tray, rim.
   {const {u,v}=TRAY,t=.45;b.box(u,t-.05,v,1.2,.07,1.2,cloth.lacquer);for(const s of [-1,1]){b.box(u+s*.45,.18,v,.08,.36,1,cloth.lacquer,ALL&~(PY|NY));b.box(u+s*.575,t+.02,v,.05,.09,1.2,cloth.lacquer);b.box(u,t+.02,v+s*.575,1.1,.09,.05,cloth.lacquer);}
     const bowl=(x:number,z:number,r:number,h:number,key:MaterialKey)=>b.lathe([[r*.46,0],[r*.46,h*.14],[r*.86,h*.5],[r,h],[r*.93,h],[r*.78,h*.55],[0,h*.5]],t-.01,key,fine?16:7,x,z);

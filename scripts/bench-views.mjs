@@ -1,13 +1,15 @@
 /** Counts what a frame costs at the ten viewpoints of the baseline, and holds it against the budgets of the release.
  *
  *   node scripts/bench-views.mjs [--stage shrine,outer|all] [--quality high,low] [--base http://localhost:5176]
- *        [--before http://localhost:5173|before.json] [--save now.json] [--seed 17] [--views 10] [--steps 600] [--verbose]
+ *        [--before http://localhost:5173|before.json] [--save now.json] [--seed 17] [--views 10] [--steps 600] [--counts] [--verbose]
  *   node scripts/bench-views.mjs --sheet nine.png [--stage all] [--quality high] [--set stages|gate] [--width 640]
  *
  * Counts do not depend on the machine. Times are thread times, so a busy machine changes them little; the load is printed
- * beside them. The exit code is 1 when a budget is broken. --sheet photographs the stages instead: three views of each, or
- * with --set gate the 22 views that scripts/picture-gate.py judges; the single pictures land in a folder beside the sheet. */
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+ * beside them. With --counts the graphics driver is asked for nothing: the counts stay exact and come sooner, but render()
+ * then lacks the driver's share and is not judged. The exit code is 1 when a budget is broken.
+ * --sheet photographs the stages instead: three views of each, or with --set gate the 22 views that scripts/picture-gate.py
+ * judges; the single pictures land in a folder beside the sheet, and --stage takes some of them again. */
+import {mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {cpus,loadavg} from 'node:os';
 import path from 'node:path';
 import {contactSheet,metricsOf,openBench} from './lib/browser.mjs';
@@ -51,7 +53,7 @@ const viewpoints=(page,count,wanted)=>page.evaluate(({count,wanted})=>{
 /** On a crowded machine the kernel ends the browser first; that is no result, so the work starts again. */
 async function patient(work){for(let i=0;;i++)try{return await work();}catch(e){if(i===2||!/crashed|closed/.test(e.message))throw e;console.log('  the browser was killed, once more');await new Promise(r=>setTimeout(r,8000));}}
 async function measure(url,stage,quality,wanted){
- const b=await openBench({base:url,width:960,height:540});
+ const b=await openBench({base:url,width:960,height:540,blind:flag('counts')});
  try{
   const made=await raise(b,stage,quality,'normal');await instrument(b.page);const spots=await viewpoints(b.page,count,wanted),views=[],cpu=async(fn,arg)=>{const a=(await metricsOf(b.cdp)).TaskDuration,v=await b.page.evaluate(fn,arg);return [v,((await metricsOf(b.cdp)).TaskDuration-a)*1000];};
   let idle=Infinity;for(let i=0;i<4;i++)idle=Math.min(idle,(await cpu(()=>0))[1]);
@@ -63,22 +65,25 @@ async function measure(url,stage,quality,wanted){
    views.push({...v,...q,ms:Math.max(0,ms-idle)/N});
   }
   // Steps are taken where the last view stands, with the masks awake and the visitor walking on the spot.
-  const [walk,all]=await cpu(n=>{const w=window.w,ms=new Float64Array(n),heap=performance.memory;for(let i=0;i<120;i++)w.step(1/60);window.gc?.();const before=heap?.usedJSHeapSize??0;for(let i=0;i<60;i++){w.move(0,i%2?1:-1,0,false,1/60);w.step(1/60);}const garbage=((heap?.usedJSHeapSize??0)-before)/60/1024;w.drainCues();
-   for(let i=0;i<n;i++){const t=performance.now();w.move(0,i%2?1:-1,0,false,1/60);w.step(1/60);ms[i]=performance.now()-t;if(i%60===59)w.drainCues();}const wall=ms.reduce((a,b)=>a+b,0);ms.sort();return {wall,p50:ms[n>>1],p99:ms[Math.floor(n*.99)],garbage,programs:w.renderer.info.programs.length};},steps);
+  // The heap is read over the protocol, since the page's own number stands still for 50 ms at a time.
+  const pace=n=>b.page.evaluate(n=>{const w=window.w;for(let i=0;i<n;i++){w.move(0,i%2?1:-1,0,false,1/60);w.step(1/60);}w.drainCues();},n),heap=async()=>(await b.cdp.send('Runtime.getHeapUsage')).usedSize/1024;
+  await pace(120);await b.page.evaluate(()=>window.gc?.());const h0=await heap();await pace(60);const garbage=Math.max(0,await heap()-h0)/60;
+  const [walk,all]=await cpu(n=>{const w=window.w,ms=new Float64Array(n);
+   for(let i=0;i<n;i++){const t=performance.now();w.move(0,i%2?1:-1,0,false,1/60);w.step(1/60);ms[i]=performance.now()-t;if(i%60===59)w.drainCues();}const wall=ms.reduce((a,b)=>a+b,0);ms.sort();return {wall,p50:ms[n>>1],p99:ms[Math.floor(n*.99)],programs:w.renderer.info.programs.length};},steps);
   const mean=k=>views.reduce((s,v)=>s+v[k],0)/views.length,max=k=>Math.max(...views.map(v=>v[k]));
-  const row={stage,quality,built:made.built,cpu:made.cpu,programs:made.programs,later:walk.programs-made.programs,calls:[mean('calls'),max('calls')],triangles:mean('triangles')/1e6,scene:max('scene'),screen:max('screen'),render:[mean('ms'),max('ms')],step:{mean:Math.max(0,all-idle)/(steps+180),p99:walk.p99,p50:walk.p50,garbage:walk.garbage},load:load(),views};
+  const row={stage,quality,counts:flag('counts'),built:made.built,cpu:made.cpu,programs:made.programs,later:walk.programs-made.programs,calls:[mean('calls'),max('calls')],triangles:mean('triangles')/1e6,scene:max('scene'),screen:max('screen'),render:[mean('ms'),max('ms')],step:{mean:Math.max(0,all-idle)/steps,p99:walk.p99,p50:walk.p50,garbage},load:load(),views};
   if(b.troubles.length)row.troubles=b.troubles.slice(0,6);return row;
  }finally{await b.close();}
 }
 const n1=v=>v.toFixed(v<10?2:1),k=v=>Math.round(v).toString(),cell=(s,w)=>String(s).padStart(w);
 /** One line per number: what it was, what it is, what it may be. */
 function report(now,was){
- const g=BUDGET[now.quality],s=now.stage==='shrine',rows=[],add=(name,get,limit,show,hard=true)=>{const v=get(now),over=limit!==undefined&&v>limit*1.0005;rows.push({name,was:was?show(get(was)):'',now:show(v),limit:limit===undefined?'':show(limit),mark:limit===undefined?'':!over?'ok':hard?'OVER':'over, busy machine',bad:over&&hard,part:was&&get(was)>0?Math.round(v/get(was)*100)+' %':''});};
+ const g=BUDGET[now.quality],s=now.stage==='shrine',rows=[],add=(name,get,limit,show,hard=true)=>{const v=get(now),over=limit!==undefined&&v>limit*1.0005;rows.push({name,was:was?show(get(was)):'',now:show(v),limit:limit===undefined?'':show(limit),mark:limit===undefined?'':!over?'ok':hard?'OVER':'over, not judged here',bad:over&&hard,part:was&&get(was)>0?Math.round(v/get(was)*100)+' %':''});};
  add('draw calls, mean',r=>r.calls[0],g.calls[0],k);add('draw calls, most',r=>r.calls[1],g.calls[1],k);add('triangles, mean (M)',r=>r.triangles,g.triangles,v=>v.toFixed(2));add('scene passes, most',r=>r.scene,g.scene,k);add('screen passes, most',r=>r.screen,g.screen,k);
- add('render() JS, mean ms',r=>r.render[0],g.render?.[0],n1);add('render() JS, most ms',r=>r.render[1],g.render?.[1],n1);add('step(), mean ms',r=>r.step.mean,STEP.mean,n1);
+ add('render() JS, mean ms',r=>r.render[0],g.render?.[0],n1,!now.counts);add('render() JS, most ms',r=>r.render[1],g.render?.[1],n1,!now.counts);add('step(), mean ms',r=>r.step.mean,STEP.mean,n1);
  // The slowest hundredth is wall time and means nothing while other programs take the processor away.
  add('step(), p99 ms',r=>r.step.p99,STEP.p99,n1,now.load<.6);add('garbage per step (KB)',r=>r.step.garbage,STEP.garbage,k);add('programs',r=>r.programs,undefined,k);add('programs built while looking',r=>r.later,0,k);add('building, thread ms',r=>r.cpu,undefined,k);
- console.log('\n'+now.stage+', '+now.quality+(s?'':' (budgets are those of the shrine)')+', load '+now.load.toFixed(1)+' per core');console.log(cell('',30)+(was?cell('before',10):'')+cell('now',10)+(was?cell('of it',8):'')+cell('budget',10));
+ console.log('\n'+now.stage+', '+now.quality+(s?'':' (budgets are those of the shrine)')+(now.counts?', counts only':'')+', load '+now.load.toFixed(1)+' per core');console.log(cell('',30)+(was?cell('before',10):'')+cell('now',10)+(was?cell('of it',8):'')+cell('budget',10));
  for(const r of rows)console.log(cell(r.name,30)+(was?cell(r.was,10):'')+cell(r.now,10)+(was?cell(r.part,8):'')+cell(r.limit,10)+(r.mark?'  '+r.mark:''));
  const moved=now.views.filter(v=>v.moved);if(moved.length)console.log('  '+moved.length+' views had to move by up to '+Math.max(...moved.map(v=>v.moved))+' m, the plan of the place has changed');
  if(flag('verbose'))for(const v of now.views)console.log('   '+cell(v.kind,9)+cell(Math.round(v.x),6)+cell(Math.round(v.z),6)+cell(v.calls,7)+' calls'+cell((v.triangles/1e6).toFixed(2),7)+' M '+cell(v.scene,3)+' scene '+cell(v.shadowCalls,4)+' shadow calls '+cell(v.screen,3)+' screen '+cell(n1(v.ms),7)+' ms');
@@ -87,11 +92,12 @@ function report(now,was){
 }
 
 // --- Pictures ----------------------------------------------------------------------------------------------------------
-const THREE_EACH={shrine:[['passage',0],['room',0],['yokocho',0,true]],outer:[['field',0],['yokocho',0],['field',2,true]],abyss:[['cave',0],['cistern',0],['cave',2,true]],circus:[['passage',0],['room',2],['hall',0,true]],orchestra:[['passage',0],['hall',0],['room',2,true]],mountain:[['field',0],['cave',0],['hall',1,true]],parallel:[['passage',0],['hall',1],['field',0,true]],ultrareal:[['passage',0],['hall',1],['room',3,true]],error:[['passage',0],['hall',0],['room',0,true]]};
+const THREE_EACH={shrine:[['passage',0],['room',0],['yokocho',0,true]],outer:[['field',0],['yokocho',0],['field',2,true]],abyss:[['cave',0],['cistern',0],['cave',2,true]],circus:[['field',0],['room',2],['hall',0,true]],orchestra:[['passage',0],['hall',0],['room',2,true]],mountain:[['field',0],['cave',0],['hall',1,true]],parallel:[['passage',0],['hall',1],['field',0,true]],ultrareal:[['passage',0],['hall',1],['room',3,true]],error:[['passage',0],['hall',0],['room',0,true]]};
 const GATE={shrine:['bath','cave','passage','room','shop','yokocho'],outer:['field','yokocho'],abyss:['cave','cistern'],circus:['field','room'],orchestra:['passage','room'],mountain:['cave','field'],parallel:['field','hall'],ultrareal:['passage','room'],error:['passage','room']};
 async function photograph(file){
  const wide=Number(opt('width','640')),quality=levels[0],gate=opt('set','stages')==='gate',folder=file.replace(/\.png$/,'')+'-views';mkdirSync(folder,{recursive:true});
- const pictures=[];let faults=0;
+ // Stages that are not asked for keep the pictures of an earlier call, so a single one can be taken again.
+ const stageOf=p=>STAGES.indexOf(p.label.split('-')[0]),pictures=readdirSync(folder).filter(f=>f.endsWith('.png')).sort().map(f=>({label:f.slice(0,-4),file:path.join(folder,f)})).filter(p=>stageOf(p)>=0&&!stages.includes(STAGES[stageOf(p)])).map(p=>({...p,data:readFileSync(p.file)}));let faults=0;
  const shoot=async stage=>{
   const began=Date.now(),got=[],b=await openBench({base,width:wide,height:Math.round(wide*9/16)});
   try{
@@ -114,7 +120,7 @@ async function photograph(file){
  for(const stage of stages){
   try{const {got,bad}=await patient(()=>shoot(stage));pictures.push(...got);if(bad)faults++;}catch(e){faults++;console.log(stage+': '+e.message.split('\n')[0]);}
   // The sheet grows stage by stage: whoever waits can look at it, and a crash later on loses nothing.
-  if(pictures.length){const s=await openBench({base,width:200,height:200});try{await contactSheet(s.context,pictures,{columns:gate?4:3,width:Math.min(wide,560),file});}finally{await s.close();}}
+  if(pictures.length){const s=await openBench({base,width:200,height:200});try{await contactSheet(s.context,pictures.sort((a,b)=>stageOf(a)-stageOf(b)),{columns:gate?4:3,width:Math.min(wide,560),file});}finally{await s.close();}}
  }
  console.log(pictures.length+' pictures, '+file);return faults;
 }

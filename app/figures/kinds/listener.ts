@@ -182,14 +182,14 @@ function legs(f:Frame,r:Rig,heed:number,down:number,kneel:number,high:number){
 }
 export const listener:Design={
  variants:2,feet:HOMES,walk:gait(1.03,.135,.42,.10,{plant:.345}),pose,
- build(s,variant){
+ *build(s,variant){
   const high=variant?-1:1,arms={L:arm(1,high>0),R:arm(-1,high<0)};skeleton(s,arms);
-  tunic(s,high,variant?.06:0);
+  yield;tunic(s,high,variant?.06:0);
   // A long neck of tendons, held forward.
-  s.loft([{at:[0,1.440,.036],rx:.056,rz:.052},{at:[0,1.490,.052],rx:.043,rz:.044},{at:[0,1.550,.078],rx:.0370,rz:.0385},{at:[0,1.615,.108],rx:.0365,rz:.0380},{at:[0,1.690,.140],rx:.040,rz:.042}],{around:lean(s,18),steps:lean(s,7),stuff:HADA_K,bind:handOver(['chest','neck','head'],[1.475,1.600],.055),shade:(p,u)=>1-.3*Math.max(0,Math.cos(u*Math.PI*2-1.0)*Math.cos(u*Math.PI*2+1.0))*smooth(1.64,1.5,p.y),
+  yield;s.loft([{at:[0,1.440,.036],rx:.056,rz:.052},{at:[0,1.490,.052],rx:.043,rz:.044},{at:[0,1.550,.078],rx:.0370,rz:.0385},{at:[0,1.615,.108],rx:.0365,rz:.0380},{at:[0,1.690,.140],rx:.040,rz:.042}],{around:lean(s,18),steps:lean(s,7),stuff:HADA_K,bind:handOver(['chest','neck','head'],[1.475,1.600],.055),shade:(p,u)=>1-.3*Math.max(0,Math.cos(u*Math.PI*2-1.0)*Math.cos(u*Math.PI*2+1.0))*smooth(1.64,1.5,p.y),
    push:(p,u)=>{const a=(u<.5?u:u-1)*Math.PI*2,t=smooth(1.46,1.66,p.y),cord=bell((Math.abs(a)-mix(.38,1.35,t))/.26),k=1+.24*cord+.12*bell(a/.26)-.08*bell((Math.abs(a)-mix(.9,.75,t))/.2),cz=mix(.040,.128,smooth(1.44,1.69,p.y));p.x*=k;p.z=cz+(p.z-cz)*k;}});
-  hood(s);sheet(s,variant===1);
-  for(const [k,d] of SIDES){ear(s,d);limbs(s,k,d,arms[k]);cuppedHand(s,k,arms[k].wrist,[-.06,-.30,d===high?.10:.05]);}
+  yield;hood(s);yield;sheet(s,variant===1);
+  yield;for(const [k,d] of SIDES){ear(s,d);limbs(s,k,d,arms[k]);cuppedHand(s,k,arms[k].wrist,[-.06,-.30,d===high?.10:.05]);}
  },
  joints(r){
   for(const [k,d] of SIDES){r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[-d*.12,0,1]);const up=r.joint('fore'+k).y>r.joint(k==='L'?'foreR':'foreL').y;r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,arm(d,up).bend);}

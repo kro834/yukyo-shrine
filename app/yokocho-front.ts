@@ -11,11 +11,11 @@ export function buildYokochoFront(box:Box,x:number,z:number,alongX:boolean,nx:nu
  p(0,2.7,-.07,4,.55,.12,v===4?'plaster':'wood',back|ends);
  p(0,1.54,-.17,3.62,1.73,.035,v===3?'steel':v===4?'plaster':v===1?'washiLit':'paper',back|ends|level);
  for(const t of [-1.9,1.9])p(t,1.7,-.07,.18,3.4,.14,'wood',back|level);
- for(const y of [.67,2.43])p(0,y,-.034,3.8,.09,.08,'dark',back|ends);
+ for(const y of [.67,2.43])p(0,y,-.046,3.8,.09,.08,'dark',back|ends);
  if(v===3){for(let j=0;j<7;j++)p(0,.79+j*.24,-.03,3.55,.025,.05,'rust',back|ends);}
  else if(v!==4){
    for(const t of [-1.28,-.64,0,.64,1.28])p(t,1.55,-.035,.055,1.74,.07,'wood',back|level);
-   p(0,1.55,-.019,3.6,.065,.05,'wood',back|ends);
+   p(0,1.55,-.031,3.6,.065,.05,'wood',back|ends);
    p(.28,1.18,-.014,.035,.22,.026,'rust');
  }
  // Shallow, layered eaves cast a soft shadow across the entry.

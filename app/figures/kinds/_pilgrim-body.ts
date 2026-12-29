@@ -230,4 +230,4 @@ function legs(s:Sculpt){
   s.strand([[x-.034,.040,-.040],[x,.062,-.066],[x+.034,.040,-.040]],.0048,.0048,{steps:3,flat:.8,stuff:WARA,bind:'foot'+k});
  }
 }
-export function body(s:Sculpt,variant:number){bones(s);coat(s,variant?.06:0);arms(s);staff(s);hat(s,variant);log(s);wood(s,variant);legs(s);}
+export function* body(s:Sculpt,variant:number){bones(s);coat(s,variant?.06:0);yield;arms(s);staff(s);yield;hat(s,variant);yield;log(s);wood(s,variant);yield;legs(s);}

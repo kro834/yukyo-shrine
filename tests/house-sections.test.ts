@@ -8,7 +8,9 @@ import type {StageId} from '../app/stage-profile.ts';
 import {underUpperDeck} from '../app/ground-clearance.ts';
 import {mountainHeight} from '../app/mountain-terrain.ts';
 import {layoutOf,perCell,raised,STAGES,type Piece} from './house-bench.ts';
-function* cells(kit:Kit){for(const c of kit.layout.cells)if(planned(c)){kit.stand(c.x,c.z);buildCell(kit,c);yield;}kit.level(0);}
+/** The bench writes down boxes, boards and geometries: plain slabs of the hotel have to pass by it as boxes. */
+const asBoxes=({batch}:Kit)=>{batch.slab=(m,x,y,z,w,h,d)=>batch.box(m,x,y,z,w,h,d,null);};
+function* cells(kit:Kit){asBoxes(kit);for(const c of kit.layout.cells)if(planned(c)){kit.stand(c.x,c.z);buildCell(kit,c);yield;}kit.level(0);}
 function* both(kit:Kit){yield* cells(kit);yield* raiseSections(kit);}
 const kept=new Map<string,ReturnType<typeof raised>>();
 const world=(stage:StageId,seed:number,mobile=false,raise:(k:Kit)=>Iterable<unknown>=both)=>{const k=[stage,seed,mobile,raise.name].join();let w=kept.get(k);if(!w){if(kept.size>3)kept.clear();kept.set(k,w=raised(stage,seed,raise,{mobile}));}return w;};
@@ -127,4 +129,18 @@ test('a file of gates leaves the plate of a bell gate free, and the lamp of a ha
     }
   }
   assert.ok(mouths>=6,'mouths '+mouths);assert.ok(lamps>=2,'lamps '+lamps);
+});
+test('the wall between two ceilings shows its end where nothing goes on beside it',()=>{
+  // Beside such an end stands a wall whose face lies eight centimetres further out: through a panel without an end one looks past the house.
+  const END=[1,2,16,32];
+  for(const stage of ['shrine','abyss','orchestra','ultrareal'] as const){
+    const boxes=new Map<string,number>();let ends=0;
+    const {layout,kit}=raised(stage,2,function*(k:Kit){const box=k.batch.box;k.batch.box=(m,x,y,z,w,h,d,uv,faces=63,style)=>{if(h>.04&&Math.max(w,d)===4&&Math.abs(Math.min(w,d)-.26)<1e-6)boxes.set(x.toFixed(2)+','+z.toFixed(2),faces);box.call(k.batch,m,x,y,z,w,h,d,uv,faces,style);};yield* cells(k);});
+    for(const c of layout.cells){
+      if(!planned(c))continue;const w=wayOf(kit,c);
+      DIR.forEach(([dx,dz],d)=>{const faces=boxes.get((c.x*4+dx*1.87).toFixed(2)+','+(c.z*4+dz*1.87).toFixed(2));if(faces===undefined||!w.open[d])return;
+        DIR.forEach(([ex,ez],e)=>{if((ex?dx:dz)||!w.open[e]||layout.grid.has((c.x+dx+ex)+','+(c.z+dz+ez)))return;ends++;assert.ok(faces&END[e],`${stage} ${c.kind} ${c.section} ${c.x},${c.z} side ${d}: one looks into the end ${e} of its panel`);});});
+    }
+    assert.ok(ends>8,`${stage} ${ends}`);
+  }
 });

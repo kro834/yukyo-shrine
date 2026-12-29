@@ -47,12 +47,12 @@ const arm=new Arm();
 
 export const fox:Design={
  variants:2,
- build(s:Sculpt,variant){
+ *build(s:Sculpt,variant){
   const d=variant%2?-1:1;
   bipedBones(s,{hips:.91,spine:1.03,chest:1.19,neck:1.475,head:1.545,shoulder:[.170,1.38,0],elbow:[.187,1.10,-.009],wrist:[.190,.848,.019],stance:.062,knee:.46,ankle:ANKLE,kneeZ:.008});
   toeBones(s);for(const k of HANDS)handBones(s,k);s.bone('mask','head',[0,1.66,ORBIT]);jacketBones(s,d);
-  legs(s);jacket(s,d);hood(s);for(const k of HANDS){sleeve(s,k,variant%2===1&&k==='L');hand(s,k);}
-  foxMask(s,{bone:'mask',at:[0,1.66,ORBIT],broken:d as 1|-1,cracked:variant%2===1,seed:variant*7+3});
+  yield;legs(s);yield;jacket(s,d);yield;hood(s);for(const k of HANDS){sleeve(s,k,variant%2===1&&k==='L');hand(s,k);}
+  yield;foxMask(s,{bone:'mask',at:[0,1.66,ORBIT],broken:d as 1|-1,cracked:variant%2===1,seed:variant*7+3});
  },
  joints(r){
   const list:(readonly [SpringTuning,Readonly<SpringTuning>,number,number])[]=[],tune=(t:SpringTuning,drop:number,weight=40)=>{list.push([t,{...t},drop,weight]);return t;},d=Math.sign(r.joint('sash0').x);cloths.set(r,list);
@@ -78,6 +78,8 @@ export const fox:Design={
   const lifted=w.feet[m.air==='R'?0:1];m.poise=toward(m.poise,poised?1:0,poised?dt/.17:1);const settled=smooth(0,1,m.poise);
   // The raised foot comes down only when its next step takes it, so that the run begins off the standing leg.
   m.raise=toward(m.raise,poised||m.raise>0&&hunts&&lifted.load===1&&f.since<.5?1:0,dt/(poised?.17:.11));
+  // Struck down he sits on both feet, wherever the run had left them, and gets up from there.
+  if(f.stun>.97&&out)w.gather();
   // Every ninth footfall is a skip.
   w.feet.forEach((foot,i)=>{const on=foot.load===1;if(!on&&m.landed[i]){m.steps++;m.skip=m.steps%9===0&&f.read==='patrol'?i:m.skip===i?-1:m.skip;}m.landed[i]=on;});
   const skip=m.skip>=0?w.feet[m.skip].y/.12*f.idle*(1-go):0;
@@ -85,18 +87,18 @@ export const fox:Design={
   const held=poised||f.read==='sleep'||f.read==='giveup';for(const [t,rest,drop,weight] of cloths.get(r)!){const fallen=f.stun>.02;t.stiff=out?3:held?Math.max(/* Asleep, the sash reaches the floor and would creep there for a second. */f.read==='sleep'?35:20,rest.stiff):rest.stiff;t.keep=held||fallen?.62:rest.keep;t.gravity=fallen?weight:rest.gravity;t.limit=fallen?drop:rest.limit;}
   const heel=mix(mix(mix(.52,.30,go),.40,search),.62,look);
   for(const k of HANDS){
-   const d=k==='L'?1:-1,i=k==='R'?0:1,foot=w.feet[i],own=m.foot[k],to=set[k],stands=k!==m.air,free=stands?1-settled:1,up=smooth(0,1,aloft(k)),
+   const d=k==='L'?1:-1,i=k==='R'?0:1,foot=w.feet[i],low=foot.under??0,own=m.foot[k],to=set[k],stands=k!==m.air,free=stands?1-settled:1,up=smooth(0,1,aloft(k)),
     // From his sleep he puts one foot down and then the other; after a blow he snatches both from the floor and under him.
     under=to.under=Math.max(k==='L'?smooth(.50,.88,f.sleep):smooth(.12,.50,f.sleep),out?struck:smooth(.55,.95,f.stun)),leap=out?0:Math.sin(Math.PI*under);if(leap>.01&&f.stun>.02)foot.load=0;
    own.tip=toward(own.tip,poised&&stands?.62:heel,dt*(foot.load?3.5:12));
    // A step that begins late begins in mid-swing. He takes that back and makes it good on the way, or the foot would leap out of its place.
-   if(own.stood&&!foot.load){own.x+=own.stood.x-foot.x;own.y+=own.stood.y-foot.y;own.z+=own.stood.z-foot.z;own.turn+=own.stood.w-foot.pitch;}
+   if(own.stood&&!foot.load){own.x+=own.stood.x-foot.x;own.y+=own.stood.y-(foot.y-low);own.z+=own.stood.z-foot.z;own.turn+=own.stood.w-foot.pitch;}
    // When he stops dead, the goal of a swing falls back by the whole length of the stride. The foot follows only as fast as a leg can.
    else if(own.was&&!foot.load){const x=foot.x-own.was.x,z=foot.z-own.was.y,step=Math.hypot(x,z),much=Math.max(0,step-.006-14*dt)/Math.max(1e-4,step);own.x-=x*much;own.z-=z*much;}
    own.was=(own.was??new THREE.Vector2()).set(foot.x,foot.z);
-   own.stood=foot.load?(own.stood??new THREE.Vector4()).set(foot.x,foot.y,foot.z,foot.pitch):null;
+   own.stood=foot.load?(own.stood??new THREE.Vector4()).set(foot.x,foot.y-low,foot.z,foot.pitch):null;
    if(poised&&stands){own.x=(-d*.012-foot.x)*settled;own.z=(-.040-foot.z)*settled;/* What is left of a late step is forgotten here, unseen, and does not come back with the run. */own.y*=1-settled;own.turn*=1-settled;}else if(!foot.load||!hunts&&!w.moving&&f.since>.3){const k2=Math.exp(-dt*24);own.x*=k2;own.y*=k2;own.z*=k2;own.turn*=k2;}
-   to.x=foot.x+own.x;to.z=foot.z+own.z;to.y=Math.max(0,foot.y+own.y)*free*(m.skip===i?mix(1,1.83,f.idle):1)+(stands&&poised?.028*Math.sin(Math.PI*m.poise):0);to.p=Math.max(0,own.tip+(foot.pitch+own.turn)*free);
+   to.x=foot.x+own.x;to.z=foot.z+own.z;to.y=low+Math.max(0,foot.y-low+own.y)*free*(m.skip===i?mix(1,1.83,f.idle):1)+(stands&&poised?.028*Math.sin(Math.PI*m.poise):0);to.p=Math.max(0,own.tip+(foot.pitch+own.turn)*free);
    // Left behind, a free foot folds up under him instead of trailing off, and in front it is the knee that rises, not the foot that flies ahead.
    const wide=Math.hypot(to.x,to.z),back=smooth(.12,-.12,to.z),over=Math.max(foot.load?0:wide-.555,Math.max(0,wide-mix(.30,.31,back))*Math.min(1,mix(3.4,2.2,back)*(1-foot.bear))),pull=1-.9*over/Math.max(.1,wide);to.x*=pull;to.z*=pull;to.y+=over*mix(.35,.55,back);to.p+=over*mix(-.8,1.6,back);
    to.x=mix(mix(to.x,d*.030,up),mix(d*.042,d*.070,struck),under);to.y=mix(mix(to.y,.205+.07*open,up),.050,under)+.075*leap;to.z=mix(mix(to.z,-.075,up),mix(-.338,-.47,struck)-BALL,under);to.p=mix(mix(to.p,1.02,up),2.76,under);

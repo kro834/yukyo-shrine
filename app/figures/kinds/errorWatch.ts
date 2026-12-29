@@ -36,15 +36,15 @@ function part(f:Frame,m:Mind){
 /** Mask upside down, body back to front: it walks backwards, heel first, and what comes towards you is its back. */
 export const errorWatch:Design={
  variants:3,
- build(s,variant){
+ *build(s,variant){
   s.bone('hips',null,[0,.92,-.05]);s.bone('spine','hips',[0,1.08,-.05]);s.bone('chest','spine',[0,1.28,-.02]);s.bone('neck','chest',[0,1.50,.0]);s.bone('head','neck',HEAD);s.bone('mask','head',[HEAD[0],HEAD[1],HEAD[2]+.05]);hairBones(s);
   for(const [k,d] of SIDES){
    s.bone('arm'+k,'chest',mirrored(SHOULDER,d));s.bone('fore'+k,'arm'+k,mirrored(ELBOW,d));s.bone('hand'+k,'fore'+k,mirrored(WRIST,d));s.bone('sleeve'+k,'fore'+k,mirrored(ELBOW,d));s.bone('sleeve'+k+'b','sleeve'+k,mirrored([ELBOW[0],ELBOW[1]-.21,ELBOW[2]],d));
    s.bone('thigh'+k,'hips',mirrored(HIP,d));s.bone('shin'+k,'thigh'+k,mirrored(KNEE,d));s.bone('foot'+k,'shin'+k,mirrored(ANKLE,d));
   }
   for(const h of HEM){s.bone(h.bone,'hips',h.at);if(h.lower)s.bone(h.lower.bone,h.bone,h.lower.at);}
-  robe(s);cord(s);collar(s);neck(s);mask(s,variant);hair(s,variant===2);
-  for(const [,d] of SIDES){const torn=variant===1&&d<0;sleeve(s,d,{long:torn?.13:d>0?.37:.34,torn});hand(s,d,mirrored(ELBOW,d),mirrored(WRIST,d));leg(s,d);}
+  yield;robe(s);yield;cord(s);yield;collar(s);yield;neck(s);yield;mask(s,variant);yield;hair(s,variant===2);
+  yield;for(const [,d] of SIDES){const torn=variant===1&&d<0;sleeve(s,d,{long:torn?.13:d>0?.37:.34,torn});hand(s,d,mirrored(ELBOW,d),mirrored(WRIST,d));leg(s,d);}
  },
  joints(r){
   const line=other.set(...WRIST).sub(at.set(...SHOULDER)).normalize(),bend=pole.set(...ELBOW).sub(at);bend.addScaledVector(line,-bend.dot(line));

@@ -4,8 +4,11 @@ import {createHash} from 'node:crypto';
 import {atOnce,BuildProgress} from '../app/build-progress.ts';
 import {placeRedMagatama,raiseRedMagatama} from '../app/magatama.ts';
 import {createSectorLayout,raiseSectorLayout} from '../app/sector-layout.ts';
+import {RED_AREAS} from '../app/area-rules.ts';
+import {RADIUS,type Obstacle,type Position} from '../app/movement.ts';
 import {seededRandom} from '../app/seeded-random.ts';
-import {STAGES,type StageId} from '../app/stage-profile.ts';
+import {segmentHits} from '../app/spatial.ts';
+import {STAGES,sectorConnections,type StageId} from '../app/stage-profile.ts';
 
 type Layout=ReturnType<typeof createSectorLayout>;
 const ALL=Object.keys(STAGES) as StageId[];
@@ -56,10 +59,51 @@ test('a plan can be given up at every step and leaves nothing behind for the nex
   for(let i=0;i<7;i++){const work=raiseSectorLayout(3,stage);for(let n=Math.round(i*(steps-1)/6)+1;n>0;n--)assert.equal(work.next().done,false);work.return(undefined as never);assert.equal(work.next().done,true);}
   assert.equal(digest(createSectorLayout(3,stage)),alone);
 });
-test('red beads lie where they lay before they were chosen in steps, with one draw each',()=>{
-  const layout=createSectorLayout(17),nodes=layout.walked.map(c=>({x:c.x*4,z:c.z*4}));let draws=0;const random=seededRandom(9),counting=()=>{draws++;return random();};
-  const work=raiseRedMagatama(layout.cells,nodes,layout.obstacles,counting);let steps=1;let step=work.next();for(;!step.done;step=work.next())steps++;
-  assert.deepEqual(step.value,placeRedMagatama(layout.cells,nodes,layout.obstacles,seededRandom(9)));assert.equal(draws,step.value.length);assert.ok(steps>step.value.length);
+/** The search as one would write it down first: no stops, no list of its own. It says which kinds belong to a seed, and
+ * where the stream stands afterwards; the one of the game has to agree, or every house changes. */
+function plainKinds(stage:StageId,mix:<T>(input:readonly T[])=>T[]){
+  const kinds:string[]=[],left=new Map<string,number>(Object.entries(STAGES[stage].counts));
+  const assign=(at:number):boolean=>{
+    if(at===25)return true;const stair=at===12||at===13;
+    for(const kind of stair?['hall']:mix([...left.keys()].filter(k=>left.get(k)!>0))){
+      if(at%5&&at!==13&&kinds[at-1]===kind||at>=5&&kinds[at-5]===kind)continue;
+      kinds[at]=kind;if(!stair)left.set(kind,left.get(kind)!-1);if(assign(at+1))return true;if(!stair)left.set(kind,left.get(kind)!+1);
+    }
+    return false;
+  };
+  assert.ok(assign(0));return kinds;
+}
+test('a search that can stop anywhere finds the kinds of the plain one and leaves the stream where that leaves it',()=>{
+  for(const stage of ALL){
+    const layout=createSectorLayout(17,stage),random=seededRandom(17^STAGES[stage].salt);
+    const mix=<T>(input:readonly T[])=>{const a=[...input];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+    const kinds=plainKinds(stage,mix);assert.deepEqual(layout.sectors.map(s=>s.kind),kinds,stage);
+    for(const join of sectorConnections(random,STAGES[stage].links))assert.ok(layout.connections.has(join),stage+' '+join);
+    // What is drawn after that: the fourth rooms, the rooms with a bead, and which theme goes into which room.
+    mix(Array.from({length:25},(_,i)=>i).filter(i=>i!==13));mix(layout.plan.rooms.filter(r=>['hall','stone'].includes(kinds[r.building])));
+    assert.deepEqual(layout.rooms.map(r=>r.id),mix(Array.from({length:87},(_,i)=>'expansion-'+String(i+1).padStart(2,'0'))),stage);
+  }
+});
+/** The choice of the red beads written out plainly: places as text, walls widened anew for each kind, nothing kept in between. */
+function plainBeads(cells:Layout['cells'],nodes:readonly Position[],walls:readonly Obstacle[],random:()=>number):Position[]{
+  const kinds=new Map(cells.map(c=>[c.x+','+c.z,c.kind])),stands=new Map(nodes.map(p=>[p.x+','+p.z,p]));
+  return RED_AREAS.map(area=>{
+    const wide=walls.map(o=>({minX:o.minX-RADIUS,maxX:o.maxX+RADIUS,minZ:o.minZ-RADIUS,maxZ:o.maxZ+RADIUS}));
+    const views=(p:Position,ways:readonly number[][])=>ways.filter(([dx,dz])=>{const from=stands.get((p.x+dx*4)+','+(p.z+dz*4));return !!from&&!segmentHits(wide,p.x,p.z,from.x,from.z);}).length;
+    const all=nodes.filter(p=>kinds.get(p.x/4+','+p.z/4)===area&&!walls.some(o=>p.x>o.minX-.85&&p.x<o.maxX+.85&&p.z>o.minZ-.85&&p.z<o.maxZ+.85))
+      .map(p=>{const straight=views(p,[[1,0],[-1,0],[0,1],[0,-1]]);return {p,straight,weight:1+straight*.2+views(p,[[1,1],[1,-1],[-1,1],[-1,-1]])*.08};});
+    const open=all.filter(c=>c.straight>=2),pool=open.length>=Math.min(4,all.length)?open:all;let draw=random()*pool.reduce((sum,c)=>sum+c.weight,0);
+    return (pool.find(c=>(draw-=c.weight)<0)??pool[pool.length-1]).p;
+  });
+}
+test('red beads chosen in steps lie where the plain choice puts them, with one draw each',()=>{
+  const layout=createSectorLayout(17),nodes=layout.walked.map(c=>({x:c.x*4,z:c.z*4}));
+  for(const seed of [9,10,11]){
+    let draws=0;const random=seededRandom(seed),counting=()=>{draws++;return random();};
+    const work=raiseRedMagatama(layout.cells,nodes,layout.obstacles,counting);let steps=1;let step=work.next();for(;!step.done;step=work.next())steps++;
+    assert.deepEqual(step.value.map(b=>b.position),plainBeads(layout.cells,nodes,layout.obstacles,seededRandom(seed)));assert.equal(draws,RED_AREAS.length);assert.ok(steps>RED_AREAS.length);
+    assert.deepEqual(step.value,placeRedMagatama(layout.cells,nodes,layout.obstacles,seededRandom(seed)));
+  }
 });
 test('all at once gives what the last step gives',()=>{assert.equal(atOnce((function*(){yield 1;yield 2;return 'done';})()),'done');});
 test('the bar creeps on when a house takes more steps than others, and stays below the next part',()=>{

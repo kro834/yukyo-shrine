@@ -63,7 +63,7 @@ const spine=handOver(['hips','spine','chest','neck'],[.99,1.20,1.515],.06) as We
 
 export const wrathHotel:Design={
  heights:[1],
- build(s:Sculpt){
+ *build(s:Sculpt){
   // Phones: large nets are thinned once more, the folds they carry are broad enough for it.
   const thin=(n:number)=>Math.round(n*(s.detail<1?.86:1));
   bipedBones(s,{hips:.92,spine:1.03,chest:1.22,neck:1.49,head:1.585,neckZ:-.012,headZ:.022,shoulder:[.232,1.395,-.018],elbow:[.285,1.115,-.034],wrist:[.312,.850,.010],stance:.095,knee:.485,ankle:.085});
@@ -74,12 +74,12 @@ export const wrathHotel:Design={
   const strapped=(x:number,y:number,z:number)=>{if(Math.abs(y-1.026)<.034)return 1;if(z>-.03)return 1-smooth(.030,.056,Math.abs(Math.abs(x)-.132));return Math.max(...[1,-1].map(d=>smooth(0,.32,line(x,y,[[d*.128,1.46],[d*.092,1.375],[d*.020,1.245],[-d*.075,1.130],[-d*.165,1.035]],.060))));};
   // On the chest the straps drag the cloth away from the buttons in slanting folds: -1 valley, 1 ridge.
   const tug=(x:number,y:number,z:number)=>smooth(.04,.08,z)*smooth(1.27,1.33,y)*smooth(1.505,1.45,y)*smooth(.018,.048,Math.abs(x))*(1-strapped(x,y,z))*Math.sin(Math.abs(x)*50+y*54+(x>0?1.4:0)+3.2*noise(x*8,y*7));
-  s.net({nu:thin(38),nv:thin(23),closed:true,flip:true,stuff:SHIRT,bind:p=>{const arm=smooth(.165,.250,Math.abs(p.x))*smooth(1.26,1.38,p.y)*.55,k=p.x>0?'armL':'armR',w=spine(p,0,0);return [...w.map(([n,q])=>[n,q*(1-arm)] as const),[k,arm]];},
+  yield;s.net({nu:thin(38),nv:thin(23),closed:true,flip:true,stuff:SHIRT,bind:p=>{const arm=smooth(.165,.250,Math.abs(p.x))*smooth(1.26,1.38,p.y)*.55,k=p.x>0?'armL':'armR',w=spine(p,0,0);return [...w.map(([n,q])=>[n,q*(1-arm)] as const),[k,arm]];},
    at:(u,v,p)=>{const a=trunkAcross(u)*TAU,t=trunkUp(v);p.set(Math.sin(a)*trunkAt(t,1),trunkAt(t,0),Math.cos(a)*trunkAt(t,2)+trunkAt(t,3));const d=(.034*(slack(p.x,p.y,p.z)-.5)+.020*(crumple(p.x,p.y,p.z)-.5)+.006*(noise(p.x*31,p.y*24,p.z*31)-.5))*(p.z>.06&&p.y<1.34?.3:1)*(1-strapped(p.x,p.y,p.z))-.007*strapped(p.x,p.y,p.z)+.013*tug(p.x,p.y,p.z),n=Math.hypot(p.x,p.z*1.3)||1;p.x+=p.x/n*d;p.z+=p.z/n*d;p.y-=throat(p.x,p.z)*smooth(1.44,1.538,p.y);},shade:p=>.30+.52*slack(p.x,p.y,p.z)+.42*crumple(p.x,p.y,p.z)+.30*tug(p.x,p.y,p.z),
    blend:[[SWEAT,p=>p.z>0?0:.9*smooth(.12,.05,Math.abs(p.x+.01)+.05*noise(p.x*20,p.y*14))*smooth(1.08,1.22,p.y)],dust(p=>smooth(1.36,1.46,p.y)*smooth(.06,.14,Math.abs(p.x)),.55),[SUSU,p=>.42+.40*smooth(.3,.8,noise(p.x*11,p.y*9,p.z*11))]]});
   // Collar band without a collar, its button long gone: the pit of the throat shows.
-  s.loft([{at:[0,1.485,-.010],rx:.089,rz:.092},{at:[0,1.522,-.008],rx:.0875,rz:.091},{at:[0,1.552,-.004],rx:.0835,rz:.087},{at:[0,1.557,-.004],rx:.0800,rz:.083},{at:[0,1.550,-.004],rx:.0760,rz:.079},{at:[0,1.505,-.006],rx:.0780,rz:.081}],{around:26,steps:6,level:true,stuff:SHIRT,bind:handOver(['chest','neck'],[1.565],.05),push:p=>{const f=throat(p.x,p.z);p.y-=f+.002*Math.sin(p.x*40+p.z*30);p.x*=1+.10*f/.05;},blend:[SUSU,p=>.40+.45*smooth(1.535,1.557,p.y)]});
-  s.loft([{at:[0,1.47,-.018],rx:.090,rz:.086},{at:[0,1.53,-.008],rx:.0715,rz:.0715},{at:[0,1.585,.001],rx:.0650,rz:.0665},{at:[0,1.640,.004],rx:.0655,rz:.0665}],{around:24,steps:8,level:true,push:p=>{
+  yield;s.loft([{at:[0,1.485,-.010],rx:.089,rz:.092},{at:[0,1.522,-.008],rx:.0875,rz:.091},{at:[0,1.552,-.004],rx:.0835,rz:.087},{at:[0,1.557,-.004],rx:.0800,rz:.083},{at:[0,1.550,-.004],rx:.0760,rz:.079},{at:[0,1.505,-.006],rx:.0780,rz:.081}],{around:26,steps:6,level:true,stuff:SHIRT,bind:handOver(['chest','neck'],[1.565],.05),push:p=>{const f=throat(p.x,p.z);p.y-=f+.002*Math.sin(p.x*40+p.z*30);p.x*=1+.10*f/.05;},blend:[SUSU,p=>.40+.45*smooth(1.535,1.557,p.y)]});
+  yield;s.loft([{at:[0,1.47,-.018],rx:.090,rz:.086},{at:[0,1.53,-.008],rx:.0715,rz:.0715},{at:[0,1.585,.001],rx:.0650,rz:.0665},{at:[0,1.640,.004],rx:.0655,rz:.0665}],{around:24,steps:8,level:true,push:p=>{
    // Two cords from behind the ears to the pit of the throat, the knot of the larynx, and the hollow of the nape between its muscles.
    const b=Math.atan2(p.x,p.z),a=Math.abs(b),t=smooth(1.495,1.625,p.y),cord=.0075*Math.exp(-(((a-mix(.20,1.75,t))/.24)**2))-.0050*Math.exp(-((a/.30)**2))*smooth(1.545,1.50,p.y),knot=.0085*Math.exp(-((a/.22)**2)-((p.y-1.553)/.016)**2),nape=.0050*Math.exp(-(((a-2.72)/.26)**2))-.0045*Math.exp(-(((a-3.1416)/.22)**2)),e=cord+knot+nape,n=Math.hypot(p.x,p.z)||1;p.x+=p.x/n*e;p.z+=p.z/n*e;},stuff:ARM,occlusion:.7,bind:handOver(['chest','neck','head'],[1.50,1.59],.035),
    blend:[[SUSU,(p,u)=>{const a=u*TAU;return Math.min(.92,.35+.5*noise(p.x*40,p.y*60,p.z*40)+.6*Math.max(0,Math.sin(p.y*210+Math.sin(a*2)))**6);}],/* The crop grows down the nape and thins out there. */[STUBBLE,p=>.92*smooth(.006,-.030,p.z)*smooth(1.532+.022*Math.min(1,Math.abs(p.x)/.06),1.584,p.y+.012*(noise(p.x*60,p.y*60)-.5))]]});
@@ -87,7 +87,7 @@ export const wrathHotel:Design={
   s.strip([[.005,1.488,.101],[.004,1.45,.117],[.002,1.38,.137],[0,1.30,.154]],.032,{thick:.009,steps:8,stuff:SHIRT,bind:spine,blend:[SUSU,()=>.42]});
   for(const [y,z] of [[1.452,.120],[1.385,.140]] as const)s.ball([.003,y,z],[.0065,.0065,.003],{around:7,steps:4,stuff:{color:'#4b463d',rough:.5},bind:spine});
   // Trousers, broken over the boots, grey with ash from below.
-  s.loft([{at:[0,1.012,.008],rx:.207,rz:.156},{at:[0,.94,.0],rx:.203,rz:.156},{at:[0,.86,-.006],rx:.194,rz:.143},{at:[0,.785,-.004],rx:.150,rz:.112},{at:[0,.750,0],rx:.070,rz:.070}],{around:24,steps:6,level:true,ends:[false,true],stuff:TROUSER,bind:p=>{const t=.75*smooth(.93,.77,p.y)*smooth(.01,.09,Math.abs(p.x));return [['hips',1-t],[p.x>0?'thighL':'thighR',t]];}});
+  yield;s.loft([{at:[0,1.012,.008],rx:.207,rz:.156},{at:[0,.94,.0],rx:.203,rz:.156},{at:[0,.86,-.006],rx:.194,rz:.143},{at:[0,.785,-.004],rx:.150,rz:.112},{at:[0,.750,0],rx:.070,rz:.070}],{around:24,steps:6,level:true,ends:[false,true],stuff:TROUSER,bind:p=>{const t=.75*smooth(.93,.77,p.y)*smooth(.01,.09,Math.abs(p.x));return [['hips',1-t],[p.x>0?'thighL':'thighR',t]];}});
   for(const [k,d] of SIDES){
    s.loft([{at:[d*.094,.915,-.004],rx:.096,rz:.136},{at:[d*.099,.80,-.004],rx:.098,rz:.132},{at:[d*.098,.62,.010],rx:.085,rz:.098},{at:[d*.097,.485,.012],rx:.077,rz:.087},{at:[d*.097,.34,-.004],rx:.076,rz:.086},{at:[d*.098,.20,-.012],rx:.074,rz:.083},{at:[d*.099,.135,-.006],rx:.080,rz:.094},{at:[d*.099,.105,.002],rx:.076,rz:.096},{at:[d*.099,.120,0],rx:.060,rz:.074}],{around:thin(16),steps:thin(15),level:true,stuff:TROUSER,bind:handOver(['hips','thigh'+k,'shin'+k,'foot'+k],[.875,.487,.105],.05),
     push:(p,u)=>{const a=u*TAU,x=p.x-d*.098,n=Math.hypot(x,p.z)||1,break_=.010*Math.sin(p.y*92+Math.cos(a+d)*2.2)*smooth(.30,.16,p.y)*smooth(.09,.13,p.y),knee=.006*Math.sin(p.y*70+Math.sin(a)*2)*smooth(.62,.52,p.y)*smooth(.36,.46,p.y),e=break_+knee+.008*(noise(p.x*18,p.y*9,p.z*18+d)-.5);p.x+=x/n*e;p.z+=p.z/n*e;},
@@ -115,13 +115,13 @@ export const wrathHotel:Design={
    place=(u:number,v:number,out:THREE.Vector3)=>{const a=spread(u),t=fall(v),bite=eaten(a)+.010*noise(a*7+3,5)+.012*Math.sin(a*2+1),top=1.335-.022*(1-a*a)-.004*Math.sin(a*5),y=mix(top,HEM+bite,t),h=cloth(y,1)*(1-.006*noise(y*30,a>0?2:9)),sl=a*h,edge=turned(u,v),seam=.0035*Math.max(smooth(HEM+.062,HEM+.055,y-bite),smooth(top-.040,top-.034,y),smooth(.945,.965,Math.abs(a))),patch=.0030*smooth(.054,.050,Math.abs(sl+.112))*smooth(.066,.062,Math.abs(y-.700)),f=drape(sl,y)+seam+patch;apronAt(sl,y,out,f-edge*.010);return [sl,y,a] as const;},
    on=(f:(sl:number,y:number,a:number)=>number)=>(_p:THREE.Vector3,u:number,v:number)=>f(...place(wide(u),long(v),p));
   const pinned=(q:THREE.Vector3):[string,number][]=>[...(q.y<1.0?lap(q,'hips'):spine(q,0,0)),...SIDES.map(([k,d])=>['drag'+k,.8*Math.max(0,1-((q.x-d*.105)/.10)**2-((q.y-1.0)/.13)**2)*smooth(.88,.97,q.y)] as [string,number])];
-  s.net({nu:thin(38),nv:thin(34),flip:false,stuff:CANVAS,occlusion:.8,at:(u,v,out)=>{place(wide(u),long(v),out);},
+  yield;s.net({nu:thin(38),nv:thin(34),flip:false,stuff:CANVAS,occlusion:.8,at:(u,v,out)=>{place(wide(u),long(v),out);},
    bind:pinned,
    shade:on((sl,y,a)=>(1-.42*smooth(.003,-.016,drape(sl,y)))*(1-.35*smooth(.0035,.001,Math.abs(y-HEM-.066)))*(1-.3*smooth(.004,.001,Math.abs(Math.abs(a)-.935)))),
    blend:[[ASH,on((sl,y)=>.35*smooth(.3,.7,noise(sl*8,y*5,6)))],[BLACKENED,on((sl,y)=>Math.max(.97*smooth(.70,.43,y+.30*(noise(sl*24+4,y*3)-.5)),.45*smooth(.50,.78,noise(sl*9+1,y*8,2)),.35*smooth(1.27,1.34,y),.62*Math.min(1,road(sl,y,1.7))))],[GREASE,on((sl,y)=>Math.max(.95*Math.min(1,road(sl,y)*1.15),.94*smooth(.56,.42,y+.20*(noise(sl*30+1,y*3)-.5))))],
     [SCORCH,on((sl,y)=>Math.max(...burns.map(([x,b,r])=>.85*smooth(r*2.1,r*.8,Math.hypot(sl-x,y-b)*(1+.5*noise(sl*90,y*90))))))],[SUSU,on((sl,y,a)=>Math.max(...burns.map(([x,b,r])=>.8*smooth(r*1.0,r*.3,Math.hypot(sl-x,y-b))),.9*smooth(.030,.004,y-HEM-eaten(a))*smooth(.50,.62,a)))]]});
   // Its inside is what one sees when he hides his face in it: cleaner than the front, stained where the sweat came through.
-  s.net({nu:thin(14),nv:thin(12),flip:true,stuff:CANVAS,occlusion:.8,at:(u,v,out)=>{const a=1.90*(u-.5),y=mix(1.300,HEM+.018+eaten(a),v),sl=a*cloth(y,1);apronAt(sl,y,out,.8*drape(sl,y)-mix(.027,.010,smooth(.86,.95,Math.abs(a))));},bind:pinned,blend:[BLACKENED,(q,u)=>.55*smooth(.35,.75,noise(q.x*11,q.y*7,5))+.7*smooth(.66,.42,q.y)+.3*smooth(.46,.5,Math.abs(u-.5))]});
+  yield;s.net({nu:thin(14),nv:thin(12),flip:true,stuff:CANVAS,occlusion:.8,at:(u,v,out)=>{const a=1.90*(u-.5),y=mix(1.300,HEM+.018+eaten(a),v),sl=a*cloth(y,1);apronAt(sl,y,out,.8*drape(sl,y)-mix(.027,.010,smooth(.86,.95,Math.abs(a))));},bind:pinned,blend:[BLACKENED,(q,u)=>.55*smooth(.35,.75,noise(q.x*11,q.y*7,5))+.7*smooth(.66,.42,q.y)+.3*smooth(.46,.5,Math.abs(u-.5))]});
   /** Webbing two fingers wide that lies on the shirt wherever its path leads. */
   const middle=new THREE.Vector3(),aside=new THREE.Vector3(),webbing=(points:readonly Vec[],steps:number,off:number,bind:Weigh)=>{const path=new THREE.CatmullRomCurve3(points.map(q=>new THREE.Vector3(...q)),false,'centripetal');
    s.net({nu:4,nv:thin(steps),exact:true,flip:true,stuff:WEBBING,bind,shade:(_q,u)=>u===0||u===1?.45:1,blend:[SUSU,q=>.25+.45*noise(q.x*24,q.y*24,q.z*24)],at:(u,v,out)=>{const q=[-1,-.90,0,.90,1][Math.round(u*4)];lay(path.getPoint(v,middle),.004);aside.crossVectors(path.getTangent(v),slope).normalize();out.copy(middle).addScaledVector(aside,q*.0215*(1+.12*(noise(v*19+7,q<0?3.3:8.1)-.5)));lay(out,Math.abs(q)===1?.0035:off);}});};
@@ -133,7 +133,7 @@ export const wrathHotel:Design={
    webbing([[d*.200,1.030,.086],[d*.222,1.029,.030],[d*.208,1.027,-.050],onShirt(d*.140,1.023,-1),onShirt(d>0?.036:-.040,1.020,-1),onShirt(.026,1.019,-1)],14,d>0?.0135:.0115,spine);}
   const tail=handOver(['hips','spine'],[.975],.030);s.ball([.028,1.018,-.178],[.026,.021,.015],{around:10,steps:7,turn:[0,0,.4],stuff:WEBBING,bind:'spine',push:q=>{q.z-=.006*Math.sin(q.x*160+q.y*120);}});
   s.strip([[.020,1.012,-.180],[.006,.945,-.188],[-.006,.870,-.180],[.004,.795,-.166]],.034,{thick:.005,ragged:.3,curl:.1,stuff:WEBBING,bind:tail});s.strip([[.040,1.010,-.180],[.062,.955,-.184],[.066,.890,-.176]],.034,{thick:.005,ragged:.3,curl:-.1,stuff:WEBBING,bind:tail});
-  head(s,[0,1.678,.020],'head');
+  yield;head(s,[0,1.678,.020],'head');
  },
  joints(r){bipedLimbs(r);},
  feet:HOMES,
@@ -163,7 +163,6 @@ function pose(f:Frame){
  // He has his back to you until 1.5 s before he comes, then turns on the spot: head, shoulders, feet one after the other.
  const q=1-Math.min(1,f.arrive/1.5),away=f.arrive>0?Math.PI*(1-smooth(.10,.86,q)):0,early=f.arrive>0?-.75*smooth(.02,.20,q)*smooth(.90,.55,q):0;
  // From a stand the left foot leaves at once and the right one a fifth of a second later. In step with a walk under way it would be left behind.
- if(!w.moving){w.phase=.10;m.still=true;}else if(m.still){w.phase=.32;m.still=false;}
  // When he halts, a foot in the air comes down at once and the other one is drawn up with a short step. Left to itself that takes up to two thirds of a second.
  if(w.moving<m.going)for(const foot of w.feet as (typeof w.feet[number]&{time:number})[])foot.time=Math.min(foot.time,.14);m.going=w.moving;
  // Down with his feet together the old stride is forgotten: he walks on from where he is seen to squat.

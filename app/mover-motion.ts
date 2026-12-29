@@ -36,7 +36,7 @@ export class LeafPair{
   }
   this.wait=touch?this.wait+dt:0;const least=this.least(bodies),want=!!o.force||hand||pushed||least>0&&this.p>0;
   if(want){if(!this.open&&this.p<=0)this.by=o.force?null:hand?'visitor':'mask';this.open=true;this.idle=0;}else if(this.open&&!o.keep){this.idle+=dt;if(this.idle>LEAF.hold&&!near)this.open=false;}
-  const goal=this.open?1:o.rest??0;this.p=goal>this.p?Math.min(goal,this.p+dt/(o.opening??LEAF.open)):Math.max(goal,least,this.p-dt/(o.closing??LEAF.close));
+  const goal=this.open?1:o.rest??0;this.p=goal>this.p?Math.min(goal,this.p+dt/(o.opening??LEAF.open)):Math.max(goal,Math.min(least,this.p),this.p-dt/(o.closing??LEAF.close));
  }
  boxes():MoverBox[]{return this.p>=1?[]:[-1,1].map(s=>this.place(s,{minX:0,maxX:0,minZ:0,maxZ:0,maxY:LEAF.height}));}
  /** Writes where one of the two leaves stands into a box of its own. */

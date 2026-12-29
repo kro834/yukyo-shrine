@@ -17,8 +17,13 @@ import type {Kit} from '../build-kit.ts';
 import {openSides} from './bridges.ts';
 import type {MaterialKey} from '../world-materials.ts';
 
-const narrowSets=new WeakMap<object,Set<string>>(),fieldSets=new WeakMap<object,(x:number,z:number)=>boolean>();
+const narrowSets=new WeakMap<object,Set<string>>(),wallSets=new WeakMap<object,Set<string>>(),fieldSets=new WeakMap<object,(x:number,z:number)=>boolean>();
 const narrowCells=({layout}:Kit)=>{let set=narrowSets.get(layout);if(!set)narrowSets.set(layout,set=new Set(layout.narrows.map(n=>Math.round(n.x/4)+','+Math.round(n.z/4))));return set;};
+/** Whether a cell lies between two walls: `true` when they face each other along x, `false` along z, `null` without them. */
+const bay=({layout}:Kit,x:number,z:number)=>{
+  let walls=wallSets.get(layout);if(!walls)wallSets.set(layout,walls=new Set(layout.walls.map(w=>Math.round(w.x)+','+Math.round(w.z))));
+  const both=(dx:number,dz:number)=>walls.has((x+dx)+','+(z+dz))&&walls.has((x-dx)+','+(z-dz));return both(2,0)||(both(0,2)?false:null);
+};
 /** Open ground that no deck covers. */
 export const fieldCells=({layout}:Kit)=>{let has=fieldSets.get(layout);if(!has){const set=new Set(layout.cells.filter(c=>c.kind==='field'&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2)).map(c=>c.x+','+c.z));fieldSets.set(layout,has=(x,z)=>set.has(x+','+z));}return has;};
 
@@ -71,10 +76,12 @@ function buildSteps(kit:Kit,c:Cell,w:Way){
   const key:MaterialKey=kit.hotel||kit.parallel?'parallelPaint':kit.circus?'circusRed':kit.gothic||c.kind==='factory'||c.kind==='cistern'?'concrete':c.kind==='bath'?'tile':c.kind==='field'||kit.stage==='abyss'&&c.kind==='yokocho'?'rock':c.kind==='yokocho'?'wood':'dark';
   DIR.forEach(([dx,dz],d)=>{
     const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||!w.open[d]||n.section==='stair'||n.section==='land'||leadsOut(kit,c,d)||!over&&(n.section==='room'||!covered(kit,n))||vaulted(kit,n))return;
-    const from=covered(kit,n)?seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0):n.h,rise=own-from;if(rise<.03)return;
-    box(x+dx*1.87,from+rise/2,z+dz*1.87,dx?.26:4,rise,dx?4:.26,key,ALL&~PY&~(dx?PZ|NZ:PX|NX)&~(covered(kit,n)?OUT[d]:0));
+    const from=covered(kit,n)?seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0):n.h,rise=own-from,/** Where two of them meet in a corner their undersides must not share a plane. */low=from-(dx?0:.004);if(rise<.03)return;
+    // It stands a hand's breadth before the walls beside it: where no panel goes on at its end one would look into it, and through it.
+    const ends=DIR.reduce((faces,[ex,ez],e)=>{const m=(ex?dx:dz)?undefined:layout.grid.get((c.x+dx+ex)+','+(c.z+dz+ez));return (ex?dx:dz)||!w.open[e]||m&&covered(kit,m)&&seam(kit,m)<=from+.01?faces:faces|OUT[e];},0);
+    box(x+dx*1.87,(low+own)/2,z+dz*1.87,dx?.26:4,own-low,dx?4:.26,key,ALL&~PY&~(dx?PZ|NZ:PX|NX)&~(covered(kit,n)?OUT[d]:0)|ends);
     // A beam carries it: a high room begins with a threshold over one's head.
-    if(rise>.5&&!kit.hotel&&!kit.parallel){const beam:MaterialKey=kit.gothic?'stone':kit.circus?'circusPaint':key==='concrete'||key==='tile'?'steel':'wood';box(x+dx*1.70,from+.13,z+dz*1.70,dx?.10:4,.26,dx?4:.10,beam,ALL&~OUT[d]&~(dx?PZ|NZ:PX|NX));}
+    if(rise>.5&&!kit.hotel&&!kit.parallel){const beam:MaterialKey=kit.gothic?'stone':kit.circus?'circusPaint':key==='concrete'||key==='tile'?'steel':'wood';const foot=from+(dx?.012:.018);box(x+dx*1.70,(foot+from+.26)/2,z+dz*1.70,dx?.10:4,from+.26-foot,dx?4:.10,beam,ALL&~OUT[d]&~(dx?PZ|NZ:PX|NX)|ends);}
   });
 }
 const STEPS=6;
@@ -124,7 +131,7 @@ function buildBeams(kit:Kit,b:Bench,c:Cell,w:Way,key:MaterialKey,lath:MaterialKe
   }
   if(w.run>=0){for(const v of fine?[-1,1]:[0])b.box(0,h-.10,v,3.7,.20,.14,key,NY|PZ|NZ);for(const u of fine?[-1.1,0,1.1]:[0])b.box(u,h-.035,0,.06,.07,4,lath,DOWN);return;}
   for(const s of [-1,1]){b.box(0,h-.10,s,2.14,.20,.14,key,NY|PZ|NZ);b.box(s,h-.09,0,.14,.18,1.86,key,DOWN);}
-  if(fine)DIR.forEach(([dx,dz],d)=>{if(w.open[d])kit.box(c.x*4+dx*1.92,h-.08,c.z*4+dz*1.92,dx?.14:3.7,.16,dx?3.7:.14,key,NY|(dx?PX|NX:PZ|NZ));});
+  if(fine)DIR.forEach(([dx,dz],d)=>{if(w.open[d])kit.box(c.x*4+dx*1.91,h-.08,c.z*4+dz*1.91,dx?.14:3.7,.16,dx?3.7:.14,key,NY|(dx?PX|NX:PZ|NZ));});
 }
 /** Metres beside the middle at which a lamp hangs out of the way of the tallest mask. */
 export const ASIDE=.92;
@@ -234,7 +241,7 @@ export function buildCell(kit:Kit,c:Cell){
     // A hall that opens into a lower passage would show the void above that passage.
     for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&n.h<c.h-.05)box(x+dx*2.1,(n.h+c.h)/2+.05,z+dz*2.1,dx?.2:4.2,c.h-n.h+.1,dx?4.2:.2,'concrete');}
     const underDeck=underUpperDeck(x-2,x+2,z-2,z+2),nearStair=STAIRS.some(s=>x+2>s.minX-.6&&x-2<s.maxX+.6&&z+2>s.minZ-1.5&&z-2<s.maxZ+1.5);
-    if(!underDeck&&!nearStair&&(c.x+c.z)%4===0)gothicArch(x,z,layout.grid.has(c.x+','+(c.z+1)),4,c.h,add);
+    const across=bay(kit,x,z);if(across!==null&&!underDeck&&!nearStair&&(c.x+c.z)%4===0)gothicArch(x,z,across,4,c.h,add);
     // Halfway between two arches, so that every vault frames a pool of light.
     if(!nearStair&&Math.abs(c.x+c.z)%4===2){
       const y=Math.min(c.h-.6,3.65);cylinder(x,y,z,.11,.25,'light');cylinder(x,y+.16,z,.18,.06,'dark');cylinder(x,y-.17,z,.16,.08,'gold');

@@ -95,7 +95,8 @@ export function* raiseView({open,layout,house,rules,doors,goal,torch,circus,elev
   if(effects){Object.assign(effects.pipeline.look,look);effects.pipeline.torch=torch.beam;Object.assign(effects.pipeline.skip,{air:leftOut('air'),glow:leftOut('glow')});}
   // Without a glow pass the paper lanterns need a drawn halo.
   const halos=effects||offline?undefined:lampHalos(scene,house.shaded,glow,lampUniforms,groundLayer);
-  water.visible=stage!=='circus'&&!mountain&&stage!=='ultrareal';
+  // Whether this night has the pool at all was decided when it was raised: without one its sheet would lie on the start court.
+  if(stage==='circus'||mountain||stage==='ultrareal')water.visible=false;
 
   const mood=new ScreenMood(),casters=new ShadowCasters(),guard=developing?programGuard(renderer):undefined,way=new THREE.Vector3(),pictured=Promise.all([relics.arrived,surfaces.arrived,scanLighting.ready,shrubs.ready,hotelBeds.ready]);
   let chosen:GraphicsQuality='medium',quality:GraphicsQuality|null=null,last=0,sinceFlash=Infinity,soft=false,afresh=true,echoed=false,disposed=false,shown:ViewNow={};

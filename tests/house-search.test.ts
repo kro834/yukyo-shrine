@@ -7,6 +7,7 @@ import {createSectorLayout} from '../app/sector-layout.ts';
 import {lanternBlocker,lanternSites} from '../app/crossing-lanterns.ts';
 import {key,stairSide} from '../app/corridor-plans.ts';
 import {districts} from '../app/districts.ts';
+import {buildHotelRoom} from '../app/hotel-scenery.ts';
 import {gatedCells,shutSteps} from '../app/movers.ts';
 import type {Obstacle,Position} from '../app/movement.ts';
 import {SPAWN} from '../app/shrine-layout.ts';
@@ -80,6 +81,15 @@ test('a body goes wherever a mask goes, in a way of 1.2 m at least, and through 
 test('nobody starts inside something, shut in, or beside the visitor',()=>{
  for(const {id,enemies,enemyWalls,body} of HOUSES)for(const e of enemies.actors){if(e.homeFloor>=1)continue;const k=cellOf(e.home),who=`${id}: ${e.kind} at ${k}`;
   assert.ok(enemies.nodes.has(k),who);assert.ok(!pointHits(enemyWalls,e.home.x,e.home.z,R),who+' stands in something');assert.ok(body.near(e.home,.3),who+' is shut in');assert.ok(Math.hypot(e.home.x-SPAWN.x,e.home.z-SPAWN.z)>=18,who+' beside the start');}
+});
+test('no bed and no table of the hotel stands right behind a door',()=>{
+ const {id,layout}=HOUSES.find(h=>h.stage==='ultrareal')!;let asked=0;
+ for(const room of layout.rooms){
+  const things:Obstacle[]=[];buildHotelRoom(room,g=>g.dispose(),()=>{},(x,z,w,d)=>things.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2}),[],false);
+  // From the threshold a body walks a metre and a half straight on; the frame lets it aside no sooner.
+  for(const d of layout.doors)if(d.rooms?.includes(room.id)){asked++;const [x,z]=d.alongX?[0,Math.sign((room.z1+room.z2)*2-d.z)]:[Math.sign((room.x1+room.x2)*2-d.x),0];for(let t=0;t<=1.5;t+=.1)if(pointHits(things,d.x+x*t,d.z+z*t,R))assert.fail(`${id}: ${room.themeId} behind ${d.id}`);}
+ }
+ assert.ok(asked>170);
 });
 test('a court that a building has swallowed whole keeps nobody from entering the house',()=>{
  // 深淵/3: every cell of a well lies under a structure, and the map asked for the middle of nothing.

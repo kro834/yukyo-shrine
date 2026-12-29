@@ -4,7 +4,7 @@ import type {StageId} from './stage-profile.ts';
 import type {StructureCue} from './structures/types.ts';
 /** What the house moves: a pair of moon doors, a bell gate, a blind, and the whole of it when the bell changes the gates over. */
 export type HouseSound='leaf'|'gate'|'blind'|'swap';
-export type Surface='wood'|'stone'|'grass'|'carpet';
+export type Surface='wood'|'stone'|'grass'|'carpet'|'water';
 export type Pace='run'|'walk'|'crouch';
 /** Discrete world events for sound and presentation. Enemies stay silent:
  * nothing here reveals an enemy that the visitor could not already perceive. */
@@ -50,6 +50,7 @@ export const WARD_BURN_HEARD={near:12,seen:30} as const;
 export function wardBurnAudible(distance:number,inView:boolean){return distance<=WARD_BURN_HEARD.near||inView&&distance<=WARD_BURN_HEARD.seen;}
 const HARD=new Set(['stone','factory','bath','cistern','cave','yokocho']);
 export function surfaceFor(stage:StageId,kind:string|undefined,elevation:number):Surface{
+ if(kind==='pond')return 'water';
  if(stage==='ultrareal')return 'carpet';
  if(elevation>2.2)return 'wood';
  return kind==='field'?'grass':HARD.has(kind??'')||stage==='abyss'||stage==='mountain'?'stone':'wood';

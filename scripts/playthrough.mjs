@@ -10,7 +10,7 @@
  * --blind never draws the world at all: for the rules and the shell, when no shader and no picture matter. --budget counts the page's own working
  * seconds, so that a machine busy with other things does not end the run. The exit code is 1 when a promise is broken;
  * report.json holds everything. */
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {loadavg} from 'node:os';
 import path from 'node:path';
 import {contactSheet,metricsOf,openBrowser} from './lib/browser.mjs';
@@ -31,7 +31,7 @@ const UI={
  resultButtons:[{css:'.clear-screen button'},{css:'.result-acts button'}],
  /** Finger targets of the play screen. */
  touch:{light:[{css:'button[aria-label^=フラッシュライトを]'},{css:'[data-slot=light]'}],crouch:[{css:'button[aria-label=しゃがむ],button[aria-label=立ち上がる]'},{css:'[data-slot=crouch]'}],use:[{css:'.door-action'},{css:'[data-slot=use]:not([data-off])'}],
-  burst:[{css:'button[aria-label^=バースト]'},{css:'[data-slot=burst]'}],timeStop:[{css:'button[aria-label^=時間停止]'},{css:'[data-slot=stop]'}],item:[{css:'button[aria-label=鈴を投げる],button[aria-label=御札を置く]'},{css:'[data-slot=kit]'}],mirror:[{css:'button[aria-label=鏡を使う]'}],
+  burst:[{css:'button[aria-label^=バースト]'},{css:'[data-slot=burst]'}],timeStop:[{css:'button[aria-label^=時間停止]'},{css:'[data-slot=stop]'}],item:[{css:'button[aria-label=鈴を投げる],button[aria-label=御札を置く]'}],mirror:[{css:'button[aria-label=鏡を使う]'}],
   sprint:[{css:'button[aria-label^=ダッシュを]'}],stick:[{css:'.touch-pad[aria-label^=移動]'}],map:[{css:'.strip'}],menu:[{css:'button[aria-label=一時停止メニューと設定]'},{css:'[data-slot=menu]'}],kit:[{css:'[data-slot=kit]'}],petal:id=>[{css:'.petal[data-slot='+id+']'}]},
 };
 const KEYS={use:'KeyE',light:'KeyF',crouch:'KeyC',burst:'KeyQ',timeStop:'KeyT',mirror:'KeyV',item:'KeyR',bell:'Digit1',ward:'Digit2',turn:'Space',map:'KeyM',menu:'KeyP'};
@@ -55,6 +55,8 @@ let ended=null;for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{i
 async function play(view,{tour}){
  const [width,height]=view.split('x').map(Number);if(!(width>0&&height>0))throw new Error('A window is given as 1280x720, not '+view);
  const small=Math.min(width,height)<700||width===820||height===820,first=o.device??(small?'touch':'kbm'),began=Date.now(),out=path.join(o.out,view+'-'+first);mkdirSync(out,{recursive:true});
+ // Pictures of an earlier run would pass for those of this one.
+ for(const f of readdirSync(out))if(/^\d\d-.*\.png$|^sheet\.png$/.test(f))rmSync(path.join(out,f));
  const r={view,device:first,stage:o.stage,mode:o.mode,finished:false,reached:'start',steps:[],checks:[],screens:{},hitches:[],pictures:[]};
  // The first night draws no omen, so every run starts from the same rules; a phone always starts on its own quality.
  const prefs={revision:2,stickSensitivity:1,touchSensitivity:1,mouseSensitivity:1,textScale:o.text,...(o.quality?{quality:o.quality}:{})};
@@ -121,11 +123,12 @@ async function play(view,{tour}){
    learn(){},async stop(){buttons[PAD.sprint]=0;await sticks([0,0,0,0]);},
    /** The cross walks the focus to the control; a control it cannot reach is a fault of the screen. */
    async press(hit){
-    let way='down',asides=0;const trail=[];for(let i=0;i<48;i++){way=await qa('bearing',hit.q);if(!way)return;if(way==='here')break;
-     // Two rows can send each other's focus back and forth, and a row may end short of the control: a step aside breaks the circle.
-     trail.push(way);if(trail.at(-3)===way&&trail.at(-2)!==way||trail.length>30){way=(way==='up'||way==='down'?['left','right']:['down','up'])[asides++%2];trail.length=0;}
-     await press(PAD[way]);}
-    if(way!=='here'){check('the pad reaches '+hit.text,false,hit.label);await page.mouse.click(hit.x,hit.y);await idle(3);return;}
+    let way='down',turned=0;const trail=[],ways=[],BACK={up:'down',down:'up',left:'right',right:'left'};
+    for(let i=0;i<48;i++){way=await qa('bearing',hit.q);if(!way)return;if(way==='here')break;
+     // A target that lies between two rows sends the focus back and forth; whoever has to turn round steps aside instead.
+     if(way===BACK[ways.at(-1)])way=(/up|down/.test(way)?['right','left']:['down','up'])[turned++%2];
+     ways.push(way);await press(PAD[way]);trail.push(way+' '+await page.evaluate(()=>(document.activeElement?.getAttribute('aria-label')??document.activeElement?.textContent??'').trim().slice(0,8)));}
+    if(way!=='here'){check('the pad reaches '+hit.text,false,hit.label+', last steps: '+trail.slice(-8).join(', '));await page.mouse.click(hit.x,hit.y);await idle(3);return;}
     await press(PAD.confirm);
    },
    async back(){await press(PAD.back);},
@@ -133,18 +136,18 @@ async function play(view,{tour}){
   };
  };
  const touch=()=>{
-  const fingers=new Map();let gain=.0045,moved=0,home=null,sprinting=false;const send=(type,list=fingers)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:[...list].map(([id,p])=>({id,x:p.x,y:p.y,radiusX:8,radiusY:8,force:.5}))});
-  // A start and a move name every finger on the glass, an end only those that leave it.
-  const down=async(id,x,y)=>{fingers.set(id,{x,y});await send('touchStart');},to=async(id,x,y)=>{const p=fingers.get(id);if(p&&Math.hypot(p.x-x,p.y-y)<.5)return;fingers.set(id,{x,y});await send('touchMove');},up=async id=>{const p=fingers.get(id);if(!p)return;fingers.delete(id);await send('touchEnd',[[id,p]]);};
+  const fingers=new Map();let gain=.0045,moved=0,home=null,sprinting=false;const points=list=>list.map(([id,p])=>({id,x:p.x,y:p.y,radiusX:8,radiusY:8,force:.5})),send=(type,list=[...fingers])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points(list)});
+  const down=async(id,x,y)=>{fingers.set(id,{x,y});await send('touchStart');},to=async(id,x,y)=>{const p=fingers.get(id);if(p&&Math.hypot(p.x-x,p.y-y)<.5)return;fingers.set(id,{x,y});await send('touchMove');},up=async id=>{const p=fingers.get(id);if(!fingers.delete(id))return;await send('touchEnd',[[id,p]]);};// The end of a touch names the fingers that leave, not those that stay.
   const tapAt=async(x,y)=>{await down(9,x,y);await step(5);await up(9);await step(3);};
   const run=async on=>{const key=await find(UI.touch.sprint);if(!key||on===sprinting)return;sprinting=on;await tapAt(key.x,key.y);};
   return {kind:'touch',
    async tap(a){
     const hit=UI.touch[a]&&await find(UI.touch[a]);if(hit){await tapAt(hit.x,hit.y);return;}
-    // Things without a key of their own lie under 道具: press, slide to the petal, let go.
-    const kit=a==='mirror'&&await find(UI.touch.kit);if(!kit){check('a finger finds '+a,a==='use'&&!s.focus);return;}
-    await down(9,kit.x,kit.y);await step(7);const petal=await find(UI.touch.petal(a));if(!petal){await up(9);await step(3);return;}
-    await to(9,(kit.x+petal.x)/2,(kit.y+petal.y)/2);await step(1);await to(9,petal.x,petal.y);await step(2);await up(9);await step(3);
+    if(a==='use'){await step(4);return;}// This key is only there while something can be used.
+    // Things without a key of their own lie under 道具: press, slide to the petal that opens, let go. A bag with one kind in it opens none.
+    const name={mirror:'mirror',item:'bell'}[a],kit=name&&await find(UI.touch.kit);if(!kit){check('a finger finds '+a,false);return;}
+    await down(9,kit.x,kit.y);await step(9);const petal=await find(UI.touch.petal(name));
+    if(petal){await to(9,(kit.x+petal.x)/2,(kit.y+petal.y)/2);await step(1);await to(9,petal.x,petal.y);await step(2);}await up(9);await step(3);
    },
    async drive({turn=0,forward=0,run:fast=false}){
     if(!home){const old=await find(UI.touch.stick),wide=width>height;home=old?{x:old.x,y:old.y,old:true}:wide?{x:width*.174,y:height*.62}:{x:width*.215,y:height*.81};}
@@ -164,7 +167,8 @@ async function play(view,{tour}){
   };
  };
  const use=async kind=>{
-  if(device)await device.stop();if(kind==='pad')await qa('padOn');else await qa('padOff');device={kbm,pad,touch}[kind]();if(kind==='touch'&&first!=='touch')await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  if(device)await device.stop();if(kind==='pad')await qa('padOn');else await qa('padOff');device={kbm,pad,touch}[kind]();
+  if(first!=='touch'&&o.change.includes('touch'))await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:kind==='touch',maxTouchPoints:5});
   if(kind==='pad'&&s.phase==='play'){// The first press on a new device has to count.
    await qa('padSet',{axes:[0,0,0,0]});}
   await idle(3);
@@ -235,7 +239,8 @@ async function play(view,{tour}){
   await effect('light goes out','light',s=>s.light);await screen('dark');await effect('light comes back','light',s=>s.light);
   await effect('crouch','crouch',s=>s.crouching);await effect('stand up','crouch',s=>s.crouching);
   const at={x:s.x,z:s.z},yaw=s.yaw;for(let i=0;i<8;i++)await move({turn:.4},4);check(device.kind+': the view turns',Math.abs(Math.atan2(Math.sin(s.yaw-yaw),Math.cos(s.yaw-yaw)))>.5,round(s.yaw-yaw,2)+' rad');
-  for(let i=0;i<8&&near(s,at)<1;i++)await move({forward:1,turn:i>3?.8:0},8);await device.stop();check(device.kind+': the body walks',near(s,at)>.6,round(near(s,at),2)+' m');
+  // The first turn may have ended in front of a wall.
+  for(let i=0;i<12&&near(s,at)<1;i++)if(i%3===2&&near(s,at)<.3)for(let k=0;k<3;k++)await move({turn:.5},4);else await move({forward:1},10);await device.stop();check(device.kind+': the body walks',near(s,at)>.6,round(near(s,at),2)+' m');
   if(!old){
    const from=s.yaw;if(device.kind!=='touch'){await device.tap('turn');await idle(24);check(device.kind+': turning back',Math.abs(Math.atan2(Math.sin(s.yaw-from),Math.cos(s.yaw-from)))>2.6,round(s.yaw-from,2)+' rad');}
    await device.tap('map');await idle(20);await screen('map');await device.tap('map');await idle(12);
@@ -253,8 +258,10 @@ async function play(view,{tour}){
    const by=new Map(p.nodes.map(n=>[n.id,n.callFrame]));let react=0,busy=0;p.samples.forEach((id,i)=>{const f=by.get(id),d=p.timeDeltas[i]||0;if(!f||['(idle)','(program)','(root)'].includes(f.functionName))return;busy+=d;if(/react|jsx|scheduler|base-ui|lucide/i.test(f.url))react+=d;});
    const cpu=(z.TaskDuration-a.TaskDuration)*1000;return {name,react:round(cpu*react/Math.max(1,busy),1),cpu:Math.round(cpu),layouts:z.LayoutCount-a.LayoutCount};
   };
-  const still=await measure('standing'),thumb=await measure('moving',i=>device.drive({forward:i%20<16?1:0,turn:Math.sin(i/9)*.1}));await device.stop();await cdp.send('Profiler.disable');const nodes=(await qa('audit',{})).nodes;r.hud={still,thumb,nodes};
-  check('React stands still for 6 s in 25 ms',still.react<=25,still.react+' ms');check('React with a moving stick in 40 ms',thumb.react<=40,thumb.react+' ms');check('at most 30 layouts in 6 s',still.layouts<=30,still.layouts);check('at most 140 nodes in play',nodes<=140,nodes);
+  // React is told apart by the address of its files. A page packed into one file hides it, so the profile first has to see it at work: the map opens and closes.
+  const seen=await measure('opening the map',i=>i===10||i===40?device.tap('map'):0);
+  const still=await measure('standing'),thumb=await measure('moving',i=>device.drive({forward:i%20<16?1:0,turn:Math.sin(i/9)*.1}));await device.stop();await cdp.send('Profiler.disable');const nodes=(await qa('audit',{})).nodes;r.hud={seen,still,thumb,nodes};
+  if(check('the profile can tell React apart',seen.react>0,seen.react+' ms while the map opens; needs a server that hands out single files')){check('React stands still for 6 s in 25 ms',still.react<=25,still.react+' ms');check('React with a moving stick in 40 ms',thumb.react<=40,thumb.react+' ms');}check('at most 30 layouts in 6 s',still.layouts<=30,still.layouts);check('at most 140 nodes in play',nodes<=140,nodes);
  };
  const seek=async color=>(await qa('beads')).filter(b=>b.color===color||b.dropped).sort((a,b)=>Number(b.dropped)-Number(a.dropped)||near(a,s)-near(b,s))[0]??null;
  const total=()=>s.held.blue+s.held.red+s.held.gold;
@@ -302,23 +309,28 @@ async function play(view,{tour}){
    const foe=(await qa('foes')).filter(f=>!f.dormant).sort((a,b)=>near(a,s)-near(b,s))[0];if(!foe){check('there is a mask to be caught by',false);return;}
    const end=await walk(foe,{near:1,until:s=>s.deaths>from,fight:false,run:near(foe,s)>14});if(end==='lost')await idle(120);if(s.threat==='chase'&&near(foe,s)<12){await device.stop();for(let k=0;k<40&&s.deaths===from;k++)await step(10);await events();}
   }
-  check('being caught wakes the visitor elsewhere',s.deaths>from&&s.phase==='play',s.phase);
+  await events();check('being caught wakes the visitor elsewhere',s.deaths>from&&s.phase==='play',s.phase);
  };
 
  // From the title to the result --------------------------------------------------------------------------------------------
  try{
-  say(view+', '+first+', load '+loadavg()[0].toFixed(1));await page.goto(b.base+'/',{waitUntil:'load',timeout:900000});
-  await wait(()=>page.evaluate(()=>!!window.__qa&&!!document.querySelector('button')&&['title','select'].includes(window.__qa.snapshot().phase)),90000,'the title');r.reached='title';say('title');
+  say(view+', '+first+', load '+loadavg()[0].toFixed(1));
+  // The game looks for a glass once, at the start: whoever touches later must have had one all along. The browser's own emulation
+  // would take the mouse away with it, as on a phone, so it only runs while the fingers do.
+  if(first!=='touch'&&o.change.includes('touch'))await page.addInitScript(()=>Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,get:()=>5}));
+  await page.goto(b.base+'/',{waitUntil:'load',timeout:900000});
+  // The title comes from the server and looks finished before anything on it answers; React marks what it has taken over.
+  await wait(()=>page.evaluate(()=>!!window.__qa&&Object.keys(document.querySelector('button')??{}).some(k=>k.startsWith('__reactProps'))&&['title','select'].includes(window.__qa.snapshot().phase)),90000,'the title');r.reached='title';say('title');
   await page.evaluate(()=>document.fonts.ready);
   await step(2,true);await use(first);await idle(20);await screen('title');
-  const book=await find(UI.archive);if(check('the archive is offered',!!book)){await device.press(book);await idle(20);await screen('archive');const back=await find(UI.archiveBack);if(device.kind==='touch'&&back)await device.press(back);else await device.back();await idle(20);check('the archive closes',!!await find(UI.begin),s.phase);}
+  const book=await find(UI.archive);if(check('the archive is offered',!!book)){await device.press(book);await idle(20);await screen('archive');const back=await find(UI.archiveBack);check('the archive opens',!!back);if(device.kind==='touch'&&back)await device.press(back);else await device.back();await idle(20);check('the archive closes',!!await find(UI.begin),s.phase);}
   await click(UI.begin,'the way to the places');await idle(16);await page.evaluate(()=>window.__qa.release());await wait(()=>page.evaluate(()=>window.__qa.snapshot().phase==='select'),60000,'the places');await step(2);await screen('select');
   const world=await page.evaluate(()=>window.__qa.world?.stage??null);await click(UI.stage(o.stage),'the stage '+o.stage);
   if(world&&world!==o.stage){// Today's shell builds the place as soon as it is chosen.
    await page.evaluate(()=>window.__qa.release());await wait(()=>page.evaluate(id=>window.__qa.world?.stage===id&&window.__qa.snapshot().phase==='select',o.stage),90000,'the place to be built');await step(3);}
   // Building is measured in real time, as the visitor lives it.
   const tasks=await page.evaluate(()=>{window.__qa.mark('veil');return window.__qa.tasks.length;}),chosen=await find(UI.mode(o.mode));if(!chosen)throw new Stop('cannot find the mode '+o.mode);await device.press(chosen);await idle(3);
-  const enter=await find(UI.enter);if(enter)await device.press(enter);const pressed=Date.now();await page.evaluate(()=>window.__qa.release());
+  const pressed=Date.now(),enter=await find(UI.enter);if(enter)await device.press(enter);await page.evaluate(()=>window.__qa.release());
   if(await page.evaluate(()=>!!window.__yukyo?.store)){
    await sleep(900);r.reached='veil';if(o.pictures)await page.screenshot({path:path.join(out,String(r.pictures.length).padStart(2,'0')+'-veil.png'),timeout:600000}).then(data=>r.pictures.push({label:'veil',data}),()=>say('no picture of the veil'));
    await wait(()=>page.evaluate(()=>['ready','play','fault'].includes(window.__qa.snapshot().phase)),150000,'the end of the veil');
@@ -331,11 +343,16 @@ async function play(view,{tour}){
   await idle(30);await screen('play');await tools();if(o.hud)await profile();await menus();
   if(o.caught)await beCaught();
   if(!tour){
-   const lamps=await qa('lanterns');if(lamps.length&&s.mode!=='gallery'){const lamp=lamps.filter(l=>!l.lit).sort((a,b)=>near(a,s)-near(b,s))[0];if(lamp){say('to a lantern, '+Math.round(near(lamp,s))+' m');if(await walk(lamp,{near:1.7})==='there'){await face(lamp,.3);await device.tap('use');await idle(100);const now=(await qa('lanterns')).sort((a,b)=>near(a,lamp)-near(b,lamp))[0];check('the lantern answers',now?.lit||s.told);await screen('lantern');}}}
+   const lamps=await qa('lanterns');if(lamps.length&&s.mode!=='gallery'){const lamp=lamps.filter(l=>!l.lit).sort((a,b)=>near(a,s)-near(b,s))[0];if(lamp){say('to a lantern, '+Math.round(near(lamp,s))+' m');
+    // It stands in a corner of its crossing: beside it one may be behind the wall, from the middle nothing is in between.
+    const middle={x:Math.round(lamp.x/4)*4,z:Math.round(lamp.z/4)*4},there=await walk(middle,{near:.6})==='there'&&await face(lamp,.2);await device.stop();await step(4);
+    if(there){const aim=s.focus;await device.tap('use');await idle(100);const now=(await qa('lanterns')).sort((a,b)=>near(a,lamp)-near(b,lamp))[0];check('the lantern answers',now?.lit||s.told,round(near(lamp,s),1)+' m away, in reach: '+aim);await screen('lantern');}}}
    const changes=[...o.change],change=async()=>{const next=changes.shift();if(!next)return;say('now with '+next);const lost=device.kind==='pad';await use(next);
-    if(lost){check('a pad that is gone opens the pause book',s.phase==='pause','the phase is '+s.phase);await regain();}
-    // One press, nothing before it: a game that swallows the first input of a new device fails here.
-    const light=s.light;await device.tap('light');await idle(10);check('the first press after changing to '+next+' counts',s.light!==light,'light stayed '+light);await regain();if(s.light===light)await effect('light answers after the change','light',s=>s.light);await effect('light again after the change','light',s=>s.light);await screen('device-'+next);};
+     if(lost){check('a pad that is gone opens the pause book',s.phase==='pause','the phase is '+s.phase);await regain();}
+     // One press, nothing before it: a game that swallows the first input of a new device fails here. Only fingers have to wake
+     // their keys first, since nobody can aim at what is not drawn yet.
+     if(next==='touch'){await device.press({x:width*.7,y:height*.3});await regain();await idle(20);}
+     const light=s.light;await device.tap('light');await idle(10);check('the first press after changing to '+next+' counts',s.light!==light,'light stayed '+light);await regain();if(s.light===light)await effect('light answers after the change','light',s=>s.light);await effect('light again after the change','light',s=>s.light);await screen('device-'+next);};
    if(s.mode!=='gallery'){
     await page.evaluate(()=>window.__qa.mark('blue'));await fetch('blue');await change();
     // An offering is safe from capture, so whoever loses the bead on the way simply fetches it again.
@@ -346,7 +363,7 @@ async function play(view,{tour}){
      if(s.unlocked){await page.evaluate(()=>window.__qa.mark('rite'));if(!await rite()&&s.unlocked)await walk((await altar()).front,{near:3});continue;}
      await page.evaluate(()=>window.__qa.mark('beads'));while(have()<need&&!(s.finale&&total()))await fetch(o.route);
      if(s.finale){await page.evaluate(()=>window.__qa.mark('finale'));if(!r.screens.finale)await screen('finale');// Under a finger a hunt leaves the key to the wards.
-      if(s.mirror.count>0&&!(s.mirror.remaining>0)&&!(device.kind==='touch'&&s.items.ward>0&&s.threat==='chase'))await effect('the mirror shows them','mirror',s=>s.mirror.remaining>0);}
+       if(s.mirror.count>0&&!(s.mirror.remaining>0)&&!(device.kind==='touch'&&s.items.ward>0&&s.threat==='chase'))await effect('the mirror shows them','mirror',s=>s.mirror.remaining>0);}
      await offer();}
     check('the gate opens and the ring is held',s.unlocked&&!s.rite,s.unlocked?'the rite is not over':'still locked');
    }
@@ -363,8 +380,11 @@ async function play(view,{tour}){
   // A broken shader or a lost module shows in the log even when the robot went on.
   r.rejections=await page.evaluate(()=>window.__qa.rejections).catch(()=>[]);r.troubles=b.troubles;const errors=b.troubles.filter(t=>t.kind!=='warning');check('no error in the console',!errors.length,errors.length+': '+(errors[0]?.text??''));check('no unhandled rejection',!r.rejections.length,r.rejections[0]);
   for(const kind of ['small text','small target','outside the window','cut off','overlap','page scrolls']){const all=Object.entries(r.screens).flatMap(([n,x])=>x.faults.filter(f=>f.kind===kind).map(f=>n+': '+(f.text||f.at)+' '+f.detail));check('nothing with '+kind,!all.length,all.length+', '+all[0]);}
-  const kept=r.pictures.filter(p=>p.data);if(kept.length)await contactSheet(b.context,kept,{columns:width>height?4:6,width:width>height?480:260,file:path.join(out,'sheet.png')}).then(f=>{r.sheet=f;},()=>{});
-  r.seconds=seconds();r.worked=Math.round(worked/1000);r.virtual=Math.round((s.t??0)/1000);r.replans=replans;for(const p of r.pictures)delete p.data;await b.close();
+  r.seconds=seconds();r.worked=Math.round(worked/1000);r.virtual=Math.round((s.t??0)/1000);r.replans=replans;
+  // The game goes before the pictures are laid out: both together are too much for a small machine. Nothing here may hold up the report.
+  const within=(ms,work)=>Promise.race([work.catch(()=>null),sleep(ms).then(()=>null)]),kept=r.pictures.filter(p=>p.data);await within(20000,page.close());
+  if(kept.length)r.sheet=await within(120000,contactSheet(b.context,kept,{columns:width>height?4:6,width:width>height?480:260,file:path.join(out,'sheet.png')}))??undefined;
+  for(const p of r.pictures)delete p.data;await within(20000,b.close());
   writeFileSync(path.join(out,'report.json'),JSON.stringify(r,null,1));
  }
  return r;

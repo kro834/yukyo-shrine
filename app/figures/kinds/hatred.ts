@@ -153,21 +153,21 @@ function remember(f:Frame,m:Memory){
 export const hatred:Design={
  // There is only one, and it has one height.
  heights:[1],
- build(s){
+ *build(s){
   s.bone('root',null,[0,0,0]);[0,.45,.95,1.45,1.90,2.30].forEach((y,i)=>s.bone('c'+i,i?'c'+(i-1):'root',[0,y,0]));
   PEOPLE.forEach((p,i)=>{s.bone('f'+(i+1),SEGMENT[i],[0,p.y,0]);s.bone('j'+(i+1),'f'+(i+1),[p.x*.9,p.y+.005,.17]);});s.bone('f7','c5',[0,BLANK.y,BLANK.z]);
   HEM.forEach((a,i)=>{s.bone('hem'+i,'c0',[Math.sin(a)*.235,.34,Math.cos(a)*.195]);s.bone('hem'+i+'b','hem'+i,[Math.sin(a)*.285,.16,Math.cos(a)*.232]);});
   s.bone('tail0','c5',[.015,2.40,-.075]);s.bone('tail1','tail0',[.03,2.24,-.150]);s.bone('tail2','tail1',[.02,2.07,-.185]);
   for(const [k,d] of [['L',1],['R',-1]] as const){s.bone('loose'+k,'c4',[d*.20,1.93,-.02]);s.bone('loose'+k+'b','loose'+k,[d*.235,1.60,.0]);}
-  hairdress(s);FACES.forEach(f=>f.build(s));blank(s);
+  yield;hairdress(s);for(const f of FACES){f.build(s);yield;}yield;blank(s);
   // Where the woman's paper has torn, from the brow to the chin.
-  tear(s,FACES[1],[[1.2,9.6],[.7,7.2],[1.5,5.2],[.9,3.6],[1.35,1.2],[2.1,-.9],[1.5,-3.0],[2.3,-5.2],[1.5,-7.4],[1.9,-9.4]],.34,22);
+  yield;tear(s,FACES[1],[[1.2,9.6],[.7,7.2],[1.5,5.2],[.9,3.6],[1.35,1.2],[2.1,-.9],[1.5,-3.0],[2.3,-5.2],[1.5,-7.4],[1.9,-9.4]],.34,22);
   // The end of the braid, bound off with a cord, and tresses that have come loose.
   s.rope([[.010,2.47,-.060],[.03,2.25,-.150],[.02,2.08,-.185],[.012,1.96,-.196]],.027,{strands:3,lay:.13,around:8,steps:12,stuff:HAIR,occlusion:.4,bind:handOver(['tail0','tail1','tail2'],[2.24,2.07],.05)});
-  s.limb([[.014,1.972,-.195],[.012,1.944,-.196]],[.021,.019],{around:9,steps:2,stuff:{color:'#55513f',rough:.9},bind:'tail2'});
+  yield;s.limb([[.014,1.972,-.195],[.012,1.944,-.196]],[.021,.019],{around:9,steps:2,stuff:{color:'#55513f',rough:.9},bind:'tail2'});
   for(let i=0;i<3;i++)s.strand([[.012+.008*(i-1),1.952,-.196],[.012+.014*(i-1),1.87,-.198+.006*i],[.02+.020*(i-1),1.77-.02*i,-.194]],.017,.002,{steps:4,stuff:{...HAIR,grain:0},bind:'tail2',occlusion:.3});
   for(const [k,d] of [['L',1],['R',-1]] as const)for(let i=0;i<3;i++){const z=-.06+.055*i;s.strand([[d*.17,2.06-.03*i,z*.7],[d*.215,1.90,z],[d*(.236+.008*i),1.62,z*.9],[d*(.232-.006*i),1.44-.06*i,z*.7+.01]],.009,.0015,{steps:7,flat:.4,stuff:{...HAIR,grain:0},occlusion:.3,bind:handOver(['c4','loose'+k,'loose'+k+'b'],[1.93,1.60],.06)});}
-  locks(s);paper(s);stuck(s);
+  yield;locks(s);yield;paper(s);yield;stuck(s);
  },
  joints(r){
   const m=blankMemory();memories.set(r,m);r.spring(['tail0','tail1','tail2'],[.02,1.77,-.195],m.tail);

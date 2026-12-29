@@ -47,7 +47,7 @@ export class Feet{
   if(!aim){
    const target=way[Math.min(way.length-1,1)],first=way[0];
    if(!this.detourTo||apart(this.detourTo,target)>.1||!this.detour.length||this.age>1.2||this.stuck>.5){
-    this.age=0;this.detourTo={...target};this.detour=this.round(target,way.length>2?1.5:near)??(this.detourTo={...first},this.round(first,way.length>1?1.7:near))??[];if(!this.detour.length)return false;
+    this.age=0;this.detourTo={...target};this.detour=this.round(target,way.length>2?1.3:near)??(this.detourTo={...first},this.round(first,way.length>1?1.2:near))??[];if(!this.detour.length)return false;
    }
    while(this.detour.length>1&&(apart(this.detour[0],p)<.3||this.open(p,this.detour[1])))this.detour.shift();
    aim=this.detour[0];if(this.detour.length===1&&apart(aim,p)<.12)this.detour=[];

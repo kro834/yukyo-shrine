@@ -34,7 +34,7 @@ const live=(random=()=>.5)=>{
 const lantern=(over:Partial<Extract<WorldCue,{kind:'lantern'}>>={}):WorldCue=>({kind:'lantern',act:'lit',colour:'blue',count:3,lean:7,kana:'わ',upstairs:false,spent:false,...over});
 /** Keyed by kind, so that a new kind of cue cannot be forgotten here: the compiler asks for it. */
 const EVERY:{[K in WorldCue['kind']]:Extract<WorldCue,{kind:K}>[]}={
- step:(['wood','stone','grass','carpet'] as const).flatMap(surface=>(['run','walk','crouch'] as const).map(pace=>({kind:'step' as const,surface,pace}))),
+ step:(['wood','stone','grass','carpet','water'] as const).flatMap(surface=>(['run','walk','crouch'] as const).map(pace=>({kind:'step' as const,surface,pace}))),
  pickup:[{kind:'pickup',color:'blue'},{kind:'pickup',color:'red'},{kind:'pickup',color:'gold'}],'mirror-pickup':[{kind:'mirror-pickup'}],note:[{kind:'note',id:'a'},{kind:'note',id:'a',clue:'ら'}],
  door:[{kind:'door',open:true},{kind:'door',open:false},{kind:'door',open:true,force:'slide'},{kind:'door',open:true,force:'shoulder'},{kind:'door',open:false,force:'slam'}],
  offer:[{kind:'offer',unlocked:false},{kind:'offer',unlocked:true},{kind:'offer',unlocked:true,rite:true},{kind:'offer',unlocked:true,surplus:true}],mechanism:[{kind:'mechanism'},...(['leaf','gate','blind','swap'] as const).flatMap(what=>[0,9,60,NaN].map(distance=>({kind:'mechanism' as const,house:{what,distance,angle:distance>9?NaN:-2}})))],burst:[{kind:'burst',hits:0},{kind:'burst',hits:2}],

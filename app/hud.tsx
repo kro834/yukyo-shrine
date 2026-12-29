@@ -1,13 +1,14 @@
 import {Fragment,memo,useRef,type ReactElement} from 'react';
 import {AbilityDock} from './ability-dock.tsx';
 import {BearingStrip} from './bearing-strip.tsx';
-import type {ActionId} from './bindings.ts';
+import {DEFAULT_BINDINGS,type ActionId} from './bindings.ts';
 import {LESSON_TEXT} from './capture-cause.ts';
 import {GazeEye} from './gaze-eye.tsx';
 import {BEADS,Captive,GlyphMark,Relic,Slash} from './glyph.tsx';
 import {slot,stepLevel,type MotionFrame} from './hud-motion.ts';
 import {hudBit,type HudPart} from './hud-rules.ts';
-import type {BeadCount,Phase} from './hud-store.ts';
+import {actionGlyph} from './input-glyphs.ts';
+import type {BeadCount,HandPart,Phase} from './hud-store.ts';
 import {noteById} from './lore.ts';
 import {Print} from './place-backdrop.tsx';
 import {cover,signature,soft} from './seals.ts';
@@ -48,19 +49,24 @@ export const Tell=memo(function Tell(){
  const n=useHud(s=>s.notice),line=n&&<div className="tell-line" data-rank={n.rank} key={n.key+n.text}><p className="afloat"><Words text={n.text}/></p>{n.rank===3&&<Slash/>}</div>;
  return <div className="tell"><div role="status">{n&&n.rank<3&&line}</div><div role="alert">{n?.rank===3&&line}</div></div>;
 });
+/** Under a thumb the key is called by its word. Where the sentence begins with that very word, 灯りを消せ, it is gilded there and not said before it as well. */
+const opening=(key:HandPart|undefined,text:HandPart|undefined)=>{if(!key||!text||!('glyph' in key)||'glyph' in text)return '';const {label}=actionGlyph(key.glyph,'touch',DEFAULT_BINDINGS,'place');return text.text.startsWith(label)?label:'';};
 export const Hand=memo(function Hand(){
- const h=useHud(s=>s.hand);
- return <div className="hand" role="status">{h&&<p className="afloat" data-kind={h.kind} data-done={h.done||undefined}>{h.parts.map((p,i)=>'glyph' in p?<GlyphMark key={i} action={p.glyph}/>:<span key={i}>{p.text}</span>)}</p>}</div>;
+ const h=useHud(s=>s.hand),touch=useHud(s=>s.device==='touch');
+ return <div className="hand" role="status">{h&&<p className="afloat" data-kind={h.kind} data-done={h.done||undefined}>{h.parts.map((p,i,all)=>{
+  if('glyph' in p)return touch&&opening(p,all[i+1])?null:<GlyphMark key={i} action={p.glyph}/>;
+  const word=touch?opening(all[i-1],p):'';return <span key={i}>{word&&<b className="glyph-word">{word}</b>}{p.text.slice(word.length)}</span>;
+ })}</p>}</div>;
 });
 const draw=(el:HTMLElement)=>{const put=slot(el,'transform');return(f:MotionFrame)=>put(`scaleX(${stepLevel(f.focus).toFixed(3)})`);};
 function Work(){const ref=useRef<HTMLElement>(null);useMotion(ref,draw);return <i className="prompt-work" ref={ref}/>;}
 /** What a press sets going, where nobody could guess it. */
 const FOLLOWS:Readonly<Record<string,string>>={'鐘を撞く':'影は、鐘のもとへ集まる'};
-/** Under a thumb the button itself carries the verb, so only the sentence is left here. With a key beside it 紐を引く is said once, not 引く and then again. */
+/** Under a thumb the button itself carries the verb, so only the sentence is left here. With a key beside it a machine says its whole sentence, 紐を引く, and not 引く and then again. */
 export const Prompt=memo(function Prompt(){
  const f=useHud(s=>s.focus),touch=useHud(s=>s.device==='touch');
  if(!f||touch&&!f.detail)return null;
- const whole=!touch&&f.detail.endsWith(f.verb),after=FOLLOWS[f.detail]??(whole?'':f.detail);
+ const whole=!touch&&f.kind==='mechanism'&&f.detail!=='',after=FOLLOWS[f.detail]??(whole?'':f.detail);
  return <p className="prompt afloat">{!touch&&<span><GlyphMark action="use"/><b>{whole?f.detail:f.verb}<Work/></b></span>}{after&&<small>{after}</small>}</p>;
 });
 const spend=(el:HTMLElement)=>{const put=slot(el,'transform');return(f:MotionFrame)=>put(`scaleX(${stepLevel(f.stamina).toFixed(3)})`);};

@@ -44,7 +44,7 @@ const inWeeping=(t:number)=>smooth(.75,1.0,((t%2.5)+2.5)%2.5)*(1-smooth(2.35,2.5
 
 /** Widest circle the loose cloth may fill, a little inside the limit for its thickness. */
 const ROOM=.535,corner:[number,number,number]=[0,0,0];
-const v=new THREE.Vector3(),w=new THREE.Vector3(),pole=new THREE.Vector3(),target=new THREE.Vector3(),euler=new THREE.Euler(),chest=new THREE.Quaternion(),face=new THREE.Quaternion(),neck=new THREE.Quaternion(),plumb=new THREE.Quaternion(),fore=new THREE.Quaternion();
+const v=new THREE.Vector3(),w=new THREE.Vector3(),bow=new THREE.Vector3(),lies=new THREE.Vector3(),pole=new THREE.Vector3(),target=new THREE.Vector3(),euler=new THREE.Euler(),chest=new THREE.Quaternion(),face=new THREE.Quaternion(),neck=new THREE.Quaternion(),plumb=new THREE.Quaternion(),fore=new THREE.Quaternion();
 const turnOf=(r:Rig,name:string,out:THREE.Quaternion)=>out.setFromRotationMatrix(r.frames[r.names.indexOf(name)]);
 
 /** What she is about to do, as an attitude. Returns the mood it belongs to and how long it has lasted. */
@@ -83,7 +83,7 @@ function weep(f:Frame,mood:Mood,p:Attitude){
 }
 export const errorWeep:Design={
  variants:3,
- build(shared,variant){
+ *build(shared,variant){
   const s=variant===1?mirrored(shared):shared;
   s.bone('pool',null,[0,0,0]);s.bone('hips',null,JOINTS.hips);s.bone('spine','hips',JOINTS.spine);s.bone('chest','spine',JOINTS.chest);s.bone('neck','chest',JOINTS.neck);s.bone('head','neck',JOINTS.head);s.bone('jaw','head',[0,FACE[1]-.05,FACE[2]-.05]);
   for(const [k,d] of [['A',1],['B',-1]] as const){
@@ -94,7 +94,7 @@ export const errorWeep:Design={
   for(const [k,x] of [['L',.095],['R',-.095]] as const){const side=variant===1?-x:x;s.bone('thigh'+k,'hips',[side,.91,0]);s.bone('shin'+k,'thigh'+k,[side,.475,.25]);s.bone('foot'+k,'shin'+k,[side,.045,0]);}
   RING.forEach((a,i)=>s.bone('knee'+i,'pool',[Math.sin(a)*.18,.50,Math.cos(a)*.17-.026]));RING.forEach((a,i)=>s.bone('hem'+i,'pool',[Math.sin(a)*.26,.16,Math.cos(a)*.24-.07]));
   s.bone('trainA','pool',[.06,.020,-.20]);s.bone('trainB','trainA',[.08,.020,-.38]);s.bone('hairA','chest',[0,1.405,-.150]);s.bone('hairB','hairA',[0,1.17,-.177]);
-  robe(s,{trail:variant===2?0:1,cloth:variant===2?'#57504a':'#6e655a',bare:variant===2});mask(s,variant===1);tail(s);
+  yield;robe(s,{trail:variant===2?0:1,cloth:variant===2?'#57504a':'#6e655a',bare:variant===2});yield;mask(s,variant===1);yield;tail(s);
  },
  joints(r){
   const cloth:SpringTuning[]=[],m=Math.sign(r.joint('armA').x),hangs=(bones:string[],tip:Vec,tune:SpringTuning)=>{cloth.push(tune);r.spring(bones,tip,tune);};
@@ -107,6 +107,11 @@ export const errorWeep:Design={
  },
  feet:[{x:-.095,z:.02,phase:0},{x:.095,z:.02,phase:.5}],walk:gait(1.30,.106,.52,.015,{plant:.38,roll:.25}),
  beat(e){const s=Math.max(0,e.traitTime)%WHOLE;return s<CYCLE.windup?{beat:'windup',into:s}:s<CYCLE.windup+CYCLE.rush?{beat:'rush',into:s-CYCLE.windup}:{beat:'recover',into:s-CYCLE.windup-CYCLE.rush};},
+ /** Her sleeves hang plumb from a bent back as well: the hands stay where the bend has put them, the cloth is hung again. */
+ bent(f,share){
+  const r=f.rig,m=Math.sign(r.joint('armA').x),now=memories.get(r)!.now;
+  for(const k of ['A','B'] as const){r.at('arm'+k,bow);r.at('hand'+k,lies);bow.add(lies).multiplyScalar(-.5);r.at('fore'+k,v);bow.add(v);arm(r,k,m,lies.x*m,mix(lies.y,Math.max(lies.y,.40),share),lies.z,0,0,0,0,bow.x*m,bow.y,bow.z,k==='A'?now.aBack:now.bBack);}
+ },
  pose(f){
   const {rig:r,stride}=f,me=memories.get(r)!,m=Math.sign(r.joint('armA').x),p=me.now,{mood,since}=intend(f,me.goal);
   // The windup is over early, because what follows it is the point: a held breath in which not even a hem moves.

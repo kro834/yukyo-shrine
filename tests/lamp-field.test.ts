@@ -130,7 +130,9 @@ test('boards are worn along corridors, round bends and up to doors, not across r
  assert.ok(off(8.1,3)<.4&&off(8.1,5.8)<.4,'to the closed door');assert.ok(off(9.6,-.1)>1.4&&off(8.1,-1.6)>1.4,'the outside of the bend');
  for(const [x,z] of [[84,4],[86,8],[88.1,8.1]])assert.equal(off(x,z),2);
  // What feet have worn does not hang on how the doors stand in the moment of the building.
- for(const at of [{x:8,z:6,alongX:true},{x:6,z:0,alongX:false}]){const build=(progress:number)=>{const leaf=[{spec:at,progress}];return new LampField(new Sightlines([{cells,walls:walls.slice(0,-1),doors:leaf,enclosed:false}]),[],leaf).notes;};assert.deepEqual(build(1),build(0));}
+ // Two doors side by side join two corridors: open, the four cells look like a corner of a hall.
+ const pair=[cell(0,0),cell(1,0),cell(0,1),cell(1,1)],rim=[...[0,4].flatMap(x=>[-2,6].map(z=>({x,z,alongX:true}))),...[0,4].flatMap(z=>[-2,6].map(x=>({x,z,alongX:false})))],build=(progress:number)=>{const leaf=[0,4].map(z=>({spec:{x:2,z,alongX:false},progress}));return new LampField(new Sightlines([{cells:pair,walls:rim,doors:leaf,enclosed:false}]),[],leaf).notes;},shut=build(0);
+ assert.ok(shut.some((v,i)=>i%2===0&&v<80));assert.deepEqual(build(1),shut);
 });
 
 test('the anchors in the renderer\'s shader text are all there, once, and finishes may come in any order',()=>{

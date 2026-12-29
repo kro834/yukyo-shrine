@@ -10,12 +10,14 @@ import {around,plinth} from './sazae-wall.ts';
 import {CROWN_LAMP,CROWN_POWER,DECK,GAP,HANGING,LOG_Y,PIVOT,raiseCrown,strikerParts} from './shoro-crowns.ts';
 
 /** 鐘楼. A ramp winds round a boarded skirt up to an open loft at DECK. */
-const LANDING=2.1,RAIL=1.05;
+const LANDING=2.1,RAIL=1.05,/** Over the deck: where the map of the light changes storeys. The middle rail lies before that line. */SEAM=4.62-DECK;
 const CAP=ALL&~NY;
 /** Where one stands to swing the log, and how near is near enough. */
 export const STRIKER:Position={x:2.9,z:0},REACH=1.8;
 /** On this side of the line the hand goes to the rope over the edge, not to the log. */
 const ROPE_SIDE=.9;
+/** On the edge of two cells, one raised and one not. */
+const LOFT_LAMP=[2,1.84] as const,/** Just under the line between the storeys. */LOFT_LOW=4.6;
 
 const shoro=plan({
   rows:['ooo','o#o','ooo'],mouths:[[0,2,2],[2,2,0],[1,2,1]],need:2,stub:2,shut:[[[2,1],[2,2],'rail']],
@@ -122,7 +124,7 @@ function skirt(b:Bench,s:Style,fine:boolean,p:readonly [x:number,z:number],q:rea
 function railing(b:Bench,s:Style,fine:boolean,p:P3,q:P3,high=RAIL,posts=3){
   const up=(e:P3,h:number):P3=>[e[0],e[1]+h,e[2]],mix=(t:number):P3=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];
   for(let i=0;i<posts;i++){const m=mix((i+.5)/posts);b.box(m[0],m[1]+high/2-.04,m[2],.09,high-.08,.09,s.rail,ALL&~PY&~NY);}
-  b.beam(up(p,high-.04),up(q,high-.04),.13,.09,s.rail,false);if(fine&&high===RAIL)b.beam(up(p,high*.56),up(q,high*.56),.06,.07,s.rail,false);b.beam(up(p,.10),up(q,.10),.09,.10,s.rail,false,fine);
+  b.beam(up(p,high-.04),up(q,high-.04),.13,.09,s.rail,false);if(fine)b.beam(up(p,SEAM-.02),up(q,SEAM-.02),.11,.07,s.rail,false);b.beam(up(p,.10),up(q,.10),.09,.10,s.rail,false,fine);
 }
 /** A little saddle roof over a wall or a gate; the ridge runs along the edge. */
 function saddle(b:Bench,key:MaterialKey,p:readonly [number,number],q:readonly [number,number],y:number,half:number,rise:number){
@@ -179,17 +181,19 @@ function* build(...[kit,p,skin]:Parameters<Kind['build']>):Generator<void>{
   // The gap in the south rail, and round the bell a rail so low that the log passes over it.
   rail([2,DECK,1.9],[3.35,DECK,1.9],RAIL,1);rail([4.65,DECK,1.9],[5.9,DECK,1.9],RAIL,1);rail([2,DECK,-1.9],[2,DECK,1.9],.75,2);rail([2,DECK,-2],[-1.9,DECK,-2],.75,2);
   b.done();yield;
-  if(fine)for(const [x,y,z] of [[-5.9,0,2],[-5.9,LANDING,-5.9],[5.9,DECK,-5.9],[5.9,DECK,1.9]] as const){b.box(x,y+.6,z,.15,1.2,.15,s.rail,ALL&~PY&~NY);b.lathe([[.1,0],[.05,.07],[.1,.17],[0,.32]],y+1.2,'gold',6,x,z);}
-  for(const x of [3.35,4.65])b.box(x,DECK+.6,1.9,.14,1.2,.14,s.rail,CAP);
+  if(fine)for(const [x,y,z] of [[-5.9,0,2],[-5.9,LANDING,-5.9],[5.9,DECK,-5.9],[5.9,DECK,1.9]] as const){b.box(x,y+.6,z,.15,1.2,.15,s.rail,ALL&~PY&~NY);b.lathe([[.1,0],[.05,.07],[.1,.17],[0,.32]],y+1.2,'gold',6,x,z);if(y===DECK)b.box(x,y+SEAM-.02,z,.19,.07,.19,s.rail);}
+  for(const x of [3.35,4.65]){b.box(x,DECK+.6,1.9,.14,1.2,.14,s.rail,CAP);if(fine)b.box(x,DECK+SEAM-.02,1.9,.19,.07,.19,s.rail);}
   // The way down: a rope with knots, tied to the beam above and swinging free over the forecourt.
   b.beam([4,HANGING[skin.stage].rope,2.34],[4,.55,2.34],.045,.045,'rope',false);for(let y=1.2;y<6.6;y+=fine?.9:1.8)b.box(4,y,2.34,.1,.11,.1,'rope',ALL&~PY&~NY);
   // Where the climb begins: two posts, a beam, the lamp of the foot. The posts stand where no shoulder comes: a body keeps
   // .60 m from the middle of the walls.
   for(const x of [-5.72,-2.32])b.box(x,1.55,2.12,.16,3.1,.16,s.post,ALL&~NY);b.box(-4.02,3.14,2.12,3.9,.16,.2,s.post);b.box(-4.02,2.86,2.12,3.32,.09,.1,s.post,ALL&~PX&~NX);
   b.box(-4.02,2.45,2.12,.32,.44,.32,skin.stage==='parallel'?'coolLight':'light',ALL&~PY&~NY);for(const y of [2.21,2.69])b.box(-4.02,y,2.12,.4,.05,.4,'dark');b.fixture(-4,2.6,3.2,stageLook(skin.stage).lamp,4);
-  // A lamp on the boards at the foot of the bell. What lies above the height of a storey has a light of its own in the field:
-  // without this one bell, posts and the inside of the roof hang black over their own lit deck.
-  {const glow=skin.stage==='parallel'?'coolLight':'light',[x,z]=[1.2,1.2];b.box(x,DECK+.86,z,.3,.5,.3,glow,ALL&~PY&~NY);b.box(x,DECK+1.14,z,.38,.05,.38,'dark');b.box(x,DECK+.28,z,.1,.56,.1,'dark',ALL&~PY&~NY);b.fixture(x,DECK+.95,z,stageLook(skin.stage).lamp,8);}
+  // A lamp on the corner post between loft and deck. What lies above the height of a storey has a light of its own in the
+  // field, and the storey a lamp belongs to follows from its height and from the cell under it: one flame is entered three
+  // times. A hand to the west for bell, posts and the inside of the roof, a hand to the east for the deck, and once more
+  // low over the boards under the bell, which no other lamp of the ground storey sees.
+  {const glow=skin.stage==='parallel'?'coolLight':'light',[x,z]=LOFT_LAMP,lamp=stageLook(skin.stage).lamp;b.box(x,DECK+.98,z,.3,.5,.3,glow,ALL&~PY&~NY);b.box(x,DECK+1.26,z,.38,.05,.38,'dark');b.box(x,DECK+.36,z,.14,.72,.14,s.post,ALL&~PY&~NY);b.fixture(x-.08,DECK+1,z,lamp,8);b.fixture(x+.08,DECK+1,z,lamp,5);b.fixture(1.2,LOFT_LOW,1.2,lamp,3);}
   b.done();yield;
   yield* raiseCrown(b,skin.stage,fine,skin.random);b.done();
 }

@@ -26,7 +26,7 @@ export function facing(b:Bench,key:MaterialKey,p:readonly [P3,P3,P3,P3],n:P3){
 const FLOOR=9,GARDEN=9.38,RIDGE=3,HALF=3.5,DEEP=4.5,EAVE=4.1,VERGE=4.85;
 /** Where the roof has lost its skin, one looks up into the room. */
 const TORN=-1.7;
-const LAMP={x:1.3,z:.6},LAST={x:2,z:2.2},CORD=1.25,REACH=1.35;
+const LAMP={x:1.3,z:.6},LAST={x:2,z:2.2},LAST_CD=5,CORD=1.25,REACH=1.35;
 /** Mercury vapour: the street is colder than any room. */
 const COLD='#BFD8D2';
 const roofAt=(x:number)=>RIDGE+Math.abs(x);
@@ -196,8 +196,10 @@ function lamps(b:Bench,skin:Skin){
   b.box(2.75,FLOOR-2.2,DEEP+.16,.18,.26,.2,'light');b.fixture(2.6,FLOOR-2.3,DEEP+.75,color,3.5,'hang-porch');
   // Its light falls through the rafters: the field knows storeys, so the pool on your floor has a source of its own.
   b.fixture(x,4.4,z,color,6,'hang-low');
-  // Dark from the first picture on: only the last bell lights it, and the title is drawn before any rule has spoken.
-  b.beam([LAST.x,roofAt(LAST.x)+.1,LAST.z],[LAST.x,2.78,LAST.z],.02,.02,'black',false);shade(b,LAST.x,2.6,LAST.z,1,.2,sides);b.fixture(LAST.x,2.5,LAST.z,color,0,'hang-last');
+  // Dark from the first picture on: only the last bell lights it, and the title is drawn before any rule has spoken. The minus says so:
+  // the light map takes it for a lamp that is out, while the rules, who ask for a share of this figure, still find the five candela. Built
+  // with nothing at all it could never be lit, for no share of nothing is a light.
+  b.beam([LAST.x,roofAt(LAST.x)+.1,LAST.z],[LAST.x,2.78,LAST.z],.02,.02,'black',false);shade(b,LAST.x,2.6,LAST.z,1,.2,sides);b.fixture(LAST.x,2.5,LAST.z,color,-LAST_CD,'hang-last');
 }
 function* build(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   const b=bench(kit,p.centre.x,p.centre.z+off(p),p.turn);
@@ -220,7 +222,7 @@ function rule(p:Placed,ctx:RuleContext):Rule{
   const north=off(p),cord=p.point(LAMP.x,LAMP.z+north);
   const near=(at:{x:number;z:number},floor:number)=>floor<.5&&Math.hypot(at.x-cord.x,at.z-cord.z)<REACH;
   /** One lamp of the room burns at a time: after the last bell it is the one that hangs down to you. */
-  const burn=(seconds:number)=>{const last=tolls>2;for(const [name,cd] of [['hang-room',6],['hang-window',2.5],['hang-low',6]] as const)ctx.power(name,lit&&!last?cd:0,seconds);ctx.power('hang-last',lit&&last?5:0,seconds);for(const [name,cd] of [['hang-east',4.5],['hang-west',4.5],['hang-porch',3.5]] as const)ctx.power(name,lit?cd:0,seconds);told=true;};
+  const burn=(seconds:number)=>{const last=tolls>2;for(const [name,cd] of [['hang-room',6],['hang-window',2.5],['hang-low',6]] as const)ctx.power(name,lit&&!last?cd:0,seconds);ctx.power('hang-last',lit&&last?LAST_CD:0,seconds);for(const [name,cd] of [['hang-east',4.5],['hang-west',4.5],['hang-porch',3.5]] as const)ctx.power(name,lit?cd:0,seconds);told=true;};
   return {
     state:()=>tolls?1:0,
     prompt:(at,floor)=>near(at,floor)?'紐を引く':'',

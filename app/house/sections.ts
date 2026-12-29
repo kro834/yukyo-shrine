@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type {Cell} from '../shrine-layout.ts';
 import {RAIL} from '../layout-envelope.ts';
-import {DIR} from '../corridor-plans.ts';
+import {DIR,type Dir} from '../corridor-plans.ts';
 import {mountainArea,mountainOutdoor} from '../mountain-plan.ts';
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../static-batch.ts';
 import {bench,type Bench,type P3} from '../structures/joinery.ts';
@@ -55,7 +55,12 @@ function buildHall(kit:Kit,c:Cell,red:boolean){
   const works=c.kind==='factory'||c.kind==='cistern'||c.kind==='bath',beam:MaterialKey=works?'steel':columnOf(kit,c,red).arms??'wood';
   if(kit.circus)buildTent(kit,b,c,h);
   else if(kit.gothic){
-    lid(kit,c,'stone',h,.18);if(east)archRib(b,h,1,fine);if(south)archRib(b,h,0,fine);
+    lid(kit,c,'stone',h,.18);
+    // Between two columns or two walls a rib ends in stone. Over a rail or the mouth of a way it would end in the air: there a corbel takes it.
+    const beyond=(dx:number,dz:number,d:Dir)=>{const n={x:c.x+dx,z:c.z+dz},on=layout.grid.get((n.x+DIR[d][0])+','+(n.z+DIR[d][1]));return on?on.section==='hall'?'column':'way':bayOf(kit,n as Cell,d)?'way':'wall';};
+    const ends=(dx:number,dz:number,far:Dir,near:Dir)=>[near,far].map(d=>{const one=beyond(0,0,d),two=beyond(dx,dz,d);return one!==two||one==='way';}) as [boolean,boolean];
+    if(east){archRib(b,h,1,fine);ends(1,0,2,3).forEach((bare,i)=>{if(bare)corbel(b,2,(i*2-1)*1.92,fine);});}
+    if(south){archRib(b,h,0,fine);ends(0,1,0,1).forEach((bare,i)=>{if(bare)corbel(b,(i*2-1)*1.92,2,fine);});}
   }else{
     if(over)lid(kit,c,works?'concrete':kit.stage==='abyss'&&(c.kind==='yokocho'||c.kind==='field')?'rock':'dark',h);
     // Beams along x run through, those along z end at them and hang a finger higher: no two faces share a plane where they cross.
@@ -65,7 +70,7 @@ function buildHall(kit:Kit,c:Cell,red:boolean){
     if(!over&&c.lamp){const along=!(east&&hall(-1,0))&&(south&&hall(0,-1));b.box(0,h-.08,0,along?.12:3.76,.16,along?3.76:.12,beam,(along?DOWN_X:DOWN_Z)|PY);}
     if(fine&&over){b.box(0,h-.08,0,3.76,.16,.12,beam,DOWN_Z);for(const v of [-.97,.97])b.box(0,h-.07,v,.12,.14,1.82,beam,DOWN_X);}
     // Where the hall looks into a garden the last beam lies over the rail.
-    DIR.forEach(([dx,dz],d)=>{if(bayOf(kit,c,d as 0|1|2|3))kit.box(x+dx*1.80,h-.15,z+dz*1.80,dx?.2:4,.30,dx?4:.2,beam,NY|(dx?PX|NX:PZ|NZ));});
+    DIR.forEach(([dx,dz],d)=>{const deep=dx?.31:.33;if(bayOf(kit,c,d as Dir))kit.box(x+dx*1.80,h-deep/2,z+dz*1.80,dx?.2:4,deep,dx?4:.2,beam,NY|(dx?PX|NX:PZ|NZ));});
   }
   if(c.lamp&&!kit.circus)hangDrum(kit,b,c,h);
   b.done();
@@ -123,6 +128,7 @@ function archRib(b:Bench,h:number,along:0|1,fine:boolean){
   for(let i=-steps;i<=steps;i++){const t=Math.abs(i)/steps;path.push([i/steps*1.88,crown-(crown-spring)*Math.pow(t,1.9)-(i?.02:0)]);}
   rib(b,path,.11,.20,'stone',(t,y,d)=>along?[2+d,y,-t]:[t,y,2+d]);
 }
+const corbel=(b:Bench,u:number,v:number,fine:boolean)=>b.lathe([[.03,3.08],[.20,3.34],[.20,3.52]],0,'stone',fine?8:4,u,v);
 type P2=readonly [t:number,y:number];
 /** A band that follows a line across the way: its underside and both its faces. `place` puts a point of the line, moved
  * `d` along the way, into the bench; it has to keep the hand of (across, up, along). */
@@ -155,7 +161,8 @@ function buildCoffer(kit:Kit,c:Cell){
   for(const s of [-1,1]){b.box(0,low+.05,s*1.6,4,.10,.8,field,NY);b.box(s*1.6,low+.05,0,.8,.10,2.4,field,NY);}
   lid(kit,c,kit.circus?'circusDark':kit.gothic||works?field:'dark',top,kit.gothic?.18:.24);
   const rise=top-low;for(const s of [-1,1]){b.box(0,low+rise/2,s*(half+.05),2.4,rise,.1,inner,s>0?NZ:PZ);b.box(s*(half+.05),low+rise/2,0,.1,rise,2.4,inner,s>0?NX:PX);}
-  for(const s of [-1,1]){b.box(0,low-.01,s*1.27,2.68,.16,.14,frame,DOWN_Z);b.box(s*1.27,low,0,.14,.16,2.4,frame,DOWN_X);}
+  // The frame stands a finger before the sides of the coffer: flush with them the two would flicker.
+  for(const s of [-1,1]){b.box(0,low-.01,s*1.265,2.68,.16,.15,frame,DOWN_Z);b.box(s*1.265,low,0,.15,.16,2.38,frame,DOWN_X);}
   if(fine&&!works&&!kit.gothic)for(const u of [-1,1])for(const v of [-1,1])b.lathe([[0,low-.125],[.085,low-.09]],0,kit.circus?'circusBrass':'gold',6,u*1.27,v*1.27);
   // Laths across the bottom of the coffer catch the lamp.
   if(fine&&!works&&!kit.circus)for(const s of [-.4,.4]){b.box(0,top-.03,s,2.4,.06,.05,inner,DOWN_Z);}
@@ -213,7 +220,7 @@ function buildGates(kit:Kit,c:Cell){
   if(w.run>=0){
     const b=bench(kit,x,z,w.turn&1);for(const v of fine?[-4/3,0,4/3]:[-1,1])if(clear(b,v))gate(kit,b,c,v);
     b.done();
-  }else DIR.forEach((_,d)=>{if(!w.open[d])return;const b=bench(kit,x,z,ALONG[d]);if(clear(b,4/3))gate(kit,b,c,4/3);b.done();});
+  }else DIR.forEach((_,d)=>{if(!w.open[d])return;const b=bench(kit,x,z,ALONG[d]);if(clear(b,4/3))gate(kit,b,c,4/3,d>1?.012:0);b.done();});
   // Between the posts and the wall nobody walks. Towards a rail the strip ends with the rail: eyes pass between the gates.
   DIR.forEach(([dx,dz],d)=>{
     if(w.open[d])return;const m=(STRIP.from+STRIP.to)/2,deep=STRIP.to-STRIP.from;
@@ -222,24 +229,25 @@ function buildGates(kit:Kit,c:Cell){
   if(w.run<0)DIR.forEach(([dx,dz],d)=>{if(!w.open[d])return;for(const [sx,sz] of dx?[[0,-1],[0,1]]:[[-1,0],[1,0]]){const side=DIR.findIndex(([a,e])=>a===sx&&e===sz);if(!w.open[side])continue;const m=(STRIP.from+STRIP.to)/2,deep=STRIP.to-STRIP.from;kit.block(x+dx*1.59+sx*m,z+dz*1.59+sz*m,dx?.82:deep,dx?deep:.82,STRIP.height);}});
   if(c.lamp&&!kit.hotel&&!kit.parallel&&!kit.mountain)standAndon(kit,c,w);
 }
-function gate(kit:Kit,b:Bench,c:Cell,v:number){
-  if(kit.hotel||kit.parallel){portal(kit,b,c,v);return;}
+/** `up`: in a corner two files cross. The beams of one lie a finger higher, so that no two undersides share a plane. */
+function gate(kit:Kit,b:Bench,c:Cell,v:number,up=0){
+  if(kit.hotel||kit.parallel){portal(kit,b,c,v,up);return;}
   if(kit.mountain){timberSet(kit,b,c,v);return;}
   if(kit.circus){hoop(kit,b,v);return;}
   if(kit.gothic){pointedFrame(kit,b,v);return;}
-  torii(kit,b,v);
+  torii(kit,b,v,up);
 }
-function torii(kit:Kit,b:Bench,v:number){
+function torii(kit:Kit,b:Bench,v:number,up:number){
   const fine=!kit.mobile,sides=fine?8:6;
   for(const s of [-1,1]){b.post(s*POST,v,.35,3.30,.13,VERMILION,false,sides);b.post(s*POST,v,0,.36,.155,'black',false,sides);}
   // 貫, tied through both posts, and 笠木, whose two ends rise.
-  b.box(0,2.90,v,3.7,.20,.14,VERMILION,fine?ALL&~(PX|NX):DOWN_Z);
-  const y0=3.29,y1=3.55,a=.12,g=[[-1.95,y0,v],[1.95,y0,v]] as const;
+  b.box(0,2.90+up,v,3.7,.20,.14,VERMILION,fine?ALL&~(PX|NX):DOWN_Z);
+  const y0=3.29+up,y1=3.55+up,a=.12,g=[[-1.95,y0,v],[1.95,y0,v]] as const;
   for(const [p,q,lp,lq] of fine?[[-1.95,-1.0,.10,0],[-1.0,1.0,0,0],[1.0,1.95,0,.10]]:[[-1.95,1.95,0,0]]){
     b.quad(VERMILION,[p,y0+lp,v+a],[q,y0+lq,v+a],[q,y1+lq,v+a],[p,y1+lp,v+a],g);b.quad(VERMILION,[q,y0+lq,v-a],[p,y0+lp,v-a],[p,y1+lp,v-a],[q,y1+lq,v-a],g);
     b.quad(VERMILION,[p,y0+lp,v-a],[q,y0+lq,v-a],[q,y0+lq,v+a],[p,y0+lp,v+a],g);if(fine)b.quad('black',[p,y1+lp,v+a],[q,y1+lq,v+a],[q,y1+lq,v-a],[p,y1+lp,v-a],g);
   }
-  if(fine)b.box(0,3.145,v,.20,.29,.08,VERMILION,PZ|NZ|PX|NX);
+  if(fine)b.box(0,3.145+up,v,.20,.29,.08,VERMILION,PZ|NZ|PX|NX);
 }
 /** The orchestra has no gods: its file of gates is a file of pointed frames. */
 function pointedFrame(kit:Kit,b:Bench,v:number){
@@ -253,9 +261,9 @@ function hoop(kit:Kit,b:Bench,v:number){
   rib(b,path,.07,.12,i=>i&1?'circusIvoryPaint':'circusPaint',(t,y,d)=>[t,y,v+d]);
   if(!kit.mobile)for(const s of [-1,1])b.box(s*1.66,.05,v,.26,.10,.30,'circusBrass',ALL&~NY);
 }
-function portal(kit:Kit,b:Bench,c:Cell,v:number){
+function portal(kit:Kit,b:Bench,c:Cell,v:number,up:number){
   const post:MaterialKey=kit.hotel?'hotelOak':'steel',top=Math.min(covered(kit,c)?seam(kit,c)-.005:3.05,3.05),w=kit.hotel?.20:.10,deep=kit.hotel?.26:.18;
-  for(const s of [-1,1])b.box(s*POST,top/2,v,w,top,deep,post,SIDES);b.box(0,(2.80+top)/2,v,POST*2-w,top-2.80,deep-.02,post,PY|DOWN_Z);
+  for(const s of [-1,1])b.box(s*POST,top/2,v,w,top,deep,post,SIDES);b.box(0,(2.80+up+top)/2,v,POST*2-w,top-2.80-up,deep-.02,post,PY|DOWN_Z);
   if(kit.hotel&&!kit.mobile)b.box(0,2.86,v,POST*2-w,.018,deep+.01,'hotelBrass',PZ|NZ);
 }
 /** 坑木: round props with a cap log and wedges. */

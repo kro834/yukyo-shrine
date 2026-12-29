@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type {Wall} from '../shrine-layout.ts';
+import type {StageId} from '../stage-profile.ts';
 import {ALL,NY,PY} from '../static-batch.ts';
 import {DIR} from '../corridor-plans.ts';
 import {underUpperDeck,UNDER_DECK} from '../ground-clearance.ts';
@@ -156,6 +157,8 @@ export function buildPosts(kit:Kit,posts:ReturnType<typeof createWallPostCollect
   kit.level(0);
 }
 
+/** Upper edge of the frame of a sliding door; the panel over it begins here. */
+export const frameTop=(stage:StageId)=>stage==='ultrareal'?3.1:stage==='parallel'||stage==='mountain'?2.93:3.4;
 /** Sliding frames end at 3.41 m. Seal the remaining transom to the room ceiling;
  * a taller room must not expose the sky above its closed doorway. */
 export function buildTransoms(kit:Kit){
@@ -165,8 +168,8 @@ export function buildTransoms(kit:Kit){
     const side=(s:number)=>{const c=layout.grid.get(Math.round((d.x+(d.alongX?0:s*2))/4)+','+Math.round((d.z+(d.alongX?s*2:0))/4));return !c?0:c.kind==='field'&&openLane(kit.stage,c)?PRECINCT:ceilingOf(kit,c);};
     const sides=[side(1),side(-1)],drawn=hotel||parallel||mountain?0:Math.max(...sides),field=sides.some(h=>h===PRECINCT);
     const top=field&&!hotel&&!parallel&&!mountain&&!gothic?drawn:Math.max(drawn,...layout.rooms.filter(r=>(d.rooms??[d.room]).includes(r.id)).map(r=>r.h));
-    const frameTop=hotel?3.1:parallel||mountain?2.93:3.40;if(top<=frameTop+.01)continue;
-    kit.level(layout.land(d.x,d.z));box(d.x,(top+frameTop)/2,d.z,d.alongX?4:.30,top-frameTop,d.alongX?.30:4,parallel?'parallelPaint':gothic?'concrete':'dark');
+    const foot=frameTop(kit.stage);if(top<=foot+.01)continue;
+    kit.level(layout.land(d.x,d.z));box(d.x,(top+foot)/2,d.z,d.alongX?4:.30,top-foot,d.alongX?.30:4,parallel?'parallelPaint':gothic?'concrete':'dark');
     // Over the door of a high hall the plaster of its walls goes on.
     if(!hotel&&!parallel&&!mountain&&!gothic)for(const [i,s] of [1,-1].entries()){const h=sides[i];if(h<4)continue;const f=edgeFrame(kit,Math.round((d.x+(d.alongX?0:s*2))/4),Math.round((d.z+(d.alongX?s*2:0))/4),dirOf(d.alongX?0:-s,d.alongX?-s:0)),p=plate(f,1.85);p.bar(0,(3.52+h-.34)/2,.02,BAY,h-.34-3.52,'plaster');p.bar(0,h-.2,.06,BAY,.28,'dark',NY);if(h>5)p.bar(0,4.2,.06,BAY,.16,'dark',NY);}
     if(field&&!gothic&&kit.stage!=='abyss')laneCoping(kit,{x:d.x,z:d.z,alongX:d.alongX,insideX:d.alongX?0:1,insideZ:d.alongX?1:0,h:top},top);

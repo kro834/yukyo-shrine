@@ -13,7 +13,7 @@ const least=(v:string,u:number):number=>{v=v.trim();
  const body=(f?f[2]:v).replace(/max\(12px,\s*([\d.]+)\*var\(--u\)\)/g,(_,n)=>String(Math.max(12,n*u))).replace(/min\(var\(--t[sxbc]\),\s*[\d.]+\)|var\(--t[sxbc]\)/g,'1').replace(/var\(--u\)/g,String(u)).replace(/([\d.]+)px/g,'$1');
  return /^[\d.*+() -]+$/.test(body)?Number(new Function('return '+body)()):Infinity;};
 test('nothing on a screen is written smaller than twelve pixels',()=>{
- const small:string[]=[],pictures=/print|sign|relic|mark|lanterns|goshuin h1|goshuin-rank b|key-sign i/;
+ const small:string[]=[],pictures=/print|sign|relic|mark|lanterns|goshuin h1|goshuin-rank b/;
  for(const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){if(pictures.test(m[1]))continue;
   for(const d of m[2].split(';')){const v=/^\s*font-size:([^]+)$/.exec(d)?.[1]??/^\s*font:\s*\d+\s+([^]+?)\/[\d.]+\s+var/.exec(d)?.[1]??/^\s*--fs-\d+:([^]+)$/.exec(d)?.[1];if(v&&least(v.replace('!important',''),.8)<12)small.push(m[1].trim()+' '+v);}}
  assert.deepEqual(small,[]);
@@ -65,3 +65,8 @@ test('less motion is one answer for every screen, and lines drawn before or afte
  assert.equal((read('result.tsx').match(/className="screen">/g)??[]).length,1,'only the fault page, on which nothing moves');assert.match(read('settings-panel.tsx'),/pick\('motionRule',/);
 });
 test('a finger closes the waiting slot it opened',()=>{assert.match(read('bindings-panel.tsx'),/pointerType!=='mouse'\)\{if\(!\(e\.target as Element\)\.closest\('\[data-waiting\]'\)\)end\(''\);return;\}/);});
+test('the four face buttons of a pad without a name are told apart',()=>{
+ // The sheet asked for data-place=top while the glyph says 0 to 3: 使う, 屈む, 振り向く and 鏡 all showed the same dot in the middle.
+ assert.match(read('bindings-panel.tsx'),/glyph\.shape==='place'\|\|glyph\.shape==='round'\)return <KeyCap/);
+ assert.doesNotMatch(css,/data-place=[a-z]/);
+});

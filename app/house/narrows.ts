@@ -15,6 +15,8 @@ export type Narrow=Kit['layout']['narrows'][number];
 export const NICHE_POWER=4.5;
 const linedSets=new WeakMap<object,ReadonlySet<string>>();
 const lined=({layout}:Kit)=>{let set=linedSets.get(layout);if(!set)linedSets.set(layout,set=new Set(layout.narrows.map(n=>n.x+','+n.z)));return set;};
+/** Whether one sees the end of this lining, towards −t or +t: beside another one nobody does. */
+const endsHere=(kit:Kit,n:Narrow,s:-1|1)=>!lined(kit).has((n.x+(n.alongX?s*4:0))+','+(n.z+(n.alongX?0:s*4)));
 /** On which hand of the way the lamp of a cell stands. Lamps come every third cell, or in every cell of the hall of moons: both ways they alternate. */
 export const lampSide=(cx:number,cz:number)=>(cx+cz)&1?1:-1;
 /** The inner lining of a passage that is only 2.72 m wide. */
@@ -37,6 +39,8 @@ export function buildNarrow(kit:Kit,n:Narrow){
       const gx=n.x-nx*1.2,gz=n.z-nz*1.2;
       box(gx,.006,gz,n.alongX?4:.16,.012,n.alongX?.16:4,'steel',ALL&~NY);
       for(const offset of [-1.5,-.5,.5,1.5])box(gx+(n.alongX?offset:0),.014,gz+(n.alongX?0:offset),n.alongX?.06:.14,.008,n.alongX?.14:.06,'black',ALL&~NY);
+      // Between the corner post of a front and the solid house behind it one would look in behind the paper.
+      if(planned)for(const s of [-1,1] as const)if(endsHere(kit,n,s))box(n.x+(n.alongX?s*1.985:-nx*1.545),1.485,n.z+(n.alongX?-nz*1.545:s*1.985),n.alongX?.03:.11,2.97,n.alongX?.11:.03,'wood',n.alongX?(s>0?PX:NX):(s>0?PZ:NZ));
       if(!planned&&v%9===0)lantern(n.x-nx*.97+(n.alongX?1.7:0),2.5,n.z-nz*.97+(n.alongX?0:1.7));
     }
     if(side)alleyLamp(kit,n,side);
@@ -46,8 +50,8 @@ export function buildNarrow(kit:Kit,n:Narrow){
   }
   const v=(Math.imul(cx,73856093)^Math.imul(cz,19349663)^seed)>>>8;
   if(planned){
-    const others=lined(kit),next=(s:number)=>!others.has((n.x+(n.alongX?s*4:0))+','+(n.z+(n.alongX?0:s*4))),t=v&1?NICHE.t:-NICHE.t;
-    buildNarrowInterior(box,n.x,n.z,n.alongX,v,boards,{h:n.h,boat,lid:true,niche:side?{side,t}:null,ends:[next(-1),next(1)],plain:mobile});
+    const t=v&1?NICHE.t:-NICHE.t;
+    buildNarrowInterior(box,n.x,n.z,n.alongX,v,boards,{h:n.h,boat,lid:true,niche:side?{side,t}:null,ends:[endsHere(kit,n,-1),endsHere(kit,n,1)],plain:mobile});
     if(!boat)lid(kit,cell,'dark',n.h,.08);
     // Its light starts just before the paper, where the wall no longer stands in the way of the baked map.
     if(side)fixture(n.x+(n.alongX?t:side*1.27),NICHE.y,n.z+(n.alongX?side*1.27:t),'#f4bb78',0,0,NICHE_POWER);

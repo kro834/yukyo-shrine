@@ -31,6 +31,13 @@ test('low and flooded places cost more than a corridor and less than a room',()=
  assert.deepEqual(way(homeTree(graph,'2,2',0,k=>k==='2,1'?5:1),'0,0',9).path,['0,0','0,1','0,2','1,2','2,2']);assert.deepEqual(way(homeTree(graph,'2,2',0,k=>k==='0,1'?5:1),'0,0',9).path,['0,0','1,0','2,0','2,1','2,2']);
 });
 
+test('a longer way with few corners is taken before a short one like a staircase',()=>{
+ const steps=['0,0','1,0','1,1','2,1','2,2','3,2','3,3'],round=['0,0','-1,0','-1,1','-1,2','-1,3','-1,4','0,4','1,4','2,4','3,4','3,3'],graph=new Map<string,string[]>();
+ for(const line of [steps,round])line.forEach((c,i)=>graph.set(c,[...graph.get(c)??[],...[line[i-1],line[i+1]].filter(Boolean)]));
+ // Six cells and five corners against ten cells and three.
+ assert.deepEqual(way(homeTree(graph,'3,3'),'0,0',20).path,round);assert.deepEqual(way(homeTree(graph,'3,3',0),'0,0',20).path,steps);
+});
+
 test('the altar stands a fair walk away, and the same number always chooses the same room',()=>{
  for(const stage of STAGES){const l=createSectorLayout(17,stage);if(!l.plan.grid.has(START))continue;
   const rooms=l.rooms.filter(r=>!r.bead),pick=(roll:number)=>chooseAltar(l.plan,rooms,l.doors,roll,START,l.joined);

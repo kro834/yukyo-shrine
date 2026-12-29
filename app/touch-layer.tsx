@@ -71,10 +71,10 @@ const Use=memo(({at,press,store}:KeyProps)=>{
  </button>;
 });
 Use.displayName='Use';
-/** Bare until the wheel opens for the first time: only then is anything counted. */
-const Petals=memo(({at,press,counts}:{at:Record<PetalId,Circle>;press:(id:PetalId)=>void;counts:string})=>{
+/** Bare until the wheel opens for the first time: most nights end before anybody has two things to choose from. */
+const Petals=memo(({at,press,counts,seen}:{at:Record<PetalId,Circle>;press:(id:PetalId)=>void;counts:string;seen:boolean})=>{
  const have=counts.split(',');
- return <>{PETALS.map((id,i)=><button key={id} type="button" tabIndex={-1} className="seal spot petal" data-slot={id} data-state={have[i]==='0'?'empty':'ready'} style={place(at[id])} aria-label={PETAL_NAME[id]+(have[i]?`、${have[i]}つ`:'')} onClick={e=>{if(e.detail===0)press(id);}}>{counts&&<><i className="plate"/><Thing name={id}/></>}{Number(have[i])>0&&<small className="seal-count">{have[i]}</small>}</button>)}</>;
+ return <>{PETALS.map((id,i)=><button key={id} type="button" tabIndex={-1} className="seal spot petal" data-slot={id} data-state={have[i]==='0'?'empty':'ready'} style={place(at[id])} aria-label={PETAL_NAME[id]+(have[i]?`、${have[i]}つ`:'')} onClick={e=>{if(e.detail===0)press(id);}}>{seen&&<><i className="plate"/><Thing name={id}/></>}{seen&&Number(have[i])>0&&<small className="seal-count">{have[i]}</small>}</button>)}</>;
 });
 Petals.displayName='Petals';
 /** What the fingers may do now. During the first words of a night only the menu is a key: any touch begins it.
@@ -91,7 +91,7 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
  const [router]=useState(()=>new TouchRouter(layout,{enabled:{},petals:{},instantKit:false})),[hold]=useState(()=>new FaceHold());
  const live=useRef({layout,prefs,onTouchStart,carried,state:null as TouchState|null,painter:null as TouchPainter|null});
  const shown=usePick(store,s=>s.device==='touch'&&(s.phase==='play'?'play':s.phase==='ready'&&'ready'));
- const [bag,setBag]=useState('');
+ const [bag,setBag]=useState(''),[opened,setOpened]=useState(false);
  const count=useCallback(()=>{const c=live.current.carried?.();setBag(c?PETALS.map(id=>c[id]).join():',,');},[]);
  const sync=useCallback(()=>{const l=live.current;router.use(l.layout,l.state=touchState(store.get(),l.prefs,l.carried?.(),hold.face==='turn'));},[router,store,hold]);
  const now=()=>performance.now()/1000;
@@ -118,7 +118,7 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
    case 'base':base(value);break;case 'knob':knob(value);break;
    case 'live':case 'near':flag(stick,part,value);break;
    case 'run':flag(stick,'run',value);if(keys.get('run'))flag(keys.get('run')!,'lit',value);break;
-   case 'wheel':if(value)count();flag(el,'wheel',value);break;
+   case 'wheel':if(value){count();setOpened(true);}flag(el,'wheel',value);break;
    case 'face':crouch.dataset.face=value;crouch.dataset.state=value==='stand'?'low':'ready';crouch.setAttribute('aria-label',FACES[value as KeyFace]);break;
    default:flag(keys.get(part)!,'down',value);
   }});
@@ -186,8 +186,8 @@ export function TouchLayer({handle,root,store,bus,prefs,onTouchStart,carried}:Pr
   <i ref={probe} className="ring-probe"/>
   <div className="stick" aria-hidden="true"><i className="stick-run"><i/></i><i className="stick-base"/><i className="stick-knob"/></div>
   <Use at={s.use} press={press} store={store}/><Kit at={s.kit} press={press} store={store} counts={bag}/><Power id="burst" at={s.burst} press={press} store={store}/><Light at={s.light} press={press} store={store}/><Crouch at={s.crouch} press={press} store={store}/><Power id="stop" at={s.stop} press={press} store={store}/>
-  <button type="button" tabIndex={-1} className="seal spot" data-slot="run" data-state="ready" data-off={runMode!=='button'||undefined} style={place(s.run)} aria-label="走る" onClick={e=>{if(e.detail===0)press('run');}}><i className="plate"/><Word text="走る"/></button>
+  <button type="button" tabIndex={-1} className="seal spot" data-slot="run" data-state="ready" data-off={runMode!=='button'||undefined} style={place(s.run)} aria-label="走る" onClick={e=>{if(e.detail===0)press('run');}}>{runMode==='button'&&<><i className="plate"/><Word text="走る"/></>}</button>
   <button type="button" tabIndex={-1} className="seal spot" data-slot="menu" data-state="ready" style={place(s.menu)} aria-label="中断" onClick={e=>{if(e.detail===0)press('menu');}}><i className="plate"/><svg className="ring-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.2H20M5.6 12H18.4M3.2 18H20.8"/><path data-fill="" d="M20 6.2L18.1 4L17.2 6.2ZM18.4 12L16.6 9.9L15.7 12ZM20.8 18L18.8 15.7L17.8 18Z"/></svg></button>
-  <Petals at={layout.petals} press={press} counts={bag}/>
+  <Petals at={layout.petals} press={press} counts={bag} seen={opened}/>
  </div>;
 }

@@ -303,10 +303,13 @@ function* lobby(kit:Kit,p:Placed,skin:Skin):Generator<void>{
   for(const q of SIDES){
     const n=fine?4:2,r=2.12;for(let i=0;i<n;i++){const a0=(q+.27+.46*i/n)*Math.PI/2,a1=(q+.27+.46*(i+1)/n)*Math.PI/2,u:P3=[Math.cos(a0)*r,0,Math.sin(a0)*r],v:P3=[Math.cos(a1)*r,0,Math.sin(a1)*r];b.panel(u,v,1.05,1.05,.07,'hotelOak');
       // Etched glass, lit from the ceiling: a lantern as big as a room from every arm, and no black wall for whoever stands in the slot.
-      b.panel([u[0],1.12,u[2]],[v[0],1.12,v[2]],1.90,1.90,.02,'washiLit',false);b.panel([u[0],3.06,u[2]],[v[0],3.06,v[2]],.94,.94,.02,'hotelGlass',false);
-      for(const y of fine?[1.085,2.07,3.04]:[3.04])b.beam([u[0],y,u[2]],[v[0],y,v[2]],.05,y===2.07?.035:.07,'hotelBrass');}
+      const pane=(y:number,h:number,key:MaterialKey)=>b.panel([u[0],y,u[2]],[v[0],y,v[2]],h,h,.02,key,false);
+      if(!fine){pane(1.05,2.95,'washiLit');continue;}
+      pane(1.12,1.90,'washiLit');pane(3.06,.94,'hotelGlass');
+      for(const y of [1.085,2.07,3.04])b.beam([u[0],y,u[2]],[v[0],y,v[2]],.05,y===2.07?.035:.07,'hotelBrass',false);}
     for(const f of [.27,.73]){const a=(q+f)*Math.PI/2;b.post(Math.cos(a)*r,Math.sin(a)*r,0,4.1,.07,'hotelBrass',false,fine?10:6);}
     const l=o.at(q,0,6,3.62);b.lathe([[0,0],[.17,.06],[.25,.2],[.22,.34],[.08,.42]],3.42,'hotelBulb',fine?10:5,l[0],l[2]);b.box(l[0],4.12,l[2],.03,.6,.03,'hotelBrass',UPRIGHT);b.box(l[0],3.86,l[2],.24,.04,.24,'hotelBrass');b.fixture(l[0],3.55,l[2],'#e5bd8c',4);
+    if(q===1){b.done();yield;}
   }
   b.done();yield;
   // Four pillars stand about it and carry nothing that one could name.

@@ -98,7 +98,18 @@ test('the cord reaches every lamp the court brought along, at the strength it wa
   kit.fixture=((...a:Parameters<typeof fixture>)=>{built.push(a[6]??0);return fixture(...a);}) as typeof fixture;(kit as unknown as {lampName:(n:string)=>void}).lampName=n=>{named.set(n,built.at(-1)!);built[built.length-1]=-1;};
   for(const _ of hanging.build(kit,p,{stage:'parallel',fine:true,random:seededRandom(77)}));
   assert.ok(built.length>=6);assert.deepEqual(built.filter(cd=>cd>=0),[],'no lamp without a name');
-  const ctx=context(),rule=hanging.rule!(p,ctx);rule.reset!();for(const [name,cd] of lampsOf(ctx))assert.equal(cd,named.get(name),name);assert.deepEqual([...lampsOf(ctx).keys()].sort(),[...named.keys()].sort());
+  const ctx=context(),rule=hanging.rule!(p,ctx);rule.reset!();for(const [name,cd] of lampsOf(ctx))assert.equal(cd,Math.max(0,named.get(name)!),name);assert.deepEqual([...lampsOf(ctx).keys()].sort(),[...named.keys()].sort());
+});
+
+test('every lamp the cord and the bells turn burns on the wall with the candela the rule asked for',()=>{
+  // The way of the game: run-structures.ts turns candela into a share of what the lamp was built with, view/lamps.ts turns the share back. A lamp
+  // built with nothing came out of that dark for ever: the third bell left the whole court without its lamp.
+  const p=court(hanging,'parallel'),kit=createBuildKit({stage:'parallel',seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile:false,obstacles:[],site:{} as never});
+  for(const _ of hanging.build(kit,p,{stage:'parallel',fine:true,random:seededRandom(77)}));
+  const hung=kit.lamps(),field=hung.map(l=>Math.max(0,l.power)),ctx=context(),shares={...ctx,power:(name:string,cd:number)=>{for(const id of kit.named.get(name)!)field[id]=Math.max(0,hung[id].power*(cd/(hung[id].power||1)));}} as never,rule=hanging.rule!(p,shares),of=(name:string)=>field[kit.named.get(name)![0]],cord=p.point(1.3,.6+2);
+  assert.deepEqual([of('hang-last'),of('hang-low')],[0,6],'as the title shows it, before any rule has spoken');
+  rule.step!(.1,cord,0);assert.deepEqual([of('hang-last'),of('hang-low')],[0,6]);rule.toll!(3);assert.deepEqual([of('hang-last'),of('hang-low'),of('hang-room')],[5,0,0]);
+  rule.step!(.5,cord,0);rule.use!(cord,0);assert.ok(field.every(cd=>cd===0));rule.reset!();assert.deepEqual([of('hang-last'),of('hang-low')],[0,6]);
 });
 
 test('nothing is ever shown as its mirror image: movers are drawn from outside only',()=>{
@@ -145,6 +156,16 @@ test('table, bed, screen and lamp leave all twelve nodes of the giant room joine
   for(const {u,v,nu,nv} of baysOf(p,undefined)){if(nu>0)continue;const a=p.point(u+nu,v+nv),b=p.point(u-nu*2,v-nv*2);let at={...a};for(let n=0;n<60;n++)at=slide(at,(b.x-a.x)/60,(b.z-a.z)/60,boxes);assert.ok(Math.hypot(at.x-b.x,at.z-b.z)<.05,`${u},${v}`);}
 });
 
+test('the mats cover the floor of the giant room without a slit',()=>{
+  for(const stage of GRAND_STAGES){
+    const p=room(stage),kit=createBuildKit({stage,seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile:false,obstacles:[],site:{} as never}),{batch}=kit,geometry=batch.geometry.bind(batch),low:number[][]=[];
+    batch.geometry=((...a:Parameters<typeof geometry>)=>{const g=a[1],at=g.getAttribute('position'),index=g.index!;for(let n=0;n<index.count;n+=3){const c=[0,1,2].map(k=>index.getX(n+k));if(c.every(i=>at.getY(i)<.013))low.push(c.flatMap(i=>{const q=p.local(at.getX(i),at.getZ(i));return [q.x,q.z];}));}return geometry(...a);}) as typeof batch.geometry;
+    for(const _ of grand.build(kit,p,{stage,fine:true,random:seededRandom(77)}));
+    const over=(x:number,z:number)=>low.some(([ax,az,bx,bz,cx,cz])=>{const a=(bx-ax)*(z-az)-(bz-az)*(x-ax),b=(cx-bx)*(z-bz)-(cz-bz)*(x-bx),c=(ax-cx)*(z-cz)-(az-cz)*(x-cx);return a>=-1e-6&&b>=-1e-6&&c>=-1e-6||a<=1e-6&&b<=1e-6&&c<=1e-6;});
+    for(const u of [-1.97,1.97])for(let v=-7.7;v<7.8;v+=.37)assert.ok(over(u,v),`${stage}: ${u}, ${v}`);for(let u=-5.7;u<5.8;u+=.37)assert.ok(over(u,0),`${stage}: ${u}, 0`);
+  }
+});
+
 test('the hollow under the quilt hides a crouched body until the second bell, then there is none',()=>{
   const ctx=context(),p=room(),plan=assemble([p],{stage:'shrine',seed:3}),run=new StructureRuntime(plan,ctx,[grand]),inside=p.point(2.1,.2),walls=[...plan.boxes];
   assert.equal(run.gates('masks').length,0);assert.equal(run.sightDoors.length,0,'no wall of the house closes');assert.ok(run.zone('low',inside.x,inside.z)>=1);assert.ok(plan.reserved(p.cells[4].x,p.cells[4].z)||plan.reserved(p.cells[5].x,p.cells[5].z));
@@ -171,9 +192,12 @@ test('the hollow under the quilt hides a crouched body until the second bell, th
 test('every lamp of the giant room burns in its own storey: none of the upper ones hangs over the bed',()=>{
   // The game counts a lamp over a floor with a height of its own to the ground storey, whatever height it hangs at. The walls went dark above 4.62 m.
   for(let turn=0;turn<8;turn++){
-    const p=room('shrine',turn),lift=createStructureLift({placed:[p]}),kit=createBuildKit({stage:'shrine',seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile:false,obstacles:[],site:{} as never}),{fixture}=kit;let upper=0;
-    kit.fixture=((...a:Parameters<typeof fixture>)=>{if(a[1]>4.62){upper++;assert.equal(a[4],4.8);assert.equal(lift(a[0],a[2]),null,'turn '+turn);}return fixture(...a);}) as typeof fixture;
-    for(const _ of grand.build(kit,p,{stage:'shrine',fine:true,random:seededRandom(77)}));assert.equal(upper,3);
+    const p=room('shrine',turn),lift=createStructureLift({placed:[p]}),kit=createBuildKit({stage:'shrine',seed:11,layout:{grid:new Map(),doors:[],cells:[],rooms:[],courts:[]} as never,mobile:false,obstacles:[],site:{} as never}),{fixture}=kit,hung:[number,number,number,string,number][]=[];let upper=0;
+    kit.fixture=((...a:Parameters<typeof fixture>)=>{if(a[1]>4.62){upper++;assert.equal(a[4],4.8);assert.equal(lift(a[0],a[2]),null,'turn '+turn);}hung.push([a[0],a[1],a[2],a[3]!,a[6]!]);return fixture(...a);}) as typeof fixture;
+    for(const _ of grand.build(kit,p,{stage:'shrine',fine:true,random:seededRandom(77)}));assert.ok(upper>=3);
+    // And none stands alone in here: a wall lit from below the border only is cut in two there, as the one behind the hearth was.
+    const inside=hung.filter(([x,,z])=>{const q=p.local(x,z);return Math.abs(q.x)<5.82&&Math.abs(q.z)<7.82;});assert.ok(inside.length>=8);
+    for(const [x,y,z,color,cd] of inside)assert.ok(inside.some(o=>o[0]===x&&o[2]===z&&o[3]===color&&Math.abs(o[1]+y-9.24)<1e-9&&Math.abs(o[4]-cd)<=cd*.1),`turn ${turn}: the lamp at ${p.local(x,z).x.toFixed(1)}, ${y}, ${p.local(x,z).z.toFixed(1)} has no image`);
   }
 });
 

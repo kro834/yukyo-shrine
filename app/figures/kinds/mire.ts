@@ -17,17 +17,17 @@ const DOWN=new THREE.Vector3(0,-1,0),turned=(r:Rig,name:string,out:THREE.Quatern
 const clamp=(x:number,a=0,b=1)=>x<a?a:x>b?b:x,dice=(n:number)=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x);};
 export const mire:Design={
  variants:2,feet:[{x:-HOME.x,z:HOME.z,phase:0},{x:HOME.x,z:HOME.z,phase:.5}],walk:HAUL,
- build(s,variant){
+ *build(s,variant){
   const k=s.detail<.9?.82:1,m=variant?-1:1;
   s.bone('mud',null,[0,0,0]);s.bone('pelvis','mud',[0,.15,-.18]);s.bone('chest','mud',[0,.24,.08]);s.bone('neck','chest',[0,.30,.18]);s.bone('head','neck',[0,.32,.262]);s.bone('jaw','head',[0,.365,.285]);
   for(let i=0;i<4;i++)s.bone('train'+i,i?'train'+(i-1):'mud',[0,.02,-.22-.10*i]);
   for(const [K,d] of SIDES){s.bone('blade'+K,'chest',[d*.10,.34,.02]);s.bone('arm'+K,'chest',[d*.21,.316,.098]);s.bone('fore'+K,'arm'+K,[d*.452,.222,.074]);s.bone('hand'+K,'fore'+K,[d*.19,.036,.198]);}
-  mound(s,k);plates(s,k,3+variant);litter(s,11+variant);
-  for(const [K,d] of SIDES){arm(s,k,K,d);palm(s,k,'hand'+K,d,[d*.19,.036,.198],(d>0)!==!!variant);}
-  for(const [n,d,long] of LOCKS)lock(s,d,'lock'+n,long,n==='L'||n==='R');
-  s.limb([[0,.255,.05],[0,.306,.165],[0,.345,.24],[0,.37,.28]],[.085,.068,.052,.052],{around:Math.round(12*k),steps:Math.round(7*k),stuff:SOAKED,blend:wetness,bind:handOver(['chest','neck','head'],[.16,.245],.04,'z')});
-  head(s,k,m);scalp(s,k,3+variant,on);
-  if(!variant)rope(s,k);
+  yield;mound(s,k);yield;plates(s,k,3+variant);yield;litter(s,11+variant);
+  yield;for(const [K,d] of SIDES){arm(s,k,K,d);palm(s,k,'hand'+K,d,[d*.19,.036,.198],(d>0)!==!!variant);}
+  yield;for(const [n,d,long] of LOCKS)lock(s,d,'lock'+n,long,n==='L'||n==='R');
+  yield;s.limb([[0,.255,.05],[0,.306,.165],[0,.345,.24],[0,.37,.28]],[.085,.068,.052,.052],{around:Math.round(12*k),steps:Math.round(7*k),stuff:SOAKED,blend:wetness,bind:handOver(['chest','neck','head'],[.16,.245],.04,'z')});
+  yield;head(s,k,m);yield;scalp(s,k,3+variant,on);
+  yield;if(!variant)rope(s,k);
  },
  joints(r){for(const [K,d] of SIDES)r.limb('arm'+K,'arm'+K,'fore'+K,'hand'+K,[d,.35,-.35]);},
  pose,

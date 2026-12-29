@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BLIND,FIRST_NIGHT,GATE,LEAF,LeafPair,MoverRuntime,type Body,type NightState} from '../app/mover-motion.ts';
+import {BLIND,GATE,LEAF,LeafPair,MoverRuntime,type Body,type NightState} from '../app/mover-motion.ts';
 import {movePlayer,SPRINT_SPEED,type Obstacle} from '../app/movement.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {createSectorLayout} from '../app/sector-layout.ts';
 import {combineObstacles} from '../app/spatial.ts';
 /** The movers by themselves, with the visitor's own steps and without rules, masks or picture: what they owe to a body in every step. */
-const SEED=1,R=LEAF.radius,{movers,plan,obstacles}=createSectorLayout(SEED,'shrine'),hall=plan.buildings[7],lane=hall.cx*4,middle=hall.cz*4,PAIRS=movers.pairs.map((_,i)=>i);
+const SEED=1,R=LEAF.radius,{movers,plan,obstacles}=createSectorLayout(SEED,'shrine'),hall=plan.buildings[7],lane=hall.cx*4,middle=hall.cz*4,PAIRS=movers.pairs.map((_,i)=>i),/** Metres round a hunted visitor in which nothing moves, how open a gate is that ways count on, seconds of the first evening without any movement: the promises themselves, not the constants of the module. */CALM=10,COUNTS=.9,EVENING=180;
 const night=(o:Partial<NightState>={}):NightState=>({live:999,firstNight:false,tolls:0,phase:0,warning:false,origin:null,chased:false,finale:false,...o}),/** He stands where every run begins, at no leaf. */HIM:Body={x:0,z:14,vx:0,vz:0,visitor:true};
 /** A visitor fits through what is left of the opening. */
 const free=(p:number)=>LEAF.travel*p*2>=2*R+.1,inside=(b:Body,o:Obstacle)=>b.x>o.minX-R+1e-9&&b.x<o.maxX+R-1e-9&&b.z>o.minZ-R+1e-9&&b.z<o.maxZ+R-1e-9;
@@ -55,8 +55,9 @@ test('all night long one bridge of every pair can be entered from both banks, an
    const dt=random()<.1?0:.05;live+=dt;if(live/BELL>=tolls+1)tolls++;const finale=t>275,since=live%BELL;
    run.step(.05,dt,[HIM],night({live,firstNight,tolls,phase:Math.min(2,tolls) as 0|1|2,origin:{x:0,z:14},warning:since>BELL-GATE.warning,finale}));seen.add(run.open);const at=`${firstNight?'first night, ':''}${t.toFixed(1)} s: `;
    for(const p of PAIRS){const white=open(run,p,'white'),black=open(run,p,'black');assert.ok(white||black,at+'both bridges of pair '+p+' are shut');assert.ok((run.open==='black'||white)&&(run.open==='white'||black),at+run.open+' counts as open and is not, pair '+p);}
+   assert.ok(run.gates.every(g=>run.open!=='both'&&g.gate.colour!==run.open||g.pair.p>=COUNTS),at+run.open+' counts as open before its leaves have parted');
    if(!finale&&since>8&&since<BELL-GATE.warning)assert.equal(run.open,(firstNight?Math.max(0,tolls-3):tolls)%2?'black':'white',at+'the colour follows the bell');
-   if(firstNight&&live<FIRST_NIGHT)assert.ok(run.moons.every(m=>m.pair.p===1),at+'a moon door moves on the first evening');
+   if(firstNight&&live<EVENING)assert.ok(run.moons.every(m=>m.pair.p===1),at+'a moon door moves on the first evening');
   }
   assert.deepEqual([...seen].sort(),['black','both','white']);
   assert.ok([...run.moons,...run.gates].every(q=>q.pair.p===1)&&run.blinds.every(b=>b.roll===1),'the end leaves something shut');assert.equal(run.veils().length,0);
@@ -66,7 +67,7 @@ test('beside a chased visitor nothing moves; when he is free the change is made 
  // Before two gates of every pair, one of each colour, and under the blinds that this bell would roll up.
  const places=[...movers.gates.filter((g,i,all)=>all.findIndex(o=>o.passage===g.passage)===i).map(g=>({at:g.id,x:g.x+g.out[0]*4,z:g.z+g.out[1]*4})),...movers.blinds.filter(b=>b.lot===0).map(b=>({at:'the blind of building '+b.building,x:b.x,z:b.z}))];let slats=0;
  for(const place of places){
-  const run=new MoverRuntime(movers),b:Body={x:place.x,z:place.z,vx:0,vz:0,visitor:true},near=run.gates.filter(q=>Math.hypot(q.gate.x-b.x,q.gate.z-b.z)<GATE.calm),was=near.map(q=>q.pair.p),above=run.blinds.filter(q=>q.blind.lot===0&&Math.hypot(q.blind.x-b.x,q.blind.z-b.z)<GATE.calm);slats+=above.length;assert.ok(near.length+above.length);
+  const run=new MoverRuntime(movers),b:Body={x:place.x,z:place.z,vx:0,vz:0,visitor:true},near=run.gates.filter(q=>Math.hypot(q.gate.x-b.x,q.gate.z-b.z)<CALM),was=near.map(q=>q.pair.p),above=run.blinds.filter(q=>q.blind.lot===0&&Math.hypot(q.blind.x-b.x,q.blind.z-b.z)<CALM);slats+=above.length;assert.ok(near.length+above.length);
   // The first slats would roll some five seconds after the bell: he is hunted for longer than that.
   for(let t=0;t<30;t+=.05){
    run.step(.05,.05,[b],night({live:300+t,tolls:t<1?0:1,origin:{x:b.x,z:b.z},chased:t<9}));
@@ -79,7 +80,7 @@ test('beside a chased visitor nothing moves; when he is free the change is made 
 });
 test('the bell warns before anything moves: the leaves only lean, and nobody is shut out by that',()=>{
  const run=new MoverRuntime(movers);for(let t=0;t<GATE.warning;t+=.05)run.step(.05,.05,[HIM],night({warning:true}));
- for(const {gate,pair} of run.gates)if(gate.colour==='white'){assert.ok(pair.p<1&&pair.p>=GATE.free,gate.id+' leans to '+pair.p);assert.ok(free(pair.p));}else assert.equal(pair.p,0);
+ for(const {gate,pair} of run.gates)if(gate.colour==='white'){assert.ok(pair.p<1&&pair.p>=COUNTS,gate.id+' leans to '+pair.p);assert.ok(free(pair.p));}else assert.equal(pair.p,0);
  // The bell was a dream after all, or the gallery: they lean back.
  for(let t=0;t<4;t+=.05)run.step(.05,.05,[HIM],night());assert.ok(run.gates.every(q=>q.pair.p===(q.gate.colour==='white'?1:0)));
 });

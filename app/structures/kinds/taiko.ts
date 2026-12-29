@@ -150,7 +150,7 @@ function* tightrope(o:Bow){
 function* keyboard(o:Bow){
   const {b,L,H,fine}=o,keys=Math.round(L/(fine?.36:.9));skinOf(o,HALF,-.1,'dark',false);
   spans(keys,(a,c,i)=>{
-    const u=a*L/2+.008,v=c*L/2-.008,y0=H(u),y1=H(v),g=[[u,y0,HALF],[u,y0,-HALF]] as const;b.quad('paper',[u,y0,HALF],[v,y1,HALF],[v,y1,-HALF],[u,y0,-HALF],g);
+    const u=a*L/2+.008,v=c*L/2-.008,y0=H(u),y1=H(v),g=[[u,y0,HALF],[u,y0,-HALF]] as const;b.quad('circusIvoryPaint',[u,y0,HALF],[v,y1,HALF],[v,y1,-HALF],[u,y0,-HALF],g);
     // Black keys in their twos and threes, on one side of the way, half a finger high and lying with the slope: a foot feels them, nobody trips.
     if([0,1,3,4,5].includes(i%7)&&i+1<keys){
       const m=v+.004,w=(v-u)*.28,l=m-w,r=m+w,yl=H(l)+.024,yr=H(r)+.024;b.quad('black',[l,yl,-.1],[r,yr,-.1],[r,yr,-HALF],[l,yl,-HALF]);

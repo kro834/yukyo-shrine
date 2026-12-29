@@ -82,6 +82,12 @@ test('a machine that cannot keep up first gives up the air and then the glow, an
  }
 });
 
+test('a quality chosen on a machine out of breath is built whole: glow and air come back as if it had never been',()=>{
+ const s=stand('high'),halo=()=>s.frame().at(-1)!.material!.defines!.HALO_ON;s.pipeline.adapt(.7,3);s.effects.configure('ultra');s.pipeline.adapt(1,0);
+ assert.equal(halo(),1);assert.ok(count(s.frame()).grow>0);
+ const fresh=stand('ultra').frame(),air=(draws:Draw[])=>draws.find(d=>d.pass==='air')!.material!.defines;assert.deepEqual(air(s.frame()),air(fresh));
+});
+
 test('the shadow maps are refreshed once per frame, and not at all when the floor mirror has just done it',()=>{
  for(const {quality,mobile,name} of DEVICES)for(const reveal of [false,true])for(const tier of [0,3]){
   const s=stand(quality,{mobile});s.pipeline.adapt(1,tier);

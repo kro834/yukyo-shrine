@@ -82,17 +82,17 @@ const hold=new THREE.Quaternion(),lean=new THREE.Quaternion(),target=new THREE.V
 
 export const hotelStaff:Design={
  variants:2,
- build(s,variant){
+ *build(s,variant){
   const fine=s.detail<1?.80:1,mirrored=([x,y,z]:Vec,d:number):Vec=>[x*d,y,z];
   s.bone('hips',null,[0,PELVIS,0]);s.bone('spine','hips',[0,1.02,0]);s.bone('chest','spine',[0,1.20,-.005]);s.bone('neck','chest',[0,1.452,-.012]);s.bone('head','neck',[0,1.530,.002]);
   for(const [k,d] of [['L',1],['R',-1]] as const){s.bone('eye'+k,'head',[d*EYE[0],EYE[1],EYE[2]]);s.bone('arm'+k,'chest',mirrored(SHOULDER,d));s.bone('fore'+k,'arm'+k,mirrored(ELBOW,d));s.bone('cuff'+k,'fore'+k,mirrored(WRIST,d));s.bone('hand'+k,'fore'+k,[d*WRIST[0],WRIST[1],WRIST[2]+OVER[k]]);s.bone('thigh'+k,'hips',[d*FOOT,HIP,0]);s.bone('shin'+k,'thigh'+k,[d*FOOT,KNEE,.012]);s.bone('foot'+k,'shin'+k,[d*FOOT,ANKLE,0]);}
   s.bone('flapF','spine',[0,.945,.06]);s.bone('flapB','spine',[0,.945,-.06]);
-  jacket(s,variant?4:5,fine);
+  yield;jacket(s,variant?4:5,fine);
   for(const [k,d] of [['L',1],['R',-1]] as const){
-   sleeve(s,k,d,fine);leg(s,k,d,fine);const bare=variant===1&&d<0;
+   sleeve(s,k,d,fine);yield;leg(s,k,d,fine);const bare=variant===1&&d<0;
    glove(s,k,d,bare,fine);
   }
-  head(s,variant?-1:1);
+  yield;head(s,variant?-1:1);
  },
  joints(r){
   for(const [k,d] of [['L',1],['R',-1]] as const){

@@ -53,7 +53,7 @@ function finger(r:Rig,k:string,i:number,hooked:number,feeling:number,spread:numb
 /** 鐘守: a man inside a cracked bell, carrying it by the beam its clapper hung from. The gap under the rim tells what he knows. */
 export const warden:Design={
  variants:2,walk:WALK,feet:HOMES,
- build(s,variant){buildBell(s,variant);buildMan(s);},
+ *build(s,variant){buildBell(s,variant);yield;buildMan(s);},
  joints(r){
   for(const [k] of SIDES){r.limb('leg'+k,'thigh'+k,'shin'+k,'foot'+k,[0,0,1]);r.limb('arm'+k,'arm'+k,'fore'+k,'hand'+k,[0,0,-1]);}
   r.spring(['rope','ropeEnd'],[.302,RIM+.80,-.143],{stiff:18,keep:.80,gravity:11,limit:.36});

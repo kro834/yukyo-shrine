@@ -140,6 +140,8 @@ export function createSoundscape(options:Options={}){
   const t=now(),s=sound({gain:STEP_LEVEL[pace]*(.85+random()*.3)*.5,wet:.12,pan:(side=-side)*.12}),pitch=.92+random()*.16;
   if(surface==='wood'){s.hiss({t,decay:.07,gain:.5,type:'lowpass',f:1100,q:.7});s.tone({f:118*pitch,to:52,t,decay:.09,gain:.55});if(random()<.12)s.hiss({t:t+.04,attack:.03,decay:.18,gain:.12,type:'bandpass',f:420,to:300,q:14});}
   else if(surface==='stone'){s.hiss({t,decay:.035,gain:.55,type:'highpass',f:1900*pitch,q:.6});s.tone({f:150*pitch,to:62,t,decay:.05,gain:.35});}
+  // Two fingers of water over stone: the slap, then what runs back.
+  else if(surface==='water'){s.hiss({t,attack:.004,decay:.06,gain:.42,type:'bandpass',f:1300*pitch,to:700,q:.9});s.hiss({t:t+.05,attack:.03,decay:.2,gain:.2,type:'bandpass',f:2300*pitch,to:900,q:2.2});s.tone({f:310*pitch,to:520,t:t+.03,attack:.01,decay:.05,gain:.1});}
   else if(surface==='grass')s.hiss({t,attack:.02,decay:.14,gain:.45,type:'bandpass',f:2600*pitch,q:.5});
   else {s.hiss({t,attack:.008,decay:.09,gain:.45,type:'lowpass',f:480*pitch,q:.5});s.tone({f:80,to:45,t,decay:.07,gain:.25});}
  };
