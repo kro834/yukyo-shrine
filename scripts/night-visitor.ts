@@ -27,7 +27,7 @@ export class Visitor{
  mood='look';light=true;t=0;readonly seen=new Map<number,Seen>();readonly inView:Sighting[]=[];
  readonly used:Record<Use,number>={flash:0,stop:0,ward:0,bell:0,mirror:0};readonly entered=new Set<string>();machines=0;lanterns=0;shut=0;readonly plates=new Set<string>();
  readonly mine=new Flood();readonly theirs=new Flood();private readonly last:Last;
- private errand:Errand|null=null;private wait=0;private spin=0;private startled=0;private fleeing=false;private safeFor=9;private hiding=0;private calmUntil=0;private halt=0;private toss:number|null=null;private aiming=-1;private glance=0;private glanceAt=0;
+ private errand:Errand|null=null;private wait=0;private spin=0;private startled=0;private fleeing=false;private safeFor=9;private hiding=0;private calmUntil=0;private halt=0;private toss:number|null=null;private aiming=-1;private glance=0;private glanceAt=0;private glanceTo=0;
  private readonly refused=new Map<string,number>();private readonly machineAt=new Map<string,number>();private readonly kana=new Map<number,string>();private readonly told=new Map<string,{colour:string;count:number|null;lean:number|null}>();
  private here:Floor=0;private cell=-1;private room=0;private rethink=0;private wardAt=-9;private duck=0;private rode=0;private kindle=0;private scan=0;private readFor=0;private readKey='';private dodged=0;private willing=true;private moved=0;private readonly pace:Position={x:0,z:0};private paceAt=0;private strodeAt=0;private pacing=0;/** Where he came from, when he hides. */private watchful=0;private blockedAt=-9;private climb:Position|null=null;private flash:boolean;
  constructor(world:World,who:Character,seed:number,flash=true){
@@ -177,12 +177,16 @@ export class Visitor{
  }
  /** A look over the shoulder every few steps: where it was last, or right behind him. */
  overShoulder(dt:number,it:Seen|null):number|null{
-  if(this.t>this.glanceAt){this.glance=.35;this.glanceAt=this.t+2+this.random()*1.5;}
-  return (this.glance-=dt)>0?it?toward(this.p,it):turn(this.world.camera.rotation.y+2.4):null;
+  if(this.t>this.glanceAt){
+   // The heart tells him how near it is, and he looks round the oftener.
+   const near=(this.world.w.known().distance??99)<12;this.glance=.6;this.glanceAt=this.t+(near?1.4:2)+this.random()*(near?.8:1.5);
+   this.glanceTo=it&&this.t-it.at<4?toward(this.p,it):turn(this.world.camera.rotation.y+3);
+  }
+  return (this.glance-=dt)>0?this.glanceTo:null;
  }
  /** Whom he saw a moment ago is close behind him, and the flash is ready: he turns round for it. */
  turnsOn(it:Seen){return it.at===this.t||this.willing&&this.t-it.at<2.5&&it.distance<this.traits.flash&&this.ready();}
- private ready(){const {burst}=this.world.w.abilities();return this.flash&&burst.left<=0&&!burst.struck;}
+ ready(){const {burst}=this.world.w.abilities();return this.flash&&burst.left<=0&&!burst.struck;}
  /** Somebody awake stands where he is running to. */
  private barred(){
   const {route}=this.errand??{route:[]};for(const s of this.inView)if(s.read!=='sleep'&&s.read!=='stunned'&&s.distance<26)for(let k=0;k<Math.min(7,route.length);k++)if(apart(middle(route[k]),s)<7)return true;return false;

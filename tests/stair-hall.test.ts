@@ -3,7 +3,6 @@ import test from 'node:test';
 import {ANNEX,STAIRS,UPPER_HEIGHT,VOID,VOID_CELLS,floorHeightAt,overVoid,stairRails,upperBarriers,upperDoors,upperPartitions,voidRails} from '../app/annex.ts';
 import {buildCell} from '../app/house/cells.ts';
 import {hallCell,raiseStairHall} from '../app/house/stair-hall.ts';
-import {buildAnnexFloor} from '../app/house/storeys.ts';
 import {movePlayer,type Obstacle} from '../app/movement.ts';
 import {Doors,raiseWays,segmentBlocked} from '../app/shrine-gameplay.ts';
 import {pointHits} from '../app/spatial.ts';
@@ -15,7 +14,7 @@ import {STAGES,layoutOf,raised} from './house-bench.ts';
 const upper=():Obstacle[]=>[...SECOND_DECK.walls,...highRails,...upperPartitions,...upperBarriers,...stairRails,...new Doors(upperDoors).framesFor(UPPER_HEIGHT)];
 const key=(x:number,z:number)=>Math.round(x/4)+','+Math.round(z/4);
 const built=new Map<string,ReturnType<typeof raised>>(),hall=(stage:StageId,seed=1,mobile=false)=>{const id=stage+seed+mobile;let r=built.get(id);if(!r)built.set(id,r=raised(stage,seed,function*(kit){
-  for(const c of kit.layout.cells)if(hallCell(c)){kit.stand(c.x,c.z);buildCell(kit,c);}kit.level(0);buildAnnexFloor(kit);yield;yield* raiseStairHall(kit);
+  for(const c of kit.layout.cells)if(hallCell(c)){kit.stand(c.x,c.z);buildCell(kit,c);}kit.level(0);yield* raiseStairHall(kit);
 },{mobile}));return r;};
 
 test('the void is closed for a body of any width, from every side of the gallery',()=>{

@@ -12,13 +12,12 @@ export {buildHotelRoom} from './hotel/rooms.ts';
 export const HOTEL_MATERIALS={hotelBulb:{color:'#c4b89d',emissive:'#e2b889',emissiveIntensity:1.5,roughness:1},hotelLampShade:{color:'#d2b99a',emissive:'#bf8851',emissiveIntensity:1.1,roughness:1,side:THREE.DoubleSide},hotelLinen:{color:'#d1cfc3',roughness:.96,side:THREE.DoubleSide},hotelOak:{color:'#51463b',roughness:.55},hotelLeather:{color:'#282a28',roughness:.54},hotelBrass:{color:'#95876b',roughness:.48,metalness:.8},hotelShade:{color:'#b7ada0',roughness:1},hotelPorcelain:{color:'#c5c4bc',roughness:.22},hotelGlass:{color:'#121920',roughness:.30,metalness:.12},
   // Dyed by their vertices: one paper for every wing, one weave for every runner, one sheet for all that is printed.
   hotelPaper:{color:'#ffffff',roughness:.93,vertexColors:true},hotelRug:{color:'#ffffff',roughness:1,vertexColors:true},hotelPrint:{color:'#ffffff',roughness:.72,vertexColors:true}} as const;
-type Mat=MaterialKey;
 export function hotelTextureUV(g:THREE.BufferGeometry,m:string){if(!m.startsWith('hotel')||g.userData.surfaceUV==='authored')return;surfaceUV(g,m==='hotelLinen'?3.5:m==='hotelOak'?.35:1);g.userData.surfaceUV='authored';}
-export function createHotelElevatorMeshes(scene:THREE.Scene,mats:Record<Mat,THREE.MeshStandardMaterial>,runtime:HotelElevator){
+export function createHotelElevatorMeshes(scene:THREE.Scene,mats:Record<MaterialKey,THREE.MeshStandardMaterial>,runtime:HotelElevator){
  dressHotel(mats);const root=new THREE.Group(),cab=new THREE.Group(),panels:THREE.Mesh[][]=[],cabinDoors:THREE.Mesh[]=[];
  root.name='hotel-elevator';cab.name='hotel-elevator-cabin';root.position.set(HOTEL_LIFT.x,0,HOTEL_LIFT.z);root.add(cab);scene.add(root);
  const diffuser=new THREE.MeshStandardMaterial({color:'#b6b7a7',emissive:'#d3c4a5',emissiveIntensity:.65,roughness:1}),indicator=new THREE.MeshStandardMaterial({color:'#51382b',emissive:'#ac613a',emissiveIntensity:.75,roughness:1}),doorMetal=new THREE.MeshStandardMaterial({color:'#69685f',metalness:.72,roughness:.60});agedFinish(doorMetal,'lacquer');
- const put=(parent:THREE.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,m:Mat|THREE.MeshStandardMaterial)=>{const g=chamferedBox(w,h,d,.006);surfaceUV(g,.5);const o=new THREE.Mesh(g,typeof m==='string'?mats[m]:m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o;};
+ const put=(parent:THREE.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,m:MaterialKey|THREE.MeshStandardMaterial)=>{const g=chamferedBox(w,h,d,.006);surfaceUV(g,.5);const o=new THREE.Mesh(g,typeof m==='string'?mats[m]:m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o;};
  // A continuous opaque shaft surrounds the moving car. The only openings are
  // the three sealed landing portals, never a view into stacked room geometry.
  for(const side of [-1,1])put(root,side*1.56,6.45,0,.12,13.1,3.2,'black');

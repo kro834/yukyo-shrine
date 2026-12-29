@@ -38,24 +38,24 @@ export function litter(r:Setting){
   c.block(.15,.15,3.2,3.2,1.9);
   const wall=r.corners()[0];for(let i=0;i<4;i++)pair(wall,-1.0-i*.42,-.22+.03*(i%2),Math.PI+(i===2?.10:0),'rope');
   // What she brought: a long chest on its pole, boxes in red cord. The cord of one has been cut.
-  d.pose({ry:.06},()=>{d.box(0,.42,.42,1.75,.62,.68,'black',ALL&~NY);d.box(0,.76,.42,1.81,.07,.74,'red');for(const x of [-.6,0,.6])d.box(x,.44,.42,.05,.67,.71,'gold',ALL&~NY);for(const x of [-.72,.72])for(const z of [.14,.70])d.box(x,.055,z,.1,.11,.1,'black',ALL&~NY);d.bar([-1.3,.95,.42],[1.3,.95,.42],.08,.10,'black');for(const x of [-.6,.6])for(const s of [-1,1])d.bar([x,.79,.42+s*.26],[x,.95,.42+s*.03],.022,.022,'gold');});
+  d.pose({ry:.06},()=>{d.box(0,.42,.42,1.75,.62,.68,'black',ALL&~NY);d.box(0,.76,.42,1.81,.07,.74,'red');for(const x of [-.6,0,.6])d.box(x,.44,.42,.05,.67,.71,'gold',ALL&~NY);for(const x of [-.72,.72])for(const z of [.14,.70])d.box(x,.055,z,.1,.11,.1,'black',ALL&~NY);d.bar([-1.0,.95,.42],[1.0,.95,.42],.08,.10,'black');for(const x of [-.6,.6])for(const s of [-1,1])d.bar([x,.79,.42+s*.26],[x,.95,.42+s*.03],.022,.022,'gold');});
   tiedBox(d,.62,.40,.50,'black',{x:-.55,z:-.42,ry:-.12},'red');tiedBox(d,.50,.30,.42,'red',{x:-.55,y:.405,z:-.40,ry:.22},'gold');tiedBox(d,.56,.52,.50,'black',{x:.45,z:-.40,ry:.3},null);d.limb([[.2,.56,-.62],[.10,.3,-.72],[.02,.03,-.80],[-.2,.02,-.95]],.012,4,'red');
   d.block(0,0,1.95,1.75,1.05);
   r.andon(c,-1.5,.35,{tall:.95,wide:.36,power:8});trifles(r,['leaves','umbrellas','boxes']);
 }
 
-/** A hundred pairs of clogs, every heel to the visitor. One pair in the middle of the floor is turned round. */
+/** A hundred pairs of clogs, all with their toes to the visitor, as one puts them down for guests who are about to leave. One pair in the middle of the floor is turned round. */
 export function clogs(r:Setting){
   const {main:c,second:d,fine}=r,straps=['red','black','red','linen'] as const;
   c.pose({z:.95},()=>{
-    const w=3.3,h=3.0,cols=9,rows=fine?8:7,dw=(w-.10)/cols,dh=(h-.34)/rows;
+    const w=3.3,h=3.0,cols=fine?9:8,rows=fine?8:7,dw=(w-.10)/cols,dh=(h-.34)/rows;
     c.box(0,h/2,.29,w,h,.03,'dark',ALL&~NY);for(const s of [-1,1])c.box(s*(w/2-.025),h/2,.05,.05,h,.52,'wood',ALL&~NY);c.box(0,.09,.05,w-.1,.18,.50,'dark',ALL&~NY);c.box(0,h+.02,.04,w+.10,.07,.60,'wood');
     for(let j=0;j<=rows;j++)c.box(0,.20+j*dh,.03,w-.10,.024,.48,'wood');for(let i=1;i<cols;i++)c.box(-w/2+.05+i*dw,.20+rows*dh/2,.03,.022,rows*dh,.46,'wood',ALL&~NY&~PY&~PZ);
     const empty=Math.floor(r.random()*cols)+cols*2;
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)if(j*cols+i!==empty)pair(c,-w/2+.05+(i+.5)*dw,-.09+r.between(-.02,.03),r.between(-.04,.04),straps[(i*5+j*3)%4],true,.212+j*dh);
   });
   // The step before it, and the ones that found no room.
-  c.box(0,.11,.20,3.3,.22,.72,'planks',ALL&~NY);const per=fine?9:7;for(let k=0;k<2;k++)for(let i=0;i<per;i++)pair(c,(i-(per-1)/2)*(3.1/per)+r.between(-.03,.03),.06+k*.32,r.between(-.05,.05),straps[(i+k)%4],true,.22);
+  c.box(0,.11,.20,3.3,.22,.72,'planks',ALL&~NY);const per=fine?9:6;for(let k=0;k<2;k++)for(let i=0;i<per;i++)pair(c,(i-(per-1)/2)*(3.1/per)+r.between(-.03,.03),.06+k*.32,r.between(-.05,.05),straps[(i+k)%4],true,.22);
   for(let k=0;k<3;k++)for(let i=0;i<per;i++)pair(c,(i-(per-1)/2)*(3.2/per)+r.between(-.05,.05),-.36-k*.36,r.between(-.09,.09),straps[(i*3+k)%4],!fine||k<2);
   c.block(0,.1,3.3,2.5,3);
   const m=r.middle();pair(m,.75,-.95,Math.PI+.1,'red');
@@ -67,14 +67,14 @@ export function clogs(r:Setting){
 
 /** The kettle hangs a man's height over the fire. The hook has been drawn up as far as it goes, and beneath it the ash is warm. */
 export function hearth(r:Setting){
-  const {main:c,second:d,fine,high}=r,q=3.3,o=1.12,top=.30;
+  const {main:c,second:d,fine,top:ceiling}=r,q=3.3,o=1.12,top=.30;
   for(const s of [-1,1]){c.box(0,top/2,s*(q+o)/4,q,top,(q-o)/2,'planks',ALL&~NY);c.box(s*(q+o)/4,top/2,0,(q-o)/2,top,o,'planks',ALL&~NY&~(PZ|32));}
   for(const s of [-1,1]){c.box(0,top+.012,s*(o/2+.045),o+.18,.05,.09,'black');c.box(s*(o/2+.045),top+.012,0,.09,.05,o,'black');}
   c.sheet(fine?8:4,fine?8:4,(u,v)=>[(u-.5)*o,.16+.07*Math.exp(-((u-.5)**2+(v-.5)**2)*22)+.012*Math.sin(u*17+v*11),(v-.5)*o],'concrete',true);
   for(let i=0;i<5;i++){const a=i*1.26+.3;c.limb([[Math.cos(a)*.36,.21,Math.sin(a)*.36],[Math.cos(a)*.05,.25,Math.sin(a)*.05]],.028,5,'black');}r.shine(c,-.12,.62,-.12,8);c.lathe([[.05,.225],[.09,.245],[.03,.27],[0,.27]],7,'light');
   // The drying rack under the roof, black with soot, and the hook with its carved fish.
-  for(let i=0;i<5;i++){c.box(0,2.72,(i-2)*.54,2.5,.07,.09,'black');c.box((i-2)*.54,2.65,0,.09,.07,2.5,'black');}for(const x of [-1,1])for(const z of [-1,1])c.pole([x*1.05,2.72,z*1.05],[x*1.1,high,z*1.1],.020,'rope',4);
-  c.pole([0,high,0],[0,2.05,0],.034,'black',fine?8:6);c.pole([0,2.1,.05],[0,1.86,.05],.012,'steel',5);
+  for(let i=0;i<5;i++){c.box(0,2.72,(i-2)*.54,2.5,.07,.09,'black');c.box((i-2)*.54,2.65,0,.09,.07,2.5,'black');}for(const x of [-1,1])for(const z of [-1,1])c.pole([x*1.05,2.72,z*1.05],[x*1.1,ceiling,z*1.1],.020,'rope',4);
+  c.pole([0,ceiling,0],[0,2.05,0],.034,'black',fine?8:6);c.pole([0,2.1,.05],[0,1.86,.05],.012,'steel',5);
   c.pose({y:2.10,rz:.16},()=>c.plate([[-.34,.0],[-.20,-.08],[.10,-.07],[.24,-.01],[.36,-.09],[.36,.10],[.24,.03],[.08,.09],[-.20,.08]].map(([x,y])=>[x,y] as const),.05,'wood'));
   c.pose({y:1.32,scale:1.55},()=>{c.lathe([[.10,0],[.19,.04],[.225,.13],[.20,.23],[.10,.28],[.09,.30]],fine?16:9,'black');c.lathe([[.10,.295],[.05,.325],[.015,.33],[.022,.36],[0,.37]],fine?12:7,'black');c.limb(flowing([[-.19,.22,0],[-.17,.40,0],[0,.48,0],[.17,.40,0],[.19,.22,0]],fine?3:2),.011,fine?5:4,'steel',false);c.limb([[.20,.12,0],[.31,.17,0],[.35,.25,0]],s=>.032-.014*s,fine?7:5,'black');});
   // Four places round the fire. At three of them somebody has eaten.
@@ -89,7 +89,7 @@ export function hearth(r:Setting){
 
 /** A loom with half a cloth on it, woven of black hair. It grows on: over the bench, across the floor, up the beam. */
 export function loom(r:Setting){
-  const {main:c,second:d,fine,high}=r,w=1.36;
+  const {main:c,second:d,fine}=r,w=1.36;
   c.pose({ry:INWARDS*.62,x:.2,z:.2,scale:1.34},()=>{
     for(const s of [-1,1]){const x=s*w/2;c.box(x,.92,.62,.10,1.84,.11,'wood',ALL&~NY);c.box(x,.60,-.62,.10,1.20,.11,'wood',ALL&~NY);c.box(x,.42,0,.07,.13,2.5,'wood');c.box(x,1.12,.05,.06,.10,1.30,'dark');c.bar([x,1.80,.62],[x,1.42,-.34],.06,.09,'wood');c.box(x,.55,1.12,.09,1.1,.09,'wood',ALL&~NY);}
     c.box(0,1.80,.62,w+.24,.10,.09,'dark');c.box(0,1.16,-.62,w+.1,.08,.08,'dark');c.box(0,1.48,-.20,w+.08,.07,.07,'dark');c.box(0,.30,.62,w,.07,.07,'dark');
@@ -106,7 +106,7 @@ export function loom(r:Setting){
     trail(c,[[0,.86,-.79],[.02,.58,-.90],[.05,.53,-1.12],[.02,.46,-1.32],[-.05,.10,-1.42],[-.10,.02,-1.62]],s=>w-.22-.25*s,'black',.04,.7);
   });
   const strands=fine?11:6;for(let i=0;i<strands;i++){const a=r.between(-.5,.5),b=r.between(-.3,.9);c.limb(flowing([[-.75+a*.6,.03,-1.02-a*.5],[-1.35+a,.03,-1.45+b*.2],[-2.0-b*.3,.03,-1.7+a*1.2],[-2.5-b,.03,-1.9+a*1.6+b*.5]],fine?4:2),s=>.011*(1-s*.8),3,'black',false);}
-  for(let i=0;i<(fine?7:4);i++){const x=.45+i*.07;c.limb(flowing([[x,1.4,1.35],[x+.2,1.9,1.4-i*.05],[x+.05,2.8,1.35],[x-.2,high-.1,1.0-i*.16]],fine?4:2),.007,3,'black',false);}
+  for(let i=0;i<(fine?7:4);i++){const x=.45+i*.07;c.limb(flowing([[x,1.4,1.35],[x+.2,1.9,1.4-i*.05],[x+.05,2.8,1.35],[x-.2,r.top,1.0-i*.16]],fine?4:2),.007,3,'black',false);}
   c.block(.05,.05,3.3,3.3,2.4);
   // Baskets of it, combed and tied. On the low table lie the combs, by size.
   for(const [i,[x,z,k]] of ([[-.5,.48,1],[.32,.55,.86],[.75,-.02,.72]] as const).entries())d.pose({x,z,scale:k,ry:i},()=>{d.lathe([[.26,0],[.33,.36],[.31,.40],[.27,.36],[.24,.3]],fine?14:8,'rope');for(const y of [.10,.22,.34])d.hoop(.275+y*.17,.012,'wood',{y},fine?14:8,3);pad(d,.56,.26,.56,'black',{y:.24});for(let k=0;k<3;k++)d.limb(flowing([[(k-1)*.16,.48,0],[(k-1)*.22,.42,.24],[(k-1)*.26,.2,.36],[(k-1)*.3,.03,.42]],2),s=>.05*(1-s*.7),fine?6:4,'black',false);});
@@ -118,10 +118,11 @@ export function loom(r:Setting){
 export function dolls(r:Setting){
   const {main:c,second:d,fine,high}=r,tiers=6,w=2.7,rise=.27,run=.36,z0=1.42;
   // Everything here is built upright and turned over as a whole.
+  for(const x of [-1.2,1.2])for(const z of [-.5,1.3])c.box(x,(high+r.top)/2,z,.07,r.top-high+.04,.07,'black',ALL&~NY&~PY);
   c.pose({y:high-.02,rz:Math.PI},()=>{
     c.box(0,.03,z0-tiers*run/2+.1,w+.2,.06,tiers*run+.36,'black');
     for(let i=0;i<tiers;i++){const y=(i+1)*rise,z=z0-(tiers-1-i)*run;c.box(0,y/2+.03,z,w,y,run,'red',ALL&~NY&~PZ);for(const x of [-1.05,-.35,.35,1.05])c.box(x,y+.034,z,.05,.004,run,'black',PY);c.box(0,y+.022,z-run/2-.006,w,.03,.016,'gold');
-      const seat=(x:number,k=1)=>{pad(c,.17*k,.035,.15*k,'linen',{x,y:y+.035,z:z-.02});};
+      const seat=(x:number,k=1)=>{c.box(x,y+.05,z-.02,.19*k,.032,.16*k,'linen',ALL&~NY);if(fine)c.box(x,y+.068,z-.02,.12*k,.006,.09*k,'gold',ALL&~NY);};
       if(i===5){seat(-.36,1.25);seat(.36,1.25);screen(c,{y:y+.03,z:z+.11},6,.24,.36,'gold',.4);for(const s of [-1,1]){c.pole([s*.82,y+.03,z],[s*.82,y+.36,z],.009,'black',4);c.lathe([[.045,.34],[.06,.40],[.055,.48],[.03,.52]],fine?8:6,'paper',{x:s*.82,y,z});}}
       else if(i===4)for(const x of [-.5,0,.5])seat(x);else if(i===3)for(let k=-2;k<=2;k++)seat(k*.4,.9);
       else if(i===2){for(const s of [-1,1])seat(s*.95);for(const s of [-.3,.3])tray(c,{x:s,y:y+.034,z},.16,.09);}

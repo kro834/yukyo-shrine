@@ -2,7 +2,7 @@ import {atOnce} from './build-progress.ts';
 import {RADIUS,type Position,type Obstacle} from './movement.ts';
 import type {Room,Cell} from './shrine-layout.ts';
 import {RED_AREAS} from './area-rules.ts';
-import {pointHits,segmentHits} from './spatial.ts';
+import {hypot2,pointHits,segmentHits} from './spatial.ts';
 export type Bead={id:string;position:Position;floor:number;collected:boolean;color:'blue'|'red'|'gold';offered:boolean;home:{x:number;z:number;floor:number};dropped?:boolean};
 const grown=new WeakMap<Obstacle[],Obstacle[]>();
 /** Walls widened by the visitor's body. Several choices follow each other on the same walls: widen and index them once. */
@@ -48,7 +48,7 @@ export function placeMagatama(rooms:Room[],walls:Obstacle[],upperWalls:Obstacle[
     const candidates:Position[]=[];
     for(let x=r.x1;x<=r.x2;x+=1)for(let z=r.z1;z<=r.z2;z+=1)candidates.push({x,z});
     const cx=(r.x1+r.x2)/2,cz=(r.z1+r.z2)/2;
-    candidates.sort((a,b)=>Math.hypot(a.x-cx,a.z-cz)-Math.hypot(b.x-cx,b.z-cz));
+    candidates.sort((a,b)=>hypot2(a.x-cx,a.z-cz)-hypot2(b.x-cx,b.z-cz));
     const position=candidates.find(p=>!pointHits(r.floor?upperWalls:walls,p.x,p.z,.8));
     if(!position)throw new Error('No accessible magatama location: '+r.id);
     return {id:r.id,position,floor:r.floor,collected:false,color:'blue' as const,offered:false,home:{...position,floor:r.floor}};
@@ -87,7 +87,7 @@ export function scatterDropped(beads:Bead[]){
 /** Beads are taken by walking into them; `take` leaves some for the hand. */
 export function collectMagatama(beads:Bead[],player:Position,floor:number,walls:Obstacle[],take?:(b:Bead)=>boolean){
   let count=0;
-  for(const b of beads)if(!b.collected&&Math.abs(b.floor-floor)<.5&&Math.hypot(b.position.x-player.x,b.position.z-player.z)<1.15&&(!take||take(b))&&!segmentHits(walls,player.x,player.z,b.position.x,b.position.z)){b.collected=true;count++;}
+  for(const b of beads)if(!b.collected&&Math.abs(b.floor-floor)<.5&&hypot2(b.position.x-player.x,b.position.z-player.z)<1.15&&(!take||take(b))&&!segmentHits(walls,player.x,player.z,b.position.x,b.position.z)){b.collected=true;count++;}
   return count;
 }
 /** The nearest untaken bead of a colour that a hand could reach: roughly ahead, or so close that facing no longer matters. */
@@ -95,7 +95,7 @@ export function beadWithin(beads:readonly Bead[],color:Bead['color'],player:Posi
   let best:Bead|null=null,nearest=reach;
   for(const b of beads){
     if(b.collected||b.color!==color||!(Math.abs(b.floor-floor)<.5))continue;
-    const dx=b.position.x-player.x,dz=b.position.z-player.z,d=Math.hypot(dx,dz);
+    const dx=b.position.x-player.x,dz=b.position.z-player.z,d=hypot2(dx,dz);
     if(!(d<=nearest)||best&&d===nearest||d>=.6&&!((-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d>=.3)||segmentHits(walls,player.x,player.z,b.position.x,b.position.z))continue;
     best=b;nearest=d;
   }

@@ -55,7 +55,7 @@ function bricks(f:Face){
 function pool(f:Face){
   f.wall(WHITE,{w:2.9,y0:.34,y1:2.0,d:.88,back:WHITE},true);line(f);f.stops(WHITE,.12,.012);const d=Math.min(f.deep,.88);
   f.box(0,.52,-.05,2.9,.01,d-.05,'coolLight',4);f.strip(0,.62,-d+.02,2.9,.20,'coolLight');for(let i=0;i<(f.fine?5:3);i++)f.box(-1.16+i*(f.fine?.58:1.16),.526,-.05,.05,.01,d-.05,'parallelBlue',4);
-  f.strip(0,1.86,-d+.02,2.9,.16,'parallelBlue');f.box(0,.36,.03,3.0,.05,.14,'parallelBlue',f.IN|4|8);
+  f.strip(0,1.86,-d+.02,2.9,.16,'parallelBlue');f.strip(0,2.10,.012,2.9,.07,'coolLight');f.box(0,.36,.03,3.0,.05,.14,'parallelBlue',f.IN|4|8);
   for(const s of [-1,1]){f.pipe(.75+s*.2,.80,-.16,.02,.9,false,'steel');f.box(.75+s*.2,1.24,-.10,.035,.035,.28,'steel',f.IN|f.SIDES|4);}for(const y of [.62,.84])f.box(.75,y,-.15,.4,.03,.05,'steel',f.IN|4);
   f.glow(0,2.18,.36,TEAL);
 }

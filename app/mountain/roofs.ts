@@ -37,7 +37,7 @@ export function raiseRoof(kit:Kit,x:number,z:number){
 }
 /** The outer side of a wall behind which nobody can stand. Bays that were hollowed out bulge, and get a little roof of their own. */
 export function raiseBack(kit:Kit,x:number,z:number,d:Dir){
-  const site=siteOf(kit),style=site.style(x,z),house=site.at(x,z)===HOUSE,[dx,dz]=DIR[d],s=shell(kit,x,z,d),low=kit.mobile,top=EAVE,m:MaterialKey=house?({ridge:'planks',guide:'roofMetal',summit:'concreteWall'} as const)[frontOf(site.area(x,z))]:({mine:'rock',dam:'concreteWall',ore:'roofMetal',hut:'planks'} as const)[style];
+  const site=siteOf(kit),style=site.style(x,z),house=site.at(x,z)===HOUSE,[dx,dz]=DIR[d],s=shell(kit,x,z,d),low=kit.mobile,top=EAVE,m:MaterialKey=house?({ridge:'planks',guide:'rust',summit:'concreteWall'} as const)[frontOf(site.area(x,z))]:({mine:'rock',dam:'concreteWall',ore:'roofMetal',hut:'planks'} as const)[style];
   const seen=site.seen(x+dx,z+dz),u=2.30,special=choose(site,style,x,z,d,depthOf(site,x,z,d)).special,deep=special&&special.deep>.05?2+special.deep+.12:0;
   if(style==='mine'&&!house){
     if(!seen){s.outside('rock',-2,2,-.7,top,u);s.done();return;}
@@ -50,7 +50,7 @@ export function raiseBack(kit:Kit,x:number,z:number,d:Dir){
   s.box(m==='planks'?'rock':'concreteWall',(l+r)/2,-.05,u+.05,r-l+.1,1.1,.10,B|T|L|R);
   if(deep&&deep>u+.1){const w=1.12,cap:MaterialKey=m==='concreteWall'?'concreteWall':'roofMetal',y=2.72;s.box(m,0,1.0,(u+deep)/2,w*2,3.4,deep-u,B|L|R);s.quad(cap,[w+.12,y-.10,deep+.14],[-w-.12,y-.10,deep+.14],[-w-.12,y+.42,u],[w+.12,y+.42,u]);for(const e of [-1,1])s.quad(m,...((e>0?[[w,y,deep],[w,y+.40,u],[w,y-.2,u],[w,y-.2,u]]:[[-w,y+.40,u],[-w,y,deep],[-w,y-.2,u],[-w,y-.2,u]]) as [P,P,P,P]));}
   else{const letter=site.letter(x,z,d);
-    if(letter==='frame')for(const t of [-1.2,1.2])s.box(m==='planks'?'wood':m==='roofMetal'?'steel':'concreteWall',t,(top-.6)/2,u+.08,.24,top+.6,.16,B|L|R);
+    if(letter==='frame')for(const t of [-1.2,1.2])s.box(m==='planks'?'wood':m==='roofMetal'||m==='rust'?'steel':'concreteWall',t,(top-.6)/2,u+.08,.24,top+.6,.16,B|L|R);
     else if(letter==='special'&&style!=='dam'){s.outside('black',-.7,.7,1.25,2.25,u+.01);for(const y of [1.22,2.28])s.box('wood',0,y,u+.04,1.6,.09,.08,B|T|U);for(const t of [-.72,0,.72])s.box('wood',t,1.75,u+.04,.08,1.0,.08,B|L|R);}
     else if(style==='dam'&&!low){s.bar('rust',[-.6,.4,u+.02],[-.6,.4,u+.36],.12,7);s.outside('rust',-.68,-.50,-.7,.32,u+.012);}
     else if(!low)s.box(m==='planks'?'wood':'steel',0,2.55,u+.03,r-l,.12,.06,B|T|U);}

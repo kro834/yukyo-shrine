@@ -6,7 +6,7 @@ import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import {boulder,limb,set} from './court-shapes.ts';
 import {edgeFrame,type EdgeFrame} from './frame.ts';
-import {occupied,raiseWaters} from '../opera/wells.ts';
+import {occupied,raiseWaters,settle} from '../opera/wells.ts';
 import {Sheet,WATER,chance,dealt,joined,squaresOf,survey,type Plot,type Survey} from './ground-plan.ts';
 /** Black water: the moat between the houses and the ponds under the planks, held by stone on every side. */
 const BANKS=0x51ab07,POSTS=0x2f60c3,PONDS=0x4ad91e,REEDS=0x6b3f27;
@@ -102,6 +102,7 @@ function corners(kit:Kit,map:Survey,p:Plot,key:MaterialKey){
 }
 /** Here and there a post to which nobody has tied a boat for a long time. Never two in a line: a row of them would look like somebody's plan, or like somebody. */
 export function* raisePosts(kit:Kit):Generator<void>{
+  if(kit.gothic)yield* settle(kit);
   const map=survey(kit.layout),random=dealt(kit,POSTS),set:Plot[]=[];
   for(const p of map.plots.values()){
     if(p.garden.motif!=='moat'||p.bridge||p.deck)continue;const wants=random()<.09,a=random(),b=random(),h=.5+random()*.36,lean=.05+random()*.12,turn=random()*Math.PI*2;

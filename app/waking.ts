@@ -1,9 +1,10 @@
+import {hypot2} from './spatial.ts';
 import type {Position} from './movement.ts';
 import type {PlayMode} from './play-mode.ts';
 /** Metres: from the capture, from every awake home (and what that may fall to), an open line to a home, path to the bundle. */
 export const WAKING={capture:24,home:48,relaxed:[36,24],line:110,bundle:[40,160],blue:12} as const;
 export type WakingInput={nodes:readonly Position[];capture:Position;homes:readonly Position[];bundle:Position|null;walk:(p:Position)=>number;clear:(a:Position,b:Position)=>boolean;blue:(p:Position)=>boolean;free:(p:Position)=>boolean};
-const apart=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.z-b.z);
+const apart=(a:Position,b:Position)=>hypot2(a.x-b.x,a.z-b.z);
 /** Where a captured visitor may wake; the caller draws once from the list. When no point meets every rule they fall
  * away one by one: the bundle's distance, the open line to a home, then 48 → 36 → 24 m, then simply the farthest node. */
 export function wakingPoints(i:WakingInput):Position[]{

@@ -31,7 +31,7 @@
 /* one focus for keys, pad and mouse */
 .view :focus{outline:none}.view[data-nav] :focus{outline:max(2px,2*var(--u)) solid var(--gilt-hi);outline-offset:var(--d3)}.view [tabindex="-1"]:focus{outline:none}
 [data-scroll],.scroll-text{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--gilt-2) transparent;touch-action:pan-y}[data-scroll] :is(button,label){touch-action:pan-y}
-.screen p,.pact-line>span{word-break:auto-phrase}.pause-acts .leaf{word-break:keep-all}.scroll-text p{word-break:normal;text-wrap:pretty}
+.screen p,.pact-line>span{word-break:auto-phrase}.twice{word-break:keep-all}.scroll-text p{word-break:normal;text-wrap:pretty}
 .paper{background:var(--tex-washi,none) 0 0/256px,var(--paper);color:var(--on-paper)}
 /* 金箔 */
 .leaf{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.7em;min-height:max(44px,56*var(--u));padding:.2em 1.4em;font:600 var(--fs-20)/1.25 var(--serif);letter-spacing:.2em;text-indent:.2em;color:var(--on-leaf);background:var(--tex-leaf,none) 50%/100% 100%,var(--leaf)}

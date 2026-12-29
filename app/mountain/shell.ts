@@ -18,7 +18,7 @@ const BEND=2.05;
  * their backs; here only what somebody can see is written, and nothing has to be lifted, measured and copied thirty times. */
 export function shell(kit:Kit,cx:number,cz:number,dir:Dir=3,half=2.4){
   const [dx,dz]=DIR[dir],x=cx*4,z=cz*4,rx=-dz||0,rz=dx,piles=new Map<MaterialKey,Pile>();
-  const climbs=Array.from({length:Math.ceil(half/2.4)*2+1},(_,i)=>z-half+i*half/Math.ceil(half/2.4)).some(v=>mountainGrade(v)>0);
+  let climbs=false;for(let v=-half;v<=half+.01&&!climbs;v+=half/Math.ceil(half/2.4))climbs=mountainGrade(z+v)>0;
   const at=([t,y,u]:P):[number,number,number]=>[x+rx*t+dx*u,y,z+rz*t+dz*u];
   const pile=(m:MaterialKey)=>{let p=piles.get(m);if(!p)piles.set(m,p={position:[],uv:[],index:[]});return p;};
   /** Pictures lie on a face by its world place, so that a wall runs on from bay to bay. */
@@ -39,10 +39,18 @@ export function shell(kit:Kit,cx:number,cz:number,dir:Dir=3,half=2.4){
     // Two corners in one place make a triangle.
     if(p[0]!==p[1])o.index.push(n,n+1,n+2);if(p[2]!==p[3])o.index.push(n,n+2,n+3);
   };
+  /** The same as `quad` where the ground is level, which is nearly everywhere: forty thousand faces, and not one list for them. */
+  const flat=(m:MaterialKey,a:P,b:P,c:P,d:P)=>{
+    const o=pile(m),v=o.position,n=v.length/3;for(const p of [a,b,c,d])v.push(x+rx*p[0]+dx*p[2],p[1],z+rz*p[0]+dz*p[2]);
+    const i=n*3,ex=v[i+6]-v[i],ey=v[i+7]-v[i+1],ez=v[i+8]-v[i+2],fx=v[i+9]-v[i+3],fy=v[i+10]-v[i+4],fz=v[i+11]-v[i+5],ax=Math.abs(ey*fz-ez*fy),ay=Math.abs(ez*fx-ex*fz),az=Math.abs(ex*fy-ey*fx),k=TILE[m]??1,up=ay>Math.max(ax,az),turned=up&&m==='planks'||!up&&ax>az;
+    for(let q=0;q<4;q++){const e=i+q*3,s0=v[turned?e+2:e]*k,s1=v[up?turned?e:e+2:e+1]*k;o.uv.push(s0,s1);}
+    if(a!==b)o.index.push(n,n+1,n+2);if(c!==d)o.index.push(n,n+2,n+3);
+  };
   const s={
     kit,cx,cz,dir,at,climbs,mobile:kit.mobile,
     /** Four corners against the clock for whoever sees the face. */
     quad(m:MaterialKey,a:P,b:P,c:P,d:P,uv?:readonly (readonly number[])[]){
+      if(!climbs&&!uv){flat(m,a,b,c,d);return;}
       const p=[at(a),at(b),at(c),at(d)];if(a===b)p[1]=p[0];if(c===d)p[3]=p[2];
       if(!uv){const [a0,b0,c0,d0]=p,ex=c0[0]-a0[0],ey=c0[1]-a0[1],ez=c0[2]-a0[2],fx=d0[0]-b0[0],fy=d0[1]-b0[1],fz=d0[2]-b0[2],nx=ey*fz-ez*fy,ny=ez*fx-ex*fz,nz=ex*fy-ey*fx;uv=p.map(q=>picture(m,q,nx,ny,nz));}
       write(m,p,uv);

@@ -57,19 +57,22 @@ function royal(b:Bench,w:Wall,a0:number,a1:number,fine:boolean){
 function carcass(b:Bench,w:Wall,fine:boolean,tiers:boolean){
   const h=w.half,low=TIERS[0][0],top=TIERS[1][1];
   strip(b,w,'linen',-h,h,FOOT,-.04,low,-.04);strip(b,w,'gold',-h,h,low-.10,-.055,low-.05,-.055);b.quad('concrete',w.at(-h,FOOT,.02),w.at(h,FOOT,.02),w.at(h,FOOT,-.04),w.at(-h,FOOT,-.04));
-  strip(b,w,'linen',-h,h,top,-.02,top+.12,-.16);strip(b,w,'gold',-h,h,top+.12,-.17,top+.17,-.17);strip(b,w,'concrete',-h,h,top+.17,-.16,LID,-.95);
+  strip(b,w,'linen',-h,h,top,0,top+.12,-.17);strip(b,w,'gold',-h,h,top+.12,-.17,top+.17,-.17);strip(b,w,'concrete',-h,h,top+.17,-.17,LID,-.95);
   if(tiers)for(const [p,q] of [[-h,-h+CORNER],[h-CORNER,h]]){strip(b,w,'concrete',p,q,low,-.03,top,-.03);if(fine){const m=(p+q)/2;strip(b,w,'gold',m-.18,m-.15,low+.3,-.045,top-.3,-.045);strip(b,w,'gold',m+.15,m+.18,low+.3,-.045,top-.3,-.045);}}
 }
 /** The stage seen from the seats: a gilt frame, and in it the curtain, drawn up in bows so that its hem hangs over the heads of those who stand there. */
 function proscenium(b:Bench,w:Wall,fine:boolean){
   const half=8.3,top=8.75,bows=5,wide=half*2/bows,m=fine?6:3,tiers=[4.10,5.65,7.2,top+.1];
   for(const e of [-1,1]){const [p,q]=e<0?[-w.half,-half]:[half,w.half],c=(p+q)/2;strip(b,w,'concrete',p,q,4.5,-.03,top,-.03);strip(b,w,'gold',e<0?q-.24:p,e<0?q:p+.24,FOOT,-.22,top+.1,-.22);b.quad('gold',...(e<0?[w.at(q-.24,FOOT,-.03),w.at(q-.24,FOOT,-.22),w.at(q-.24,top+.1,-.22),w.at(q-.24,top+.1,-.03)]:[w.at(p+.24,FOOT,-.22),w.at(p+.24,FOOT,-.03),w.at(p+.24,top+.1,-.03),w.at(p+.24,top+.1,-.22)]) as [P3,P3,P3,P3]);
+    b.quad('concrete',w.at(q,3.9,.04),w.at(p,3.9,.04),w.at(p,5.7,.04),w.at(q,5.7,.04));
     for(const [y0,y1] of [[4.75,6.5],[6.7,8.5]]){strip(b,w,'circusRed',c-.42,c+.42,y0,-.045,y1,-.045);for(const s of [-1,1])strip(b,w,'gold',c+s*.45-.025,c+s*.45+.025,y0-.05,-.06,y1+.05,-.06);for(const y of [y0-.05,y1])strip(b,w,'gold',c-.45,c+.45,y,-.06,y+.05,-.06);}}
   strip(b,w,'concrete',-w.half,w.half,top+.1,-.04,TIERS[1][1],-.04);strip(b,w,'gold',-half-.24,half+.24,top+.06,-.24,top+.26,-.24);b.quad('gold',w.at(-half-.24,top+.06,-.03),w.at(half+.24,top+.06,-.03),w.at(half+.24,top+.06,-.24),w.at(-half-.24,top+.06,-.24));
   // Cloth, bow by bow; every bow hangs out a little over the one below.
   for(let r=0;r<3;r++)for(let i=0;i<bows;i++)for(let k=0;k<m;k++){
     const x=(q:number)=>-half+(i+q)*wide,sag=(q:number)=>4*q*(1-q),low=(q:number)=>tiers[r]-.48*sag(q),out=(q:number)=>-.10-.24*Math.sin(Math.PI*q),q0=k/m,q1=(k+1)/m;
     b.quad('circusRed',w.at(x(q0),low(q0),out(q0)),w.at(x(q1),low(q1),out(q1)),w.at(x(q1),tiers[r+1]-.10*sag(q1),-.08-.05*r),w.at(x(q0),tiers[r+1]-.10*sag(q0),-.08-.05*r));
+    // Who stands on the stage has the back of the lowest bows over his head, up to the ceiling of the stage.
+    if(!r)b.quad('circusRed',w.at(x(q1),low(q1),out(q1)+.006),w.at(x(q0),low(q0),out(q0)+.006),w.at(x(q0),tiers[1]-.10*sag(q0),-.074),w.at(x(q1),tiers[1]-.10*sag(q1),-.074));
     if(r===0||fine){b.quad('gold',w.at(x(q0),low(q0)-(r?.05:.12),out(q0)-.008),w.at(x(q1),low(q1)-(r?.05:.12),out(q1)-.008),w.at(x(q1),low(q1)+.02,out(q1)-.008),w.at(x(q0),low(q0)+.02,out(q0)-.008));
       // The stage sees the fringe as well.
       if(!r)b.quad('gold',w.at(x(q1),low(q1)-.12,out(q1)+.008),w.at(x(q0),low(q0)-.12,out(q0)+.008),w.at(x(q0),low(q0)+.02,out(q0)+.008),w.at(x(q1),low(q1)+.02,out(q1)+.008));}

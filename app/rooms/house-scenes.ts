@@ -1,6 +1,6 @@
-import {ALL,NY,PY,flowing,slack,type V} from './craft.ts';
+import {ALL,NY,PY,flowing,slack,type Craft,type V} from './craft.ts';
 import type {Setting} from './setting.ts';
-import {bowl,leaf,matting,pad,pail,sacred,screen,tray,trail,trifles} from './things.ts';
+import {bowl,matting,pad,pail,sacred,screen,tray,trail,trifles} from './things.ts';
 
 /** More sentences of an old house: what was slept in, struck, worn and shut away. */
 const INWARDS=Math.PI/4;
@@ -71,19 +71,19 @@ export function sleeve(r:Setting){
 
 /** The holy rope that closed the hall has been cut. One end still hangs from the beams, the other has come down in coils. */
 export function rope(r:Setting){
-  const {main:c,second:d,middle,fine,high}=r,m=middle(),thick=.30,sides=fine?9:6;
+  const {main:c,second:d,middle,fine,high}=r,m=middle(),thick=.30,sides=fine?7:5;
   const [mx,,mz]=c.world([0,0,0]),[ox,,oz]=m.world([0,0,0]),sx=Math.sign(mx-ox),sz=Math.sign(mz-oz),up=high-.40;
   // Three strands laid round each other.
-  const laid=(line:readonly V[],at:typeof c,size:number,twist:number)=>{const run=flowing(line,fine?5:3);for(let k=0;k<3;k++)at.limb(run.map((p,i)=>{const a=i*twist+k*Math.PI*2/3,q=run[Math.min(run.length-1,i+1)],o=run[Math.max(0,i-1)],f=Math.hypot(q[0]-o[0],q[2]-o[2])||1,nx=-(q[2]-o[2])/f,nz=(q[0]-o[0])/f,s=size*.52*Math.sin(Math.PI*Math.min(1,.18+i/run.length*3))**.5;return [p[0]+nx*Math.cos(a)*s,p[1]+Math.sin(a)*s,p[2]+nz*Math.cos(a)*s] as V;}),s=>size*(.35+.65*Math.min(1,s*9)),sides,'rope');};
-  laid([[-sx*5.6,up,-sz*5.6],[-sx*3,up-.05,-sz*3],[0,up-.12,0],[sx*1.5,up-.02,sz*1.5],[sx*2.6,up+.05,sz*2.6]],m,thick,.62);
+  const laid=(line:readonly V[],at:typeof c,size:number,twist:number)=>{const run=flowing(line,fine?5:3);for(let k=0;k<3;k++)at.limb(run.map((p,i)=>{const a=i*twist+k*Math.PI*2/3,q=run[Math.min(run.length-1,i+1)],o=run[Math.max(0,i-1)],f=Math.hypot(q[0]-o[0],q[2]-o[2])||1,nx=-(q[2]-o[2])/f,nz=(q[0]-o[0])/f,s=size*.56;return [p[0]+nx*Math.cos(a)*s,p[1]+Math.sin(a)*s,p[2]+nz*Math.cos(a)*s] as V;}),s=>size*(.35+.65*Math.min(1,s*9)),sides,'rope');};
+  laid([[-sx*5.6,up,-sz*5.6],[-sx*3,up-.05,-sz*3],[0,up-.12,0],[sx*1.5,up-.02,sz*1.5],[sx*3.0,up+.05,sz*3.0],[sx*3.3,up-.12,sz*3.3]],m,thick,.62);
   for(const t of [-4.6,-2.4,0,1.8])m.hoop(thick*1.25,.05,'rope',{x:sx*t,y:up-.05,z:sz*t,rx:Math.PI/2,ry:Math.atan2(sx,sz)},fine?12:8,4);
   for(const t of [-3.6,1.0]){for(const s of [-1,1])m.sheet(1,4,(u,v)=>[sx*t+sz*s*.10+(u-.5)*.26*sx+(Math.round(v*4)%2)*.12*sx,up-.25-v*.5,sz*t-sx*s*.1+(u-.5)*.26*sz+(Math.round(v*4)%2)*.12*sz],'paper');}
-  // What came down.
-  const coils:V[]=[];const turns=fine?26:18;for(let i=0;i<=turns;i++){const t=i/turns,a=t*Math.PI*5.2+.6,k=1.22-.72*t;coils.push([Math.cos(a)*k,.27+t*1.35+.08*Math.sin(i*1.7),Math.sin(a)*k]);}coils.push([-.35,1.95,-.1],[-.75,1.5,-.55]);
-  for(let k=0;k<3;k++)c.limb(coils.map((p,i)=>{const a=i*.9+k*Math.PI*2/3;return [p[0]*(1+.13*Math.cos(a)),p[1]+.15*Math.sin(a),p[2]*(1+.13*Math.cos(a))] as V;}),s=>thick*(.55+.4*Math.min(1,(1-s)*7)),sides,'rope');
+  // It comes down over the last beam and lies in wide loops, as a line lies on a deck.
+  const loops:V[]=[[.35,up+.05,.35],[.42,2.2,.42],[.30,1.1,.30],[-.2,.42,.35]],turns=fine?15:11;for(let i=0;i<=turns;i++){const a=2.2+i*.92,k=1.18+.24*Math.sin(i*1.9);loops.push([Math.cos(a)*k,.24+.10*(i%3)+.16*Math.floor(i/7),Math.sin(a)*k*.92]);}loops.push([-1.3,.22,-1.2],[-1.75,.20,-1.55]);
+  laid(loops,c,.21,.85);
   // Its end stands open like a broom.
-  for(let i=0;i<(fine?16:8);i++){const a=i*2.4;c.limb([[-.72,1.55,-.52],[-.95+Math.cos(a)*.13,1.15,-.80+Math.sin(a)*.13],[-1.05+Math.cos(a)*.30,.72,-.98+Math.sin(a)*.30]],.022,3,'rope',false);}
-  c.block(0,0,2.8,2.8,1.9);
+  for(let i=0;i<(fine?16:8);i++){const a=i*2.4;c.limb([[-1.68,.20+Math.sin(a)*.08,-1.50+Math.cos(a)*.08],[-1.88+Math.cos(a)*.10,.17+Math.sin(a)*.12,-1.66+Math.cos(a)*.12],[-2.08+Math.cos(a)*.16,.07+.05*Math.abs(Math.sin(a)),-1.80+Math.sin(a*1.7)*.30]],.022,3,'rope',false);}
+  c.block(0,0,2.8,2.8,.75);
   // The saw with which it was done, and the shavings.
   for(let i=0;i<3;i++)d.box(0,.14+i*.0,(i-1)*.5,1.8,.28,.2,'wood',ALL&~NY);d.box(0,.30,0,1.7,.05,1.5,'planks');d.pose({y:.34,ry:.5},()=>{d.plate([[-.9,-.10],[.62,-.02],[.62,.14],[-.9,.20]],.012,'steel',{rx:-Math.PI/2});d.pole([.60,.01,-.05],[1.05,.01,-.02],.035,'wood');});for(let i=0;i<(fine?14:6);i++){const x=r.between(-.7,.7),z=r.between(-.6,.6),a=r.random()*6;d.limb([[x,.34,z],[x+Math.cos(a)*.16,.35,z+Math.sin(a)*.16]],.012,3,'rope',false);}
   d.block(0,0,1.9,1.72,.4);r.lantern(c,-1.55,.7,{y:2.35,power:8});trifles(r,['chest','jars','boxes']);
@@ -101,21 +101,21 @@ export function well(r:Setting){
   c.pole([.20,beam-.30,0],[.20,beam-.42,0],.013,'rope',4);pail(c,{x:.20,y:beam-.78,z:0,rz:.10},{r:.17,h:.26});c.limb(slack([-.20,beam-.30,0],[-.5,.90,-.30],-.12),.013,4,'rope',false);
   c.block(0,0,a*2,a*2,1.2);
   // Across the room: the lid that was first on it, broken from below.
-  for(let i=0;i<5;i++){const x=-.40+i*.2;d.pose({x,z:.38,rx:.17,rz:(i-2)*.02},()=>{if(i===2){d.box(0,.18,0,.17,.36,.04,'wood',ALL&~NY);d.box(.03,.98,-.08,.17,.44,.04,'wood');}else d.box(0,.62,0,.18,1.24,.04,'wood',ALL&~NY);});}for(const y of [.3,1.0])d.pose({z:.33-y*.16,rx:.17},()=>d.box(0,y,-.03,1.05,.09,.035,'wood'));pail(d,{x:-.15,z:-.25,rx:Math.PI/2-.12,ry:.7,y:.17},{bail:false});
+  for(let i=0;i<5;i++){const x=-.40+i*.2;d.pose({x,z:.30,rx:.17,rz:(i-2)*.02},()=>{if(i===2){d.box(0,.18,0,.17,.36,.04,'wood',ALL&~NY);d.box(.03,.98,-.08,.17,.44,.04,'wood');}else d.box(0,.62,0,.18,1.24,.04,'wood',ALL&~NY);});}for(const y of [.3,1.0])d.pose({z:.25-y*.16,rx:.17},()=>d.box(0,y,-.03,1.05,.09,.035,'wood'));pail(d,{x:-.15,z:-.25,rx:Math.PI/2-.12,ry:.7,y:.17},{bail:false});
   d.block(0,0,1.0,1.0,1.2);r.lantern(c,-.95,-.8,{y:2.3,power:8});trifles(r,['mats','jars','buckets'],1);
 }
 
 /** A trap such as boys set for sparrows: a basket on a stick, a bowl of rice, a string. The basket would hold a man. The string runs to the door. */
 export function trap(r:Setting){
-  const {main:c,second:d,fine}=r,R=.56;
-  c.pose({x:0,z:.10,y:.04,rx:-.42},()=>{
-    const n=fine?18:11,prof=(t:number):[number,number]=>[R*(1-.10*t-.55*t**6),t*1.32];
-    for(let i=0;i<n;i++){const w=i/n*Math.PI*2;c.limb(Array.from({length:fine?6:4},(_,k)=>{const [q,y]=prof(k/(fine?5:3));return [Math.cos(w)*q,y,Math.sin(w)*q-0] as V;}),.012,3,'wood',false);}
-    const rings=fine?9:6;for(let k=0;k<=rings;k++){const [q,y]=prof(k/rings);c.hoop(q,k?.013:.026,k?'wood':'rope',{y},fine?18:11,3);}
+  const {main:c,second:d,fine}=r,R=.70;
+  c.pose({x:0,z:.16,y:.04,rx:-.46},()=>{
+    const n=fine?18:11,prof=(t:number):[number,number]=>[R*(1-.10*t-.55*t**6),t*1.62];
+    for(let i=0;i<n;i++){const w=i/n*Math.PI*2;c.limb(Array.from({length:fine?6:4},(_,k)=>{const [q,y]=prof(k/(fine?5:3));return [Math.cos(w)*q,y,Math.sin(w)*q-0] as V;}),.019,3,'wood',false);}
+    const rings=fine?9:6;for(let k=0;k<=rings;k++){const [q,y]=prof(k/rings);c.hoop(q,k?.020:.034,k?'wood':'rope',{y},fine?18:11,3);}
   });
-  c.pole([.02,.02,-.52],[-.02,.58,-.46],.018,'wood',5);bowl(c,{x:0,z:.08},.13,.09,'black','red');c.lathe([[.115,.05],[.09,.13],[.04,.17],[0,.175]],fine?10:7,'paper',{z:.08});for(const s of [-1,1])c.pole([s*.02,.10,.02],[s*.045,.36,.10],.006,'red',3);
+  c.pole([.02,.02,-.62],[-.02,.72,-.50],.024,'wood',5);bowl(c,{x:0,z:.08},.13,.09,'black','red');c.lathe([[.115,.05],[.09,.13],[.04,.17],[0,.175]],fine?10:7,'paper',{z:.08});for(const s of [-1,1])c.pole([s*.02,.10,.02],[s*.045,.36,.10],.006,'red',3);
   c.block(0,0,1.02,1.02,1.2);
-  c.limb(flowing([[0,.05,-.50],[-.6,.015,-1.0],[-1.5,.015,-1.6],[-2.4,.015,-2.4],[-2.85,.015,-3.4],[-3.0,.015,-6.6]],fine?4:2),.007,3,'rope',false);
+  c.limb(flowing([[0,.05,-.62],[-.6,.015,-1.0],[-1.5,.015,-1.6],[-2.4,.015,-2.4],[-2.85,.015,-3.4],[-3.0,.015,-6.6]],fine?4:2),.007,3,'rope',false);
   // Six more bowls stand in a pile, licked clean, and beside them the clothes of a traveller, folded.
   for(let i=0;i<6;i++)bowl(d,{x:-.25+r.between(-.012,.012),y:i*.052,z:-.18},.12,.085);d.box(0,.14,.24,1.0,.28,.42,'black',ALL&~NY);pad(d,.5,.08,.34,'linen',{x:-.2,y:.28,z:.24});pad(d,.46,.07,.32,'tatamiTrim',{x:-.2,y:.35,z:.24});d.lathe([[.29,0],[.17,.10],[.05,.19],[0,.21]],fine?14:9,'rope',{x:.28,y:.28,z:.22});
   d.block(0,0,1.0,1.0,.6);r.lantern(c,-.75,.7,{y:2.35,power:8});trifles(r,['umbrellas','mats','leaves'],1);
@@ -137,16 +137,42 @@ export function hut(r:Setting){
   d.block(0,0,1.0,1.0,.8);trifles(r,['cushions','leaves','umbrellas'],1);
 }
 
+/** In a large hall what hangs hangs a little wider: it costs no more there than in a small one. */
+export const spread=(r:Setting)=>Math.sqrt(r.hw*r.hd/36);
+/** The lamp of a room where everything hangs: among the things, or on a post in a corner that nobody furnished. */
+export const hung=(r:Setting,m:Craft,x:number,z:number,y:number)=>r.roofed?r.lantern(m,x,z,{y,power:8}):r.lantern(r.corners()[1],-.95,-.75,{y:2.3,power:8});
 /** Paper cranes on threads, thousands, a cloud under the ceiling that comes down along the walls. The youngest ones are folded from black paper. */
 export function cranes(r:Setting){
   const {middle,hw,hd,high,fine}=r,m=middle();
-  const crane=(x:number,y:number,z:number,ry:number,key:'paper'|'red'|'black'|'gold',k=1)=>m.pose({x,y,z,ry,scale:k},()=>{m.sheet(2,1,(u,v)=>[(u-.5)*.30,.05*Math.abs(2*u-1)*1.6-.02,(v-.5)*.11*(1-Math.abs(2*u-1)*.7)],key);m.sheet(2,1,(u,v)=>[0,.10*Math.abs(2*u-1)-.045+v*.05*(1-Math.abs(2*u-1)),(u-.5)*.30],key);});
-  const strand=(x:number,z:number,low:number,step:number,key?:'black')=>{m.box(x,(low+high)/2,z,.006,high-low,.006,key??'rope',ALL&~NY&~PY);for(let y=low,i=0;y<high-.1;y+=step,i++)crane(x+.02*Math.sin(i*2.1),y,z+.02*Math.cos(i*1.7),i*1.3+x*3,key??(['paper','paper','red','paper','gold'] as const)[Math.floor(r.random()*5)],r.between(.8,1.1));};
-  const gap=fine?1.15:1.75;for(let x=-hw+1.1;x<hw-.9;x+=gap)for(let z=-hd+1.1;z<hd-.9;z+=gap)if(r.chance(.8))strand(x+r.between(-.3,.3),z+r.between(-.3,.3),high-r.between(.35,.85),fine?.22:.3);
+  const crane=(x:number,y:number,z:number,ry:number,key:'paper'|'red'|'black'|'gold',k=1)=>m.pose({x,y,z,ry,scale:k},()=>{m.sheet(2,1,(u,v)=>[(u-.5)*.30,.05*Math.abs(2*u-1)*1.6-.02,(v-.5)*.11*(1-Math.abs(2*u-1)*.7)],key);m.sheet(2,1,(u,v)=>[.004,.10*Math.abs(2*u-1)-.045+v*.05*(1-Math.abs(2*u-1)),(u-.5)*.30],key,true);});
+  const strand=(x:number,z:number,low:number,step:number,key?:'black')=>{m.box(x,(low+r.top)/2,z,.006,r.top-low,.006,key??'rope',ALL&~NY&~PY);for(let y=low,i=0;y<high-.1;y+=step,i++)crane(x+.02*Math.sin(i*2.1),y,z+.02*Math.cos(i*1.7),i*1.3+x*3,key??(['paper','paper','red','paper','gold'] as const)[Math.floor(r.random()*5)],r.between(1.15,1.5));};
+  // Thickest over one corner, thin at the other end of the room; nobody has to bend his head.
+  const {main}=r,[tx,,tz]=main.world([.9,0,.9]),[ux,,uz]=m.world([0,0,0]),gap=(fine?1.0:1.6)*spread(r)**1.7;
+  // Without a ceiling cords from wall to wall carry them.
+  if(!r.roofed)for(let z=-hd+1.1;z<hd-.9;z+=gap)m.limb(slack([-hw+.1,high+.05,z],[hw-.1,high+.05,z],.05,4),.008,3,'rope',false);
+  for(let x=-hw+1.1;x<hw-.9;x+=gap)for(let z=-hd+1.1;z<hd-.9;z+=gap){const far=Math.hypot(x-tx+ux,z-tz+uz)/(hw+hd);if(r.chance(1.05-far))strand(x+r.between(-.3,.3),z+(r.roofed?r.between(-.3,.3):0),high-Math.max(.4,1.0-far*.8),fine?.29:.40);}
   // Along the walls, away from the doors, they reach the floor.
-  for(const [i,c] of [...r.corners(),...r.behind()].entries()){const [wx,,wz]=c.world([-.4,0,-.4]),[ox,,oz]=m.world([0,0,0]);void i;
-    for(let k=0;k<(fine?5:3);k++){const s=.55*k,[ax,,az]=c.world([-.45-s,0,-.40]),[bx,,bz]=c.world([-.40,0,-.45-s]);strand(ax-ox,az-oz,.35+k*.42+r.between(0,.2),fine?.24:.34,i===0?'black':undefined);if(k)strand(bx-ox,bz-oz,.35+k*.42+r.between(0,.2),fine?.24:.34,i===0?'black':undefined);}
+  for(const [i,c] of [...r.corners(),...r.behind()].entries()){const [wx,,wz]=c.world([-.4,0,-.4]),[ox,,oz]=m.world([0,0,0]);
+    for(let k=0;k<(fine?5:3);k++){const s=.5*k,[ax,,az]=c.world([-.45-s,0,-.40]),[bx,,bz]=c.world([-.40,0,-.45-s]);strand(ax-ox,az-oz,.35+k*.42+r.between(0,.2),fine?.34:.46,i===0?'black':undefined);if(k)strand(bx-ox,bz-oz,.35+k*.42+r.between(0,.2),fine?.34:.46,i===0?'black':undefined);}
     if(i===0){m.box(wx-ox,.15,wz-oz,.62,.30,.42,'wood',ALL&~NY);for(let k=0;k<6;k++)m.box(wx-ox+r.between(-.1,.1),.31+k*.008,wz-oz+r.between(-.05,.05),.2,.007,.2,'black');}}
-  r.lantern(m,.9,-.8,{y:high-.95,power:8});
+  hung(r,m,.9,-.8,high-.95);
 }
-export {leaf};
+
+/** Ropes for ringing hang from the whole ceiling, worn smooth by hands. There is no bell on any of them. The bells lie in one corner, and every mouth has been stuffed with red cloth. */
+export function bells(r:Setting){
+  const {middle,hw,hd,high,top,fine}=r,m=middle(),keys=['red','linen','red','rope'] as const,gap=(fine?1.28:1.5)*spread(r);let i=0;
+  const cord=(x:number,z:number,end:number,key:typeof keys[number])=>{
+    // A strand of white laid round it, a wooden grip, a tassel.
+    m.limb([[x,top,z],[x,end+.3,z]],.036,fine?5:4,key,false);const n=Math.round((top-end)*4.2);
+    if(fine)m.limb(Array.from({length:n+1},(_,k)=>{const a=k*2.2;return [x+Math.cos(a)*.024,top-k/n*(top-end-.30),z+Math.sin(a)*.024] as V;}),.024,3,'linen',false);
+    m.lathe([[.056,.21],[.056,.43]],fine?6:4,'wood',{x,y:end,z});m.lathe([[.095,.0],[.045,.21]],fine?6:4,key,{x,y:end,z});
+  };
+  if(!r.roofed)for(let x=-hw+1;x<hw-.6;x+=gap)m.pole([x,high+.06,-hd+.1],[x,high+.06,hd-.1],.05,'wood');
+  for(let x=-hw+1;x<hw-.6;x+=gap)for(let z=-hd+1;z<hd-.6;z+=gap){i++;if(r.chance(.12))continue;cord(x,z+(i%2?.16:-.16),2.12+r.between(0,.42),keys[i*3%4]);}
+  // Where no way leads they reach the floor and lie there in coils.
+  for(const c of [...r.corners(),...r.behind()]){const [ox,,oz]=m.world([0,0,0]);for(let k=0;k<(fine?3:2);k++){const [x,,z]=c.world([-.45-k*.42,0,-.42-.14*(k%2)]);cord(x-ox,z-oz,.42+.5*k,keys[k]);}}
+  const c=r.corners()[0];c.block(-.62,-.62,1,1,.9);c.pose({x:-.74,z:-.74,scale:1.5},()=>{
+    const spot=(k:number):V=>k<9?[Math.cos(k*.7)*(k?.36:0),.13,Math.sin(k*.7)*(k?.36:0)]:k<13?[Math.cos(k*1.57)*.17,.33,Math.sin(k*1.57)*.17]:[0,.52,0];
+    for(let k=0;k<14;k++){const [x,y,z]=spot(k),q=.125+.012*(k%3);c.pose({x,y,z,ry:k*2.1,rx:.5+.9*(k%3)},()=>{c.lathe([[0,-q],[q*.72,-q*.7],[q,-.012],[q,.012],[q*.72,q*.7],[0,q]],fine?10:6,'gold');c.lathe([[.028,-q*1.03],[.052,-q*.93]],5,'red');c.box(0,-q*.80,0,q*1.0,q*.42,.040,'red');});}});
+  hung(r,m,.62,-.62,2.62);
+}

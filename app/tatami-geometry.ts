@@ -15,6 +15,7 @@ export const TATAMI = {
   /** Dark gap between two folded short ends, half of it on every mat. */
   joint: 0.009,
   trianglesPerMat: 32,
+  triangles: { full: 32, inner: 24, plain: 10 },
 } as const;
 
 export type TatamiPlacement = {
@@ -130,12 +131,14 @@ function finish(buffer: Buffer) {
  * UVs deliberately crop only the upper panel's straw field; the green photo border
  * is never sampled by this geometry because cloth is a separate material.
  */
-export function createTatamiGeometry(placements: readonly TatamiPlacement[]): TatamiGeometry {
-  // 8 fields of straw and two folded ends; two strips of cloth with an edge each, two dark joints.
-  const reed = room(placements.length * 10), border = room(placements.length * 6);
+export function createTatamiGeometry(placements: readonly TatamiPlacement[], detail: keyof typeof TATAMI.triangles = 'full'): TatamiGeometry {
+  // 8 fields of straw and two folded ends; two strips of cloth with an edge each, two dark joints. An inner mat has no
+  // sides: between neighbours nobody sees them. A plain one has one field only, for small screens.
+  const plain = detail === 'plain', sides = detail === 'full';
+  const reed = room(placements.length * (plain ? 1 : sides ? 10 : 8)), border = room(placements.length * (sides ? 6 : 4));
   const hw = TATAMI.width / 2, hl = TATAMI.length / 2, b = TATAMI.border, joint = TATAMI.joint;
   // The swell of a mat is a millimetre high: its slopes are written into the normals, so few fields carry it.
-  const columns = 2, rows = 4;
+  const columns = plain ? 1 : 2, rows = plain ? 1 : 4;
 
   for (let mat = 0; mat < placements.length; mat++) {
     const placement = placements[mat], angle = placement.rotation ?? 0;
@@ -181,6 +184,7 @@ export function createTatamiGeometry(placements: readonly TatamiPlacement[]): Ta
     topRect(-hw + b, -hl, hw - b, -hl + joint, 0, 0, .8, joint);
     topRect(-hw + b, hl - joint, hw - b, hl, 0, 0, .8, joint);
 
+    if (!sides) continue;
     // Four thin side bands supply a real edge in grazing flashlight light without making a walk collision ridge.
     const side = (a: readonly [number, number], b0: readonly [number, number], outward: readonly [number, number], u0: number, u1: number,straw=false) => {
       const ta = transform(a[0], y, a[1]), tb = transform(b0[0], y, b0[1]);
@@ -194,5 +198,5 @@ export function createTatamiGeometry(placements: readonly TatamiPlacement[]): Ta
     side([-hw, hl], [-hw, -hl], [-1, 0], 0, TATAMI.length);
   }
 
-  return { reed: finish(reed), border: finish(border), triangles: placements.length * TATAMI.trianglesPerMat };
+  return { reed: finish(reed), border: finish(border), triangles: placements.length * TATAMI.triangles[detail] };
 }

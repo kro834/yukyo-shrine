@@ -54,6 +54,6 @@ test('on a lying phone a slip hangs clear of the signs above it, and the arc of 
 });
 test('on the smallest lying phone the longest station fits on one line of the prompt',()=>{
  // 568 - 420 px, less .3em of 21 px on either side: 見世物小屋乗り場へ has nine signs of 14 px. At 1em it broke into three lines and the hint lay on the last.
- const narrow=css.slice(css.indexOf('(width<740px){')),rule=narrow.match(/\.prompt\{top:50%;max-width:calc\(100% - (\d+)px\);padding-inline:\.(\d)em\}/);
+ const narrow=css.slice(css.indexOf('(width<741px){')),rule=narrow.match(/\.prompt\{top:50%;max-width:calc\(100% - (\d+)px\);padding-inline:\.(\d)em\}/);
  assert.ok(rule);assert.ok(568-+rule[1]-2*+rule[2]/10*21>=9*14);
 });

@@ -24,7 +24,7 @@ export function raiseGround(kit:Kit,x:number,z:number,lit:boolean){
   if(m==='concrete'){s.box('black',-1.99,.003,0,.022,.004,4,T);if(way>=0&&site.beat(x,z,way)%4===1)grating(shell(kit,x,z,way as Dir),low);}
   if(m==='earth'&&c.section!=='rail'){
     // On the climbs somebody has laid logs across the path; elsewhere a few stones show.
-    if(s.climbs)for(const t of low?[-1,1]:[-1.5,-.5,.5,1.5])s.box('wood',t,.018,0,.17,.05,2.9+((v>>3)&3)*.12,L|R|T);
+    if(s.climbs&&way!==2)for(const t of way<0?[]:low?[-1,1]:[-1.5,-.5,.5,1.5])s.box('wood',t,.018,0,.17,.05,2.9+((v>>3)&3)*.12,L|R|T);
     else if(!low)for(let i=0;i<2;i++){const t=-1.2+((v>>i*4)&7)*.33,u=-1.1+((v>>i*4+3)&7)*.3,r=.24+((v>>i)&3)*.06;s.sheet('rock',3,1,(i2,j)=>{const g=(j?1:-1)*(1-i2/3)*1.6;return [t+(i2-1.5)*r*.9,.016,u+Math.sin(g)*r];},undefined,(_,w)=>[w[0]/2.7,w[2]/2.7]);}
   }
   if(lit)post(kit,site,s,x,z,a);
@@ -57,7 +57,7 @@ export function raiseEdge(kit:Kit,x:number,z:number,d:Dir){
   s.done();
 }
 function trunks(f:Fence,pier:boolean,gap=false){
-  const {s,v,low}=f,n=low?3:4;kerb(f,'rock',.15,.36);if(pier)stones(f);else for(const t of [-1,1])s.bar('wood',[t,-.1,RAIL],[t+((v>>2)&3)*.012-.018,1.16,RAIL+.02],.075,low?4:5,.065,2);
+  const {s,v,low}=f,n=low?3:4;kerb(f,'rock',.15,.36);if(pier)stones(f);else for(const t of [-1,1])s.bar('wood',[t,-.1,RAIL],[t+((v>>2)&3)*.012-.018,1.16,RAIL+.02],.075,4,.065,low?0:2);
   for(const [y,k] of [[.52,.045],[1.00,.055]] as const){if(gap&&y>.9){s.bar('wood',[-2,y,RAIL],[-1,y-.01,RAIL],k,n);s.bar('wood',[1,y,RAIL],[2,y,RAIL],k,n);continue;}
     if(f.climbs){s.bar('wood',[-2,y,RAIL],[0,y,RAIL],k,n);s.bar('wood',[0,y,RAIL],[2,y,RAIL],k,n);}else s.bar('wood',[-2,y,RAIL],[2,y,RAIL],k,n);}
 }
@@ -72,7 +72,7 @@ function pipes(f:Fence,pier:boolean){
 }
 function ropes(f:Fence,pier:boolean){
   const {s,low}=f;kerb(f,'concreteWall',.10,.32);poles(f,'concreteWall',1.12,pier?.09:.055);
-  for(const y of low?[.55,1.0]:[.35,.68,1.01]){for(const [t0,y0,t1,y1] of [[-2,y-.03,-1,y],[-1,y,0,y-.03],[0,y-.03,1,y],[1,y,2,y-.03]] as const)s.bar('steel',[t0,y0,RAIL],[t1,y1,RAIL],.013,3);}
+  for(const y of low?[.55,1.0]:[.35,.68,1.01]){s.bar('steel',[-2,y,RAIL],[2,y,RAIL],.013,3);}
 }
 type Edge={id:string;make:(f:Fence)=>void};
 const OUT=2.62;
@@ -112,10 +112,10 @@ export function raiseBank(kit:Kit,x:number,z:number,way:0|2){
   for(const d of [way,way+1] as Dir[]){
     const s=shell(kit,x,z,d),v=chance(kit.seed,x,z,d+5),letter=site.letter(x,z,d),low=kit.mobile,along=(d<2?z:x)*4,sense=d===0||d===3?1:-1,rx=-DIR[d][1]||0,rz=DIR[d][0],wall=site.side(x,z,d)==='wall',top=a==='summit'?1.95:1.52,back=wall?1.94:2.35;
     if(a==='ridge'){
-      const u=(t:number,y:number)=>Math.max(1.375,1.47+.08*rough((along+t*sense)*1.7,y*1.6,x*.7+z*.3+d)+(y<.05?-.07:0)),n=low?2:4;
+      const u=(t:number,y:number)=>Math.max(1.375,(letter==='frame'&&Math.abs(t)<1.99?1.60:1.47)+.08*rough((along+t*sense)*1.7,y*1.6,x*.7+z*.3+d)+(y<.05?-.07:0)),n=low?2:4;
       s.sheet('rock',n,low?1:2,(i,j)=>{const t=-2+i*4/n,y=j*top/(low?1:2);return [t,y,y>top-.01?1.52:u(t,y)];});s.sheet('earth',n,1,(i,j)=>[-2+i*4/n,top+(j?.16+.10*rough(along+(-2+i*4/n)*sense,1,d):0),j?back:1.52],undefined,(_,w)=>[w[0],w[2]]);
       if(letter!=='quiet')for(const t of letter==='frame'?[-1.1,1.1]:[0])s.bar('wood',[t,0,1.46],[t+.02,top+.12,1.50],.082,low?5:7,.07,2);
-      if(letter==='frame')for(let i=0;i<(low?2:4);i++)board(s,'planks',[-1.75,.26+i*.34,1.525-.06],[1.75,.24+i*.34+((v>>i)&1)*.03,1.525-.06],.25);
+      if(letter==='frame')for(let i=0;i<(low?2:4);i++)board(s,'planks',[-1.75,.26+i*.34,1.50],[1.75,.24+i*.34+((v>>i)&1)*.03,1.50],.25);
       if(letter==='special'){s.box('planks',0,1.16,1.40,.66,.34,.03,F|T|U|L|R);letters(s,v&1?'山':'止',0,1.16,1.382,.28);}
     }else if(a==='summit'){
       s.box('concreteWall',0,.14,1.72,4,.28,.66,F|T);for(const t of [-1.9,-.63,.63])s.box('wood',t,top/2,1.50,.10,top+.1,.10,F|L|R|T);const n=low?3:5;for(let i=0;i<n;i++){const y=.46+i*(1.5/n)*1.12;if(letter==='special'&&i===1&&!low){board(s,'planks',[-2,y,1.44],[-.6,y,1.44],.20);continue;}s.box('planks',0,y,1.435,4,1.35/n,.03,F|T|U|B);}

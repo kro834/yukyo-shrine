@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {UNDER_CANVAS} from '../app/corridor-plans.ts';
 import {raiseBigTop} from '../app/house/big-top.ts';
-import {bays} from '../app/house/big-top-backstage.ts';
+import {bays,raiseBackstage} from '../app/house/big-top-backstage.ts';
 import {programme,raiseCrossings} from '../app/house/big-top-ring.ts';
 import {ARCH,raiseRigging} from '../app/house/big-top-rigging.ts';
-import {SEATS,dollsAt} from '../app/house/big-top-seats.ts';
+import {SEATS,dollsAt,raiseSeats} from '../app/house/big-top-seats.ts';
 import {billPicture,billText} from '../app/house/big-top-bills.ts';
 import {circusCentral,circusRoofHeight} from '../app/circus-scenery.ts';
 import type {Obstacle} from '../app/movement.ts';
@@ -101,4 +101,18 @@ test('the first picture: the arch stands clear of the screen and of the lamp bef
   }
   const paint=raised('circus',17,raiseCrossings).pieces;assert.equal(paint.length,36);
   for(const p of paint){assert.ok(p.min[1]>.004&&p.max[1]<.012);const r=Math.hypot((p.min[0]+p.max[0])/2,(p.min[2]+p.max[2])/2);assert.ok(Math.abs(r-9.3)<.1);assert.ok(Math.min(Math.abs(p.min[0]+p.max[0]),Math.abs(p.min[2]+p.max[2]))/2<2);}
+});
+test('every night can be built: in these seeds six left things asked for five rows, and the search for a free one never ended',()=>{
+  const wedges=layoutOf('circus',17).plan.gardens.filter(g=>g.motif==='seats');
+  for(const seed of [184,366,584,587,619,641])for(const mobile of [false,true])assert.ok(raised('circus',17,kit=>raiseSeats(kit,seed,wedges),{mobile}).pieces.length>900,`${seed}`);
+});
+test('nothing that wears a face or a coat can be taken for somebody: jackets hang clear of the floor, dolls are no higher than a chair back',()=>{
+  const wedges=layoutOf('circus',17).plan.gardens.filter(g=>g.motif==='seats');
+  for(const seed of [1,5,17]){
+    // Behind the seats only the jackets are red cloth; one of them in three is ivory and cut like the others.
+    const red=raised('circus',seed,raiseBackstage).pieces.filter(p=>p.material==='circusRed');assert.ok(red.length>=6);
+    for(const p of red)assert.ok(p.min[1]>1.1,`${seed}: a jacket down to ${p.min[1].toFixed(2)}`);
+    const {row}=dollsAt(seed,8),seat=SEATS.row(row).y,wood=raised('circus',seed,kit=>raiseSeats(kit,seed,wedges)).pieces.filter(p=>p.material==='outdoorTimber');assert.equal(wood.length,18);
+    for(const p of wood)assert.ok(p.min[1]>seat&&p.max[1]<seat+.72,`${seed}: a doll of ${(p.max[1]-seat).toFixed(2)} m`);
+  }
 });

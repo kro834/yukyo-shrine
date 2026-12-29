@@ -2,7 +2,7 @@ import {DIR,type Dir} from '../corridor-plans.ts';
 import {siteOf,chance,HOUSE} from './site.ts';
 import {F,L,R,SHOWN,T,U,letters,shell,type P} from './shell.ts';
 import {dial,glazed,hollow,pane,surround,wheel,type Bay,type Hole} from './bays.ts';
-import {CEILING,pierAt} from './inside.ts';
+import {CEILING,fitting,pierAt} from './inside.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
 
@@ -20,7 +20,7 @@ function skin(b:Bay,k:Front,hole?:Hole){
   const {s,low}=b,y=FOOT[k];
   if(k==='summit'){pane(b,'concreteWall',y,TOP,hole);s.box('black',0,2.94,b.u-.004,4,.022,.008,F);return;}
   if(k==='guide'){
-    if(low){pane(b,'roofMetal',y,TOP,hole);return;}const piece=(t0:number,t1:number,y0:number,y1:number)=>{if(t1-t0<.05||y1-y0<.05)return;const n=Math.max(2,Math.round((t1-t0)/.24)&~1);s.sheet('roofMetal',n,1,(i,j)=>[t0+(t1-t0)*i/n,j?y1:y0,b.u+(i&1?.025:-.025)]);};
+    if(low){pane(b,'rust',y,TOP,hole);return;}const piece=(t0:number,t1:number,y0:number,y1:number)=>{if(t1-t0<.05||y1-y0<.05)return;const n=Math.max(2,Math.round((t1-t0)/.24)&~1);s.sheet('rust',n,1,(i,j)=>[t0+(t1-t0)*i/n,j?y1:y0,b.u+(i&1?.025:-.025)]);};
     if(!hole)piece(-2,2,y,TOP);else{piece(-2,hole[0],y,TOP);piece(hole[1],2,y,TOP);piece(hole[0],hole[1],y,hole[2]);piece(hole[0],hole[1],hole[3],TOP);}return;
   }
   pane(b,'planks',y,TOP,hole);const inHole=(t:number)=>hole&&t>hole[0]-.03&&t<hole[1]+.03;
@@ -62,5 +62,6 @@ export function raiseCanopy(kit:Kit,x:number,z:number,d:Dir){
   if(k==='summit'){s.box('concreteWall',0,3.20,(reach+1.86)/2,w*2,.16,1.86-reach,SHOWN);s.box('black',0,3.11,(reach+.09),w*2-.2,.02,.02,U);}
   else{s.quad(cover,[-w,3.08,reach],[w,3.08,reach],[w,3.52,1.86],[-w,3.52,1.86]);s.quad(cover,[-w,3.47,1.86],[w,3.47,1.86],[w,3.03,reach],[-w,3.03,reach]);s.box(m,0,3.055,reach,w*2,.07,.04,F|U|L|R);
     for(const t of [-w+.12,w-.12]){s.quad(m,[t-.03,2.90,1.84],[t+.03,2.90,1.84],[t+.03,3.08,reach+.18],[t-.03,3.08,reach+.18]);if(!low)for(const e of [-1,1])s.quad(cover,...((e<0?[[t,3.47,1.86],[t,2.98,1.86],[t,3.04,reach+.1],[t,3.08,reach]]:[[t,2.98,1.86],[t,3.47,1.86],[t,3.08,reach],[t,3.04,reach+.1]]) as [P,P,P,P]));}}
-  s.box(k==='summit'?'linen':'planks',0,3.70,1.80,.96,.34,.05,F|T|U|L|R);const text=k==='ridge'?'山水':k==='guide'?'工口':'山上';for(let i=0;i<2;i++)letters(s,text[i],-.21+i*.42,3.70,1.772,.30);s.done();
+  s.box(k==='summit'?'linen':'planks',0,3.70,1.80,.96,.34,.05,F|T|U|L|R);const text=k==='ridge'?'山中':k==='guide'?'入口':'山上';for(let i=0;i<2;i++)letters(s,text[i],-.21+i*.42,3.70,1.772,.30);
+  if(site.porch(x,z,d)){const u=reach+.34;s.bar('black',[1.12,3.06,u],[1.12,3.22,u],.012,4);fitting(s,k==='ridge'?'hut':k==='guide'?'ore':'dam',1.12,2.98,u);s.lamp(1.12,2.80,u-.06,k==='ridge'?'#dfae72':k==='guide'?'#d6c29a':'#bccbd2',8);}s.done();
 }

@@ -1,5 +1,5 @@
 import {DIR,type Dir,type PlanCell} from '../corridor-plans.ts';
-import {siteOf,chance,OPEN,type Site,type Style} from './site.ts';
+import {siteOf,chance,HOUSE,OPEN,type Site,type Style} from './site.ts';
 import {B,F,L,R,SHOWN,T,U,letters,shell,type P,type Shell} from './shell.ts';
 import {type Bay,type Works} from './bays.ts';
 import {MINE,SPRING,rough} from './mine.ts';
@@ -51,7 +51,8 @@ export function raiseCell(kit:Kit,c:Cell,lit:boolean){
   const {x,z}=c,site=siteOf(kit),style=site.style(x,z),way=between(site,x,z),s=shell(kit,x,z,way<0?0:way as Dir),vault=site.drift(x,z)>=0,lane=site.lined(x,z)&&!site.taken(x,z);
   s.quad(FLOOR[style],[-2,0,-2],[2,0,-2],[2,0,2],[-2,0,2]);
   if(vault)arch(kit,site,s,style,x,z,way as Dir,(c as PlanCell).section!=='rail');else if(lane){const h=LANE-.02;s.quad(LID[style],[-2,h,1.7],[2,h,1.7],[2,h,-1.7],[-2,h,-1.7]);header(site,s,style,x,z,way);}else lid(kit,site,s,style,c,way);
-  if(lit)hangLamp(kit,site,s,style,x,z,way,lane);
+  if(style==='ore'&&!lane&&skylit(site,x,z,way)&&(lit||c.section==='room'&&site.at(x,z)!==HOUSE))s.lamp(0,3.55,0,'#9fb4c6',lit?8:7);
+  else if(lit)hangLamp(kit,site,s,style,x,z,way,lane);
   for(let d=0;d<4;d++)if(site.at(x+DIR[d][0],z+DIR[d][1])===OPEN&&site.joined(x,z,d))mouth(kit,site,style,x,z,d);
   s.done();
 }
@@ -84,20 +85,26 @@ function arch(kit:Kit,site:Site,s:Shell,style:Style,x:number,z:number,way:Dir,ra
   }
 }
 const down=(s:Shell,m:MaterialKey,y:number,t0=-2,t1=2,u0=-2,u1=2)=>s.quad(m,[t0,y,u1],[t1,y,u1],[t1,y,u0],[t0,y,u0]);
+/** Which ends of a duct are closed with a lid: those where the next ceiling does not carry it on. */
+const shut=(site:Site,x:number,z:number,way:number)=>{
+  const on=(s:number)=>{const nx=x+(way===0?0:-s),nz=z+(way===0?s:0),n=site.cell(nx,nz) as PlanCell|undefined;return n?.section==='low'&&site.style(nx,nz)===site.style(x,z)&&between(site,nx,nz)===way&&!site.lined(nx,nz)&&site.drift(nx,nz)<0;};return (on(-1)?0:1)|(on(1)?0:2);
+};
+/** Where the roof of the sorting plant has a pane of glass in it. */
+const skylit=(site:Site,x:number,z:number,way:number)=>way<0?(((x+z*2)%5)+5)%5===0:site.beat(x,z,way)%8===3;
 /** The flat ceiling of rooms and crossings: closed from wall to wall, and carried by something. */
 function lid(kit:Kit,site:Site,s:Shell,style:Style,c:Cell,way:number){
-  const {x,z}=c,p=way<0?-1:site.beat(x,z,way)%4,beam=way<0?((z%3)+3)%3===0:p===1,wide=way<0,low=kit.mobile;
+  const {x,z}=c,p=way<0?-1:site.beat(x,z,way)%4,beam=way<0?(z&1)===0:p===1,wide=way<0,low=kit.mobile;
   if(style==='mine'){
     s.sheet('rock',2,2,(i,j)=>{const t=-2+i*2,u=2-j*2,[wx,,wz]=s.at([t,0,u]);return [t,3.74+.055*rough(wx*.8,wz*.9,3),u];},undefined,(_,w)=>[w[0]/2.7,w[2]/2.7]);
-    if(beam){if(wide)s.box('wood',0,3.58,0,.26,.24,4,L|R|U);else for(const t of [-1,1])s.bar('wood',[t,3.56,-1.96],[t,3.56,1.96],.12,low?5:7);if(!low)for(const u of [-1.2,0,1.2])s.box('planks',0,3.70,u,3.6,.05,.24,F|B|U);}
-    if(c.section==='low'&&!wide){s.bar('linen',[-2,3.24,.95],[2,3.24,.95],.25,low?6:9);if(!low)for(const t of [-1,1])s.bar('steel',[t-.02,3.24,.95],[t+.02,3.24,.95],.262,9);}return;
+    if(beam){if(wide)s.box('wood',0,3.58,0,.26,.24,4,L|R|U);else for(const t of [-1,1])s.bar('wood',[t,3.56,-1.96],[t,3.56,1.96],.12,low?5:7);if(!low)for(const u of [-1.5,-.55,.55,1.5])s.box('planks',0,3.70,u,3.6,.05,.24,F|B|U);}
+    if(c.section==='low'&&!wide){s.bar('linen',[-2,3.24,.95],[2,3.24,.95],.25,low?6:9,.25,shut(site,x,z,way));if(!low)for(const t of [-1,1])s.bar('steel',[t-.02,3.24,.95],[t+.02,3.24,.95],.262,9);}return;
   }
   if(style==='dam'){
     down(s,'concreteWall',3.80);if(beam){s.box('concreteWall',0,3.62,0,wide?.42:.62,.40,4,L|R|U);if(!wide&&!low)for(const e of [-1,1])s.quad('concreteWall',...((e>0?[[-.31,3.42,1.30],[.31,3.42,1.30],[.31,2.96,1.84],[-.31,2.96,1.84]]:[[.31,3.42,-1.30],[-.31,3.42,-1.30],[-.31,2.96,-1.84],[.31,2.96,-1.84]]).map(q=>q as unknown as P).reverse() as unknown as [P,P,P,P]));}
-    if(c.section==='low'&&!wide){for(const [u,r,m] of [[.35,.13,'rust'],[.72,.09,'steel'],[1.02,.13,'rust']] as const)s.bar(m,[-2,3.24,u],[2,3.24,u],r,low?5:8);s.box('steel',0,3.42,.68,.06,.05,1.1,F|B|U|L|R);}return;
+    if(c.section==='low'&&!wide){for(const [u,r,m] of [[.35,.13,'rust'],[.72,.09,'steel'],[1.02,.13,'rust']] as const)s.bar(m,[-2,3.24,u],[2,3.24,u],r,low?5:8,r,shut(site,x,z,way));s.box('steel',0,3.42,.68,.06,.05,1.1,F|B|U|L|R);}return;
   }
   if(style==='ore'){
-    const sky=wide?(x+z*2)%5===0:p===3&&Math.floor(site.beat(x,z,way)/4)%2===0;
+    const sky=skylit(site,x,z,way);
     if(sky){
       const w=.72,l=1.25;down(s,'roofMetal',3.80,-2,-l);down(s,'roofMetal',3.80,l,2);down(s,'roofMetal',3.80,-l,l,-2,-w);down(s,'roofMetal',3.80,-l,l,w,2);down(s,'coolLight',3.93,-l,l,-w,w);
       for(const u of [-w,w])s.box('steel',0,3.86,u,l*2,.16,.05,F|B|U);for(const t of [-l,l])s.box('steel',t,3.86,0,.05,.16,w*2,L|R|U);for(const t of [-.42,.42])s.box('steel',t,3.90,0,.04,.05,w*2,L|R|U);s.box('steel',0,3.90,0,l*2,.05,.04,F|B|U);

@@ -29,8 +29,9 @@ function lining(along:boolean,out:readonly [number,number],x:number,z:number,fro
 }
 export function* shaft(court:Court):Generator<void>{
   const {kit,garden,random,fine,cells,rails}=court,ground=kit.layout.relief.gardens[garden.id].ground,flooded=kit.stage==='outer',depth=flooded?ground-EARTH:DEPTH;
-  kit.air='garden';kerb(court,LEDGE,-.02,.30,kit.hotel?'parallelTiles':'stone');yield;
-  if(court.lamp)bracket(court,kit.hotel?'parallelTiles':'stone');
+  // In the caves the rim is hewn from the rock that comes down to it: pale stone would show every lump that lies in it as a splinter.
+  const rim=kit.hotel?'parallelTiles':kit.stage==='abyss'?'rock':'stone';kit.air='garden';kerb(court,LEDGE,-.02,.30,rim);yield;
+  if(court.lamp)bracket(court,rim);
   const sides=sidesOf(court,LEDGE);
   for(const s of sides){kit.add(lining(s.alongX,s.out,s.x,s.z,s.from,s.to,depth,fine||flooded?RING:RING*2,random()),'outdoorTimber');yield;}
   for(const [x,z] of cells)kit.box(x*4,-depth-.05,z*4,4,.1,4,flooded||garden.sky?'pond':'black',PY);yield;

@@ -8,12 +8,22 @@ export const SPRING={y:2.86,u:1.93} as const;
 const relief=(b:Bay,t:number,y:number,back=0)=>{const free=b.u-b.near;return b.vault&&y>SPRING.y-.02?SPRING.u:Math.max(b.near+.01,b.u+back+rough(b.along+t*sense(b),y,b.line)*Math.min(.15,free*.9)*(back?.3:1)-(y<.05&&!back?free*.55:0));};
 /** Metres to the right may count down in the world. */
 const sense=(b:Bay)=>b.s.dir===0||b.s.dir===3?1:-1;
+/** Corners of the net on which a wall of rock is drawn. */
+const net=(b:Bay,hole?:Hole)=>{
+  const [a,z]=reach(b),ts=hole?[a,(a+hole[0])/2,hole[0],...hole[1]-hole[0]>1&&!b.low?[(hole[0]+hole[1])/2]:[],hole[1],(hole[1]+z)/2,z]:b.low?[a,-.7,.7,z]:[a,-1,0,1,z];
+  const ys=hole?[...new Set([0,...hole[2]>.6?[hole[2]]:hole[2]>.05?[hole[2]]:[],hole[3],b.top])]:b.low?[0,1.2,b.top]:[0,.55,1.5,Math.min(2.5,b.top-.35),b.top];
+  return {ts,ys};
+};
 /** Hewn rock with one opening at most. Its corners lie on the plane, so that whatever is built into it meets the rock. `back`: metres that it has been cut back to make room for timber. */
 export function rockWall(b:Bay,hole?:Hole,back=0){
-  const {s}=b,[a,z]=reach(b),ts=hole?[a,(a+hole[0])/2,hole[0],...hole[1]-hole[0]>1&&!b.low?[(hole[0]+hole[1])/2]:[],hole[1],(hole[1]+z)/2,z]:b.low?[a,-.7,.7,z]:[a,-1,0,1,z];
-  const ys=hole?[...new Set([0,...hole[2]>.6?[hole[2]]:hole[2]>.05?[hole[2]]:[],hole[3],b.top])]:b.low?[0,1.2,b.top]:[0,.55,1.5,Math.min(2.5,b.top-.35),b.top];
+  const {s}=b,{ts,ys}=net(b,hole);
   const on=(t:number,y:number)=>!!hole&&t>=hole[0]-.001&&t<=hole[1]+.001&&y>=hole[2]-.051&&y<=hole[3]+.001;
-  s.sheet('rock',ts.length-1,ys.length-1,(i,j)=>[ts[i],ys[j],on(ts[i],ys[j])?b.u:relief(b,ts[i],ys[j],back)],hole&&((i,j)=>on(ts[i],ys[j])&&on(ts[i+1],ys[j+1])));
+  s.sheet('rock',ts.length-1,ys.length-1,(i,j)=>[ts[i],ys[j],on(ts[i],ys[j])?b.u:relief(b,ts[i],ys[j],i&&i<ts.length-1?back:0)],hole&&((i,j)=>on(ts[i],ys[j])&&on(ts[i+1],ys[j+1])));
+}
+/** Where the rock of a wall without openings really is: between the corners of its net it is flat, and what lies on it has to know that. */
+function onRock(b:Bay,t:number,y:number){
+  const {ts,ys}=net(b),i=Math.max(0,Math.min(ts.length-2,ts.findIndex(v=>v>t)-1)),j=Math.max(0,Math.min(ys.length-2,ys.findIndex(v=>v>y)-1)),p=(t-ts[i])/(ts[i+1]-ts[i]),q=(y-ys[j])/(ys[j+1]-ys[j]),r=(m:number,n:number)=>relief(b,ts[m],ys[n]);
+  return (r(i,j)*(1-p)+r(i+1,j)*p)*(1-q)+(r(i,j+1)*(1-p)+r(i+1,j+1)*p)*q;
 }
 const post=(b:Bay,t:number,top:number,u=b.near+.135)=>b.s.bar('wood',[t,0,u],[t+.02,top,u+.02],.13,b.low?5:7,.115);
 const CUT=.16;
@@ -60,15 +70,15 @@ function winze(b:Bay){
 }
 /** 鑿岩: the face as the last shift left it, drilled and never fired. */
 function drilled(b:Bay){
-  const {s,v}=b;rockWall(b);const at=(t:number,y:number)=>relief(b,t,y)-.012;
-  for(const [i,[t,y]] of ([[-1.1,2.1],[-.35,2.2],[.4,2.05],[1.1,2.15],[-1.0,1.35],[-.3,1.45],[.45,1.3],[1.05,1.4],[-.6,.7],[.7,.65]] as const).entries())if(!b.low||i&1)s.disc('black',t+((v>>i)&3)*.05,y,Math.max(b.near,at(t,y)-.03),.042,6);
+  const {s,v}=b;rockWall(b);
+  for(const [i,[t,y]] of ([[-1.1,2.1],[-.35,2.2],[.4,2.05],[1.1,2.15],[-1.0,1.35],[-.3,1.45],[.45,1.3],[1.05,1.4],[-.6,.7],[.7,.65]] as const).entries())if(!b.low||i&1)s.disc('black',t+((v>>i)&3)*.05,y,Math.max(b.near,onRock(b,t,y)-.03),.042,6);
   for(const [t,l,k] of [[1.42,1.9,.10],[1.55,1.6,-.04],[1.66,2.1,.05]] as const)s.bar('rust',[t,0,b.near+.03],[t+k,l,b.near+.10],.02,4);
 }
 /** 石英脈: a white vein in the dark rock, for which all of this was dug. */
 function vein(b:Bay){
-  const {s,v}=b;rockWall(b);const n=b.low?5:8,rise=(v&1?1:-1)*.55;let last:[P,P]|null=null;
-  for(let i=0;i<=n;i++){const t=-1.95+i*3.9/n,y=1.45+rise*(i/n-.5)*2+.12*Math.sin(i*2.3+v%7),w=.07+.09*Math.abs(Math.sin(i*1.7+v%5)),p=(q:number):P=>[t,q,Math.max(b.near,relief(b,t,q)-.035)],now:[P,P]=[p(y-w),p(y+w)];if(last)s.quad('linen',last[0],now[0],now[1],last[1]);last=now;}
+  const {s,v}=b;rockWall(b);const n=b.low?6:12,rise=(v&1?1:-1)*.55;let last:[P,P]|null=null;
+  for(let i=0;i<=n;i++){const t=-1.9+i*3.8/n,y=1.45+rise*(i/n-.5)*2+.12*Math.sin(i*2.3+v%7),w=.07+.09*Math.abs(Math.sin(i*1.7+v%5)),p=(q:number):P=>[t,q,Math.max(b.near,onRock(b,t,q)-.03)],now:[P,P]=[p(y-w),p(y+w)];if(last)s.quad('linen',last[0],now[0],now[1],last[1]);last=now;}
 }
 export const MINE:Works={style:'mine',post:'wood',frame:timbered,
-  quiet(b,other){rockWall(b);if(other)for(const t of [-1.2,1.3]){const u=b.near+.05;b.s.bar('wood',[t,0,u+.06],[t+.05,1.5+((b.v>>3)&3)*.12,u+.05],.055,5,.05,2);}},
+  quiet(b){rockWall(b);},
   specials:[{id:'heading',deep:.9,make:heading},{id:'tally',deep:0,make:tally},{id:'chute',deep:.9,make:chute},{id:'vein',deep:0,make:vein},{id:'shrine',deep:.45,make:shrine},{id:'drilled',deep:0,make:drilled},{id:'winze',deep:.9,make:winze}]};

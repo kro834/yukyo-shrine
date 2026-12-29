@@ -39,11 +39,24 @@ const THINGS:Readonly<Record<string,readonly Thing[]>>={
     // 経緯儀: a theodolite on its three legs, levelled for the last time.
     {w:1.2,d:1.2,h:1.6,make(s){for(const g of [.5,2.6,4.7])s.bar('wood',[Math.cos(g)*.52,0,Math.sin(g)*.52],[Math.cos(g)*.08,1.18,Math.sin(g)*.08],.028,5);const n=s.mobile?7:12;s.bar('steel',[0,1.16,0],[0,1.24,0],.13,n,.13,3);for(const t of [-.12,.12])s.box('steel',t,1.38,0,.035,.30,.08,F|B|L|R|T);s.bar('steel',[0,1.36,-.22],[0,1.46,.20],.05,n,.036,3);s.disc('black',0,1.36,-.222,.038,6);s.bar('gold',[-.16,1.42,0],[-.14,1.42,0],.10,n,.10,3);}}],
 };
+/** What runs across the floor of a room to the thing that it is known by. All of it lies flush. */
+const TRAILS:Readonly<Record<string,(s:Shell,length:number)=>void>>={
+  // The rails of the tubs.
+  mine(s,l){for(const u of [-.31,.31])s.box('steel',l/2,.025,u,l,.05,.05,F|B|T);if(!s.mobile)for(let t=1.8;t<l;t+=1.2)s.box('wood',t,.010,0,.16,.02,1.1,L|R|T);},
+  // A drain under a grating.
+  dam(s,l){s.quad('black',[.9,.004,-.2],[l,.004,-.2],[l,.004,.2],[.9,.004,.2]);for(const u of [-.21,.21])s.box('steel',(l+.9)/2,.012,u,l-.9,.024,.04,F|B|T);const n=Math.round(l*(s.mobile?1:3));for(let i=1;i<n;i++)s.box('steel',.9+(l-.9)*i/n,.012,0,.03,.018,.40,L|R|T);},
+  // The rope that hauled the cars leaves through a slot.
+  guide(s,l){s.quad('black',[.9,.004,-.09],[l,.004,-.09],[l,.004,.09],[.9,.004,.09]);for(const u of [-.11,.11])s.box('steel',(l+.9)/2,.012,u,l-.9,.024,.04,F|B|T);s.bar('rust',[.6,.75,0],[1.5,.02,0],.018,4);s.bar('rust',[1.5,.02,0],[l,.02,0],.018,4);},
+  // The meridian, laid in brass.
+  summit(s,l){s.box('gold',l/2,.006,0,l,.012,.045,F|B|T);for(let i=1;i*1.0<l;i++)s.quad('gold',[i-.012,.008,-.10],[i+.012,.008,-.10],[i+.012,.008,.10],[i-.012,.008,.10]);},
+};
 const KEY=(style:Style,area:string,house:boolean)=>house?area:style;
 /** The thing of a room and the lamp over it. It stands where one passes it, not where one walks. */
 export function raiseRoom(kit:Kit,r:Room){
-  const site=siteOf(kit),house=site.at(r.x1,r.z1)===HOUSE,style=site.style(r.x1,r.z1),list=THINGS[KEY(style,site.area(r.x1,r.z1),house)]??[],v=chance(kit.seed,r.x1,r.z1,11);if(!list.length)return;
+  const site=siteOf(kit),house=site.at(r.x1,r.z1)===HOUSE,style=site.style(r.x1,r.z1),key=KEY(style,site.area(r.x1,r.z1),house),list=THINGS[key]??[],v=chance(kit.seed,r.x1,r.z1,11);if(!list.length)return;
   // Its front looks into the room: from there one sees it with the corner behind it.
   const x=r.x2*4+.4,z=r.z2*4+.4,thing=list[v%list.length],s=shell(kit,x/4,z/4,2);thing.make(s,v);s.block(0,0,thing.w,thing.d,thing.h);
-  s.bar('black',[.8,3.10,-.9],[.8,CEILING-.05,-.9],.010,4);fitting(s,style,.8,2.99,-.9);s.lamp(.8,2.79,-.95,GLOW[style],6);s.done();
+  (TRAILS[house?key:style==='ore'?'mine':key])?.(s,x-r.x1*4+1.8);
+  // The lamp hangs a little into the room: the corner glows, and the shadows of whatever stands there go to the walls.
+  s.bar('black',[1.2,3.10,-1.3],[1.2,CEILING-.05,-1.3],.010,4);fitting(s,style,1.2,2.99,-1.3);s.lamp(1.2,2.79,-1.35,GLOW[style],11);s.done();
 }

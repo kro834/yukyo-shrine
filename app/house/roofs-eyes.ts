@@ -9,3 +9,4 @@ export function eyesOf({structures}:Layout):readonly Eye[]{if(!structures)return
 export const eyeTo=(layout:Layout,x:number,z:number)=>eyesOf(layout).reduce((d,e)=>Math.min(d,Math.hypot(e.x-x*4,e.z-z*4)),Infinity);
 /** So close to a tower that a wood would stand before its rail like a wall: here the cedars are young. */
 export const YOUNG=16;
+/** Within this distance a wood has a far side. */export const SEEN=50;

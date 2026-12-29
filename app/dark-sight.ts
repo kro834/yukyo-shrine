@@ -1,3 +1,4 @@
+import {hypot2} from './spatial.ts';
 import type {Bead} from './magatama.ts';
 import type {Position} from './movement.ts';
 import type {DoorSpec} from './shrine-layout.ts';
@@ -46,7 +47,7 @@ export function doorGlow(doors:readonly GlowDoor[],beads:ReadonlyMap<number,Colo
  for(const d of doors){
   const dx=d.x-player.x,dz=d.z-player.z;if(!(dx*dx+dz*dz<DARK.none*DARK.none)||Math.abs(d.floor-floor)>=1)continue;
   const colour=beads.get(behind(d,player));if(!colour)continue;
-  const strength=Math.min(1,eyes)*Math.min(1,(DARK.none-Math.hypot(dx,dz))/(DARK.none-DARK.full))*(1-Math.min(1,Math.max(0,open(d.index))/AJAR));if(!(strength>0))continue;
+  const strength=Math.min(1,eyes)*Math.min(1,(DARK.none-hypot2(dx,dz))/(DARK.none-DARK.full))*(1-Math.min(1,Math.max(0,open(d.index))/AJAR));if(!(strength>0))continue;
   if(n>=limit)break;out[n*3]=d.index;out[n*3+1]=CODE[colour];out[n*3+2]=strength;n++;
  }
  return n;
@@ -59,7 +60,7 @@ export class DoorReader{
   if(!(eyes>=DARK.readEyes)){if(this.held.size)this.held.clear();return SILENT;}
   let out:{room:number;colour:Colour|null}[]|null=null;const now=this.now;now.clear();
   for(const d of doors){
-   const dx=d.x-player.x,dz=d.z-player.z,far=Math.hypot(dx,dz);if(!(far<=DARK.full)||Math.abs(d.floor-floor)>=1)continue;
+   const dx=d.x-player.x,dz=d.z-player.z,far=hypot2(dx,dz);if(!(far<=DARK.full)||Math.abs(d.floor-floor)>=1)continue;
    const room=behind(d,player);if(room<0||now.has(room)||this.told.has(room)&&this.told.get(room)===(beads.get(room)??null))continue;
    if(-Math.sin(yaw)*dx-Math.cos(yaw)*dz<VIEW*far||open&&open(d.index)>=AJAR)continue;
    const s=(d.alongX?player.z<d.z:player.x<d.x)?-.35:.35;if(clear(player,{x:d.x+(d.alongX?0:s),z:d.z+(d.alongX?s:0)}))now.add(room);

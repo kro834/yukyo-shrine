@@ -13,8 +13,8 @@ function poured(b:Bay,hole?:Hole,foot=.34){
 const joint=(b:Bay,y:number)=>{const [a,z]=reach(b);b.s.box('black',(a+z)/2,y,b.u-.002,z-a,.022,.012,F);};
 function quiet(b:Bay,other:boolean){
   const {s,low}=b;poured(b);joint(b,1.28);if(!other){for(const t of low?[]:[-1.3,0,1.3])for(const y of [.82,1.86])s.disc('black',t,y,b.u-.006,.035,5);return;}
-  // A tray with cables, and the water that once stood as high as a man's knee.
-  s.box('steel',0,2.22,b.u-.05,4,.05,.10,F|U|T);for(const [y,m] of [[2.29,'black'],[2.34,'rust']] as const)if(!low||m==='rust')s.bar(m,[-2,y,b.u-.05],[2,y,b.u-.05],.026,5);s.box('rust',0,.60,b.u-.003,4,.035,.004,F);
+  // Two cables from box to box, and where they come from.
+  const u=b.u-.05;for(const [t,m] of [[-1.45,'steel'],[1.45,'steel']] as const)s.box(m,t,2.16,u,.34,.46,.10,SHOWN);for(const [y,m] of [[2.10,'black'],[2.20,'rust']] as const)if(!low||m==='rust')s.bar(m,[-1.3,y,u],[1.3,y,u],.026,5);s.bar('steel',[1.45,2.38,u],[1.45,b.vault?2.86:b.top,u],.03,5);
 }
 /** A rib of the dam, with a haunch that carries the beam. */
 function rib(b:Bay){

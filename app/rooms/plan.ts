@@ -39,6 +39,8 @@ export function groundsOf(room:RoomSize,stage:StageId):Grounds{
   const large=hw>6&&hd>6,half=kind==='plot'?large?1.55:1.85:.57,at=kind==='plot'&&!large?3.15:3;
   return {kind,hw,hd,taken:[spot(1,1,at,at,half),spot(-1,-1,at,at,half)],free:[spot(1,-1,at,at,half),spot(-1,1,at,at,half)]};
 }
+/** The corner of the large piece: drawn, except where a door would open onto it. */
+export const mainOf=(room:RoomSize,stage:StageId,drawn:0|1):0|1=>stage!=='error'&&halves(room).some(h=>h>6)?0:drawn;
 /** The boxes that stood in the room in the first house, round its middle: only their shadow on the list of crossings counts. */
 export function firstBoxes(room:RoomSize,stage:StageId):Obstacle[]{
   const [hw,hd]=halves(room),box=(x:number,z:number,w:number,d:number):Obstacle=>({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
@@ -76,7 +78,8 @@ export function dealScenes(rooms:readonly RoomSize[],stage:StageId,cards:readonl
   for(const room of rooms){
     // Drawn for every room, furnished or not: one that is skipped moves nobody else's number.
     const luck=cards.map(()=>random()),main:0|1=random()<.5?0:1,own=Math.floor(random()*0x7fffffff);if(skip(room))continue;
-    const {kind,hw,hd}=groundsOf(room,stage),sky=!roofed(room),[x,z]=middle(room);let best:Card|undefined,most=-Infinity;
+    // The door in a side of four cells lies left of its middle: there the large piece stands on the right.
+    const {kind,hw,hd}=groundsOf(room,stage),corner=mainOf(room,stage,main),sky=!roofed(room),[x,z]=middle(room);let best:Card|undefined,most=-Infinity;
     cards.forEach((card,i)=>{
       if(card.ground!==kind||card.roofed&&sky||card.large&&hw<7&&hd<7)return;
       const before=told.get(card.id)??[],near=before.reduce((d,r)=>{const [a,b]=middle(r);return Math.min(d,Math.hypot(a-x,b-z));},Infinity);
@@ -84,7 +87,7 @@ export function dealScenes(rooms:readonly RoomSize[],stage:StageId,cards:readonl
       const worth=Math.min(near,40)*3-before.length*24/(card.often??1)+(card.large?30:0)+luck[i]*20;if(worth>most){most=worth;best=card;}
     });
     if(!best)continue;
-    told.set(best.id,[...told.get(best.id)??[],room]);deals.set(room.id,{scene:best.id,main,seed:own});
+    told.set(best.id,[...told.get(best.id)??[],room]);deals.set(room.id,{scene:best.id,main:corner,seed:own});
   }
   return deals;
 }

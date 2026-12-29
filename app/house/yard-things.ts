@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import {NY,PY} from '../static-batch.ts';
 import type {Kit} from '../build-kit.ts';
 import {seededRandom} from '../seeded-random.ts';
-import {boulder,limb,set,turned} from './court-shapes.ts';
+import {boulder,limb,set} from './court-shapes.ts';
 import type {EdgeFrame} from './frame.ts';
 import {Sheet,WATER,chance,joined,squaresOf,survey} from './ground-plan.ts';
 import {sceneOf,type Bay,type Scene} from './yard-bays.ts';
+import {column,fang} from './yard-cave.ts';
 import {raiseDock} from './yard-dock.ts';
 import {DOCK,SERVICE,type Yard} from './yards.ts';
 /** What stands round the towers of the stages without a sky. Their water, walls and lids come from the builders of the gardens; here is what makes a place of them:
@@ -92,16 +93,6 @@ function* raiseCavern({kit,plots,walls,high,heart,tower}:Scene,random:()=>number
     else if(r<.75){fang(kit,x,z,high,.9+r*2.2,random,fine);if(r>.55)kit.add(set(boulder(1+r,.3+r*.5,.9,random,fine?8:6,3),x+.6,WATER-.1,z-.4,random()*6),'rock');yield;}
   }
 }
-/** Where a fang from the roof has met the one that grew towards it. */
-function column(kit:Kit,x:number,z:number,high:number,random:()=>number,fine:boolean){
-  const w=.55+random()*.35,phase=random()*6,sides=fine?10:6,steps=fine?9:5,ring:[number,number][]=[];
-  for(let i=0;i<=steps;i++){const v=i/steps,y=-.5+(high+.6)*v,waist=.34+.66*Math.pow(Math.abs(v-.55)/.55,1.6);ring.push([w*waist*(1.15+.12*Math.sin(v*17+phase)),y]);}
-  const g=turned(ring,sides);rough(g,phase);kit.add(set(g,x,0,z,random()*6),'rock');
-}
-function fang(kit:Kit,x:number,z:number,high:number,long:number,random:()=>number,fine:boolean){
-  const l=Math.min(long,high-4.2);if(l<.5)return;for(let i=0;i<(fine?3:1);i++){const s=i?.42+.2*random():1,a=random()*6,r=i?.5:0,g=turned([[.02,-l*s],[.09*s,-l*s*.66],[.2*s,-l*s*.3],[.42*s,.5]],fine?8:5);rough(g,a);kit.add(set(g,x+Math.cos(a)*r,high-.6,z+Math.sin(a)*r,a),'rock');}
-}
-function rough(g:THREE.BufferGeometry,phase:number){const p=g.getAttribute('position');for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),k=1+.16*Math.sin(a*2+y*1.7+phase)+.09*Math.sin(a*5-y*3.1);p.setXYZ(i,x*k,y,z*k);}g.computeVertexNormals();}
 /** A shrine no higher than a child: four posts, a steep roof, two lit leaves of paper, a rope with its tufts. */
 function hokora(kit:Kit,x:number,y:number,z:number,yaw:number,fine:boolean){
   const put=(g:THREE.BufferGeometry,key:Parameters<Kit['add']>[1])=>kit.add(g.rotateY(yaw).translate(x,y,z),key),box=(px:number,py:number,pz:number,w:number,h:number,d:number,key:Parameters<Kit['add']>[1])=>put(new THREE.BoxGeometry(w,h,d).translate(px,py,pz),key);

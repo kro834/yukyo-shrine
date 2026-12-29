@@ -33,6 +33,10 @@ function survey(kit:Kit){
     else sides.set(edge(x,z,d),square[code(x,z)]===OPEN?'rail':square[code(ox,oz)]===VOID&&structures.at(ox,oz)<0?'lone':'wall');
   }
   for(const d of layout.doors)for(const s of [-1,1]){const x=Math.round((d.x+(d.alongX?0:s*2))/4),z=Math.round((d.z+(d.alongX?s*2:0))/4);sides.set(edge(x,z,d.alongX?s>0?3:2:s>0?1:0),'door');}
+  // One door of every house has a lamp over it.
+  const porches=new Set<number>(),lit=new Set<number>();
+  for(const o of layout.doors){const cells=[-1,1].map(s=>[Math.round((o.x+(o.alongX?0:s*2))/4),Math.round((o.z+(o.alongX?s*2:0))/4),o.alongX?s>0?3:2:s>0?1:0]),out=cells.find(c=>square[code(c[0],c[1])]===OPEN),home=cells.find(c=>square[code(c[0],c[1])]===HOUSE);
+    if(!out||!home)continue;const r=layout.rooms.findIndex(q=>home[0]>=q.x1&&home[0]<=q.x2&&home[1]>=q.z1&&home[1]<=q.z2);if(!lit.has(r)){lit.add(r);porches.add(edge(out[0],out[1],out[2]));}}
   // Where somebody else has already put something before the wall, the wall keeps still.
   for(const e of plan.ends)busy.add(edge(e.x,e.z,e.dir));
   const near=(x:number,z:number)=>{taken.add(code(Math.round(x/4),Math.round(z/4)));};
@@ -68,7 +72,7 @@ function survey(kit:Kit){
     views.set(k,v);return v;
   };
   return {seed,at,cell,side,area,style,joined,turn,letter,pick,beat,seen,drift:(x:number,z:number)=>drifts[code(x,z)],lined:(x:number,z:number)=>lined.has(code(x,z)),taken:(x:number,z:number)=>taken.has(code(x,z)),
-    busy:(x:number,z:number,d:number)=>busy.has(edge(x,z,d)),
+    busy:(x:number,z:number,d:number)=>busy.has(edge(x,z,d)),porch:(x:number,z:number,d:number)=>porches.has(edge(x,z,d)),
     /** A bay of wall may be hollowed up to a metre where nothing at all is behind it. */
     hollow:(x:number,z:number,d:Dir)=>side(x,z,d)==='lone',covered:(x:number,z:number)=>underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2)};
 }

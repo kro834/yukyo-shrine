@@ -42,7 +42,7 @@ const touchWords=(side:'左'|'右'):Readonly<Record<ActionId|'move'|'look'|'conf
  const ring=word(side+'の輪',side+'の輪を倒す'),past=word('輪の外へ',side+'の輪の外へ押し出す');
  return {forward:ring,back:ring,left:ring,right:ring,move:ring,sprint:past,sprintLock:past,look:word('画面をなぞる'),
   crouch:word('屈む'),use:word('使う'),light:word('灯り'),burst:word('閃光'),timeStop:word('時止め'),mirror:word('鏡','道具の中の鏡'),item:word('道具'),bell:word('鈴','道具の中の鈴'),ward:word('御札','道具の中の御札'),
-  turn:word('背後'),map:word('上の帯','画面上の帯に触れる'),menu:word('≡','メニュー'),confirm:word('触れる'),cancel:word('戻る')};
+  turn:word('背後'),map:word('上の帯','画面上の帯に触れる'),menu:word('中断','中断のしるし'),confirm:word('触れる'),cancel:word('戻る')};
 };
 const TOUCH=touchWords('左'),TOUCH_TURNED=touchWords('右');
 const UNSET=word('未設定');

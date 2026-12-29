@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {DIR,type Dir} from './corridor-plans.ts';
-import {mountainGeometry} from './mountain-terrain.ts';
-import {surfaceUV} from './surface-uv.ts';
+import {mountainGeometry,mountainHeight} from './mountain-terrain.ts';
 import {siteOf,HOUSE,OPEN,UNDER} from './mountain/site.ts';
 import {raiseBay,raiseCell} from './mountain/inside.ts';
 import {raiseBack,raiseHouseRoof,raiseRoof} from './mountain/roofs.ts';
@@ -63,6 +62,22 @@ export function* buildMountainRail(plan:CircusPlan,add:Add,fixture:Fixture){
   const g=(w:number,h:number,d:number,y:number,m:Parameters<Add>[1])=>add(new THREE.BoxGeometry(w,h,d).translate(x,y,z+2),m);add(new THREE.BoxGeometry(.45,.02,3).translate(x,.01,z),'gold');g(.08,2.2,.08,1.1,'steel');g(.40,.24,.3,2.27,'coolLight');g(.52,.05,.42,2.42,'steel');fixture(x,2.12,z+2,'#b5cace');
  }
 }
+/** A tooth of rock, broken and leaning a little. Every face gets its picture straight from the front, so that nothing runs down it in stripes. */
+function crag(x:number,z:number,h:number,seed:number){
+ const g=new THREE.IcosahedronGeometry(1,1),p=g.getAttribute('position'),a=x*1.3+seed,b=z*.9-seed,lean=Math.sin(a*2.1)*.9,sums=new Map<string,THREE.Vector3>(),name=(i:number)=>Math.round(p.getX(i)*400)+','+Math.round(p.getY(i)*400)+','+Math.round(p.getZ(i)*400);
+ for(let i=0;i<p.count;i++){
+  const px=p.getX(i),py=p.getY(i),pz=p.getZ(i),k=.5+.5*py,wild=Math.sin(px*3.3+a)*Math.cos(pz*2.9+b)+.6*Math.sin(py*5.1+px*2.3+pz*3.7+a),r=3.3*(1-.58*k**1.5)*(1+.16*wild);
+  const wx=x+px*r+lean*k*k,wz=z+pz*r*.86;p.setXYZ(i,wx,-2.5+h*k**.9+.5*wild*k+mountainHeight(wz),wz);
+ }
+ g.computeVertexNormals();const n=g.getAttribute('normal'),uv=g.getAttribute('uv'),v=new THREE.Vector3();for(let i=0;i<p.count;i++){const k=name(i);v.fromBufferAttribute(n,i);sums.get(k)?.add(v)??sums.set(k,v.clone());}
+ for(const s of sums.values())s.normalize();
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(n,i);const flat=Math.hypot(v.x,v.z),top=flat<.45;if(top)uv.setXY(i,p.getX(i)/2.7,p.getZ(i)/2.7);else uv.setXY(i,(p.getX(i)*-v.z+p.getZ(i)*v.x)/flat/2.7,p.getY(i)/flat/2.7);
+  // Halfway between a cut stone and a round one.
+  v.add(sums.get(name(i))!).normalize();n.setXYZ(i,v.x,v.y,v.z);
+ }
+ g.userData.surfaceUV='authored';g.userData.mountainTerrain=true;return g;
+}
 /** Squares of ground in one piece, along each side. */
 const FIELD=10;
 /** Eight ways to look for the next cell of the house. */
@@ -97,7 +112,7 @@ export function* buildMountainLandscape(grid:Map<string,Cell>,add:Add,seed:numbe
   if(++rows%(AT_A_TIME*4)===0)yield;
   if(Math.abs(Math.sin(x*1.17+z*.39+seed))<.86)continue;
   if(Array.from({length:16},(_,i)=>i*Math.PI/8).some(a=>occupied(x+Math.cos(a)*5,z+Math.sin(a)*5))||occupied(x,z))continue;
-  const h=8+9*(.5+.5*Math.sin(x*.1-z*.17)),crag=new THREE.IcosahedronGeometry(1,1);crag.scale(3.25,h/2,3.25);crag.rotateY(x*.07+z*.1);crag.translate(x,h/2-2.5,z);surfaceUV(crag,.37);add(crag,'rock');
+add(crag(x,z,8+9*(.5+.5*Math.sin(x*.1-z*.17)),seed),'rock');
  }
  yield;
  // A continuous fractured ridgeline avoids isolated cone-shaped mountains.

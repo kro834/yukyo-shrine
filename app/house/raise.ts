@@ -40,7 +40,7 @@ import {buildCell,buildThresholds,fieldCells} from './cells.ts';
 import {buildCloister,buildPaddies} from './courts.ts';
 import {buildNarrow} from './narrows.ts';
 import {buildRoom,type Furnishings} from './rooms.ts';
-import {DECKS,buildAnnexFloor,buildDeckCell,buildDeckFurniture,buildDeckWalls,buildHighStairs} from './storeys.ts';
+import {DECKS,buildDeckCell,buildDeckFurniture,buildDeckWalls,buildHighStairs} from './storeys.ts';
 import {buildPosts,buildTransoms,buildWall,buildWallFittings,insideOf} from './walls.ts';
 import {raiseBoards,signPicture} from './boards.ts';
 import {raiseEaves} from './eaves.ts';
@@ -125,7 +125,7 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   yield;const plants=circus||parallel||mountain||hotel?undefined:yield* buildFieldFoliage(layout,seed,(x,z)=>fieldSurfaceHeight(x,z,seed,isFieldCell)+layout.land(x,z),obstacles,g=>add(g,'grass'),landforms?.height,!mobile);
   yield;if(mountain){kit.ground=false;yield* buildMountainRail(circusPlan!,add,(x,y,z,color)=>fixture(x,y,z,color,0,.14,7));yield;yield* buildMountainLandscape(new Map([...layout.grid,...SECOND_DECK.cells.map(c=>[c.x+','+c.z,c] as const)]),add,seed);}
   if(parallel){kit.ground=false;buildParallelSkyline(add,seed);}
-  yield 'storeys';buildAnnexFloor(kit);yield;yield* raiseStairHall(kit);
+  yield 'storeys';yield* raiseStairHall(kit);
   yield;kit.ground=true;kit.floor=0;buildThresholds(kit);kit.ground=false;
   const staticTiles:{mesh:THREE.Mesh;region:number;material:MaterialKey}[]=[];
   const hoist=structures?.placed.find(p=>p.kind==='hoist')?.point(0,2);

@@ -48,7 +48,9 @@ const arcade:Filling=f=>{
   const {b,out,L}=f;boarded(f,'stone');
   fields(f,3,1,(z,y,w,h,row,col)=>{if(row)return;const top=(col*3+1)*RISE-.35;if(top<.7){plate(f,z,.10,w,.20,.06,'dark');return;}
     const x=f.x+out*.012,a=w*.36,spring=top-Math.min(a,top*.45);facing(b,'black',[[x,.24,z-a],[x,.24,z+a],[x,spring,z+a],[x,spring,z-a]],[out,0,0]);
-    for(let i=0;i<4;i++){const t=(k:number)=>k/4*Math.PI,p=(k:number):[number,number,number]=>[x,spring+Math.sin(t(k))*(top-spring),z+Math.cos(t(k))*a];facing(b,'black',[p(i),p(i+1),[x,spring,z],[x,spring,z]],[out,0,0]);b.beam([f.x+out*.05,p(i)[1],p(i)[2]],[f.x+out*.05,p(i+1)[1],p(i+1)[2]],.08,.10,L.cap,false);}
+    const n=f.kit.mobile?5:12;for(let i=0;i<n;i++){const t=(k:number)=>k/n*Math.PI,p=(k:number):[number,number,number]=>[x,spring+Math.sin(t(k))*(top-spring),z+Math.cos(t(k))*a];facing(b,'black',[p(i),p(i+1),[x,spring,z],[x,spring,z]],[out,0,0]);b.beam([f.x+out*.05,p(i)[1],p(i)[2]],[f.x+out*.05,p(i+1)[1],p(i+1)[2]],.08,.10,L.cap,false);}
+    // A row of slats stands in the arch, as in front of organ pipes.
+    for(let u=-a+.16;u<a-.08;u+=.22){const y=spring+Math.sin(Math.acos(u/a))*(top-spring);plate(f,z+u,(y+.24)/2,.06,y-.24,.05,'dark');}
     for(const s of [-1,1])plate(f,z+s*a,(spring+.24)/2,.09,spring-.24,.09,L.cap);plate(f,z,.12,w,.24,.08,'dark');});
 };
 /** The truss of an escalator under its steel skirt. */
@@ -66,7 +68,7 @@ const panels:Filling=f=>{
 /** Pit props and the lagging of a heading. */
 const props:Filling=f=>{
   const {b,out,s}=f;boarded(f,'roofMetal');for(let i=2;i<=STEPS;i+=3){const z=s.minZ+i*f.run-.12,h=i*RISE;plate(f,z,h/2,.18,h,.09,'wood');if(i>5)b.beam([f.x+out*.06,h-.9-i*.05,z],[f.x+out*.06,h-.1,z-1.6],.08,.14,'wood',false);}
-  b.beam([f.x+out*.05,.14,s.minZ],[f.x+out*.05,U-.06,s.maxZ],.10,.24,'rust');
+  b.beam([f.x+out*.065,.14,s.minZ],[f.x+out*.065,U-.06,s.maxZ],.13,.24,'rust');
 };
 const FILL:Record<Kit['stage'],Filling>={shrine:drawers,error:drawers,outer:lockers,abyss:niches,circus:lozenges,orchestra:arcade,parallel:skirt,ultrareal:panels,mountain:props};
 /** One of the two flights: steps, sides, handrails that begin and end at a post, and the lamps on these. */
@@ -91,7 +93,7 @@ function rails(kit:Kit,b:Bench,L:Look,s:Flight){
   for(const side of [-1,1]){
     const x=side<0?s.minX:s.maxX;
     b.beam([x,1.02,s.minZ],[x,U+1.02,s.maxZ],glassy?.16:.11,glassy?.10:.10,glassy?'black':L.rail);
-    if(glassy){for(let i=0;i<5;i++){const z1=s.minZ+i*4+.05,z2=z1+3.9,h=(z:number)=>(z-s.minZ)/20*U;b.quad('glass',[x,h(z1)+.14,z1],[x,h(z2)+.14,z2],[x,h(z2)+.96,z2],[x,h(z1)+.96,z1]);b.quad('glass',[x,h(z2)+.14,z2],[x,h(z1)+.14,z1],[x,h(z1)+.96,z1],[x,h(z2)+.96,z2]);}}
+    if(glassy){for(let i=0;i<5;i++){const z1=s.minZ+i*4+.05,z2=z1+3.9,h=(z:number)=>(z-s.minZ)/20*U;b.quad('glass',[x,h(z1)+.23,z1],[x,h(z2)+.23,z2],[x,h(z2)+.96,z2],[x,h(z1)+.96,z1]);b.quad('glass',[x,h(z2)+.23,z2],[x,h(z1)+.23,z1],[x,h(z1)+.96,z1],[x,h(z2)+.96,z2]);}}
     else{b.beam([x,.30,s.minZ],[x,U+.30,s.maxZ],.06,.07,L.rail,false);if(fine)b.beam([x,.66,s.minZ],[x,U+.66,s.maxZ],.045,.05,L.rail,false);const n=fine?20:10;for(let i=1;i<n;i++){const z=s.minZ+i*20/n,y=i*U/n;b.box(x,y+.52,z,i%2?.045:.09,.92,i%2?.045:.09,L.rail,SIDES);}}
     // It begins at a post with a lamp at the foot and ends at another on the gallery.
     for(const [z,y,warm] of [[s.minZ-.12,0,true],[s.maxZ+.12,U,false]] as const){

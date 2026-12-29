@@ -9,7 +9,7 @@ import {cellUnderDeck,crest,openLane,openSides,roofedStage,sheets,type Point} fr
 import {bayOf,buildEnd,buildFoot,buildFront,buildPrecinctFront,facadeSkin,FACE,PRECINCT,type End,type Front} from './facades.ts';
 import {edgeFrame} from './frame.ts';
 import type {Yard} from './yards.ts';
-import {YOUNG,eyeTo} from './roofs-eyes.ts';
+import {SEEN,YOUNG,eyeTo} from './roofs-eyes.ts';
 import {dirOf,firstFront,insideOf,litWall} from './panels.ts';
 export {litWall} from './panels.ts';
 
@@ -121,12 +121,14 @@ const facing=(g:THREE.BufferGeometry,dx:number,dz:number)=>{const n=g.getAttribu
 /** Where the moat ends in the dark between four houses: two cedars a side on a bank, and behind them the wood as one black shape against the night. */
 function grove(kit:Kit,sides:Sides,o:Side){
   const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),deal=dealer(kit),roll=(n:number)=>deal(o.x*31+o.dir*7+n,o.z*17+n*5)/4096,ground=groundOf(kit,o);
-  const out=sheets(kit),P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},look:Point=[f.dx,0,f.dz],HILL=.5,DEEP=-1.9,young=eyeTo(layout,o.x,o.z)<YOUNG?.46:1;
+  const out=sheets(kit),P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},look:Point=[f.dx,0,f.dz],HILL=.5,DEEP=-1.9,/** Low before a tower, but never lower than the eaves on the other side of the water. */young=eyeTo(layout,o.x,o.z)<YOUNG?Math.min(1,Math.max(.51,((o.garden<0?0:layout.relief.gardens[o.garden].eaves)-ground+3.1)/6.2)):1;
   kit.level(ground);
   out.face('earth',[P(-2,-.3,2.05),P(2,-.3,2.05),P(2,HILL,1.35),P(-2,HILL,1.35)],look);out.face('earth',[P(-2,HILL,1.35),P(2,HILL,1.35),P(2,HILL+.3,DEEP),P(-2,HILL+.3,DEEP)],[0,1,0]);
   // Tree tops of the wood: their heights belong to the points between the bays, so the line never breaks.
   const line=(t:number)=>{const [x,z]=f.point(t,DEEP);return (6.6+Math.sin(x*.83+z*.57)*.55+Math.sin(x*.31-z*.71)*.5)*young;},teeth=mobile?2:4;
   for(let i=0;i<teeth;i++){const a=-2+4*i/teeth,b=a+4/teeth,m=(a+b)/2;out.face('black',[P(a,.3,DEEP),P(b,.3,DEEP),P(b,line(b)-.5,DEEP),P(m,line(m)+.75*young,DEEP),P(a,line(a)-.5,DEEP)],look);}
+  // From a tower one looks at the wood from its other side as well.
+  if(eyeTo(layout,o.x,o.z)<SEEN)out.face('black',[P(-2,.3,DEEP-.02),P(2,.3,DEEP-.02),P(2,line(2)-.5,DEEP-.02),P(-2,line(-2)-.5,DEEP-.02)],[-f.dx||0,0,-f.dz||0]);
   for(const s of [-1,1] as const){
     const e=endAt(kit,sides,o,s),[dx,dz]=DIR[o.dir],n=e.turn==='on'?sides.get(sideKey(o.x+(-dz||0)*s,o.z+dx*s,o.dir)):undefined;if(e.turn==='out'||n?.what==='grove')continue;
     // A finger inside the line of the bay, in which the gable of the house next door may stand.

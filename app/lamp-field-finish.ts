@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {composeFinish} from './material-finish.ts';
 import {LAMP_CONE} from './fixture-shadow.ts';
-import {LAMP_SOFTNESS,type LampField,type Region} from './lamp-field.ts';
+import {LAMP_SOFTNESS,OPEN_BOARDS,type LampField,type Region} from './lamp-field.ts';
 import {NIGHT_BOUNDS,NIGHT_LIGHT as N} from './open-air.ts';
 
 /** Uniforms shared by every material of a world. */
@@ -48,10 +48,13 @@ export const SAG=`float lampVoltage(vec3 at){float s=abs(floor((at.x+2.)/16.)+fl
 /** How much stronger the moon shines on a house with gardens than on open country, and on what lies under its eaves: boards
  * are three times darker than gravel, clouds and the low moon take most of it away, and a lantern always hangs beside them.
  * There it is bluer as well, because brown wood turns the colour of the moon into grey. Chosen by pictures under a cloud that left
- * .40 of the light (garden 2, boards 15 22 34), written here for the clear moon under which a night begins. */
-const MOON={garden:'0.8',boards:'vec3(6.0,8.8,13.6)'};
-/** Metres of height over which the edge of a moon shadow fades. Every roof is a box to the map; a softer edge hides its corners. */
-const DUSK='.24';
+ * .40 of the light (garden 2, boards 15 22 34), written here for the clear moon under which a night begins. `bridge` is wood under
+ * the open sky: out there the whole deck shines, and with the strength of the patches indoors it would outshine every lamp. */
+const MOON={garden:'0.8',boards:'vec3(6.0,8.8,13.6)',bridge:'vec3(2.8,4.0,6.0)'};
+/** Metres of height over which the edge of a moon shadow fades, on the bright side of it: moonlight that only grazes the boards
+ * would lie along a wall as a pale line. Every roof is a box to the map; a softer edge hides its corners. Less than the depth of
+ * `NIGHT_BOUNDS.least`, or open ground would never be fully lit. */
+const DUSK='.45';
 /** Metres that a ray towards the moon climbs and drifts west for every metre it goes north. */
 const CLIMB=N.y/-N.z,DRIFT=N.x/N.z,HIGH=(lip:number,eaves:number)=>(lip-eaves*CLIMB).toFixed(3);
 /** Between a garden and a roof the map would mix two grounds, up to three metres apart, and the first hand of boards behind
@@ -64,22 +67,23 @@ const NIGHT=`
  if(lampMix.x>0.0&&lampEarth.a>=0.0){
   // The map is read a little off the surface; along the ray to the moon that place lies higher or lower.
   float nightY=lampAt.y-lampLow+${(.36*CLIMB).toFixed(4)}*-lampFace.z,nightTop=step(max(${NIGHT_BOUNDS.indoors.toFixed(1)},lampEarth.g),nightY)*smoothstep(.2,.3,lampFace.y);
-  lampAir=max(lampEarth.a,nightTop);lampMoon=smoothstep(-${DUSK},${DUSK},nightY-lampEarth.g)*max(nightTop,1.0-smoothstep(-${DUSK},${DUSK},nightY-lampEarth.b));
+  lampAir=max(lampEarth.a,nightTop);lampMoon=smoothstep(0.0,${DUSK},nightY-lampEarth.g)*max(nightTop,smoothstep(0.0,${DUSK},lampEarth.b-nightY));
   // Between a rail and the hood over it the moon sometimes finds a slit of a hand's width. On the boards that is a pale line, not light.
   lampMoon*=max(nightTop,smoothstep(.3,.8,lampEarth.b-lampEarth.g));
   if(lampMoon>0.0&&lampAir<.9){
    float back=mod(lampFrom.z+2.0,4.0),rise=lampEarth.b+back*${CLIMB.toFixed(4)};
    if(min(abs(rise-${HIGH(N.lip,N.eaves)}),abs(rise-${HIGH(N.hallLip,N.hallEaves)}))<.15){float post=abs(mod(lampAt.x-(lampAt.z-lampFrom.z+back)*${DRIFT.toFixed(4)},2.0)-1.0);lampMoon*=smoothstep(.07-back*.008,.09+back*.012,post);}
   }
-  lampOpen=min(1.0,${N.sky}*lampAir+${(1-N.sky).toFixed(2)}*lampMoon);lampSilver=mix(${MOON.boards},vec3(${MOON.garden}),smoothstep(.4,.9,lampAir));
+  lampOpen=min(1.0,${N.sky}*lampAir+${(1-N.sky).toFixed(2)}*lampMoon);lampSilver=mix(mix(${MOON.boards},${MOON.bridge},smoothstep(.35,.7,lampAir)),vec3(${MOON.garden}),smoothstep(${(OPEN_BOARDS+.01).toFixed(2)},.99,lampAir));
   // Posts, window frames and the ends of planks stand on the border of their cell and look along it. They are garden wood like the
   // face beside them; with the strength of the boards inside each of them was a white line one pixel wide.
   if(abs(lampFace.y)<.5)lampSilver=mix(vec3(${MOON.garden}),lampSilver,smoothstep(.12,.26,lampBrink));
  }`;
 /** A lamp under a roof reaches the garden over the sill of a window or a rail, and the map knows no heights. Close to the house what
  * stands upright lies in the shadow of the wall below that sill: there the lamp is seen steeper than .66 in 1, or one metre and a half
- * lower at the edge of its own cell. */
-const SILL=(lift:number)=>`if(lampAir>.9&&lampFace.y<.5){float steep=lampVector.y-.66*max(abs(lampVector.x),abs(lampVector.z));if(steep>-.2&&textureLod(lampField,vec3((lampPlace.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0).a<.5)lampLit*=1.0-.9*smoothstep(-.2,.2,steep);}`;
+ * lower at the edge of its own cell. Where a stage has no night the map says −1 instead of a share of the sky, and the lamp's own
+ * openness tells whether it hangs under a roof: on a mountain none does. */
+const SILL=(lift:number)=>`if(lampAir>.9&&lampFace.y<.5){float steep=lampVector.y-.66*max(abs(lampVector.x),abs(lampVector.z));if(steep>-.2){vec2 hangs=(lampPlace.xz-lampGrid.xy)*lampGrid.zw;float roof=textureLod(lampField,vec3(hangs,${lift.toFixed(1)}),0.0).a;if((roof<0.0?textureLod(lampTint,vec3(hangs,0.0),0.0).a:roof)<.5)lampLit*=1.0-.9*smoothstep(-.2,.2,steep);}}`;
 function lightLoop(sag:boolean,lift:number|null){
  // Most lights miss most pixels: skip the reflection model where a light contributes nothing.
  let chunk=begin.split(direct).join('if ( directLight.visible ) { '+direct+' }');
@@ -137,7 +141,7 @@ export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/**
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
 export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
- composeFinish(material,'lamp-field-v8'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+ composeFinish(material,'lamp-field-v9'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
   Object.assign(shader.uniforms,uniforms);const kind=sag+'|'+lift;let loop=patched.get(kind);if(!loop)patched.set(kind,loop=lightLoop(sag,lift));
   // A shade finish that ran before this one asks how brightly the lamp inside burns.
   const shade=shader.fragmentShader.includes('LAMP_SHADE');

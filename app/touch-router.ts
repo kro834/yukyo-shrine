@@ -134,7 +134,7 @@ export class TouchRouter{
   for(const k of this.told)this.queue.push(this.event('release',k.replace('*','') as SlotId,k.endsWith('*')));
   if(this.toldOpen)this.queue.push({type:'wheel',open:false});
  }
- /** The game begins under a finger: stick and view go on with it, keys do not. ≡ was a key before as well. */
+ /** The game begins under a finger: stick and view go on with it, keys do not. The pause was a key before as well. */
  disarm(){for(const f of this.fingers.values()){if(f.slot==='menu'&&f.role!=='look')continue;f.far=true;if(f.role==='armed')f.role='look';}this.thumbStill=false;}
  /** Every finger believed to be on the glass, for strays(). */
  contacts():Contact[]{const out:Contact[]=[];if(this.thumb.id!==null)out.push({id:this.thumb.id,x:this.thumb.fx,y:this.thumb.fy});for(const [id,f] of this.fingers)out.push({id,x:f.x,y:f.y});return out;}

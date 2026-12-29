@@ -8,13 +8,9 @@ import {DIR} from '../corridor-plans.ts';
 import {deckParapet,layDeck} from '../parallel/deck.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import type {Kit} from '../build-kit.ts';
-import {buildGallery,buildPaperRooms} from './stair-hall.ts';
 
 export const DECKS=[[SECOND_DECK,4.8,1],[THIRD_DECK,9.6,2]] as const;
 export type Deck=(typeof DECKS)[number];
-
-/** The gallery of the great hall, one storey above the ground, and the paper rooms on it. */
-export function buildAnnexFloor(kit:Kit){kit.ground=false;kit.floor=4.8;buildGallery(kit,SECOND_DECK.grid);buildPaperRooms(kit);}
 
 /** Floor, ceiling and lamp of one deck cell. */
 export function buildDeckCell(kit:Kit,[deck,y,level]:Deck,c:Cell){
@@ -31,7 +27,7 @@ export function buildDeckCell(kit:Kit,[deck,y,level]:Deck,c:Cell){
 }
 
 const deckOpen=(deck:Deck[0],c:{x:number;z:number})=>DIR.map(([dx,dz])=>deck.grid.has((c.x+dx)+','+(c.z+dz)));
-/** A wall of the upper hotel, for each side of it that somebody can stand on. */
+/** A wall of the upper hotel, once for each side that somebody can stand on. */
 function hotelDeckWall(kit:Kit,deck:Deck[0],y:number,level:number,x:number,z:number,alongX:boolean){
   for(const s of [-1,1]){const cx=Math.round((x+(alongX?0:s*2))/4),cz=Math.round((z+(alongX?s*2:0))/4);if(deck.grid.has(cx+','+cz))raiseUpperSide(kit,cx,cz,alongX?s>0?3:2:s>0?1:0,level===2?'yokocho':'passage',y,level);}
 }
@@ -57,7 +53,7 @@ export function buildDeckFurniture(kit:Kit){
   }
 }
 
-/** Stairs between the decks and the light posts at both of their ends. */
+/** The stairs between the decks, with a light post at both of their ends; the two flights of the great hall are drawn with the hall. */
 export function buildHighStairs(kit:Kit){
   const {add,box,fixture}=kit;
   for(const s of HIGH_STAIRS){

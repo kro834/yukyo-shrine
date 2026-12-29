@@ -9,7 +9,7 @@ import {edgeFrame,type EdgeFrame} from './frame.ts';
 import {dirOf,insideOf,litPanels,litTransom,plate,FIRST,LIT,type Plate} from './panels.ts';
 
 /** What the outside of a house is made of. `roof` null: the stage has a ceiling over its courts, the wall goes up to it. */
-export type FacadeSkin={panel:MaterialKey;dado:MaterialKey;frame:MaterialKey;rail:MaterialKey;foot:MaterialKey;roof:MaterialKey;gable:MaterialKey;soffit:MaterialKey;/** The high wall under the roof of a covered court. */upper:MaterialKey;cornice:MaterialKey;hood:HoodSkin|null;/** Ways to fill a bay, taken in turns along a front. */bays:readonly string[]};
+export type FacadeSkin={panel:MaterialKey;dado:MaterialKey;frame:MaterialKey;rail:MaterialKey;foot:MaterialKey;roof:MaterialKey;gable:MaterialKey;soffit:MaterialKey;/** The high wall under the roof of a covered court. */upper:MaterialKey;cornice:MaterialKey;hood:HoodSkin|null;/** Ways to fill a bay, taken in turns along a front. */bays:readonly string[];/** Behind it lies a cave, whose vault rises into the roof. */vault?:boolean};
 const TIMBER:FacadeSkin={panel:'plaster',dado:'wood',frame:'dark',rail:'dark',foot:'stone',roof:'tile',gable:'plaster',soffit:'dark',upper:'plaster',cornice:'dark',hood:{top:'wood',under:'wood',rafter:'dark'},bays:['ffw','bbf','ssf','fwf','fbf']};
 /** Buildings of a kind that is no wooden house. */
 const KINDS:Partial<Record<string,Partial<FacadeSkin>>>={
@@ -21,7 +21,7 @@ const STAGES:Partial<Record<StageId,Partial<FacadeSkin>>>={
   orchestra:{panel:'concrete',dado:'parallelVelvet',frame:'stone',rail:'stone',foot:'concrete',upper:'parallelVelvet',cornice:'gold',hood:null,bays:['fff','ffw']},
   circus:{panel:'circusIvoryPaint',dado:'circusPaint',frame:'circusDark',rail:'circusBrass',foot:'circusDark',roof:'circusRed',gable:'circusIvoryPaint',soffit:'circusDark',upper:'circusIvoryPaint',hood:{top:'circusRed',under:'circusIvoryPaint',rafter:'circusDark'},bays:['ccc','ccw']},
   ultrareal:{panel:'parallelTiles',dado:'parallelTiles',frame:'hotelOak',rail:'hotelOak',foot:'parallelTiles',upper:'parallelTiles',cornice:'hotelOak',hood:null,bays:['www','wfw']}};
-export const facadeSkin=(stage:StageId,kind:string|undefined):FacadeSkin=>({...TIMBER,...stage==='orchestra'||stage==='circus'||stage==='ultrareal'?undefined:KINDS[kind??''],...STAGES[stage]});
+export const facadeSkin=(stage:StageId,kind:string|undefined):FacadeSkin=>({...TIMBER,...stage==='orchestra'||stage==='circus'||stage==='ultrareal'?undefined:KINDS[kind??''],...STAGES[stage],...kind==='cave'?{vault:true}:undefined});
 
 /** How a front goes on at one end. `out`: round a corner of its own house; `in`: into a corner of the court; `on`: straight; `end`: against something else. */
 export type Turn='out'|'in'|'on'|'end';
@@ -166,7 +166,12 @@ function roof(kit:Kit,{f,top,ends,skin,tight}:Front,mode:'full'|'eave'){
   // The wall goes on behind the eaves until it meets the slope.
   out.face(skin.panel,[P(-2,top-.01,FACE),P(2,top-.01,FACE),P(2,y(FACE),FACE),P(-2,y(FACE),FACE)],look);
   // The gable goes down on the far side as well: half of one would stand against the sky like a fin.
-  for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(!e.same&&!e.under||e.turn==='end'||tight&&e.turn!=='on')if(mode==='full')out.face(skin.gable,[P(s*2,foot,far),P(s*2,y(0),0),P(s*2,y(2),-2),P(s*2,foot,-2)],[along[0]*s,0,along[2]*s]);
+  for(const [e,s] of [[ends[0],-1],[ends[1],1]] as const)if(!e.same&&!e.under||e.turn==='end'||tight&&e.turn!=='on')if(mode==='full'){
+    const side:Point=[along[0]*s,0,along[2]*s];if(!skin.vault){out.face(skin.gable,[P(s*2,foot,far),P(s*2,y(0),0),P(s*2,y(2),-2),P(s*2,foot,-2)],side);continue;}
+    // Over a cave its lower edge is an arch: a straight one would hang through the vault as a dark wedge.
+    const line=[[far,foot,2,foot],[1,y(1),1,foot+.62],[0,y(0),0,foot+.80],[-1,y(1),-1,foot+.62],[-2,y(2),-2,foot]] as const;
+    for(let i=0;i<4;i++){const [a,b]=[line[i],line[i+1]];out.face(skin.gable,[P(s*2,a[1],a[0]),P(s*2,b[1],b[0]),P(s*2,b[3],b[2]),P(s*2,a[3],a[2])],side);}
+  }
   if(mode==='full'&&!kit.mobile&&r1-l1>1){
     const W=.11,crest=y(0),a=Math.max(-2,l1),b=Math.min(2,r1);
     out.face(skin.roof,[P(a,crest-.08,W),P(b,crest-.08,W),P(b,crest+.13,W),P(a,crest+.13,W)],look);out.face(skin.roof,[P(a,crest+.13,W),P(b,crest+.13,W),P(b,crest+.13,-W),P(a,crest+.13,-W)],UP);

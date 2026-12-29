@@ -106,8 +106,14 @@ function* beyond(court:Court,figures:readonly Placed[],rise:Swell):Generator<voi
 }
 /** A boulder with a rope round it, broader than a man is tall. */
 function* sacred({kit,random,fine}:Court,{x,z}:Spot,y:number):Generator<void>{
-  const yaw=random()*3,w=2,d=1.35,h=STANDS-.18,n=fine?14:8;kit.add(set(boulder(w,h,d,random,fine?10:7,fine?4:3),x,y,z,yaw),'rock');yield;
-  kit.add(set(limb(Array.from({length:n+1},(_,i)=>{const a=i/n*Math.PI*2;return [Math.cos(a)*w*.515,h*.36+.04*Math.sin(a*2),Math.sin(a)*d*.515] as V3;}),()=>.036,fine?5:3,{coat:'metre'}),x,y,z,yaw),'rope');
+  const yaw=random()*3,w=2,d=1.35,h=STANDS-.18,n=fine?18:10,stone=boulder(w,h,d,random,fine?10:7,fine?4:3),girth=around(stone);
+  const rope=limb(Array.from({length:n+1},(_,i)=>{const a=i/n*Math.PI*2,at=h*.40+.04*Math.sin(a*2),r=girth(a,at)+.022;return [Math.cos(a)*r,at,Math.sin(a)*r] as V3;}),()=>.036,fine?5:3,{coat:'metre'});
+  kit.add(set(stone,x,y,z,yaw),'rock');yield;kit.add(set(rope,x,y,z,yaw),'rope');
+}
+/** How far a stone reaches in one direction at one height: no two are cut alike, and a rope lies close to all of them. */
+function around(g:THREE.BufferGeometry){
+  const p=g.getAttribute('position'),corner=(i:number)=>new THREE.Vector3().fromBufferAttribute(p,i),faces=Array.from({length:p.count/3},(_,i)=>[corner(i*3),corner(i*3+1),corner(i*3+2)] as const),hit=new THREE.Vector3();
+  return (a:number,y:number)=>{const out=new THREE.Vector3(Math.cos(a),0,Math.sin(a)),ray=new THREE.Ray(new THREE.Vector3(0,y,0),out);let r=0;for(const [u,v,w] of faces)if(ray.intersectTriangle(u,v,w,false,hit))r=Math.max(r,hit.dot(out));return r;};
 }
 /** What is left of the tree that once shaded them all. */
 const bark:Paint=(y,up)=>{const v=(up>.8?.17:.085)*(.6+.4*Math.min(1,Math.max(0,y)/.5)),damp=Math.max(0,1-y/.45)*.35;return [v*(1-damp),v*.93,v*.80*(1-damp)];};

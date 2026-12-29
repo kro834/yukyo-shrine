@@ -35,7 +35,7 @@ const FLOORING:Partial<Record<ParallelArea,(l:Lay)=>void>>={
   station(l){if(l.bay.run<0)return;const s=l.bay.lined?.86:1.18;l.box(s,.003,0,.30,.006,4,'candyYellow',PY);if(l.fine)for(const v of [-.09,0,.09])l.box(s+v,.008,0,.03,.004,3.9,'concrete',PY);},
   service(l){if(l.bay.run<0)return;l.box(-.55,.003,0,.44,.006,4,'black',PY);const n=l.fine?14:7;for(let i=0;i<n;i++)l.box(-.55,.008,-2+(i+.5)*4/n,.44,.004,4/n*.45,'steel',PY);},
   arcade(l){runner(l,1.9,'parallelTiles');},
-  office(l){if(l.bay.special>=0&&l.bay.run>=0)l.box(0,.003,0,4,.006,1.0,'parallelCeiling',PY);},
+  office(l){if(l.bay.special>=0&&l.bay.run>=0)for(const s of [-1,1])l.box(0,.003,s*.62,4,.006,.05,'steel',PY);},
 };
 const SIX=6;
 /** Six level treads, at the height that the slope has in their middle, so that nobody's feet are ever far off the ground they
@@ -56,9 +56,9 @@ const steep=(kit:Kit,c:Cell)=>{const p=kit.layout.relief.plane(c.x,c.z),x=c.x*4,
 function barrel(l:Lay,base:number,rise:number,key:MaterialKey,ribs:MaterialKey|null){
   const n=l.fine?14:8,arc=(i:number,grow=0)=>{const a=Math.PI*(1-i/n);return [Math.cos(a)*(2-grow),base+Math.sin(a)*(rise-grow)] as const;},p:number[]=[],nn:number[]=[],uv:number[]=[],ix:number[]=[];
   for(let i=0;i<=n;i++){const [s,y]=arc(i),a=Math.PI*(1-i/n),nx=-Math.cos(a)*rise,ny=-Math.sin(a)*2,k=Math.hypot(nx,ny);for(const v of [-2,2]){p.push(s,y,v);nn.push(nx/k,ny/k,0);uv.push(i/n*5.0*.5,v*.5);}}
-  for(let i=0;i<n;i++){const k=i*2;ix.push(k,k+1,k+2,k+2,k+1,k+3);}
+  for(let i=0;i<n;i++){const k=i*2;ix.push(k,k+2,k+1,k+1,k+2,k+3);}
   l.put(mesh(p,nn,uv,ix),key);
-  if(ribs){const r:number[]=[],m:number[]=[],w:number[]=[],j:number[]=[];for(const v of l.fine?[-1,1]:[0])for(let i=0;i<n;i++){const A=arc(i,.05),B=arc(i+1,.05),k=r.length/3,a=Math.PI*(1-(i+.5)/n);for(const [q,e] of [[A,-.09],[A,.09],[B,-.09],[B,.09]] as const){r.push(q[0],q[1],v+e);m.push(-Math.cos(a),-Math.sin(a),0);w.push(0,0);}j.push(k,k+1,k+2,k+2,k+1,k+3);}l.put(mesh(r,m,w,j),ribs);}
+  if(ribs){const r:number[]=[],m:number[]=[],w:number[]=[],j:number[]=[];for(const v of l.fine?[-1,1]:[0])for(let i=0;i<n;i++){const A=arc(i,.05),B=arc(i+1,.05),k=r.length/3,a=Math.PI*(1-(i+.5)/n);for(const [q,e] of [[A,-.09],[A,.09],[B,-.09],[B,.09]] as const){r.push(q[0],q[1],v+e);m.push(-Math.cos(a),-Math.sin(a),0);w.push(0,0);}j.push(k,k+2,k+1,k+1,k+2,k+3);}l.put(mesh(r,m,w,j),ribs);}
   // Towards a flat, higher ceiling the end of the barrel is a wall with a round hole.
   const {layout}=l.kit;for(const side of [-1,1]){
     const [dx,dz]=l.bay.run===1?[side,0]:[0,side],o=layout.grid.get((l.c.x+dx)+','+(l.c.z+dz));if(!o||parallelOpen(o.kind)||parallelHeight(o.kind)<4)continue;const b=bayAt(layout,l.kit.seed,o);if(vaulted(o,b)&&b.run===l.bay.run)continue;
@@ -122,13 +122,19 @@ function walkFloor(l:Lay){
   for(const s of [-1,1])l.box(s*1.52,.004,0,.09,.008,4,'parallelCeiling',PY);l.box(0,.004,0,.12,.008,1.9,'parallelCeiling',PY);
   if(bay.special>=0){l.box(0,.005,1.86,3.6,.010,.20,'steel',PY);if(fine)for(let i=0;i<9;i++)l.box(-1.6+i*.4,.012,1.86,.14,.004,.14,'black',PY);}
 }
+/** A walk that has no rail to bear its lamp has it on a low post, in a corner behind which nothing goes on. Where even that is
+ * missing, the light lies in the ground. */
+function bollard(kit:Kit,c:Cell){
+  const at=([[1,1],[-1,1],[1,-1],[-1,-1]] as const).find(([sx,sz])=>!kit.layout.grid.has((c.x+sx)+','+(c.z+sz))),x=c.x*4,z=c.z*4;
+  if(!at){kit.box(x,.012,z,.62,.024,.62,'steel',PY);kit.box(x,.022,z,.50,.012,.50,'light',PY);kit.fixture(x,.62,z,'#e8cfa4',0,.05,5);return;}
+  const [sx,sz]=at;kit.box(x+sx*1.915,.42,z+sz*1.915,.16,.84,.16,'concreteWall');kit.box(x+sx*1.915,.92,z+sz*1.915,.18,.16,.18,'light');kit.fixture(x+sx*1.76,1.0,z+sz*1.76,'#e8cfa4',0,.05,6);
+}
 /** Floor, ceiling and lamp of one cell. A wall that bears the lamp hangs it itself. */
 export function layCell(kit:Kit,c:Cell){
   const bay=bayAt(kit.layout,kit.seed,c),l=layOf(kit,c,bay),climbs=steep(kit,c);
   if(parallelOpen(c.kind)){
     if(climbs)treads(l);else walkFloor(l);
-    // A walk that has no rail to bear its lamp has it on a low post at the corner.
-    if(bay.lit&&bay.front<0){const x=c.x*4+1.915,z=c.z*4+1.915;kit.box(x,.42,z,.16,.84,.16,'concreteWall');kit.box(x,.92,z,.18,.16,.18,'light');kit.fixture(x-.15,1.0,z-.15,'#e8cfa4',0,.05,6);}
+    if(bay.lit&&bay.front<0)bollard(kit,c);
     return;
   }
   if(climbs)treads(l);else{kit.box(c.x*4,-.18,c.z*4,4,.36,4,FLOOR[bay.area],PY);FLOORING[bay.area]?.(l);}

@@ -18,6 +18,7 @@ import {bench,type Bench} from '../structures/joinery.ts';
 import type {Kit} from '../build-kit.ts';
 import {sconceAt} from '../opera/bays.ts';
 import {hangSconce,hangingLamp} from '../opera/lamps.ts';
+import {overFurniture} from '../rooms/index.ts';
 import {openSides} from './bridges.ts';
 import {buildHallCell,hallCell} from './stair-hall.ts';
 import type {MaterialKey} from '../world-materials.ts';
@@ -75,12 +76,14 @@ const portalTo=(kit:Kit,n:Cell):Cell=>planned(n)&&covered(kit,n)?{...n,kind:'hal
  * face shares a plane with the lower ceiling. */
 /** The way goes on under the open sky, into the first court: gardens.ts draws lintel, hood and roof over it, and nothing may hang lower. */
 const leadsOut=({layout}:Kit,c:Cell,d:number)=>!!openSides(layout).edges.get(c.x+','+c.z)?.some(e=>e.dir===d&&e.bay==='mouth');
+/** From the stage of the opera one looks up into its tiers: auditorium.ts hangs a curtain there, and no wall comes down. */
+const ontoStage=({layout}:Kit,c:Cell,n:Cell)=>c.section==='hall'&&n.z<c.z&&layout.structures.placed[layout.structures.at(n.x,n.z)]?.kind==='court';
 function buildSteps(kit:Kit,c:Cell,w:Way){
   const {layout,box}=kit,over=covered(kit,c);if(vaulted(kit,c)||kit.mountain||c.section==='room'||!over&&c.section==='bridge'||kit.circus&&circusCentral(c.x*4,c.z*4))return;
   const own=over?seam(kit,c):c.kind==='yokocho'?5.7:c.kind==='field'?4.2:0,x=c.x*4,z=c.z*4;
   const key:MaterialKey=kit.hotel||kit.parallel?'parallelPaint':kit.circus?'circusRed':kit.gothic||c.kind==='factory'||c.kind==='cistern'?'concrete':c.kind==='bath'?'tile':c.kind==='field'||kit.stage==='abyss'&&c.kind==='yokocho'?'rock':c.kind==='yokocho'?'wood':'dark';
   DIR.forEach(([dx,dz],d)=>{
-    const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||!w.open[d]||n.section==='stair'||n.section==='land'||leadsOut(kit,c,d)||!over&&(n.section==='room'||!covered(kit,n))||vaulted(kit,n))return;
+    const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||!w.open[d]||n.section==='stair'||n.section==='land'||leadsOut(kit,c,d)||kit.gothic&&ontoStage(kit,c,n)||!over&&(n.section==='room'||!covered(kit,n))||vaulted(kit,n))return;
     const from=covered(kit,n)?seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0):n.h,rise=own-from,/** Where two of them meet in a corner their undersides must not share a plane. */low=from-(dx?0:.004);if(rise<.03)return;
     // It stands a hand's breadth before the walls beside it: where no panel goes on at its end one would look into it, and through it.
     const ends=DIR.reduce((faces,[ex,ez],e)=>{const m=(ex?dx:dz)?undefined:layout.grid.get((c.x+dx+ex)+','+(c.z+dz+ez));return (ex?dx:dz)||!w.open[e]||m&&covered(kit,m)&&seam(kit,m)<=from+.01?faces:faces|OUT[e];},0);
@@ -252,7 +255,7 @@ export function buildCell(kit:Kit,c:Cell){
     if(covered(kit,c)&&s!=='hall'&&!circusCentral(c.x*4,c.z*4))frieze(kit,c,seam(kit,c));return;
   }
   if(drawn){buildPlanned(kit,c);return;}
-  const x=c.x*CELL,z=c.z*CELL,kind=c.kind;
+  const x=c.x*CELL,z=c.z*CELL,kind=c.kind,clear=c.section!=='room'||!overFurniture(kit,c);
   if(gothic){
     box(x,-.14,z,4,.28,4,kind==='shop'||kind==='yokocho'?'planks':'concrete');
     box(x,c.h+.09,z,4,.18,4,'stone');
@@ -268,14 +271,14 @@ export function buildCell(kit:Kit,c:Cell){
   if(kind==='yokocho'){
     if(stage==='abyss')box(x,c.h+.1,z,4,.2,4,'rock');
     box(x,-.14,z,4,.28,4,'pavement');
-    if((c.x+c.z)%3===0)lantern(x+.85,3.1,z);
+    if(clear&&(c.x+c.z)%3===0){if(covered(kit,c))lantern(x+.85,3.1,z);else{lantern(x+1.12,2.45,z);cylinder(x+1.55,1.45,z,.05,2.9,'wood');box(x+1.3,2.84,z,.6,.06,.06,'wood');box(x+1.55,.05,z,.34,.1,.34,'stone');}}
     if(c.z%4===0){box(x,4.2,z,4,.018,.018,'black');box(x,4.05,z+.2,4,.018,.018,'black');}
     return;
   }
   if(kind==='cave'){
     box(x,-.17,z,4,.34,4,'rock');add(cave.roof(c),'rock');
     for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(n&&(!vaulted(kit,n)||n.section==='structure')){const portal=cave.portal(c,portalTo(kit,n),dx,dz);if(portal)add(portal,'rock');}}
-    if((c.x-c.z)%8===0){
+    if(clear&&(c.x-c.z)%8===0){
       lantern(x,2.6,z);
       const bottom=2.94,top=cave.heightAt(x,z)+.02;
       if(top>bottom){const chain=new THREE.CylinderGeometry(.008,.008,top-bottom,5);chain.translate(x,(top+bottom)/2,z);add(chain,'steel');}
@@ -286,7 +289,7 @@ export function buildCell(kit:Kit,c:Cell){
     if(stage==='abyss')box(x,c.h+.1,z,4,.2,4,'rock');
     const landscape=landforms?.regionAt(x,z)?.identity,urban=landscape==='underpass'||landscape==='greenway'||landscape==='floodgate';
     add(fieldGround(x,z,seed,isFieldCell),urban?'concrete':landscape==='riverside'?'pavement':'earth');
-    if((c.x+c.z)%9===0&&!civicSites.some(s=>Math.abs(s.x-x)<=6&&Math.abs(s.z-z)<=6)){
+    if(clear&&(c.x+c.z)%9===0&&!civicSites.some(s=>Math.abs(s.x-x)<=6&&Math.abs(s.z-z)<=6)){
       cylinder(x+1.5,.8,z+1.5,.07,1.6,urban?'steel':'wood');
       if(urban){box(x+1.5,1.65,z+1.5,.18,.24,.18,'dark');box(x+1.5,1.66,z+1.5,.19,.14,.19,'glass');fixture(x+1.5,1.72,z+1.5,'#b4c7c2');}
       else lantern(x+1.5,1.8,z+1.5);
@@ -295,14 +298,14 @@ export function buildCell(kit:Kit,c:Cell){
   }
   if(kind==='shop'){
     box(x,-.14,z,4,.28,4,'planks');box(x,c.h+.1,z,4,.2,4,'dark');box(x,c.h-.12,z,4,.18,.15,'wood');
-    if((c.x+c.z)%4===0){lantern(x,3.4,z);box(x,4,z,.03,1,.03,'dark');}
+    if(clear&&(c.x+c.z)%4===0){lantern(x,3.4,z);box(x,4,z,.03,1,.03,'dark');}
     return;
   }
   if(kind==='factory'||kind==='bath'||kind==='cistern'){
     const factory=kind==='factory',bath=kind==='bath';
     box(x,-.14,z,4,.28,4,bath?'tile':'concrete');box(x,c.h+.12,z,4,.24,4,'concrete');
     box(x,c.h-.15,z,4,.3,.24,factory?'steel':'concrete');
-    if((c.x+c.z)%4===0){
+    if(clear&&(c.x+c.z)%4===0){
       box(x,c.h-.36,z,1.7,.13,.32,'steel');box(x,c.h-.44,z,1.45,.04,.17,factory?'light':'coolLight');
       fixture(x,c.h-.5,z);
     }
@@ -322,10 +325,10 @@ export function buildCell(kit:Kit,c:Cell){
     const n=layout.grid.get((c.x+dx)+','+(c.z+dz));
     if(n&&n.kind!=='field'&&n.kind!=='yokocho'&&n.h!==c.h){const bottom=Math.min(n.h,c.h),height=Math.abs(c.h-n.h);box(x+dx*2,bottom+height/2,z+dz*2,dx?.28:4,height,dz?.28:4,'dark');}
   }
-  if(kind==='passage'&&!narrow.has(c.x+','+c.z)&&(c.x+c.z)%3===0){lantern(x,c.h-.68,z);box(x,c.h-.12,z,.025,.65,.025,'gold');}
+  if(clear&&kind==='passage'&&!narrow.has(c.x+','+c.z)&&(c.x+c.z)%3===0){lantern(x,c.h-.68,z);box(x,c.h-.12,z,.025,.65,.025,'gold');}
   // Halls and stone floors are wide: one lantern to eight cells, low enough to light the floor, keeps them readable. The
   // slanted lattice meets every row and every column, so that no way slips between the lamps.
-  if((kind==='hall'||kind==='stone')&&(c.x+3*c.z)%8===0&&!STAIRS.some(s=>x>s.minX-2&&x<s.maxX+2&&z>s.minZ-2&&z<s.maxZ+2)){
+  if(clear&&(kind==='hall'||kind==='stone')&&(c.x+3*c.z)%8===0&&!STAIRS.some(s=>x>s.minX-2&&x<s.maxX+2&&z>s.minZ-2&&z<s.maxZ+2)){
     const y=Math.min(3.4,c.h-.68);lantern(x,y,z);box(x,(y+.28+c.h)/2,z,.025,c.h-y-.28,.025,'gold');
   }
 }

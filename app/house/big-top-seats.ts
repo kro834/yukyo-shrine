@@ -60,7 +60,9 @@ function* scaffold(f:EdgeFrame,kit:Kit,fine:boolean):Generator<void>{
 }
 /** A hat, a fan, a shoe, a programme; and somewhere a balloon that has come down to a hand's breadth above its seat. */
 function leftThings(f:EdgeFrame,kit:Kit,random:()=>number,taken:number){
-  const n=kit.mobile?6:10,used=new Set([taken]),place=(low:number,high:number)=>{let r=0;do r=low+Math.floor(random()*(high-low));while(used.has(r));used.add(r);const s=random()<.5?-1:1,t=s*(STAIR+.4+random()*(HALF-STAIR-.9)),{u,y}=rowAt(r),[x,z]=f.point(t,2+u+.1);return {x,y:y+.028,z,t,u};};
+  const n=kit.mobile?6:10,used=new Set([taken]),place=(low:number,high:number)=>{
+    // Six things can take all five rows of a short stretch: whoever finds none free lies down beside another, but never among the dolls.
+    const rows=Array.from({length:high-low},(_,i)=>low+i),free=rows.filter(r=>!used.has(r)),from=free.length?free:rows.filter(r=>r!==taken),r=from[Math.floor(random()*from.length)];used.add(r);const s=random()<.5?-1:1,t=s*(STAIR+.4+random()*(HALF-STAIR-.9)),{u,y}=rowAt(r),[x,z]=f.point(t,2+u+.1);return {x,y:y+.028,z,t,u};};
   const down=(g:THREE.BufferGeometry,a:{x:number;y:number;z:number})=>g.rotateY(random()*6).translate(a.x,a.y,a.z);
   if(random()<.75){const a=place(1,8);f.kit.add(down(turned([[.25,0],[.25,.02],[.14,.025],[.145,.25],[0,.255]],n),a),'circusDark');}
   if(random()<.75){const a=place(0,5);for(let k=0;k<6;k++){const q=(i:number,r:number)=>[Math.cos(i/6*2.4)*r,.012+(i&1)*.02,Math.sin(i/6*2.4)*r],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...q(k,.05),...q(k+1,.3),...q(k,.3)],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,1,0,1],2));g.computeVertexNormals();f.kit.add(g.translate(a.x,a.y,a.z),k&1?'circusIvoryPaint':'circusPaint');}}

@@ -6,6 +6,7 @@ import type {MaterialKey} from '../world-materials.ts';
 import {cellUnderDeck,crest} from './bridges.ts';
 import {edgeFrame} from './frame.ts';
 import {Sheet,WET,chance,joined,squaresOf,survey,type Plot} from './ground-plan.ts';
+import {raiseFangs} from './yard-cave.ts';
 import {OPEN_ABOVE,type Yard} from './yards.ts';
 /** What hangs over a garden without a sky. Below a deck its underside; elsewhere the rock of 深淵, the ceiling of the opera
  * with its one pale lamp a court, or the glass roof of the hotel. */
@@ -21,8 +22,8 @@ const heightOver=(kit:Kit,p:Plot)=>p.deck?DECK:lidOf(kit,p.over);
 /** Lumps of the rock that hang into the cave, 0 at the walls would show a slit, so it only ever comes down. */
 const lump=(x:number,z:number)=>{const a=Math.sin(x*.31+z*.17)*Math.cos(z*.27-x*.11),b=chance(x,z,11);return .12+.55*(.5+.5*a)+.7*b*b;};
 export function* raiseCeilings(kit:Kit):Generator<void>{
-  const map=survey(kit.layout),open=bareTops(kit,map),plots=[...map.plots.values(),...open.values()].filter(p=>!p.sky);if(!plots.length)return;
-  const {stage}=kit,rock=stage==='abyss',over=new Map<string,Plot[]>();for(const p of plots){const k=(p.deck?'d':'c')+Math.round(heightOver(kit,p)*1000),l=over.get(k);if(l)l.push(p);else over.set(k,[p]);}
+  const map=survey(kit.layout),open=bareTops(kit,map),court=firstCourt(kit),plots=[...map.plots.values(),...open.values()].filter(p=>!p.sky);if(!plots.length)return;
+  const {stage}=kit,rock=stage==='abyss',over=new Map<string,Plot[]>();for(const p of [...plots,...court]){const k=(p.deck?'d':'c')+Math.round(heightOver(kit,p)*1000),l=over.get(k);if(l)l.push(p);else over.set(k,[p]);}
   const key:MaterialKey=rock?'rock':stage==='ultrareal'?'parallelWindow':'dark';
   for(const list of over.values()){
     const deck=list[0].deck,y=heightOver(kit,list[0]);
@@ -34,7 +35,8 @@ export function* raiseCeilings(kit:Kit):Generator<void>{
     for(const p of list){if(p.bridge&&deck)continue;if(deck)beams(kit,p);else if(stage==='ultrareal')mullions(kit,p,y);else coffer(kit,p,y);yield;}
   }
   for(const p of plots){kit.level(0);steps(kit,map,open,p,rock);yield;}
-  kit.level(0);if(!rock)yield* paleLamps(kit);
+  kit.level(0);if(!rock){yield* paleLamps(kit);return;}
+  yield* raiseFangs(kit,court,p=>heightOver(kit,p));kit.level(0);
 }
 /** Two beams a cell carry the deck, with the grain of the boards between them running across. */
 function beams(kit:Kit,p:Plot){
@@ -67,6 +69,11 @@ function bareTops(kit:Kit,map:ReturnType<typeof survey>){
     if(best){out.set(k,{...best,x,z,bridge:true,deck:cellUnderDeck(x,z)});left--;}
   }
   return out;
+}
+/** The first court of 深淵 is a building that fills its garden: nobody's ceiling reached over it, and the night began under open sky at the bottom of a cave. */
+function firstCourt({layout}:Kit):Plot[]{
+  const {structures}=layout,index=structures?.placed.find(p=>p.kind==='court')?.index??-1,own=index<0?undefined:layout.plan.gardens.find(g=>g.cells.some(([x,z])=>structures.at(x,z)===index));if(!own||own.sky)return [];
+  return structures.placed[index].cells.map(({x,z})=>({x,z,garden:own,over:own,bridge:false,wet:false,mine:false,level:layout.relief.gardens[own.id].ground,sky:false,deck:cellUnderDeck(x,z)}));
 }
 /** Where the ceiling next door hangs lower, or there is none at all behind a bridge, an upright face closes the gap. */
 function steps(kit:Kit,map:ReturnType<typeof survey>,open:ReadonlyMap<string,Plot>,p:Plot,rock:boolean){

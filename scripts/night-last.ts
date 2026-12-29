@@ -42,10 +42,10 @@ export class Last{
   // With nobody near he paces the ring rather than stand where he offered.
   if(!it||it.distance>=11){
    const at=Math.atan2(p.x-altar.x,p.z-altar.z);
-   for(const way of [this.sense,-this.sense])for(const r of [4.2,2.9]){const q={x:altar.x+Math.sin(at+way*.8)*r,z:altar.z+Math.cos(at+way*.8)*r};if(this.eyesOn(q)){this.sense=way;v.feet.go([q],.4,false,dt);return;}}
+   for(const way of [this.sense,-this.sense])for(const r of [4.2,2.9]){const q={x:altar.x+Math.sin(at+way*.8)*r,z:altar.z+Math.cos(at+way*.8)*r};if(this.eyesOn(q)){this.sense=way;v.feet.go([q],.4,false,dt,v.world.w.known().state==='chase'?v.overShoulder(dt,it):null);return;}}
   }
   if(!this.spot||apart(this.spot,p)<.3){v.feet.rest(dt,it?toward(p,it):v.world.camera.rotation.y+dt*2.6);return;}
-  v.feet.go([this.spot],.25,!!it&&it.distance<8,dt);
+  v.feet.go([this.spot],.25,!!it&&it.distance<8,dt,it&&(v.ready()||it.distance>6)?toward(p,it):null);
  }
  private eyesOn(q:Position){return this.v.eyes.free(q.x,q.z,.5)&&this.v.feet.open(this.v.p,q);}
  private gate(dt:number,altar:Position|null){

@@ -15,7 +15,7 @@ function logs(b:Bay,hole?:Hole){
 function quiet(b:Bay,other:boolean){
   const {s}=b;logs(b);s.box('wood',0,.09,b.near+.05,4,.18,.08,F|T);
   // A rail with pegs; nothing hangs there any more.
-  if(other){s.box('wood',0,1.72,b.near+.06,2.7,.10,.05,F|T|U);if(!b.low)for(let i=0;i<5;i++)s.box('steel',-1.08+i*.54,1.70,b.near+.03,.022,.022,.07,SHOWN);}
+  if(other){s.box('wood',0,1.72,b.near+.06,2.7,.10,.05,F|T|U);if(!b.low)for(let i=0;i<5;i++)s.box('steel',-1.08+i*.54,1.70,b.near+.03,.022,.022,.07,F|T);}
 }
 /** Post and braces of the frame. */
 function timber(b:Bay){const {s}=b,u=b.near+.08;logs(b);s.box('wood',0,b.top/2,u,.24,b.top,.16,F|L|R);for(const t of [-1,1])s.bar('wood',[t*.10,b.top-.95,u+.02],[t*.80,b.top-.10,u+.02],.06,4);s.box('wood',0,b.top-.10,u,4,.20,.16,F|U);}

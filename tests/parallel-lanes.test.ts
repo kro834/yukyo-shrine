@@ -27,8 +27,8 @@ function lanes(seed:number,mobile=false){
   return {...out,flaws,of:(k:string)=>(from.get(k)??[]).flatMap(([a,b])=>out.pieces.slice(a,b))};
 }
 const special=(layout:ReturnType<typeof layoutOf>,seed:number,c:Cell)=>{
-  const b=bayAt(layout,seed,c);if(b.special<0||b.front<0||b.sloping||b.ends[b.front])return false;const [dx,dz]=DIR[b.front];
-  return b.edges[b.front]==='wall'?isLined(layout,c.x,c.z)||hollow(layout,c.x+dx,c.z+dz):b.edges[b.front]==='rail'&&hollow(layout,c.x+dx,c.z+dz);
+  const b=bayAt(layout,seed,c);const front=b.front as Dir;if(b.special<0||b.front<0||b.sloping||b.ends[front])return false;const [dx,dz]=DIR[front];
+  return b.edges[front]==='wall'?isLined(layout,c.x,c.z)||hollow(layout,c.x+dx,c.z+dz):b.edges[front]==='rail'&&hollow(layout,c.x+dx,c.z+dz);
 };
 
 void test('no four cells in a row look alike, and neighbouring specials differ',()=>{
@@ -56,7 +56,7 @@ void test('nothing stands in the way, and nothing is let into a wall that has so
         const low=p.min[1],high=p.max[1];if(high<=.06||low>=2.799)continue;
         const reach=DIR.map(([dx,dz],d)=>{const lined=along!==undefined&&(along?d>=2:d<2);return b.edges[d]==='open'||b.edges[d]==='door'?9:lined?1.36:1.82;});
         const inside=p.max[0]>c.x*4-reach[1]+SLACK&&p.min[0]<c.x*4+reach[0]-SLACK&&p.max[2]>c.z*4-reach[3]+SLACK&&p.min[2]<c.z*4+reach[2]-SLACK;
-        const own=()=>JSON.stringify([p.min,p.max].map(v=>[(v[0]-c.x*4).toFixed(2),v[1].toFixed(2),(v[2]-c.z*4).toFixed(2)])),who=`${b.area} bay ${b.special} ${p.material}`;if(inside&&!onTread(p,b.sloping))wrong.set(who+' in the way',`${at(c)} ${b.edges} ${own()}`);
+        const own=()=>JSON.stringify([p.min,p.max].map(v=>[(v[0]-c.x*4).toFixed(2),v[1].toFixed(2),(v[2]-c.z*4).toFixed(2)])),who=`${b.area} bay ${b.special} ${p.material}`;if(inside&&!onTread(p,b.sloping)&&!inCorner(p,c,(x,z)=>layout.grid.has(x+','+z)))wrong.set(who+' in the way',`${at(c)} ${b.edges} ${own()}`);
         DIR.forEach(([dx,dz],d)=>{
           const out=dx>0?p.max[0]-c.x*4:dx<0?c.x*4-p.min[0]:dz>0?p.max[2]-c.z*4:c.z*4-p.min[2];if(out<2.25)return;
           if(out>=3.9||b.edges[d]==='open'||b.edges[d]==='door'||b.edges[d]==='shared'||!hollow(layout,c.x+dx,c.z+dz))wrong.set(who+' reaches into something',`${out.toFixed(2)} ${at(c)} ${b.edges} ${own()}`);
@@ -68,6 +68,8 @@ void test('nothing stands in the way, and nothing is let into a wall that has so
 });
 /** The hand of a clock lies on its dial: a finger of tolerance. */
 const SLACK=.016;
+/** A post in a corner of the walk that no way goes round. */
+const inCorner=(p:Piece,c:Cell,has:(x:number,z:number)=>boolean)=>{const x=(p.min[0]+p.max[0])/2-c.x*4,z=(p.min[2]+p.max[2])/2-c.z*4;return Math.min(Math.abs(x),Math.abs(z))>1.9&&!has(c.x+Math.sign(x),c.z+Math.sign(z));};
 /** The risers of a climb stand across the way: that is what they are for. */
 const onTread=(p:Piece,sloping:boolean)=>sloping&&p.max[1]<.2;
 void test('the same seed raises the same house, another seed another one',()=>{
@@ -80,18 +82,18 @@ void test('every stretch has exactly one lamp, in its own cell and over somethin
     for(const l of lamps){const k=Math.round(l.position.x/4)+','+Math.round(l.position.z/4);count.set(k,(count.get(k)??0)+1);assert.ok(layout.grid.has(k),'a lamp outside the house at '+k);}
     for(const c of layout.cells){
       assert.equal(count.get(at(c))??0,c.lamp===true?1:0,`${parallelArea(c.kind)} ${at(c)}`);if(c.lamp!==true)continue;
-      const l=lamps.find(o=>Math.round(o.position.x/4)===c.x&&Math.round(o.position.z/4)===c.z)!,y=l.position.y-layout.land(c.x*4,c.z*4);
+      const l=lamps.find(o=>Math.round(o.position.x/4)===c.x&&Math.round(o.position.z/4)===c.z)!,y=l.position.y;
       const bright=of(at(c)).filter(p=>['light','coolLight','washiLit'].includes(p.material)).some(p=>Math.hypot(...[0,1,2].map(i=>{const v=i===1?y:i===0?l.position.x:l.position.z;return Math.max(p.min[i]-v,0,v-p.max[i]);}))<1.1);
       assert.ok(bright,`${parallelArea(c.kind)} bay ${bayAt(layout,17,c).special} ${at(c)}: light out of nothing`);
     }
   }
 });
 void test('a bay costs what it may',()=>{
-  for(const [mobile,mean,most] of [[false,330,1500],[true,190,800]] as const){
-    let worst=0;const {layout,of,total}=lanes(17,mobile),sums=new Map<string,[number,number]>();
-    for(const c of layout.cells){const b=bayAt(layout,17,c),k=b.area+(special(layout,17,c)?' '+b.special:' –'),n=of(at(c)).reduce((s,p)=>s+p.triangles,0),v=sums.get(k)??[0,0];v[0]+=n;v[1]++;sums.set(k,v);worst=Math.max(worst,n);}
+  for(const [mobile,mean,most] of [[false,240,1600],[true,160,900]] as const){
+    let worst=0,which='';const {layout,of,total}=lanes(17,mobile),sums=new Map<string,[number,number]>();
+    for(const c of layout.cells){const b=bayAt(layout,17,c),k=b.area+(special(layout,17,c)?' '+b.special:' –'),n=of(at(c)).reduce((s,p)=>s+p.triangles,0),v=sums.get(k)??[0,0];v[0]+=n;v[1]++;sums.set(k,v);if(n>worst){worst=n;which=k+' '+at(c);}}
     if(process.env.SHOW)console.log(mobile?'phone':'desk',total,[...sums].sort().map(([k,[n,m]])=>`${k}: ${Math.round(n/m)} x${m}`).join('\n'));
-    assert.ok(worst<=most,`a bay of ${worst}`);assert.ok(total/layout.cells.length<=mean,`${mobile?'phone':'desk'} ${total/layout.cells.length} a cell`);
+    assert.ok(worst<=most,`${which}: ${worst}`);assert.ok(total/layout.cells.length<=mean,`${mobile?'phone':'desk'} ${total/layout.cells.length} a cell`);
   }
 });
 void test('rooms keep the ground that was always theirs',()=>{

@@ -42,6 +42,8 @@ function phone(o:Out){
   o.box(t,2.36,u,1.02,.16,1.02,'civicEnamel',ALL);o.box(t,2.27,u,.80,.02,.80,'coolLight',NY);for(const s of [-1,1]){o.box(t,2.36,u+s*.515,.70,.11,.012,'coolLight',s<0?o.f.IN:o.f.OUT);}
   o.box(t,.16,u,.92,.20,.92,'civicEnamel',ALL&~PY&~NY);for(const y of [.95,1.6])for(const b of [-1,1])o.box(t,y,u+b*.44,.84,.03,.03,'steel');
   o.box(t+.24,1.28,u+.28,.30,.42,.22,'candyYellow');o.box(t+.18,1.30,u+.15,.06,.30,.06,'black');if(o.fine)figures({strip(a:number,y:number,_r:number,w:number,h:number,key:MaterialKey){o.box(a,y,u+.162,w,h,.004,key,o.f.IN);}},t+.30,1.40,0,.05,String(numberOf(o.kit.seed,0,0)),'coolLight');o.box(t,.98,u+.32,.86,.03,.22,'steel',ALL);
+  // Milky panes at the back and the sides: from afar the box is a piece of light standing on the water.
+  o.box(t,1.28,u+.445,.80,1.92,.012,'washiLit',o.f.IN|o.f.OUT);for(const s of [-1,1])o.box(t+s*.445,1.28,u,.012,1.92,.80,'parallelWindow',o.f.LEFT|o.f.RIGHT);
   o.lamp(t,2.2,1.72,'#d5e4de');
 }
 /** Traffic lights where nothing drives. Neither red nor green: only the glass in the middle is lit. */
@@ -71,10 +73,10 @@ function clocktower(o:Out){
   for(const s of [-1,1]){const lay=(g:THREE.BufferGeometry,r:number,key:MaterialKey)=>o.put(s>0?g:g.rotateY(Math.PI),t,3.32,u-s*(.095+r),key);lay(new THREE.CircleGeometry(.38,n),0,'light');for(const [turn,long,wide] of [[m/720,.21,.045],[m%60/60,.31,.03]])lay(new THREE.PlaneGeometry(wide,long).translate(0,long*.4,0).rotateZ(-turn*Math.PI*2),.006,'black');}
   o.lamp(t,3.1,1.9,DUSK);
 }
-/** A tree in a concrete box, its leaves grey in the light of the lamp under it. */
+/** A tree in a concrete box, clipped to a ball that is a little too round. */
 function tree(o:Out){
   slab(o,-.2,1.9,1.5);const u=2.85,n=o.fine?7:5;o.box(-.2,.30,u,1.5,.52,1.2,'concreteWall');o.box(-.2,.565,u,1.36,.01,1.16,'earth',PY);o.put(new THREE.CylinderGeometry(.05,.09,1.9,n,1,true),-.2,1.45,u,'hotelOak');
-  for(let i=0;i<(o.fine?5:3);i++){const a=i*2.4+o.chance*6,r=i?.36:0,g=new THREE.IcosahedronGeometry(.60-.05*i,o.fine&&i<2?2:1),p=g.getAttribute('position');for(let k=0;k<p.count;k++){const q=1+.13*Math.sin(p.getX(k)*9+i)*Math.cos(p.getZ(k)*11+p.getY(k)*7);p.setXYZ(k,p.getX(k)*q,p.getY(k)*q*.78,p.getZ(k)*q);}g.computeVertexNormals();o.put(g,-.2+Math.cos(a)*r,2.55+(i%3)*.26,u+Math.sin(a)*r,'parallelGreen');}
+  o.put(new THREE.SphereGeometry(.68,o.fine?20:12,o.fine?14:8),-.2,2.55,u,'parallelGreen');o.put(new THREE.SphereGeometry(.27,o.fine?12:8,o.fine?8:5),.28,.74,u+.2,'parallelGreen');
   post0(o,true,1.45);
 }
 /** A drinking fountain and a slide that ends over the water. */

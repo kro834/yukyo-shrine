@@ -1,6 +1,7 @@
 import {upperPartitions} from '../annex.ts';
 import {DIR} from '../corridor-plans.ts';
 import type {Cell} from '../shrine-layout.ts';
+import {SECOND_DECK} from '../vertical-layout.ts';
 import {BOAT,boatCeiling,covered,seam} from './cells.ts';
 import {buildGoods,buildLanes} from './stair-hall-goods.ts';
 import {buildHanging} from './stair-hall-hanging.ts';
@@ -23,12 +24,13 @@ export function buildHallCell(kit:Kit,c:Cell){
     const n=layout.grid.get((c.x+dx)+','+(c.z+dz));if(!n||hallCell(n))return;
     const from=covered(kit,n)?seam(kit,n)+(boatCeiling(kit,n)?BOAT.plate-.04:0):Math.min(n.h,4.2),low=Math.min(from,own),high=Math.max(from,own);if(high-low<.03)return;
     const X=x+dx*1.86,Z=z+dz*1.86;box(X,(low+high)/2,Z,dx?.28:4,high-low,dx?4:.28,L.wall,ALL&~PY&~(dx?PZ|NZ:PX|NX));
-    if(from<own){box(x+dx*1.68,low+.15,z+dz*1.68,dx?.16:4,.30,dx?4:.16,L.edge,ALL&~(dx?PZ|NZ:PX|NX));for(const s of [-1,1])box(x+(dx?dx*1.72:s*1.88),low/2,z+(dx?s*1.88:dz*1.72),.22,low,.22,L.beam,PX|NX|PZ|NZ);}
+    if(from<own){box(x+dx*1.68,low+.138,z+dz*1.68,dx?.16:4,.30,dx?4:.16,L.edge,ALL&~(dx?PZ|NZ:PX|NX));for(const s of [-1,1])box(x+(dx?dx*1.72:s*1.88),low/2,z+(dx?s*1.88:dz*1.72),.22,low,.22,L.beam,PX|NX|PZ|NZ);}
   });
 }
-/** Everything of the hall that spans more than a cell. Called once, after the floor of the gallery. */
+/** Everything of the hall that spans more than a cell, and its gallery. Called once. */
 export function* raiseStairHall(kit:Kit){
-  const L=lookOf(kit),held={ground:kit.ground,floor:kit.floor};kit.level(0);kit.ground=false;kit.floor=0;
+  const L=lookOf(kit),held={ground:kit.ground,floor:kit.floor};kit.level(0);kit.ground=false;kit.floor=U;
+  yield* gallery(kit);buildPaperRooms(kit);yield;kit.floor=0;
   buildLanes(kit,L);yield;yield* buildSoffit(kit,L);yield;buildEdges(kit,L);yield;buildColumns(kit,L);yield;
   yield* buildRailings(kit,L);yield;yield* buildScreens(kit,L,upperPartitions);yield* buildUpperWalls(kit,L);yield;
   for(const s of STAIRS)yield* buildFlight(kit,L,s);
@@ -37,11 +39,11 @@ export function* raiseStairHall(kit:Kit){
   kit.ground=held.ground;kit.floor=held.floor;
 }
 /** The boards of the gallery. The first cell of the way to the decks brings its own. */
-export function buildGallery(kit:Kit,deck:{has(key:string):boolean}){
-  const L=lookOf(kit);for(let x=12;x<=23;x++)for(let z=0;z<=8;z++)if(!overHole(x,z)&&!underFlight(x,z)&&!deck.has(x+','+z))kit.box(x*4,U-(U-SOFFIT)/2,z*4,4,U-SOFFIT,4,L.upper,PY|NY);
+function* gallery(kit:Kit){
+  const L=lookOf(kit);for(let z=0;z<=8;z++){for(let x=12;x<=23;x++)if(!overHole(x,z)&&!underFlight(x,z)&&!SECOND_DECK.grid.has(x+','+z))kit.box(x*4,U-(U-SOFFIT)/2,z*4,4,U-SOFFIT,4,L.upper,PY|NY);yield;}
 }
 /** Mats, a chest and the large lamp in both paper rooms. */
-export function buildPaperRooms(kit:Kit){
+function buildPaperRooms(kit:Kit){
   const L=lookOf(kit);for(const x of [64,76]){
     for(let dx=-4;dx<=4;dx+=2)for(const z of [4,8,12])kit.box(x+dx,U+.018,z,1.95,.036,3.95,'tatami');
     kit.lantern(x,U+2.1,8,true,9);kit.box(x,(U+2.7+TOP)/2,8,.03,TOP-U-2.7,.03,L.cap,PX|NX|PZ|NZ);

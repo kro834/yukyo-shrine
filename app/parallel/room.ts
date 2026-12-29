@@ -27,7 +27,7 @@ const PIECES:Partial<Record<ParallelArea,Piece>>={
   office:{size:[2.15,1.1,.85],build(p){
     const seed=p.kit.seed,turned=faultOf(seed)==='turned';p.box(0,.72,0,2.1,.05,1.06,'hotelOak');p.box(0,1.0,0,2.1,.52,.04,'civicEnamel');for(const s of [-1,1])p.box(s*1.0,.35,0,.05,.70,1.0,'steel',p.ROUND);
     for(const t of [-.52,.52])for(const v of p.fine?[1]:[1]){p.box(t,.96,v*.22,.44,.36,.30,'civicPaint');p.strip(t,.97,v*.375,.37,.27,'coolLight');p.box(t,.755,v*.46,.42,.02,.13,'black',PY|p.FRONT);figures({strip:(a,y,_r,w,h,key)=>p.strip(a,y,.381,w,h,key)},t,.97,0,.11,String(numberOf(seed,0,0)),'black');}
-    for(const t of [-.52,.52]){const v=.80;p.box(t,.46,v,.42,.06,.40,'black');p.box(t,.76,v+(turned?-.20:.20),.40,.40,.05,'black');p.box(t,.24,v,.05,.42,.05,'steel',p.ROUND);}
+    for(const t of [-.52,.52]){const v=.64;p.box(t,.46,v,.42,.06,.40,'black');p.box(t,.76,v+(turned?-.20:.18),.40,.40,.05,'black');p.box(t,.24,v,.05,.42,.05,'steel',p.ROUND);}
     p.box(.98,.80,-.2,.24,.10,.32,'parallelCeiling');p.lamp(0,1.25,.62,'#cfe0dc',2.4);}},
   /** A sofa in the light of a standing lamp, a table with one cup. */
   hotel:{size:[2.4,1.1,1.1],build(p){
@@ -64,9 +64,9 @@ const PIECES:Partial<Record<ParallelArea,Piece>>={
     for(const t of p.fine?[-.8,0,.8]:[-.5,.5])p.put(new THREE.SphereGeometry(.07,8,6),t,1.74,.1,'light');p.box(.8,1.0,.0,.30,.22,.26,'civicEnamel');p.put(new THREE.CircleGeometry(.10,12),.8,1.05,.135,'parallelCeiling');p.lamp(0,1.74,.45,'#f0c88c',5);}},
 };
 PIECES.garden={size:[2.7,2.7,2.1],build(p,side){
-  // A bed of moss in concrete, and in it one tree that has kept its leaves.
+  // A bed of moss in concrete, and in it one tree, clipped to a ball that is a little too round.
   p.box(0,.28,0,2.6,.56,2.6,'concreteWall');p.box(0,.57,0,2.36,.02,2.36,'moss',PY);p.put(cylinder(.07,1.5,p.fine?8:5,.12),.1*side,1.30,0,'hotelOak');
-  for(let i=0;i<(p.fine?6:3);i++){const a=i*2.4+side,g=new THREE.IcosahedronGeometry(.72-.05*i,p.fine&&i<2?2:1),q=g.getAttribute('position');for(let k=0;k<q.count;k++){const f=1+.13*Math.sin(q.getX(k)*9+i)*Math.cos(q.getZ(k)*11+q.getY(k)*7);q.setXYZ(k,q.getX(k)*f,q.getY(k)*f*.72,q.getZ(k)*f);}g.computeVertexNormals();p.put(g,.1*side+(i?Math.cos(a)*.6:0),2.15+(i%3)*.26,i?Math.sin(a)*.6:0,'parallelGreen');}
+  p.put(new THREE.SphereGeometry(.78,p.fine?20:12,p.fine?14:8),.1*side,2.35,0,'parallelGreen');p.put(new THREE.SphereGeometry(.34,p.fine?14:8,p.fine?9:6),-.6*side,.80,.55,'parallelGreen');p.put(new THREE.SphereGeometry(.26,p.fine?12:8,p.fine?8:5),.75*side,.72,-.5,'parallelGreen');
   p.box(.9,.66,.9,.16,.18,.16,'steel');p.box(.9,.79,.9,.20,.09,.20,'light');p.lamp(.9,.95,1.1,'#e8cfa4',5);}};
 /** What hangs over the middle. */
 const CROWNS:Partial<Record<ParallelArea,(kit:Kit,x:number,z:number,h:number)=>void>>={
@@ -95,5 +95,5 @@ const CROWNS:Partial<Record<ParallelArea,(kit:Kit,x:number,z:number,h:number)=>v
 export function furnishRoom(kit:Kit,room:Room,reserved:boolean){
   if(reserved)return;const area=room.themeId?.slice(9) as ParallelArea,cx=(room.x1+room.x2)*2,cz=(room.z1+room.z2)*2,dx=(room.x2-room.x1+1)*2-1.7,dz=(room.z2-room.z1+1)*2-1.7,kind=kit.layout.grid.get(Math.round(cx/4)+','+Math.round(cz/4))?.kind??'hall';
   CROWNS[area]?.(kit,cx,cz,parallelHeight(kind));const piece=PIECES[area];if(!piece)return;
-  for(const side of [-1,1] as const){const x=cx+side*dx,z=cz+side*dz;piece.build(benchAt(kit,x,z,side),side);kit.block(x,z,...piece.size);}
+  for(const side of [-1,1] as const){const x=cx+side*dx,z=cz+side*dz;const p=benchAt(kit,x,z,side);if(side>0||area==='office'||area==='service')p.lamp=()=>{};piece.build(p,side);kit.block(x,z,...piece.size);}
 }

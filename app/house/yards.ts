@@ -18,7 +18,7 @@ const /** Cells round a structure that belong to its yard: under a roof one look
 export const OPEN_ABOVE:ReadonlySet<string>=new Set(['taiko']);
 const made=new WeakMap<object,{gardens:readonly Garden[];backs:readonly GardenBack[];/** The new ones among them, and how the walls that fell for a yard are called. */own:readonly GardenBack[];fallen:ReadonlySet<string>;yards:readonly Yard[];ground:readonly {ground:number;eaves:number}[];at:ReadonlyMap<string,Yard>}>();
 const code=(x:number,z:number)=>x+','+z;
-/** The yards of a layout, none where the sky or open country closes the view. */
+/** The yards of a layout, none in パラレル and 霧嶺, whose ground runs on under everything. */
 export const yardsOf=(layout:Layout)=>raise(layout).yards;
 /** The same layout with its yards among the gardens. Asked again, it answers with the same plan. */
 export function withYards<L extends Layout>(layout:L):L{

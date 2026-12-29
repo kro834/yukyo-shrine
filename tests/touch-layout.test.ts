@@ -32,7 +32,7 @@ test('the thumb lands on nothing, the strip and the rows under it stay clear, an
  assert.equal(l.slots.use.x>l.w/2,!mirror,tag+'hand');assert.equal(m.x>l.w/2,true,'the menu stays where it is');
 }));
 test('tablets are held at the sides: the ring moves up',()=>{const l=touchLayout(1180,820,Z),p=touchLayout(1180,690,Z);assert.ok(Math.abs(l.h-l.rest.y-(p.h-p.rest.y)-.16*820)<.01);});
-test('on a large screen the name of the place stands clear of ≡',()=>{
+test('on a large screen the name of the place stands clear of the pause',()=>{
  const css=readFileSync(new URL('../app/touch.css',import.meta.url),'utf8'),room=/height>=480px[^{]*\{[^{]*\.place\{right:calc\(max\(var\(--safe-r\),(\d+)px\) \+ (\d+)px\)/.exec(css);assert.ok(room);
  for(const [w,h,right] of [[1180,820,0],[1280,720,0],[1024,768,0],[1000,1100,0],[1180,820,40]]){const m=touchLayout(w,h,{...Z,right}).slots.menu;assert.ok(Math.max(right,Number(room[1]))+Number(room[2])>=w-(m.x-m.r),`${w}x${h}`);}
 });

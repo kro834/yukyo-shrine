@@ -5,8 +5,8 @@ import {dial,drum,glazed,heap,hollow,pane,reach,surround,type Bay,type Hole,type
 function sheets(b:Bay,y0:number,y1:number,hole?:Hole){
   const {s}=b,[a,z]=reach(b);
   const piece=(t0:number,t1:number,v0:number,v1:number)=>{
-    if(t1-t0<.05||v1-v0<.05)return;if(b.low){s.face('roofMetal',t0,t1,v0,v1,b.u);return;}const n=Math.max(2,Math.round((t1-t0)/.21)&~1);
-    s.sheet('roofMetal',n,1,(i,j)=>[t0+(t1-t0)*i/n,j?v1:v0,b.u+(i&1?.030:-.020)]);
+    if(t1-t0<.05||v1-v0<.05)return;if(b.low){s.face('rust',t0,t1,v0,v1,b.u);return;}const n=Math.max(2,Math.round((t1-t0)/.21)&~1);
+    s.sheet('rust',n,1,(i,j)=>[t0+(t1-t0)*i/n,j?v1:v0,b.u+(i&1?.030:-.020)]);
   };
   if(!hole){piece(a,z,y0,y1);return;}piece(a,hole[0],y0,y1);piece(hole[1],z,y0,y1);piece(hole[0],hole[1],y0,hole[2]);piece(hole[0],hole[1],hole[3],y1);
 }

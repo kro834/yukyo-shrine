@@ -19,7 +19,7 @@ const clogs=(hung:boolean):Piece=>(kit,b,L,random)=>{
 };
 /** 菰樽: barrels wrapped in straw, given by somebody whose mark has faded. */
 const barrels:Piece=(kit,b)=>{
-  const fine=!kit.mobile,n=fine?14:8,r=.36,h=.68,one=(x:number,y:number,z:number,mark:MaterialKey)=>{b.lathe([[r*.86,0],[r,.10],[r,h-.10],[r*.88,h]],y,'linen',n,x,z);b.lathe([[r*.88,h],[0,h+.01]],y,'wood',n,x,z);for(const k of fine?[.12,.34,.56]:[.12,.56])b.lathe([[r+.004,k-.03],[r+.03,k],[r+.004,k+.03]],y,'rope',n,x,z);const f=z+r+.02;facing(b,mark,[[x-.17,y+h/2,f],[x,y+h/2-.17,f+.012],[x+.17,y+h/2,f],[x,y+h/2+.17,f+.012]],[0,0,1]);};
+  const fine=!kit.mobile,n=fine?14:8,r=.36,h=.68,one=(x:number,y:number,z:number,mark:MaterialKey)=>{b.lathe([[r*.86,0],[r,.10],[r,.14]],y,'rope',n,x,z);b.lathe([[r,.14],[r,h-.14]],y,'linen',n,x,z);b.lathe([[r,h-.14],[r,h-.10],[r*.88,h]],y,'rope',n,x,z);b.lathe([[r*.88,h],[0,h+.01]],y,'wood',n,x,z);for(const k of fine?[.12,.34,.56]:[.12,.56])b.lathe([[r+.004,k-.03],[r+.03,k],[r+.004,k+.03]],y,'rope',n,x,z);const f=z+r+.02;facing(b,mark,[[x-.17,y+h/2,f],[x,y+h/2-.17,f+.012],[x+.17,y+h/2,f],[x,y+h/2+.17,f+.012]],[0,0,1]);};
   b.box(0,.07,.62,3.2,.14,.86,'wood',ALL&~NY);
   for(let i=0;i<4;i++)one(-1.14+i*.76,.14,.62,'vermilion');for(let i=0;i<3;i++)one(-.76+i*.76,.15+h,.62,i===1?'black':'vermilion');for(let i=0;i<2;i++)one(-.38+i*.76,.16+h*2,.62,'vermilion');
   return [3.2,1.06,2.3];

@@ -1,6 +1,6 @@
 import type {MapSketch,OpenGates} from './map-sketch.ts';
 import type {Obstacle} from './movement.ts';
-import {segmentHits} from './spatial.ts';
+import {hypot2,segmentHits} from './spatial.ts';
 /** 絵図: what the visitor remembers of the house. A storey is a sheet of 4 m cells; a cell is blank, thin (seen, read or copied) or dark (walked). Whoever draws the sheet
  * learns nothing else: there is no word here for a mask, and none may be added. */
 type Hue='blue'|'red'|'gold';type Floor=0|1|2;type Rect={x1:number;x2:number;z1:number;z2:number};
@@ -165,10 +165,10 @@ export class MapMemory{
  lit(index:number,reading:{count:number;lean:number|null},linked:readonly number[]=[]){if(!this.lanterns[index])return;this.said.set(index,{count:reading.count,lean:reading.lean});for(const i of linked)if(this.lanterns[i]&&!this.said.has(i))this.said.set(i,{count:null,lean:null});}
  /** One glance, a few times a second. `burning` tells of each lantern whether it burns now; one that was put out is only noticed here. */
  look(view:Point&{yaw:number;floor:number},things:Iterable<MapThing>,burning:(index:number)=>boolean,clear:(a:Point,b:Point)=>boolean){
-  const ax=-Math.sin(view.yaw),az=-Math.cos(view.yaw),sees=(p:Point,reach:number)=>{const dx=p.x-view.x,dz=p.z-view.z,d=Math.hypot(dx,dz);return d<=reach&&(d<NOTICED.feel||(ax*dx+az*dz)>=NOTICED.view*d)&&clear(view,p);};
+  const ax=-Math.sin(view.yaw),az=-Math.cos(view.yaw),sees=(p:Point,reach:number)=>{const dx=p.x-view.x,dz=p.z-view.z,d=hypot2(dx,dz);return d<=reach&&(d<NOTICED.feel||(ax*dx+az*dz)>=NOTICED.view*d)&&clear(view,p);};
   for(const t of things){
    if(this.seen.has(t.id)||Math.abs(t.floor-view.floor)>=1)continue;const far=t.kind==='altar'||t.kind==='station'||t.kind==='plate'?NOTICED[t.kind]:NOTICED.thing;
-   if(sees(t,far)||t.cells&&Math.hypot(t.x-view.x,t.z-view.z)<far+12&&t.cells.some(c=>sees({x:c.x*4,z:c.z*4},far)))this.seen.add(t.id);
+   if(sees(t,far)||t.cells&&hypot2(t.x-view.x,t.z-view.z)<far+12&&t.cells.some(c=>sees({x:c.x*4,z:c.z*4},far)))this.seen.add(t.id);
   }
   if(view.floor<1)this.lanterns.forEach((l,i)=>{const old=this.said.get(i);if(old&&(old.count===null||burning(i))||!sees(l,NOTICED.lantern))return;this.said.set(i,{count:null,lean:null});});
  }

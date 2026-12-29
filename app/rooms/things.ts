@@ -1,5 +1,5 @@
 import type {MaterialKey} from '../world-materials.ts';
-import {ALL,NY,flowing,slack,type Craft,type Pose,type V} from './craft.ts';
+import {ALL,NY,PY,PZ,flowing,slack,type Craft,type Pose,type V} from './craft.ts';
 import type {Nook,Setting} from './setting.ts';
 import {STRETCH} from './setting.ts';
 
@@ -7,14 +7,15 @@ import {STRETCH} from './setting.ts';
 
 /** Something stuffed: a futon, a cushion, a pillow. Its edge bulges and its top gives way in the middle. */
 export function pad(c:Craft,w:number,h:number,d:number,key:MaterialKey,at:Pose={},sag=.18){
-  const n=c.fine?20:12,ring=(share:number,y:number,k:number):V=>{const a=share*Math.PI*2,x=Math.cos(a),z=Math.sin(a),f=.34;return [Math.sign(x)*Math.abs(x)**f*w/2*k,y,Math.sign(z)*Math.abs(z)**f*d/2*k];};
+  const n=c.fine?16:10,ring=(share:number,y:number,k:number):V=>{const a=share*Math.PI*2,x=Math.cos(a),z=Math.sin(a),f=.34;return [Math.sign(x)*Math.abs(x)**f*w/2*k,y,Math.sign(z)*Math.abs(z)**f*d/2*k];};
   const rows:[number,number][]=c.fine?[[.90,0],[1,h*.32],[1,h*.66],[.93,h*.94],[.62,h*(1-sag*.4)],[.02,h*(1-sag)]]:[[.92,0],[1,h*.5],[.90,h*.95],[.02,h*(1-sag)]];
-  c.pose(at,()=>c.sheet(n,rows.length-1,(u,v)=>{const [k,y]=rows[Math.round(v*(rows.length-1))];return ring(-u,y,k);},key,true));
+  c.pose(at,()=>c.sheet(n,rows.length-1,(u,v)=>{const [k,y]=rows[Math.round(v*(rows.length-1))];return ring(u,y,k);},key,true));
 }
 /** A wooden clog, heel towards +z. `far`: only what one sees of it from a few steps away. */
 export function clog(c:Craft,at:Pose,strap:MaterialKey='red',far=false){
   c.pose(at,()=>{
-    c.box(0,.062,0,.092,.02,.225,'wood',ALL&~(far?NY:0));for(const z of far?[.055]:[-.055,.055])c.box(0,.026,z,.086,.052,.022,'wood',ALL&~NY);
+    if(far&&!c.fine){c.box(0,.042,0,.092,.06,.225,'wood',ALL&~NY);c.sheet(1,1,(u,v)=>[(u-.5)*.085*v,.076+.03*v,-.07+.10*v],strap,true);return;}
+    c.box(0,.062,0,.092,.02,.225,'wood',ALL&~(far?NY:0));for(const z of far?[-.055]:[-.055,.055])c.box(0,.026,z,.086,.052,.022,'wood',far?ALL&~NY&~PY&~PZ:ALL&~NY);
     if(!far)for(const s of [-1,1])c.limb([[0,.074,-.068],[s*.030,.104,-.01],[s*.036,.074,.05]],.007,3,strap,false);
     else c.sheet(2,1,(u,v)=>[(u-.5)*.08*v,.076+.03*v,-.07+.10*v],strap,true);
   });
@@ -77,7 +78,7 @@ const against=(c:Nook,x:number,w:number,d:number,h:number,make:()=>void,solid=tr
 export const TRIFLES={
   chest:((r,c,x)=>against(c,x,1.06,.46,1,()=>chest(c,{ry:0},1,r.between(.8,1.1)))) as Trifle,
   leaves:((r,c,x)=>against(c,x,1.5,.34,1.9,()=>{for(let i=0;i<3;i++)leaf(c,{x:-.32+i*.3+r.between(-.05,.05),z:.10-i*.10,rx:.075+i*.012},.86,1.84,i===1?'plaster':'paper',i!==1);})) as Trifle,
-  cushions:((r,c,x)=>against(c,x,.6,.6,.7,()=>{const n=7;for(let i=0;i<n;i++)pad(c,.54,.09,.54,(['red','linen','tatamiTrim'] as const)[(i*2+1)%3],{x:r.between(-.02,.02),y:i*.082,z:r.between(-.02,.02),ry:r.between(-.12,.12)});})) as Trifle,
+  cushions:((r,c,x)=>against(c,x,.6,.6,.7,()=>{const n=c.fine?6:5;for(let i=0;i<n;i++)pad(c,.54,.09,.54,(['red','linen','tatamiTrim'] as const)[(i*2+1)%3],{x:r.between(-.02,.02),y:i*.082,z:r.between(-.02,.02),ry:r.between(-.12,.12)});})) as Trifle,
   mats:((r,c,x)=>against(c,x,1.3,.36,1.9,()=>{for(let i=0;i<3;i++)c.pose({x:-.36+i*.36,z:.02-.03*i,rx:.07,rz:r.between(-.05,.05)},()=>{c.lathe([[0,0],[.14,.0],[.145,.05],[.145,1.75],[.12,1.8],[0,1.8]],c.fine?11:7,'tatami');for(const y of [.45,1.3])c.hoop(.148,.012,'rope',{y},c.fine?10:6,3);});})) as Trifle,
   umbrellas:((r,c,x)=>against(c,x,.7,.4,1,()=>{c.lathe([[.16,0],[.21,.08],[.17,.42],[.19,.5],[.155,.5],[.13,.1]],c.fine?12:8,'pottery');for(let i=0;i<4;i++)c.pose({x:(i-1.5)*.05,z:.03*(i%2),y:.08,rz:(1.5-i)*.09+r.between(-.03,.03),rx:.06},()=>{c.lathe([[.012,0],[.055,.10],[.032,.66],[.014,.72]],6,(['red','paper','black','paper'] as const)[i]);c.pole([0,.7,0],[0,1.0,0],.011,'wood',5);});})) as Trifle,
   buckets:((r,c,x)=>against(c,x,.9,.42,.6,()=>{pail(c,{x:-.24});pail(c,{x:.2,z:.02,ry:.6});pail(c,{x:-.02,y:.27,z:-.02,ry:1.1,rx:r.between(-.03,.03)},{bail:false});})) as Trifle,
@@ -86,8 +87,8 @@ export const TRIFLES={
 };
 /** One or two of them, at a wall that has room for it. */
 export function trifles(r:Setting,names:readonly (keyof typeof TRIFLES)[],share=.75){
-  for(const c of r.corners()){
-    if(!r.chance(share))continue;const make=TRIFLES[names[Math.floor(r.random()*names.length)]],x=r.between(1.1,STRETCH-.95);
+  for(const [i,c] of r.corners().entries()){
+    if(!r.chance(share)||i&&!r.fine&&r.hw*r.hd>50)continue;const make=TRIFLES[names[Math.floor(r.random()*names.length)]],x=r.between(1.1,STRETCH-.95);
     if(c.x)make(r,c,x);
   }
 }

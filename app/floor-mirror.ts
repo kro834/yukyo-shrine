@@ -30,7 +30,7 @@ export function floorMirrorUniforms():FloorMirrorUniforms{const t=new THREE.Data
 /** Wet and polished floors: puddles flatten the stone, and the room is seen upside down in both. */
 export function floorSheen(material:THREE.MeshStandardMaterial,uniforms:FloorMirrorUniforms,mirror:boolean){
  const sheen=FLOOR_SHEEN[material.name];if(!sheen)return false;const f=(v:number)=>v.toFixed(3);
- return composeFinish(material,'floor-sheen-v3-'+(mirror?'m':'d')+[sheen.polish,sheen.blur,sheen.puddles].join('-'),shader=>{
+ return composeFinish(material,'floor-sheen-v4-'+(mirror?'m':'d')+[sheen.polish,sheen.blur,sheen.puddles].join('-'),shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.fragmentShader=shader.fragmentShader
    .replace('#include <common>',`#include <common>
@@ -51,13 +51,19 @@ float floorPatch(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix
   // dull and mirror catches every lamp in the room and would draw a glowing line round the puddle.
   float damp=floorUp*smoothstep(${f(1-sheen.puddles-.07)},${f(1-sheen.puddles+.04)},pool),shore=.016+.45*max(floorStep.x,floorStep.y);
   floorWet=floorUp*smoothstep(0.0,shore,pool-${f(1-sheen.puddles+.03)});
-  diffuseColor.rgb*=mix(1.0,.55,damp)*mix(1.0,.42,floorWet);roughnessFactor=mix(roughnessFactor,.07,floorWet*floorWet);normal=normalize(mix(normal,nonPerturbedNormal,max(damp*.5,floorWet*.98)));
+  diffuseColor.rgb*=mix(1.0,.55,damp)*mix(1.0,mix(.68,.42,floorPlane.y),floorWet);roughnessFactor=mix(roughnessFactor,.07,floorWet*floorWet);normal=normalize(mix(normal,nonPerturbedNormal,max(damp*.5,floorWet*.98)));
  }`:''}
  ${sheen.polish>0?`roughnessFactor=mix(roughnessFactor,roughnessFactor*${f(1-sheen.polish*.55)},floorUp);`:''}`);
   // The map knows one lamp a place, standing between the real ones. Where the water shows the room itself, that lamp must not shine back
   // from it as well: a second picture of something that is not there. Nor may the last hair of the shore shine, for the reason above.
   if(sheen.puddles>0)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
- {float shore=4.0*floorWet*(1.0-floorWet),still=(1.0-.97*shore)*(1.0-${mirror?'.9*floorWet*floorPlane.y':'0.0'});material.specularColor*=still;material.specularColorBlended*=still;material.specularF90*=still;}`);
+ {float still=max(1.0-smoothstep(0.0,.08,floorWet),smoothstep(.95,1.0,floorWet))*(1.0-${mirror?'.9*floorWet*floorPlane.y':'0.0'});material.specularColor*=still;material.specularColorBlended*=still;material.specularF90*=still;}`);
+  // Without a picture of the room water would be a hole in the floor. At a flat angle it shows the haze at the end of the view.
+  if(sheen.puddles>0)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+#ifdef USE_FOG
+ outgoingLight+=fogColor*(floorWet*(1.0-floorPlane.y)*(.08+1.3*pow(1.0-clamp(dot(nonPerturbedNormal,normalize(vViewPosition)),0.0,1.0),4.0)));
+#endif
+#include <opaque_fragment>`);
   if(mirror)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`{
   float held=floorUp*floorPlane.y*(1.0-smoothstep(.10,.22,abs(floorAt.y-floorPlane.x)));
   if(held>0.0){

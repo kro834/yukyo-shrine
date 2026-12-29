@@ -56,8 +56,9 @@ function shaft(kit:Kit,b:Bench,L:Look,x:number,z:number,y0:number,y1:number,r:nu
 export function buildEdges(kit:Kit,L:Look){
   const b=table(kit),fine=!kit.mobile,rocky=L.shape==='rock';
   for(const e of [...VOID_EDGES,NORTH]){
-    along(b,e,(SOFFIT-.45+U+.02)/2,U+.02-SOFFIT+.45,.34,L.edge,0,ALL&~PY);along(b,e,U+.05,.08,.44,L.cap==='rope'?L.edge:L.cap,0,ALL);along(b,e,SOFFIT-.47,.07,.40,L.cap==='rope'?L.edge:L.cap,0,ALL&~PY);
-    if(rocky)continue;
+    along(b,e,(SOFFIT-.45+U+.02)/2,U+.02-SOFFIT+.45,.34,L.edge,0,ALL&~PY);along(b,e,U+.05,.08,.44,L.edge,0,ALL);along(b,e,SOFFIT-.47,.07,.40,L.cap==='rope'?L.edge:L.cap,0,ALL&~PY);
+    // Towards the two aisles from which one comes nothing hangs in the way: the first look goes up.
+    if(rocky||e.z1===e.z2)continue;
     // 欄間: high enough for every head, and it turns the aisles behind it into rooms of their own.
     const ew=e.z1===e.z2,l=ew?e.x2-e.x1:e.z2-e.z1,low=SOFFIT-1.35;along(b,e,low,.12,.13,L.beam,0,ALL);
     const n=Math.round(l/(fine?.4:1));for(let i=1;i<n;i++){const t=i*l/n;b.box(ew?e.x1+t:e.x1,(low+SOFFIT-.5)/2,ew?e.z1:e.z1+t,ew?.045:.05,SOFFIT-.5-low,ew?.05:.045,L.bars==='glass'?L.beam:L.bars,ew?SIDES:SIDES);}
@@ -136,11 +137,10 @@ export function buildNeckGate(kit:Kit,L:Look){
 export function buildHallLamps(kit:Kit,L:Look){
   const b=table(kit);
   for(const [x,z,power] of [[60,2,5],[72,8,4],[84,2,5],[48,12,5],[48,26,5],[92,12,5],[92,26,5],[62,30,5],[74,30,5],[56,2,4],[80,40,5],[76,50,5],[84,46,4]] as const)hallLamp(kit,b,L,x,HEADROOM,z,z>34?LOW:SOFFIT,power);
-  for(const [x,z] of [[66,14],[74,14],[66,26],[74,26]] as const)hallLamp(kit,b,L,x,2.62,z+(z<20?.62:-.62),0,6);
-  for(const [x,z] of [[66,14],[74,14],[66,26],[74,26]] as const){const s=z<20?1:-1;b.box(x,2.98,z+s*.42,.06,.06,.5,L.beam,ALL);}
   for(const [x,z] of [[56,16],[56,24],[84,16],[84,24]] as const)hallLamp(kit,b,L,x,U+2.45,z,TOP,5);
   for(const [x,z] of [[48,2],[48,16],[92,2],[92,16],[70,0],[48,30],[92,30],[60,0],[80,0]] as const)hallLamp(kit,b,L,x,U+2.5,z,TOP,5);
   for(const [x,z] of [[62,28],[70,28],[74,32]] as const)hallLamp(kit,b,L,x,U+2.45,z,TOP,5);
   b.done();
-  kit.fixture(MID.x-5,TOP-.5,MID.z,L.moon,UPPER_HEIGHT,0,L.moonPower);kit.fixture(MID.x+5,TOP-.5,MID.z,L.moon,UPPER_HEIGHT,0,L.moonPower);
+  // The night that falls through the roof. It is hung low enough to end on the ground and not on the gallery.
+  for(const x of [-7,7])for(const z of [-2.6,2.6])kit.fixture(MID.x+x,6.7,MID.z+z,L.moon,UPPER_HEIGHT,0,L.moonPower/2);
 }

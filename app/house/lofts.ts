@@ -37,13 +37,13 @@ export function* raiseLofts(kit:Kit):Generator<void>{
       s.level(rect,floor);s.into(kit,ROOF[stage]!,kit.hotel?1/3:.4);s.level(rect,lid,false);s.into(kit,LID[stage]!,kit.hotel?.5:.38);
       roofThings(kit,x,z,floor);
       for(const d of [0,1,2,3] as const){
-        const u=x+DIR[d][0],v=z+DIR[d][1],k=code(u,v);if(cells.has(k))continue;const f=edgeFrame(kit,x,z,d),i=layout.structures.at(u,v),g=gardens.get(k),
-          // Towards the tower the roof ends in an eave; over water and moss the space goes on up to the lid that hangs there.
-          own=i>=0&&layout.structures.placed[i]===p,low=own?floor:g?Math.max(floor,lidOf(kit,g)):floor,wall=(u0:number,y0:number,y1:number,out:boolean,key:MaterialKey)=>{const e=out?1:-1,[a,b]=f.point(2*e,u0),[c,q]=f.point(-2*e,u0);s.upright(a,b,c,q,y0,y1);s.into(kit,key,scale);};
-        if(own||g)wall(2.01,Math.min(floor,crest(layout,x,z)+3.3),floor,true,ROOF[stage]!);
+        const u=x+DIR[d][0],v=z+DIR[d][1],k=code(u,v);if(cells.has(k))continue;const f=edgeFrame(kit,x,z,d),i=layout.structures.at(u,v),
+          // Towards the tower the roof ends in an eave; over a yard the front of the house goes up to its lid, and this is the other side of it.
+          own=i>=0&&layout.structures.placed[i]===p,wall=(u0:number,y0:number,y1:number,out:boolean,key:MaterialKey)=>{const e=out?1:-1,[a,b]=f.point(2*e,u0),[c,q]=f.point(-2*e,u0);s.upright(a,b,c,q,y0,y1);s.into(kit,key,scale);};
+        if(own)wall(2.01,Math.min(floor,crest(layout,x,z)+3.3),floor,true,ROOF[stage]!);
         if(own){f.box(0,floor+.03,1.97,4,.22,.16,'dark',f.IN|f.OUT|PY|NY);continue;}
-        if(lid-low>.05)wall(1.98,low-.02,lid,false,WALL[stage]!);
-        if(g)continue;f.box(0,floor+.1,1.92,4,.2,.1,kit.stage==='abyss'?'rock':'dark',f.IN|PY);
+        wall(1.98,floor-.02,lid,false,WALL[stage]!);
+        f.box(0,floor+.1,1.92,4,.2,.1,kit.stage==='abyss'?'rock':'dark',f.IN|PY);
         if(kit.hotel)for(let y=floor+1,row=0;y+1.9<lid;y+=2.75,row++)windowBay(kit,f,y,chance(x*3+d,z,row+77)<.4,2.2);
         else if(kit.gothic)folds(kit,f,floor,lid);
       }

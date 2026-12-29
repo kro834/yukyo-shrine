@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type {Room} from '../shrine-layout.ts';
 import {buildHorrorArea} from '../horror-areas.ts';
+import {overhead} from '../opera/overhead.ts';
 import {buildHotelRoom,type HotelBed} from '../hotel-scenery.ts';
 import {buildMountainRoom} from '../mountain-scenery.ts';
 import {furnishRoom} from '../parallel/room.ts';
 import {buildCircusRoom} from '../circus-rooms.ts';
 import {propFootprint,type ScannedPlacement} from '../scanned-props.ts';
 import {buildChest,secondPiece} from './stores.ts';
+import {furnish} from '../rooms/index.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import type {Kit} from '../build-kit.ts';
 
@@ -46,10 +48,12 @@ export function buildRoom(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
   if(parallel){furnishRoom(kit,room,altarRoom);return;}
   if(mountain){buildMountainRoom(kit,room,altarRoom);return;}
   if(circus){buildCircusRoom(room,add,block,circusFixture,altarRoom);return;}
-  if(room.themeId){kit.roomProps=room.themeId.startsWith('orchestra-');buildHorrorArea(room,{box,cylinder,fixture,block,jar,second:(x,z,w,d,h)=>{const number=Number(room.id.slice(-2)),piece=secondPiece(number);piece?.(kit,{x,z,w,d,h,seed:kit.seed^number*7919});return !!piece;}},altarRoom);kit.roomProps=false;return;}
+  if(furnish(kit,room,altarRoom))return;
+  if(room.themeId){kit.roomProps=room.themeId.startsWith('orchestra-');buildHorrorArea(room,{box,cylinder,fixture,block,jar,second:(x,z,w,d,h)=>{const number=Number(room.id.slice(-2)),piece=secondPiece(number);piece?.(kit,{x,z,w,d,h,seed:kit.seed^number*7919});return !!piece;}},altarRoom);kit.roomProps=false;if(gothic&&!altarRoom)overhead(kit,room);return;}
   if(altarRoom)return;
   const cx=(room.x1+room.x2)*2,cz=(room.z1+room.z2)*2;
   lantern(cx,room.h-.7,cz,room.h>=3.7);box(cx,room.h-.2,cz,.03,.8,.03,'dark');
+  if(gothic)overhead(kit,room);
   if(room.id.startsWith('expansion-')){
     const number=Number(room.id.slice(-2)),theme=(number-1)%9;
     const accents:MaterialKey[]=['steel','gold','red','stone','wood','water','paper','dark','gold'];

@@ -46,7 +46,7 @@ function costumes(f:EdgeFrame,w:number,random:()=>number){
     const ivory=(k+free)%3===0;f.put(g.translate(t,y+.012-long,-w+.075),ivory?'circusIvory':'circusRed');
     for(const s of [-1,1]){
       f.put(limb([[t+s*.19,y-.09,-w+.075],[t+s*.265,y-.30,-w+.08],[t+s*.275,y-.56,-w+.075]],i=>[.058,.056,.046][i],6,{coat:'metre'},true),ivory?'circusIvory':'circusRed');
-      f.put(limb([[t+s*.075,y-.03,-w+.108],[t+s*.012,y-.25,-w+.112]],()=>.012,3,{coat:'metre'}),'circusBrass');f.box(t+s*.175,y-.062,w-.08,.11,.02,.085,'circusBrass',ALL);
+      f.put(limb([[t+s*.075,y-.03,-w+.108],[t+s*.012,y-.25,-w+.112]],()=>.012,3,{coat:'metre'}),'circusBrass');f.put(new THREE.BoxGeometry(.11,.016,.06).rotateZ(-s*.42).translate(t+s*.165,y-.050,-w+.085),'circusBrass');
     }
     for(let b=0;b<4;b++)f.box(t,y-.20-b*.085,w-.112,.21-b*.025,.016,.012,'circusBrass',ALL);
   }

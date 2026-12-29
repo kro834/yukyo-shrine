@@ -20,7 +20,7 @@ export const horrorArea=(id?:string)=>NEW_HORROR_AREAS.find(t=>t.id===id)??outer
 type Builder=OuterBuilder&{jar?:(x:number,y:number,z:number)=>void;second?:(x:number,z:number,w:number,d:number,h:number)=>boolean};
 /** Shared material batches, recessed corners and overhead motifs keep all doors clear. */
 export function buildHorrorArea(r:Room,b:Builder,reserved=false){
- if(buildErrorRoom(r,b,reserved))return;
+ if(buildErrorRoom(r,b))return;
  const orchestra=ORCHESTRA_ROOMS.find(t=>t.id===r.themeId);
  if(orchestra){
   const x=(r.x1+r.x2)*2,z=(r.z1+r.z2)*2;

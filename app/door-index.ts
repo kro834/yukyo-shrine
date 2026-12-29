@@ -1,4 +1,4 @@
-import {segmentHits} from './spatial.ts';
+import {hypot2,segmentHits} from './spatial.ts';
 import type {Obstacle} from './movement.ts';
 import type {DoorSpec} from './shrine-layout.ts';
 const SIZE=128,HALF=64,METRES=8;
@@ -21,7 +21,7 @@ export class DoorIndex{
   const wide=reach+this.widest,x1=bin(x-wide),x2=bin(x+wide),z1=bin(z-wide),z2=bin(z+wide),aheadX=-Math.sin(yaw),aheadZ=-Math.cos(yaw);let found=-1,best=reach;
   for(let a=x1;a<=x2;a++)for(let i=this.first[a*SIZE+z1],end=this.first[a*SIZE+z2+1];i<end;i++){
    const id=this.order[i],d=this.specs[id];if(!(Math.abs((d.floor??0)-floor)<.5))continue;
-   const e=this.edge[id],px=d.alongX?Math.max(d.x-e,Math.min(d.x+e,x)):d.x,pz=d.alongX?d.z:Math.max(d.z-e,Math.min(d.z+e,z)),dx=px-x,dz=pz-z,dist=Math.hypot(dx,dz);
+   const e=this.edge[id],px=d.alongX?Math.max(d.x-e,Math.min(d.x+e,x)):d.x,pz=d.alongX?d.z:Math.max(d.z-e,Math.min(d.z+e,z)),dx=px-x,dz=pz-z,dist=hypot2(dx,dz);
    if(!(dist<best||dist===best&&found>id)||dist>=1.5&&!((aheadX*dx+aheadZ*dz)/dist>.15)||segmentHits(walls,x,z,px,pz))continue;
    found=id;best=dist;
   }
@@ -31,7 +31,7 @@ export class DoorIndex{
  around(x:number,z:number,floor:number,radius:number,visit:(index:number)=>void):void{
   const x1=bin(x-radius),x2=bin(x+radius),z1=bin(z-radius),z2=bin(z+radius);
   for(let a=x1;a<=x2;a++)for(let i=this.first[a*SIZE+z1],end=this.first[a*SIZE+z2+1];i<end;i++){
-   const id=this.order[i],d=this.specs[id];if(Math.abs((d.floor??0)-floor)<.5&&Math.hypot(d.x-x,d.z-z)<=radius)visit(id);
+   const id=this.order[i],d=this.specs[id];if(Math.abs((d.floor??0)-floor)<.5&&hypot2(d.x-x,d.z-z)<=radius)visit(id);
   }
  }
 }

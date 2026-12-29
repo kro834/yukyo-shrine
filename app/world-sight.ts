@@ -1,6 +1,7 @@
 import type {createSectorLayout} from './sector-layout.ts';
 import type {StageId} from './stage-profile.ts';
 import {atOnce} from './build-progress.ts';
+import type {NightField} from './lamp-field.ts';
 import {NIGHT_LIGHT,raiseNight,type Night,type NightAt} from './open-air.ts';
 import {Sightlines,type SightDoor} from './sightlines.ts';
 import {HIGH_STAIRS,SECOND_DECK,THIRD_DECK} from './vertical-layout.ts';
@@ -47,8 +48,8 @@ export function openAloft(stage:StageId,layout:Pick<Layout,'grid'|'plan'>):reado
 /** Where moon and sky reach the ground: gardens, bridges and lanes without a roof, and the cells behind an open rail.
  * Null where no garden lies under the sky: without gardens the sky of `sight` alone decides, and under the rock of 深淵 or the
  * ceilings of オーケストラ and ウルトラリアル there is none. */
-export const nightOver=(layout:Layout,sight:Sightlines):Night|null=>atOnce(raiseNightOver(layout,sight));
-export function* raiseNightOver(plain:Layout,sight:Sightlines):Generator<void,Night|null>{
+export const nightOver=(layout:Layout,sight:Sightlines):NightField|null=>atOnce(raiseNightOver(layout,sight));
+export function* raiseNightOver(plain:Layout,sight:Sightlines):Generator<void,NightField|null>{
  const layout=withYards(plain),index=(x:number,z:number)=>(z-sight.minZ)*sight.columns+x-sight.minX,{plan}=layout;
  // A cloth hangs over the alleys and fields of サーカス.
  if(!plan.gardens.some(g=>g.sky))return null;
@@ -60,7 +61,7 @@ export function* raiseNightOver(plain:Layout,sight:Sightlines):Generator<void,Ni
 /** The open end of a roofed way. `raiseNight` lets the moon in over rails only, so a covered bridge that runs on without a roof
  * began to be dark along a ruler, with nothing there to throw that shadow. Under the edge of a roof moon and sky go on: as far as
  * the edge lets the ray in, and as far as whatever shades the open boards before it. */
-function throughEnds(night:Night,{grid,relief}:Pick<Layout,'grid'|'relief'>,sight:Sightlines):Night{
+function throughEnds(night:Night,{grid,relief}:Pick<Layout,'grid'|'relief'>,sight:Sightlines):NightField{
  const L=NIGHT_LIGHT,flat=Math.hypot(L.x,L.z),hx=L.x/flat,hz=L.z/flat,climb=L.y/flat,far:NightAt={low:0,high:0,sky:0},open=new Set<string>(),ends=new Map<string,number[]>(),reached=new Set<string>();
  const index=(x:number,z:number)=>(z-sight.minZ)*sight.columns+x-sight.minX,way=(d:number)=>d<2?hx:hz,wall=(x:number,z:number,d:number)=>d===0?sight.walledEast(index(x,z)):d===1?sight.walledEast(index(x-1,z)):d===2?sight.walledSouth(index(x,z)):sight.walledSouth(index(x,z-1));
  for(const c of grid.values())if(night.asked(c.x,c.z)&&night.read(c.x*4,c.z*4,far).sky===1)open.add(c.x+','+c.z);
@@ -84,7 +85,7 @@ function throughEnds(night:Night,{grid,relief}:Pick<Layout,'grid'|'relief'>,sigh
   }
   return out;
  };
- return {...night,asked:(x,z)=>night.asked(x,z)||reached.has(x+','+z),read};
+ return {...night,boards:(x,z)=>grid.get(x+','+z)?.section==='bridge',asked:(x,z)=>night.asked(x,z)||reached.has(x+','+z),read};
 }
 /** East, west, south, north; and how much of the sky is left right under the edge of a roof. */
 const STEPS=[[1,0],[-1,0],[0,1],[0,-1]] as const,UNDER_EDGE=.8;

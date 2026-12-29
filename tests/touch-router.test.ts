@@ -95,7 +95,7 @@ test('pause, rotation and system gestures leave nothing held, and every press th
  const n=make();n.down(1,P.slots.light.x,P.slots.light.y,0);n.up(1,.03);n.clear();assert.deepEqual(n.take(),[],'a press nobody has heard of needs no release');
  const lost=make();lost.down(1,P.slots.use.x,P.slots.use.y,0);drain(lost,.02,.1);lost.down(1,300,300,2);assert.deepEqual(lost.take(),[release('use')],'the same finger again: its lift was lost');
  const start=make();start.down(1,P.slots.burst.x,P.slots.burst.y,0);start.down(2,90,680,0);start.move(2,90,620,.02);start.disarm();assert.deepEqual(drain(start,.1,.4),[]);assert.ok(start.stick.z<0,'the thumb that began the game walks on');
- const menu=make(P,state({enabled:{menu:true}}));menu.down(1,P.slots.menu.x,P.slots.menu.y,0);menu.disarm();assert.deepEqual(drain(menu,.02,.1),[press('menu')],'≡ was a key before the night began');
+ const menu=make(P,state({enabled:{menu:true}}));menu.down(1,P.slots.menu.x,P.slots.menu.y,0);menu.disarm();assert.deepEqual(drain(menu,.02,.1),[press('menu')],'the pause was a key before the night began');
 });
 test('fingers the browser forgot are found by comparing with those on the glass',()=>{
  const f=[{id:1,x:90,y:680},{id:2,x:300,y:300},{id:3,x:210,y:640}];assert.deepEqual(strays(f,[]),[1,2,3]);assert.deepEqual(strays(f,[{x:301,y:310},{x:95,y:660}]),[3]);assert.deepEqual(strays(f,[{x:0,y:0},{x:1,y:1},{x:2,y:2}]),[]);

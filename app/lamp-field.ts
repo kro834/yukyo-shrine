@@ -24,6 +24,10 @@ type Hue=readonly [number,number,number];
 type Blocks=Map<number,Float32Array>;
 /** A difference on its way in. `lamp` is −1 for a door; otherwise the lamp goes `from` one power `to` another. */
 type Fade={change:Blocks;/** What it covers on each storey. */boxes:readonly Region[];at:number;seconds:number;share:number;lamp:number;from:number;to:number;x:number;z:number};
+/** A night that also knows where one walks on boards under the open sky: a bridge without a roof. */
+export type NightField=Night&{boards?(cx:number,cz:number):boolean};
+/** What the map writes there for the whole sky: a little less, so that the shader can tell wood from gravel. */
+export const OPEN_BOARDS=.92;
 /** Which storey a height above the local ground belongs to; the same thresholds as `lampLevelGLSL`. */
 export const storeyAt=(y:number)=>y>=9.42?2:y>=4.62?1:0;
 const shed=(power:number,hue:Hue):Hue=>[power*hue[0],power*hue[1],power*hue[2]];
@@ -67,7 +71,7 @@ export class LampField{
  /** `doors` are the very objects the sight grid was built with; the field opens and closes them by itself. `pale` pulls
   * every lamp's colour toward white. Where the ground rises, `lift` says by how much; lamps are given in heights above it.
   * `night` is asked where the sky is open; it needs the ground's layer. With `sliced` the map stays empty until `raise` has run. */
- constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:(x:number,z:number,floor?:number)=>number,night?:Night,sliced=false){
+ constructor(sight:Sightlines,lamps:readonly FieldLamp[],doors:SightDoor[]=[],texels=8,pale=0,floors:readonly number[]=FLOORS,lift?:(x:number,z:number,floor?:number)=>number,night?:NightField,sliced=false){
   this.pale=pale;this.sight=sight;this.lamps=lamps;this.doors=doors;this.texels=texels;this.floors=floors;this.area=sight.columns*sight.rows;this.scratch=new Float64Array(texels*texels*CHANNELS);
   const width=this.width=sight.columns*texels,height=this.height=sight.rows*texels;this.layers=sight.layers;this.minX=sight.minX*SIZE-SIZE/2;this.minZ=sight.minZ*SIZE-SIZE/2;this.metres=[sight.columns*SIZE,sight.rows*SIZE];this.liftLayer=lift?this.layers:null;
   const plane=width*height;this.light=new Uint16Array(plane*(this.layers+(lift?1:0))*4);this.tint=new Uint8Array(plane*this.layers*4);this.notes=new Uint8Array(plane*this.layers*2);
@@ -79,7 +83,7 @@ export class LampField{
  private work:Generator<void>|null;
  /** Does what the constructor left to do, a few milliseconds at a time. */
  *raise():Generator<void>{const {work}=this;this.work=null;if(!work)return;let from=performance.now();for(const _ of work)if(performance.now()-from>SLICE){yield;from=performance.now();}}
- private *fill(lift?:(x:number,z:number,floor?:number)=>number,night?:Night):Generator<void>{
+ private *fill(lift?:(x:number,z:number,floor?:number)=>number,night?:NightField):Generator<void>{
   const {lamps,width,height,light,tint,notes,ground,texels}=this,step=SIZE/texels,base=this.layers*height*width*4;
   // Ten megabytes that nobody has touched yet take their time: a storey's worth of rows after the other.
   for(let from=0;from<tint.length;from+=ROWS*width*4){const to=Math.min(tint.length,from+ROWS*width*4);for(let k=from;k<to;k+=4){tint[k]=255;tint[k+1]=186;tint[k+2]=122;}notes.fill(255,from/2,to/2);yield;}
@@ -158,19 +162,20 @@ export class LampField{
  /** Moon and sky over the ground storey, for every height at once. The shader never mixes two cells here, but the coping of a
   * garden wall lies a hand beyond the border of its garden: the first row of texels in the mass of a house carries on what
   * lies before it. Nothing is ever carried under a roof. */
- private *night(night:Night):Generator<void>{
+ private *night(night:NightField):Generator<void>{
   const {sight,texels,width,height,light,tint,ground}=this,{columns,rows}=sight,step=SIZE/texels,base=this.layers*height*width*4,here={low:0,high:0,sky:0},most=NIGHT_BOUNDS.most;
   const half=(v:number)=>DataUtils.toHalfFloat(Math.max(NIGHT_BOUNDS.least,Math.min(most,v))),asked=new Uint8Array(columns*rows);
   let done=0;for(let cj=0;cj<rows;cj++){for(let ci=0;ci<columns;ci++){
    const cx=ci+sight.minX,cz=cj+sight.minZ;asked[cj*columns+ci]=night.asked(cx,cz)?1:0;
    // Away from the gardens one answer holds for the whole cell.
    const whole=!asked[cj*columns+ci];if(whole)night.read(cx*SIZE,cz*SIZE,here);else if(++done%ASK===0)yield;
+   const open=DataUtils.toHalfFloat(night.boards?.(cx,cz)?OPEN_BOARDS:1);
    for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
     const q=(cj*texels+j)*width+ci*texels+i,p=base+q*4,h=ground![q];if(!whole)night.read(this.minX+(ci*texels+i+.5)*step,this.minZ+(cj*texels+j+.5)*step,here);
     // Where the moon only shines below the boards it does not shine. Said by a border under the floor, the next texel would lift
     // both borders over the floor on its way to open ground: a pale line along the foot of a wall.
     const low=here.high<h?Math.max(here.low,h+NIGHT_BOUNDS.indoors):here.low;
-    light[p+1]=half(low-h);light[p+2]=half(here.high-h);light[p+3]=DataUtils.toHalfFloat(here.sky);
+    light[p+1]=half(low-h);light[p+2]=half(here.high-h);light[p+3]=here.sky===1?open:DataUtils.toHalfFloat(here.sky);
     if(here.sky)tint[q*4+3]=Math.round(nightShare(here,h+.02)*255);
    }
   }yield;}
