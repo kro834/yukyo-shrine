@@ -52,8 +52,8 @@ test('last night: he wakes on the way home, never farther from the altar than he
  const nodes=line(...Array.from({length:120},(_,i)=>i*4)),beds=(times:number,left:number,mode?:Homeward['mode'])=>xs({nodes,capture:{x:left,z:0},home:night(times,left,mode)});
  for(const times of [1,2]){const all=beds(times,240);assert.ok(all.every(x=>x>=168&&x<=240)&&all.length>12,all.join());}
  assert.ok(beds(3,240).every(x=>x<=156&&x>=109));assert.ok(beds(4,240).every(x=>x<=108));assert.deepEqual(beds(9,240),beds(4,240));
- // Harder by mercy: nightmare knows none, hard less.
- assert.ok(Math.max(...beds(5,240,'hard'))===180&&Math.max(...beds(5,240,'nightmare'))===240);
+ // The harder, the later: but whoever is caught again and again comes nearer everywhere, or the night would never end.
+ const farthest=(times:number,mode:Homeward['mode'])=>Math.max(...beds(times,240,mode));assert.equal(farthest(2,'nightmare'),240);for(const n of [3,4,5])assert.ok(farthest(n,'normal')<farthest(n,'hard')&&farthest(n,'hard')<farthest(n,'nightmare'),'capture '+n);assert.equal(farthest(5,'nightmare'),144);
  // Caught in the ring he is put outside of it, a short run away.
  assert.ok(beds(1,4).every(x=>x>=36&&x<=64));assert.deepEqual(homewardBand({left:Infinity,times:1,mode:'normal'}),[...HOMEWARD.least],'caught upstairs');
  // Not before the feet of a mask that goes home meanwhile, unless there is no other bed.

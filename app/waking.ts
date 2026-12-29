@@ -7,7 +7,7 @@ export type WakingInput={nodes:readonly Position[];capture:Position;homes:readon
 /** The last night knows only one direction. Shares of the way that was still left, in the order of the captures in a row; the last goes on
  * for whoever is caught still more often. A band this wide leaves room for a draw, and nearer than `least` it would be no way any more.
  * `detour`: he comes to beside the way that he would have run, not at the other end of the house as far from the altar. `mask`: those of the house go home for the few seconds until the pursuer is back, and nobody is laid down before their feet. */
-export const HOMEWARD={normal:[1,1,.65,.45],hard:[1,1,.75],nightmare:[1],band:.3,least:[36,64],mask:32,detour:24} as const;
+export const HOMEWARD={normal:[1,1,.65,.45],hard:[1,1,.75,.6,.5],nightmare:[1,1,.9,.75,.6],band:.3,least:[36,64],mask:32,detour:24} as const;
 export type Homeward={/** metres of path to the altar */walk:(p:Position)=>number;/** what was left of them, the least so far */left:number;/** metres of path from where he was caught; null on another storey */reach:((p:Position)=>number)|null;/** captures in a row, this one included */times:number;mode:PlayMode};
 export function homewardBand({left,times,mode}:Pick<Homeward,'left'|'times'|'mode'>):[number,number]{
  const shares=HOMEWARD[mode==='gallery'?'normal':mode],share=shares[Math.min(shares.length,Math.max(1,times))-1],far=Math.max(HOMEWARD.least[1],Number.isFinite(left)?left*share:0);
