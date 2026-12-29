@@ -97,7 +97,7 @@ const SAGS=/lamp-field-v\d+-sag/;
  * knows where the sky is open: both are asked at the spot over which the mirrored ray passes at the height of a lamp and
  * at the height of a ridge. */
 function pondFinish(material:THREE.MeshStandardMaterial,clock:{value:number},noise:{value:THREE.Texture},plain:boolean){
-  composeFinish(material,'garden-pond-v5'+(plain?'-plain':''),shader=>{
+  composeFinish(material,'garden-pond-v7'+(plain?'-plain':''),shader=>{
     Object.assign(shader.uniforms,{gardenNoise:noise,gardenTime:clock});
     put(shader,'fragmentShader',PARS_END,PARS_END+'\n'+(plain?'#define POND_PLAIN\n':'')+(SAGS.test(material.customProgramCacheKey())?'#define POND_BURNS(at) lampVoltage(at)\n':'#define POND_BURNS(at) 1.0\n')+POND_PARS);
     // The common light model must not add its own gloss: it only knows one lamp per spot, and not the right one.
@@ -141,7 +141,7 @@ vec3 pondShore(vec2 q,vec3 at,vec3 eye,vec2 slope,float far,inout vec3 wall){
  // nothing tells the two apart, and all of it is fainter. Only close to a lamp may the map tell: farther off, the
  // shadows of posts and corners would lie on the water like oil.
  vec3 off=s.xyz/s.w;float near=1.0/(1.0+dot(off.xy,off.xy)*.18),seen=near*near*(POND_NIGHT?min(1.0,hue.a*4.0):.45);vec3 place=vec3(q.x+off.x,at.y+.6+off.z,q.y+off.y),light=hue.rgb*hue.rgb*lampTone*(power*seen*POND_BURNS(place));
- wall=max(wall,light*(.06/(dot(off,off)+1.0)));return light*pondGlint(place-at,eye,slope*.5,.040,.13,.6,far);
+ wall+=light*(.012/(dot(off,off)+1.0));return light*pondGlint(place-at,eye,slope*.5,.040,.13,.6,far);
 }
 #endif
 vec3 pondMirror(){
@@ -177,12 +177,13 @@ vec3 pondMirror(){
    house=mix(dusk*.95,house,exp(-fogDensity*fogDensity*across*across*3.0));
   #endif
   sky*=smoothstep(.22,.42,textureLod(lampTint,vec3((ridge-lampGrid.xy)*lampGrid.zw,0.0),0.0).a);
+  // A breath of it and no more: the map changes its lamp from one cell to the next, and stronger than this the seam would be drawn on the water.
   vec2 away=-eye.xz/eye.y;float reach=min(1.0,34.0/(3.1*length(away)+.01));
   away+=slope*6.0;
   #ifdef POND_PLAIN
-   lamps=.48*pondShore(at.xz+away*(2.4*reach),at,eye,slope,far,house);
+   lamps=.17*pondShore(at.xz+away*(2.4*reach),at,eye,slope,far,house);
   #else
-   lamps=.29*(pondShore(at.xz+away*(3.2*reach),at,eye,slope,far,house)+pondShore(at.xz+away*(1.7*reach),at,eye,slope,far,house));
+   lamps=.10*(pondShore(at.xz+away*(3.2*reach),at,eye,slope,far,house)+pondShore(at.xz+away*(1.7*reach),at,eye,slope,far,house));
   #endif
   // The lamps in sight that stand nearest have an image of their own, in the very place where it belongs.
   for(int i=0;i<streakCount;i++)if(streakLamp[i].w>0.0)lamps+=streakColor[i]*lampTone*(lampMix.x*streakLamp[i].w*POND_BURNS(streakLamp[i].xyz)*pondGlint(streakLamp[i].xyz-at,eye,slope,rough,.0085,.45,far));
