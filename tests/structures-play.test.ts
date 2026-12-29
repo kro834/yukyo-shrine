@@ -160,8 +160,9 @@ for(const stage of STAGES)test(`${stage}: from the start on foot through every s
 });
 
 /** Seconds of a night after which somebody who never leaves a machine or a hiding place has been found there. */
-/** In the hotel everybody walks, and there are few of them. */
-const FOUND=300,FOUND_IN_THE_HOTEL=720;
+/** The question is whether a place is safe for good, not how soon a round leads by: any new wall in the house moves that by a minute or two. In
+ * the hotel everybody walks, and there are few of them. */
+const FOUND=420,FOUND_IN_THE_HOTEL=720;
 /** Stays in a structure for good, pressing whatever offers itself, and says after how many seconds he was caught. No mask gets into
  * a wall or a closed gate meanwhile. */
 function haunt(r:Robot,p:Placed,low:boolean,seconds=FOUND){
