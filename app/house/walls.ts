@@ -30,7 +30,7 @@ function litOver(kit:Kit,w:Wall,rise:number){
 }
 /** One bay of wall with everything fixed to it. */
 export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostCollector>){
-  const {seed,layout,mobile,hotel,mountain,parallel,circus,gothic,add,box,boards,rock,fixture,site}=kit;
+  const {seed,layout,mobile,hotel,mountain,parallel,circus,gothic,add,box,site}=kit;
   const {cave,landforms}=site;
   // The hotel dresses its walls cell by cell, from its own plan.
   if(hotel)return;
@@ -52,7 +52,7 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
     return;
   }
   if(kind==='cave'){
-    add(w.garden===undefined&&!besideGarden(kit,w)?cave.wall(w):shallow(kit,w,cave.wall(w)),'rock');return;
+    add(cave.wall(w),'rock');return;
   }
   if(kind==='field'){
     if(w.h<2){
@@ -107,25 +107,6 @@ const ROUND=ALL&~PY&~NY;
 /** The back wall of a shop in the alley is forty centimetres deep and would stand in the garden before the outside of its own house: there it is a board. */
 function withinHouse({box}:Kit,w:Wall):Kit['box']{
   return (x,y,z,width,h,depth,m,faces)=>{const deep=w.alongX?depth:width;if(m!=='dark'||deep!==.4||h<3)return box(x,y,z,width,h,depth,m,faces);box(x+w.insideX*.17,y,z+w.insideZ*.17,w.alongX?width:.06,h,w.alongX?.06:depth,m,faces);};
-}
-const rims=new WeakMap<object,Map<string,Wall>>();
-/** The cave walls that have a garden behind them, by their middle. */
-function rim({walls}:Kit['layout']){
-  let map=rims.get(walls);if(!map)rims.set(walls,map=new Map(walls.filter(w=>w.kind==='cave'&&!w.open&&!w.twoSided&&w.garden!==undefined).map(w=>[w.x+','+w.z,w] as const)));return map;
-}
-const beside=(kit:Kit,w:Wall,s:number)=>{const n=rim(kit.layout).get((w.x+(w.alongX?s*4:0))+','+(w.z+(w.alongX?0:s*4)));return !!n&&n.insideX===w.insideX&&n.insideZ===w.insideZ;};
-const besideGarden=(kit:Kit,w:Wall)=>beside(kit,w,-1)||beside(kit,w,1);
-/** The rock of a cave goes up to half a metre into the hill. Where there is no hill but the front of the house, it stays before that front, half of its relief to either side of the line; the bay next to it runs from one manner into the other. */
-function shallow(kit:Kit,w:Wall,g:THREE.BufferGeometry){
-  const p=g.getAttribute('position'),n=g.getAttribute('normal'),own=w.garden!==undefined,a=own||beside(kit,w,-1)?1:0,b=own||beside(kit,w,1)?1:0;
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),z=p.getZ(i),deep=(w.x-x)*w.insideX+(w.z-z)*w.insideZ,t=Math.max(0,Math.min(1,((w.alongX?x-w.x:z-w.z)+2)/4)),share=a+(b-a)*t;if(deep<=0||!share)continue;
-    const q=Math.min(1,deep/.1),less=deep*.42+.13*q*q*(3-2*q),back=less*share;p.setX(i,x+w.insideX*back);p.setZ(i,z+w.insideZ*back);
-    // The normals follow the flatter relief instead of being worked out anew: those would show a seam at every bay.
-    const keep=1-share*(.42+7.8*q*(1-q)),lean=less*(b-a)/4,inwards=n.getX(i)*w.insideX+n.getZ(i)*w.insideZ,along=(w.alongX?n.getX(i):n.getZ(i))*keep-lean*inwards,up=n.getY(i)*keep,l=Math.hypot(along,up,inwards)||1;
-    n.setXYZ(i,(w.alongX?along:w.insideX*inwards)/l,up/l,(w.alongX?w.insideZ*inwards:along)/l);
-  }
-  g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
 /** The faces of a bare wall that anybody sees: its two sides, and not the ends that the posts cover. */
 const f0=(kit:Kit,w:Wall)=>{const f=edgeFrame(kit,0,0,dirOf(-w.insideX,-w.insideZ));return f.IN|f.OUT;};

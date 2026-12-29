@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Cell coordinates are grid indices; wall coordinates are metres.
 export type CaveCell = {x:number;z:number;h:number;kind:string};
-export type CaveWall = {x:number;z:number;h:number;alongX:boolean;insideX:number;insideZ:number;kind?:string;twoSided?:boolean};
+export type CaveWall = {x:number;z:number;h:number;alongX:boolean;insideX:number;insideZ:number;kind?:string;twoSided?:boolean;garden?:number;open?:string};
 export type CaveOptions = {
   detail?:'low'|'high';
   tileMetres?:number;
@@ -10,13 +10,22 @@ export type CaveOptions = {
   // The helper calls this at original wall planes as well as ceiling vertices.
   ceilingLimit?:(x:number,z:number)=>number;
 };
-type Run = {start:number;end:number;walls:CaveWall[];visit:number};
+type Run = {start:number;end:number;walls:CaveWall[];rim:number[];visit:number};
 type Edge = {x:number;z:number;alongX:boolean};
 const CELL=4, HALF=2, SKIRT=-.16;
 // Neighbourhoods are asked for once per vertex: plain tables of cells −128…127 instead of maps with text keys.
 const SPAN=256, slot=(x:number,z:number)=>(x+SPAN/2)*SPAN+z+SPAN/2;
 const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=(x:number)=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
+/** Both sides of the joint must bend by the same amount, before sampling their normals. A quarter of even the
+ * deepest rock (.64 m) fits behind the garden front (.19 m). Ease back to full depth over the adjoining bay. */
+function profile(run:Run,t:number){
+  const ends=smooth(Math.min(t-run.start,run.end-t)/.85);
+  if(!run.rim.length)return ends;
+  const along=clamp((t-run.start)/CELL,0,run.walls.length),i=Math.floor(along);
+  const a=run.rim[i]??1,b=run.rim[i+1]??1;
+  return ends*(a+(b-a)*(along-i));
+}
 
 /** Continuous cap including an outward wall safety margin. No geometry can enter
  * the upper floor: the roof rises gradually only after leaving its footprint.
@@ -79,7 +88,8 @@ export function createCaveSurfaces(
     let run:Run|undefined;
     for(const w of line){
       const t=w.alongX?w.x:w.z;
-      if(!run||t-HALF>run.end+.001)run={start:t-HALF,end:t+HALF,walls:[],visit:0};
+      if(!run||t-HALF>run.end+.001)run={start:t-HALF,end:t+HALF,walls:[],rim:[],visit:0};
+      if(w.garden!==undefined&&!w.open)run.rim[run.walls.length]=run.rim[run.walls.length+1]=.25;
       run.end=t+HALF;run.walls.push(w);wallRuns.set(w,run);
     }
   }
@@ -95,8 +105,7 @@ export function createCaveSurfaces(
       if(run.visit===visit)continue;run.visit=visit;const w=run.walls[0];
       const t=w.alongX?x:z,d=(x-w.x)*w.insideX+(z-w.z)*w.insideZ;
       if(t<run.start||t>run.end||d<-.01||d>1.1)continue;
-      const ends=smooth(Math.min(t-run.start,run.end-t)/.85);
-      const depth=.24*ends*smooth(1-d/1.1);
+      const depth=.24*profile(run,t)*smooth(1-d/1.1);
       ox-=w.insideX*depth;oz-=w.insideZ*depth;
     }}
     return [x+ox,z+oz];
@@ -141,12 +150,15 @@ export function createCaveSurfaces(
 
   const makePatch=(nu:number,nv:number,at:(u:number,v:number)=>THREE.Vector3,
     uvAt:(u:number,v:number,p:THREE.Vector3)=>[number,number],reverse:boolean,
-    metadata:Record<string,unknown>)=>{
+    metadata:Record<string,unknown>,{pinnedEnd=false,flat}:{pinnedEnd?:boolean;flat?:[number,number,number]}={})=>{
     const positions:number[]=[],normals:number[]=[],uvs:number[]=[],indices:number[]=[];
     const du=new THREE.Vector3(),dv=new THREE.Vector3(),n=new THREE.Vector3();
     const epsilon=.0005;
     for(let v=0;v<=nv;v++)for(let u=0;u<=nu;u++){
       const s=u/nu,t=v/nv,p=at(s,t);
+      positions.push(p.x,p.y,p.z);uvs.push(...uvAt(s,t,p));
+      // A lintel stays in one plane, even where the two ceilings meet and there is no tangent.
+      if(flat){normals.push(...flat);continue;}
       du.subVectors(at(s+epsilon,t),at(s-epsilon,t));
       dv.subVectors(at(s,t+epsilon),at(s,t-epsilon));
       n.crossVectors(du,dv);
@@ -154,11 +166,21 @@ export function createCaveSurfaces(
       // Its one-sided limiting tangent preserves the real corner normal.
       if(n.lengthSq()<1e-20){dv.subVectors(p,at(s,t-epsilon));n.crossVectors(du,dv);}
       n.normalize();if(reverse)n.negate();
-      positions.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);uvs.push(...uvAt(s,t,p));
+      normals.push(n.x,n.y,n.z);
     }
-    for(let v=0;v<nv;v++)for(let u=0;u<nu;u++){
+    // Below the floor a wall is a flat strip. Keep the full seam at floor level but fan it to the two buried corners.
+    const skirt=metadata.cavePart==='wall',roof=metadata.cavePart==='roof';
+    if(skirt){
+      if(reverse)indices.push(0,2*nu+1,nu);else indices.push(0,nu,2*nu+1);
+      for(let i=nu+1;i<=2*nu;i++)if(reverse)indices.push(0,i,i+1);else indices.push(0,i+1,i);
+    }
+    for(let v=skirt?1:0;v<nv;v++)for(let u=0;u<nu;u++){
       const a=v*(nu+1)+u,b=a+1,c=a+nu+1,d=c+1;
-      if(reverse)indices.push(a,c,b,b,c,d);else indices.push(a,b,c,b,d,c);
+      // Run the diagonal into the corner rather than clipping it off. At a pinned crown that tiny
+      // cutoff triangle can face away from its own normals and show a black fleck in the torch.
+      const corner=(roof&&u===0&&v===0)||((roof||pinnedEnd)&&u===nu-1&&v===nv-1);
+      if(corner){if(reverse)indices.push(a,d,b,a,c,d);else indices.push(a,b,d,a,d,c);}
+      else if(reverse)indices.push(a,c,b,b,c,d);else indices.push(a,b,c,b,d,c);
     }
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
@@ -181,14 +203,16 @@ export function createCaveSurfaces(
     const center=w.alongX?w.x:w.z,plane=w.alongX?w.z:w.x;
     const at=(u:number,r:number)=>{
       const t=center-HALF+u*CELL,x=w.alongX?t:w.x,z=w.alongX?w.z:t;
-      const top=heightAt(x,z),floorRow=1/wallRows;
+      const floorRow=1/wallRows;
+      if(r<=floorRow)return new THREE.Vector3(x,SKIRT*(1-r/floorRow),z);
+      const top=heightAt(x,z);
       const q=(r-floorRow)/(1-floorRow);
       // The first row is buried, the second is exactly y=0. Remaining rows
       // approach the crown horizontally, making a rounded rock/roof junction.
-      const y=r<=floorRow?SKIRT*(1-r/floorRow):top*(1-(1-q)*(1-q));
+      const y=top*(1-(1-q)*(1-q));
       // Flat, continuous buried skirt and a smooth return at real run ends close
       // every floor seam and perpendicular corner without a decorative extra box.
-      const ends=smooth(Math.min(t-run.start,run.end-t)/.85);
+      const ends=profile(run,t);
       const floor=smooth(y/.38);
       const bedding=.5+.5*Math.sin(y*5.7+noise(t*.19,plane*.13)*1.3);
       const strata=.10+.22*noise(t*.34+plane*.11,y*.49)+.13*bedding+.07*noise(t*1.12-19,y*1.37);
@@ -200,7 +224,7 @@ export function createCaveSurfaces(
     const reverse=w.alongX?w.insideZ<0:w.insideX>0;
     return makePatch(wallSegments,wallRows,at,(_u,_v,p)=>[
       (w.alongX?p.x:p.z)*uvScale,p.y*uvScale,
-    ],reverse,{cavePart:'wall',wall:{...w}});
+    ],reverse,{cavePart:'wall',wall:{...w}},{pinnedEnd:center+HALF===run.end});
   };
 
   // Above a cave/non-cave opening, bridge the roof to the existing neighbouring
@@ -216,12 +240,12 @@ export function createCaveSurfaces(
     if(Array.from({length:wallSegments+1},(_,i)=>Math.abs(roofH(center-HALF+i*CELL/wallSegments)-other(center-HALF+i*CELL/wallSegments))).every(d=>d<.001))return null;
     const geometry=makePatch(wallSegments,1,(u,v)=>{
       const t=center-HALF+u*CELL,h=roofH(t),end=other(t);
-      return new THREE.Vector3(alongX?t:x,Math.min(h,end)+Math.abs(end-h)*v,alongX?z:t);
-    },(_u,_v,p)=>[(alongX?p.x:p.z)*uvScale,p.y*uvScale],false,{cavePart:'portal'});
-    // A height transition can close to zero at one end. Keep fixed plane
-    // normals there and omit zero-area triangles instead of normalizing zero.
-    const p=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');
-    for(let i=0;i<normal.count;i++)normal.setXYZ(i,alongX?0:-1,0,alongX?1:0);
+      // The vault recedes into the rock at the jambs. The adjoining timber ceiling ends on the grid.
+      const px=alongX?t:x,pz=alongX?z:t,[rx,rz]=roofXZ(px,pz),towardsRoof=h>=end?v:1-v;
+      return new THREE.Vector3(px+(rx-px)*towardsRoof,Math.min(h,end)+Math.abs(end-h)*v,pz+(rz-pz)*towardsRoof);
+    },(_u,_v,p)=>[(alongX?p.x:p.z)*uvScale,p.y*uvScale],false,{cavePart:'portal'},{flat:alongX?[0,0,1]:[-1,0,0]});
+    // A height transition can close to zero at one end. Omit those zero-area triangles.
+    const p=geometry.getAttribute('position');
     const kept:number[]=[],a=new THREE.Vector3(),b=new THREE.Vector3(),c0=new THREE.Vector3();
     for(let i=0;i<geometry.index!.count;i+=3){
       const ia=geometry.index!.getX(i),ib=geometry.index!.getX(i+1),ic=geometry.index!.getX(i+2);

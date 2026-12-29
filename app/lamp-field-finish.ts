@@ -124,9 +124,10 @@ function lightLoop(sag:boolean,lift:number|null){
  must('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );irradiance+=lampBounce+lampSky*lampAir*(.55+.45*lampFace.y)+vec3(.60,.80,1.0)*(lampMix.z*(.4+.6*saturate(dot(geometryNormal,geometryViewDir)))/(dot(geometryPosition,geometryPosition)+3.0));
  // What the flashlight hits lights the room around it.
  if(torchSpotColor.g>0.0){vec3 to=torchSpot.xyz-lampAt;float r2=dot(to,to);irradiance+=torchSpotColor*((.3+.7*max(dot(lampFace,to)*inversesqrt(r2+1e-4),0.0))/(r2+torchSpot.w));}`);
- // The flank of a board seen edge-on is one pixel whose place in the world is a guess: it must not bring in light from elsewhere.
+ // A board seen edge-on must not pick up light from elsewhere. On carved rock an interpolated normal
+ // can turn past the eye in the *middle* of a face. Keep its diffuse light there, never the specular glint.
  return chunk+`
- {float lampEdge=lampFace.y>.72?1.0:smoothstep(0.0,.03,abs(dot(nonPerturbedNormal,geometryViewDir)));reflectedLight.directDiffuse*=lampEdge;reflectedLight.directSpecular*=lampEdge*smoothstep(.1,.5,lampLean);}`;
+ {float lampEdge=lampFace.y>.72?1.0:smoothstep(0.0,.03,abs(dot(nonPerturbedNormal,geometryViewDir)));reflectedLight.directDiffuse*=max(lampEdge,lampDiffuseKeep);reflectedLight.directSpecular*=lampEdge*smoothstep(.1,.5,lampLean);}`;
 }
 /** The reflection table has one level, and lights are now evaluated behind branches where derivatives are undefined. */
 const table=()=>{const from=/texture2D\( dfgLUT, (vec2\( [\w.]+, \w+ \)) \)/g,chunk=THREE.ShaderChunk.lights_physical_pars_fragment,next=chunk.replace(from,'textureLod( dfgLUT, $1, 0.0 )');if(next.includes('texture2D( dfgLUT')||next===chunk)throw new Error('three light chunk changed: dfgLUT');return next;};
@@ -147,14 +148,16 @@ export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/**
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
 export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
- composeFinish(material,'lamp-field-v11'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+ composeFinish(material,'lamp-field-v12'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
   Object.assign(shader.uniforms,uniforms);const kind=sag+'|'+lift;let loop=patched.get(kind);if(!loop)patched.set(kind,loop=lightLoop(sag,lift));
+  shader.uniforms.lampDiffuseKeep={value:material.name==='rock'?1:0};
   // A shade finish that ran before this one asks how brightly the lamp inside burns.
   const shade=shader.fragmentShader.includes('LAMP_SHADE');
   shader.fragmentShader=shader.fragmentShader
    .replace('#include <common>',`#include <common>
 uniform highp sampler2DArray lampField;
 uniform sampler2DArray lampTint;
+uniform float lampDiffuseKeep;
 uniform vec4 lampGrid;
 uniform vec4 lampMix;
 uniform vec4 lampOwner;
