@@ -145,7 +145,7 @@ export function wax(r:Setting){
   c.lathe([[.045,-.1],[.036,.0],[.034,.26],[0,.255]],fine?9:6,'paper',{y:1.58});c.lathe([[0,.27],[.015,.30],[.010,.34],[0,.39]],6,'light',{y:1.58});r.shine(c,0,2.02,0,9);c.block(0,0,1.12,1.12,1.7);
   // Fresh ones in bundles, for years.
   for(let j=0;j<3;j++)for(let i=0;i<3-j;i++)d.pose({x:-.30+i*.30+j*.15,y:.12+j*.20,z:.1,rx:Math.PI/2},()=>{for(let k=0;k<(fine?7:4);k++){const a=k*1.05,q=k?.068:0;d.lathe([[.034,-.26],[.034,.26],[0,.26]],5,'paper',{x:Math.cos(a)*q,z:Math.sin(a)*q});d.lathe([[0,-.26],[.034,-.26]],5,'paper',{x:Math.cos(a)*q,z:Math.sin(a)*q});}d.hoop(.108,.010,'red',{},8,3);});
-  d.block(0,0,1.0,1.0,.6);trifles(r,['jars','boxes'],1);
+  d.block(0,0,1.0,1.0,.6);trifles(r,['jars','boxes']);
 }
 
 /** A stone that grows from the floor, and one that comes to meet it. A finger's breadth is missing. Bowls stand round it for the drops, one of them runs over. */
@@ -157,7 +157,7 @@ export function drop(r:Setting){
   for(let i=0;i<9;i++){const a=i*Math.PI*2/9+.2;bowl(c,{x:Math.cos(a)*.76,z:Math.sin(a)*.76},.10,.07,i%3?'pottery':'black',i===6?'water':'black');}
   c.sheet(12,1,(u,v)=>{const a=u*Math.PI*2,k=.24*v*(1+.2*Math.sin(a*3));return [Math.cos(6*Math.PI*2/9+.2)*.86+Math.cos(a)*k,.008,Math.sin(6*Math.PI*2/9+.2)*.86-Math.sin(a)*k];},'water',true);
   c.block(0,0,1.1,1.1,2.9);boulder(d,0,0,.1,.95,.42,.8,1.2);d.lathe([[.13,0],[.19,.09],[.17,.10],[0,.03]],fine?12:8,'pottery',{y:.41,z:.08});for(let i=0;i<3;i++)bowl(d,{x:-.3+i*.27,z:-.42},.10,.07,'pottery','black');d.block(0,0,1.0,1.0,.5);
-  r.flame(c,-.86,.0,-.90,8);trifles(r,['jars','buckets'],1);
+  r.flame(c,-.86,.0,-.90,8);trifles(r,['jars','buckets']);
 }
 
 /** The anchor of a large ship, upright, one arm in the ground. No water ever reached this room. The chain goes up through the ceiling. */
@@ -172,7 +172,7 @@ export function anchor(r:Setting){
   c.block(0,0,1.1,1.1,2.8);
   // Shells and sand in a neat ring, as if somebody had wanted to make it feel at home.
   d.sheet(fine?14:8,3,(u,v)=>{const a=u*Math.PI*2;return [Math.cos(a)*v*.52,.09*(1-v*v),-Math.sin(a)*v*.52];},'earth',true);for(let i=0;i<(fine?16:9);i++){const a=i/(fine?16:9)*Math.PI*2;d.lathe([[.045,0],[.035,.02],[0,.04]],6,i%4?'paper':'tile',{x:Math.cos(a)*.50,y:.015,z:Math.sin(a)*.50,rx:.3,ry:a});}d.lathe([[.0,-.12],[.10,-.08],[.12,.02],[.06,.12],[0,.20]],fine?9:6,'plaster',{y:.14,rz:1.3});d.block(0,0,1.0,1.0,.3);
-  r.lantern(c,-1.2,.35,{y:2.15,power:8});trifles(r,['mats','jars'],1);
+  r.lantern(c,-1.2,.35,{y:2.15,power:8});trifles(r,['mats','jars']);
 }
 
 /** Nets hang from the whole ceiling, heavy with glass floats. In one place they are torn, from above. */

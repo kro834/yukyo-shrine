@@ -120,11 +120,11 @@ test('omens feed the night config and item bag without leaving the mode clamps',
  for(const mode of RANKED)assert.deepEqual(nightConfig(mode,omenParams([])),nightConfig(mode));
  const at=(mode:PlayMode,ids:OmenId[])=>nightConfig(mode,omenParams(ids));
  assert.deepEqual(at('normal',['newmoon']).sleepers,[3,3]);assert.deepEqual(at('hard',['newmoon']).sleepers,[2,3]);assert.deepEqual(at('nightmare',['newmoon']).sleepers,[2,2]);
- near(at('normal',['silence']).tollSeconds,237.5);near(at('hard',['longnight']).tollSeconds,224);assert.equal(at('hard',['longnight']).hunters,4);assert.equal(at('nightmare',['longnight']).hunters,5);
- near(at('normal',['rain']).tollSeconds,152);near(at('nightmare',['rain']).tollSeconds,104);
+ near(at('normal',['silence']).tollSeconds,237.5);near(at('hard',['longnight']).tollSeconds,224);assert.equal(at('hard',['longnight']).hunters,4);assert.equal(at('nightmare',['longnight']).hunters,4);
+ near(at('normal',['rain']).tollSeconds,152);near(at('nightmare',['rain']).tollSeconds,120);
  const deep=at('normal',['ushimitsu']);assert.equal(deep.startTolls,1);assert.deepEqual(deep.sleepers,[2,2]);assert.deepEqual(at('nightmare',['ushimitsu']).sleepers,[1,1]);
  assert.deepEqual(at('nightmare',['newmoon','ushimitsu']).sleepers,nightConfig('nightmare').sleepers);
- near(at('nightmare',['silence','longnight']).tollSeconds,227.5);assert.equal(at('nightmare',['silence','longnight']).hunters,5);
+ near(at('nightmare',['silence','longnight']).tollSeconds,262.5);assert.equal(at('nightmare',['silence','longnight']).hunters,4);
  for(const mode of RANKED){
   const base=nightConfig(mode),baseSleepers=base.sleepers[0]+base.sleepers[1];
   for(const unlocked of [false,true])for(const ids of drawable(mode,unlocked)){

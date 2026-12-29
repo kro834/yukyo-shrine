@@ -4,8 +4,9 @@ import {SUSPECT_AT} from './notice.ts';
 /** 追われ方: a chase has a beginning, a middle and an end. It stands and shows
  * itself, runs on past the corner where it lost you, looks about, gives up. */
 export type MannerRules={startle:number;startleNear:number;startleMax:number;tracePace:number;traceHops:number;traceMax:number;look:number;searchFloor:number;giveup:number;/** Seconds after giving up in which mere noise does not call it back. */weary:number;/** Seconds for which it goes after noise without ever sensing anybody. */follow:number;/** Seconds after losing sight in which steps still lead it on. */keen:number;/** Seconds after it has come to from a flash or a ward in which it still finds nobody. */dazed:number};
-/** What the mode decides of it. */
-export const MANNER:Readonly<Record<PlayMode,{startle:number;traceHops:number;weary:number;follow:number;keen:number;dazed:number}>>={gallery:{startle:.55,traceHops:1,weary:60,follow:24,keen:3,dazed:6},normal:{startle:.55,traceHops:2,weary:60,follow:24,keen:3,dazed:6},hard:{startle:.4,traceHops:3,weary:35,follow:35,keen:9,dazed:4},nightmare:{startle:.28,traceHops:4,weary:15,follow:60,keen:20,dazed:1.5}};
+/** What the mode decides of it. In a nightmare a mask follows farther round the corners than anywhere, but it lets go almost as in a hard night: with
+ * short breath nobody outruns one that never tires. */
+export const MANNER:Readonly<Record<PlayMode,{startle:number;traceHops:number;weary:number;follow:number;keen:number;dazed:number}>>={gallery:{startle:.55,traceHops:1,weary:60,follow:24,keen:3,dazed:6},normal:{startle:.55,traceHops:2,weary:60,follow:24,keen:3,dazed:6},hard:{startle:.4,traceHops:3,weary:35,follow:35,keen:9,dazed:4},nightmare:{startle:.4,traceHops:4,weary:30,follow:40,keen:11,dazed:4}};
 export function mannerRules(mode:PlayMode):MannerRules{return {startleNear:.09,startleMax:1.1,tracePace:.9,traceMax:5,look:1.4,searchFloor:9,giveup:2,...MANNER[mode]};}
 /** Metres within which a pose is held longer, because a chase from there would otherwise be over at once. */
 const CLOSE=8;

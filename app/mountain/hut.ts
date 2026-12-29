@@ -12,6 +12,8 @@ function logs(b:Bay,hole?:Hole){
   };
   if(!hole){wall(a,z,0,b.top);return;}wall(a,hole[0],0,b.top);wall(hole[1],z,0,b.top);wall(hole[0],hole[1],0,hole[2]);wall(hole[0],hole[1],hole[3],b.top);
 }
+/** Over a door the logs run on, on a lintel that two dowels hold. */
+function over(b:Bay,from:number){const {s}=b,u=b.near+.04;logs(b,[-2,2,0,from]);s.box('wood',0,from+.10,u,4,.20,.12,F|T|U);if(!b.low)for(const t of [-1.1,1.1])s.box('dark',t,from+.10,u-.065,.05,.05,.03,F|L|R|T|U);}
 function quiet(b:Bay,other:boolean){
   const {s}=b;logs(b);s.box('wood',0,.09,b.near+.05,4,.18,.08,F|T);
   // A rail with pegs; nothing hangs there any more.
@@ -49,4 +51,4 @@ function register(b:Bay){
   const n=low?3:7;for(let i=0;i<n;i++){const t=-.22+(i%4)*.29,y=1.72-Math.floor(i/4)*.42,k=((v>>i*2)&3)*.012;s.quad('linen',[t-.11+k,y-.17,u+.006],[t+.11+k,y-.17,u+.006],[t+.11,y+.16,u+.006],[t-.11,y+.16,u+.006]);if(!low)s.box('black',t,y+.05,u+.002,.13,.012,.002,F);}
 }
 export const HUT:Works={style:'hut',post:'wood',quiet,frame:timber,
-  specials:[{id:'frost',deep:0,make:frost},{id:'bunks',deep:.9,make:bunks},{id:'gear',deep:0,make:gear},{id:'stove',deep:.88,make:stove},{id:'register',deep:0,make:register}]};
+  over,specials:[{id:'frost',deep:0,make:frost},{id:'bunks',deep:.9,make:bunks},{id:'gear',deep:0,make:gear},{id:'stove',deep:.88,make:stove},{id:'register',deep:0,make:register}]};

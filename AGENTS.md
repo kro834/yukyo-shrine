@@ -72,6 +72,7 @@ pnpm build                    # 静的ビルド。出力は dist/client
 | --- | --- |
 | `app/page.tsx`, `shrine.tsx`, `shell.ts`, `screen-flow.ts` | 入口と画面の流れ（題名、選択、夜、結果） |
 | `app/raise-night.ts`, `night.ts`, `let-go.ts` | 一晩を建てる、回す、片付ける |
+| `app/ahead.ts`, `warm-up.ts` | 題名のあいだの先回り、幕のあいだの準備 |
 | `app/world-contract.ts` | 世界と画面の間の取り決め。型はここから読む |
 | `app/shrine-world.ts` | `createWorld`：世界を組み立てる順番 |
 | `app/world-rules.ts` と `app/run-*.ts` | 一歩の規則。体、扉、道具、捕獲、祭壇、最後の夜に分かれる |
@@ -87,7 +88,8 @@ pnpm build                    # 静的ビルド。出力は dist/client
 | `app/relief.ts`, `ground-render.ts`, `ground-tilt.ts`, `eye-lift.ts` | 高低差と、絵の中での持ち上げ |
 | `app/house/` | 造作。`walls` 壁、`cells` 床と天井、`gardens` 庭、`great-courts` 大きな庭、`bridges` 橋、`ends` 見付、`eaves` 軒、`rooms` 部屋、`stair-hall*` 大階段、`big-top*` 大天幕、`movers` 動く戸 |
 | `app/structures/` | 建物。`kinds/` に一種類一つ、`place.ts` が置き、`runtime.ts` が動かす |
-| `app/rooms/`, `horror-areas.ts`, `outer-memories-*.ts` | 部屋の中の情景 |
+| `app/rooms/`, `horror-areas.ts`, `outer-memories-*.ts` | 部屋の中の情景。`rooms/dressing.ts`、`islands.ts`、`wares.ts` が壁ぎわと床を飾る |
+| `app/room-dress/`, `hotel/room-dressing.ts` | ほかの五つの場所の部屋の飾り |
 | `app/hotel/`, `parallel/`, `mountain/`, `opera/`, `circus-*.ts`, `error-stage.ts` | 場所ごとの造作 |
 | `app/movers.ts`, `mover-motion.ts` | 白戸と黒戸、月の戸、御簾の動き |
 

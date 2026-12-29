@@ -21,7 +21,8 @@ function riteWorld(t:TestContext,seed:number){
  const renderer={setPixelRatio(){},setSize(){},shadowMap:{},capabilities:{getMaxAnisotropy:()=>1},dispose(){}} as unknown as THREE.WebGLRenderer;
  const add=Enemies.prototype.addPatrolTargets;let points:Points=[],forceCapture=false;
  t.mock.method(Enemies.prototype,'addPatrolTargets',function(this:Enemies,p:Points){points=p;return add.call(this,p);});
- t.mock.method(Enemies.prototype,'update',()=>forceCapture);
+ // Nobody moves here, but the last pursuer has to come to its feet: the rite waits for that.
+ t.mock.method(Enemies.prototype,'update',function(this:Enemies,dt:number){const boss=this.finalKind?this.actors[0]:null;if(boss?.wakeIn)boss.wakeIn=boss.wakeIn-dt<1e-9?0:boss.wakeIn-dt;return forceCapture;});
  t.mock.method(MirrorInventory.prototype,'collect',()=>0);
  t.mock.method(Doors.prototype,'update',function(this:Doors){for(const d of this.states){d.open=true;d.progress=1;}});
  const w=createWorld(canvas as unknown as HTMLCanvasElement,renderer,seed);
@@ -32,21 +33,23 @@ function riteWorld(t:TestContext,seed:number){
  const take=()=>cues.splice(0);
  const front=()=>{w.camera.position.set(altar.x,1.68,altar.z-2);w.camera.rotation.y=Math.PI;};
  const takeGold=()=>{w.camera.position.set(gold.position.x,1.68,gold.position.z);w.press();step();};
+ /** Steps until the last pursuer has risen. */
+ const afoot=()=>{let n=0;while(w.omenRemaining()>0&&n<200){step();n++;}return n;};
  const capture=()=>{forceCapture=true;try{return step();}finally{forceCapture=false;}};
  // The closed seal across the gate opening (ShrineGoal's CLOSED blocker, shifted and scaled with the goal).
  const sealed=()=>w.obstacles.some(o=>Math.abs(o.minZ-(gate.z-.1))<1e-6&&Math.abs(o.maxZ-(gate.z+.15))<1e-6&&Math.abs((o.minX+o.maxX)/2-gate.x)<1e-6&&o.maxX-o.minX>2);
  // Sprint straight at the gate opening from in front of the goal walls (still inside the ring); returns the furthest z reached.
  const walkIntoGate=(each:()=>void=()=>{})=>{w.camera.position.set(gate.x,1.68,gate.z-1.5);let furthest=-Infinity;for(let i=0;i<8;i++){const p=w.move(0,1,0,true,STEP);w.camera.position.set(p.x,p.y,p.z);step();furthest=Math.max(furthest,w.camera.position.z);each();}return furthest;};
- return {w,gold,altar,gate,step,take,front,takeGold,capture,sealed,walkIntoGate};
+ return {w,gold,altar,gate,step,take,front,takeGold,afoot,capture,sealed,walkIntoGate};
 }
 
 test('an unlocking offering during the finale starts the rite on the next step, ticks each second and only then opens the gate',t=>{
- const {w,altar,gate,step,take,front,takeGold,sealed,walkIntoGate}=riteWorld(t,3);
+ const {w,altar,gate,step,take,front,takeGold,afoot,sealed,walkIntoGate}=riteWorld(t,3);
  try{
   w.setMode('normal');w.drainCues();
   takeGold();assert.ok(w.finale,'picking up the gold begins the finale');
   assert.deepEqual(take().filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:3}]);
-  front();assert.equal(w.nearAltar(),true);assert.equal(w.riteStatus(),null,'no rite before the unlocking offering');
+  assert.equal(afoot(),6/STEP-1);take();front();assert.equal(w.nearAltar(),true);assert.equal(w.riteStatus(),null,'no rite before the unlocking offering');
   assert.ok(Math.hypot(gate.x-altar.x,gate.z+1.5-altar.z)<RITE_RADIUS,'the gate itself lies inside the ring');
   assert.equal(w.interact(),'offered');assert.equal(w.collection().unlocked,true);
   const offerCues=w.drainCues();
@@ -85,9 +88,9 @@ test('an unlocking offering during the finale starts the rite on the next step, 
 });
 
 test('leaving the ring and stopped time pause the rite in the world; it never decays',t=>{
- const {w,altar,step,take,front,takeGold}=riteWorld(t,21);
+ const {w,altar,step,take,front,takeGold,afoot}=riteWorld(t,21);
  try{
-  w.setMode('normal');takeGold();assert.ok(w.finale);front();assert.equal(w.interact(),'offered');take();
+  w.setMode('normal');takeGold();assert.ok(w.finale);afoot();front();assert.equal(w.interact(),'offered');take();
   for(let i=0;i<40;i++)step();
   const held=w.riteStatus()!.progress;close(held,2/RITE_SECONDS);
   w.camera.position.set(altar.x+RITE_RADIUS+.1,1.68,altar.z);
@@ -109,9 +112,9 @@ test('leaving the ring and stopped time pause the rite in the world; it never de
 });
 
 test('a capture during the rite keeps its progress; the grace neither accrues it nor opens the gate until the finale re-arms',t=>{
- const {w,altar,step,take,front,takeGold,capture,sealed,walkIntoGate}=riteWorld(t,21);
+ const {w,altar,step,take,front,takeGold,afoot,capture,sealed,walkIntoGate}=riteWorld(t,21);
  try{
-  w.setMode('normal');takeGold();assert.ok(w.finale);front();assert.equal(w.interact(),'offered');
+  w.setMode('normal');takeGold();assert.ok(w.finale);afoot();front();assert.equal(w.interact(),'offered');
   for(let i=0;i<50;i++)step();
   const before=w.riteStatus()!.progress;close(before,2.5/RITE_SECONDS);take();
   assert.equal(capture(),true);
@@ -131,8 +134,9 @@ test('a capture during the rite keeps its progress; the grace neither accrues it
   const graceCues=take();
   assert.deepEqual(riteBeats(graceCues),[],'the grace and re-arm emit no rite cue');
   assert.deepEqual(graceCues.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:2}],'a re-arm on an unlocked gate tolls twice');
-  assert.equal(w.omenRemaining(),4);
-  assert.ok(w.riteStatus()!.progress>held,'accrual resumes with the re-armed pursuer');
+  close(w.omenRemaining(),4-STEP,'the short omen, one step of it over');
+  assert.equal(w.riteStatus()!.progress,held,'the first breath was not held to its end: it waits until the pursuer walks');
+  assert.equal(afoot(),4/STEP-1);step();assert.ok(w.riteStatus()!.progress>held,'accrual resumes with its first step');
   let steps=0;while(w.riteStatus()&&steps<200){step();steps++;if(w.riteStatus())assert.equal(sealed(),true);}
   assert.equal(steps,Math.round((RITE_SECONDS-held*RITE_SECONDS)/STEP)-1,'only the remainder of the rite was needed');
   assert.deepEqual(riteBeats(take()),[...Array<string>(RITE_SECONDS-3).fill('tick'),'complete'],'ticks for seconds 3–7 only, then completion');
@@ -142,7 +146,7 @@ test('a capture during the rite keeps its progress; the grace neither accrues it
 });
 
 test('an offering made in the grace after a capture still demands the rite, which waits for the re-armed finale',t=>{
- const {w,altar,step,take,front,takeGold,capture,sealed,walkIntoGate}=riteWorld(t,3);
+ const {w,altar,step,take,front,takeGold,afoot,capture,sealed,walkIntoGate}=riteWorld(t,3);
  try{
   w.setMode('normal');takeGold();assert.ok(w.finale);assert.equal(w.collection().gold,1);
   front();take();
@@ -167,13 +171,29 @@ test('an offering made in the grace after a capture still demands the rite, whic
   const graceCues=take();assert.deepEqual(riteBeats(graceCues),[],'no second start cue at the re-arm');
   assert.equal(graceCues.filter(c=>c.kind==='finale').length,1);
   assert.deepEqual(graceCues.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:2}],'the gate was unlocked in the grace, so the re-arm takes the short omen');
-  assert.equal(w.omenRemaining(),4);
-  close(w.riteStatus()!.progress,STEP/RITE_SECONDS,'the rite accrues from the re-arm step on');
+  close(w.omenRemaining(),4-STEP,'the short omen, one step of it over');
+  assert.equal(w.riteStatus()!.progress,0,'it only rises');assert.equal(afoot(),4/STEP-1);step();
+  close(w.riteStatus()!.progress,STEP/RITE_SECONDS,'the rite accrues from the first step of the pursuer on');
   let steps=1;while(w.riteStatus()&&steps<200){step();steps++;assert.equal(w.completed,false);}
   assert.equal(steps,RITE_STEPS,'the full eight live seconds are still required');
   assert.deepEqual(riteBeats(take()),[...Array<string>(RITE_SECONDS-1).fill('tick'),'complete']);
   for(let i=0;i<OPEN_STEPS;i++)step();assert.equal(sealed(),false);
   walkIntoGate();assert.equal(w.completed,true);
+ }finally{w.dispose();}
+});
+
+test('whoever offers while the pursuer still rises holds no breath before it walks, and waits no longer than that',t=>{
+ const {w,step,take,front,takeGold,afoot,capture}=riteWorld(t,3);
+ try{
+  w.setMode('normal');takeGold();front();assert.equal(w.interact(),'offered');step();
+  assert.deepEqual(riteBeats(take()),['start'],'what is asked of him is told at once');
+  let n=1;while(w.omenRemaining()>0){step();n++;assert.deepEqual(w.riteStatus(),{progress:0,remaining:RITE_SECONDS,breath:0},'step '+n);}
+  assert.ok(n<=6/STEP,'never more than the six seconds of the omen');assert.deepEqual(riteBeats(take()),[]);
+  step();close(w.riteStatus()!.progress,STEP/RITE_SECONDS,'the first step in which it walks counts');
+  // One breath held to the end: that much is his, and the next pursuer finds him counting.
+  while(w.riteStatus()!.breath<1)step();
+  const held=w.riteStatus()!.progress;assert.equal(capture(),true);while(!w.finale)step();front();step();
+  assert.ok(w.omenRemaining()>3);assert.ok(w.riteStatus()!.progress>held,'a breath already held is not put to the test again');assert.ok(afoot()>0);
  }finally{w.dispose();}
 });
 

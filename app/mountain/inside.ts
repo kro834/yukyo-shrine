@@ -1,5 +1,5 @@
 import {DIR,type Dir,type PlanCell} from '../corridor-plans.ts';
-import {siteOf,chance,HOUSE,OPEN,type Site,type Style} from './site.ts';
+import {siteOf,chance,HOUSE,OPEN,UNDER,type Site,type Style} from './site.ts';
 import {B,F,L,R,SHOWN,T,U,letters,shell,type P,type Shell} from './shell.ts';
 import {type Bay,type Works} from './bays.ts';
 import {MINE,SPRING,rough} from './mine.ts';
@@ -38,6 +38,11 @@ export function raiseBay(kit:Kit,x:number,z:number,d:Dir){
   if(lane)jambs(kit,site,b,x,z,d,works.post);
   else for(const [i,t] of [b.l,b.r].entries())if(t!=='on')pierAt(kit,x,z,d,i?1:-1,CEILING,works.post);
   s.done();
+}
+/** What a door leaves open between its frame and the ceiling. A bare board stood there, black under every lamp, in rock, iron and logs alike. */
+export function raiseLintel(kit:Kit,x:number,z:number,d:Dir,from:number){
+  const site=siteOf(kit);if(site.at(x,z)!==UNDER&&site.at(x,z)!==HOUSE||site.lined(x,z)&&!site.taken(x,z))return;
+  const s=shell(kit,x,z,d);WORKS[site.style(x,z)].over({s,v:chance(kit.seed,x,z,d+5),u:1.94,near:1.835,deep:0,top:CEILING,vault:false,l:'on',r:'on',along:d<2?z*4:x*4,line:(d<2?x*4+DIR[d][0]*2:z*4+DIR[d][1]*2)*.37+d,low:kit.mobile},from);s.done();
 }
 /** The end of a lining: a post in front of the hollow behind it. */
 function jambs(kit:Kit,site:Site,b:Bay,x:number,z:number,d:Dir,m:MaterialKey){

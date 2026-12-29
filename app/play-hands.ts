@@ -35,7 +35,7 @@ export function createHands(root:HTMLElement,host:{playing():boolean;prefs():Pre
   void askPointerLock(root).then(ok=>{
   if(ok){flow.acquired(performance.now());if(flow.state!=='held')doc.exitPointerLock();}
   else if(flow.state==='wanted'&&flow.failed(performance.now())==='retry')timer=win.setTimeout(ask,LOCK.cooldown);});};
- /** In the press that starts or resumes. Returns the ms until the browser may answer: >0 → 「カーソルを固定しています…」. */
+ /** In the press that starts or resumes. Returns the ms until the browser may answer: >0 → 「まもなく戻ります…」. */
  const lock=()=>{
   if(devices.current==='touch'||devices.current==='pad'&&!devices.mapperSeen)return 0;
   win.clearTimeout(timer);const wait=flow.request(performance.now());if(wait)timer=win.setTimeout(ask,wait);else if(flow.state!=='held')ask();return wait;

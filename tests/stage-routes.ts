@@ -37,6 +37,8 @@ export function routes(t:TestContext,stages:readonly StageId[]){
    assert.equal(actual!.actors.length,1);assert.equal(w.abilities().mirror.count,2);
    assert.equal(w.useMirror(),true);for(let i=0;i<10;i++)w.step(.05);assert.equal(w.abilities().mirror.count,1);assert.ok(w.finale);
    w.camera.position.set(w.altarPosition.x,1.68,w.altarPosition.z-2);w.camera.rotation.y=Math.PI;assert.equal(w.press(),'offer');
+   // Nobody moves here, so nobody rises either, and the rite waits for that.
+   actual!.actors[0].wakeIn=0;
    for(let i=0;i<200;i++)w.step(.05);w.camera.position.set(w.goalPosition.x,1.68,w.goalPosition.z-1.5);
    for(let i=0;i<(stage==='ultrareal'?17:8);i++){const p=w.move(0,1,0,true,.05);w.camera.position.set(p.x,p.y,p.z);w.step(.05);}
    assert.equal(w.completed,true,stage+'/'+color);

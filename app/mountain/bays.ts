@@ -14,6 +14,7 @@ export type Hole=readonly [t0:number,t1:number,y0:number,y1:number];
 /** Something that stands in a bay instead of its quiet wall. `deep`: metres it needs behind the plane. */
 export type Special={id:string;deep:number;make:(b:Bay)=>void};
 export type Works={style:Style;/** Two sorts of quiet wall. */quiet:(b:Bay,other:boolean)=>void;frame:(b:Bay)=>void;specials:readonly Special[];
+  /** The wall over a door, from the head of its frame to the ceiling. */over:(b:Bay,from:number)=>void;
   /** Square post at corners and mouths. */post:MaterialKey};
 /** Where a bay starts and ends: into a corner it runs on behind the wall that comes towards us, so that the two always meet. */
 export const reach=(b:Bay):[number,number]=>[b.l==='in'?-2-ALLOWED:-2,b.r==='in'?2+ALLOWED:2];

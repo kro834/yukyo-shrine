@@ -11,14 +11,18 @@ const sense=(b:Bay)=>b.s.dir===0||b.s.dir===3?1:-1;
 /** Corners of the net on which a wall of rock is drawn. */
 const net=(b:Bay,hole?:Hole)=>{
   const [a,z]=reach(b),ts=hole?[a,(a+hole[0])/2,hole[0],...hole[1]-hole[0]>1&&!b.low?[(hole[0]+hole[1])/2]:[],hole[1],(hole[1]+z)/2,z]:b.low?[a,-.7,.7,z]:[a,-1,0,1,z];
-  const ys=hole?[...new Set([0,...hole[2]>.6?[hole[2]]:hole[2]>.05?[hole[2]]:[],hole[3],b.top])]:b.low?[0,1.2,b.top]:[0,.55,1.5,Math.min(2.5,b.top-.35),b.top];
-  return {ts,ys};
+  // The rows of a bay with an opening are those of every other bay as well: along the seam the neighbour bends at each of them, and a
+  // straight edge from the head of a chute down to the floor left a spindle beside it through which one saw the night.
+  const rows=b.low?[0,1.2,b.top]:[0,.55,1.5,Math.min(2.5,b.top-.35),b.top],ys=hole?[...new Set([...rows,...hole[2]>.05?[hole[2]]:[],hole[3]])].sort((p,q)=>p-q):rows;
+  return {ts,ys,rows};
 };
 /** Hewn rock with one opening at most. Its corners lie on the plane, so that whatever is built into it meets the rock. `back`: metres that it has been cut back to make room for timber; its foot stays where the floor ends. */
 export function rockWall(b:Bay,hole?:Hole,back=0){
-  const {s}=b,{ts,ys}=net(b,hole);
+  const {s}=b,{ts,ys,rows}=net(b,hole),last=ts.length-1;
+  // A row that only the opening needs lies on the straight edge of the neighbour where the two bays meet.
+  const seam=(t:number,y:number)=>{const j=rows.findIndex(v=>v>=y),q=j<1?0:(y-rows[j-1])/(rows[j]-rows[j-1]);return j<1||rows[j]===y?relief(b,t,y):relief(b,t,rows[j-1])*(1-q)+relief(b,t,rows[j])*q;};
   const on=(t:number,y:number)=>!!hole&&t>=hole[0]-.001&&t<=hole[1]+.001&&y>=hole[2]-.051&&y<=hole[3]+.001;
-  s.sheet('rock',ts.length-1,ys.length-1,(i,j)=>[ts[i],ys[j],on(ts[i],ys[j])?b.u:relief(b,ts[i],ys[j],j&&i&&i<ts.length-1?back:0)],hole&&((i,j)=>on(ts[i],ys[j])&&on(ts[i+1],ys[j+1])));
+  s.sheet('rock',ts.length-1,ys.length-1,(i,j)=>[ts[i],ys[j],on(ts[i],ys[j])?b.u:i&&i<last?relief(b,ts[i],ys[j],j?back:0):seam(ts[i],ys[j])],hole&&((i,j)=>on(ts[i],ys[j])&&on(ts[i+1],ys[j+1])));
 }
 /** Where the rock of a wall without openings really is: between the corners of its net it is flat, and what lies on it has to know that. */
 function onRock(b:Bay,t:number,y:number){
@@ -26,6 +30,12 @@ function onRock(b:Bay,t:number,y:number){
   return (r(i,j)*(1-p)+r(i+1,j)*p)*(1-q)+(r(i,j+1)*(1-p)+r(i+1,j+1)*p)*q;
 }
 const post=(b:Bay,t:number,top:number,u=b.near+.135)=>b.s.bar('wood',[t,0,u],[t+.02,top,u+.02],.13,b.low?5:7,.115);
+/** Over a door the rock hangs lower than anywhere: a cap of round timber carries it, with boards driven in between. */
+function over(b:Bay,from:number){
+  const {s,v,low}=b,n=low?2:6;s.sheet('rock',n,2,(i,j)=>{const t=-2+i*4/n,y=from+(b.top-from)*j/2;return [t,y,b.u-(i&&i<n?.045*(1+rough(b.along+t*sense(b),y,b.line)):0)];});
+  s.bar('wood',[-1.98,from+.11,b.near-.02],[1.98,from+.13,b.near-.02],.115,low?5:8,.105);
+  if(!low)for(let i=0;i<5;i++){const k=(v>>i*3)&7;if(k<2)continue;const t=-1.5+i*.75+(k-4)*.03;s.quad('planks',[t-.13,from+.2,b.near-.005],[t+.13,from+.2,b.near-.005],[t+.12+k*.006,b.top-.12-(k&1)*.05,b.near+.05],[t-.13+k*.006,b.top-.10-(k&1)*.05,b.near+.05]);}
+}
 const CUT=.16;
 /** 坑木: two props with boards behind them that keep the rock back. */
 function timbered(b:Bay){
@@ -74,11 +84,21 @@ function drilled(b:Bay){
   for(const [i,[t,y]] of ([[-1.1,2.1],[-.35,2.2],[.4,2.05],[1.1,2.15],[-1.0,1.35],[-.3,1.45],[.45,1.3],[1.05,1.4],[-.6,.7],[.7,.65]] as const).entries())if(!b.low||i&1)s.disc('black',t+((v>>i)&3)*.05,y,Math.max(b.near,onRock(b,t,y)-.03),.042,6);
   for(const [t,l,k] of [[1.42,1.9,.10],[1.55,1.6,-.04],[1.66,2.1,.05]] as const)s.bar('rust',[t,0,b.near+.03],[t+k,l,b.near+.10],.02,4);
 }
-/** 石英脈: a white vein in the dark rock, for which all of this was dug. */
+/** 石英脈: a white vein in the dark rock, for which all of this was dug. It stands out of the wall as broken stone does: a ridge that wanders, with a lit
+ * and a shaded flank, narrowing to nothing at both ends, and two threads that leave it. One flat band of light looked like cut paper. */
 function vein(b:Bay){
-  const {s,v}=b;rockWall(b);const n=b.low?6:12,rise=(v&1?1:-1)*.55;let last:[P,P]|null=null;
-  for(let i=0;i<=n;i++){const t=-1.9+i*3.8/n,y=1.45+rise*(i/n-.5)*2+.12*Math.sin(i*2.3+v%7),w=.07+.09*Math.abs(Math.sin(i*1.7+v%5)),p=(q:number):P=>[t,q,Math.max(b.near,onRock(b,t,q)-.03)],now:[P,P]=[p(y-w),p(y+w)];if(last)s.quad('linen',last[0],now[0],now[1],last[1]);last=now;}
+  const {s,v,low}=b;rockWall(b);const rise=(v&1?1:-1)*.42,n=low?9:22,wob=(t:number,k:number)=>.5*Math.sin(t*3.1+k*1.7)+.3*Math.sin(t*7.3+k*2.9)+.2*Math.sin(t*15.7+k);
+  const thread=(t0:number,t1:number,at:(q:number)=>number,wide:number,k:number,steps:number)=>{
+    const on=(t:number,y:number,out:number):P=>[t,y,Math.max(b.near-.01,onRock(b,t,y)-out)];
+    s.sheet('plaster',steps,2,(i,j)=>{
+      const q=i/steps,t=t0+(t1-t0)*q,thick=wide*Math.sin(Math.PI*Math.min(1,.04+q*.96))**.6*(.45+.55*Math.abs(wob(t*1.9,k+4)))+.002,y=at(q)+.07*wob(t,k)+(j-1)*thick*(1+.35*wob(t*2.7,k+j*3));
+      // The rims lie a hair under the rock, the ridge stands before it.
+      return on(t,y,j===1?.012+thick*.55:-.004);
+    },undefined,(p,w)=>[(w[0]+w[2])*.9,p[1]*.9]);
+  };
+  const main=(q:number)=>1.45+rise*(q-.5)*2;thread(-1.8,1.8,main,.055,v%13,n);
+  if(!low){const a=.28+(v>>3&3)*.05,c=.62+(v>>5&3)*.04;thread(-1.8+3.6*a,-1.8+3.6*a+1.1,q=>main(a)+(rise>0?-.42:.42)*q,.022,v%7+3,9);thread(-1.8+3.6*c,-1.8+3.6*c+.9,q=>main(c)+(rise>0?.38:-.38)*q,.018,v%5+8,8);}
 }
 export const MINE:Works={style:'mine',post:'wood',frame:timbered,
   quiet(b){rockWall(b);},
-  specials:[{id:'heading',deep:.9,make:heading},{id:'tally',deep:0,make:tally},{id:'chute',deep:.9,make:chute},{id:'vein',deep:0,make:vein},{id:'shrine',deep:.45,make:shrine},{id:'drilled',deep:0,make:drilled},{id:'winze',deep:.9,make:winze}]};
+  over,specials:[{id:'heading',deep:.9,make:heading},{id:'tally',deep:0,make:tally},{id:'chute',deep:.9,make:chute},{id:'vein',deep:0,make:vein},{id:'shrine',deep:.45,make:shrine},{id:'drilled',deep:0,make:drilled},{id:'winze',deep:.9,make:winze}]};

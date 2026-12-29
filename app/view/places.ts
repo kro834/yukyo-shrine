@@ -42,7 +42,8 @@ export function* createRite({open,layout,goal,now,signals,walls,relics}:{/** The
   return {
     /** With `lessMotion` no candle flickers. */
     step(sees:Sees,lessMotion:boolean){
-      still=lessMotion;meshes.show(sees(altar.x,altar.z,0)||spots.some(p=>sees(p.x,p.z,0))||sees(goal.offset.x,goal.offset.z+GOAL.z,0));
+      // In the open nothing stands before it, but from here on the haze lets a thousandth through: fifty thousand triangles that nobody can see.
+      still=lessMotion;meshes.show(Math.hypot(altar.x-camera.position.x,altar.z-camera.position.z)<2.6/look.density&&(sees(altar.x,altar.z,0)||spots.some(p=>sees(p.x,p.z,0))||sees(goal.offset.x,goal.offset.z+GOAL.z,0)));
       meshes.update(now.altar(),now.environmentTime/1000);
     },
     dispose:meshes.dispose,

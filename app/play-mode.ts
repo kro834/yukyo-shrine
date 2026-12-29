@@ -5,7 +5,9 @@ export const PLAY_MODES = [
   {id:'hard',name:'ハード',detail:'影の目と耳が鋭くなる。',label:'高い警戒'},
   {id:'nightmare',name:'悪夢',detail:'鳥居の印は、灯りを消した時だけ。息も続かない。',label:'最高難度'},
 ] as const;
-export const modeRules=(mode:PlayMode)=>({enemies:mode!=='gallery',sense:mode==='nightmare'?1.6:mode==='hard'?1.35:1,speed:mode==='nightmare'?1.15:mode==='hard'?1.1:1,search:mode==='nightmare'?1.85:mode==='hard'?1.45:1});
+/** What makes a nightmare is the sense of the masks and the breath of the visitor, not their feet: every step of `speed` there is one that he
+ * cannot run away from. */
+export const modeRules=(mode:PlayMode)=>({enemies:mode!=='gallery',sense:mode==='nightmare'?1.6:mode==='hard'?1.35:1,speed:mode==='nightmare'?1.11:mode==='hard'?1.1:1,search:mode==='nightmare'?1.46:mode==='hard'?1.45:1});
 /** Nightmare shows the altar bearing only in darkness and always limits sprinting. */
 export const modeAids=(mode:PlayMode)=>({darkCompass:mode==='nightmare',staminaForced:mode==='nightmare'});
 /** Graded noticing per mode; gallery keeps enemies inert. */

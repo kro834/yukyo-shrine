@@ -21,7 +21,7 @@ test('the first night holds its first bell back for three minutes, whatever the 
  assert.equal(rang,180);assert.equal(nightConfig('hard').firstWarningAfter,25);assert.equal(nightConfig('hard',{firstWarningAfter:NaN}).firstWarningAfter,25);assert.equal(nightConfig('gallery',{firstWarningAfter:180}).firstWarningAfter,Infinity);
 });
 test('captures cost what the mode says, and calm is only ever lengthened',()=>{
- for(const [mode,add,calm] of [['normal',.25,45],['hard',.35,35],['nightmare',.45,25]] as const){
+ for(const [mode,add,calm] of [['normal',.25,45],['hard',.35,35],['nightmare',.35,45]] as const){
   const c=new NightClock(nightConfig(mode));c.captured();assert.equal(c.fraction,add);assert.equal(c.calmHold,calm);c.rest(calm-5);assert.equal(c.calmHold,calm);c.rest(calm+5);assert.equal(c.calmHold,calm+5);
   c.captured(15);assert.equal(c.calmHold,calm+15);c.captured(NaN);assert.equal(c.calmHold,calm+15);c.rest(NaN);assert.equal(c.calmHold,calm+15);
  }

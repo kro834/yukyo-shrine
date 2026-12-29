@@ -14,8 +14,9 @@ import {dollWaking,type Homeward} from './waking.ts';
 /** Seconds in which the last pursuer only stirs: the first time, and whenever it comes back. */
 const OMEN=6,REARMED=4;
 /** After a capture it stays away for so long: `last` when it was the one that caught him, by the mode of the night. Three of these seconds
- * lie under the words of the capture. */
-const GRACE={other:12,last:{gallery:0,normal:6,hard:5,nightmare:4}} as const;
+ * lie under the words of the capture. `again`: for each further capture in a row; only a nightmare needs it, where whoever has just arrived at
+ * the altar has no breath left for the ring. `most`: always shorter than after a capture by anybody else. */
+const GRACE={other:12,last:{gallery:0,normal:6,hard:5,nightmare:5},again:{gallery:0,normal:0,hard:0,nightmare:2},most:11} as const;
 /** So long the pursuer kneels at each breath of the rite. */
 const KNEEL=1.2;
 /** The house opens its doors more slowly than a hand. */
@@ -73,11 +74,13 @@ export function createFinale({camera,enemies,goal,mirrors,random,cues,search,wor
     stepOmen(live:number){grace=Math.max(0,grace-live);if(now.mode!=='gallery'&&!enemies.finalKind&&grace<=0&&complete())rise();},
     /** The unlocking offering starts the rite: eight live seconds in the ring, where the pursuer is slower than a sprint. Once a
      * finale has begun the demand stays, so an offering made in the grace after a capture cannot slip past it; the rite only
-     * counts while there is a pursuer. */
+     * counts while there is a pursuer, and its first breath only once that one has taken its first step: whoever fell into the last night
+     * beside the altar would else have most of it behind him before anybody came. It waits for what is left of the omen and never longer. A
+     * breath already held is not put to the test again. */
     stepRite(dt:number,live:number){
       goal.riteSeconds=now.mode!=='gallery'&&(enemies.finalKind||risen>0)?RITE_SECONDS:0;
-      const second=Math.floor(goal.rite),breath=goal.breath;
-      goal.update(dt,now.mode==='gallery'?NOWHERE:camera.position,now.elevation,enemies.finalKind?live:0);ground.refresh();
+      const second=Math.floor(goal.rite),breath=goal.breath,rises=breath===0&&this.omenLeft>0;
+      goal.update(dt,now.mode==='gallery'?NOWHERE:camera.position,now.elevation,enemies.finalKind&&!rises?live:0);ground.refresh();
       if(goal.completed)cues.push({kind:'clear'});
       // The ring outlasts the rite until the visitor is through the gate: it needs a second to open, and most would be caught before it.
       if(goal.unlocked&&enemies.finalKind){ring.scale=ringScale(enemies.finalKind,enemies.difficulty.speed);ring.call=goal.riteActive&&inRing()?RITE_CALL:1;enemies.ring=ring;}else enemies.ring=null;
@@ -88,8 +91,8 @@ export function createFinale({camera,enemies,goal,mirrors,random,cues,search,wor
     },
     /** `at`: where the last pursuer caught him, null if it was anybody else. What comes back says where he may wake: on the way home. */
     captured(at:(Position&{floor:number})|null=null):Homeward|null{
-      grace=at?GRACE.last[now.mode]:GRACE.other;if(!at)return null;
-      times++;const walk=homeFrom();if(at.floor<1)left=Math.min(left,walk(at));
+      if(!at){grace=GRACE.other;return null;}
+      times++;grace=Math.min(GRACE.most,GRACE.last[now.mode]+GRACE.again[now.mode]*(times-1));const walk=homeFrom();if(at.floor<1)left=Math.min(left,walk(at));
       return {walk,left,reach:at.floor<1?enemies.pathsTo(at,0):null,times,mode:now.mode};
     },
     reset(){times=0;left=Infinity;foe=null;grace=risen=0;ward=wasActive=false;},

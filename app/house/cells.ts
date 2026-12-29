@@ -18,7 +18,7 @@ import {bench,type Bench} from '../structures/joinery.ts';
 import type {Kit} from '../build-kit.ts';
 import {sconceAt} from '../opera/bays.ts';
 import {hangSconce,hangingLamp} from '../opera/lamps.ts';
-import {overFurniture} from '../rooms/index.ts';
+import {overFurniture,scenesOf} from '../rooms/index.ts';
 import {openSides} from './bridges.ts';
 import {buildHallCell,hallCell} from './stair-hall.ts';
 import type {MaterialKey} from '../world-materials.ts';
@@ -112,6 +112,13 @@ function buildTreads(kit:Kit,c:Cell,key:MaterialKey){
   kit.stand(c.x,c.z);
 }
 const FLOORS:Readonly<Partial<Record<Cell['kind'],MaterialKey>>>={stone:'stone',bath:'tile',factory:'concrete',cistern:'concrete',yokocho:'pavement',cave:'rock'};
+const underlaid=new WeakMap<object,Set<string>>();
+/** Whether a room lays a floor of its own over this cell. That floor stays four centimetres away from the walls, and the pale tiles of a
+ * bath or the pavement of an alley would shine in the slit as a bright hair along every skirting: there the ground is dark wood, a shadow. */
+function under({stage,layout}:Kit,c:Cell){
+  let set=underlaid.get(layout.rooms);if(!set){underlaid.set(layout.rooms,set=new Set());const deals=scenesOf(stage,layout);for(const r of layout.rooms)if(deals.has(r.id))for(let x=r.x1;x<=r.x2;x++)for(let z=r.z1;z<=r.z2;z++)set.add(x+','+z);}
+  return set.has(c.x+','+c.z);
+}
 /** The floor of every cell but the planks of a bridge, which belong to the gardens. */
 function buildFloor(kit:Kit,c:Cell,w:Way){
   const {box,layout}=kit,x=c.x*4,z=c.z*4,key:MaterialKey=kit.gothic?c.kind==='shop'||c.kind==='yokocho'?'planks':'concrete':FLOORS[c.kind]??'planks';
@@ -268,9 +275,10 @@ export function buildCell(kit:Kit,c:Cell){
     }
     return;
   }
+  const ground=(own:MaterialKey):MaterialKey=>under(kit,c)?'dark':own;
   if(kind==='yokocho'){
     if(stage==='abyss')box(x,c.h+.1,z,4,.2,4,'rock');
-    box(x,-.14,z,4,.28,4,'pavement');
+    box(x,-.14,z,4,.28,4,ground('pavement'));
     if(clear&&(c.x+c.z)%3===0){if(covered(kit,c))lantern(x+.85,3.1,z);else{lantern(x+1.12,2.45,z);cylinder(x+1.55,1.45,z,.05,2.9,'wood');box(x+1.3,2.84,z,.6,.06,.06,'wood');box(x+1.55,.05,z,.34,.1,.34,'stone');}}
     if(c.z%4===0){box(x,4.2,z,4,.018,.018,'black');box(x,4.05,z+.2,4,.018,.018,'black');}
     return;
@@ -303,7 +311,7 @@ export function buildCell(kit:Kit,c:Cell){
   }
   if(kind==='factory'||kind==='bath'||kind==='cistern'){
     const factory=kind==='factory',bath=kind==='bath';
-    box(x,-.14,z,4,.28,4,bath?'tile':'concrete');box(x,c.h+.12,z,4,.24,4,'concrete');
+    box(x,-.14,z,4,.28,4,ground(bath?'tile':'concrete'));box(x,c.h+.12,z,4,.24,4,'concrete');
     box(x,c.h-.15,z,4,.3,.24,factory?'steel':'concrete');
     if(clear&&(c.x+c.z)%4===0){
       box(x,c.h-.36,z,1.7,.13,.32,'steel');box(x,c.h-.44,z,1.45,.04,.17,factory?'light':'coolLight');
@@ -316,7 +324,7 @@ export function buildCell(kit:Kit,c:Cell){
     }
     return;
   }
-  box(x,-.14,z,4,.28,4,kind==='stone'?'stone':'planks');
+  box(x,-.14,z,4,.28,4,ground(kind==='stone'?'stone':'planks'));
   box(x,c.h+.12,z,4,.24,4,'dark');
   if(kind!=='stone'){if((c.x+c.z)%2===0){box(x,Math.max(2.9,c.h-.32),z,.12,.14,4,'dark');box(x,c.h-.22,z+1.15,4,.11,.1,'wood');box(x,c.h-.22,z-1.15,4,.11,.1,'wood');}}
   box(x,c.h-.12,z,4,.22,.18,'red');

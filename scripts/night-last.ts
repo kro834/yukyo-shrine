@@ -28,7 +28,8 @@ export class Last{
    if(f?.kind==='altar'){if((this.asked-=dt)<=0){w.press();this.asked=.3;}v.feet.rest(dt,toward(v.p,altar));return;}
    if(apart(front,v.p)<.4)v.feet.rest(dt,toward(v.p,altar));else if(!v.feet.go([front],.25,true,dt))v.feet.rest(dt,toward(v.p,altar));return;
   }
-  v.mood='way';this.homeward(dt,altar?{x:altar.x,z:altar.z-1.9}:null,it);
+  // In a nightmare the bearing of the gate shows in the dark only, and whoever does not know the way uses that.
+  v.mood='way';if(!altar&&v.world.w.playMode==='nightmare')v.light=false;this.homeward(dt,altar?{x:altar.x,z:altar.z-1.9}:null,it);
  }
  /** Lanterns whose word he has followed. */private readonly past=new Set<string>();
  /** Whether he has the nerve to turn round, once for every attempt. */private brave:boolean|null=null;

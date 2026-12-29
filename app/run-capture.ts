@@ -70,7 +70,7 @@ export function createCapture({camera,layout,enemies,pursuer,goal,beads,mirrors,
       // The last pursuer wants the visitor and not what he carries: the beads stay in the hand, or he would have to run back for them.
       let bundle=at;if(doll)altar.spendDoll();else{if(!wasFinale)bundle=drop(at,floor);tools.lose();}
       hands.reset();body.reset();elevator?.reset();circus?.reset();works?.release();now.elevation=0;run.defeated();enemies.reset();altar.sync();ground.refresh();
-      const calm=streak.add(run.elapsed,now.mode);night.captured(calm,wasFinale&&!goal.unlocked);threat.captured(calm);const home=finale.captured(wasFinale?{x:at.x,z:at.z,floor}:null);search.captured();
+      const calm=streak.add(run.elapsed);night.captured(calm,wasFinale&&!goal.unlocked);threat.captured(calm);const home=finale.captured(wasFinale?{x:at.x,z:at.z,floor}:null);search.captured();
       if(report.dropped)sendGuard(bundle,floor);
       const to=doll?dollWaking(goal.altar):wakeSomewhere(at,report.dropped&&floor<1?bundle:null,home);
       camera.position.set(to.x,EYES,to.z);camera.rotation.set(0,doll?Math.PI:0,0);

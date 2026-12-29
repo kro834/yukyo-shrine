@@ -135,7 +135,7 @@ export function phone(r:Setting){
   r.shine(c,0,h-.55,0,8);c.block(0,0,1.14,1.14,2.6);
   // Who waited here sat on a crate, long: cups, and coins in piles as high as a hand.
   d.box(0,.22,.18,.62,.44,.44,'wood',ALL&~NY);pad(d,.44,.07,.40,'red',{y:.44,z:.18});for(let i=0;i<7;i++){const k=2+(i*5)%6;d.lathe([[.022,0],[.022,k*.022],[0,k*.022]],6,'gold',{x:-.38+i*.10,z:-.22+.05*(i%2)});}for(let i=0;i<3;i++)bowl(d,{x:-.32+i*.13,z:-.42},.04,.07,'pottery','black');
-  d.block(0,0,1.0,1.0,.55);trifles(r,['leaves','boxes','umbrellas'],1);
+  d.block(0,0,1.0,1.0,.55);trifles(r,['leaves','boxes','umbrellas']);
 }
 
 /** A round post box. It has been full for years: letters have grown out of its mouth, down to the floor and into the corners. */
@@ -151,7 +151,7 @@ export function post(r:Setting){
   c.block(0,0,1.1,1.1,1.8);
   // Across the room a desk with pen and ink, and one address written again and again.
   d.box(0,.66,.10,1.0,.05,.62,'wood');for(const x of [-.42,.42])for(const z of [-.14,.34])d.box(x,.32,z,.06,.64,.06,'dark',ALL&~NY);for(let k=0;k<5;k++)d.box(-.24,.695+k*.012,.12,.22,.011,.14,'paper');d.pose({x:.12,y:.692,z:.08,ry:.15},()=>{d.box(0,0,0,.21,.008,.13,'paper');for(let k=0;k<3;k++)d.box(-.05+k*.05,.005,0,.012,.003,.09,'black',PY);});d.lathe([[.04,0],[.045,.05],[.02,.06]],7,'black',{x:.33,y:.685,z:.2});d.pole([.33,.73,.2],[.40,.95,.24],.007,'wood',4);d.box(0,.24,-.36,.36,.03,.32,'wood');for(const s of [-1,1])d.box(s*.14,.115,-.36,.04,.23,.26,'wood',ALL&~NY);
-  d.block(0,0,1.0,1.0,.8);r.lantern(c,-.95,-.65,{y:2.4,power:8});trifles(r,['boxes','chest'],1);
+  d.block(0,0,1.0,1.0,.8);r.lantern(c,-.95,-.65,{y:2.4,power:8});trifles(r,['boxes','chest']);
 }
 
 /** Two hundred umbrellas hang open under the ceiling. Under one, in a corner, the floor is wet. */

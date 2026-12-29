@@ -99,7 +99,7 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   /** Lamps that the rule of a structure has turned off. */
   const unlit=new Set<number>();
   /** What a lamp stands in or is let into, by its number: a cabinet, a hut of paper, the lining of a wall. That is no wall to its own light. */
-  const holders=new Map<number,Obstacle[]>();for(const l of lamps){const {x,y,z}=l.position,own=site.obstacles.filter(o=>x>o.minX-LET_IN&&x<o.maxX+LET_IN&&z>o.minZ-LET_IN&&z<o.maxZ+LET_IN&&y<(o.maxY??3.4)&&y>(o.minY??0));if(own.length)holders.set(l.id,own);}
+  const holders=new Map<number,Obstacle[]>();for(const l of lamps){if(l.id%16===15)yield;const {x,y,z}=l.position,own=site.obstacles.filter(o=>x>o.minX-LET_IN&&x<o.maxX+LET_IN&&z>o.minZ-LET_IN&&z<o.maxZ+LET_IN&&y<(o.maxY??3.4)&&y>(o.minY??0));if(own.length)holders.set(l.id,own);}
   /** Share of the way from the lamp to the eye that lies inside these. */
   const leaving=(own:readonly Obstacle[],x:number,z:number)=>{
     const dx=eye.x-x,dz=eye.z-z;let far=0;

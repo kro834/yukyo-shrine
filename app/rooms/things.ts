@@ -1,7 +1,6 @@
 import type {MaterialKey} from '../world-materials.ts';
 import {ALL,NY,PY,PZ,flowing,slack,type Craft,type Pose,type V} from './craft.ts';
 import type {Nook,Setting} from './setting.ts';
-import {STRETCH} from './setting.ts';
 
 /** Small things of the house that more than one sentence needs. Each stands at the height 0 of the pose it is given. */
 
@@ -85,12 +84,9 @@ export const TRIFLES={
   boxes:((r,c,x)=>against(c,x,1.1,.5,1,()=>{tiedBox(c,.5,.34,.42,'wood',{x:-.26,ry:r.between(-.06,.06)});tiedBox(c,.46,.30,.40,'wood',{x:-.24,y:.35,ry:r.between(-.2,.2)});tiedBox(c,.52,.42,.40,'black',{x:.28,ry:r.between(-.1,.1)},'red');})) as Trifle,
   jars:((_r,c,x)=>{against(c,x,1.15,.46,.9,()=>{for(const [i,s] of [1,.78,.9].entries())c.pose({x:-.38+i*.38,z:i%2?.03:-.02,scale:s},()=>{c.lathe([[.10,0],[.15,.05],[.205,.30],[.19,.48],[.12,.60],[.125,.64]],c.fine?14:8,'pottery');if(i===1){c.lathe([[0,.655],[.12,.645]],8,'black');return;}c.lathe([[.15,.60],[.14,.67],[.10,.69],[0,.695]],c.fine?12:7,'paper');c.hoop(.13,.010,'rope',{y:.625},c.fine?10:6,3);});});}) as Trifle,
 };
-/** One or two of them, at a wall that has room for it. */
-export function trifles(r:Setting,names:readonly (keyof typeof TRIFLES)[],share=.75){
-  for(const [i,c] of r.corners().entries()){
-    if(!r.chance(share)||i&&!r.fine&&r.hw*r.hd>50)continue;const make=TRIFLES[names[Math.floor(r.random()*names.length)]],x=r.between(1.1,STRETCH-.95);
-    if(c.x)make(r,c,x);
-  }
-}
+export type TrifleName=keyof typeof TRIFLES;
+/** What a sentence would like to see along its walls. Whoever dresses the room (`dressing.ts`) finds the places, when everything large stands. */
+export const liking=new WeakMap<Setting,readonly TrifleName[]>();
+export function trifles(r:Setting,names:readonly TrifleName[]){liking.set(r,names);}
 /** Dust sheets of straw on the floor in front of a thing: gives a large piece its own ground. */
 export const matting=(c:Craft,w:number,d:number,at:Pose={},key:MaterialKey='tatami')=>c.pose(at,()=>c.box(0,.012,0,w,.018,d,key,ALL&~NY));

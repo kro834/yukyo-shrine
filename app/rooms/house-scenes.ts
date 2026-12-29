@@ -73,14 +73,19 @@ export function sleeve(r:Setting){
 export function rope(r:Setting){
   const {main:c,second:d,middle,fine,high}=r,m=middle(),thick=.30,sides=fine?7:5;
   const [mx,,mz]=c.world([0,0,0]),[ox,,oz]=m.world([0,0,0]),sx=Math.sign(mx-ox),sz=Math.sign(mz-oz),up=high-.40;
-  // Three strands laid round each other.
-  const laid=(line:readonly V[],at:Craft,size:number,twist:number)=>{const run=flowing(line,fine?5:3);for(let k=0;k<3;k++)at.limb(run.map((p,i)=>{const a=i*twist+k*Math.PI*2/3,q=run[Math.min(run.length-1,i+1)],o=run[Math.max(0,i-1)],f=Math.hypot(q[0]-o[0],q[2]-o[2])||1,nx=-(q[2]-o[2])/f,nz=(q[0]-o[0])/f,s=size*.56;return [p[0]+nx*Math.cos(a)*s,p[1]+Math.sin(a)*s,p[2]+nz*Math.cos(a)*s] as V;}),s=>size*(.35+.65*Math.min(1,s*9)),sides,'rope');};
-  laid([[-sx*5.6,up,-sz*5.6],[-sx*3,up-.05,-sz*3],[0,up-.12,0],[sx*1.5,up-.02,sz*1.5],[sx*3.0,up+.05,sz*3.0],[sx*3.3,up-.12,sz*3.3]],m,thick,.62);
+  // Three strands laid round each other. What lies before one's feet is laid in shorter steps, or the coils show corners.
+  const laid=(line:readonly V[],at:Craft,size:number,twist:number,steps=fine?5:3)=>{
+    // The two directions across the rope are carried along it: taken anew from its heading they fall into one another where it hangs straight down.
+    const run=flowing(line,steps),across:[V,V][]=[];let n:V=[1,0,0];
+    run.forEach((_,i)=>{const q=run[Math.min(run.length-1,i+1)],o=run[Math.max(0,i-1)],l=Math.hypot(q[0]-o[0],q[1]-o[1],q[2]-o[2])||1,x=(q[0]-o[0])/l,y=(q[1]-o[1])/l,z=(q[2]-o[2])/l,put=(v:V):V=>{const d=v[0]*x+v[1]*y+v[2]*z,w:V=[v[0]-x*d,v[1]-y*d,v[2]-z*d],m=Math.hypot(...w);return m<.01?[z,0,-x]:[w[0]/m,w[1]/m,w[2]/m];};
+      n=put(i?n:[-z,0,x]);across.push([n,[y*n[2]-z*n[1],z*n[0]-x*n[2],x*n[1]-y*n[0]]]);});
+    for(let k=0;k<3;k++)at.limb(run.map((p,i)=>{const a=i*twist+k*Math.PI*2/3,[u,v]=across[i],c=Math.cos(a)*size*.56,s=Math.sin(a)*size*.56;return [p[0]+u[0]*c+v[0]*s,p[1]+u[1]*c+v[1]*s,p[2]+u[2]*c+v[2]*s] as V;}),s=>size*(.35+.65*Math.min(1,s*9)),sides,'rope');};
+  laid([[-sx*5.6,up,-sz*5.6],[-sx*3,up-.05,-sz*3],[0,up-.12,0],[sx*1.5,up-.02,sz*1.5],[sx*3.0,up+.05,sz*3.0],[sx*3.3,up-.12,sz*3.3]],m,thick,fine?.40:.62,fine?8:3);
   for(const t of [-4.6,-2.4,0,1.8])m.hoop(thick*1.25,.05,'rope',{x:sx*t,y:up-.05,z:sz*t,rx:Math.PI/2,ry:Math.atan2(sx,sz)},fine?12:8,4);
   for(const t of [-3.6,1.0]){for(const s of [-1,1])m.sheet(1,4,(u,v)=>[sx*t+sz*s*.10+(u-.5)*.26*sx+(Math.round(v*4)%2)*.12*sx,up-.25-v*.5,sz*t-sx*s*.1+(u-.5)*.26*sz+(Math.round(v*4)%2)*.12*sz],'paper');}
   // It comes down over the last beam and lies in wide loops, as a line lies on a deck.
   const loops:V[]=[[.35,up+.05,.35],[.42,2.2,.42],[.30,1.1,.30],[-.2,.42,.35]],turns=fine?15:11;for(let i=0;i<=turns;i++){const a=2.2+i*.92,k=1.18+.24*Math.sin(i*1.9);loops.push([Math.cos(a)*k,.24+.10*(i%3)+.16*Math.floor(i/7),Math.sin(a)*k*.92]);}loops.push([-1.3,.22,-1.2],[-1.75,.20,-1.55]);
-  laid(loops,c,.21,.85);
+  laid(loops,c,.21,fine?.50:.85,fine?9:3);
   // Its end stands open like a broom.
   for(let i=0;i<(fine?16:8);i++){const a=i*2.4;c.limb([[-1.68,.20+Math.sin(a)*.08,-1.50+Math.cos(a)*.08],[-1.88+Math.cos(a)*.10,.17+Math.sin(a)*.12,-1.66+Math.cos(a)*.12],[-2.08+Math.cos(a)*.16,.07+.05*Math.abs(Math.sin(a)),-1.80+Math.sin(a*1.7)*.30]],.022,3,'rope',false);}
   c.block(0,0,2.8,2.8,.75);
@@ -102,7 +107,7 @@ export function well(r:Setting){
   c.block(0,0,a*2,a*2,1.2);
   // Across the room: the lid that was first on it, broken from below.
   for(let i=0;i<5;i++){const x=-.40+i*.2;d.pose({x,z:.30,rx:.17,rz:(i-2)*.02},()=>{if(i===2){d.box(0,.18,0,.17,.36,.04,'wood',ALL&~NY);d.box(.03,.98,-.08,.17,.44,.04,'wood');}else d.box(0,.62,0,.18,1.24,.04,'wood',ALL&~NY);});}for(const y of [.3,1.0])d.pose({z:.25-y*.16,rx:.17},()=>d.box(0,y,-.03,1.05,.09,.035,'wood'));pail(d,{x:-.15,z:-.25,rx:Math.PI/2-.12,ry:.7,y:.17},{bail:false});
-  d.block(0,0,1.0,1.0,1.2);r.lantern(c,-.95,-.8,{y:2.3,power:8});trifles(r,['mats','jars','buckets'],1);
+  d.block(0,0,1.0,1.0,1.2);r.lantern(c,-.95,-.8,{y:2.3,power:8});trifles(r,['mats','jars','buckets']);
 }
 
 /** A trap such as boys set for sparrows: a basket on a stick, a bowl of rice, a string. The basket would hold a man. The string runs to the door. */
@@ -118,7 +123,7 @@ export function trap(r:Setting){
   c.limb(flowing([[0,.05,-.62],[-.6,.015,-1.0],[-1.5,.015,-1.6],[-2.4,.015,-2.4],[-2.85,.015,-3.4],[-3.0,.015,-6.6]],fine?4:2),.007,3,'rope',false);
   // Six more bowls stand in a pile, licked clean, and beside them the clothes of a traveller, folded.
   for(let i=0;i<6;i++)bowl(d,{x:-.25+r.between(-.012,.012),y:i*.052,z:-.18},.12,.085);d.box(0,.14,.24,1.0,.28,.42,'black',ALL&~NY);pad(d,.5,.08,.34,'linen',{x:-.2,y:.28,z:.24});pad(d,.46,.07,.32,'tatamiTrim',{x:-.2,y:.35,z:.24});d.lathe([[.29,0],[.17,.10],[.05,.19],[0,.21]],fine?14:9,'rope',{x:.28,y:.28,z:.22});
-  d.block(0,0,1.0,1.0,.6);r.lantern(c,-.75,.7,{y:2.35,power:8});trifles(r,['umbrellas','mats','leaves'],1);
+  d.block(0,0,1.0,1.0,.6);r.lantern(c,-.75,.7,{y:2.35,power:8});trifles(r,['umbrellas','mats','leaves']);
 }
 
 /** A lantern as large as a hut stands on the floor and burns. A little door has been cut into the paper; inside lies a cushion. */
@@ -134,7 +139,7 @@ export function hut(r:Setting){
   pad(c,.5,.08,.5,'red',{y:.05});r.shine(c,0,1.25,0,9);c.block(0,0,1.1,1.1,2.5);
   // The scissors, and the ones that were tried before: small lanterns with small doors.
   d.box(0,.16,.20,1.02,.32,.42,'wood',ALL&~NY);for(const [i,k] of [.30,.42,.56].entries())d.pose({x:-.36+i*.34,y:i<2?.32:0,z:i<2?.2:-.28},()=>{d.lathe([[.10,0],[.19,.12],[.21,.30],[.19,.48],[.10,.60]].map(([q,y])=>[q*k*1.6,y*k*1.6]),fine?12:8,'paper');for(const y of [0,.58])d.lathe([[.0,y],[.115,y],[.115,y+.04],[0,y+.04]].map(([q,v])=>[q*k*1.6,v*k*1.6]),fine?10:7,'black');d.box(-.13*k*1.6,.2*k*1.6,-.13*k*1.6,.10*k,.26*k,.10*k,'black');});
-  d.block(0,0,1.0,1.0,.8);trifles(r,['cushions','leaves','umbrellas'],1);
+  d.block(0,0,1.0,1.0,.8);trifles(r,['cushions','leaves','umbrellas']);
 }
 
 /** In a large hall what hangs hangs a little wider: it costs no more there than in a small one. */

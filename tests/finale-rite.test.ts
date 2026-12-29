@@ -131,6 +131,8 @@ test('the objective names the omen and the rite before the gate, in the few word
  assert.equal(rite({progress:0,remaining:8},{finale:'wrath'}).detail,'あと 8 秒');
  assert.equal(rite({progress:0,remaining:8},{blue:1}).detail,'あと 8 秒');
  assert.equal(objective('normal',{...base,unlocked:true,omen:true,rite:{progress:.5,remaining:4}}).title,'祭壇へ走れ','the omen outranks the rite');
+ assert.equal(objective('normal',{...base,unlocked:true,omen:true,inRing:true,rite:{progress:0,remaining:8}}).title,'輪の中で待て','who has offered and stayed waits for it to rise');
+ assert.equal(objective('normal',{...base,unlocked:true,omen:true,inRing:true}).title,'祭壇へ走れ','the ring alone says nothing without a rite');
  assert.deepEqual(objective('normal',{...base,unlocked:true,rite:null}),{step:'gate',title:'封門をくぐれ',detail:'祭壇の奥へ'});
  assert.equal(objective('normal',{...base,unlocked:true,red:1}).detail,'祭壇の奥へ');
  assert.equal(objective('normal',{...base,unlocked:true,finale:null,gold:1}).detail,'祭壇の奥へ');

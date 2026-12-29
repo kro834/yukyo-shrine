@@ -9,6 +9,7 @@ import {buildCircusRoom} from '../circus-rooms.ts';
 import {propFootprint,type ScannedPlacement} from '../scanned-props.ts';
 import {secondPiece} from './stores.ts';
 import {furnish} from '../rooms/index.ts';
+import {dressRoom} from '../room-dress/index.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import type {Kit} from '../build-kit.ts';
 
@@ -42,15 +43,20 @@ export function buildAltar(kit:Kit,x:number,z:number,scale=1){
 
 /** Furniture of one room, kept off the circulation axis through its doors. */
 export function buildRoom(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
+  buildPieces(kit,room,altarRoom,out);
+  // Plain rooms of the concert hall end in several places; all of them get their trade afterwards.
+  if(kit.gothic&&!room.themeId&&!altarRoom)dressRoom(kit,room);
+}
+function buildPieces(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
   const {hotel,mountain,parallel,circus,gothic,obstacles,add,box,cylinder,jar,block,fixture,circusFixture,lantern}=kit;
   const {scanned:scannedPlacements,beds:hotelBedSites}=out;
   if(hotel){buildHotelRoom(room,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5),block,hotelBedSites,altarRoom,kit);return;}
-  if(parallel){furnishRoom(kit,room,altarRoom);return;}
-  if(mountain){buildMountainRoom(kit,room,altarRoom);return;}
-  if(circus){buildCircusRoom(room,add,block,circusFixture,altarRoom);return;}
+  if(parallel){furnishRoom(kit,room,altarRoom);if(!altarRoom)dressRoom(kit,room);return;}
+  if(mountain){buildMountainRoom(kit,room,altarRoom);if(!altarRoom)dressRoom(kit,room);return;}
+  if(circus){buildCircusRoom(room,add,block,circusFixture,altarRoom);if(!altarRoom)dressRoom(kit,room);return;}
   // Shrine, outer land, abyss and the broken stage tell a sentence in every room; from here on the concert hall furnishes its own.
   if(furnish(kit,room,altarRoom))return;
-  if(room.themeId){kit.roomProps=room.themeId.startsWith('orchestra-');buildHorrorArea(room,{box,cylinder,fixture,block,jar,second:(x,z,w,d,h)=>{const number=Number(room.id.slice(-2)),piece=secondPiece(number);piece?.(kit,{x,z,w,d,h,seed:kit.seed^number*7919});return !!piece;}},altarRoom);kit.roomProps=false;if(gothic&&!altarRoom)overhead(kit,room);return;}
+  if(room.themeId){kit.roomProps=room.themeId.startsWith('orchestra-');buildHorrorArea(room,{box,cylinder,fixture,block,jar,second:(x,z,w,d,h)=>{const number=Number(room.id.slice(-2)),piece=secondPiece(number);piece?.(kit,{x,z,w,d,h,seed:kit.seed^number*7919});return !!piece;}},altarRoom);kit.roomProps=false;if(gothic&&!altarRoom){overhead(kit,room);dressRoom(kit,room);}return;}
   if(altarRoom)return;
   const cx=(room.x1+room.x2)*2,cz=(room.z1+room.z2)*2;
   lantern(cx,room.h-.7,cz,room.h>=3.7);box(cx,room.h-.2,cz,.03,.8,.03,'dark');
