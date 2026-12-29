@@ -21,7 +21,6 @@ test('colours are written once, as tokens; braces and nesting are plain enough f
  let depth=0,deepest=0;for(const c of css.replace(/url\("[^"]*"\)/g,'')){if(c==='{')deepest=Math.max(deepest,++depth);if(c==='}')depth--;assert.ok(depth>=0);}
  assert.equal(depth,0);assert.ok(deepest<=4,'layer, container, keyframes, rule');
  for(const name of new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map(m=>m[1])))if(name!=='--n')assert.match(css,new RegExp(name+'\\s*:|@property '+name),name+' is defined');
- assert.match(css,/prefers-reduced-motion/);
 });
 test('the note keeps to its corner on a low screen, whatever comes earlier in the sheet',()=>{
  const low=css.match(/@container stage \(height<480px\)[^{]*\{\s*\.note-card\{([^}]*)\}((?:[^{}]*\{[^{}]*\})*)/);assert.ok(low);
@@ -35,6 +34,15 @@ test('the ink under a line of words never lies over the band, the beads or a sli
 test('who asks the game for less movement gets it in the night as well, not only who asks the machine',()=>{
  const own=css.match(/\.stage\[data-still\] \*,\.stage\[data-still\] ::before,\.stage\[data-still\] ::after\{([^}]*)\}/);assert.ok(own);
  assert.match(own[1],/animation-duration:\.01ms!important/);assert.match(own[1],/transition-duration:\.01ms!important/);
+ // The page asks the machine once, for 自動. A sheet that asked as well would overrule 切.
+ for(const f of ['hud','map','touch'])assert.doesNotMatch(readFileSync(new URL(`../app/${f}.css`,import.meta.url),'utf8'),/prefers-reduced-motion/,f);
+});
+test('on the smallest phone the first hint stands under the goal, and a warning still finds its own place',()=>{
+ const small=css.match(/@container stage \(height<700px\) and \(aspect-ratio<3\/4\)\{((?:[^{}]*\{[^{}]*\})*)\}/);assert.ok(small);
+ const top=(rule:string)=>+(small[1].split(rule+'{top:calc(var(--safe-t) + ')[1]??'').split('px')[0],plain=top('.hud .hand'),under=top('.hud:where(:has(.goal:not([data-off]))) .hand');
+ // The goal begins at 106 px and holds a title of 19 px and two lines of 14 px at most.
+ assert.ok(under>=106+19*1.4+14*1.5*2+14*.7&&under>plain,'the hint would lie on the goal: '+under);
+ assert.match(small[1],/\.goal b\{font-size:min\(var\(--fs-body\),19px\)\}\.goal small\{font-size:min\(var\(--fs-small\),14px\)\}/);
 });
 test('the sheets of the night keep to their size',()=>{
  for(const [f,most] of [['hud',30],['map',7],['touch',10]] as const)assert.ok(readFileSync(new URL(`../app/${f}.css`,import.meta.url)).length<=most*1024,f);

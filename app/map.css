@@ -50,5 +50,4 @@
  .map-carried{--map-carried:clamp(180px,100cqw - 575px,min(256px,100cqh - 70px));--map-mid:clamp(50cqw - 36px,100cqw - 319px - var(--map-carried)/2,50cqw);width:var(--map-carried);left:var(--map-mid);bottom:auto;top:62px;margin-left:calc(var(--map-carried)/-2)}
  .stage:has(.ring[data-mirror]) .map-carried{left:calc(100cqw - var(--map-mid))}
  .map-whole{flex-wrap:nowrap}.map-whole .map-sheet{width:min(56%,var(--map-size,100cqh - 88px))}}
-@media (prefers-reduced-motion:reduce){.map-carried::before,.map-carried::after{animation:none}.map-floor::before{transition:none}}
 @media (forced-colors:active){.map-floor[aria-pressed=true]{outline:2px solid Highlight}}

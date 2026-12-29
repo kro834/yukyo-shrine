@@ -96,6 +96,9 @@ export const ROUTE_SEARCH=24;
  * get off it. Seconds alone would turn the slow people of the hotel back before they are clear of the spot, the way alone a
  * final pursuer that rushes against a leaf still opening. */
 const SNAG={seconds:1.5,walked:3,metres:.8,cells:3} as const;
+/** At its stop, or held up right before one where nobody can stand: the shut gate fills the very middle of the altar room, and whoever was
+ * sent there walked against it for the rest of the night. */
+const arrives=(e:Enemy,stop:Position,walls:Obstacle[])=>{const d=hypot2(e.position.x-stop.x,e.position.z-stop.z);return d<.45||d<1.1&&(e.pin?.since??0)>=SNAG.seconds/2&&pointHits(walls,stop.x,stop.z,RADIUS);};
 /** Sleepers wake to running or a bell within this distance; a toll never wakes one near or in view of the visitor. */
 export const WAKE_TURN_SECONDS=1,WAKE_HEAR=10,WAKE_CONTACT=1,TOLL_WAKE_DISTANCE=20,HUNT_RADIUS=12;
 /** With a `budget` only so many masks walk toward noise at once; without one every mask in earshot answers. */
@@ -750,7 +753,7 @@ export class Enemies {
         const away=e.leash?null:leaveStop(this.patrolTargets,at,upstairs);if(away)this.walkTo(e,away);continue;
       }
       if(e.brain.mode==='patrol'&&!e.investigate){
-        if(e.patrol&&Math.abs(e.floor-e.patrol.floor)<.3&&hypot2(at.x-e.patrol.point.x,at.z-e.patrol.point.z)<.45){e.patrol.visits++;e.patrol.lastVisited=this.patrolClock;if(graded&&this.humanMotion){const stops=e.swings??0,whole=stopSeconds(e.kind,e.id,stops);e.stand={why:'stop',left:whole,whole};e.swings=stops+1;}if(e.order?.stop===e.patrol.id)e.order.arrived=true;e.patrol=null;}
+        if(e.patrol&&Math.abs(e.floor-e.patrol.floor)<.3&&arrives(e,e.patrol.point,blockers)){e.patrol.visits++;e.patrol.lastVisited=this.patrolClock;if(graded&&this.humanMotion){const stops=e.swings??0,whole=stopSeconds(e.kind,e.id,stops);e.stand={why:'stop',left:whole,whole};e.swings=stops+1;}if(e.order?.stop===e.patrol.id)e.order.arrived=true;e.patrol=null;}
         if(!e.patrol)this.assignPatrol(e);else e.destinationFloor=e.patrol.floor;
       }
       // Whoever is down there already does not stop to stare: it is looking for him.

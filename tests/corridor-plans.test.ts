@@ -86,9 +86,9 @@ test('the lantern of every building stands on a crossing, two cells from any doo
 test('a lamp is never more than five cells away',()=>each((w,plan,net)=>{
  const far=steps(net,plan.cells.filter(c=>c.lamp).map(c=>key(c.x,c.z)));net.names.forEach((k,i)=>{const c=plan.grid.get(k)!;if(!land(c)&&c.section!=='rail'&&(far[i]<0||far[i]>5))assert.fail(`${w.id}: ${k} is ${far[i]} cells from a lamp`);});
 }));
-test('no floor but a bridge is open to both hands, and a few houses stay blind',()=>each((w,plan)=>{
+test('no floor but a bridge and the ring of the circus is open to both hands, and a few houses stay blind',()=>each((w,plan)=>{
  const open=new Map<string,number>(),looks=new Set<number>();
- for(const e of plan.edges){const k=key(e.x,e.z),c=plan.grid.get(k)!,[dx,dz]=DIR[e.dir];assert.ok(c&&c.section!=='room'&&plan.gardens[e.garden].cells.some(([x,z])=>x===e.x+dx&&z===e.z+dz),w.id+': an opening without a garden at '+k);if(e.bay==='rail'&&c.section!=='bridge'){open.set(k,(open.get(k)??0)+1);looks.add(c.building);}}
+ for(const e of plan.edges){const k=key(e.x,e.z),c=plan.grid.get(k)!,[dx,dz]=DIR[e.dir];assert.ok(c&&c.section!=='room'&&plan.gardens[e.garden].cells.some(([x,z])=>x===e.x+dx&&z===e.z+dz),w.id+': an opening without a garden at '+k);if(e.bay==='rail'&&c.section!=='bridge'){/* The ring in the big top is one hall: its alleys run through the middle of it. */if(w.stage!=='circus'||c.building!==12)open.set(k,(open.get(k)??0)+1);looks.add(c.building);}}
  assert.deepEqual([...open].filter(([,n])=>n>1),[],w.id);assert.ok(25-looks.size>=4,w.id+': '+(25-looks.size)+' blind houses');
 }));
 test('every ceiling clears the tallest mask, and none rises into a deck',()=>each((w,plan)=>{
@@ -102,7 +102,8 @@ test('seven stages have their courts and open sides, two have none, and no bridg
 test('no garden is a floor, every great court stands once, and every stone lantern stands in its garden',()=>each((w,plan)=>{
  for(const g of plan.gardens){for(const [x,z] of g.cells)if(plan.grid.has(key(x,z)))assert.fail(`${w.id}: garden on floor at ${x},${z}`);if(g.lamp)assert.ok(g.cells.some(([x,z])=>x===g.lamp![0]&&z===g.lamp![1]),w.id+': a lantern outside garden '+g.id);}
  const {pool}=plan;if(pool)for(const u of [0,1])for(const v of [0,1])assert.ok(plan.gardens.some(g=>g.type==='court'&&g.cells.some(([x,z])=>x===(pool.x-2)/4+u&&z===(pool.z-2)/4+v)),w.id+': the pool on dry land');
- const great=plan.gardens.filter(g=>g.great).map(g=>g.motif);assert.equal(new Set(great).size,great.length,w.id+' '+great);
+ // The ring of the circus is one court, though its alleys part it into four.
+ const great=plan.gardens.filter(g=>g.great).map(g=>g.motif).filter((m,i,all)=>m!=='arena'||w.stage!=='circus'||all.indexOf(m)===i);assert.equal(new Set(great).size,great.length,w.id+' '+great);
 }));
 test('only what has the night above it stands without a roof',()=>each((w,plan)=>{
  const garden=new Set([...plan.edges.filter(e=>plan.gardens[e.garden].sky).map(e=>key(e.x,e.z)),/* A structure may have taken the place of the garden. */...plan.cells.filter(c=>c.section==='structure').flatMap(c=>DIR.map(([x,z])=>key(c.x+x,c.z+z)))]),roofed=new Set(plan.bridges.filter(b=>b.style==='roofed'||b.style==='half').flatMap(b=>b.cells.map(c=>key(...c))));

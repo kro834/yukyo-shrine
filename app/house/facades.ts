@@ -119,6 +119,12 @@ function fill(p:Plate,bay:string,t:number,w:number,top:number,skin:FacadeSkin,va
   }else if(!mobile)p.bar(0,1.72,.04,.11,1.12,frame,SIDES);
   if(top>2.5)p.bar(t,2.36,.055,w,.12,rail,NY);
 }
+/** Where a structure opens the far side of a garden, somebody walks past the end of what stands there: it is closed from the ground up to its gable. */
+export function buildEnd(kit:Kit,{f:own,level,drop,top,lid,skin}:Front,s:-1|1){
+  const f=edgeFrame(kit,own.cx,own.cz,dirOf((-own.dz||0)*s,own.dx*s)),p=plate(f,2,true),w=2+FACE,t=-s*(FACE-2)/2,high=lid??top+EAVE;kit.level(level);
+  p.bar(t,(high-drop)/2,.004,w,high+drop,skin.panel);p.bar(t,(.95-drop)/2,.05,w,.95+drop,skin.dado,PY);p.bar(t,top-.1,.055,w,.2,skin.rail,NY);
+  for(const u of [-1.93,0,FACE-.07])p.bar(-s*u,(top-drop)/2,PROUD,.14,top+drop,skin.frame,kit.mobile?0:p.SIDES);
+}
 /** What a high hall shows over its hood: plaster between short posts, and a belt every two metres. */
 function gallery(p:Plate,{skin,top,ends}:Front,from:number){
   const {t,w}=spanOf(ends),{mobile}=p.kit;p.bar(t,(from+top)/2,.008,w,top-from,skin.panel);

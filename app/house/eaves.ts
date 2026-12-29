@@ -6,7 +6,7 @@ import type {Wall} from '../shrine-layout.ts';
 import type {StageId} from '../stage-profile.ts';
 import type {Kit} from '../build-kit.ts';
 import {cellUnderDeck,crest,openLane,openSides,roofedStage,sheets,type Point} from './bridges.ts';
-import {bayOf,buildFoot,buildFront,buildPrecinctFront,facadeSkin,FACE,PRECINCT,type End,type Front} from './facades.ts';
+import {bayOf,buildEnd,buildFoot,buildFront,buildPrecinctFront,facadeSkin,FACE,PRECINCT,type End,type Front} from './facades.ts';
 import {edgeFrame} from './frame.ts';
 import {dirOf,firstFront,insideOf,litWall} from './panels.ts';
 export {litWall} from './panels.ts';
@@ -16,7 +16,7 @@ const STREAM=0xea5e5;
 const LID:Partial<Record<StageId,number>>={abyss:8,orchestra:9,ultrareal:6},UNDER_DECK=4.55;
 /** Height of a wall that belongs to no roof: earthen walls round open country, house fronts of a lane, canvas. */
 const LANE=5.7,CANVAS=4.25,/** The far sides of the gardens, over the eaves of the garden. */BACK=3;
-/** Lower than this the wall has no room for a hood. */
+/** Lower than this the wall has no room for a hood. A cave has none either: its rock lies further back than the wall, and the rafters would come through. */
 const HOODED=3.4;
 /** `wall`: a bay of the house. `back`: closed mass. `rail`: an open side, built by gardens.ts. */
 type Side={x:number;z:number;dir:Dir;garden:number;what:'wall'|'back'|'rail'|'grove'|'cliff'|'fence';level:number;top:number;roof:Front['roof'];lid:number|null;wall?:Wall};
@@ -85,9 +85,11 @@ const nearDeck=(o:Side)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(cellUnd
 
 function front(kit:Kit,sides:Sides,o:Side){
   const {layout,stage}=kit,{wall}=o,skin=facadeSkin(stage,wall?layout.grid.get(cellKey(o.x,o.z))?.kind:undefined),deal=dealer(kit),lit=!!wall&&litWall(layout,wall);
-  const made:Front={f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-groundOf(kit,o),low:fall(kit,o),top:o.top,lid:o.lid===null?null:o.lid-o.level,ends:[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],skin,
-    roof:o.roof,tight:nearDeck(o),hood:!!skin.hood&&o.what==='wall'&&o.top>=HOODED,lit:lit?firstFront(layout,wall)?'first':'lit':null,bay:bayOf(kit,skin,o.x,o.z,o.dir,deal),house:!!wall};
+  // The sill stone reaches five centimetres into the house. A timber wall stands on them; beside rock they would lie bare in the plane of the floor.
+  const made:Front={f:edgeFrame(kit,o.x,o.z,o.dir),level:o.level,drop:o.level-groundOf(kit,o),low:Math.max(wall?.kind==='cave'?.019:0,fall(kit,o)),top:o.top,lid:o.lid===null?null:o.lid-o.level,ends:[endAt(kit,sides,o,-1),endAt(kit,sides,o,1)],skin,
+    roof:o.roof,tight:nearDeck(o),hood:!!skin.hood&&o.what==='wall'&&o.top>=HOODED&&wall?.kind!=='cave',lit:lit?firstFront(layout,wall)?'first':'lit':null,bay:bayOf(kit,skin,o.x,o.z,o.dir,deal),house:!!wall};
   const kind=wall?.kind;if(wall&&kind==='field'&&!kit.circus&&!kit.gothic&&!kit.hotel)buildPrecinctFront(kit,made,roofedStage(stage));else buildFront(kit,made);
+  if(o.what==='back')for(const s of [-1,1] as const)if(made.ends[s<0?0:1].turn==='end')buildEnd(kit,made,s);
 }
 /** Open country ends at a low fence; what is left to do is the bank under it. */
 function fence(kit:Kit,sides:Sides,o:Side){

@@ -99,13 +99,13 @@ export function createRules(site:Site){
   /** Moon doors, bell gates and blinds. Before the ground is taken in: walls, eyes and bells meet the leaves where they stand now. */
   const stepHouse=(dt:number,live:number)=>{
     const h=hourNow,{clock:bell}=night;h.live=clock/1000;h.firstNight=firstNight&&now.mode!=='gallery';h.tolls=bell.tolls;h.phase=bell.phase;h.warning=bell.state==='warning';h.origin=bell.origin;h.chased=now.hunted;h.finale=!!enemies.finalKind;
-    tellHouse(movers.step(dt,live,gather(live),h));enemies.veils=movers.veils() as Obstacle[];
+    tellHouse(movers.step(dt,live,gather(live),h));enemies.veils=works.veils(movers.veils() as Obstacle[]);
     if(movers.open!==ways){openWays();cues.push({kind:'mechanism',house:{what:'swap',distance:0,angle:0}});}
   };
   enemies.setPassages(passages(layout.movers,layout.plan));openWays();
-  const stepRides=(live:number)=>{
+  const stepRides=(live:number,dt:number)=>{
     const lift=elevator?.step(live);if(lift)body.carry(lift.position,lift.floor);
-    const leap=works.step(live,body.legs.way);if(leap)body.carry(leap,leap.floor);else if(!riding(place)){const out=works.evict(live);if(out)body.push(out);}
+    const leap=works.step(live,body.legs.way,dt);if(leap)body.carry(leap,leap.floor);else if(!riding(place)){const out=works.evict(live);if(out)body.push(out);}
     if(!circus)return;
     const {position,lure}=circus.step(live,occupants());if(position)body.carry(position,0);
     if(lure&&now.awake)enemies.hear(lure,0);
@@ -122,7 +122,7 @@ export function createRules(site:Site){
     if(goal.completed)return false;
     dt=dt>0?Math.min(dt,LONGEST):0;
     const live=tools.step(dt),gallery=now.mode==='gallery';clock+=live*1000;
-    stepRides(live);stepHouse(dt,live);ground.refresh();lookRound(dt,live);
+    stepRides(live,dt);stepHouse(dt,live);ground.refresh();lookRound(dt,live);
     const seen=enemies.playerExposure=search.expose(s);
     body.step(dt);hands.sound();
     const doorMoved=hands.step(dt,live);s.walls=now.walls;
@@ -147,7 +147,7 @@ export function createRules(site:Site){
       enemies.difficulty=stageRules(stage,mode);enemies.notice=noticeRules(mode);
       // The masks first: while the last pursuer walks, those of the house are away, and nobody could be laid to sleep among them.
       enemies.reset();run.settle();body.reset();syncStamina();hands.reset();tools.reset();finds.reset();finale.reset();capture.reset();night.reset(firstNight);altar.reset();threat.reset(firstNight);
-      movers.reset(firstNight&&mode!=='gallery');enemies.veils=movers.veils() as Obstacle[];openWays();news=0;
+      movers.reset(firstNight&&mode!=='gallery');enemies.veils=works.veils(movers.veils() as Obstacle[]);openWays();news=0;
       ground.refresh();search.reset(mode,omens);reach.renew();signals.mode?.(mode);
     },
     get riding(){return riding(place);},

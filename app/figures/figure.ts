@@ -36,6 +36,8 @@ export type Frame={
  yaw:number;
  /** Seconds for which it has been posed. The clock stands still while nobody sees the being, and while it is held stunned. */
  posed:number;
+ /** The first picture after nobody saw it, or after a leap of place: whatever a pose remembers is out of date. A gap in `t` alone may also be a stun. */
+ fresh:boolean;
  /** Seconds left of the startle, the look round or the giving up. */
  left:number;
  /** It hunts but does not perceive you now. */
@@ -82,7 +84,7 @@ const clamp=(x:number)=>x<0?0:x>1?1:x,smooth=(t:number)=>t*t*(3-2*t),wrap=(a:num
 const HEIGHTS=[1,.96,.98,.94,.97,.95];
 /** The drawn body follows its heading like something with weight: critically damped, never faster than a person turns. */
 const TURN=14,MOST=8,WAKE=1.5,/** Radians a second by which a head gets ahead of its body. */QUICK=12,/** A glow deep in a joint, never a light. */EMBER=.35;
-const OPEN:Partial<Record<EnemyRead,number>>={startle:1,chase:1,trace:1,sleep:0,stunned:0,giveup:0},/** The most of its collapse a struck body gets done in a second. */FOLD=11,STILL=new Set<EnemyRead>(['suspect','startle','giveup','sleep','stunned']);
+const OPEN:Partial<Record<EnemyRead,number>>={startle:1,chase:1,trace:1,sleep:0,stunned:0,giveup:0},/** The most of its collapse a struck body gets done in a second. */FOLD=11,/** What hangs from a being that stops to listen settles this much faster. */HUSH=3,STILL=new Set<EnemyRead>(['suspect','startle','giveup','sleep','stunned']);
 /** One being: a skinned mesh, its skeleton and the state of its motion. */
 export class Figure{
  readonly root=new THREE.Group();readonly mesh:THREE.SkinnedMesh;readonly rig:Rig;readonly stride:Stride;readonly uniforms:FigureUniforms;readonly material:THREE.MeshStandardMaterial;readonly size:number;
@@ -96,7 +98,7 @@ export class Figure{
   mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.3,0),2.4);this.root.add(mesh);this.root.scale.setScalar(size);
   // Nobody needs the bones of a being that is not drawn.
   const root=this.root,update=root.updateMatrixWorld.bind(root);root.updateMatrixWorld=(force?:boolean)=>{if(root.visible)update(force);};
-  this.frame={rig:this.rig,stride:this.stride,e:null as unknown as Being,t:0,dt:0,chase:0,alert:0,search:0,stun:0,sleep:0,beat:null,into:0,quarry:null,own:0,read:'patrol',since:0,open:0,idle:1,yaw:0,posed:0,left:0,lost:false,lead:0,near:0,felt:false,stand:null,dip:-1,side:1,arrive:0,ring:0,presence:1,ember:0,shed:0};
+  this.frame={rig:this.rig,stride:this.stride,e:null as unknown as Being,t:0,dt:0,chase:0,alert:0,search:0,stun:0,sleep:0,beat:null,into:0,quarry:null,own:0,read:'patrol',since:0,open:0,idle:1,yaw:0,posed:0,fresh:true,left:0,lost:false,lead:0,near:0,felt:false,stand:null,dip:-1,side:1,arrive:0,ring:0,presence:1,ember:0,shed:0};
  }
  /** Whether the finest relief of the surface is drawn. Bodies made for phones do without from the start. */
  fine(on:boolean){this.uniforms.fine.value=on?1:0;}
@@ -111,15 +113,18 @@ export class Figure{
  /** Follows the being's movement. `drawn` false keeps only the footsteps and the clocks, which cost nothing. `bend` 0…1 is how far
   * it has to stoop to pass under something low; the caller eases it. */
  animate(e:Being,time:number,drawn=true,ground?:Ground,bend=0){
+  // One number that is none would stay in joints and cloth for the rest of the night: such a picture is left out.
+  if(!Number.isFinite(e.position.x+e.position.z+e.facing+e.floor+time+(e.gaze??0)+(e.alert??0)))return;
   const f=this.frame,s=this.stride,w=this.walker,before=f.t,mode=e.brain.mode,moved=!(span(e.position.x-this.last.x,e.position.z-this.last.z)<1.2)||Math.abs(this.walker.floor-e.floor)>.5,first=!this.drawn||moved,step=before&&time/1000>before?Math.min(.1,time/1000-before):0;
+  // Struck while it crawls it has nowhere to fold up to: it stays as the blow has found it, and goes on from there.
+  this.caught=mode==='stunned'&&!first&&(this.caught||f.read!=='stunned'&&bend>.5);
   const held=first?0:clamp(this.design.hold?.(f)??0);this.turn(this.yaw+wrap(e.facing-this.yaw)*(1-held),step,first);this.last.x=e.position.x;this.last.z=e.position.z;
   w.position.x=e.position.x;w.position.z=e.position.z;w.floor=e.floor;w.facing=this.yaw;w.brain.mode=mode;s.sample(w,time,ground);
   const dt=s.dt;f.e=e;f.dt=dt;f.t=time/1000;f.own=(e.id*.6180339887)%1;
-  const ease=(from:number,to:number,rate:number)=>first?to:from+(to-from)*(1-Math.exp(-dt*rate)),read=enemyRead(e),alert=e.alert??0;
-  // Struck while it crawls it has nowhere to fold up to: it stays as the blow has found it, and goes on from there.
-  this.caught=mode==='stunned'&&!first&&(this.caught||f.read!=='stunned'&&bend>.5);
+  // Weights that ran on behind a body that is held as it was would let it leap when it is let go.
+  const caught=this.caught,ease=(from:number,to:number,rate:number)=>first?to:caught?from:from+(to-from)*(1-Math.exp(-dt*rate)),read=enemyRead(e),alert=e.alert??0;
   if(read!==f.read){f.read=read;f.since=0;}else f.since+=dt;
-  /* Whoever is struck folds up at once, but no body starts at full speed. */if(!this.caught)f.stun=mode==='stunned'&&!first?Math.min(f.stun+FOLD*dt,ease(f.stun,1,26)):ease(f.stun,mode==='stunned'?1:0,5);f.chase=ease(f.chase,mode==='chase'?1:0,7);f.alert=ease(f.alert,mode==='patrol'?Math.min(1,alert):0,9);
+  /* Whoever is struck folds up at once, but no body starts at full speed. Several bodies read the time since the blow out of this very curve: 26 is theirs as well. */if(!caught)f.stun=mode==='stunned'&&!first?Math.min(f.stun+FOLD*dt,ease(f.stun,1,26)):ease(f.stun,mode==='stunned'?1:0,5);f.chase=ease(f.chase,mode==='chase'?1:0,7);f.alert=ease(f.alert,mode==='patrol'?Math.min(1,alert):0,9);
   f.search=ease(f.search,mode==='patrol'&&(e.searchTime>0||!!e.investigate)?1:0,3);
   if(e.dormant&&!(e.wakeTurn!>0)){f.sleep=ease(f.sleep,1,4);this.woke=0;}else{this.woke+=dt;f.sleep=Math.min(first?1:f.sleep,1-smooth(clamp(this.woke/WAKE)));}
   // Falling attention is as good as none: it has lost what it had half noticed.
@@ -129,7 +134,7 @@ export class Figure{
   f.left=e.manner?.left??0;f.lost=read==='trace'||read==='suspect'&&this.fading||mode==='chase'&&(e.brain.lostFor??0)>0;f.felt=e.alertSource==='dark';f.stand=e.stand??null;f.dip=e.dip??-1;f.side=(e.id+(e.swings??0))%2?-1:1;f.arrive=e.wakeIn??0;f.ring=ease(f.ring,e.inRing?1:0,4);
   f.yaw=this.yaw;
   // The rules turn a being in one step; a neck takes a moment, however sharp the corner.
-  const lead=wrap(e.facing+(e.gaze??0)-this.yaw),far=held?lead:Math.max(-1.2,Math.min(1.2,lead)),most=QUICK*dt;f.lead=first||held?far:f.lead+Math.max(-most,Math.min(most,far-f.lead));
+  const lead=wrap(e.facing+(e.gaze??0)-this.yaw),far=held?lead:Math.max(-1.2,Math.min(1.2,lead)),most=QUICK*dt;f.lead=caught?f.lead:first||held?far:f.lead+Math.max(-most,Math.min(most,far-f.lead));
   const seen=mode==='chase'?e.brain.lastSeen??null:null,close=seen&&read==='chase'?smooth(clamp((3.6-span(seen.x-e.position.x,seen.z-e.position.z))/2.5)):0;f.near=close>f.near?close:ease(f.near,close,8);
   if(!drawn){this.drawn=false;return;}
   if(first)this.rig.still();this.drawn=true;
@@ -137,15 +142,15 @@ export class Figure{
   const known=seen??(alert>=.35?e.suspect??e.investigate:null);
   if(known){const dx=known.x-e.position.x,dz=known.z-e.position.z,sin=Math.sin(this.yaw),cos=Math.cos(this.yaw),k=1/this.size;this.aim.set((dx*cos-dz*sin)*k,(e.seenLow?1:1.6)*k,(dx*sin+dz*cos)*k);if(!f.quarry||first)this.spot.copy(this.aim);else this.spot.lerp(this.aim,1-Math.exp(-dt*6));f.quarry=this.spot;}
   // Whoever was within its reach stays before its eyes for as long as it takes to draw the arm back.
-  else if(first||mode!=='patrol'||f.near<.01)f.quarry=null;
+  else if(!caught&&(first||mode!=='patrol'||f.near<.01))f.quarry=null;
   // Struck beings and stopped time hold every joint, hair and hem included.
-  if(!first&&(dt===0||this.caught||mode==='stunned'&&f.stun>.995))return;
+  if(!first&&(dt===0||caught||mode==='stunned'&&f.stun>.995)){/* A photograph does not turn: what is left of a corner is turned when it gets up. */this.yaw=this.root.rotation.y;if(dt)this.spin=0;return;}
   this.root.position.set(e.position.x,e.floor,e.position.z);this.root.rotation.y=this.yaw;
   // Cloth is worked out in the figure's own measure, in a world shrunk to fit.
-  f.presence=1;f.ember=f.shed=0;this.rig.rest();this.rig.least=-Infinity;this.rig.most=Infinity;f.posed+=dt;this.design.pose(f);
+  f.fresh=first;f.presence=1;f.ember=f.shed=0;this.rig.rest();this.rig.least=-Infinity;this.rig.most=Infinity;f.posed+=dt;this.design.pose(f);
   if(bend>0&&this.bend.apply(f,Math.min(1,bend),this.size)){this.design.bent?.(f,this.bend.share);this.rig.solve();}
   const u=this.uniforms;u.presence.value=clamp(f.presence);u.ember.value=Math.max(0,Math.min(EMBER,f.ember));u.shed.value=clamp(f.shed);this.mesh.castShadow=u.presence.value>.02;
-  this.rig.settle(this.at.copy(this.root.position).divideScalar(this.size),this.yaw,dt);
+  this.rig.haste=read==='suspect'||read==='startle'||read==='giveup'?HUSH:1;this.rig.settle(this.at.copy(this.root.position).divideScalar(this.size),this.yaw,dt);
  }
  dispose(){this.material.dispose();this.shadow.dispose();this.rig.skeleton.dispose();}
 }

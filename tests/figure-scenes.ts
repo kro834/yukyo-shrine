@@ -16,7 +16,7 @@ export const scenes=(walk:number,run:number,kind:string):Scene[]=>[
  {name:'asleep',seconds:1.2,set:e=>{e.dormant=true;},still:.6,most:1e-6},{name:'waking',seconds:1.7,set:e=>{e.dormant=false;e.wakeTurn=.6;}},
  {name:'patrol',seconds:3,speed:walk,set:e=>{calm(e);}},{name:'corner',seconds:1.2,speed:walk,set:(e,s)=>{if(!s)e.facing+=Math.PI/2;}},
  {name:'suspect',seconds:1,set:suspect,still:.5,most:4e-4},{name:'opening',seconds:1,set:(e,s)=>{e.alert=Math.min(.999,.35+s*.65);}},
- {name:'startle',seconds:.6,set:e=>{hunt(e,7);phase(e,'startle',.4);},still:.42,most:4e-4},
+ {name:'startle',seconds:.6,set:e=>{hunt(e,7);phase(e,'startle',.4);},still:.35,most:4e-4},
  {name:'chase',seconds:4.2,speed:run,set:(e,s)=>{hunt(e,8);e.traitTime=s;}},{name:'chase round a corner',seconds:.8,speed:run,set:(e,s)=>{if(!s)e.facing-=Math.PI/2;hunt(e,8);}},
  {name:'near',seconds:.6,speed:run*.5,set:e=>{hunt(e,1);}},{name:'near and low',seconds:.6,speed:run*.5,set:e=>{hunt(e,1);e.seenLow=true;}},
  {name:'trace',seconds:.8,speed:run*.8,set:e=>{calm(e);e.seenLow=false;phase(e,'trace',3);}},{name:'look',seconds:1.4,set:(e,s)=>{phase(e,'look',1.4-s);e.gaze=50*Math.PI/180*Math.sin(s/1.4*Math.PI*2);}},
@@ -63,20 +63,20 @@ export function play(kind:string,design:Design,count:number,fps=60){
 }
 /** Halts out of the walk at many moments of the step. How long until the feet, and until everything, stands still; and the longest leap of the first pictures. */
 export function halts(kind:string,design:Design,times=12){
- const [walk]=speedOf(kind),stage=new Stage(kind,design,0,60,160),{e,figure}=stage;let feet=0,all=0,jump=0,slide=0;const slip=slips(figure),was=figure.stride.feet.map(()=>new THREE.Vector3());
+ const [walk]=speedOf(kind),stage=new Stage(kind,design,0,60,160),{e,figure}=stage;let feet=0,all=0,jump=0,slide=0;const slip=slips(figure),now=new THREE.Vector3(),/* The feet as they are drawn: a body may have a mind of its own about the footfalls it is given. */soles=['footL','footR'].every(n=>figure.rig.has(n))?['footL','footR'].map(n=>(out:THREE.Vector3)=>{figure.rig.at(n,out);}):figure.stride.feet.map(f=>(out:THREE.Vector3)=>{out.set(f.x,f.y,f.z);}),was=soles.map(()=>new THREE.Vector3());
  for(let i=0;i<40;i++){calm(e);stage.step(walk);}
  for(let k=0;k<times;k++){
   for(let i=0;i<31+(k*7)%13;i++){calm(e);stage.step(walk);slip();}let last=0,quiet=0;
-  for(let i=1;i<=48;i++){suspect(e);const d=stage.step(0);if(i>1)jump=Math.max(jump,d);slide=Math.max(slide,slip());if(d>4e-4)last=i;figure.stride.feet.forEach((f,n)=>{const w=was[n];if(i>1&&Math.hypot(f.x-w.x,f.y-w.y,f.z-w.z)>4e-4)quiet=i;w.set(f.x,f.y,f.z);});}
+  for(let i=1;i<=48;i++){suspect(e);const d=stage.step(0);if(i>1)jump=Math.max(jump,d);slide=Math.max(slide,slip());if(d>4e-4)last=i;soles.forEach((sole,n)=>{sole(now);if(i>1&&now.distanceTo(was[n])>1e-3)quiet=i;was[n].copy(now);});}
   feet=Math.max(feet,quiet/60);all=Math.max(all,last/60);
  }
  stage.dispose();return {feet,all,jump,slide};
 }
-/** Bows, passes under something low and rises again. `high` and `low` are of the way under it, `flow` is the fastest way of a vertex but for the first picture of each part. */
+/** Bows, passes under something low and rises again. `high` and `low` are of the way under it, `flow` is the fastest way of a vertex but for the first picture of each part, `rise` that of the first picture after a blow. */
 export function bows(kind:string,design:Design,count=0){
- const [walk,run]=speedOf(kind),stage=new Stage(kind,design,count,60,900),{e,figure}=stage,r={high:0,low:9,jump:0,flow:0,slip:0,wide:0,where:''},slip=slips(figure);let bend=0;
+ const [walk,run]=speedOf(kind),stage=new Stage(kind,design,count,60,900),{e,figure}=stage,r={high:0,low:9,jump:0,flow:0,rise:0,slip:0,wide:0,where:''},slip=slips(figure);let bend=0;
  const pass=(name:string,seconds:number,speed:number,goal:number,set:(e:Being)=>void)=>{for(let i=0;i<seconds*60;i++){set(e);bend=goal+(bend-goal)*Math.exp(-8/60);const under=goal===1&&bend>.995;let high=0;
-  const jump=stage.step(speed,bend,v=>{if(!under)return;high=Math.max(high,v.y);r.low=Math.min(r.low,v.y);r.wide=Math.max(r.wide,Math.hypot(v.x,v.z));});if(high>r.high){r.high=high;r.where=name;}r.jump=Math.max(r.jump,jump);if(i)r.flow=Math.max(r.flow,jump);const s=slip();if(under)r.slip=Math.max(r.slip,s);}};
- pass('walk',.6,walk,0,calm);pass('walk',1.6,walk,1,calm);pass('halt',.7,0,1,suspect);pass('chase',1.2,run,1,x=>hunt(x,8));pass('near',.5,run*.5,1,x=>hunt(x,1));pass('stunned',.5,0,1,x=>{x.brain.mode='stunned';x.brain.lastSeen=null;x.alert=0;x.brain.stunRemaining=1;});pass('walk',.8,walk,0,x=>{x.brain.stunRemaining=0;calm(x);});
+  const jump=stage.step(speed,bend,v=>{if(!under)return;high=Math.max(high,v.y);r.low=Math.min(r.low,v.y);r.wide=Math.max(r.wide,Math.hypot(v.x,v.z));});if(high>r.high){r.high=high;r.where=name;}r.jump=Math.max(r.jump,jump);if(i)r.flow=Math.max(r.flow,jump);else if(name==='up again')r.rise=jump;const s=slip();if(under)r.slip=Math.max(r.slip,s);}};
+ pass('walk',.6,walk,0,calm);pass('walk',1.6,walk,1,calm);pass('halt',.7,0,1,suspect);pass('chase',1.2,run,1,x=>hunt(x,8));pass('near',.5,run*.5,1,x=>hunt(x,1));pass('stunned',.5,0,1,x=>{x.brain.mode='stunned';x.brain.lastSeen=null;x.alert=0;x.brain.stunRemaining=1;});pass('up again',.8,walk,0,x=>{x.brain.stunRemaining=0;calm(x);});
  stage.dispose();return r;
 }

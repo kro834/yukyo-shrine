@@ -35,6 +35,8 @@ export function createWorldMaterials(reflections:boolean,plain=false){
     circusMetal:new THREE.MeshStandardMaterial(CIRCUS_MATERIALS.circusMetal),
     circusBrass:new THREE.MeshStandardMaterial(CIRCUS_MATERIALS.circusBrass),
     circusGlow:new THREE.MeshStandardMaterial(CIRCUS_MATERIALS.circusGlow),
+    /** Painted signs and bills of the big top, cut out of one picture (house/big-top-bills.ts). */
+    circusBill:new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.93,metalness:0,alphaTest:.5}),
     wood:new THREE.MeshStandardMaterial({color:'#685044',roughness:.9,metalness:0}),
     planks:new THREE.MeshStandardMaterial({color:'#d0bdaa',roughness:1,metalness:0}),
     dark:new THREE.MeshStandardMaterial({color:'#796b5f',roughness:.84}),

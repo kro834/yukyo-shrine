@@ -93,6 +93,10 @@ export class LampField{
   for(const [at,block] of this.blocks){this.resolve(at,block);yield;}
   yield* this.sky(night?1:0);if(night)yield* this.night(night);yield* this.wear();for(let i=0;i<lamps.length;i++)if(!this.power[i]){this.shade(i);yield;}
  }
+ /** The height, over the floor of its storey, at which the virtual lamp of a cell is exact: the chest of whoever stands there.
+  * The upper half of a high room keeps to the floor the room stands on. Its walls run on from one storey of the map into the
+  * other, and with a height of its own the lamps between which a wall lies would weigh more there: a straight bright edge. */
+ private exact(at:number,layer:number){return EYE-(this.sight.hangs(at)?this.floors[layer]-this.floors[layer-1]:0);}
  private layerOf(floor:number){return Math.min(floor>9?2:floor>4?1:0,this.layers-1);}
  /** Adds what one lamp sheds through the walls and doors as they stand now: `power` for the direction, `colour` in light. */
  private cast(index:number,power:number,colour:Hue,into:Blocks){
@@ -104,22 +108,22 @@ export class LampField{
  /** What a lamp sheds into one cell; with `change` only what it sheds there since the sight was told to keep its last look. */
  private pour(index:number,power:number,colour:Hue,at:number,l:number,cx:number,cz:number,into:Blocks,change:boolean){
   const lamp=this.lamps[index],{sight,texels,floors,ground,width}=this,step=SIZE/texels,R2=LAMP_REACH*LAMP_REACH,under=this.under[index];
-  const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);
+  const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);const eye=this.exact(at,l);
   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
    const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;if(flat>R2)continue;
    const window=1-(flat/R2)**2,seen=(sight.seen[at]?sight.exposure(at,dx,dz,.3):0)-(change?sight.exposedBefore(at,dx,dz,.3):0);if(change?Math.abs(seen)<1e-6:seen<=0)continue;
    if(!block)into.set(at,block=this.spare.pop()?.fill(0)??new Float32Array(texels*texels*CHANNELS));
    // Uphill of the texel a lamp hangs higher over it than over its own feet.
-   const h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
+   const h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-eye)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
    block[o]+=w;block[o+1]-=w*dx;block[o+2]-=w*dz;block[o+3]+=w*h;block[o+4]+=k*colour[0];block[o+5]+=k*colour[1];block[o+6]+=k*colour[2];
   }
  }
  /** Turns the sums of one cell into the virtual lamp the shader reads. */
  private resolve(at:number,block:ArrayLike<number>){
-  const {texels,width,height,light,tint}=this,layer=Math.floor(at/this.area),cell=at-layer*this.area,ci=cell%this.sight.columns,cj=(cell-ci)/this.sight.columns,half=(v:number)=>DataUtils.toHalfFloat(Math.max(-60000,Math.min(60000,v)));
+  const {texels,width,height,light,tint}=this,layer=Math.floor(at/this.area),cell=at-layer*this.area,ci=cell%this.sight.columns,cj=(cell-ci)/this.sight.columns,half=(v:number)=>DataUtils.toHalfFloat(Math.max(-60000,Math.min(60000,v))),eye=this.exact(at,layer);
   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
    const o=(j*texels+i)*CHANNELS,w=block[o],p=(layer*height*width+(cj*texels+j)*width+ci*texels+i)*4;if(w<=1e-5){light[p]=light[p+1]=light[p+2]=light[p+3]=0;continue;}
-   const x=block[o+1]/w,z=block[o+2]/w,h=block[o+3]/w,strength=w*(x*x+z*z+(h-EYE)**2+LAMP_SOFTNESS**2);
+   const x=block[o+1]/w,z=block[o+2]/w,h=block[o+3]/w,strength=w*(x*x+z*z+(h-eye)**2+LAMP_SOFTNESS**2);
    light[p]=half(strength*x);light[p+1]=half(strength*z);light[p+2]=half(strength*h);light[p+3]=half(strength);
    const peak=Math.max(block[o+4],block[o+5],block[o+6],1e-6);for(let c=0;c<3;c++){const v=Math.max(0,block[o+4+c])/peak;tint[p+c]=Math.round(Math.sqrt(v+(1-v)*this.pale)*255);}
   }

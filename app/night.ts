@@ -54,7 +54,7 @@ export function openNight(world:ShrineWorld,session:Session,desk:NightDesk){
   if(gallery)return; // nobody there to be stopped, lured or bound
   switch(a){
    case 'burst':if(world.abilities().burst.struck)refuse('burstGone','burst');else flash.request(at);break;
-   case 'timeStop':if(!world.stopTime())refuse(null,'stop');break;
+   case 'timeStop':if(!world.stopTime())refuse(world.riding?'blocked':null,'stop');break;
    case 'mirror':if(!world.useMirror())refuse(world.abilities().mirror.active>0?'mirrorOn':'noMirror','mirror');break;
    case 'item':tool();break;case 'bell':case 'ward':tool(a);break;
   }

@@ -54,7 +54,7 @@ function closes(stage:StageId,layout:Layout){
   return w.h>=Math.min(top(cellAt(w,1)),top(cellAt(w,-1)))-.08;
  };
 }
-const high=(w:Wall)=>w.h>=2.6;
+const high=(w:Wall)=>w.h>=2.6,SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const;
 const skyAbove=(stage:StageId,c:{x:number;z:number;kind:string})=>stage!=='abyss'&&stage!=='orchestra'&&stage!=='ultrareal'&&(c.kind==='yokocho'||c.kind==='field')&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2);
 function grid(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean,lamps=false){
  const parallel=stage==='parallel',covered=stage==='abyss'||stage==='orchestra'||stage==='ultrareal',annex=[];for(let x=ANNEX.x1;x<=ANNEX.x2;x++)for(let z=ANNEX.z1;z<=ANNEX.z2;z++)annex.push({x,z});
@@ -67,17 +67,21 @@ function grid(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:W
  const beside=(c:{x:number;z:number})=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(SECOND_DECK.grid.has((c.x+dx)+','+(c.z+dz)))return true;return false;};
  // The lamp map switches storeys at 4.62 m: under every ceiling above that, the light of its own floor is needed there.
  const tall=layout.cells.filter(c=>!outdoor(c)&&(c.h>5.8||c.h>(c.kind==='cave'?4:layout.plan.edges.length?4.5:5.8)&&!beside(c)));
- // Between two such rooms the wall goes on above: where it reaches the ceiling, and over every door and gate. In a cave it does neither.
- const loft=new Set(tall.map(c=>c.x+','+c.z)),sides=(w:{x:number;z:number;alongX:boolean})=>(w.alongX?[[w.x,w.z-2],[w.x,w.z+2]]:[[w.x-2,w.z],[w.x+2,w.z]]).map(([x,z])=>Math.round(x/4)+','+Math.round(z/4)),shut=closes(stage,layout);
- const aloft=parallel?[]:[...layout.walls.filter(shut),...stage==='circus'?[]:doors.flatMap(d=>d.spec.floor||sides(d.spec).every(k=>layout.grid.get(k)?.kind==='cave')?[]:[d.spec])].filter(w=>sides(w).every(k=>loft.has(k)));
+ // A hall right beside a deck shares that storey with it. Its own lamps go on up there all the same, shut off from the deck; the eye sees the edge of the slab instead.
+ const decked=(x:number,z:number)=>SECOND_DECK.grid.has(x+','+z),rim=lamps&&layout.plan.edges.length?layout.cells.filter(c=>!outdoor(c)&&c.h>4.62&&c.h<=5.8&&c.kind!=='cave'&&beside(c)&&!decked(c.x,c.z)):[];
+ const slab=rim.flatMap(c=>SIDES.filter(([dx,dz])=>decked(c.x+dx,c.z+dz)).map(([dx,dz])=>({x:c.x*4+dx*2,z:c.z*4+dz*2,alongX:dz!==0})));
+ // Between two such rooms the wall goes on above: where it reaches the ceiling, and over every door and gate. In a cave it does neither for
+ // the eye; for the lamps it does, or the light from next door would begin on rock and vault in a straight line where the storeys of the map meet.
+ const loft=new Set([...tall,...rim].map(c=>c.x+','+c.z)),sides=(w:{x:number;z:number;alongX:boolean})=>(w.alongX?[[w.x,w.z-2],[w.x,w.z+2]]:[[w.x-2,w.z],[w.x+2,w.z]]).map(([x,z])=>Math.round(x/4)+','+Math.round(z/4)),cave=(k:string)=>layout.grid.get(k)?.kind==='cave';
+ const aloft=parallel?[]:[...layout.walls.filter(solid),...stage==='circus'?[]:doors.flatMap(d=>d.spec.floor||!lamps&&sides(d.spec).every(cave)?[]:[d.spec])].filter(w=>sides(w).every(k=>loft.has(k)));
  const under=layout.cells.filter(c=>c.kind!=='cave'&&(c.h>=4.5||c.kind==='yokocho'||c.kind==='field')&&beside(c));
  return new Sightlines([
   // A circus has no transoms above its doors, so an opening there never blocks the view.
   {cells:[...layout.walked,...gardens],walls:[...layout.walls.filter(solid),...layout.backs.filter(b=>!b.open),...layout.structures.walls],doors:doors.filter(d=>!d.spec.floor&&(stage!=='circus'||!('id' in d.spec))),enclosed:false},
-  {cells:[...SECOND_DECK.cells,...annex,...tall],walls:aloft,enclosed:!parallel},
+  {cells:[...SECOND_DECK.cells,...annex,...tall,...rim],walls:[...aloft,...slab],enclosed:!parallel},
   {cells:THIRD_DECK.cells,walls:[],enclosed:!parallel},
  // The eye looks down again on the other side of a low partition; the light of a lamp stays up there.
- ],[{from:0,to:1,cells:[...lower,...tall]},{from:1,to:0,cells:lamps?lower:[...lower,...tall]},{from:1,to:2,cells:upper},{from:2,to:1,cells:upper},{from:0,to:1,cells:under,slab:true}],
+ ],[{from:0,to:1,cells:[...lower,...tall,...rim]},{from:1,to:0,cells:lamps?lower:[...lower,...tall]},{from:1,to:2,cells:upper},{from:2,to:1,cells:upper},{from:0,to:1,cells:under,slab:true}],
  (c,layer)=>layer===0?stage==='circus'||!covered&&outdoor(c):parallel,2,parallel?[1,2]:[]);
 }
 /** Lamps and lit paper outshine the haze that has already swallowed a wall. */

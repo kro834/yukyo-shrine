@@ -85,15 +85,19 @@ export class Bend{
   const hip=frames[this.legs.length?this.legs[0].upper:this.first].elements[13],legs=this.legs.length>0,sunk=legs?Math.min(hip,clamp(this.hips*.5,.40,Math.min(.60,most-this.thigh-.07))):hip;const upright=smooth(.45,.85,hip/this.hips);let back=legs?.30*upright:0;
   for(const l of this.legs){const span=(r.span(l.name)*.97)**2-(sunk-l.target.y)**2;back=Math.min(back,Math.max(0,Math.sqrt(Math.max(0,span))-Math.max(0,l.target.z)));}
   // As upright as the ceiling allows. Of somebody who has folded up, what he leans already is part of the whole.
-  const c=frames[this.chest].elements,own=Math.max(0,Math.atan2(c[6],c[5]));let a=LEAST*upright,b=Math.max(a,MOST-own*(1-upright));if(this.bow(a,hip-sunk,back)>most){for(let i=0;i<7;i++){const m=(a+b)/2;if(this.bow(m,hip-sunk,back)>most)a=m;else b=m;}}else b=a;
+  const c=frames[this.chest].elements,own=Math.max(0,Math.atan2(c[6],c[5]));let a=LEAST*upright,b=Math.max(a,MOST-own*(1-upright));let high=this.bow(a,hip-sunk,back)-most;
+  if(high>0){
+   // Halved four times it is near enough for a straight line: halving alone leaves steps of a centimetre in which a head would tremble.
+   let under=this.bow(b,hip-sunk,back)-most;for(let i=0;i<7&&under<0;i++){const m=i<4?(a+b)/2:a+(b-a)*high/(high-under),y=this.bow(m,hip-sunk,back)-most;if(Math.abs(y)<1e-4){b=m;break;}if(y>0){a=m;high=y;if(i>3)under*=.5;}else{b=m;under=y;if(i>3)high*=.5;}}
+  }else b=a;
   let over=this.bow(b,hip-sunk,back)-most;
   // Somebody on his knees has no room to go lower: rather a hat against the lintel than a head under the boards.
   const down=hip-sunk+(over>0?over:-Math.min(-over,Math.max(0,.03-this.low)));this.bow(b*k,down*k,back*k);r.least=.05*k;r.most=most-.05+2*(1-k);
   // Whatever hangs from the trunk without a will of its own lies down on the floor instead of going through it.
-  for(const i of this.order){if(!this.hangs[i]||this.part[i])continue;const by=this.on[i];this.hinge(i,by,0);if(!(this.under(i)<.012))continue;
+  for(const i of this.order){if(!this.hangs[i]||this.part[i])continue;const by=this.on[i];this.hinge(i,by,0);const low=this.under(i);if(!(low<.012))continue;
    // The smallest turn that does it, looked for in steps, so that it grows without a leap while the back goes down.
-   const way=r.rested(i).z>.03?-1:1;let lo=0,hi=.15;while(hi<1.7&&(this.hinge(i,by,way*hi),this.under(i)<.012)){lo=hi;hi+=.15;}
-   for(let n=0;n<4;n++){const m=(lo+hi)/2;this.hinge(i,by,way*m);if(this.under(i)<.012)lo=m;else hi=m;}this.hinge(i,by,way*hi);}
+   const way=r.rested(i).z>.03?-1:1;let lo=0,hi=.15,deep=low-.012,free=0;while(hi<1.7&&(this.hinge(i,by,way*hi),(free=this.under(i)-.012)<0)){lo=hi;deep=free;hi+=.15;}
+   for(let n=0;n<4&&free>1e-4;n++){const m=n?lo+(hi-lo)*deep/(deep-free):(lo+hi)/2;this.hinge(i,by,way*m);const u=this.under(i)-.012;if(u<0){lo=m;deep=u;free*=.5;}else{hi=m;free=u;deep*=.5;}}this.hinge(i,by,way*hi);}
   this.share=k;this.write();r.solve();
   for(const l of this.legs)this.fold(l,k);for(const l of this.arms)this.stoop(f,l,k);
   return true;

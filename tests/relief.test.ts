@@ -34,8 +34,7 @@ test('rooms, crossings, doors, both ends of every bridge and the place of every 
  for(const [x,z] of plan.lanterns)for(let t=-3;t<=3;t+=.5)for(const [u,v] of [[t,0],[0,t]])if(plan.grid.has(key(Math.round((x*4+u)/4),Math.round((z*4+v)/4))))assert.ok(Math.abs(lift(x*4+u,z*4+v)-lift(x*4,z*4))<1e-6,`${w.id}: the lantern at ${x},${z}`);
 }));
 test('the first building, the great stair, the open country and all that lies below a deck stay at zero',()=>each((w,plan,{lift})=>{
- const over=new Set(plan.bridges.flatMap(b=>b.cells.map(c=>key(...c))));
- const zero=(c:PlanCell)=>c.section==='stair'||c.section==='land'||deck(c.x,c.z)||c.building===12&&c.section!=='bridge'||/* The lift of the hotel. */w.stage==='ultrareal'&&c.building===17&&!over.has(key(c.x,c.z));let n=0;
+ const zero=(c:PlanCell)=>c.section==='stair'||c.section==='land'||deck(c.x,c.z)||c.building===12&&c.section!=='bridge';let n=0;
  for(const c of plan.cells)if(zero(c)){n++;if(Math.abs(lift(c.x*4,c.z*4))>SAME)assert.fail(`${w.id}: ${lift(c.x*4,c.z*4)} m at ${c.x},${c.z}`);}assert.ok(n>200);
 }));
 test('a garden lies below every floor beside it, the ponds of a building at one level, and no water stands over the edge of a dyke',()=>each((w,plan,{lift,gardens})=>{

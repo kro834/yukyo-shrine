@@ -146,11 +146,11 @@ export function* raiseHouse({stage,seed,scene,layout:place,obstacles,mobile,offl
   kit.dispose();
   const circusMeshes=circusPlan?yield* createCircusDynamics(circusPlan,mountain?{...mats,circusPaint:mats.rust,circusBrass:mats.steel,circusDark:mats.steel}:mats):undefined;if(circusMeshes){scene.add(circusMeshes.group);if(mountain){const cart=circusMeshes.group.getObjectByName('circus-rideable-cart');if(cart){circusMeshes.group.remove(cart);scene.add(cart);}circusMeshes.group.userData.mountainTerrain=true;}}
   yield 'fields';const anomalies=parallel?createParallelAnomalies(scene,layout.cells,mats.parallelWindow,layout.land):undefined;
-  const hotelBeds=new HotelBeds(scene,furnishings.beds.map(b=>({...b,y:layout.land(b.x,b.z)})),mats.hotelLinen,mats.hotelOak,!offline);
   const elevatorMeshes=elevator?createHotelElevatorMeshes(scene,mats,elevator):undefined;
-  yield 'dynamics';const scannedProps=new ScannedProps(scene,furnishings.scanned.map(p=>({...p,y:p.y+layout.land(p.x,p.z)})),!offline);
+  // From here on models are on their way. Whoever calls the house off can only stop them once he holds it: no stop before that.
+  yield 'dynamics';yield 'props';const hotelBeds=new HotelBeds(scene,furnishings.beds.map(b=>({...b,y:layout.land(b.x,b.z)})),mats.hotelLinen,mats.hotelOak,!offline);
+  const scannedProps=new ScannedProps(scene,furnishings.scanned.map(p=>({...p,y:p.y+layout.land(p.x,p.z)})),!offline);
   const shrubs=new ShrubMeshes(scene,landforms?shrubPlacements(layout,seed,landforms.height,obstacles,plants):[],mobile,!offline,lit);
-  yield 'props';
   return {mats,waterClock,waterReflection,syncBankPath,water,landforms,field,staticTiles,tile:batch.tile,reach,seen,lamps:kit.lamps(),namedLamps:kit.named,shaded:kit.shaded(),circusMeshes,anomalies,hotelBeds,elevatorMeshes,scannedProps,shrubs,lookouts};
 }
 /** Everything a raised house hands to the picture. */

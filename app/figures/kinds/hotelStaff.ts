@@ -59,7 +59,7 @@ function footing(f:Frame,m:Memory){
  const w=f.stride,struck=f.read==='stunned',walking=!struck&&w.phase!==m.phase;m.phase=w.phase;
  if(walking){if(m.halt){
   // The ground went by under a standing footfall: that is how far he has come in this picture.
-  let gone=0;w.feet.forEach((foot,i)=>{const by=m.shoes[i].lz-foot.z;if(foot.load&&by<.12)gone=Math.max(gone,by);});m.shoes.forEach((s,i)=>{s.ox=s.x-w.feet[i].x;s.oz=s.z-(gone||w.speed*f.dt)-w.feet[i].z;});}m.halt=0;m.home=false;}else{if(!m.halt||struck&&!m.struck){m.halt=0;m.home=false;m.first=w.feet[0].z+m.shoes[0].oz<w.feet[1].z+m.shoes[1].oz?0:1;m.shoes.forEach((s,i)=>{s.fx=w.feet[i].x+s.ox;s.fz=w.feet[i].z+s.oz;});}m.halt+=f.dt;if(!struck&&m.halt>.34&&w.feet.every((foot,i)=>foot.load===1&&Math.hypot(foot.x-HOME[i],foot.z)<.05))m.home=true;}
+  let gone=0;w.feet.forEach((foot,i)=>{const by=m.shoes[i].lz-foot.z;if(foot.load&&by<.12)gone=Math.max(gone,by);});m.shoes.forEach((s,i)=>{s.ox=s.x-w.feet[i].x;s.oz=s.z-(gone||w.speed*f.dt)-w.feet[i].z;});}m.halt=0;m.home=false;}else{if(!m.halt||struck&&!m.struck){m.halt=0;m.home=false;m.first=w.feet[0].z+m.shoes[0].oz<w.feet[1].z+m.shoes[1].oz?0:1;m.shoes.forEach((s,i)=>{s.fx=w.feet[i].x+s.ox;s.fz=w.feet[i].z+s.oz;});}m.halt+=f.dt;if(!struck&&(m.halt<=f.dt&&!m.struck||m.halt>.34&&w.feet.every((foot,i)=>foot.load===1&&Math.hypot(foot.x-HOME[i],foot.z)<.05)))m.home=true;}
  const settled=m.home;m.struck=struck;
  // Searching he turns his head to a door at every eighth footfall and does not slow down for it.
  const seeking=f.read==='search'||f.read==='patrol'&&f.search>.5;if(!seeking)m.falls=m.listen=0;m.listen-=f.dt;

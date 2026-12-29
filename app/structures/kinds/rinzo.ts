@@ -201,14 +201,16 @@ function mirrors(b:Bench,o:Sides,dress:Dress,skin:Skin,q:number,s0:number,s1:num
     o.face(q,s-w/2+.09,s+w/2-.09,.5,top-.2,d+.2,'circusMetal',false);o.put(q,s,.25,d+.13,w,.5,.24,dress.dado,o.front(q)|PY);o.put(q,s,top-.1,d+.13,w,.2,.24,dress.dado,o.front(q)|NY);}
   for(let i=0;i<=n;i++)o.put(q,s0+w*i+(i?i===n?-.05:0:.05),top/2,d+.11,.12,top,.22,dress.trim,o.front(q)|o.across(q));
   if(!horse)return;
-  // The niche reaches into the block behind the wall: there is nothing else in it.
-  const c=(s0+s1)/2,deep=d+1.5;o.face(q,c-w/2,c+w/2,0,top,deep,'circusRed',false);for(const g of S){const f=q+(g>0?1:3),p=o.at(q,c+g*w/2,d,0),e=o.at(q,c+g*w/2,deep,0);b.panel(p,e,top,top,.04,'circusIvoryPaint',false);}
+  // The niche reaches into the block behind the wall: there is nothing else in it. No pale wall in there: it would stand in the moon.
+  const c=(s0+s1)/2,deep=d+1.5;o.face(q,c-w/2,c+w/2,0,top,deep,'circusRed',false);for(const g of S){const f=q+(g>0?1:3),p=o.at(q,c+g*w/2,d,0),e=o.at(q,c+g*w/2,deep,0);b.panel(p,e,top,top,.04,'circusRed',false);}
   o.put(q,c,.12,d+.8,w,.24,1.4,dress.dado,o.front(q)|PY);
-  const h=(s:number,y:number,k:number)=>o.at(q,c+s,d+.85+k,y),m:MaterialKey='circusIvoryPaint';
-  const body=new THREE.SphereGeometry(1,skin.fine?12:7,skin.fine?8:4);body.scale(q&1?.56:.21,.25,q&1?.21:.56);const p=h(0,1.12,0);b.geometry(body.translate(p[0],p[1],p[2]),m);
-  b.beam(h(.36,1.18,0),h(.60,1.66,0),.2,.34,m);b.beam(h(.52,1.70,0),h(.88,1.52,0),.17,.2,m);b.beam(h(-.5,1.2,0),h(-.68,.66,0),.09,.14,'circusDark');if(skin.fine)b.beam(h(.33,1.45,0),h(.55,1.86,0),.05,.16,'circusDark');
-  for(const [s,t] of [[.34,.62],[.28,.40],[-.38,-.20],[-.44,-.62]] as const){const k=s>.3||s<-.4?.1:-.1;if(!skin.fine){b.beam(h(s,1.02,k),h(t,.40,k),.08,.12,m,false);continue;}b.beam(h(s,1.02,k),h((s+t)/2+.04*Math.sign(t-s),.68,k),.1,.13,m,false);b.beam(h((s+t)/2+.04*Math.sign(t-s),.68,k),h(t,.40,k),.07,.1,m);}
-  o.put(q,c,1.36,d+.85,.36,.08,.44,'circusPaint');const pole=h(.05,0,0);b.post(pole[0],pole[2],.24,top,.03,'circusBrass',false,skin.fine?6:4);
+  // It comes half round out of the dark, its head towards whoever walks by: `a` along its back, `k` across it.
+  const turn=.42,co=Math.cos(turn),si=Math.sin(turn),h=(a:number,y:number,k:number)=>o.at(q,c+a*si+k*co,d+.93-a*co+k*si,y),m:MaterialKey='circusIvoryPaint',fine=skin.fine;
+  const p=h(0,1.12,0),n1=h(1,1.12,0),body=new THREE.SphereGeometry(1,fine?12:7,fine?8:4);body.scale(.52,.25,.20).rotateY(Math.atan2(p[2]-n1[2],n1[0]-p[0]));b.geometry(body.translate(p[0],p[1],p[2]),m);
+  b.beam(h(.32,1.14,0),h(.60,1.72,0),.17,.32,m);b.beam(h(.52,1.80,0),h(.86,1.52,0),.15,.2,m);b.beam(h(-.46,1.24,0),h(-.60,.66,0),.09,.14,'circusDark');
+  if(fine){b.beam(h(.24,1.40,0),h(.50,1.92,0),.05,.15,'circusDark');for(const g of S){b.beam(h(.53,1.84,g*.055),h(.50,1.99,g*.075),.04,.06,m);const y=h(.63,1.75,g*.077);b.box(y[0],y[1],y[2],.045,.05,.045,'black');}}
+  for(const [s,t] of [[.34,.62],[.28,.40],[-.36,-.20],[-.42,-.60]] as const){const k=s>.3||s<-.4?.1:-.1;if(!fine){b.beam(h(s,1.02,k),h(t,.40,k),.08,.12,m,false);continue;}b.beam(h(s,1.02,k),h((s+t)/2+.04*Math.sign(t-s),.68,k),.1,.13,m,false);b.beam(h((s+t)/2+.04*Math.sign(t-s),.68,k),h(t,.40,k),.07,.1,m);}
+  b.beam(h(-.18,1.36,0),h(.18,1.36,0),.40,.08,'circusPaint');const pole=h(.05,0,0);b.post(pole[0],pole[2],.24,top,.03,'circusBrass',false,fine?6:4);
 }
 function ore(b:Bench,o:Sides,dress:Dress,skin:Skin,q:number,s0:number,s1:number,d:number,top:number){
   o.face(q,s0,s1,0,top,d+.27,'planks',false);const n=2,w=(s1-s0)/n;

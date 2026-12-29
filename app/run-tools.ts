@@ -71,7 +71,8 @@ export function createTools(place:Place,now:Moment,ground:Ground,run:RunProgress
       const hits=enemies.burst(camera.position,combineObstacles(now.walls,STAIR_LIGHT_VOLUMES),now.elevation,camera.rotation.y,camera.rotation.x,lift,now.fx.burstSleeps);
       run.stuns+=hits;signals.burst?.(hits);cues.push({kind:'burst',hits});return hits;
     },
-    stopTime(){const used=!idle()&&stop.use();if(used){run.freezes++;cues.push({kind:'time-stop'});}return used;},
+    /** Not in the middle of a leap or on a turning drum: those run on the clock of the house and would hold him for the whole ten seconds. */
+    stopTime(){const used=!idle()&&!place.works?.riding&&stop.use();if(used){run.freezes++;cues.push({kind:'time-stop'});}return used;},
     useMirror(){const used=!idle()&&mirrors.use();if(used)cues.push({kind:'mirror'});return used;},
     /** The wards on the floor: whom they bind, and which come back to the hand. */
     stepWards(dt:number,live:number){

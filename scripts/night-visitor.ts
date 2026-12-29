@@ -168,14 +168,20 @@ export class Visitor{
  }
  private flee(dt:number){
   const {w}=this.world,{traits:c}=this;this.mood='flee';const it=this.pursuer(),still=w.abilities().stop.active>0;w.hold(this.random()<c.shuts);
-  if(it&&!still&&(it.at===this.t||this.willing&&this.t-it.at<2.5&&it.distance<c.flash&&this.ready())&&this.defend(dt,it))return;
+  if(it&&!still&&this.turnsOn(it)&&this.defend(dt,it))return;
   this.rethink-=dt;const ahead=this.barred();if(ahead&&this.rethink<1.1)this.rethink=0;
   if(this.rethink<=0||!this.errand){this.rethink=1.6;if(!this.errand||ahead||it&&it.at===this.t||this.errand.route.length<3)this.refuge(it??this.pursuer(12));}
-  // A look over the shoulder, as long as nobody is in sight.
-  let gaze:number|null=null;if(this.who!=='runner'){if(this.t>this.glanceAt){this.glance=.35;this.glanceAt=this.t+2+this.random()*1.5;}if((this.glance-=dt)>0)gaze=it?toward(this.p,it):turn(this.world.camera.rotation.y+2.4);}
+  const gaze=this.who==='runner'?null:this.overShoulder(dt,it);
   const f=w.focus();if(f?.kind==='mechanism'&&/飛び降りる|つたう/.test(f.detail)&&this.random()<.5){w.press();this.machines++;return;}
   if(!this.errand||!this.follow(dt,true,gaze)){this.errand=null;if(!it)this.feet.rest(dt,turn(this.world.camera.rotation.y+2.4));else{const away=toward(it,this.p),p=this.p,to=[0,.7,-.7,1.4,-1.4].map(a=>({x:p.x-Math.sin(away+a)*4,z:p.z-Math.cos(away+a)*4})).find(q=>this.feet.open(p,q));if(to)this.feet.go([to],.4,true,dt);else{this.last_stand();this.feet.rest(dt,toward(p,it));}}}
  }
+ /** A look over the shoulder every few steps: where it was last, or right behind him. */
+ overShoulder(dt:number,it:Seen|null):number|null{
+  if(this.t>this.glanceAt){this.glance=.35;this.glanceAt=this.t+2+this.random()*1.5;}
+  return (this.glance-=dt)>0?it?toward(this.p,it):turn(this.world.camera.rotation.y+2.4):null;
+ }
+ /** Whom he saw a moment ago is close behind him, and the flash is ready: he turns round for it. */
+ turnsOn(it:Seen){return it.at===this.t||this.willing&&this.t-it.at<2.5&&it.distance<this.traits.flash&&this.ready();}
  private ready(){const {burst}=this.world.w.abilities();return this.flash&&burst.left<=0&&!burst.struck;}
  /** Somebody awake stands where he is running to. */
  private barred(){

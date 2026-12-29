@@ -79,10 +79,8 @@
  @container stage (height>=480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-shown]) .place{right:calc(max(var(--safe-r),12px) + 60px)}}
  @container stage (height<480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-mirror]) :is(.goal,.note-card){left:auto;right:calc(max(var(--safe-r),12px) + 8px)}.stage:has(.ring[data-mirror]) .goal{top:57px}}
 
- @media (prefers-reduced-motion:no-preference){
-  /* When the flash or the hour is back, its rim takes the light once. */
-  .ring :is([data-slot=burst],[data-slot=stop])[data-state=ready] .plate::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--gilt-hi);opacity:0;animation:ring-back .5s ease-out}
- }
+ /* When the flash or the hour is back, its rim takes the light once. */
+ .stage:not([data-still]) .ring :is([data-slot=burst],[data-slot=stop])[data-state=ready] .plate::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--gilt-hi);opacity:0;animation:ring-back .5s ease-out}
  @keyframes ring-back{from{opacity:.9;transform:scale(.9)}to{opacity:0;transform:scale(1.12)}}
  @media (forced-colors:active){.ring .plate,.stick-base,.stick-knob{border-color:ButtonText;background:Canvas}}
 }

@@ -43,7 +43,7 @@ export default function Shrine(){
   {(phase==='veil'||phase==='ready')&&<Veil key={'veil'+run} session={session} share={flow.share} label={flow.label} prologue={LORE[session.stage].prologue} ready={phase==='ready'} needsClick={grab} firstNight={easy} device={device} prefs={prefs} onPrefs={shell.prefer} onCancel={shell.cancel} nav={menu}/>}
   {phase==='pause'&&<PauseBook session={session} halt={halt} status={shell.status()} map={shell.map} notes={shell.notes()} prefs={prefs} onPrefs={shell.prefer} bindings={bindings} onBindings={shell.bind} devices={hands} device={device} guidance={guidance} onHintsReset={shell.teachAgain} tuning={shell.tuning}
    resumeWait={wait} onResume={shell.resume} onRestart={()=>shell.start({...session,seed:session.replay?session.seed:undefined})} onTitle={shell.title} nav={menu}/>}
-  {phase==='cards'&&ask&&<PactCards key={ask.colour} ask={ask} hold={HOLD} nav={menu} onAnswer={shell.answer}/>}
+  {phase==='cards'&&ask&&<PactCards key={ask.colour} ask={ask} hold={HOLD} nav={menu} still={still} onAnswer={shell.answer}/>}
   {phase==='result'&&outcome&&<Result session={session} result={outcome.score} facts={outcome.facts} best={outcome.best} next={outcome.next} still={still} nav={menu}
    onSame={()=>shell.start({...session,replay:true})} onNext={()=>shell.start({stage:session.stage,mode:session.mode,replay:false})} onElsewhere={shell.choose} onTitle={shell.title}/>}
   {phase==='fault'&&<Fault text={flow.fault??''} nav={menu} onBack={shell.choose}/>}

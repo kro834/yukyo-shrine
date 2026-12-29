@@ -12,12 +12,12 @@ export class Last{
  /** The gate stands open: told by the end of the rite, and kept over a capture. */
  open=false;
  constructor(v:Visitor){this.v=v;}
- reset(){this.route=[];this.think=this.spotFor=this.wait=0;this.spot=null;this.pick=-1;}
+ reset(){this.sense=1;this.route=[];this.think=this.spotFor=this.wait=0;this.spot=null;this.pick=-1;}
  act(dt:number){
   const {v}=this,{w}=v.world,rite=w.riteStatus(),mark=v.sheet.marks(0).find(m=>m.kind==='altar'),altar=mark&&{x:mark.x,z:mark.z+MARKED},it=v.pursuer(5);
   if(w.crouching)w.toggleCrouch();
   if(rite)this.open=false;else if(this.ringing)this.open=true;this.ringing=!!rite;
-  if(it&&it.at===v.t&&it.distance<9&&v.defend(dt,it))return;
+  if(it&&it.distance<9&&v.turnsOn(it)&&v.defend(dt,it))return;
   if(it&&it.distance<v.traits.stop)v.use('stop');
   if(altar&&rite&&apart(v.p,altar)<RITE_RADIUS-.6){v.mood='rite';this.circle(dt,altar,it);return;}
   if(this.open){this.gate(dt,altar??null);return;}
@@ -28,7 +28,7 @@ export class Last{
   }
   v.mood='way';this.homeward(dt,altar?{x:altar.x,z:altar.z-1.9}:null,it);
  }
- private ringing=false;
+ private ringing=false;private sense=1;
  /** Round the altar, always toward the side where it is not, and never with the back to it. */
  private circle(dt:number,altar:Position,it:Seen|null){
   const {v}=this,p=v.p;
@@ -39,9 +39,15 @@ export class Last{
     const mid={x:(p.x+q.x)/2,z:(p.z+q.z)/2},s=Math.min(apart(q,it),apart(mid,it)*1.7)-apart(p,q)*.12+(old&&apart(q,old)<.1?.6:0);if(s>best){best=s;this.spot=q;}
    }
   }
+  // With nobody near he paces the ring rather than stand where he offered.
+  if(!it||it.distance>=11){
+   const at=Math.atan2(p.x-altar.x,p.z-altar.z);
+   for(const way of [this.sense,-this.sense])for(const r of [4.2,2.9]){const q={x:altar.x+Math.sin(at+way*.8)*r,z:altar.z+Math.cos(at+way*.8)*r};if(this.eyesOn(q)){this.sense=way;v.feet.go([q],.4,false,dt);return;}}
+  }
   if(!this.spot||apart(this.spot,p)<.3){v.feet.rest(dt,it?toward(p,it):v.world.camera.rotation.y+dt*2.6);return;}
   v.feet.go([this.spot],.25,!!it&&it.distance<8,dt);
  }
+ private eyesOn(q:Position){return this.v.eyes.free(q.x,q.z,.5)&&this.v.feet.open(this.v.p,q);}
  private gate(dt:number,altar:Position|null){
   const {v}=this,g=v.world.w.goalPosition,p=v.p,near=altar?apart(p,altar)<22:apart(p,g)<20;v.mood='gate';
   if(!near){this.homeward(dt,{x:g.x,z:g.z-2},v.pursuer(5));return;}
@@ -57,19 +63,21 @@ export class Last{
   if(floor!==0){this.stairs(dt,floor);return;}
   if((this.think-=dt)<=0||!this.route.length){
    this.think=it?1.2:2.5;const dear=it?(i:number)=>{const d=apart(middle(i),it);return d<9?(9-d)*7:0;}:()=>0;mine.run(sheet.ink(0),here,dear,sheet.shut);this.route=[];
-   const cell=goal?cellOf(goal):-1;
-   if(goal&&mine.reaches(cell))this.route=mine.way(cell);
+   // The light over the gate says where the altar is before he has seen it: the gate itself hides it from whoever comes in behind.
+   const to=goal??this.bearing(),cell=goal||v.world.w.marks().torii?cellOf(to!):-1;
+   if(cell>=0&&cell!==here&&mine.reaches(cell))this.route=mine.way(cell);
    else{
-    const to=goal??this.bearing();let best=-1,out=-1,least=Infinity;
+    let best=-1,out=-1,least=Infinity;
     for(const o of sheet.openings(0)){if(!mine.reaches(o.from))continue;const s=mine.price[o.from]+(to?apart(middle(o.to),to)*1.6:0)+(o.door?26:0)+(o.to===this.pick?-14:0);if(s<least){least=s;best=o.from;out=o.to;}}
     if(best>=0){this.pick=out;this.route=[...mine.way(best),out];}else{sheet.forget();}
    }
   }
-  const {route}=this;// The last cell is one he does not know yet: from its threshold he sees nothing of what lies behind, so he goes right in.
-  while(route.length&&(route[0]===here&&route.length>1||apart(v.p,middle(route[0]))<1.4))route.shift();
+  // The last cell is one he does not know yet: from its threshold he sees nothing of what lies behind, so he goes right in.
+  const {route}=this;while(route.length&&(route[0]===here&&route.length>1||apart(v.p,middle(route[0]))<1.4))route.shift();
   for(let k=Math.min(3,route.length-1);k>0;k--)if(route[k]===here){route.splice(0,k+1);break;}
   if(!route.length){feet.rest(dt,v.world.camera.rotation.y+dt*3);return;}
-  if(!feet.go(route.slice(0,4).map(middle),1,true,dt)||feet.stuck>1){
+  const gaze=v.world.w.known().state==='chase'?v.overShoulder(dt,it):null;
+  if(!feet.go(route.slice(0,4).map(middle),1,true,dt,gaze)||feet.stuck>1){
    const from=here,to=route[0];for(let d=0;d<4;d++)if(from+[-97,1,97,-1][d]===to)sheet.close(from,d,20);feet.dropped();route.length=0;
    feet.rest(dt,it?turn(toward(v.p,it)):null);
   }

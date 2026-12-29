@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {DIR,HEADROOM,type Dir} from '../app/corridor-plans.ts';
+import {UNDER_CANVAS,DIR,HEADROOM,type Dir} from '../app/corridor-plans.ts';
 import {buildHood,cellUnderDeck,openLane,openSides} from '../app/house/bridges.ts';
 import {raiseRails,roofedCells} from '../app/house/gardens.ts';
 import {NX,NY,NZ,PX,PZ} from '../app/static-batch.ts';
@@ -189,7 +189,7 @@ test('over a flatter or a lower roof next door the higher one is closed',()=>{
   // And over a lower one the wall goes down to it, clear of the strip of ceiling that ends in the plane between the cells.
   const {pieces,layout}=raised('circus',1,raiseRails),{covers}=openSides(layout);let drops=0;
   for(const c of covers.values())for(const [i,[dx,dz]] of DIR.entries()){
-    const n=covers.get((c.x+dx)+','+(c.z+dz)),low=n&&c.level+c.h-n.level-n.h;if(!low||low<.1||c.edges.some(e=>e.dir===i))continue;
+    const n=covers.get((c.x+dx)+','+(c.z+dz)),low=n&&c.level+c.h-n.level-n.h;if(!low||low<.1||c.edges.some(e=>e.dir===i||/* The ring has the canopy above it and no roof. */UNDER_CANVAS.has(layout.plan.gardens[e.garden].motif)))continue;
     drops++;const a=dx?0:2,s=dx+dz,at=(dx?c.x:c.z)*4+s*2.006,b=2-a,mid=(dx?c.z:c.x)*4,base=c.level+c.h+.08;
     assert.ok(pieces.some(p=>near(s>0?p.max[a]:p.min[a],at,.001)&&p.min[b]<=mid-1.9&&p.max[b]>=mid+1.9&&p.min[1]+p.lift<=base-Math.min(low,2.6)+.01&&p.max[1]+p.lift>=base+c.rise-.1),`circus 1 ${c.x},${c.z} over ${n!.x},${n!.z}`);
   }

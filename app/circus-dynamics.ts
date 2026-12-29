@@ -6,13 +6,17 @@ import {hangingCanvas} from './circus-cloth.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {CircusPlan,CircusSnapshot,CircusPoint} from './circus-types.ts';
 import {circusRoofHeight,type CircusMaterial,type CircusAdd} from './circus-scenery.ts';
-type Materials=Record<CircusMaterial,THREE.Material>;
+import {billPicture} from './house/big-top-bills.ts';
+type Materials=Record<CircusMaterial,THREE.Material>&{circusBill?:THREE.MeshStandardMaterial};
 
 /** Dynamic geometry uses the same local +Z/yaw convention as CircusRuntime.
  * This module owns/disposes geometry only; root retains the shared materials.
  */
 export function* createCircusDynamics(plan:CircusPlan,materials:Materials){
  const group=new THREE.Group();group.name='circus-mechanisms';
+ // The railway of other places has stations of its own, and no big top. The world gives the picture back with the material.
+ if(materials.circusBill&&plan.stations.some(s=>s.id==='circus-south'))materials.circusBill.map=billPicture();
+ yield;
  const ownedGeometries=new Set<THREE.BufferGeometry>(),ownedMaterials=new Set<THREE.Material>();
  const box=(add:CircusAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:CircusMaterial)=>add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),m);
  const finishedBox=(add:CircusAdd,x:number,y:number,z:number,w:number,h:number,d:number,m:CircusMaterial)=>{
@@ -81,7 +85,9 @@ export function* createCircusDynamics(plan:CircusPlan,materials:Materials){
    for(const side of [-1,1]){
     const panel=new THREE.Group();root.add(panel);panels.push(panel);
     batch(panel,add=>{
-     add(hangingCanvas(1.4,2.79,side,.052).translate(0,.18,0),'circusRed');
+     // Each half is another piece of the cloth, or both would be mended in the same places.
+     const cloth=hangingCanvas(1.4,2.79,side,.052),uv=cloth.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)+side*4.3);
+     add(cloth.translate(0,.18,0),'circusRed');
      box(add,0,.20,0,1.4,.035,.06,'circusRed');
      for(const x of [-.60,0,.60]){const eye=new THREE.TorusGeometry(.033,.008,4,8);eye.translate(x,3.01,0);add(eye,'circusMetal');}
     });

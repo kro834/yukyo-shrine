@@ -9,7 +9,7 @@ export type SketchMark={kind:'torii'|'column'|'grove'|'moon'|'gate'|'step'|'cour
  /** moon: 0 crescent … 11 full; gate: 0 white, 1 black; step: 1 when the floor climbs toward + and −1 when it falls; court: which of `COURTS`; otherwise its number. */n:number;/** It shows once one of these cells has ink. */by:readonly number[]};
 /** `x`, `z`: the middle of an upright column of signs, where it covers the least floor; `also`: other good places, should something lie on the first. */
 export type SketchName={x:number;z:number;text:string;building:number;/** The crossing whose ink brings it out. */by:number;also:readonly (readonly [x:number,z:number])[]};
-export type MapSketch={/** 0 nothing, 1 water, 2 moss, gravel and floors of light, 3 a hole in the ground */ground:Uint8Array;/** 0 none, otherwise its place in `rim` + 1 */gardens:Uint16Array;
+export type MapSketch={/** 0 nothing, 1 water, 2 moss, gravel and floors of light, 3 a hole in the ground, 4 the inside of the big top */ground:Uint8Array;/** 0 none, otherwise its place in `rim` + 1 */gardens:Uint16Array;
  /** The floor from which each garden is seen, over an open rail. */rim:readonly (readonly number[])[];/** A moat is long and comes out bit by bit, any other garden is seen at one glance. */long:Uint8Array;
  marks:readonly SketchMark[];names:readonly SketchName[];
  /** By cell of floor: the gardens it looks at, and the marks it brings out. */looks:ReadonlyMap<number,readonly number[]>;shows:ReadonlyMap<number,readonly number[]>};
@@ -18,8 +18,8 @@ export type SketchSource={plan:CorridorPlan;movers:Movers;relief:Relief;structur
 /** East, west, south, north, as `Dir` of the plan counts them. Written down once more because the page paints with this file and must not load the planner for it. */
 const DIR=[[1,0],[-1,0],[0,1],[0,-1]] as const;
 /** The one thing by which a great court is remembered. */
-export const COURTS=['torii','cherry','vermilion','gravel','bamboo','jizo','shaft','well'] as const satisfies readonly Motif[];
-const WATER:ReadonlySet<Motif>=new Set(['torii','pond','moat']),HOLE:ReadonlySet<Motif>=new Set(['shaft','well']);
+export const COURTS=['torii','cherry','vermilion','gravel','bamboo','jizo','shaft','well','arena','seats'] as const satisfies readonly Motif[];
+const WATER:ReadonlySet<Motif>=new Set(['torii','pond','moat']),HOLE:ReadonlySet<Motif>=new Set(['shaft','well']),/** The four quarters of the ring and the eight wedges of seats around it, all of them about the middle of the sheet. */TENT:ReadonlySet<Motif>=new Set(['arena','seats']);
 /** How far along a moat one sees from one spot of its rim, and over how many cells that view fades. In cells. */
 const VIEW={reach:7,fade:3} as const;
 /** A floor that climbs less than this from one end of a cell to the other looks level. */
@@ -31,7 +31,7 @@ export function createSketch(source:SketchSource):MapSketch{const work=sketchWor
 export function* sketchWork({plan,movers,relief,structures}:SketchSource):Generator<void,MapSketch>{
  const ground=new Uint8Array(SPAN*SPAN),gardens=new Uint16Array(SPAN*SPAN),long=new Uint8Array(plan.gardens.length),rims=plan.gardens.map(()=>new Set<number>()),numbers=new Map(plan.gardens.map((g,k)=>[g.id,k])),marks:SketchMark[]=[];
  const section=(x:number,z:number)=>plan.grid.get(x+','+z)?.section;
- plan.gardens.forEach((g,k)=>{long[k]=g.type==='moat'?1:0;const kind=WATER.has(g.motif)?1:HOLE.has(g.motif)?3:2;for(const [x,z] of g.cells){const i=cellIndex(x,z);if(i>=0){gardens[i]=k+1;ground[i]=kind;}}});
+ plan.gardens.forEach((g,k)=>{long[k]=g.type==='moat'?1:0;const kind=WATER.has(g.motif)?1:HOLE.has(g.motif)?3:TENT.has(g.motif)?4:2;for(const [x,z] of g.cells){const i=cellIndex(x,z);if(i>=0){gardens[i]=k+1;ground[i]=kind;}}});
  for(const e of plan.edges)if(e.bay==='rail'){const k=numbers.get(e.garden);if(k!==undefined)rims[k].add(cellIndex(e.x,e.z));}
  // Open country has no rails: from its rim one looks over the dyke.
  plan.gardens.forEach((g,k)=>{if(!rims[k].size)for(const [x,z] of g.cells)for(const [dx,dz] of DIR)if(section(x+dx,z+dz))rims[k].add(cellIndex(x+dx,z+dz));});
@@ -46,8 +46,8 @@ export function* sketchWork({plan,movers,relief,structures}:SketchSource):Genera
  }
  for(const c of relief.climbs)if(Math.abs(c.to-c.from)>=STEEP&&!['torii','room','structure',undefined].includes(section(c.x,c.z)))marks.push({kind:'step',x:c.x,z:c.z,along:c.alongX?0:1,n:c.to>c.from?1:-1,by:[cellIndex(c.x,c.z)]});
  plan.gardens.forEach((g,k)=>{
-  const n=(COURTS as readonly Motif[]).indexOf(g.motif);if(n<0||!g.cells.length||!(g.great||g.motif==='torii'||HOLE.has(g.motif))||g.type==='side'||g.type==='yard')return;
-  const mx=g.cells.reduce((a,p)=>a+p[0],0)/g.cells.length,mz=g.cells.reduce((a,p)=>a+p[1],0)/g.cells.length;let [x,z]=g.cells[0];for(const [a,b] of g.cells)if(Math.hypot(a-mx,b-mz)<Math.hypot(x-mx,z-mz))[x,z]=[a,b];
+  const n=(COURTS as readonly Motif[]).indexOf(g.motif);if(n<0||!g.cells.length||!(g.great||g.motif==='torii'||HOLE.has(g.motif)||TENT.has(g.motif))||g.type==='side'||g.type==='yard')return;
+  const mx=g.cells.reduce((a,p)=>a+p[0],0)/g.cells.length,mz=g.cells.reduce((a,p)=>a+p[1],0)/g.cells.length;let [x,z]=g.cells[0];if(TENT.has(g.motif)){marks.push({kind:'court',x:mx,z:mz,along:0,n,by:rim[k]});return;}for(const [a,b] of g.cells)if(Math.hypot(a-mx,b-mz)<Math.hypot(x-mx,z-mz))[x,z]=[a,b];
   // A house may stand in the middle of the court by now; then its own plate says enough.
   if(structures.at(x,z)>=0||structures.at(Math.round(mx),Math.round(mz))>=0)return;marks.push({kind:'court',x,z,along:0,n,by:rim[k]});
  });
@@ -146,6 +146,7 @@ export function paintSigns(ctx:Pen,ink:Ink,has:(i:number)=>boolean,skin:Readonly
   else if(m.kind==='step')for(let i=0;i<3;i++){const w=.14+i*.1,u=(i-1)*.3*m.n;line(steps,u,-w,w);}
   else if(m.kind==='moon')moon(ctx,x,z,S*.3,m.n,skin);
   else if(m.kind==='grove')grove(ctx,x,z,S,m.n,skin);
+  else if(TENT.has(COURTS[m.n]))tent(ctx,m,at(0),S,skin);
   else court(ctx,x,z,S,COURTS[m.n],skin);
  }
  ctx.globalAlpha=.7;ctx.strokeStyle=skin.gold;ctx.lineWidth=S*.09;ctx.stroke(steps);
@@ -163,6 +164,20 @@ function grove(ctx:Pen,x:number,z:number,S:number,n:number,skin:Readonly<MapSkin
   const a=x+(u+(lot(n,9,k)-4)*.05)*S,b=z+(v+(lot(n,9,k+9)-4)*.05)*S,t=h*S;
   ctx.fillStyle=skin.quiet;ctx.globalAlpha=.2;ctx.beginPath();ctx.moveTo(a,b-t*.62);ctx.quadraticCurveTo(a+t*.1,b,a+t*.34,b+t*.32);ctx.quadraticCurveTo(a,b+t*.42,a-t*.34,b+t*.32);ctx.quadraticCurveTo(a-t*.1,b,a,b-t*.62);ctx.fill();
   ctx.strokeStyle=skin.quiet;ctx.globalAlpha=.55;ctx.lineWidth=S*.08;ctx.beginPath();ctx.moveTo(a,b-t*.6);ctx.lineTo(a,b+t*.5);for(const q of [-.22,.04,.3]){const w=.12+(q+.22)*.36;ctx.moveTo(a-t*w,b+t*(q+.08));ctx.lineTo(a,b+t*(q-.08));ctx.lineTo(a+t*w,b+t*(q+.08));}ctx.stroke();
+ }
+}
+/** 大天幕: a quarter of the ring as an arc about its middle, a wedge of seats as its rows, one behind the other. */
+function tent(ctx:Pen,{x,z,n}:SketchMark,o:number,S:number,skin:Readonly<MapSkin>){
+ ctx.strokeStyle=skin.mark;ctx.lineCap='round';
+ if(COURTS[n]==='arena'){
+  const from=Math.atan2(z,x)-Math.PI/4+.26;for(const [r,w,a] of [[2.28,.2,.85],[1.85,.07,.4]] as const){ctx.globalAlpha=a;ctx.lineWidth=w*S;ctx.beginPath();ctx.arc(o,o,r*S,from,from+Math.PI/2-.52);ctx.stroke();}
+  return;
+ }
+ const deep=Math.abs(z)>Math.abs(x);ctx.lineWidth=S*.13;
+ for(let r=0;r<5;r++){
+  // The first row is the clearest; the stair cuts all of them in two.
+  const u=(3.95+r*.78)*Math.sign(deep?z:x)*S,c=(deep?x:z)*S;ctx.globalAlpha=.75-r*.09;ctx.beginPath();
+  for(const s of [-1,1])for(const [k,t] of [.16,.8].entries()){const v=o+c+s*t*S;if(k)ctx.lineTo(deep?v:o+u,deep?o+u:v);else ctx.moveTo(deep?v:o+u,deep?o+u:v);}ctx.stroke();
  }
 }
 /** A great court is one picture of three cells, as on the maps that were sold to pilgrims. */

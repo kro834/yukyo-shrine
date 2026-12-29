@@ -15,7 +15,7 @@ export function finale(world:World,foe:Foe,who:Character,flash:boolean,seed=worl
  blue.slice(0,6).forEach(b=>{b.collected=true;});camera.position.set(from.position.x,EYES,from.position.z);w.travel({x:0,z:0},0,false,0);
  world.next(foe==='hatred'?.25:.75);const {inks}=w.mapSource()!,known:number[]=[];inks[0].plan.room.forEach((r,i)=>{if(!r&&inks[0].plan.edge[i]!==15)known.push(i);});inks[0].copy(known);
  const night=new Night(world,who,flash,seed);let arrived:number|null=null,closest=Infinity,rite=false;
- while(night.t<180&&!night.step()&&!night.caught.length){rite=!!w.riteStatus();if(rite)arrived??=night.t;const boss=place.enemies.actors[0];if(!w.riding&&(boss.wakeIn??0)<=0&&Math.abs(boss.floor-world.rules.view.elevation)<2)closest=Math.min(closest,Math.hypot(boss.position.x-camera.position.x,boss.position.z-camera.position.z));}
+ while(night.t<180&&!night.step()&&!night.caught.length){rite=!!w.riteStatus();if(rite)arrived??=night.t;const boss=place.enemies.actors[0];if(!w.riding&&(boss.wakeIn??0)<=0&&boss.brain.mode!=='stunned'&&Math.abs(boss.floor-world.rules.view.elevation)<2)closest=Math.min(closest,Math.hypot(boss.position.x-camera.position.x,boss.position.z-camera.position.z));}
  return {kind:foe,caught:night.caught.length>0,where:arrived===null?'way':rite?'rite':'gate',t:+night.t.toFixed(1),arrived:arrived===null?null:+arrived.toFixed(1),closest:+closest.toFixed(2)};
 }
 /** Two bodies run through one door: how many metres farther behind is the mask if the leaf was drawn shut? One number for each door that has

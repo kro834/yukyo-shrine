@@ -13,6 +13,7 @@ import {PassSlot,type SlotUser} from '../app/pass-slot.ts';
 import {Sightlines,type SightWall} from '../app/sightlines.ts';
 import {createSectorLayout} from '../app/sector-layout.ts';
 import {createLampSight} from '../app/world-sight.ts';
+import {STAIRS} from '../app/annex.ts';
 import {mountainHeight} from '../app/mountain-terrain.ts';
 
 const cell=(x:number,z:number)=>({x,z}),amber=[1,.53,.23] as const;
@@ -37,6 +38,29 @@ test('a lamp put out and lit again leaves the baked map as it was',()=>{
   field.setPower(i,7);settle(field,states,lamps[i]);assert.equal(field.powerOf(i),7);assert.ok(Math.abs(field.levelAt(lamps[i].x,lamps[i].z,0)-before)<1e-4);
  }
  assert.ok(halfSteps(field.light,light)<=1);let hue=0;for(let i=0;i<tint.length;i++)hue=Math.max(hue,Math.abs(tint[i]-field.tint[i]));assert.ok(hue<=1);assert.deepEqual(field.notes,notes);
+});
+
+test('the walls and vaults of a high room run on through the border of two storeys without an edge in the light',()=>{
+ // What the shader makes of a texel at a height above the ground, on a wall that looks at the lamp's side and on a ceiling.
+ const read=(f:LampField,layer:number,q:number,y:number)=>{
+  const p=(layer*f.width*f.height+q)*4,s=halfAt(f,p+3);if(!s)return [0,0,0];const x=halfAt(f,p)/s,z=halfAt(f,p+1)/s,h=halfAt(f,p+2)/s-(y-layer*4.8),d2=x*x+h*h+z*z,all=s/(d2+.24**2);return [all*Math.abs(x)/Math.sqrt(d2),all*Math.abs(z)/Math.sqrt(d2),all*Math.abs(h)/Math.sqrt(d2)];
+ };
+ for(const [stage,seed] of [['shrine',7],['outer',17]] as const){
+  const layout=createSectorLayout(seed,stage),doors=layout.doors.map(spec=>({spec,progress:0})),sight=createLampSight(stage,layout,doors);
+  const lamps=layout.cells.filter(c=>(c.x+c.z)%3===0).map(c=>lamp(c.x*4+.3,c.z*4-.2,6+(c.x&3))),field=new LampField(sight,lamps,doors,4,.25,undefined,layout.relief.flat?undefined:layout.ground);
+  let high=0,seen=0,worst=0;const area=sight.columns*sight.rows;
+  for(let c=0;c<area;c++){
+   if(!sight.hangs(area+c))continue;high++;const ci=c%sight.columns,cj=(c-ci)/sight.columns;
+   for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+    const q=(cj*4+j)*field.width+ci*4+i,low=read(field,0,q,4.62),up=read(field,1,q,4.62),most=Math.max(...low);if(most<.02)continue;seen++;
+    for(let k=0;k<3;k++)worst=Math.max(worst,Math.abs(low[k]-up[k])/most);
+   }
+  }
+  assert.ok(high>40&&seen>600,`${stage}: ${high} cells, ${seen} texels`);assert.ok(worst<.02,`${stage}: ${(worst*100).toFixed(1)} % brighter on one side of the border`);
+ }
+ // Beside a stair one walks on the upper storey: there the lamps of the deck are exact for whoever stands on it.
+ const layout=createSectorLayout(7,'shrine'),sight=createLampSight('shrine',layout,[]),area=sight.columns*sight.rows,at=(x:number,z:number)=>area+(z-sight.minZ)*sight.columns+x-sight.minX;
+ for(const s of STAIRS)assert.equal(sight.hangs(at(Math.round((s.minX+s.maxX)/8),Math.round((s.minZ+s.maxZ)/8))),false);
 });
 
 test('a lamp behind a closed door gives nothing until it opens, and nothing again once it is shut',()=>{

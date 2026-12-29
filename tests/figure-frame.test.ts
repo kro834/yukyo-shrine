@@ -53,6 +53,24 @@ void test('corners become turns, teleports do not',()=>{
  assert.equal(snap.yaw,fig.root.rotation.y,'a pose knows its true heading');for(let i=1;i<=7;i++)fig.animate(e,2110+i*16);assert.ok(seen.at(-1)!.lead<-1.1,'but soon the head is ahead of the body');
  e.position.x=30;fig.animate(e,2240);assert.ok(Math.abs(fig.root.rotation.y+Math.PI/2)<1e-6,'after a jump it simply stands there');
 });
+void test('struck down it is soon still, and a photograph does not turn: what is left of a corner is turned afterwards',()=>{
+ const fig=figure(),e=being();e.brain.mode='chase';e.brain.lastSeen={x:0,z:9};play(fig,e,1,.5);e.facing=1.5;fig.animate(e,1517);e.brain.mode='stunned';e.brain.lastSeen=null;let last=0;
+ play(fig,e,1.517,2,t=>{if(seen.at(-1)!.t>=1.517+t-1/60-1e-6&&t>1/60)last=t-1/60;});assert.ok(last>.05&&last<=.22,'the last pose came after '+last);
+ const held=fig.root.rotation.y;assert.ok(held<1.4,'struck in the middle of a turn');e.brain.mode='patrol';fig.animate(e,3534);assert.ok(Math.abs(fig.root.rotation.y-held)<=.137,'it turns on from there: '+(fig.root.rotation.y-held));play(fig,e,3.534,.6);assert.ok(Math.abs(fig.root.rotation.y-1.5)<.01);
+});
+void test('struck while it is bent double a body goes on from where the blow has found it: nothing has changed behind the photograph',()=>{
+ const fig=figure(),e=being();let now=1;const go=(seconds:number)=>{for(let i=0;i<Math.round(seconds*60);i++){now+=1/60;fig.animate(e,now*1000,true,undefined,1);}return seen.at(-1)!;};
+ e.brain.mode='chase';e.brain.lastSeen={x:.4,z:1.5};go(.8);e.gaze=.5;const was=go(1);assert.ok(was.chase>.98&&was.open>.98&&was.near>.5&&was.quarry);const poses=seen.length;
+ e.brain.mode='stunned';e.brain.lastSeen=null;e.gaze=0;go(3);assert.equal(seen.length,poses,'held as it was');
+ e.brain.mode='patrol';const up=go(1/60);assert.equal(up.fresh,false,'a stun is no absence');for(const k of ['chase','open','near','lead'] as const)assert.ok(Math.abs(up[k]-was[k])<.35,k+' leaps from '+was[k]+' to '+up[k]);assert.ok(up.quarry&&up.quarry.distanceTo(was.quarry!)<.01,'and the arm still knows its place');
+ const soon=go(1.5);assert.ok(soon.chase<.01&&soon.open<.02&&soon.quarry===null);
+ fig.animate(e,(now+=1/60)*1000,false);assert.equal(go(1/60).fresh,true,'out of sight is an absence');assert.equal(go(1/60).fresh,false);e.position.x+=9;assert.equal(go(1/60).fresh,true,'so is a leap of place');
+});
+void test('a number that is none spoils no more than the picture it came in',()=>{
+ const HUNG:Design={build(s){s.bone('hips',null,[0,1,0]);s.bone('tail','hips',[0,.9,.1]);s.ball([0,.6,.1],[.1,.3,.1],{stuff:SUMI,bind:'tail'});},joints(r){r.spring(['tail'],[0,.3,.1],{stiff:5,keep:.9,gravity:7,limit:1});},pose(f){f.rig.solve();}},fig=new Figure('hung',HUNG,cast('hung',HUNG),0),e=being();play(fig,e,1,.3);
+ for(const spoil of [()=>{e.facing=NaN;},()=>{e.floor=NaN;},()=>{e.position.x=NaN;},()=>{e.gaze=Infinity;},()=>{e.alert=NaN;}]){spoil();fig.animate(e,1310);Object.assign(e,{facing:.2,floor:0,position:{x:0,z:0},gaze:0,alert:0});fig.animate(e,1330);
+  for(const b of fig.rig.bones)assert.ok(Number.isFinite(b.position.lengthSq()+b.quaternion.lengthSq()));assert.ok(Number.isFinite(fig.root.position.lengthSq()+fig.root.rotation.y));fig.stride.feet.forEach(f=>assert.ok(Number.isFinite(f.x+f.y+f.z)));}
+});
 void test('two of a kind differ in height and shape, and a smaller one still plants its feet',()=>{
  assert.equal(cast('post',POST,1,0),cast('post',POST,1,2));assert.notEqual(cast('post',POST,1,0),cast('post',POST,1,1));assert.ok(figure(1).size<1&&figure(0).size===1);
  const s=new Stride([{x:-.1,z:0,phase:0},{x:.1,z:0,phase:.5}],gait(1.7,.054,.5,.035),.94),e={position:{x:0,z:0},facing:.4,floor:0,brain:{mode:'patrol'}};let worst=0;const old=[{x:0,z:0,load:0},{x:0,z:0,load:0}];

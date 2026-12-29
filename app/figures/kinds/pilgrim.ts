@@ -110,7 +110,7 @@ const UNFOLD:readonly (readonly number[])[]=[[0,.45],[0,.70],[.25,1],[.35,1]];
 /** Every change of mind starts from where he is and is over after a fixed time: no part ever jumps, and still is still.
  * A struck body is not posed until it stirs again, so that gap is no absence: he gets up from his knees. */
 function settle(f:Frame,m:Memory,a:Attitude){
- const key=f.beat&&f.read==='chase'?f.beat:f.read,gone=Math.abs(f.t-m.t)>.25&&m.key!=='stunned';m.t=f.t;m.since+=f.dt;
+ const key=f.beat&&f.read==='chase'?f.beat:f.read,gone=f.fresh;m.t=f.t;m.since+=f.dt;
  if(gone||!m.last){m.from=null;m.since=9;m.foot=null;}
  else if(key!==m.key){const from=copy(m.last);for(const k of Object.keys(a) as Channel[]){if(WOOD.has(k))nearer(from[k],a[k],key==='stunned'?100:1);a[k].forEach((x,i)=>{from[k][i]-=x;});}m.from=from;m.since=f.dt;m.rise=key==='stunned'||f.sleep>0?0:.6*m.last.kneel[0];}
  m.key=key;

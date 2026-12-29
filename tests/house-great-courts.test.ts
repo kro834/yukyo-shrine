@@ -12,7 +12,8 @@ import {SUNK,fileOf} from '../app/house/court-sunken.ts';
 import {lidOf} from '../app/house/ground-above.ts';
 import {lanternPlace} from '../app/house/ground-lantern.ts';
 import {WET} from '../app/house/ground-plan.ts';
-import {dressOf,raiseGreatCourts} from '../app/house/great-courts.ts';
+// What lies under the canvas of the circus has a test of its own: big-top.test.ts.
+import {dressOf,raiseCourts as raiseGreatCourts} from '../app/house/great-courts.ts';
 import type {StageId} from '../app/stage-profile.ts';
 import {STAGES,layoutOf,raised,type Piece} from './house-bench.ts';
 

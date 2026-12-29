@@ -185,3 +185,28 @@ for(const [stage,seed,kind,low] of [['shrine',1,'rinzo',false],['mountain',1,'ri
     }
     t.diagnostic(`${stage} ${seed} ${kind}: caught after ${said.join(', ')}`);
   });
+
+/** One picture as the hands make it: legs, camera, step, and what a machine has turned the visitor by. */
+function pressed(stage:StageId,seed:number){
+  const r=robot(stage,seed),{w,camera,plan,place}=r,p=plan.placed.find(q=>q.kind==='rinzo')!,mid=p.plan.rows.length===4?p.point(0,-2):p.centre,quiet=place.enemies as unknown as {update:()=>boolean};
+  const frame=(dt=DT)=>{const at=w.move(0,0,camera.rotation.y,false,dt);camera.position.set(at.x,at.y,at.z);const caught=w.step(dt),turned=w.takeTurn!();camera.rotation.y+=turned;return {caught,turned};};
+  // Nobody comes: these are about the hand on the machine alone.
+  const begin=()=>{r.start('normal');quiet.update=()=>false;camera.position.set(mid.x,EYES,mid.z);camera.rotation.set(0,0,0);frame();assert.equal(w.focus()?.kind,'mechanism');};
+  return {...r,mid,frame,begin,quiet};
+}
+for(const [stage,seed] of [['shrine',1],['ultrareal',1]] as const)test(`${stage}: a hand on the drum while he crouches, while time stands still, and when he is caught in the turn`,()=>{
+  const {w,camera,mid,frame,begin,quiet}=pressed(stage,seed);
+  for(const fps of [20,60,144]){
+    begin();w.toggleCrouch();for(let n=0;n<fps;n++)frame(1/fps);assert.ok(camera.position.y<1.2,'he crouches');
+    let last=camera.position.y,worst=0;assert.equal(w.press(),'mechanism');for(let n=0;n<fps*3;n++){frame(1/fps);worst=Math.max(worst,Math.abs(camera.position.y-last)*fps);last=camera.position.y;}
+    assert.ok(worst<9,`${fps} fps: he straightens up at ${worst.toFixed(1)} m/s`);assert.ok(Math.abs(last-EYES)<.02&&!w.riding,'upright at the end');
+  }
+  begin();assert.ok(w.stopTime());frame();assert.notEqual(w.focus()?.kind,'mechanism','a machine offers itself in stopped time');assert.notEqual(w.press(),'mechanism');for(let n=0;n<20;n++){frame();assert.ok(!w.riding,'held by a machine that stands still');}
+  for(let n=0;n<400&&w.timeStopped;n++)frame();frame();assert.equal(w.focus()?.kind,'mechanism','afterwards it offers itself again');
+  begin();assert.equal(w.press(),'mechanism');for(let n=0;n<12;n++)frame();assert.ok(w.riding);
+  // On a turning drum time cannot be stopped: he would hang in the turn until it runs on.
+  assert.equal(w.stopTime(),false);assert.ok(!w.timeStopped&&w.riding,'and the clock is not spent');
+  // One more bit of the turn is owed when he is taken.
+  quiet.update=()=>true;const {caught,turned}=frame();quiet.update=()=>false;assert.ok(caught&&!w.riding&&apart(camera.position,mid)>8);
+  let after=turned;for(let n=0;n<40;n++)after+=frame().turned;assert.equal(after,0,'the turn goes on where he wakes');
+});

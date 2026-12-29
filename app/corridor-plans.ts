@@ -316,12 +316,10 @@ function* draw(input:PlanInput):Generator<void,CorridorPlan>{
  yield;
  // The old cistern keeps its pool: the middle of the four court cells nearest to the centre of its building, in the first cistern that has a court.
  let pool:{x:number;z:number}|null=null;{const wet=new Set(live.filter(g=>g.type==='court').flatMap(g=>g.cells.map(([x,z])=>at(x,z))));let best=Infinity;for(const b of buildings)if(b.kind==='cistern'&&!pool)for(let x=b.cx-8;x<b.cx+8;x++)for(let z=b.cz-8;z<b.cz+8;z++){if(![0,SPAN,1,SPAN+1].every(o=>wet.has(at(x,z)+o)))continue;const d=(x+.5-b.cx)**2+(z+.5-b.cz)**2;if(d<best){best=d;pool={x:(x+.5)*4,z:(z+.5)*4};}}}
- // 10. After everything has been chosen: no draw, no number and no motif of any other garden knows of these.
- if(stage==='circus'&&chosen[12]==='ring')openRing(grid,live,kept);
  return {cells:[...grid.values()],grid,rooms,buildings,bridges,gardens:live,edges:kept,backs,connections,ends,lanterns:buildings.map((b,i)=>{const c=found[i];if(!c)notes.push('no crossing in '+i);return [c?.x??b.cx,c?.z??b.cz] as const;}),pool,lowered:lowered.map(c=>({x:c.x,z:c.z,sky:!deck(c.x,c.z)})),notes,attempt:0};
 }
-/** 大天幕: the four pockets between the inner alleys are the ring, open to every side, the eight outside of them the seats, open towards the ring. Each is walled in by floor on all four sides, so nothing here needs a back. */
-function openRing(grid:ReadonlyMap<string,PlanCell>,gardens:Garden[],edges:GardenEdge[]){
+/** 大天幕, the last step of all, when the structures have found their places as well: no draw, no number and no motif of anything else knows of these gardens. The four pockets between the inner alleys are the ring, open to every side, the eight outside of them the seats, open towards the ring. Each is walled in by floor on all four sides, so nothing here needs a back. */
+function openRing({grid,gardens,edges}:CorridorPlan){
  const pocket=(motif:Motif,x1:number,x2:number,z1:number,z2:number)=>{
   const id=gardens.length,cells:[number,number][]=[];for(let x=x1;x<=x2;x++)for(let z=z1;z<=z2;z++)cells.push([x,z]);
   gardens.push({id,building:12,type:'court',sky:false,cells,motif,lamp:null,great:motif==='arena'});
@@ -360,4 +358,5 @@ export function adopt(plan:CorridorPlan,cells:readonly PlanCell[]){
  plan.gardens=plan.gardens.map(g=>({...g,cells:g.cells.filter(([x,z])=>!added.has(key(x,z))),lamp:g.lamp&&added.has(key(g.lamp[0],g.lamp[1]))?null:g.lamp}));
  plan.edges=plan.edges.filter(e=>!onto(e.x,e.z,e.dir));plan.backs=plan.backs.filter(b=>!added.has(key(b.x,b.z))&&!onto(b.x,b.z,b.dir));
  const {pool}=plan;if(pool&&cells.some(c=>Math.abs(c.x*4-pool.x)<4.5&&Math.abs(c.z*4-pool.z)<5.5))plan.pool=null;
+ if(plan.buildings[12]?.form==='ring')openRing(plan);
 }

@@ -104,6 +104,8 @@ test('ten seconds, one creak, and nothing falls shut on a back',()=>{
   for(const [u,v] of [[0,0],[5.9,0],[0,-6.3]] as const){masks[0]=p.point(u,v);spend(out,CREAK+5);assert.equal(run.state(0),1,'a mask stands in it');}
   masks[0]=p.point(0,14);spend(out,.2);assert.equal(run.state(0),0);assert.equal(cues.length,1);
   run.finale();assert.equal(run.state(0),1);run.reset();assert.equal(run.state(0),0);
+  // Opened by himself and not by the last bell: dusk shuts that as well, and the next night has its whole ten seconds.
+  spend(p.centre,CREAK+.1);assert.equal(run.state(0),1);run.reset();assert.equal(run.state(0),0);spend(p.centre,CREAK-1);assert.equal(run.state(0),0,'the strain of the night before');
 });
 
 test('no body is ever inside a gate that has just closed',()=>{

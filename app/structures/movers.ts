@@ -143,7 +143,8 @@ const FRONTS=` if(vMvTrim.z>5.5&&vMvFace<1.5)discard;// water has no edges
    vec2 gap=mvHalf-abs(mvAt);float rim=min(gap.x,gap.y),haze=mvNoise(mvAt*vec2(2.6,1.1)+mvSeed*31.0),blot=mvNoise(mvAt*9.0+mvSeed*31.0)*.5+mvNoise(mvAt*31.0)*.3+mvNoise(mvAt*83.0)*.2;
    if(rim<.055){diffuseColor.rgb=vec3(.40,.25,.085);mvMetal=.7;mvRough=.4;mvBend+=(gap.x<gap.y?vec2(sign(mvAt.x),0.0):vec2(0.0,sign(mvAt.y)))*(rim/.055*2.0-1.0)*-.7;}
    else{float gone=smoothstep(.60,.90,blot*.75+.58*exp(-(rim-.055)*8.0)),pox=smoothstep(.62,.95,mvNoise(mvAt*29.0+9.0)*.6+mvNoise(mvAt*71.0)*.4)*smoothstep(.55,.85,haze);gone=max(gone,.45*pox);
-    diffuseColor.rgb=mix(vec3(.52,.56,.55)*(.70+.45*haze),vec3(.050,.040,.030),gone);mvMetal=mix(1.0,.1,gone);mvRough=mix(.12+.16*haze,.8,gone);mvBend=vec2(haze-.5,blot-.5)*.10;}
+    // Nothing is reflected here but lamps: silver that were all metal would be a black hole. What it has lost of its shine it has as a grey veil.
+    diffuseColor.rgb=mix(vec3(.225,.235,.220)*(.45+.95*haze)*(.62+.38*smoothstep(-1.0,.6,mvAt.y/mvHalf.y)),vec3(.050,.040,.030),gone);mvMetal=mix(.35,.1,gone);mvRough=mix(.16+.16*haze,.8,gone);mvBend=vec2(haze-.5,blot-.5)*.10;}
   }else if(vMvTrim.z<4.5){
    // Riveted plates: seams, two rows of heads, rust that runs down from them.
    vec2 cell=2.0*mvHalf/max(vec2(1.0),floor(2.0*mvHalf/vec2(.72,.92)+.5)),f=(fract((mvAt+mvHalf)/cell)-.5)*cell,gap=cell*.5-abs(f);
@@ -178,7 +179,7 @@ const TURNED_FRONT=` if(vMvTrim.z>.5&&vMvTrim.z<1.5){
 type Part='beam'|'lathe';
 function surface(part:Part,table:{value:THREE.Vector4[]},clock:{value:number},finish?:(m:THREE.MeshStandardMaterial)=>void){
   const m=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1,metalness:1}),lathe=part==='lathe';m.name='structure-'+part;
-  composeFinish(m,'mover-v6-'+part,shader=>{
+  composeFinish(m,'mover-v7-'+part,shader=>{
     const put=(text:string,from:string,to:string)=>{if(!text.includes(from))throw new Error('three shader changed: '+from);return text.replace(from,to);};
     let v=put(shader.vertexShader,'#include <common>',VERTEX+(lathe?'\n'+TABLE:''));
     if(lathe){shader.uniforms.mvShape=table;v=put(v,'#include <beginnormal_vertex>',TURNED_NORMAL);}

@@ -120,6 +120,8 @@ export class Sightlines{
  get count(){return this.touchedCount;}
  /** Calls back for every visible cell with its table index, layer and grid coordinates. */
  each(visit:(at:number,layer:number,cx:number,cz:number)=>void){for(let t=0;t<this.touchedCount;t++){const at=this.touched[t],layer=Math.floor(at/this.area),cell=at-layer*this.area,i=cell%this.columns;visit(at,layer,i+this.minX,(cell-i)/this.columns+this.minZ);}}
+ /** Whether a cell is the upper half of a room that stands on the storey below: light comes up into it, and nobody walks there. */
+ hangs(at:number){const below=at-this.area;return below>=0&&this.links[below]===at&&this.links[at]<0;}
  /** How much of a point inside a visible cell the viewer reaches, 0–1, with `soft` metres of penumbra. `dx`,`dz` lead from
   * the viewer to the point in metres. */
  exposure(at:number,dx:number,dz:number,soft:number){return this.through(this.has,this.beam,at,dx,dz,soft);}

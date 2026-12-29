@@ -136,13 +136,13 @@ export class StructureRuntime{
     return false;
   }
   /** `move`: where the visitor wants to go, in world directions. While a ride lasts, it alone says where he is. */
-  step(dt:number,p:Position,floor:number,move:Position=NOBODY):Ride|null{
+  step(dt:number,p:Position,floor:number,move:Position=NOBODY,/** Time as the hands feel it: a stagger lasts as long while the clock stands still. */felt?:number):Ride|null{
     this.bound=Math.max(0,this.bound-dt);let ride:Ride|null=null;
     for(const h of this.houses){
       const free=!this.rider||this.rider===h;
       const own=h.rule?.step?.(dt,p,floor)??null;
       let next=own&&free?own:null;
-      if(!next&&h.drop){const drops=h.drop.step(dt,p,floor,free&&!this.refuses(h,true)?move:NOBODY);if(drops&&free){if(!this.rider)h.used++;next=drops;}}
+      if(!next&&h.drop){const drops=h.drop.step(dt,p,floor,free&&!this.refuses(h,true)?move:NOBODY,felt);if(drops&&free){if(!this.rider)h.used++;next=drops;}}
       if(next){ride=next;this.rider=next.done?null:h;}else if(this.rider===h)this.rider=null;
     }
     if(!this.rider)this.notice(dt,p,floor);
@@ -201,6 +201,15 @@ export class StructureRuntime{
   snapshot(){return {states:this.houses.map(h=>h.state),used:this.houses.map(h=>h.used),tolls:this.tolls};}
   /** Where a group of the instanced movers stands, as a matrix in local metres; `out` is left alone where nothing moves. */
   pose(placed:number,group:string,out:Float32Array){this.houses[placed]?.rule?.pose?.(group,out);}
+  private screens:Obstacle[]=[];private blinds:readonly Obstacle[]|null=null;private drawn=-1;
+  /** All that hangs between two pairs of eyes now: the blinds of the house and every curtain nobody stands at. The same list until one of them moves. */
+  veils(blinds:readonly Obstacle[]):Obstacle[]{
+    let drawn=0,n=0;for(const h of this.houses)for(const c of h.cloths){if(!c.progress)drawn|=1<<n;n++;}
+    if(blinds===this.blinds&&drawn===this.drawn)return this.screens;
+    this.blinds=blinds;this.drawn=drawn;this.screens=[...blinds];
+    for(const h of this.houses)for(const {spec:{x,z,alongX},progress} of h.cloths)if(!progress){const w=alongX?1.1:.05,d=alongX?.05:1.1;this.screens.push({minX:x-w,maxX:x+w,minZ:z-d,maxZ:z+d,maxY:2.4});}
+    return this.screens;
+  }
   /** Its state as it was last published: what gates, sight doors and the picture agree on. */
   state(placed:number){return this.houses[placed]?.state??0;}
 }

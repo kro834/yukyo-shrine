@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import {DIR,band,type Dir} from '../app/corridor-plans.ts';
+import {DIR,UNDER_CANVAS,band,type Dir} from '../app/corridor-plans.ts';
 import type {Kit} from '../app/build-kit.ts';
 import {cellUnderDeck,openLane,openSides} from '../app/house/bridges.ts';
 import {litWall,raiseEaves} from '../app/house/eaves.ts';
@@ -70,6 +70,8 @@ test('every wall that a garden can see is closed from the ground of the garden u
   for(const stage of OPEN)for(const seed of [1,2]){
     const {pieces,layout}=outside(stage,seed),at=squares(pieces),{relief}=layout;
     for(const b of bays(stage,seed)){
+      // Under the canvas there is no outside: the cloth hangs down to the boards on both of its sides.
+      if(UNDER_CANVAS.has(layout.plan.gardens[b.garden].motif))continue;
       const [dx,dz]=DIR[b.dir],ground=relief.gardens[b.garden].ground,line=[b.wall.x,b.wall.z],own=[at.get(b.gx+','+b.gz)??[],at.get((b.gx-dx)+','+(b.gz-dz))??[]].flat().filter(p=>{const [x,z]=middle(p),u=(x-line[0])*dx+(z-line[1])*dz,t=Math.abs((x-line[0])*dz)+Math.abs((z-line[1])*dx);return u>-2.2&&u<.9&&t<2.05;});
       const low=Math.min(...own.map(p=>p.min[1]+p.lift)),high=Math.max(...own.map(p=>p.max[1]+p.lift)),where=`${stage} ${seed} ${b.wall.x},${b.wall.z} ${b.wall.kind}`;
       assert.ok(low<=ground+.02,where+' stands in the air '+(low-ground).toFixed(2));if(b.wall.h>=2)assert.ok(high>=Math.min(layout.plan.gardens[b.garden].sky?Infinity:ground+6,b.back?relief.gardens[b.garden].eaves+2.95:layout.land(b.gx*4-dx*4,b.gz*4-dz*4)+2.7)||cellUnderDeck(b.gx,b.gz)||cellUnderDeck(b.gx-dx,b.gz-dz),where+' ends too low '+high.toFixed(2));

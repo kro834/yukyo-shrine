@@ -73,6 +73,15 @@ test('no pale wall of the mill stands above the height at which the light map ta
     assert.ok(peak.plaster>3&&peak.plaster<4.62,'mouths '+mouths+': plaster up to '+peak.plaster?.toFixed(2)+' m');
   }
 });
+test('the niche of the wooden horse has no pale wall that would stand in moonlight without a window, and the horse is in it',()=>{
+  for(const mobile of [false,true]){
+    const kit=createBuildKit({stage:'circus',seed:1,layout:{} as never,mobile,obstacles:[],site:{} as never}),p=lay(rinzo,'circus'),v=new THREE.Vector3();let horse=0;
+    const read=()=>{for(const b of kit.batch.build()){if(b.material!=='circusIvoryPaint')continue;const at=b.geometry.getAttribute('position');
+      // Behind the walls of the arms, in the blocks between them, there is nothing but the niche.
+      for(let i=0;i<at.count;i++){v.fromBufferAttribute(at,i);const q=p.local(v.x,v.z),in_=Math.min(Math.abs(q.x),Math.abs(q.z)),out=Math.max(Math.abs(q.x),Math.abs(q.z));if(in_<2.1||out>5.7||v.y>3.21)continue;horse++;assert.ok(v.y>.3&&v.y<2.2,`pale at ${q.x.toFixed(2)}, ${v.y.toFixed(2)}, ${q.z.toFixed(2)}`);}}};
+    for(const _ of rinzo.build(kit,p,{stage:'circus',fine:!mobile,random:seededRandom(77)}))read();read();assert.ok(horse>20,'the horse');
+  }
+});
 test('names and marks are those of the map, and no builder draws at random',()=>{
   assert.deepEqual([rinzo.name('shrine'),suisha.name('circus'),revolvingDoor.name],['輪蔵','水車小屋','回転扉']);
   for(const {kind} of KINDS){const mark=kind.mark('shrine');assert.equal(mark.length,12);for(const row of mark)assert.match(row,/^[.#]{12}$/);assert.ok(mark.join('').split('#').length>30);}

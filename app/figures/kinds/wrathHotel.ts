@@ -220,7 +220,11 @@ function pose(f:Frame){
  hang(f,m,down,fresh,away);
  if(f.arrive>0)f.presence=smooth(4,3.6,f.arrive);
 }
-const corner=new THREE.Vector3();
+const corner=new THREE.Vector3(),SPOTS=new Float64Array(24),FROM:[number,number,number]=[0,0,0];
+/** Points down the front of each leg that push the apron; `SPOTS` holds where they are now, height and depth of up to twelve. */
+const SHANKS=(['L','R'] as const).map(k=>[['thigh'+k,.70,.02],['thigh'+k,.58,.02],['shin'+k,.485,.02],['shin'+k,.36,0],['shin'+k,.22,-.01],['shin'+k,.12,0]] as [string,number,number][]);
+/** How far a link of this length has to stand out from `ya,za` to pass the first `count` of them. */
+const needed=(count:number,s:number,ya:number,za:number,length:number)=>{let a=0;for(let i=0;i<count;i+=2){const d=ya-SPOTS[i],g=SPOTS[i+1]-za,far=Math.max(.06,Math.sqrt(d*d+g*g));a=Math.max(a,(Math.atan2(g,Math.max(.03,d))+Math.asin(Math.min(.9,s/far)))*(1-smooth(length-.02,length+.07,far))*smooth(.02,.10,d));}return Math.min(1.25,a);};
 /** The lower apron: pushed forward at once by thigh, knee and shin, coming back late under its own weight. When he is down it is drawn up over the knees to the face. */
 function hang(f:Frame,m:Memory,down:number,fresh:boolean,away:number){
  const r=f.rig,falls=f.read==='stunned',/* The cloth goes up at an even pace and is at his face after .15 s, before he is frozen; it comes down behind his hands. */fold=falls?Math.min(1,-Math.log(Math.max(1e-6,1-f.stun))/3.9):smooth(.35,.95,down),held=falls?fold:smooth(.55,.97,down),clip=(x:number)=>Math.max(-1,Math.min(1,x));inverse.copy(frameOf(r,'hips')).invert();const joint=r.joint('hips');
@@ -228,10 +232,10 @@ function hang(f:Frame,m:Memory,down:number,fresh:boolean,away:number){
   // The thighs come up under it faster than it can fold: it is pushed off them at the waist for that moment.
   const hinge=r.bone(name).position,wasY=hinge.y,wasZ=hinge.z;if(falls){hinge.z+=.050*smooth(0,.2,down)*smooth(1,.6,down);}
   const top=r.joint(name),long=LAP_TOP-LAP_KNEE;let one=0,two=-.5;
-  const legs=x===0?['L','R']:[x>0?'L':'R'],spots:number[][]=[];
-  for(const k of legs){const slack=x===0?.085:.108;for(const [bone,y,z] of [['thigh'+k,.70,.02],['thigh'+k,.58,.02],['shin'+k,.485,.02],['shin'+k,.36,0],['shin'+k,.22,-.01],['shin'+k,.12,0]] as const){r.at(bone,corner,[r.joint(bone).x,y,z]).applyMatrix4(inverse).add(joint);spots.push([corner.y,corner.z,slack]);}}
-  const need=(ya:number,za:number,length:number)=>{let a=0;for(const [y,z,s] of spots){const d=ya-y,g=z-za,far=Math.max(.06,Math.hypot(d,g));a=Math.max(a,(Math.atan2(g,Math.max(.03,d))+Math.asin(Math.min(.9,s/far)))*(1-smooth(length-.02,length+.07,far))*smooth(.02,.10,d));}return Math.min(1.25,a);};
-  /* A knee below the bend still pushes the whole sheet. */one=Math.max(need(top.y,top.z,long),.9*need(top.y,top.z,top.y-HEM));const ky=top.y-Math.cos(one)*long,kz=top.z+Math.sin(one)*long+.02;two=need(ky,kz,LAP_KNEE-HEM+.03);two=Math.min(Math.max(two,one*.25),one+.55);
+  let count=0;const slack=x===0?.085:.108;
+  for(let l=x<0?1:0;l<(x>0?1:2);l++)for(let k=0;k<6;k++){const [bone,y,z]=SHANKS[l][k];FROM[0]=r.joint(bone).x;FROM[1]=y;FROM[2]=z;r.at(bone,corner,FROM).applyMatrix4(inverse).add(joint);SPOTS[count++]=corner.y;SPOTS[count++]=corner.z;}
+  
+  /* A knee below the bend still pushes the whole sheet. */one=Math.max(needed(count,slack,top.y,top.z,long),.9*needed(count,slack,top.y,top.z,top.y-HEM));const ky=top.y-Math.cos(one)*long,kz=top.z+Math.sin(one)*long+.02;two=needed(count,slack,ky,kz,LAP_KNEE-HEM+.03);two=Math.min(Math.max(two,one*.25),one+.55);
   if(fold>0){
    // Drawn up, the canvas goes straight from the tie at the waist to his brow. It is longer than that and sags in front of the knees.
    const l1=long,l2=LAP_KNEE-HEM-.01;r.at('head',a2,[x*.45,x?1.722:1.745,x?.092:.124]).applyMatrix4(inverse).add(joint);let dy=a2.y-1.03,dz=a2.z-.185,far=Math.hypot(dy,dz);

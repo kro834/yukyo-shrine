@@ -31,6 +31,8 @@ const flat=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 /** Enemy yaw convention: facing=atan2(dx,dz). */
 const bearing=(from:Point,to:Point)=>Math.atan2(to.x-from.x,to.z-from.z);
 const gap=(facing:number,desired:number)=>Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
+/** When it rings and how often; where it hangs is asked once, below. */
+const rung=({kind,beat,count,survived}:Bell)=>survived===undefined?{kind,beat,count}:{kind,beat,count,survived};
 const ofKind=<K extends WorldCue['kind']>(cues:readonly WorldCue[],kind:K)=>cues.filter((c):c is Extract<WorldCue,{kind:K}>=>c.kind===kind);
 const realUpdate=Enemies.prototype.update;
 
@@ -103,7 +105,9 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
    const ground=sleepers().filter(a=>Math.abs(a.floor)<1),upper=sleepers().filter(a=>Math.abs(a.floor)>=1);
    assert.ok(ground.length>=2,'two or more sleepers on the ground floor');
    const near=ground[0],at={x:near.position.x+1,z:near.position.z};
-   assert.equal(e().wakeBatch(5,at,0,[]),upper.length,'in an open floor plan only sleepers on another storey are unseen');
+   // An open plan has no walls and no hills either.
+   const hill=e().hill;e().hill=null;
+   assert.equal(e().wakeBatch(5,at,0,[]),upper.length,'in an open floor plan only sleepers on another storey are unseen');e().hill=hill;
    assert.deepEqual(ids(sleepers()),ids(ground));
    const woke=e().wakeBatch(5,at,0,walls);
    assert.equal(near.dormant,true,'the sleeper a metre away never wakes at the toll');
@@ -115,11 +119,13 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
    // The 20 m line, with a synthetic wall that hides the sleeper: inside it defers, outside it wakes; unhidden it defers.
    w.setMode('normal');const asleep=ids(sleepers());
    const wall:Obstacle={minX:near.position.x+5,maxX:near.position.x+5.4,minZ:near.position.z-3,maxZ:near.position.z+3};
+   e().hill=null;
    for(const [offset,blockers,awake] of [[TOLL_WAKE_DISTANCE-.1,[wall],false],[TOLL_WAKE_DISTANCE+.1,[wall],true],[TOLL_WAKE_DISTANCE+.1,[],false]] as const){
     e().setDormant(asleep);assert.equal(near.dormant,true);
     e().wakeBatch(5,{x:near.position.x+offset,z:near.position.z},0,[...blockers]);
     assert.equal(near.dormant,!awake,`offset ${offset} m, ${blockers.length?'hidden':'in view'}`);
    }
+   e().hill=hill;
 
    // F1: a woken sleeper spends one second turning toward its corridor, neither moving nor seeing.
    w.setMode('normal');
@@ -209,12 +215,13 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
      assert.equal(w.burstCooldown,0,'the survived hunt refills the burst');
     }
    }
-   assert.deepEqual(bells.map(b=>b.bell),[
+   assert.deepEqual(bells.map(b=>rung(b.bell)),[
     {kind:'bell',beat:'warning',count:1},
     {kind:'bell',beat:'toll',count:2},
     {kind:'bell',beat:'end',count:0,survived:true},
     {kind:'bell',beat:'lull',count:0},
    ]);
+   assert.deepEqual(bells.map(b=>(b.bell.distance??0)>0&&Number.isFinite(b.bell.angle)),[true,true,false,false],'this house has a bell tower: warning and toll come from there, what ends the hunt does not');
    assert.deepEqual(states.map(x=>x.state),['warning','hunt','lull','calm']);
    assert.deepEqual(states.map(x=>x.at),bells.map(b=>b.at),'every state change rings its bell on the same step');
    const [warn,toll,end,lull]=bells.map(b=>b.at);
@@ -253,7 +260,7 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
     if(tollAt>0&&st.sleeping===0)forcedAt=n;
     if(tollAt>0&&forcedAt<0)assert.equal(near.dormant,true,'still deferred at step '+n);
    }
-   assert.deepEqual(bells.map(b=>b.bell),[
+   assert.deepEqual(bells.map(b=>rung(b.bell)),[
     {kind:'bell',beat:'warning',count:1},
     {kind:'bell',beat:'toll',count:3},
     {kind:'bell',beat:'end',count:0,survived:false},
@@ -277,7 +284,7 @@ test('夜刻の鐘 in the world: bells, sleepers, notice, capture calm, purifica
    while(warnedAt<0&&count<3000){
     if(count===100)assert.equal(w.stopTime(),true,'a ten-second time stop inside the hold');
     const frozen=Math.min(DT,w.abilities().stop.active),cues=step();count++;live+=DT-frozen;
-    if(ofKind(cues,'bell').length){assert.deepEqual(ofKind(cues,'bell'),[{kind:'bell',beat:'warning',count:1}]);warnedAt=live;break;}
+    if(ofKind(cues,'bell').length){assert.deepEqual(ofKind(cues,'bell').map(rung),[{kind:'bell',beat:'warning',count:1}]);warnedAt=live;break;}
     assert.equal(night().state,'calm');assert.ok(night().fraction>THRESHOLD,'past the warning line throughout');
    }
    assert.ok(warnedAt>=CALM_SECONDS+STREAK_SECONDS-1e-9&&warnedAt<=CALM_SECONDS+STREAK_SECONDS+DT+1e-9,`the warning waits 45 + 30 s of live time (rang at ${warnedAt})`);

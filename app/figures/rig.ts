@@ -91,6 +91,7 @@ export class Rig{
  /** Height above the soles that no free end sinks below in this picture, whatever its tuning says. Chains that hang clear of the
   * floor when their body stands have no floor of their own; a bent back brings them down to it. */
  least=-Infinity;/** The same for what is too low to pass under upright. */most=Infinity;
+ /** How much faster than its own time cloth and hair come to rest: a being that listens has stopped, hem and all. */haste=1;
  /** Forgets all motion, for a figure that was moved or not drawn for a while. */
  still(){this.cold=true;}
  /** Swings a link outwards until thigh, knee, shin and toes lie behind it. The angle is the tangent from the link's upper
@@ -125,7 +126,7 @@ export class Rig{
   * `wind` is an extra acceleration. Call last. */
  settle(position:THREE.Vector3,facing:number,dt:number,wind?:THREE.Vector3){
   if(!this.chains.length)return;const turned=Math.atan2(Math.sin(facing-this.heading),Math.cos(facing-this.heading)),start=this.heading,from=place.copy(this.place),fresh=this.cold||from.distanceToSquared(position)>1.5||Math.abs(turned)>1.2;
-  const steps=fresh?24:dt>0?Math.min(4,Math.max(1,Math.ceil(dt*60-.2))):0,h=fresh?1/60:steps?Math.min(dt,.08)/steps:0;
+  const quick=this.haste,steps=fresh?24:dt>0?Math.min(4*quick,Math.max(1,Math.ceil(dt*quick*60-.2))):0,h=fresh?1/60:steps?Math.min(dt,.08)*quick/steps:0;
   // While time stands still, so does every thread.
   if(!steps)return;
   // The pull is a spring: twice as many steps take a quarter of it each, or cloth would hang stiffer the faster a machine is.

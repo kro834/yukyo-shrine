@@ -93,6 +93,10 @@ void test('feet that were drawn in unseen start again from under the body',()=>{
  const s=new Stride([{x:-.1,z:0,phase:0},{x:.1,z:0,phase:.5}]),e={position:{x:0,z:0},facing:0,floor:0,brain:{mode:'chase'}};for(let i=0;i<50;i++){e.position.z+=8/60;s.sample(e,i*1000/60);}
  s.gather();assert.deepEqual(s.feet.map(f=>[f.x,f.y,f.z,f.load,f.pitch]),[[-.1,0,0,1,0],[.1,0,0,1,0]]);
 });
+void test('the hem of a being that stops to listen comes to rest sooner, and hangs where it would have hung',()=>{
+ const rest=(haste:number)=>{const r=skeleton(),here=new THREE.Vector3(),low=new THREE.Vector3(),was=new THREE.Vector3();r.rest();r.solve();for(let i=0;i<90;i++){here.z+=3/60;r.settle(here,0,1/60);}r.haste=haste;let last=0;for(let i=1;i<=240;i++){r.settle(here,0,1/60);r.at('hem0b',low,[0,.04,.22]);if(low.distanceTo(was)>4e-4)last=i/60;was.copy(low);}return {last,low};};
+ const slow=rest(1),quick=rest(3);assert.ok(quick.last<slow.last*.6,quick.last+' s against '+slow.last);assert.ok(quick.low.distanceTo(slow.low)<.01);
+});
 void test('a chain too long for its place lies down on the floor, outwards',()=>{
  const r=skeleton(),here=new THREE.Vector3(),low=new THREE.Vector3();for(let i=0;i<120;i++){r.rest();r.bone('hips').position.y=.62;r.solve();r.settle(here,0,1/60);}
  r.at('hem0b',low,[0,.04,.22]);assert.ok(low.y>-.03,'under the floor '+low.y);assert.ok(low.z>.2,'it lies in front '+low.z);
@@ -102,4 +106,10 @@ void test('a bent back passes under a metre and a hand, keeps its feet and gives
  const g=s.geometry(),r=new Rig(s);bipedLimbs(r);const bend=new Bend(r,outline(s,g)),stride=new Stride([{x:-.095,z:0,phase:0},{x:.095,z:0,phase:.5}]),f={rig:r,stride} as unknown as Frame,at=new THREE.Vector3(),skin=g.getAttribute('position'),bones=g.getAttribute('skinIndex'),share=g.getAttribute('skinWeight').array,highest=()=>{let y=0;for(let i=0;i<skin.count;i++)if(share[i*4]>250)y=Math.max(y,at.fromBufferAttribute(skin,i).sub(s.joints[bones.getX(i)]).applyMatrix4(r.frames[bones.getX(i)]).y);return y;},pose=(k:number)=>{r.rest();r.solve();const before=r.at('footL',new THREE.Vector3()),bent=bend.apply(f,k,1);r.solve();return {bent,moved:before.distanceTo(r.at('footL',at)),top:highest(),head:r.at('head',new THREE.Vector3())};};
  const up=pose(0);assert.ok(!up.bent);const low=pose(1);assert.ok(low.top<1.05,'still '+low.top);assert.ok(low.moved<.002,'a foot moved '+low.moved);assert.ok(low.head.z>.25,'the head goes forward');
  let last=up.head;for(let i=1;i<=50;i++){const now=pose(i/50).head;assert.ok(now.distanceTo(last)<.09,'no leap at '+i/50);last=now;}
+});
+void test('a body that crawls sways, it does not tremble: the bend follows a breath without steps, in the back and in the hands on the floor',()=>{
+ const s=new Sculpt(.5);bipedBones(s,STATURE);s.ball([0,1.20,0],[.17,.30,.11],{stuff:CLOTH,bind:'chest'});s.ball([0,1.76,.02],[.10,.13,.11],{stuff:CLOTH,bind:'head'});for(const side of [1,-1]){const k=side>0?'L':'R';s.ball([side*.225,1.05,.02],[.04,.17,.04],{stuff:CLOTH,bind:'fore'+k});s.ball([side*.225,.82,.04],[.04,.09,.03],{stuff:CLOTH,bind:'hand'+k});s.ball([side*.095,.25,0],[.05,.25,.05],{stuff:CLOTH,bind:'shin'+k});}
+ const g=s.geometry(),r=new Rig(s);bipedLimbs(r);const bend=new Bend(r,outline(s,g)),stride=new Stride([{x:-.095,z:0,phase:0},{x:.095,z:0,phase:.5}]),f={rig:r,stride} as unknown as Frame,names=['chest','head','handL','handR'],way=names.map(()=>[] as THREE.Vector3[]);
+ for(let i=0;i<120;i++){r.rest();r.bone('spine').rotation.x=.10+.06*Math.sin(i/40);r.bone('armL').rotation.x=.12*Math.sin(i/30);r.bone('hips').position.y-=.01*Math.sin(i/25);r.solve();bend.apply(f,1,1);r.solve();names.forEach((n,k)=>way[k].push(r.at(n,new THREE.Vector3(),[0,s.joints[s.names.indexOf(n)].y-.25,0])));}
+ way.forEach((w,k)=>{let most=0;for(let i=2;i<w.length;i++)most=Math.max(most,w[i].clone().add(w[i-2]).addScaledVector(w[i-1],-2).length());assert.ok(most<4e-4,names[k]+' trembles by '+(most*1000).toFixed(2)+' mm');});
 });

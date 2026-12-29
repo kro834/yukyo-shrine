@@ -26,8 +26,9 @@ test('visible room overlay uses photographic planks; shaded lamp emission stays 
  const world=createWorld(canvas as unknown as HTMLCanvasElement,renderer,17);
  try{
   world.scene.updateMatrixWorld(true);const meshes=world.scene.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh&&!o.matrixAutoUpdate);
+  // Seven of the nine ways to furnish a room lay boards over the floor of the house, wherever its ground lies.
   const rooms=world.layout.rooms.filter(r=>r.id.startsWith('expansion-')&&!r.themeId&&![3,4].includes((Number(r.id.slice(-2))-1)%9));assert.ok(rooms.length>10);
-  for(const r of rooms){const ray=new THREE.Raycaster(new THREE.Vector3((r.x1+r.x2)*2+.6,.3,(r.z1+r.z2)*2+.4),new THREE.Vector3(0,-1,0),0,1);const hit=ray.intersectObjects(meshes,false)[0];assert.ok(hit,r.id);assert.equal((hit.object as THREE.Mesh<THREE.BufferGeometry,THREE.Material>).material.name,'planks',r.id);}
+  for(const r of rooms){const x=(r.x1+r.x2)*2+.6,z=(r.z1+r.z2)*2+.4,ray=new THREE.Raycaster(new THREE.Vector3(x,world.layout.ground(x,z,0)+.3,z),new THREE.Vector3(0,-1,0),0,1);const hit=ray.intersectObjects(meshes,false)[0];assert.ok(hit,r.id);assert.equal((hit.object as THREE.Mesh<THREE.BufferGeometry,THREE.Material>).material.name,'planks',r.id);}
   const lamps=new Set<THREE.Material>();world.scene.traverse(o=>{if(o instanceof THREE.Mesh&&!Array.isArray(o.material)&&['light','coolLight'].includes(o.material.name))lamps.add(o.material);});
   assert.equal(lamps.size,2);
   const original=[...lamps].map(m=>{assert.ok(m instanceof THREE.MeshStandardMaterial);assert.ok(m.emissiveIntensity>1&&m.emissiveIntensity<=1.35);return {material:m,emission:m.emissive.clone(),intensity:m.emissiveIntensity,key:m.customProgramCacheKey()};});

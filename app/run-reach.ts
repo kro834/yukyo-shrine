@@ -18,7 +18,7 @@ export function createReach(place:Place,now:Moment,{ground,hands,body,finds,alta
     if(riding(place)||goal.completed)return null;
     eye.yaw=camera.rotation.y;eye.elevation=now.elevation;eye.walls=now.walls;eye.finale=!!enemies.finalKind;
     const leaf=hands.front;if(leaf){front.id=leaf.spec.id;front.open=leaf.open;}
-    asked.mechanism=machine();asked.altar=altar.inReach;asked.gold=finds.goldInReach;asked.lantern=search.lantern(eye);asked.front=leaf?front:null;asked.behind=hands.behind?.spec.id??null;asked.sprinting=hands.sprinting;
+    asked.mechanism=machine();asked.altar=altar.calls;asked.gold=finds.goldInReach;asked.lantern=search.lantern(eye);asked.front=leaf?front:null;asked.behind=hands.behind?.spec.id??null;asked.sprinting=hands.sprinting;
     return pickFocus(asked);
   };
   // The page asks several times for each picture; the answer only changes with a step or a turn of the head.
@@ -44,7 +44,8 @@ export function createReach(place:Place,now:Moment,{ground,hands,body,finds,alta
     renew(){stale=true;},
     press():PressResult{
       stale=true;
-      switch(aim()?.kind){
+      // The altar answers a press even where it has not called.
+      switch(aim()?.kind??(altar.inReach?'altar':undefined)){
         case 'mechanism':return operate()?'mechanism':'nothing';
         case 'altar':return altar.offer()?'offer':goal.riteActive?'hold-the-ring':goal.unlocked?'gate-open':'nothing-to-offer';
         case 'gold':return finds.takeGold()?'gold':'nothing';
