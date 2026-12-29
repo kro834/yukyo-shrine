@@ -19,13 +19,14 @@ function walk(masks:DirectorMask[],stops:readonly DirectorStop[],orders:Map<numb
 }
 const obey=(orders:Map<number,Order>,given:readonly Order[])=>{for(const o of given)if(o.stop===null)orders.delete(o.mask);else orders.set(o.mask,o);};
 
-test('orders depend on where the visitor was twelve seconds ago, never on where they are now',()=>{
+test('orders depend on where the visitor was twelve seconds ago, four if nobody has been met for long, never on where they are now',()=>{
  for(let n=0;n<200;n++){
   const r=seededRandom(n*31+7),end=45+Math.floor(r()*70),stops=grid();
   const trail:P[]=[];let p={x:(r()-.5)*80,z:(r()-.5)*80},way=r()*7;for(let t=0;t<=end;t++){if(r()<.2)way=r()*7;p={x:p.x+Math.sin(way)*5,z:p.z+Math.cos(way)*5};trail.push(p);}
   const start=Array.from({length:6},(_,i)=>({id:i,x:(r()-.5)*260,z:(r()-.5)*260}));
-  // The second visitor turns round twelve seconds before the end and runs somewhere else entirely.
-  const other=trail.map((q,t)=>t>end-12?{x:q.x+(t-end+13)*(r()-.5)*70,z:q.z-(t-end+13)*40}:q);
+  // The second visitor turns round at the last moment that the director can know of and runs somewhere else entirely.
+  const lag=end<=Math.min(TEMPO.normal.first,TEMPO.normal.quiet)+DIRECTOR.grace?DIRECTOR.late:DIRECTOR.fresh;
+  const other=trail.map((q,t)=>t>end-lag?{x:q.x+(t-end+lag+1)*(r()-.5)*70,z:q.z-(t-end+lag+1)*40}:q);
   const play=(path:P[])=>{
    const d=new EncounterDirector(TEMPO.normal),masks=start.map(s=>mask(s.id,s.x,s.z)),orders=new Map<number,Order>(),log:string[]=[];
    for(let t=0;t<end;t++)for(let k=0;k<4;k++){const got=d.step(input({dt:.25,player:path[t],masks,stops}));if(got.length)log.push(t+':'+JSON.stringify(got));obey(orders,got);walk(masks,stops,orders,.25);}
@@ -172,7 +173,7 @@ test('it crosses ahead of the old way, not where the visitor has been, and two n
 test('an order dies of age, of a change of storey, and with the encounter it led to',()=>{
  const stops=[stop('here',12,12)],masks=[mask(1,150,12)],o={masks,stops};
  const d=new EncounterDirector(TEMPO.normal),log=watch(d,o,200),sent=log.find(g=>g.stop)!,dropped=log.find(g=>g.stop===null)!;assert.ok(Math.abs(dropped.at-sent.at-DIRECTOR.life)<=.3,String(dropped.at-sent.at));
- const up=new EncounterDirector(TEMPO.normal);watch(up,o,40);const after=watch(up,{...o,floor:4.8},16).filter(g=>g.stop===null);assert.equal(after.length,1);assert.ok(Math.abs(after[0].at-DIRECTOR.late)<=1.1,'it learns of the storey as late as of the place');
+ const up=new EncounterDirector(TEMPO.normal);watch(up,o,22);const after=watch(up,{...o,floor:4.8},16).filter(g=>g.stop===null);assert.equal(after.length,1);assert.ok(Math.abs(after[0].at-DIRECTOR.late)<=1.1,'it learns of the storey as late as of the place');
  const met=new EncounterDirector(TEMPO.normal);watch(met,o,40);met.step(input({...o,contact:true}));const end=watch(met,o,TEMPO.normal.glimpse);assert.deepEqual(end.map(g=>g.stop),[null],'released once, and not again in the calm');
 });
 

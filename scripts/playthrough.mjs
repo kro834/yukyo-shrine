@@ -177,7 +177,7 @@ async function play(view,{tour}){
   let hit=await find(list);for(let i=0;!hit&&i<12;i++){await idle(8);await sleep(100);hit=await find(list);}if(!hit)throw new Stop('cannot find '+what);await device.press(hit);await idle(4);return hit;};
 
  // Walking ---------------------------------------------------------------------------------------------------------------
- let paces=0,deaths=0,replans=0,lay=0;const given=new Set();const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ let paces=0,deaths=0,replans=0,lay=0,veiled=null;const given=new Set();const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  const events=async()=>{
   if(s.phase==='cards'){await screen('cards');await declineCards();}
   if(s.deaths>deaths){deaths=s.deaths;say('caught, '+deaths+' so far');if(lay)for(const id of [...taken])if(!given.has(id))taken.delete(id);lay=s.dropped;await device.stop();await idle(20);if(!r.screens.caught)await screen('caught');await regain();return 'caught';}
@@ -371,13 +371,15 @@ async function play(view,{tour}){
    await page.evaluate(()=>window.__qa.mark('gate'));for(let i=0;i<10&&!s.completed;i++){await idle(20);const a=await altar();if(await walk(a.gate,{near:.3,until:s=>s.completed,open:[a.door]})==='lost')await idle(60);}
    await device.stop();await idle(30);r.finished=check('the result appears',s.completed&&s.phase==='result',s.phase);r.reached=s.phase;await screen('result');
    const buttons=await find(UI.resultButtons);check('the result offers a way on',!!buttons);if(buttons&&device.kind==='pad'){await qa('padSet',{buttons:{[PAD.down]:1}});await step(3);await qa('padSet',{buttons:{[PAD.down]:0}});await step(3);check('the pad moves on the result',await page.evaluate(()=>document.activeElement?.tagName==='BUTTON'));}
+   // The next night has a veil of its own: what is built behind it does not count.
+   veiled=await page.evaluate(()=>window.__qa.links.length);
    try{const old=s.seed;await idle(150);if(s.phase==='result')await step(2,true);await screen('result-late');const was=s.phase;
     if(device.kind==='pad'){await page.evaluate(()=>document.querySelector('[data-first]')?.focus());await qa('padSet',{buttons:{0:1}});await step(3);await qa('padSet',{buttons:{0:0}});await step(3);}else await click([{text:'^次の夜へ'}],'次の夜へ');
     say('second night from '+was+' -> '+s.phase);await page.evaluate(()=>window.__qa.release());await wait(()=>page.evaluate(()=>['ready','play','fault'].includes(window.__qa.snapshot().phase)),200000,'the second night');await step(3,true);await regain();await idle(20);await screen('second-night');
     const lit=s.light;await device.tap('light');await idle(8);const x=s.x,z=s.z;await device.drive({forward:1});await step(60);await device.stop();
     check('the second night is played',s.phase==='play'&&s.seed!==old&&s.deaths===0&&total()===0&&!s.completed&&s.light!==lit&&Math.hypot(s.x-x,s.z-z)>1,JSON.stringify([s.phase,old,s.seed,s.deaths,total(),lit,s.light,Math.hypot(s.x-x,s.z-z)]));say('seed '+s.seed);}catch(e){check('the second night',false,e.message);}
   }else r.finished=true;
-  settle(await b.cpu());const links=await page.evaluate(i=>window.__qa.links.slice(i),ready),bad=r.hitches.filter(h=>h.stood);r.links=links;r.drawn=await page.evaluate(()=>{const d=window.__qa.lengths.filter(l=>l.drawn&&!['start','veil'].includes(l.where)).map(l=>l.ms).sort((a,b)=>a-b);return {frames:d.length,p50:d[d.length>>1],p95:d[Math.floor(d.length*.95)]};});
+  settle(await b.cpu());const links=await page.evaluate(([i,k])=>window.__qa.links.slice(i,k??undefined),[ready,veiled]),bad=r.hitches.filter(h=>h.stood);r.links=links;r.drawn=await page.evaluate(()=>{const d=window.__qa.lengths.filter(l=>l.drawn&&!['start','veil'].includes(l.where)).map(l=>l.ms).sort((a,b)=>a-b);return {frames:d.length,p50:d[d.length>>1],p95:d[Math.floor(d.length*.95)]};});
   check('no shader is built after the veil',!links.length,links.length+': '+[...new Set(links.map(l=>l.name))].slice(0,6).join(', '));check('no frame over 50 ms after the veil',!bad.length,bad.length+', worst '+Math.max(0,...bad.map(h=>h.cpu))+' ms, '+[...new Set(bad.map(h=>h.where))].join(', '));
  }catch(e){
   r.stopped=e.message.split('\n')[0];check('the run is not interrupted',false,r.stopped);if(!(e instanceof Stop))r.stack=e.stack;

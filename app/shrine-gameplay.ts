@@ -92,8 +92,8 @@ export const STUN_SECONDS=9;
 export const WAY_PLACES=10000;
 /** Runtime node searches look no farther than this; only one-off setup scans the whole map. */
 export const ROUTE_SEARCH=24;
-/** Metres from the visitor beyond which somebody of the hotel hurries when sent: nobody ever sees them do it. */
-const UNSEEN=40;
+/** Metres from the visitor beyond which somebody of the hotel hurries when sent, in the open and behind a wall: nobody ever sees them do it. */
+const UNSEEN=40,BEHIND_WALL=22;
 /** Whoever walks so long and so far without leaving a spot of `metres` hangs on a corner, and takes the middle of so many cells to
  * get off it. Seconds alone would turn the slow people of the hotel back before they are clear of the spot, the way alone a
  * final pursuer that rushes against a leaf still opening. */
@@ -486,7 +486,7 @@ export class Enemies {
       const d=hypot2(e.position.x-position.x,e.position.z-position.z);
       if(e.dormant){if(d<=WAKE_HEAR&&Math.abs(floorBand(e.floor)-nextFloor)<.3)this.wake(e);else continue;}
       // One that has just turned away lets mere noise pass for a while, unless it is after the visitor again; the bell still calls it.
-      if(e.brain.mode==='stunned'||e.brain.mode==='chase'||e.manner?.phase==='giveup'||mere&&(!engaged(e,nextFloor)&&mannerWeary(e.manner,this.manner,clock)||this.hadEnough(e))||!onLeash(e,position))continue;
+      if(e.brain.mode==='stunned'||e.brain.mode==='chase'||e.manner?.phase==='giveup'||mere&&(!engaged(e,nextFloor)&&mannerWeary(e.manner,this.manner,clock)||opts!.cause!=='machine'&&this.hadEnough(e,budget===0))||!onLeash(e,position))continue;
       if((opts?.sameFloor||budget!==undefined)&&Math.abs(floorBand(e.floor)-nextFloor)>.3)continue;
       const raw=ENEMY_PROFILES[e.kind].hearing,radius=(opts?.radius?opts.radius(e,raw):raw*balance.sense*(opts?.scale??1))*this.difficulty.sense*this.modifiers.hearing;
       if(d>radius||d<(opts?.least??0))continue;
@@ -507,11 +507,13 @@ export class Enemies {
     }
     return eligible.length;
   }
-  /** Noise alone leads nobody about all night: after a while without a sight of anybody it lets it be. And whoever has lost the visitor has
-   * lost him: his steps lead it on for a moment only, or running away would be the surest way of being found. */
-  private hadEnough(e:Enemy){
+  /** Steps and doors alone lead nobody about all night: after a while without a sight of anybody it lets it be. And whoever has lost the visitor has
+   * lost him: his steps lead it on for a moment only, or running away would be the surest way of being found. A drum or a floor that gives is
+   * another matter: that is no trail, it is a place. `calm`: whoever is under way still goes
+   * to where the noise was, but no farther. */
+  private hadEnough(e:Enemy,calm:boolean){
     const {manner:rules,patrolClock:clock}=this;if(!rules||!e.investigate)return false;
-    return e.manner?.chased?clock-e.manner.lostAt>rules.keen:e.followsSince!==undefined&&clock-e.followsSince>rules.follow;
+    return e.manner?.chased?clock-e.manner.lostAt>rules.keen:e.followsSince!==undefined&&(calm||clock-e.followsSince>rules.follow);
   }
   /** Send one enemy to investigate a point for a while, as hear() does for a crowd. */
   attend(e:Enemy,point:Position,floor:number,seconds:number,branches:number){
@@ -755,7 +757,7 @@ export class Enemies {
       if(senses&&e.brain.mode==='chase'){e.searchBranches=0;e.investigate=null;e.searchTime=0;e.lastSeenFloor=storeyFloor(playerFloor);e.destinationFloor=e.lastSeenFloor;if(!sighting&&this.squadCooldown===0&&e.stand?.why!=='signal')sighting={source:e,point:{...e.brain.lastSeen!},floor:e.lastSeenFloor};}
       if(e.brain.mode==='stunned')continue;
       // Struck by the flash or bound by a ward it has had enough: it comes to and walks off, instead of taking up where it was.
-      if(rules&&manner&&previousMode==='stunned'){mannerTired(manner,this.patrolClock);const away=e.leash?null:leaveStop(this.patrolTargets,at,upstairs);if(away)this.walkTo(e,away);}
+      if(rules&&manner&&previousMode==='stunned'){mannerTired(manner,this.patrolClock);e.brain.reacquireDelay=Math.max(e.brain.reacquireDelay,rules.dazed);const away=e.leash?null:leaveStop(this.patrolTargets,at,upstairs,level?player:undefined);if(away)this.walkTo(e,away);}
       const activeDt=omniscient?Math.max(0,dt-stunAtStart):dt;
       if(activeDt<1e-9)continue;
       const oldTraitTime=e.traitTime,oldPhase=finalePhase(e.kind,e.traitTime);
@@ -795,7 +797,7 @@ export class Enemies {
       if(!tracing)e.searchTime=Math.max(0,e.searchTime-dt);if(e.searchTime===0){e.investigate=null;e.searchBranches=0;}
       if(rules&&manner?.chased&&e.brain.mode==='patrol'&&!e.investigate){
         mannerSpent(manner,rules,this.patrolClock);e.suspect=null;e.searchTime=0;e.searchBranches=0;e.patrol=null;e.order=null;
-        const away=e.leash?null:leaveStop(this.patrolTargets,at,upstairs);if(away)this.walkTo(e,away);continue;
+        const away=e.leash?null:leaveStop(this.patrolTargets,at,upstairs,level?player:undefined);if(away)this.walkTo(e,away);continue;
       }
       if(e.brain.mode==='patrol'&&!e.investigate){
         if(rules&&manner&&e.followsSince!==undefined){e.followsSince=undefined;mannerTired(manner,this.patrolClock);}
@@ -877,7 +879,7 @@ export class Enemies {
       if(goal){
         if(graded&&e.kind==='crusher')goal=this.rushLine(e,goal,onStair);
         const gx=goal.x-at.x,gz=goal.z-at.z,len=hypot2(gx,gz);
-        const {order}=e,sweeping=order&&!order.arrived&&e.patrol&&hypot2(e.patrol.point.x-at.x,e.patrol.point.z-at.z)>SWEEP_NEAR&&(!this.humanMotion||distance>UNSEEN)?order.pace:0;
+        const {order}=e,sweeping=order&&!order.arrived&&e.patrol&&hypot2(e.patrol.point.x-at.x,e.patrol.point.z-at.z)>SWEEP_NEAR&&(!this.humanMotion||distance>UNSEEN||distance>BEHIND_WALL&&(!level||rayHits(blockers,at.x,eye,at.z,player.x,body,player.z)))?order.pace:0;
         const chase=chaseSpeed(e.kind,base.chase,balance.speed,this.difficulty.speed),stroll=Math.max(2.6,base.patrol*movementScale*this.difficulty.speed)*(round?LISTENER_PACE:1);
         let speed:number;
         if(omniscient){

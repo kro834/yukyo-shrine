@@ -24,7 +24,7 @@ type Target=Parameters<Enemies['addPatrolTargets']>[0][number];
 type Point={x:number;z:number};
 type Bell=Extract<WorldCue,{kind:'bell'}>;
 // Spec values (app/night-clock.ts, normal mode), written out so a config regression fails here.
-const DT=.05,TOLL_SECONDS=150,WARN_SECONDS=12,HUNT_SECONDS=35,LULL_SECONDS=20,CALM_SECONDS=45,STREAK_SECONDS=30,CAPTURE=.25,CEILING=.95,DEFER_SECONDS=60;
+const DT=.05,TOLL_SECONDS=190,WARN_SECONDS=12,HUNT_SECONDS=35,LULL_SECONDS=20,CALM_SECONDS=45,STREAK_SECONDS=30,CAPTURE=.25,CEILING=.95,DEFER_SECONDS=60;
 const THRESHOLD=1-WARN_SECONDS/TOLL_SECONDS;
 const close=(actual:number,expected:number,epsilon=1e-9,message?:string)=>assert.ok(Math.abs(actual-expected)<=epsilon,message??`${actual} ≉ ${expected}`);
 const flat=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);

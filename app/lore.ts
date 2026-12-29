@@ -1,4 +1,3 @@
-import type {Position} from './movement.ts';
 import type {StageId} from './stage-profile.ts';
 export type Note={id:string;title:string;author:string;body:string};
 export type StageLore={prologue:readonly string[];notes:readonly Note[]};
@@ -57,26 +56,3 @@ const NOTE_IDS=new Set(Object.values(LORE).flatMap(l=>l.notes.map(n=>n.id)));
 /** Found documents persist between visits; unknown or repeated ids are dropped. */
 export function sanitizeArchive(raw:unknown):string[]{return Array.isArray(raw)?[...new Set(raw.filter((id):id is string=>typeof id==='string'&&NOTE_IDS.has(id)))]:[];}
 export const noteById=(id:string)=>Object.values(LORE).flatMap(l=>l.notes).find(n=>n.id===id);
-type Site={point:Position;floor:number};
-type Keepout={position:Position;floor:number;radius:number};
-/** Spread documents over reachable patrol points, clear of the spawn, the
- * altar and other pickups: two on the ground floor and the rest upstairs.
- * Any site at least `spacing` from earlier documents is equally likely, so
- * documents do not gather in the far corners. The caller supplies an
- * independent seeded stream so that existing magatama, mirror and finale
- * choices for a seed remain unchanged. */
-export function placeNotes(sites:readonly Site[],keepout:readonly Keepout[],random:()=>number,count:number,groundCount=2,spacing=48):Site[]{
- const open=sites.filter(s=>keepout.every(k=>Math.abs(k.floor-s.floor)>.3||Math.hypot(k.position.x-s.point.x,k.position.z-s.point.z)>=k.radius));
- const chosen:Site[]=[];
- const spread=(s:Site)=>chosen.length?Math.min(...chosen.map(c=>Math.hypot(c.point.x-s.point.x,c.point.z-s.point.z)+Math.abs(c.floor-s.floor)*6)):Infinity;
- const pick=(pool:Site[])=>{
-  const left=pool.filter(s=>!chosen.includes(s));if(!left.length)return false;
-  const apart=left.filter(s=>spread(s)>=spacing),choices=apart.length?apart:[left.reduce((a,b)=>spread(b)>spread(a)?b:a)];
-  chosen.push(choices[Math.min(choices.length-1,Math.floor(random()*choices.length))]);return true;
- };
- const ground=open.filter(s=>s.floor<.3),upper=open.filter(s=>s.floor>=.3);
- for(let i=0;i<Math.min(groundCount,count);i++)if(!pick(ground))break;
- while(chosen.length<count&&pick(upper.length?upper:open));
- while(chosen.length<count&&pick(open));
- return chosen.map(s=>({point:{...s.point},floor:s.floor}));
-}

@@ -24,9 +24,9 @@ test('the trace is over after five seconds and knows nothing that happened after
  for(const mode of MODES){
   const r=mannerRules(mode),m=freshManner();mannerSpotted(m,r,0,12);for(let t=0;t<2;t+=.05)mannerSeen(m,{x:t*8,z:0},t);
   mannerLost(m,r,2.6);const seen=JSON.stringify(m.seen),way=heading(m)!;close(way.x,1);close(way.z,0);let t=0;
-  while(m.phase==='trace'&&t<10){assert.equal(stepManner(m,r,.05).pace,.8);t+=.05;}
+  while(m.phase==='trace'&&t<10){assert.equal(stepManner(m,r,.05).pace,.9);t+=.05;}
   assert.ok(t<=5+1e-6&&t>4.9,String(t));assert.equal(JSON.stringify(m.seen),seen);assert.ok(m.seen.every(s=>s.t<2));
-  const hops=freshManner();mannerSpotted(hops,r,0,9);mannerLost(hops,r,1);let n=0;while(mannerArrived(hops,r)==='hop')n++;assert.equal(n,{normal:1,hard:2,nightmare:3}[mode]);assert.equal(hops.phase,'look');
+  const hops=freshManner();mannerSpotted(hops,r,0,9);mannerLost(hops,r,1);let n=0;while(mannerArrived(hops,r)==='hop')n++;assert.equal(n,{normal:2,hard:3,nightmare:4}[mode]);assert.equal(hops.phase,'look');
  }
 });
 
@@ -80,4 +80,8 @@ test('nobody outruns a runner in a straight lane, neither at the ceiling of the 
 test('the seconds of weariness, of following noise and of keenness go with the mode',()=>{
  const [n,h,x]=MODES.map(mannerRules);assert.ok(n.weary>h.weary&&h.weary>x.weary);assert.ok(n.follow<h.follow&&h.follow<x.follow);assert.ok(n.keen<h.keen&&h.keen<x.keen);
  const m=freshManner();assert.equal(mannerWeary(m,n,5),false);mannerTired(m,5);assert.equal(mannerWeary(m,n,5+n.weary-1),true);assert.equal(mannerWeary(m,n,5+n.weary+1),false);assert.equal(m.phase,'none');
+});
+test('whoever leaves turns its back on the visitor while there is another side to go to',()=>{
+ const stops=[{id:'to him',point:{x:60,z:0},floor:0,visits:0},{id:'away',point:{x:-70,z:0},floor:0,visits:3}],at={x:0,z:0};
+ assert.equal(leaveStop(stops,at,0)!.id,'to him');assert.equal(leaveStop(stops,at,0,{x:20,z:0})!.id,'away');assert.equal(leaveStop([stops[0]],at,0,{x:20,z:0})!.id,'to him','one side only');
 });

@@ -5,6 +5,8 @@ import {seededRandom} from '../app/seeded-random.ts';
 const near=(a:number,b:number,eps=1e-9)=>assert.ok(Math.abs(a-b)<=eps,`${a} ≉ ${b}`);
 const BASE:NightInput={liveDt:.5,elapsed:0,chasing:false,riding:false,player:{x:0,z:0},floor:0};
 /** A dyadic period keeps half-second frame sums exact, so window lengths can be asserted exactly. */
+/** A round period for the tests of the clock itself, whatever the mode asks for. */
+const PLAIN:NightConfig={...nightConfig('normal'),tollSeconds:150};
 const EXACT:NightConfig={...nightConfig('normal'),tollSeconds:128};
 type Script=Partial<NightInput>|((t:number)=>Partial<NightInput>);
 /** Steps one clock at a fixed frame size; elapsed follows live time unless the script overrides it. */
@@ -17,14 +19,14 @@ function harness(config:NightConfig=EXACT,dt=.5){
 }
 const at=(log:{t:number;event:NightEvent}[],kind:NightEvent['kind'])=>log.filter(l=>l.event.kind===kind).map(l=>l.t);
 test('night config: toll period, hunters and wake batches per mode; omens scale only the night',()=>{
- const expected={normal:[150,2,[3,2],45,.25],hard:[130,3,[2,2],35,.35],nightmare:[110,4,[2,1],25,.45]} as const;
+ const expected={normal:[190,2,[3,2],45,.25],hard:[160,3,[2,2],35,.35],nightmare:[130,4,[2,1],25,.45]} as const;
  for(const [mode,[toll,hunters,sleepers,calm,capture]] of Object.entries(expected) as [keyof typeof expected,(typeof expected)[keyof typeof expected]][]){
   const c=nightConfig(mode);assert.equal(c.tollSeconds,toll);assert.equal(c.hunters,hunters);assert.deepEqual(c.sleepers,sleepers);
   assert.deepEqual({warn:c.warnSeconds,hunt:c.huntSeconds,lull:c.lullSeconds,defer:c.deferMax,first:c.firstWarningAfter,calm:c.calmAfterCapture,capture:c.capture,start:c.startTolls},{warn:12,hunt:35,lull:20,defer:30,first:25,calm,capture,start:0});
   assert.deepEqual(c.pickup,{blue:.1,red:.25});assert.deepEqual(c.purify,{blue:.15,red:.4});assert.deepEqual(c.blueBalance,[0,.25,.55]);assert.deepEqual(c.fog,[1,1.2,1.45]);
  }
- near(nightConfig('normal',{tollScale:1.25}).tollSeconds,187.5);near(nightConfig('normal',{tollScale:.8}).tollSeconds,120);near(nightConfig('nightmare',{tollScale:.8}).tollSeconds,88);
- const longNight=nightConfig('nightmare',{tollScale:1.4,extraHunters:1});near(longNight.tollSeconds,154);assert.equal(longNight.hunters,5);
+ near(nightConfig('normal',{tollScale:1.25}).tollSeconds,237.5);near(nightConfig('normal',{tollScale:.8}).tollSeconds,152);near(nightConfig('nightmare',{tollScale:.8}).tollSeconds,104);
+ const longNight=nightConfig('nightmare',{tollScale:1.4,extraHunters:1});near(longNight.tollSeconds,182);assert.equal(longNight.hunters,5);
  assert.deepEqual(nightConfig('normal',{extraSleepers:1}).sleepers,[3,3]);assert.deepEqual(nightConfig('nightmare',{extraSleepers:1}).sleepers,[2,2]);
  assert.deepEqual(nightConfig('normal',{extraSleepers:-1,startTolls:1}).sleepers,[2,2]);assert.deepEqual(nightConfig('nightmare',{extraSleepers:-1}).sleepers,[1,1]);
  assert.deepEqual(nightConfig('nightmare',{extraSleepers:-4}).sleepers,[0,0]);
@@ -41,7 +43,7 @@ test('gallery night is inert: never steps, never tolls, ignores omens and pickup
  assert.equal(h.log.length,0);assert.equal(h.clock.fraction,0);assert.equal(h.clock.state,'calm');assert.equal(h.clock.phase,0);assert.equal(h.clock.blueBalance,0);assert.equal(h.clock.fogScale,1);assert.equal(h.clock.purify({blue:3,red:3}),0);
 });
 test('the incense burns only on live time; pickups push it, offerings pull it back to zero at most',()=>{
- const h=harness(nightConfig('normal'));h.step({liveDt:30});near(h.clock.fraction,.2);const f=h.clock.fraction,rev=h.clock.revision;
+ const h=harness(PLAIN);h.step({liveDt:30});near(h.clock.fraction,.2);const f=h.clock.fraction,rev=h.clock.revision;
  for(let i=0;i<1000;i++)assert.deepEqual(h.step({liveDt:0}),[]);
  for(const liveDt of [-1,NaN,Infinity])assert.deepEqual(h.step({liveDt}),[]);
  assert.equal(h.clock.fraction,f);assert.equal(h.clock.revision,rev);
@@ -53,14 +55,14 @@ test('the incense burns only on live time; pickups push it, offerings pull it ba
  c.fraction=.9;near(c.purify({blue:2,red:1}),.7);near(c.fraction,.2);assert.equal(c.purify({blue:-3,red:-1}),0);near(c.fraction,.2);
 });
 test('a capture jumps the bar by .25 (never past .95) and holds every warning for 45 s',()=>{
- const c=new NightClock(nightConfig('normal'));c.fraction=.1;c.captured();near(c.fraction,.35);assert.equal(c.calmHold,45);
+ const c=new NightClock(PLAIN);c.fraction=.1;c.captured();near(c.fraction,.35);assert.equal(c.calmHold,45);
  c.fraction=.8;c.captured();assert.equal(c.fraction,.95);
  const h=harness();h.clock.fraction=.5;h.step();h.clock.captured();const captured=h.t;
  const warning=h.until('warning',{elapsed:1000});assert.equal(h.t-captured,45);assert.equal(warning.first,true);
 });
 test('exactly one warning and one toll per crossing at any frame size; windows keep their length',()=>{
  for(const dt of [1/60,.25,1,5]){
-  const h=harness(nightConfig('normal'),dt);h.run(400);
+  const h=harness(PLAIN,dt);h.run(400);
   assert.deepEqual(h.log.map(l=>l.event.kind),['warning','toll','hunt-end','lull-end','warning','toll','hunt-end','lull-end'],`dt ${dt}`);
   // Events surface at the end of the frame holding their true time: 138, 150, 185, 205, 288, 300, 335, 355 s.
   h.log.forEach((l,i)=>{const truth=[138,150,185,205,288,300,335,355][i];assert.ok(l.t>=truth-1e-6&&l.t<truth+dt+1e-6,`${l.event.kind} at ${l.t}, dt ${dt}`);});
@@ -87,7 +89,7 @@ test('the toll waits out a chase, a ride or the post-capture calm, but never lon
  const capture=harness();capture.until('warning');const cw=capture.t;capture.clock.captured();capture.until('toll');assert.equal(capture.t-cw,42,'the calm after a capture holds the bell as long as anything may');
  const twice=harness();twice.until('warning');const tw=twice.t;twice.run(11.5);twice.clock.captured();twice.run(18.5);twice.clock.captured();
  twice.until('toll');assert.equal(twice.t-tw,42,'deferral is capped even while the calm is renewed');
- const coarse=harness(nightConfig('normal'),7);coarse.until('warning');assert.equal(coarse.t,140);near(coarse.clock.left,10,1e-6);
+ const coarse=harness(PLAIN,7);coarse.until('warning');assert.equal(coarse.t,140);near(coarse.clock.left,10,1e-6);
  coarse.until('toll',{chasing:true});assert.equal(coarse.t,182);near(coarse.clock.left,33,1e-6);assert.equal(coarse.clock.deferred,0);
 });
 test('no warning in the first 25 s of a run or while riding, even with a full incense bar',()=>{
@@ -137,7 +139,7 @@ test('an offering that clears the warning line silences the pending bell; phase 
  const h=harness();h.until('warning');h.run(5);assert.ok(h.clock.purify({blue:1,red:0})>0);
  assert.equal(h.clock.state,'calm');assert.equal(h.clock.origin,null);assert.ok(h.clock.fraction<.92);
  const next=h.until('warning');assert.equal(next.first,false);assert.deepEqual(h.log.map(l=>l.event.kind),['warning','warning']);
- const faint=harness({...nightConfig('normal'),purify:{blue:.01,red:.4}});faint.until('warning');faint.clock.pickup('red');faint.clock.purify({blue:1,red:0});assert.equal(faint.clock.state,'warning');faint.until('toll');
+ const faint=harness({...PLAIN,purify:{blue:.01,red:.4}});faint.until('warning');faint.clock.pickup('red');faint.clock.purify({blue:1,red:0});assert.equal(faint.clock.state,'warning');faint.until('toll');
  const deep=harness();deep.until('toll');deep.until('toll');deep.run(10);deep.clock.pickup('red');deep.clock.purify({blue:0,red:3});
  assert.equal(deep.clock.fraction,0);assert.equal(deep.clock.phase,2);assert.equal(deep.clock.state,'hunt');assert.equal(deep.clock.tolls,2);
 });

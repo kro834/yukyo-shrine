@@ -77,6 +77,7 @@ test('noise alone leads nobody about all night',()=>{
 });
 test('in the calm no noise finds anybody, and the thrown bell still does',()=>{
  const es=crowd([5,9]);assert.equal(call(es,{budget:0,cause:'steps'}),0);assert.equal(call(es,{budget:0,cause:'bell'}),1);
+ const late=crowd([30]);late.manner=mannerRules('normal');call(late,{budget:1,cause:'steps'});call(late,{budget:0,cause:'steps'},{x:44,z:0});assert.deepEqual(late.actors[0].investigate,zero,'whoever is under way goes where the noise was');
 });
 
 test('a thrown bell is answered by whoever hears it, however busy the far end of the house is',()=>{

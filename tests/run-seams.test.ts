@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ATTENTION} from '../app/attention.ts';
+import {TEMPO} from '../app/encounter-director.ts';
 import {RITE_CALL} from '../app/enemy-traits.ts';
 import type {Position} from '../app/movement.ts';
 import type {PactId} from '../app/pacts.ts';
@@ -39,11 +40,11 @@ test('a pursuer outside the ring does not kneel, and one that a flash holds for 
   assert.equal(told.length,1);assert.equal(boss.brain.stunRemaining,held?4:0);
  }
 });
-test('one mask at a time follows a noise while a capture is still fresh, and as many as before once it is not',()=>{
+test('nobody follows a noise at dusk and while a capture is still fresh, and as many as before once it is not',()=>{
  begin('normal');const budgets:(number|undefined)[]=[],hear=enemies.hear;enemies.hear=function(this:Enemies,_p:Position,_f:number,o:Heard={}){if(o.cause==='steps')budgets.push(o.budget);return 0;} as Enemies['hear'];
  const sprint=(seconds:number)=>{budgets.length=0;const from={...camera.position};for(let i=0;i<seconds/DT;i++){stand(from);const p=w.travel({x:i%40<20?7:-7,z:0},0,true,DT);camera.position.set(p.x,p.y,p.z);step();}assert.ok(budgets.length>0,'running is heard');return [...new Set(budgets)];};
  try{
-  assert.deepEqual(sprint(4),[ATTENTION.normal]);capture();assert.deepEqual(sprint(4),[1]);
+  const {first,resting}=TEMPO.normal;assert.deepEqual(sprint(4),[resting]);step(Math.ceil(first/DT));assert.deepEqual(sprint(4),[ATTENTION.normal]);capture();assert.deepEqual(sprint(4),[resting]);
   step(20*70);assert.deepEqual(sprint(4),[ATTENTION.normal]);
  }finally{enemies.hear=hear;}
 });

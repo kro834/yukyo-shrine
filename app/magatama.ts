@@ -17,8 +17,9 @@ const tableOf=(nodes:Iterable<Position>):NodeTable=>{const at=new Map<number,Pos
 /** Candidates that are looked at between two frames. */
 const AT_A_TIME=150;
 const CARDINAL=[[1,0],[-1,0],[0,1],[0,-1]] as const,DIAGONAL=[[1,1],[1,-1],[-1,1],[-1,-1]] as const;
-/** Takes one of the places, all of them free of walls: one random sample, more often a place that is seen from many sides. */
-function* readable(places:readonly Position[],nodeAt:NodeTable,walls:Obstacle[],random:()=>number):Generator<void,Position>{
+type Pool={list:readonly {position:Position;weight:number}[];total:number};
+/** The places worth hiding something in, all of them free of walls, and how much each weighs: more, if it is seen from many sides. */
+function* poolOf(places:readonly Position[],nodeAt:NodeTable,walls:Obstacle[]):Generator<void,Pool>{
  const clearance=clearanceOf(walls),scored:{position:Position;approaches:number;weight:number}[]=[];
  const visible=(p:Position,directions:readonly (readonly [number,number])[])=>{let count=0;for(const [dx,dz] of directions){const from=nodeAt.get(spot(p.x+dx*4,p.z+dz*4));if(from&&!segmentHits(clearance,p.x,p.z,from.x,from.z))count++;}return count;};
  for(const position of places){
@@ -29,10 +30,12 @@ function* readable(places:readonly Position[],nodeAt:NodeTable,walls:Obstacle[],
  const open=scored.filter(p=>p.approaches>=2);
  // A sparse area keeps its varied original choices instead of collapsing to
  // the sole junction. Broad areas can discard their least visible dead ends.
- const pool=open.length>=Math.min(4,scored.length)?open:scored;
- const total=pool.reduce((sum,p)=>sum+p.weight,0);let draw=Math.max(0,Math.min(1,random()))*total;
- for(const candidate of pool){draw-=candidate.weight;if(draw<0)return {...candidate.position};}
- return {...pool[pool.length-1].position};
+ const list=open.length>=Math.min(4,scored.length)?open:scored;return {list,total:list.reduce((sum,p)=>sum+p.weight,0)};
+}
+/** One random sample. */
+function drawn({list,total}:Pool,random:()=>number):Position{
+ let draw=Math.max(0,Math.min(1,random()))*total;for(const candidate of list){draw-=candidate.weight;if(draw<0)return {...candidate.position};}
+ return {...list[list.length-1].position};
 }
 const standable=(walls:Obstacle[])=>(p:Position)=>!pointHits(walls,p.x,p.z,.85);
 /** Keep the caller's area and random choice, preferring places visible from
@@ -40,9 +43,10 @@ const standable=(walls:Obstacle[])=>(p:Position)=>!pointHits(walls,p.x,p.z,.85);
  * One random sample is consumed; never move a bead outside its candidate set.
  */
 export const chooseReadableMagatama=(candidates:readonly Position[],nodes:Iterable<Position>,walls:Obstacle[],random:()=>number):Position=>
- atOnce(readable(candidates.filter(standable(walls)),tableOf(nodes),walls,random));
-export function placeMagatama(rooms:Room[],walls:Obstacle[],upperWalls:Obstacle[]):Bead[]{
-  const spaces=[...rooms.filter(r=>r.bead??!r.id.startsWith('expansion-')).map(r=>({id:r.id,x1:r.x1*4+1,x2:r.x2*4-1,z1:r.z1*4+1,z2:r.z2*4-1,floor:0})),
+ drawn(atOnce(poolOf(candidates.filter(standable(walls)),tableOf(nodes),walls)),random);
+/** `holding`: the rooms that hide one, where somebody has thought about it; otherwise those that say so themselves. */
+export function placeMagatama(rooms:Room[],walls:Obstacle[],upperWalls:Obstacle[],holding=rooms.filter(r=>r.bead??!r.id.startsWith('expansion-'))):Bead[]{
+  const spaces=[...holding.map(r=>({id:r.id,x1:r.x1*4+1,x2:r.x2*4-1,z1:r.z1*4+1,z2:r.z2*4-1,floor:0})),
     {id:'upper-a',x1:60,x2:68,z1:4,z2:12,floor:4.8},{id:'upper-b',x1:72,x2:80,z1:4,z2:12,floor:4.8}];
   return spaces.map(r=>{
     const candidates:Position[]=[];
@@ -54,19 +58,23 @@ export function placeMagatama(rooms:Room[],walls:Obstacle[],upperWalls:Obstacle[
     return {id:r.id,position,floor:r.floor,collected:false,color:'blue' as const,offered:false,home:{...position,floor:r.floor}};
   });
 }
-/** One red bead in every red kind of place. Every `yield` is a point where the browser may draw a frame. */
-export function* raiseRedMagatama(cells:readonly Cell[],nodes:Iterable<Position>,walls:Obstacle[],random:()=>number):Generator<void,Bead[]>{
- const kinds=new Map(cells.map(c=>[spot(c.x,c.z),c.kind])),points=[...nodes],nodeAt=tableOf(points),places=new Map<Cell['kind'],Position[]>(RED_AREAS.map(area=>[area,[]])),beads:Bead[]=[];
+/** Hands dealt at most before the best of them has to do. */
+const HANDS=200;
+/** One red bead in every red kind of place. `strays` says by how many metres six places miss what the night wants of them: then the same
+ * stream deals another hand. Every `yield` is a point where the browser may draw a frame. */
+export function* raiseRedMagatama(cells:readonly Cell[],nodes:Iterable<Position>,walls:Obstacle[],random:()=>number,strays?:(places:readonly Position[])=>number):Generator<void,Bead[]>{
+ const kinds=new Map(cells.map(c=>[spot(c.x,c.z),c.kind])),points=[...nodes],nodeAt=tableOf(points),places=new Map<Cell['kind'],Position[]>(RED_AREAS.map(area=>[area,[]])),pools:Pool[]=[];
  for(const p of points){const kind=kinds.get(spot(Math.round(p.x/4),Math.round(p.z/4)));if(kind)places.get(kind)?.push(p);}
  // The first question to a list of walls sorts all of them: asked apart, that does not lengthen the first choice.
  yield;segmentHits(clearanceOf(walls),0,0,0,0);yield;
  for(const area of RED_AREAS){
   const candidates=places.get(area)!.filter(standable(walls));
   if(!candidates.length)throw new Error('No reachable red magatama location: '+area);
-  const position=yield* readable(candidates,nodeAt,walls,random);
-  beads.push({id:'red-'+area,position,floor:0,collected:false,color:'red',offered:false,home:{...position,floor:0}});yield;
+  pools.push(yield* poolOf(candidates,nodeAt,walls));yield;
  }
- return beads;
+ let best:Position[]=[],least=Infinity;
+ for(let hand=0;hand<HANDS&&least>0;hand++){const places=pools.map(p=>drawn(p,random)),off=strays?.(places)??0;if(off<least){least=off;best=places;}yield;}
+ return RED_AREAS.map((area,i)=>({id:'red-'+area,position:best[i],floor:0,collected:false,color:'red' as const,offered:false,home:{...best[i],floor:0}}));
 }
 /** The same at once. */
 export const placeRedMagatama=(cells:readonly Cell[],nodes:Iterable<Position>,walls:Obstacle[],random:()=>number)=>atOnce(raiseRedMagatama(cells,nodes,walls,random));

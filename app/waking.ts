@@ -43,24 +43,6 @@ export function wakingPoint(i:WakingInput&{home?:Homeward|null},roll:number):Pos
  const pool=i.nodes.some(stands)?i.nodes.filter(stands):i.nodes;
  return pool.length?pool.reduce((a,b)=>apart(b,i.capture)>apart(a,i.capture)?b:a):{x:i.capture.x,z:i.capture.z};
 }
-/** The same rules as a list of all points that meet them. */
-export function wakingPoints(i:WakingInput):Position[]{
- const free=new Map<Position,boolean>(),stands=(p:Position)=>{let ok=free.get(p);if(ok===undefined)free.set(p,ok=i.free(p));return ok;};
- const away=i.nodes.filter(p=>apart(p,i.capture)>=WAKING.capture),clearOf=(home:number)=>away.filter(p=>!i.homes.some(h=>apart(p,h)<home));
- const inReach=(p:Position)=>{const d=i.walk(p);return d>=WAKING.bundle[0]&&d<=WAKING.bundle[1];};
- // Room to stand and open lines are the dear questions, so only points that passed the cheap ones are asked.
- const hidden=(p:Position)=>!i.homes.some(h=>apart(p,h)<WAKING.line&&i.clear(p,h)),wide=clearOf(WAKING.home);
- let points=i.bundle?wide.filter(p=>inReach(p)&&stands(p)&&hidden(p)):[];
- if(!points.length)points=wide.filter(p=>stands(p)&&hidden(p));
- if(!points.length)points=wide.filter(stands);
- for(const home of WAKING.relaxed)if(!points.length)points=clearOf(home).filter(stands);
- if(!points.length){
-  const pool=i.nodes.some(stands)?i.nodes.filter(stands):i.nodes;
-  return [pool.length?pool.reduce((a,b)=>apart(b,i.capture)>apart(a,i.capture)?b:a):{x:i.capture.x,z:i.capture.z}];
- }
- const blue=points.filter(i.blue);
- return blue.length>=WAKING.blue?blue:points;
-}
 /** 形代: the visitor stands before the altar, facing it (yaw π), as if they had just offered. */
 export const dollWaking=(altar:Position):Position=>({x:altar.x,z:altar.z-1.8});
 /** Captures in quick succession earn extra calm, silently; nightmare grants none. */

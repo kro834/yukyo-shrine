@@ -32,7 +32,7 @@ test('a struck bell warns for the ordinary twelve seconds and calls to the tower
   assert.ok(clock.fraction<.01,'the incense begins anew, as after every bell');
 });
 test('a warning that is already on only changes its spot',()=>{
-  const clock=clockOf(),events=run(clock,141);assert.equal(events[0].kind,'warning');const left=clock.left;assert.ok(left<12);
+  const clock=clockOf(),{tollSeconds,warnSeconds}=clock.config,events=run(clock,tollSeconds-warnSeconds+1);assert.equal(events[0].kind,'warning');const left=clock.left;assert.ok(left<warnSeconds);
   assert.equal(clock.strike(FOOT,0),true);assert.equal(clock.left,left);assert.deepEqual(clock.origin,FOOT);
   const toll=run(clock,left+.2).find(e=>e.kind==='toll');assert.ok(toll?.kind==='toll');assert.deepEqual(toll.origin,FOOT);
 });

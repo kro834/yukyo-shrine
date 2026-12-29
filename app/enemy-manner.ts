@@ -3,14 +3,14 @@ import type {PlayMode} from './play-mode.ts';
 import {SUSPECT_AT} from './notice.ts';
 /** 追われ方: a chase has a beginning, a middle and an end. It stands and shows
  * itself, runs on past the corner where it lost you, looks about, gives up. */
-export type MannerRules={startle:number;startleNear:number;startleMax:number;tracePace:number;traceHops:number;traceMax:number;look:number;searchFloor:number;giveup:number;/** Seconds after giving up in which mere noise does not call it back. */weary:number;/** Seconds for which it goes after noise without ever sensing anybody. */follow:number;/** Seconds after losing sight in which steps still lead it on. */keen:number};
+export type MannerRules={startle:number;startleNear:number;startleMax:number;tracePace:number;traceHops:number;traceMax:number;look:number;searchFloor:number;giveup:number;/** Seconds after giving up in which mere noise does not call it back. */weary:number;/** Seconds for which it goes after noise without ever sensing anybody. */follow:number;/** Seconds after losing sight in which steps still lead it on. */keen:number;/** Seconds after it has come to from a flash or a ward in which it still finds nobody. */dazed:number};
 /** What the mode decides of it. */
-export const MANNER:Readonly<Record<PlayMode,{startle:number;traceHops:number;weary:number;follow:number;keen:number}>>={gallery:{startle:.55,traceHops:1,weary:60,follow:24,keen:2},normal:{startle:.55,traceHops:1,weary:60,follow:24,keen:2},hard:{startle:.4,traceHops:2,weary:35,follow:35,keen:6},nightmare:{startle:.28,traceHops:3,weary:15,follow:60,keen:20}};
-export function mannerRules(mode:PlayMode):MannerRules{return {startleNear:.09,startleMax:1.1,tracePace:.8,traceMax:5,look:1.4,searchFloor:9,giveup:2,...MANNER[mode]};}
+export const MANNER:Readonly<Record<PlayMode,{startle:number;traceHops:number;weary:number;follow:number;keen:number;dazed:number}>>={gallery:{startle:.55,traceHops:1,weary:60,follow:24,keen:3,dazed:6},normal:{startle:.55,traceHops:2,weary:60,follow:24,keen:3,dazed:6},hard:{startle:.4,traceHops:3,weary:35,follow:35,keen:9,dazed:4},nightmare:{startle:.28,traceHops:4,weary:15,follow:60,keen:20,dazed:1.5}};
+export function mannerRules(mode:PlayMode):MannerRules{return {startleNear:.09,startleMax:1.1,tracePace:.9,traceMax:5,look:1.4,searchFloor:9,giveup:2,...MANNER[mode]};}
 /** Metres within which a pose is held longer, because a chase from there would otherwise be over at once. */
 const CLOSE=8;
 /** A mask that lost you less than this long ago does not introduce itself again. */
-export const RESTARTLE=3,STARTLE_TURN=8,SWEEP=50*Math.PI/180,LEAVE={near:48,far:90} as const;
+export const RESTARTLE=3,STARTLE_TURN=8,SWEEP=50*Math.PI/180,LEAVE={near:48,far:90,aside:30} as const;
 const SEEN_EVERY=.1,SEEN_KEPT=6,EPSILON=1e-9;
 export const startleSeconds=(r:MannerRules,distance:number):number=>Math.min(r.startleMax,r.startle+r.startleNear*Math.max(0,CLOSE-(Number.isFinite(distance)?Math.max(0,distance):CLOSE)));
 /** `searched` counts the seconds of the search alone, so that a long trace does not eat it. */
@@ -75,8 +75,10 @@ export function traceHop(from:string,toward:Position|null,nodes:ReadonlyMap<stri
  const first=ahead(from,.3);if(!first)return null;
  const p=nodes.get(ahead(first,.6)??first)!;return {x:p.x,z:p.z};
 }
-/** Where a mask goes that has given up: well away from the spot, but not across the whole house. */
-export function leaveStop<T extends {point:Position;floor:number;visits:number}>(stops:readonly T[],at:Position,floor:number):T|null{
+/** Where a mask goes that has given up: well away from the spot, but not across the whole house. `from`: the visitor. A mask knows nothing of
+ * where he is now, but if chance led it after him once more he would take it for the same hunt: it turns to the other side while there is one. */
+export function leaveStop<T extends {point:Position;floor:number;visits:number}>(stops:readonly T[],at:Position,floor:number,from?:Position):T|null{
+ if(from){const near=Math.hypot(at.x-from.x,at.z-from.z)+LEAVE.aside,other=stops.filter(s=>Math.hypot(s.point.x-from.x,s.point.z-from.z)>=near),best=other.length?leaveStop(other,at,floor):null;if(best)return best;}
  let best:T|null=null,bestDistance=Infinity;
  for(const s of stops){
   if(Math.abs(s.floor-floor)>=.3)continue;const d=Math.hypot(s.point.x-at.x,s.point.z-at.z);if(d<LEAVE.near||d>LEAVE.far)continue;

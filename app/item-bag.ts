@@ -1,7 +1,6 @@
 import {BOUNDS,type Obstacle,type Position} from './movement.ts';
 import {segmentBlocked,type Enemy,type HearOptions} from './shrine-gameplay.ts';
 import {isFinale} from './enemy-traits.ts';
-import {placeNotes} from './lore.ts';
 import {nearbyObstacles} from './spatial.ts';
 import {floorBand} from './vertical-layout.ts';
 export type ItemKind='bell'|'ward';
@@ -123,11 +122,6 @@ export class Wards{
  reset(){this.placed=[];this.bossImmune=0;this.max=WARD.max;this.bindsPatrol=false;this.returns=0;this.burnt=[];}
 }
 export type ItemPickup={id:string;kind:ItemKind;position:Position;floor:number;collected:boolean};
-/** Four supplies spread like the documents (three on the ground floor, 40 m apart),
- * alternating 鈴 and 御札 so each kind is split across the map. */
-export function placeItemPickups(sites:readonly {point:Position;floor:number}[],keepout:readonly {position:Position;floor:number;radius:number}[],random:()=>number,count=4):ItemPickup[]{
- return placeNotes(sites,keepout,random,count,3,40).map((s,i)=>({id:'item-'+i,kind:i%2?'ward':'bell',position:s.point,floor:s.floor,collected:false}));
-}
 /** A full slot leaves the pickup where it lies. */
 export function collectItems(pickups:ItemPickup[],bag:ItemBag,player:Position,floor:number,walls:Obstacle[]):ItemKind[]{
  const found:ItemKind[]=[];

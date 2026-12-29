@@ -48,6 +48,8 @@ test('no way leads through water: every wet edge is a bank, a weir or a wall',()
     }
   }
 });
+/** Above every head, from whichever side one comes: the floors that meet at a mouth may lie a storey apart. */
+const overHead=(l:{land(x:number,z:number):number},cx:number,cz:number)=>Math.min(l.land(cx*4,cz*4),...DIR.map(([dx,dz])=>l.land((cx+dx)*4,(cz+dz)*4)))+2.7;
 /** The stepping cells before the mouths of a structure are no building: the ceiling of the garden round them runs on over them. */
 const stepping=(l:{structures:{placed:readonly {mouths:readonly {stub:readonly (readonly [number,number])[]}[]}[]}})=>new Set(l.structures.placed.flatMap(p=>p.mouths.flatMap(m=>m.stub.map(([x,z])=>x+','+z))));
 test('nothing in a garden can be taken for a visitor, and nothing is long, deep under a deck or in the way',()=>{
@@ -55,12 +57,16 @@ test('nothing in a garden can be taken for a visitor, and nothing is long, deep 
     const {pieces,layout}=seed===1?world(stage,1,mobile):raised(stage,seed,raiseGardenGround),map=survey(layout),steps=stepping(layout);
     for(const p of pieces){
       const w=p.max[0]-p.min[0],d=p.max[2]-p.min[2],[cx,cz]=middle(p),name=`${stage} ${seed} ${p.material} ${cx},${cz} ${p.min.map(v=>v.toFixed(2))} ${p.max.map(v=>v.toFixed(2))}`;
-      assert.ok(w<=7.9&&d<=7.9&&p.max[1]-p.min[1]<=7.9,'long '+name);
+      /* The organs of the concert hall stand up to under the lid. */assert.ok(w<=7.9&&d<=7.9&&p.max[1]-p.min[1]<=(stage==='orchestra'?9.6:7.9),'long '+name);
       // The mouths of the organ pipes are painted on something that stands from the floor to over every head.
-      if(p.garden&&p.material!=='black')assert.ok(p.max[1]<=1.15||p.min[1]>2.6||p.min[1]<1&&p.max[1]>2.6,'height '+name);
+      // Twigs and leaves belong to the trunk that carries them: it stands from the soil to over every head.
+      const twig=()=>(p.material==='parallelGreen'||p.material==='hotelOak'&&p.max[1]-p.min[1]<1)&&w<3.2&&d<3.2&&pieces.some(q=>q.material==='hotelOak'&&q.min[1]<1&&q.max[1]>2.6&&q.min[0]<p.max[0]&&q.max[0]>p.min[0]&&q.min[2]<p.max[2]&&q.max[2]>p.min[2]);
+      if(p.garden&&p.material!=='black')assert.ok(twig()||p.max[1]<=1.15||p.min[1]>2.6||p.min[1]<1&&p.max[1]>2.6,'height '+name);
       const plot=map.at(cx,cz);if(plot?.deck)assert.ok(p.max[1]+p.lift<=4.56,'deck '+name);
-      const own=layout.structures?.at(cx,cz)??-1;assert.ok(own<0||Math.max(w,d)<=4.1&&p.max[1]<1||p.min[1]+p.lift>3.4&&(steps.has(cx+','+cz)||layout.structures.placed[own].kind==='court'||OPEN_ABOVE.has(layout.structures.placed[own].kind)),'structure '+name);
-      const cell=layout.grid.get(cx+','+cz);if(cell&&!plot&&!(cell.section==='structure'&&p.min[1]+p.lift>3.4))assert.ok(p.max[1]+p.lift<=layout.land(cx*4,cz*4)+.12,'floor '+name);
+      // What stands on the rim belongs to the garden behind it, on whichever side its middle falls.
+      const mx=(p.min[0]+p.max[0])/2,mz=(p.min[2]+p.max[2])/2,rim=w<1&&d<1&&DIR.some(([dx,dz])=>map.at(cx+dx,cz+dz)&&Math.abs(dx?mx-cx*4-dx*2:mz-cz*4-dz*2)<.3);
+      const own=layout.structures?.at(cx,cz)??-1;assert.ok(own<0||rim||Math.max(w,d)<=4.1&&p.max[1]<1||p.min[1]+p.lift>overHead(layout,cx,cz)&&(steps.has(cx+','+cz)||layout.structures.placed[own].kind==='court'||OPEN_ABOVE.has(layout.structures.placed[own].kind)),'structure '+name);
+      const cell=layout.grid.get(cx+','+cz);if(cell&&!plot&&!rim&&!(cell.section==='structure'&&p.min[1]+p.lift>overHead(layout,cx,cz)))assert.ok(p.max[1]+p.lift<=layout.land(cx*4,cz*4)+.12,'floor '+name);
     }
   }
 });

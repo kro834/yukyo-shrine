@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {LORE,placeNotes,sanitizeArchive,noteById} from '../app/lore.ts';
+import {LORE,sanitizeArchive,noteById} from '../app/lore.ts';
 import {STAGES,type StageId} from '../app/stage-profile.ts';
-import {seededRandom} from '../app/seeded-random.ts';
 import {createWorld} from '../app/shrine-world.ts';
 import {Enemies} from '../app/shrine-gameplay.ts';
 import {DEFAULTS} from '../app/preferences.ts';
@@ -19,18 +18,6 @@ test('every stage has a three-line prologue and three uniquely identified docume
 test('the archive keeps only known documents once',()=>{
  assert.deepEqual(sanitizeArchive(['shrine-1','shrine-1','abyss-9',7,'error-2']),['shrine-1','error-2']);
  assert.deepEqual(sanitizeArchive({}),[]);assert.deepEqual(sanitizeArchive(null),[]);
-});
-test('documents spread across floors and stay clear of the spawn, the altar and pickups',()=>{
- const sites=Array.from({length:60},(_,i)=>({point:{x:(i%10)*8,z:Math.floor(i/10)*8},floor:i<40?0:i<50?4.8:9.6}));
- const keepout=[{position:{x:0,z:0},floor:0,radius:17},{position:{x:72,z:40},floor:0,radius:9}];
- for(let seed=1;seed<40;seed++){
-  const placed=placeNotes(sites,keepout,seededRandom(seed),3);
-  assert.equal(placed.length,3);assert.equal(placed.filter(p=>p.floor===0).length,2);assert.equal(placed.filter(p=>p.floor>0).length,1);
-  for(const p of placed)for(const k of keepout)assert.ok(p.floor!==k.floor||Math.hypot(p.point.x-k.position.x,p.point.z-k.position.z)>=k.radius);
-  assert.ok(Math.hypot(placed[0].point.x-placed[1].point.x,placed[0].point.z-placed[1].point.z)>=16,'ground documents are spread apart');
- }
- assert.equal(placeNotes(sites.filter(s=>s.floor===0),keepout,seededRandom(2),3).length,3,'a stage without upper sites still receives every document');
- assert.deepEqual(placeNotes([],keepout,seededRandom(2),3),[]);
 });
 test('footstep surfaces follow the stage and ground under the visitor',()=>{
  assert.equal(surfaceFor('ultrareal','stone',0),'carpet');assert.equal(surfaceFor('shrine','field',0),'grass');assert.equal(surfaceFor('shrine','cave',0),'stone');

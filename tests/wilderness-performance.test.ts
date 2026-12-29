@@ -61,7 +61,8 @@ test('phone graphics stay within a pixel budget, reduce sustained lag and recove
  const phone=new PerformanceBudget({touch:true,cores:4,memory:2}),desktop=new PerformanceBudget({touch:false,cores:12,memory:16});
  assert.equal(phone.quality('medium'),'low');assert.equal(desktop.quality('medium'),'medium');
  const ratio=phone.pixelRatio('medium',1170,2532,3);assert.ok(ratio<1);assert.ok(1170*2532*ratio**2<=700001);
- for(let i=0;i<180;i++)phone.observe(50);assert.ok(phone.scale<1);assert.ok(phone.scale>=.6);
+ // A card that is slow because of the picture: the smaller it is drawn, the quicker it gets.
+ for(let i=0;i<180;i++)phone.observe(50*phone.scale**2);assert.ok(phone.scale<1);assert.ok(phone.scale>=.6);
  const slow=phone.scale;for(let i=0;i<900;i++)phone.observe(16);assert.ok(phone.scale>slow);assert.ok(phone.scale<=1);
  const before=phone.scale;for(let i=0;i<10;i++)phone.observe(5000,false);assert.equal(phone.scale,before,'background tabs do not degrade the budget');
  assert.equal(desktop.pixelRatio('medium',1280,720,2),1.5);

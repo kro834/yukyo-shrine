@@ -22,7 +22,7 @@ test('on the very first night nothing calls anybody before one was seen, and the
  const far=enemies.actors.filter(e=>e.floor<.5&&!e.dormant&&!e.leash);camera.position.set(0,1.68,8);
  for(let t=0;t<55;t+=.05){w.move(0,Math.floor(t/2)%2?1:-1,0,true,.05);w.step(.05);assert.ok(!enemies.actors.some(e=>e.heard),'called after '+t);}
  // One of them comes round the corner in the light.
- const e=far[0];Object.assign(e,{position:{x:0,z:-10},facing:0,order:null,patrol:null,route:[]});e.brain.reacquireDelay=0;camera.rotation.y=0;let stood=0,hunted=false;
+ const e=far[0];camera.position.set(0,1.68,8);Object.assign(e,{position:{x:0,z:0},facing:0,order:null,patrol:null,route:[],stand:{why:'stop',left:9,whole:9}});e.brain.reacquireDelay=0;camera.rotation.y=0;let stood=0,hunted=false;
  for(let t=0;t<6&&!hunted;t+=.05){w.step(.05);if(e.manner?.phase==='startle')stood+=.05;hunted=e.brain.mode==='chase'&&e.manner?.phase!=='startle';}
  assert.ok(hunted&&stood>=1.2,`stood ${stood}`);w.burst();for(let t=0;t<20;t+=.05)w.step(.05);assert.ok(enemies.manner!.startle<rules.startle,'the next one is as quick as ever');
  w.setView({firstNight:false,textScale:1,lessMotion:false,softFlash:false});

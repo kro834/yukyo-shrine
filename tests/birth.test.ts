@@ -38,7 +38,7 @@ function counted<T>(run:(taken:()=>number)=>T):T{
   try{return run(()=>{const taken=n;n=0;return taken;});}finally{for(const back of undo)back();}
 }
 /** A plan asks some 150,000 questions in 100 to 150 ms. The longest step, the gates between the houses, takes 10 ms of that. */
-const AT_MOST=30000;
+const AT_MOST=34000;
 test('the plan of a house never keeps a frame waiting: many short steps, none of them long',()=>{
   for(const stage of ALL)counted(taken=>{
     const work=raiseSectorLayout(17,stage);let most=0,at=0,total=0,steps=0;

@@ -246,3 +246,7 @@ test('called to where no way leads it comes as near as legs can and does not tre
  for(let t=0;t<14;t+=DT){es.hear({x,z:s.minZ+9+Math.sin(t)},0,noiseHear('steps',2,1));es.update(DT,{x:-1000,z:-1000},rails);near=Math.min(near,gap(e.position,{x,z:s.minZ+9}));since+=DT;if(gap(was,e.position)>1.5){was={...e.position};since=0;}trodden=Math.max(trodden,since);}
  assert.ok(gap(start,e.position)>10,'it never left');assert.ok(near<11,'it came as near as '+near);assert.ok(trodden<5,'on one spot for '+trodden);
 });
+test('in the hotel whoever is sent hurries only where nobody can see it',()=>{
+ const pace=(visitor:Position,x=0)=>{const {es,e,step}=night({kind:'hotelGuest',position:{x,z:0},facing:-Math.PI/2});es.humanMotion=true;es.addPatrolTargets([]);const stop=es.patrolTargets.reduce((a,b)=>b.point.x<a.point.x?b:a);es.command({mask:0,stop:stop.id,pace:3.4});for(let t=0;t<2;t+=DT)step(visitor,false);const from=e.position.x;for(let t=0;t<1;t+=DT)step(visitor,false);return from-e.position.x;};
+ assert.ok(pace({x:60,z:0})>3,'far away');assert.ok(pace({x:30,z:0})<1.5,'in the open corridor');assert.ok(pace({x:20,z:30})>3,'behind a wall '+pace({x:20,z:30}));assert.ok(pace({x:12,z:0})<1.5,'near');
+});

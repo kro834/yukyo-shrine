@@ -1,11 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {ItemBag,ITEM_CAPS,THROW,throwArc,ThrownBells,WARD,Wards,bellHear,placeItemPickups,collectItems,type ItemPickup,type ThrowPath} from '../app/item-bag.ts';
+import {ItemBag,ITEM_CAPS,THROW,throwArc,ThrownBells,WARD,Wards,bellHear,collectItems,type ItemPickup,type ThrowPath} from '../app/item-bag.ts';
 import {Enemies,EnemyBrain,ENEMY_PROFILES,STUN_SECONDS,type Enemy} from '../app/shrine-gameplay.ts';
-import {createLayout,SPAWN} from '../app/shrine-layout.ts';
+import {createLayout} from '../app/shrine-layout.ts';
 import {createAreaLookup,AREA_MULTIPLIERS,RED_AREAS} from '../app/area-rules.ts';
 import {padPresses} from './pad-presses.ts';
-import {seededRandom} from '../app/seeded-random.ts';
 import {STAND_EYE} from '../app/posture.ts';
 import {createWorld} from '../app/shrine-world.ts';
 import {DEFAULTS} from '../app/preferences.ts';
@@ -265,24 +264,6 @@ test('touchpad and D-pad up use the tool that helps, left the bell, right the wa
  assert.deepEqual([13,12].map(b=>padPresses()(pad('',[b])).join()),['item',''],'raw Sony: the touchpad is 13, and 12 is the PS button');
 });
 
-test('placeItemPickups: four supplies, two of each, three on the ground, 40 m apart and clear of keepouts',()=>{
- for(const seed of [1,5,23,71,99]){
-  const l=createLayout(seed),enemies=new Enemies(l.cells,l.obstacles);enemies.addPatrolTargets([]);
-  const keepout=[{position:SPAWN,floor:0,radius:16},{position:{x:0,z:-60},floor:0,radius:10},{position:{x:40,z:40},floor:0,radius:5},{position:{x:-60,z:20},floor:0,radius:6},{position:{x:80,z:20},floor:4.8,radius:5}];
-  const items=placeItemPickups(enemies.patrolTargets,keepout,seededRandom(seed^0x1e3a));
-  assert.equal(items.length,4);assert.deepEqual(items.map(p=>p.kind).sort(),['bell','bell','ward','ward']);
-  assert.deepEqual(items.map(p=>p.id),['item-0','item-1','item-2','item-3']);assert.ok(items.every(p=>!p.collected));
-  assert.equal(items.filter(p=>p.floor===0).length,3,'seed '+seed);
-  assert.deepEqual(new Set(items.filter(p=>p.floor===0).map(p=>p.kind)),new Set(['bell','ward']));
-  for(const p of items)for(const k of keepout)assert.ok(Math.abs(k.floor-p.floor)>.3||span(p.position,k.position)>=k.radius);
-  for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)assert.ok(span(items[i].position,items[j].position)+Math.abs(items[i].floor-items[j].floor)*6>=40,`seed ${seed}: ${i}-${j}`);
-  assert.deepEqual(placeItemPickups(enemies.patrolTargets,keepout,seededRandom(seed^0x1e3a)),items,'deterministic per seed');
-  const site=enemies.patrolTargets.find(t=>t.point.x===items[0].position.x&&t.point.z===items[0].position.z)!;items[0].position.x+=1;assert.notEqual(site.point.x,items[0].position.x,'pickups copy their site');
- }
- const ground=Array.from({length:30},(_,i)=>({point:{x:(i%6)*30,z:Math.floor(i/6)*30},floor:0}));
- const flat=placeItemPickups(ground,[],seededRandom(4));assert.equal(flat.length,4,'a single-storey stage still gets every supply');assert.ok(flat.every(p=>p.floor===0));
- assert.equal(placeItemPickups(ground,[],seededRandom(4),2).length,2);assert.deepEqual(placeItemPickups([],[],seededRandom(4)),[]);
-});
 test('collectItems: walking onto a supply on the same floor collects it unless a wall or a full slot is in the way',()=>{
  const pickups:ItemPickup[]=[{id:'a',kind:'bell',position:{x:0,z:0},floor:0,collected:false},{id:'b',kind:'ward',position:{x:0,z:1},floor:0,collected:false},{id:'c',kind:'ward',position:{x:0,z:.5},floor:4.8,collected:false},{id:'d',kind:'bell',position:{x:6,z:0},floor:0,collected:false}];
  const bag=new ItemBag({bell:3});
@@ -312,7 +293,7 @@ test('world: items in the gallery are a no-op and never call hear()',t=>{
   for(const kind of ['bell','ward',undefined] as const)assert.equal(items.useItem(kind),'blocked');
   for(let i=0;i<80;i++)world.step(.05);
   assert.equal(hear.mock.callCount(),heard);assert.equal(items.itemStatus().bell,before.bell);assert.equal(items.itemStatus().placed,0);
-  assert.ok(world.scene.children.filter(o=>o.name==='item-pickup').length===4);
+  assert.ok(world.scene.children.filter(o=>o.name==='item-pickup').length>=8);
  }finally{world.dispose();}
 });
 test('world: a placed ward survives a capture while carried items are lost',t=>{

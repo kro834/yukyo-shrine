@@ -1,24 +1,25 @@
 /** Scripted visitors for whole nights. They have what a player has: the picture (`Eyes`), what the page tells them (`w`), the map they
  * have drawn themselves (`Sheet`), and a body. Everything they decide comes from that and from one seeded stream of their own. */
 import {HALF,SPAN,cellIndex} from '../app/ink-map.ts';
+import {octant} from '../app/districts.ts';
 import type {Position} from '../app/movement.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import type {WorldCue} from '../app/world-cues.ts';
 import {Feet,apart,toward,turn} from './night-feet.ts';
 import {Last} from './night-last.ts';
-import {Flood,Sheet,cellOf,middle,type Floor} from './night-sheet.ts';
+import {Flood,Sheet,cellOf,middle,type Floor,type Opening} from './night-sheet.ts';
 import {Eyes,type Sighting,type World} from './night-world.ts';
 export type Character='careful'|'typical'|'runner';
 export const CHARACTERS:readonly Character[]=['careful','typical','runner'];
 /** What makes one of them: seconds until he understands, metres from which a mask worries him, how much of the way he runs, and when he
- * reaches for his tools. `misses`: how often he leaves a room or passes a thing without having looked. */
+ * reaches for his tools. `heeds`: metres he walks for what a flame has told him. `misses`: how often he leaves a room or passes a thing without having looked. */
 export const TRAITS={
- careful:{startle:.4,wary:26,hide:9,runs:0,flash:9,stop:5.5,aim:.12,shuts:1,reads:.9,misses:.03,curious:.35,lanterns:1,bank:2,tools:.95,red:false},
- typical:{startle:.65,wary:16,hide:5,runs:.33,flash:7.5,stop:3.6,aim:.3,shuts:.75,reads:.35,misses:.15,curious:.6,lanterns:.8,bank:3,tools:.7,red:true},
- runner:{startle:.5,wary:8,hide:1,runs:.85,flash:6.5,stop:2.8,aim:.35,shuts:.2,reads:0,misses:.3,curious:.15,lanterns:.35,bank:9,tools:.35,red:true},
+ careful:{startle:.4,wary:26,hide:9,runs:0,flash:9,stop:5.5,aim:.12,shuts:1,reads:.9,misses:.03,curious:.35,lanterns:1,bank:2,tools:.95,red:false,heeds:110},
+ typical:{startle:.65,wary:16,hide:5,runs:.33,flash:7.5,stop:3.6,aim:.3,shuts:.75,reads:.35,misses:.15,curious:.6,lanterns:.8,bank:3,tools:.7,red:true,heeds:90},
+ runner:{startle:.5,wary:8,hide:1,runs:.85,flash:6.5,stop:2.8,aim:.35,shuts:.2,reads:0,misses:.3,curious:.15,lanterns:.35,bank:9,tools:.35,red:true,heeds:45},
 } as const;
 export type Seen=Sighting&{/** when last, when first in this meeting, and from how far */at:number;since:number;first:number;/** metres nearer than a second ago */nearing:number;was:number;wasAt:number};
-type Errand={kind:'bead'|'bundle'|'thing'|'lantern'|'door'|'way'|'altar'|'gold'|'stairs'|'plate'|'away'|'stroll';route:number[];end:Position|null;score:number;key:string;floor:Floor;run?:boolean;/** what is still to be looked at in a building */about?:Position[]};
+type Errand={kind:'bead'|'bundle'|'thing'|'lantern'|'door'|'way'|'altar'|'gold'|'stairs'|'plate'|'away'|'stroll'|'comb';route:number[];end:Position|null;score:number;key:string;floor:Floor;run?:boolean;/** what is still to be looked at in a building */about?:Position[];/** of a lantern */kana?:string};
 export type Use='flash'|'stop'|'ward'|'bell'|'mirror';
 const PURSUED=new Set(['chase','startle','trace']);
 export class Visitor{
@@ -28,8 +29,8 @@ export class Visitor{
  readonly used:Record<Use,number>={flash:0,stop:0,ward:0,bell:0,mirror:0};readonly entered=new Set<string>();machines=0;lanterns=0;shut=0;readonly plates=new Set<string>();
  readonly mine=new Flood();readonly theirs=new Flood();private readonly last:Last;
  private errand:Errand|null=null;private wait=0;private spin=0;private startled=0;private fleeing=false;private safeFor=9;private hiding=0;private calmUntil=0;private halt=0;private toss:number|null=null;private aiming=-1;private glance=0;private glanceAt=0;private glanceTo=0;private raised=0;private raisedAt=-9;
- private readonly refused=new Map<string,number>();private readonly machineAt=new Map<string,number>();private readonly kana=new Map<number,string>();private readonly told=new Map<string,{colour:string;count:number|null;lean:number|null}>();
- private here:Floor=0;private cell=-1;private room=0;private rethink=0;private wardAt=-9;private duck=0;private rode=0;private kindle=0;private scan=0;private readFor=0;private readKey='';private dodged=0;private willing=true;private moved=0;private readonly pace:Position={x:0,z:0};private paceAt=0;private strodeAt=0;private pacing=0;/** Where he came from, when he hides. */private watchful=0;private blockedAt=-9;private climb:Position|null=null;private flash:boolean;
+ private readonly refused=new Map<string,number>();private readonly stumbles=new Map<string,number>();private readonly machineAt=new Map<string,number>();private readonly kana=new Map<number,string>();private readonly told=new Map<string,{colour:string;count:number|null;lean:number|null}>();
+ private here:Floor=0;private cell=-1;private room=0;private rethink=0;private wardAt=-9;private duck=0;private rode=0;private kindle=0;private scan=0;private readFor=0;private readKey='';private dodged=0;private willing=true;/** How much he expects behind the paper beside a red or gold lantern, 0 to 1: what he has met there so far. */private luck=.5;private besides='';/** The crossing whose flame sent him on, until he has made the next one speak. */private sent:string|null=null;/** Where red lies in the lanes, the sheet shows him all of them at once: those he has not looked down yet. */private comb=new Set<number>();private combed='';private moved=0;private readonly pace:Position={x:0,z:0};private paceAt=0;private strodeAt=0;private pacing=0;/** Where he came from, when he hides. */private watchful=0;private blockedAt=-9;private climb:Position|null=null;private flash:boolean;
  constructor(world:World,who:Character,seed:number,flash=true){
   this.world=world;this.who=who;this.traits=TRAITS[who];this.flash=flash;this.eyes=new Eyes(world);this.feet=new Feet(world,this.eyes);this.sheet=new Sheet(()=>world.w.mapSource()!);
   this.random=seededRandom((Math.imul(seed,7919)^0xabc^who.length*0x51d)>>>0);this.last=new Last(this);
@@ -60,8 +61,10 @@ export class Visitor{
   for(const c of cues){
    if(c.kind==='bell'&&c.beat==='toll')this.sheet.forget();
    else if(c.kind==='say'&&c.line.includes('屈めば'))this.duck=this.t+7;
-   else if(c.kind==='lantern')this.lanterns++;
-   else if(c.kind==='pickup'||c.kind==='recover'||c.kind==='note'||c.kind==='mirror-pickup'||c.kind==='item'&&c.action==='pickup'){if(!this.fleeing)this.errand=null;}
+   else if(c.kind==='lantern'){this.lanterns++;this.sent=c.count===0&&c.lean!==null?c.kana:null;if(c.colour!=='blue'&&c.count>0&&(c.colour==='gold'?this.who==='runner':this.traits.red))this.spread(c.kana);}
+   if((c.kind==='note'||c.kind==='mirror-pickup'||c.kind==='item'&&c.action==='pickup')&&this.besides&&this.besides===this.inRoom){this.luck=Math.min(1,this.luck+.35);this.besides='';}
+   if(c.kind==='pickup'&&c.color!=='blue')this.comb.clear();
+   if(c.kind==='pickup'||c.kind==='recover'||c.kind==='note'||c.kind==='mirror-pickup'||c.kind==='item'&&c.action==='pickup'){if(!this.fleeing)this.errand=null;}
    else if(c.kind==='door'&&!c.open&&this.fleeing)this.shut++;
   }
  }
@@ -80,9 +83,10 @@ export class Visitor{
   torch.visible=this.light;
  }
  private locate(){
-  const {w}=this.world,at=w.place();this.here=at.floor;const c=cellOf(this.p);if(c===this.cell)return;this.cell=c;if(at.floor===0)this.kana.set(c,at.kana);
+  const {w}=this.world,at=w.place();this.here=at.floor;const c=cellOf(this.p);if(c===this.cell)return;this.cell=c;if(at.floor===0)for(const i of this.comb){const m=middle(i);if(apart(m,this.p)<10&&this.eyes.clear(this.p,m))this.comb.delete(i);}if(at.floor===0)this.kana.set(c,at.kana);
   const known=this.told.get(at.kana);if(!known)this.told.set(at.kana,{colour:at.colour,count:null,lean:null});
-  const n=this.sheet.ink(this.here).plan.room[c];if(n&&n!==this.room){const key=this.here+':'+n;if(!this.entered.has(key)){this.entered.add(key);if(this.random()>=this.traits.misses)this.spin=1.1+this.random()*.8;}}this.room=n;
+  const n=this.sheet.ink(this.here).plan.room[c];if(this.besides&&this.here+':'+n!==this.besides){this.luck=Math.max(0,this.luck-.2);this.besides='';}
+  if(n&&n!==this.room){const key=this.here+':'+n;if(at.floor===0&&(at.colour!=='blue'||this.lamp(at.kana)?.count===0)&&!this.entered.has(key))this.besides=key;if(!this.entered.has(key)){this.entered.add(key);if(this.random()>=this.traits.misses)this.spin=1.1+this.random()*.8;}}this.room=n;
  }
  /** The altar asks: he takes the first card or none. */
  private bargain(){const pact=this.world.w.pact();pact.answer(this.who==='runner'||this.random()<.3?null:pact.ask!.cards[0].id);}
@@ -240,13 +244,14 @@ export class Visitor{
   if(f?.kind==='gold'&&this.who==='runner'){w.press();return;}
   if(f?.kind==='altar'&&this.holding()>0&&this.errand?.kind==='altar'){w.press();this.errand=null;this.wait=.8;return;}
   if(f?.kind==='mechanism'&&this.tinker(f.detail))return;
-  if(f?.kind==='lantern'&&(this.errand?.kind==='lantern'||!this.refused.has('L'+f.id))){
-   if(this.errand?.kind==='lantern'||this.random()<c.lanterns){w.press();this.kindle=1.35;this.errand=null;this.feet.rest(dt);return;}
+  if(f?.kind==='lantern'&&(this.errand?.kind==='lantern'||this.t-(this.refused.get('L'+f.id)??-999)>90)){
+   if(this.errand?.kind==='lantern'||this.sent||this.random()<c.lanterns){w.press();this.kindle=1.35;this.errand=null;this.feet.rest(dt);return;}
    this.refused.set('L'+f.id,this.t);
   }
   if((this.rethink-=dt)<=0&&this.errand&&!this.climb){this.rethink=2;if(this.stale(this.errand))this.errand=null;}
   if(!this.errand)this.choose();if(!this.errand){this.feet.rest(dt,camera.rotation.y+dt*2);return;}
   const e=this.errand;this.mood=e.kind;
+  if(e.kind==='lantern')this.approach(e);
   if(e.kind==='lantern'&&!e.route.length&&(!e.end||apart(this.p,e.end)<1)){
    // At the crossing: which of its corners is it in?
    if((this.scan+=dt)>2.4){this.scan=0;this.refused.set(e.key,this.t);this.errand=null;return;}this.feet.rest(dt,camera.rotation.y+dt*4);return;
@@ -255,6 +260,18 @@ export class Visitor{
   this.scan=0;if(e.kind==='door'&&this.pause(e))return;
   this.pacing+=dt;const run=this.who!=='careful'&&this.pacing%18<18*c.runs&&!(e.kind==='bead'||e.kind==='thing');
   if(!this.follow(dt,run))this.errand=null;
+ }
+ /** The sheet marks the crossing; the lantern stands in one of its corners, and there he sees it. */
+ private approach(e:Errand){
+  const {search}=this.world.place;for(const s of search.sites){
+   if(s.district.kana!==e.kana||apart(s.corner,this.p)>12)continue;const dx=s.position.x-s.corner.x,dz=s.position.z-s.corner.z,d=Math.hypot(dx,dz)||1,at={x:s.corner.x+dx/d*1.1,z:s.corner.z+dz/d*1.1};
+   if(this.eyes.clear(this.p,at)){e.route.length=0;e.end=at;}return;
+  }
+ }
+ /** The lanes that the flame has just drawn onto his sheet. */
+ private spread(kana:string){
+  const {level,plan}=this.sheet.ink(0),x0=this.cell%SPAN,z0=this.cell/SPAN|0;this.comb.clear();this.combed=kana;
+  for(let x=x0-8;x<=x0+8;x++)for(let z=z0-8;z<=z0+8;z++){const i=z*SPAN+x;if(x>=0&&z>=0&&x<SPAN&&z<SPAN&&level[i]===1&&!plan.room[i])this.comb.add(i);}
  }
  holding(){const h=this.world.w.collection();return h.blue+h.red+h.gold;}
  /** Before a paper door in a blue district: light out until the eyes have opened, then see whether it glows. */
@@ -275,6 +292,7 @@ export class Visitor{
  private stale(e:Errand){
   if(e.kind==='door'||e.kind==='way'){const to=e.route.at(-1);return to===undefined||!this.sheet.openings(this.here).some(o=>o.to===to)&&!(this.sheet.ink(this.here).plan.room[to]&&!this.entered.has(this.here+':'+this.sheet.ink(this.here).plan.room[to]));}
   if(e.kind==='bead'||e.kind==='thing'||e.kind==='bundle')return !!e.end&&!this.sheet.marks(this.here).some(m=>Math.hypot(m.x-e.end!.x,m.z-e.end!.z)<.5);
+  if(e.kind==='comb'){const to=e.route.at(-1);return to!==undefined&&!this.comb.has(to);}
   return false;
  }
  private lamp(kana:string|undefined){return kana===undefined?undefined:this.told.get(kana);}
@@ -283,34 +301,60 @@ export class Visitor{
   const {sheet,mine,here,traits:c}=this,ink=sheet.ink(here),marks=sheet.marks(here),options:Errand[]=[],{w}=this.world;mine.run(ink,this.cell,this.dearness(),sheet.shut);this.rethink=2;
   for(const m of marks)if(m.kind==='lantern')this.told.set(m.kana,{colour:m.colour,count:m.count,lean:m.lean});
   const barred=(key:string,seconds=90)=>{const at=this.refused.get(key);return at!==undefined&&this.t-at<seconds;};
-  const add=(kind:Errand['kind'],to:number,end:Position|null,extra:number,key:string)=>{const near=mine.reaches(to)?to:end?this.known(to):-1;if(near<0||!mine.reaches(near)||barred(key))return;options.push({kind,route:mine.way(near),end,score:mine.price[near]+extra+this.random()*8,key,floor:here});};
+  /** What he sees lying there he does not give up for a minute and a half because he stumbled once. */
+  const soon=(key:string)=>Math.min(90,8*(this.stumbles.get(key)??0)**2);
+  const add=(kind:Errand['kind'],to:number,end:Position|null,extra:number,key:string,kana?:string)=>{const near=mine.reaches(to)?to:end?this.known(to):-1;if(near<0||!mine.reaches(near)||barred(key,kind==='bead'||kind==='bundle'||kind==='thing'||kind==='gold'?soon(key):90))return;options.push({kind,route:mine.way(near),end,score:mine.price[near]+extra+this.random()*8,key,floor:here,...kana===undefined?{}:{kana}});};
   /** The district in which a cell lies, as far as he has ever been told: that of the last cell on the way there in which he stood. */
   const district=(i:number)=>{for(let k=i;k>=0;k=mine.back[k]){const n=this.kana.get(k);if(n)return n;}return this.kana.get(this.cell);};
-  const own=this.lamp(this.kana.get(this.cell)),missed=(x:number,z:number)=>c.misses>.1&&((Math.imul(Math.round(x*3),7)^Math.round(z*3))&7)/8<c.misses;
+  // A flame that counted something still counts for him when he is three crossings further on: he knows it lies there, and behind how many papers it can be.
+  const own=this.lamp(this.kana.get(this.cell)),edge=here===0?sheet.openings(0):sheet.openings(here),names=new Map(edge.map(o=>[o,mine.reaches(o.from)?district(o.from):undefined])),papers=new Map<string,number>();
+  for(const o of edge){const n=names.get(o);if(n&&o.door)papers.set(n,(papers.get(n)??0)+1);}
+  /** By crossing without blue the paper nearest to its lantern. */
+  const beside=new Map<string,Opening>();if(here===0)for(const m of marks)if(m.kind==='lantern'&&m.count!==null&&(m.colour!=='blue'||m.count===0)){let near=40;for(const o of edge){const d=apart(middle(o.to),m);if(o.door&&names.get(o)===m.kana&&d<near){near=d;beside.set(m.kana,o);}}}
+  /** The crossing the last flame leaned to: the nearest dark one in that eighth of the compass, and every step that brings him nearer. */
+  const next=here===0?this.leaning(marks):null,told=marks.find(m=>m.kind==='lantern'&&m.kana===next)??(here===0?this.written(marks):undefined),mark=told??(here===0?this.named(marks):undefined),pull=told?c.heeds:c.heeds*.55,missed=(x:number,z:number)=>c.misses>.1&&((Math.imul(Math.round(x*3),7)^Math.round(z*3))&7)/8<c.misses;
   for(const m of marks){
    const i=cellOf(m),at={x:m.x,z:m.z},key=m.kind+Math.round(m.x*2)+','+Math.round(m.z*2);
    if(m.kind==='bundle')add('bundle',i,at,-70,key);
    else if(m.kind==='bead'&&(m.colour!=='gold'||this.who==='runner'))add(m.colour==='gold'?'gold':'bead',i,at,m.colour==='gold'?-90:c.red||m.colour==='blue'?-50:-20,key);
    else if((m.kind==='tool'||m.kind==='mirror'||m.kind==='note')&&!missed(m.x,m.z))add('thing',i,at,-30,key);
-   else if(m.kind==='lantern'&&m.count===null&&!barred('L'+m.kana)&&c.lanterns>.5&&w.focus()?.kind!=='lantern')add('lantern',i,at,this.who==='careful'?-22:-10,key);
+   else if(m.kind==='lantern'&&m.count===null&&!barred('L'+m.kana)&&c.lanterns>.5&&mine.reaches(i))add('lantern',i,at,m===mark?-pull:(this.who==='careful'?-34:-26)+(m.colour==='blue'?-14:m.colour==='gold'&&this.who!=='runner'?22:0),key,m.kana);
    else if(m.kind==='altar'&&this.holding()>=c.bank)add('altar',i,{x:m.x,z:m.z-1},-14*this.holding(),'altar');
    else if(m.kind==='plate'&&!m.used&&this.who!=='runner')add('plate',i,null,this.who==='careful'?6:-8,key);
    else if(m.kind==='stairs'){const up=!!m.up,spent=own&&own.count===0&&own.lean===null;add('stairs',i,at,here===0?spent?0:c.curious>.5?46:70:up?60:34,'stairs'+here+up+Math.round(m.x));}
   }
   for(const [room,hue] of ink.glows){const r=ink.plan.rooms[room];if(this.entered.has(here+':'+(room+1))||hue==='gold'&&this.who!=='runner')continue;const x=r.x1+r.x2>>1,z=r.z1+r.z2>>1;add('door',cellIndex(x,z),null,-45,'R'+here+':'+room);}
-  for(const o of sheet.openings(here)){
-   if(!mine.reaches(o.from))continue;const name=district(o.from),l=this.lamp(name),m=middle(o.to),key='O'+here+':'+o.from+','+o.dir;let extra=o.door?2:12;
+  for(const o of edge){
+   if(!mine.reaches(o.from))continue;const name=names.get(o),l=this.lamp(name),m=middle(o.to),key='O'+here+':'+o.from+','+o.dir;let extra=o.door?2:12;
    if(l&&here===0){
-    if(o.door)extra+=l.colour==='blue'?0:44;else if(l.colour!=='blue'&&c.red)extra-=this.who==='runner'&&l.colour==='gold'?40:4;
+    if(o.door)extra+=beside.get(name!)===o?44-70*this.luck:l.count===0?80:l.colour==='blue'?0:l.count===null?44:80;else if(l.colour!=='blue'&&c.red)extra-=this.who==='runner'&&l.colour==='gold'?40:4;
     // An empty district is left behind, toward where its flame leans.
-    if(l.count===0)extra+=o.door?60:-6;else if(l.count)extra-=o.door?l.count*8:-8;
-    if(own?.count===0&&own.lean!==null&&!o.door){const a=own.lean*Math.PI/4,dx=m.x-this.p.x,dz=m.z-this.p.z;extra-=24*(Math.sin(a)*dx-Math.cos(a)*dz)/Math.max(4,Math.hypot(dx,dz));}
+    if(l.count===0)extra+=o.door?beside.get(name!)===o?0:60:-6;else if(l.count&&o.door===(l.colour==='blue')&&(l.colour!=='gold'||this.who==='runner'))extra-=c.heeds*(o.door?Math.min(1,l.count/Math.max(1,papers.get(name!)??1)):.6);
+    if(mark&&!o.door&&!mine.reaches(cellOf(mark)))extra=Math.min(extra,apart(m,mark)*1.1-pull);
+    else if(own?.count===0&&own.lean!==null&&!o.door){const a=own.lean*Math.PI/4,dx=m.x-this.p.x,dz=m.z-this.p.z;extra-=24*(Math.sin(a)*dx-Math.cos(a)*dz)/Math.max(4,Math.hypot(dx,dz));}
    }
    if(barred(key))continue;options.push({kind:o.door?'door':'way',route:[...mine.way(o.from),o.to],end:null,score:mine.price[o.from]+extra+this.random()*8,key,floor:here});
   }
+  if(here===0&&this.comb.size&&(this.lamp(this.combed)?.count??0)>0){let to=-1;for(const i of this.comb)if(mine.reaches(i)&&(to<0||mine.price[i]<mine.price[to])&&!barred('C'+i))to=i;if(to>=0)add('comb',to,null,-c.heeds*.7,'C'+to);}
   let best:Errand|null=null;for(const o of options)if(!best||o.score<best.score)best=o;
   if(!best||best.score>420)best=this.stroll()??best;this.errand=best;
  }
+ /** The dark lantern to which the flame that sent him leans, if his sheet knows one there. */
+ private leaning(marks:ReturnType<Sheet['marks']>):string|null{
+  const from=marks.find(m=>m.kind==='lantern'&&m.kana===this.sent);if(from?.kind!=='lantern'||from.count!==0||from.lean===null)return null;
+  let best:string|null=null,near=1e9;for(const m of marks)if(m.kind==='lantern'&&m.count===null&&!this.gaveUp(m)&&m.colour===from.colour&&octant(from,m)===from.lean){const d=apart(from,m);if(d<near){near=d;best=m.kana;}}
+  if(!best)for(const m of marks)if(m.kind==='lantern'&&m.count===null&&!this.gaveUp(m)){const off=Math.abs(octant(from,m)-from.lean),d=apart(from,m);if((off<2||off>6)&&d<near){near=d;best=m.kana;}}
+  return best;
+ }
+ /** The nearest dark crossing of a colour he wants whose name the sheet already knows. */
+ private named(marks:ReturnType<Sheet['marks']>){
+  let best:(typeof marks)[number]|undefined,near=110;for(const m of marks)if(m.kind==='lantern'&&m.count===null&&(m.colour==='blue'||(m.colour==='red'?this.traits.red:this.who==='runner'))&&!this.gaveUp(m)){const d=apart(this.p,m);if(d<near){near=d;best=m;}}return best;
+ }
+ /** What was scribbled into the margin of a note: a district that he has not asked yet, if he wants its colour at all. */
+ private written(marks:ReturnType<Sheet['marks']>){
+  let best:(typeof marks)[number]|undefined,near=1e9;for(const m of marks)if(m.kind==='clue'&&(m.colour==='red'?this.traits.red:this.who==='runner')&&(this.lamp(m.kana)?.count??null)===null&&!this.gaveUp(m)){const d=apart(this.p,m);if(d<near){near=d;best=m;}}return best;
+ }
+ private gaveUp(m:Position){const at=this.refused.get('lantern'+Math.round(m.x*2)+','+Math.round(m.z*2));return at!==undefined&&this.t-at<90;}
  /** Nothing left that he knows of: back over old ground, where a gate may have opened meanwhile. */
  private stroll():Errand|null{
   const {mine}=this,far:number[]=[];for(let i=0;i<mine.price.length;i++)if(mine.reaches(i)&&mine.metres[i]>28)far.push(i);this.refused.clear();if(far.length<3){this.sheet.forget();if(!far.length)return null;}
@@ -350,7 +394,7 @@ export class Visitor{
   const to=route[0];if(to!==undefined&&to!==this.cell){for(let d=0;d<4;d++)if(this.cell+[-SPAN,1,SPAN,-1][d]===to)this.sheet.close(this.cell,d,75);
    // Not the next cell: the side by which the way enters it is the one that he cannot get to.
    for(let d=0;d<4;d++){const from=to-[-SPAN,1,SPAN,-1][d];if(this.mine.back[to]===from)this.sheet.close(from,d,75);}}
-  this.refused.set(e.key,this.t);return false;
+  this.refused.set(e.key,this.t);this.stumbles.set(e.key,(this.stumbles.get(e.key)??0)+1);return false;
  }
  private flight(dt:number){
   const to=this.climb!,before=this.here;this.mood='stairs';const p=this.p,ok=this.feet.go([{x:to.x,z:Math.abs(to.z-p.z)>3?p.z+Math.sign(to.z-p.z)*3:to.z}],.5,false,dt);

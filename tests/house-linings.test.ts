@@ -20,8 +20,10 @@ const print=(pieces:readonly Piece[])=>pieces.map(p=>p.material+[...p.min,...p.m
 /** A piece seen from the edge that something stands at: how near it comes to the middle of the cell, and how far it goes. */
 const depth=(p:Piece,x:number,z:number,dx:number,dz:number)=>dx?[(dx>0?p.min[0]-x:x-p.max[0]),(dx>0?p.max[0]-x:x-p.min[0])]:[(dz>0?p.min[2]-z:z-p.max[2]),(dz>0?p.max[2]-z:z-p.min[2])];
 
-test('nothing of a lining stands out of its plane or comes under 2.80 m over the middle, on all nine stages',()=>{
-  for(const stage of STAGES)for(const mobile of [false,true]){
+/** Their lanes are walls like all others there: tests/mountain-houses.test.ts and tests/hotel-lanes.test.ts keep the way free. */
+const OWN:ReadonlySet<string>=new Set(['mountain','ultrareal']);
+test('nothing of a lining stands out of its plane or comes under 2.80 m over the middle, wherever there are linings',()=>{
+  for(const stage of STAGES)if(!OWN.has(stage))for(const mobile of [false,true]){
     const {pieces,layout,obstacles,slices}=raised(stage,1,raiseNarrows,{mobile});assert.equal(slices,layout.narrows.length);assert.equal(obstacles.length,0);
     const cells=new Map(layout.narrows.map(n=>[Math.round(n.x/4)+','+Math.round(n.z/4),n]));
     const built=new Set<unknown>();

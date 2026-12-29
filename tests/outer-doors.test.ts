@@ -18,6 +18,8 @@ test('nostalgic interiors allow actual door interaction and walking from both si
    w.setMode('gallery');w.scene.updateMatrixWorld(true);
    const rooms=new Set(w.layout.rooms.filter(r=>themes.has(r.themeId??'')).map(r=>r.id));
    const meshes=w.scene.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh&&!o.matrixAutoUpdate);
+   // Roofs lie on a level of their own and are drawn only for somebody on a tower.
+   const {field}=w.visibility,roofs=[...field.ranges()].filter(r=>field.regions[r.region].level>2),drawn=(h:THREE.Intersection)=>!roofs.some(r=>r.mesh===h.object&&h.faceIndex!*3>=r.start&&h.faceIndex!*3<r.start+r.count);
    for(const d of w.layout.doors.filter(d=>(d.rooms??[d.room]).some(id=>rooms.has(id))))for(const side of [-1,1]){
     const nx=d.alongX?0:side,nz=d.alongX?side:0,floor=w.layout.ground(d.x+nx,d.z+nz,0);
     w.camera.position.set(d.x+nx,1.68,d.z+nz);w.camera.rotation.y=Math.atan2(nx,nz);
@@ -26,7 +28,7 @@ test('nostalgic interiors allow actual door interaction and walking from both si
     w.render(frame+=16);assert.ok(doors.every(m=>m.count>0),'the open door itself is among what is looked through');
     for(const y of [.52,1.5,1.68]){
      const from=new THREE.Vector3(d.x+nx,floor+y,d.z+nz),direction=new THREE.Vector3(-nx,0,-nz),ray=new THREE.Raycaster(from,direction,.02,1.98);
-     assert.equal(ray.intersectObjects(meshes,false).length,0,seed+'/'+d.id+' rendered opening at '+y);
+     assert.equal(ray.intersectObjects(meshes,false).filter(drawn).length,0,seed+'/'+d.id+' rendered opening at '+y);
     }
     for(let i=0;i<5;i++){const p=w.move(-nx,-nz,0,true,.05);w.camera.position.set(p.x,p.y,p.z);}
     assert.ok((w.camera.position.x-d.x)*nx+(w.camera.position.z-d.z)*nz<0,seed+'/'+d.id+' traversable');

@@ -13,7 +13,7 @@ import type {WorldCue} from '../app/world-cues.ts';
 // where the visitor was caught, and the capture-side clock / finale rules around it.
 type Target=Parameters<Enemies['addPatrolTargets']>[0][number];
 type Point={x:number;z:number};
-const DT=.05,RING=.35,CLOTH=.20,SWAY=.06,TOLL_SECONDS=150,WARN_SECONDS=12,CAPTURE=.25,CALM_SECONDS=45,STREAK_SECONDS=15;
+const DT=.05,RING=.35,CLOTH=.20,SWAY=.06,TOLL_SECONDS=190,WARN_SECONDS=12,CAPTURE=.25,CALM_SECONDS=45,STREAK_SECONDS=15;
 const close=(actual:number,expected:number,epsilon=1e-9,message?:string)=>assert.ok(Math.abs(actual-expected)<=epsilon,message??`${actual} ≉ ${expected}`);
 const flat=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 /** dropHeld lays `n` held beads at angle i·2π/n on a .35 m ring. */

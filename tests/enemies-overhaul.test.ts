@@ -112,7 +112,9 @@ test('a bell is heard by at most the two nearest patrollers within kind-specific
 });
 test('a hunt sends the nearest eligible enemies to nodes around the warning point, never to the live visitor',()=>{
  const l=createLayout(),enemies=new Enemies(l.cells,l.obstacles),origin={x:0,z:14};
- enemies.actors.forEach((e,i)=>{e.position={x:(i+1)*6,z:14};e.floor=0;e.homeFloor=0;e.investigate=null;});
+ // Everybody stands where one can walk, each a little farther away than the one before.
+ const places=[...enemies.nodes.values()].map(p=>({p,d:Math.hypot(p.x-origin.x,p.z-origin.z)})).filter(v=>v.d>HUNT_RADIUS+4).sort((a,b)=>a.d-b.d);
+ enemies.actors.forEach((e,i)=>{e.position={...places[i*3].p};e.floor=0;e.homeFloor=0;e.investigate=null;});
  enemies.actors[0].brain.mode='chase';enemies.actors[1].brain.stun();enemies.actors[2].dormant=true;
  const hunters=enemies.hunt(origin,0,2,35,seededRandom(3)),around=enemies.nodesNear(origin,0,HUNT_RADIUS);
  assert.deepEqual(hunters.map(h=>h.id),[3,4]);
