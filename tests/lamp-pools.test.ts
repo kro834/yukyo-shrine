@@ -30,6 +30,24 @@ void test('overlapping pools taper to zero across cell borders in both resolutio
  }
 });
 
+void test('the four high windows reach the diagonal of the roof without lighting a neighbouring passage',()=>{
+ for(const texels of [4,8]){
+  const sight=new Sightlines([{cells:[cell(-3,-3),cell(3,3)],walls:[],enclosed:false}]);
+  const f=new LampField(sight,[],[],texels),p={...pool,x:0,y:7.4,z:0,power:15,radius:6,shape:'square' as const};
+  for(const _ of f.addPools([p]));
+  let corners=0;
+  for(let j=0;j<f.height;j++)for(let i=0;i<f.width;i++){
+   const x=Math.abs(f.minX+(i+.5)*4/texels),z=Math.abs(f.minZ+(j+.5)*4/texels);
+   const strength=half(f,(j*f.width+i)*4+3);
+   if(Math.max(x,z)>=6)assert.equal(strength,0);
+   if(x>4&&z>4&&x<4.6&&z<4.6&&Math.hypot(x,z)>6){
+    assert.ok(strength>1);assert.equal(f.levelAt(x,z,0),0);corners++;
+   }
+  }
+  assert.ok(corners>=4);
+ }
+});
+
 void test('the pool survives a door moving and a lamp dying and relighting, with identical gameplay and upload regions',()=>{
  const build=()=>{
   const doors=[{spec:{x:6,z:0,alongX:false},progress:0}],cells=[cell(0),cell(1),cell(2),cell(3)];

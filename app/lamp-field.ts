@@ -10,7 +10,7 @@ import type {SightDoor,Sightlines} from './sightlines.ts';
  * a lamp dies, only the lamps concerned are cast again and the difference fades in. */
 export type FieldLamp={x:number;y:number;z:number;floor:number;color:readonly [number,number,number];power:number;/** Height of the ground it was hung over; without it, of the ground below it. */lift?:number};
 /** A patch of light for the eye alone. Its radius in metres must fit inside the room, clear of doors and walls. */
-export type LightPool=FieldLamp & {radius:number};
+export type LightPool=FieldLamp & {radius:number;shape?:'round'|'square'};
 export type Region={layer:number;x1:number;z1:number;x2:number;z2:number};
 export const LAMP_REACH=13,LAMP_SOFTNESS=.24;
 /** Metres from the trodden line that a texel of `notes` can tell apart. */
@@ -100,7 +100,7 @@ export class LampField{
    const z1=Math.max(minZ,Math.round((z-r)/SIZE)),z2=Math.min(minZ+rows-1,Math.round((z+r)/SIZE));
    for(let cz=z1;cz<=z2;cz++)for(let cx=x1;cx<=x2;cx++){
     const at=layer*this.area+(cz-minZ)*columns+cx-minX;
-    this.pour(pool,under,power,colour,at,layer,cx,cz,blocks,false,r);
+    this.pour(pool,under,power,colour,at,layer,cx,cz,blocks,false,r,pool.shape==='square');
    }
    yield;
   }
@@ -169,16 +169,20 @@ export class LampField{
  private stand(index:number){const {sight}=this,lamp=this.lamps[index];sight.look(lamp.x+.01,lamp.z+.01,this.storey(lamp),LAMP_REACH);return !sight.lost;}
  /** With `change` only what has changed since the last look. A pool's radius already keeps it inside its room,
   * so the circle needs no look and never changes when a door slides open. */
- private pour(lamp:FieldLamp,under:number,power:number,colour:Hue,at:number,l:number,cx:number,cz:number,into:Blocks,change:boolean,radius?:number){
+ private pour(lamp:FieldLamp,under:number,power:number,colour:Hue,at:number,l:number,cx:number,cz:number,into:Blocks,change:boolean,radius?:number,square=false){
   const {sight,texels,floors,ground,width}=this,step=SIZE/texels,R2=(radius??LAMP_REACH)**2;
   const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);
   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
-   const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;if(flat>R2)continue;
+   const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;
+   // Windows on four sides light the corners of a square roof. A larger circle would
+   // also spill into the passages beside it. The fourth powers round off the corners.
+   const edge=square?(dx**4+dz**4)/(R2*R2):0;
+   if(square?edge>=1:flat>R2)continue;
    const seen=radius?1:(sight.seen[at]?sight.exposure(at,dx,dz,.3):0)-(change?sight.exposedBefore(at,dx,dz,.3):0);
    if(change?Math.abs(seen)<1e-6:seen<=0)continue;
    if(!block)into.set(at,block=this.spare.pop()?.fill(0)??new Float32Array(texels*texels*CHANNELS));
    // Uphill of the texel a lamp hangs higher over it than over its own feet.
-   const window=1-(flat/R2)**2,h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
+   const window=1-(square?edge:(flat/R2)**2),h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
    block[o]+=w;block[o+1]-=w*dx;block[o+2]-=w*dz;block[o+3]+=w*h;block[o+4]+=k*colour[0];block[o+5]+=k*colour[1];block[o+6]+=k*colour[2];
   }
  }

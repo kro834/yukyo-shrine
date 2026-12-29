@@ -133,8 +133,8 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
   const underfoot=(x:number,z:number)=>mountain?mountainHeight(z):batch.lift?.(x,z)??0;
   // Fill from a fixed diffuser is part of the finish. Giving it a fixture ID would reshuffle which lamps go out.
   const pools:LightPool[]=[];
-  const pool=(x:number,y:number,z:number,radius:number,color:string,power:number,floor=kit.floor)=>{
-    pools.push({x,y,z,radius,color:linear(color),power,floor,lift:underfoot(x,z)});
+  const pool=(x:number,y:number,z:number,radius:number,color:string,power:number,floor=kit.floor,shape:LightPool['shape']='round')=>{
+    pools.push({x,y,z,radius,color:linear(color),power,floor,lift:underfoot(x,z),shape});
   };
   const hang=(x:number,y:number,z:number,shadowDrop:number,o:Pick<Lamp,'floor'|'power'|'paper'|'color'>)=>{
     const position=new THREE.Vector3(x,kit.ground&&underUpperDeck(x-.5,x+.5,z-.5,z+.5)?Math.min(y,3.6):y,z),below=position.y-shadowDrop;

@@ -82,14 +82,17 @@ function* tiles({b,look,fine,random}:Work):Generator<void>{
 }
 /** Rail along one closed edge of a cell, following the floor. */
 function guard({b,look,fine,p,H}:Work,i:number,j:number,to:Dir){
-  const [dx,dz]=DIR[to],cx=(i-3)*4,cz=(j-1)*4,at=(s:number):[number,number,number]=>{const x=cx+dx*1.86-dz*s,z=cz+dz*1.86+dx*s;return [x,H(x,z),z];};
-  const s=shapeAt(p.plan,i,j)!,level=s.k==='hip'||s.k==='flat',curved=s.k==='winder',n=level?1:curved?(fine?4:2):1;
-  for(let k=0;k<n;k++){const a=at(-2+4*k/n),c=at(-2+4*(k+1)/n),up=(q:P3,h:number):P3=>[q[0],q[1]+h,q[2]];
-    // At a corner of the roof the floor falls away to the side: the rail keeps its level, the posts take up the difference.
-    if(level)a[1]=c[1]=EAVE+.05;
+  const [dx,dz]=DIR[to],cx=(i-3)*4,cz=(j-1)*4,s=shapeAt(p.plan,i,j)!,level=s.k==='hip'||s.k==='flat',n=s.k==='winder'?(fine?4:2):1;
+  // At a corner of the roof the floor falls away to the side: the rail keeps its level, the posts take up the difference.
+  const at=(along:number):P3=>{const x=cx+dx*1.86-dz*along,z=cz+dz*1.86+dx*along;return [x,level?EAVE+.05:H(x,z),z];};
+  const up=(q:P3,h:number):P3=>[q[0],q[1]+h,q[2]];
+  let a=at(-2);
+  for(let k=1;k<=n;k++){
+    const c=at(-2+4*k/n);
     b.beam(up(a,.92),up(c,.92),.10,.09,look.rail,false);if(fine)b.beam(up(a,.52),up(c,.52),.05,.07,look.rail,false);b.beam(up(a,.12),up(c,.12),.10,.12,look.rail,false);
+    a=c;
   }
-  const posts=fine?4:2;for(let k=0;k<posts;k++){const q=at(-2+4*k/posts+.02);if(level)q[1]=EAVE+.05;b.box(q[0],q[1]+.46,q[2],.09,.98,.09,look.rail,ALL&~NY);}
+  const posts=fine?4:2;for(let k=0;k<posts;k++){const q=at(-2+4*k/posts+.02);b.box(q[0],q[1]+.46,q[2],.09,.98,.09,look.rail,ALL&~NY);}
 }
 /** The two stairs: treads that follow the walked slope, closed with boards down to the stones. */
 function stairs(work:Work){
@@ -154,6 +157,9 @@ function turret(work:Work){
   // The tiles one walks on climb from 3.6 m to 5.1 m, through the line where one storey of the lamp map ends and the next begins. A lamp
   // that belonged to the upper one lit a ring round the turret, cut off as with a ruler: counted to the ground, it shines up and down.
   const [lx,,lz]=b.at([0,0,0]);kit.fixture(lx,7.4,lz,look.light,0,0,look.vault?15:6);b.done();
+  // The four walls under the turret shut its light into a single cell. Only the glow of
+  // the high windows reaches across the boards. Let it die at the eaves, before the stairs.
+  if(kit.stage==='orchestra'||kit.stage==='abyss')kit.pool(lx,7.4,lz,ROOF,look.light,15,0,'square');
   if(head==='shaft')return;
   if(head==='box'){
     // A machine room, and what grows on every flat roof of such a town.
@@ -174,10 +180,23 @@ const tank=()=>{const g=new CylinderGeometry(.75,.75,1.1,12,1,false);g.translate
 /** 小屋裏: a second roof over the whole of it on six trusses. One looks up from the boards into the dark of it. */
 function* vault({b,look,fine,H}:Work):Generator<void>{
   const skin=look.vault!,under:MaterialKey=skin==='rock'?'rock':'dark',eave=6.05,ridge=9.6,e=6.5,inner=.4,at=(o:number)=>eave+(ridge-eave)*(e-o)/(e-inner);
+  // Rock takes its picture from world coordinates on both faces. The boarded underside needs its grain on each panel.
+  const n=fine&&skin!=='rock'?4:2;
   sides((f,k)=>{
-    const rows=fine?4:2,cols=fine?4:2;
-    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const o0=e+(inner-e)*r/rows,o1=e+(inner-e)*(r+1)/rows,s0=-1+2*c/cols,s1=-1+2*(c+1)/cols,q=[f(s0*o0,o0,at(o0)),f(s1*o0,o0,at(o0)),f(s1*o1,o1,at(o1)),f(s0*o1,o1,at(o1))] as const;
-      b.quad(skin,q[0],q[1],q[2],q[3]);const low=q.map(v=>[v[0],v[1]-.12,v[2]] as P3);b.quad(under,low[3],low[2],low[1],low[0]);}
+    const row=(r:number)=>{
+      const o=e+(inner-e)*r/n,y=at(o),top:P3[]=[],low:P3[]=[];
+      for(let c=0;c<=n;c++){const s=(-1+2*c/n)*o;top.push(f(s,o,y));low.push(f(s,o,y-.12));}
+      return {top,low};
+    };
+    let prev=row(0);
+    for(let r=1;r<=n;r++){
+      const next=row(r);
+      for(let c=0;c<n;c++){
+        b.quad(skin,prev.top[c],prev.top[c+1],next.top[c+1],next.top[c]);
+        b.quad(under,next.low[c],next.low[c+1],prev.low[c+1],prev.low[c]);
+      }
+      prev=next;
+    }
     b.quad(look.edge,f(-e,e,eave-.14),f(e,e,eave-.14),f(e,e,eave+.04),f(-e,e,eave+.04));
     // Principal rafters and hips, a purlin half way, a tie between the outer posts.
     b.beam(f(e-.3,e-.3,at(e-.3)-.26),f(1.6,1.6,at(1.6)-.26),.18,.24,look.timber);for(const s of fine?[-3,0,3]:[0])b.beam(f(s,e-.3,at(e-.3)-.25),f(s,Math.max(TURRET,Math.abs(s)),at(Math.max(TURRET,Math.abs(s)))-.25),.13,.2,look.timber,false);
