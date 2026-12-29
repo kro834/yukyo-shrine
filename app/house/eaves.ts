@@ -7,6 +7,7 @@ import type {StageId} from '../stage-profile.ts';
 import type {Kit} from '../build-kit.ts';
 import {cellUnderDeck,crest,openLane,openSides,roofedStage,sheets,type Point} from './bridges.ts';
 import {bayOf,buildEnd,buildFoot,buildFront,buildPrecinctFront,facadeSkin,FACE,PRECINCT,type End,type Front} from './facades.ts';
+import {circusCentral} from '../circus-scenery.ts';
 import {edgeFrame} from './frame.ts';
 import type {Yard} from './yards.ts';
 import {SEEN,YOUNG,eyeTo} from './roofs-eyes.ts';
@@ -58,7 +59,8 @@ function* survey(kit:Kit):Generator<void,Map<string,Side>>{
     // A gallery is a hand lower than a closed passage: one line of eaves serves both.
     const cover=covers.get(cellKey(x,z)),top=cover?Math.max(cover.h,3.45):lane?circus?CANVAS:w.kind==='yokocho'?LANE:PRECINCT:Math.max(c.h,3.45),limit=lid===null?Infinity:lid-level;
     sides.set(sideKey(x,z,dir),{x,z,dir,garden:w.garden,what:w.h<2?'fence':rock?'cliff':'wall',level,top:Math.min(top,limit),lid,wall:w,
-      roof:lid!==null?null:cover?'eave':lane?'coping':'full'});
+      // Over the big top hangs its canopy: the gable ends of any other roof stood through the cloth, pale corners over the seats.
+      roof:lid!==null||circus&&circusCentral(x*4,z*4)?null:cover?'eave':lane?'coping':'full'});
   }
   for(const w of layout.backs){
     if(++seen%120===0)yield;
@@ -71,9 +73,11 @@ function* survey(kit:Kit):Generator<void,Map<string,Side>>{
   return sides;
 }
 type Sides=ReadonlyMap<string,Side>;
+/** A wall of the big top: no roof of its own, and no ceiling over the garden either. */
+const clothed=(s:Side)=>s.what==='wall'&&!s.roof&&s.lid===null;
 function endAt({layout:{grid}}:Kit,sides:Sides,o:Side,s:-1|1):End{
   const [dx,dz]=DIR[o.dir],rx=(-dz||0)*s,rz=dx*s,height=o.level+o.top;
-  const end=(turn:End['turn'],n:Side|undefined):End|null=>n&&{turn,rail:n.what==='rail',same:n.what!=='grove'&&n.what!=='cliff'&&n.what!=='fence'&&Math.abs(n.level+n.top-height)<.12&&(n.roof==='coping')===(o.roof==='coping'),under:n.level+n.top>height+.12}||null;
+  const end=(turn:End['turn'],n:Side|undefined):End|null=>n&&{turn,rail:n.what==='rail',same:n.what!=='grove'&&n.what!=='cliff'&&n.what!=='fence'&&Math.abs(n.level+n.top-height)<.12&&(n.roof==='coping')===(o.roof==='coping')&&clothed(n)===clothed(o),under:n.level+n.top>height+.12}||null;
   const corner=end('out',sides.get(sideKey(o.x,o.z,dirOf(rx,rz))));if(corner)return {...corner,way:grid.has(cellKey(o.x+dx+rx,o.z+dz+rz))};
   return end('in',sides.get(sideKey(o.x+dx+rx,o.z+dz+rz,dirOf(-rx,-rz))))??end('on',sides.get(sideKey(o.x+rx,o.z+rz,o.dir)))??{turn:'end',same:false,under:false,rail:false};
 }

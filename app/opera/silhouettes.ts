@@ -66,7 +66,9 @@ function piano(h:Heap,wet:boolean){
   half.forEach((a,i)=>{const b=half[(i+1)%half.length];wall.push([[a[0],0,-a[1]],[b[0],0,-b[1]],[b[0],T,-b[1]],[a[0],T,-a[1]]]);});
   h.sheet('black',[...wall,...pan(0)],m);h.sheet('gold',pan(T*.62),m);
   // Strings over the iron frame, the raised lid, and the keys.
-  if(!wet)h.sheet('steel',Array.from({length:fine?14:6},(_,i):[V3,V3,V3,V3]=>{const x=-.62+i*(fine?.095:.22),e=Math.min(2.6,2.75-Math.max(0,x+.3)*1.55);return [[x-.006,T*.66,-.5],[x+.006,T*.66,-.5],[x+.006,T*.66,-e],[x-.006,T*.66,-e]];}),m);
+  // Dry they shine; in the water they have gone black, and it is by them that one knows what is sinking there.
+  const thick=wet?fine?.012:.02:.006;h.sheet(wet?'black':'steel',Array.from({length:fine?14:6},(_,i):[V3,V3,V3,V3]=>{const x=-.62+i*(fine?.095:.22),e=Math.min(2.6,2.75-Math.max(0,x+.3)*1.55);return [[x-thick,T*.66,-.5],[x+thick,T*.66,-.5],[x+thick,T*.66,-e],[x-thick,T*.66,-e]];}),m);
+  if(wet)for(const [x0,z0,x1,z1] of [[-.66,-.62,.60,-.62],[-.60,-.62,-.38,-2.62],[-.05,-.62,-.14,-2.5],[-.68,-1.75,.36,-1.45]] as const)h.tube('black',[[x0,T*.72,z0],[x1,T*.72,z1]],.032,4,m);
   const lid=pose(-W,T+.02,0,0,0,.92),open=half.map(([x,z]):V3=>[x+W,0,-z]);h.sheet('black',open.slice(1,-1).map((p,i):[V3,V3,V3,V3]=>[open[0],p,open[i+2],open[i+2]]),m.clone().multiply(lid));h.tube('black',[[.35,T*.6,-.9],[-.05,T+.94,-.95]],.018,4,m);
   h.box('black',0,T*.34,.16,W*2,T*.5,.34,m);if(!wet){h.box('linen',0,T*.62,.17,W*1.72,.03,.20,m);const keys=fine?25:9;for(let k=0;k<keys;k++)if(k%7!==2&&k%7!==6)h.box('black',-W*.84+(k+.5)*W*1.68/keys,T*.66,.13,.022,.03,.11,m);}
   const legs:readonly (readonly [number,number])[]=wet?[[-.6,-.25],[.6,-.25],[-.35,-2.35]]:[[.6,-.25],[-.35,-2.35]];for(const [x,z] of legs)h.tube('black',[[x,0,z],[x,-.30,z],[x,-.62,z]],i=>[.075,.055,.04][i],fine?7:4,m);

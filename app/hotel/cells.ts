@@ -9,7 +9,7 @@ import {beat,hotelPlan,sideKey} from './plan.ts';
 
 type CellLike={x:number;z:number;kind:string;section?:string;h?:number};
 /** What the cell is told about itself by whoever builds the storey. */
-export type Storey={/** Height of the floor. */floor?:number;/** Where the floor goes on: east, west, south, north. */open?:readonly boolean[];/** Others lay the floor: planks of a bridge, treads of a steep climb, the hole of a stair. */bare?:boolean;runner?:boolean;ceiling?:boolean;/** Burns although no plan of the ground storey knows it. */lit?:boolean};
+export type Storey={/** Height of the floor. */floor?:number;/** Where the floor goes on: east, west, south, north. */open?:readonly boolean[];/** Others lay the floor: planks of a bridge, treads of a steep climb, the hole of a stair. */bare?:boolean;/** Whether the carpet that leads on lies here. */runner?:boolean;ceiling?:boolean;/** Burns although no plan of the ground storey knows it. */lit?:boolean};
 export const floorOf=(area:HotelArea):MaterialKey=>({guest:'parallelCarpet',executive:oak,lobby:stone,restaurant:'parallelCarpet',spa:'tile',kitchen:'parallelTiles',service:'concrete',archive:'concrete',atrium:'stone'} as const)[area];
 const FACE=[PX,NX,PZ,NZ] as const;
 /** Lower and upper edge of the runner's border on its picture, and of the field between. */
@@ -105,7 +105,7 @@ export function raiseHotelCell(kit:Kit,c:CellLike,{floor=0,open=[true,true,true,
   if(hotelShaftCell(c)){if(floor>0)rim(kit,x,z,floor-.10,1.6,2,.20,key);else if(!bare)kit.box(x,floor-.10,z,4,.20,4,key);rim(kit,x,z,floor+h+.10,1.6,2,.20,'parallelCeiling');return;}
   const plan=floor?null:hotelPlan(kit),walls=[0,1,2,3].map(d=>plan?plan.sides.has(sideKey(c.x,c.z,d)):!open[d]);
   if(!bare){
-    const border=floor?ALL:PY|DIR.reduce((f,[dx,dz],d)=>grid.has(cellKey(c.x+dx,c.z+dz))?f:f|FACE[d],0);kit.box(x,floor-.10,z,4,.20,4,key,border);pattern(kit,area,x,z,floor,open,walls,room);
-  }else if(lay&&(area==='guest'||area==='executive'))runner(kit,x,z,floor+.014,open,area==='guest'?'sand':'wine');
+    const border=floor?ALL:PY|DIR.reduce((f,[dx,dz],d)=>grid.has(cellKey(c.x+dx,c.z+dz))?f:f|FACE[d],0);kit.box(x,floor-.10,z,4,.20,4,key,border);pattern(kit,area,x,z,floor,open,walls,room||!lay);
+  }
   if(closed)ceiling(kit,c,area,h,floor,open,lit??(plan?plan.hanging.has(cellKey(c.x,c.z)):false),beat(c.x,c.z),walls);
 }

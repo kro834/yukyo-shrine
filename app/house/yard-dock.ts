@@ -102,7 +102,9 @@ function* clouds({kit,plots,high,tower}:Scene):Generator<void>{
     const w=2.4+r*3,y=high-1.6-r*3.4,yaw=Math.abs(dx)>Math.abs(dz)?(dx>0?Math.PI/2:-Math.PI/2):dz>0?0:Math.PI,s=new THREE.Shape();s.moveTo(-w/2,0);
     const lobes=[[-.3,.34],[.02,.52],[.32,.3]] as const;for(const [t,h] of lobes)s.absarc(t*w,h*.25,h*w*.42,Math.PI,0,true);s.lineTo(w/2,0);s.closePath();
     const paint=(v:number):Rgb=>mixed([.34,.17,.10],[.60,.50,.40],Math.max(0,Math.min(1,v/(w*.24)))),g=new THREE.ShapeGeometry(s,kit.mobile?3:6);
-    for(const side of [0,Math.PI])kit.add(set(dyed(g.clone(),paint),0,0,.02,side).rotateY(yaw).translate(x,y,z),'outdoorTimber');g.dispose();
+    // Its other side is the same board: turned about, a lopsided cloud would show an edge with nothing behind it.
+    const back=g.clone(),index=back.index!;for(let i=0;i<index.count;i+=3){const v=index.getX(i+1);index.setX(i+1,index.getX(i+2));index.setX(i+2,v);}back.scale(1,1,-1);const n=back.getAttribute('normal');for(let i=0;i<n.count;i++)n.setXYZ(i,0,0,-1);
+    for(const [board,u] of [[g,.02],[back,-.02]] as const)kit.add(dyed(board,paint).translate(0,0,u).rotateY(yaw).translate(x,y,z),'outdoorTimber');
     for(const t of [-.3,.3]){const ox=Math.cos(yaw)*t*w,oz=-Math.sin(yaw)*t*w;kit.box(x+ox,(y+high)/2,z+oz,.025,high-y,.025,'rope',~(PY|NY)&63);}
     yield;
   }

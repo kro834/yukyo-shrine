@@ -5,7 +5,8 @@ import {ALL,MID,NX,NY,NZ,PX,PY,PZ,SIDES,TOP,VOID,facing,table,type Bench,type Ki
 /** The one large thing in the void of every place. It is written round (0, 0) and hangs over the middle; nothing of it moves, and
  * nothing of it comes lower than the tallest mask is high. */
 const {x:X,z:Z}=MID,TAU=Math.PI*2;
-type Maker=(kit:Kit,b:Bench,L:Look,fine:boolean)=>void;
+/** A maker that has much to turn lets go of its slice in between. */
+type Maker=(kit:Kit,b:Bench,L:Look,fine:boolean)=>Iterable<void>|void;
 const cord=(b:Bench,p:P3,q:P3,w:number,key:MaterialKey)=>b.beam(p,q,w,w,key,false);
 const ringOf=(b:Bench,r:number,y:number,w:number,h:number,key:MaterialKey,n:number,x=X,z=Z,sag=0)=>{for(let i=0;i<n;i++){const p=(k:number):P3=>[x+Math.cos(k/n*TAU)*r,y+Math.sin(k/n*TAU*3)*sag,z+Math.sin(k/n*TAU)*r];b.beam(p(i),p(i+1),w,h,key,false);}};
 /** One round skin with soft light on it, from its uppermost row down; `p` is asked by the turn 0..1 and the row 0..1. */
@@ -18,7 +19,7 @@ function skin(b:Bench,key:MaterialKey,n:number,m:number,p:(turn:number,row:numbe
 function streamer(b:Bench,x:number,y:number,z:number,turn:number,size:number){const dx=Math.cos(turn),dz=Math.sin(turn);for(let i=0;i<4;i++){const o=(i%2?.5:-.1)*size,w=size*.62,h=size*.78,p=(u:number,v:number):P3=>[x+dx*(o+u*w),y-i*h*.86+v*h,z+dz*(o+u*w)];for(const n of [[-dz,0,dx],[dz,0,-dx]] as const)facing(b,'paper',[p(-.5,-1),p(.5,-1),p(.5,0),p(-.5,0)],n);}}
 
 /** 祭殿: a paper lantern of four metres that nobody has lit, under a ring of straw rope. */
-const lantern:Maker=(kit,b,L,fine)=>{
+const lantern:Maker=function*(kit,b,L,fine){
   const mid=6.05,h=2.35,r=2.05,sides=fine?28:14,rows=fine?14:7,at=(k:number):[number,number]=>{const t=-1+2*k/rows;return [r*Math.sqrt(1-.72*t*t),t*h];};
   b.lathe(Array.from({length:rows+1},(_,k)=>at(k)),mid,'linen',sides,X,Z);
   for(let k=1;k<rows;k++){const [q,y]=at(k);b.lathe([[q+.004,y-.022],[q+.034,y],[q+.004,y+.022]],mid,'dark',sides,X,Z);}
@@ -27,7 +28,7 @@ const lantern:Maker=(kit,b,L,fine)=>{
   for(const s of [-1,1]){const e=at(s<0?0:rows);b.lathe(s<0?[[.55,-.36],[e[0]+.10,-.30],[e[0]+.12,0]]:[[e[0]+.12,0],[e[0]+.10,.30],[.55,.36]],mid+e[1],'black',sides,X,Z);b.lathe([[e[0]+.135,-.05],[e[0]+.15,0],[e[0]+.135,.05]],mid+e[1]+s*.15,'gold',sides,X,Z);}
   b.box(X,mid-h-.34,Z,1.1,.04,1.1,'black',NY);b.box(X,(mid+h+.3+10.5)/2,Z,.16,10.5-mid-h-.3,.16,'rope',SIDES);
   if(fine)for(let i=0;i<9;i++){const a=i/9*TAU;b.box(X+Math.cos(a)*.42,mid-h-.72,Z+Math.sin(a)*.42,.035,.72,.035,'rope',ALL&~PY);}
-  rope(b,fine,4.1,8.75);
+  b.done();yield;rope(b,fine,4.1,8.75);
 };
 /** 注連縄: two strands laid round each other, thicker than an arm. A phone gets one that is only round. */
 function strands(b:Bench,fine:boolean,r:number,y:number,thick:number,turns:number,x=X,z=Z){
@@ -40,7 +41,7 @@ function rope(b:Bench,fine:boolean,r:number,y:number){
     const c=i/8*TAU;b.lathe([[.13,-.95],[.10,-.35],[.05,-.12]],y,'rope',6,X+Math.cos(c)*r,Z+Math.sin(c)*r);}
 }
 /** 外縁: the station clock. All four faces have stopped at the same minute. */
-const clock:Maker=(kit,b,L,fine)=>{
+const clock:Maker=function*(kit,b,L,fine){
   const y=6.1,a=1.55,n=fine?32:16;b.box(X,y,Z,a*2,a*2,a*2,'civicPaint',SIDES|NY);b.box(X,y+a+.10,Z,a*2+.5,.20,a*2+.5,'steel',ALL);b.box(X,y-a-.08,Z,a*2+.3,.16,a*2+.3,'steel',ALL);
   for(let i=0;i<4;i++){const c=Math.cos(i*Math.PI/2),s=Math.sin(i*Math.PI/2),q=(u:number,v:number,o:number):P3=>[X+c*(a+o)+s*u,y+v,Z+s*(a+o)-c*u];
     const disc=(r0:number,o:number,key:MaterialKey)=>{const g=new THREE.CircleGeometry(r0,n),uv=g.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*r0,uv.getY(k)*r0);b.geometry(g.rotateY(Math.atan2(c,s)).translate(X+c*(a+o),y,Z+s*(a+o)),key);};
@@ -48,7 +49,7 @@ const clock:Maker=(kit,b,L,fine)=>{
     for(let k=0;k<12;k++){const t=k/12*TAU,l=k%3===0?.30:.18,w=k%3===0?.055:.03,u=Math.sin(t),v=Math.cos(t),p=(m:number,e:number):P3=>q(u*m-v*e,v*m+u*e,.06);facing(b,'black',[p(1.22,-w),p(1.22,w),p(1.22-l,w),p(1.22-l,-w)],[c,0,s]);}
     // 4:44. A hand has its short tail on the other side of the pin.
     for(const [t,l,w,o] of [[(4+44/60)/12*TAU,.72,.075,.07],[44/60*TAU,1.10,.05,.08]] as const){const u=Math.sin(t),v=Math.cos(t),p=(m:number,e:number):P3=>q(u*m-v*e,v*m+u*e,o);facing(b,'black',[p(-.22,-w),p(-.22,w),p(l,w*.5),p(l,-w*.5)],[c,0,s]);}
-    b.beam(q(-a+.02,-a,.02),q(-a+.02,a,.02),.12,.12,'steel');
+    b.beam(q(-a+.02,-a,.02),q(-a+.02,a,.02),.12,.12,'steel');b.done();yield;
   }
   for(const [dx,dz] of [[1,1],[1,-1],[-1,1],[-1,-1]])b.box(X+dx*.9,(y+a+10.5)/2,Z+dz*.9,.09,10.5-y-a,.09,'steel',SIDES);for(let i=0;i<4;i++){const h=y+a+.5+i*.75;for(const s of [-1,1]){b.beam([X-.9,h,Z+s*.9],[X+.9,h+.7,Z+s*.9],.04,.06,'steel',false);b.beam([X+s*.9,h+.7,Z-.9],[X+s*.9,h,Z+.9],.04,.06,'steel',false);}}
   // Signal arms under it: every one of them says stop.
@@ -64,7 +65,7 @@ const tooth:Maker=(kit,b,L,fine)=>{
   for(const s of [-1,1])cord(b,[X-1.9+s*.24,4.55,Z+1.6],[X-2.2+s*.24,12.8,Z+1.7],.05,'rope');for(let i=0;i<(fine?22:11);i++){const y=4.6+i*(fine?.36:.72),q=(y-4.55)/8.25;b.box(X-1.9-.3*q,y,Z+1.6+.1*q,.52,.05,.05,'wood',ALL);}
   if(fine)for(let i=0;i<9;i++){const a=i/9*TAU+.4,r=1.0+(i%3)*.30,y=4.9-(i%3)*.05,x=X+.4+Math.cos(a)*r*.8,z=Z-.2+Math.sin(a)*r*.8;cord(b,[x,y,z],[x,y+1.3+(i%2)*.4,z],.014,'rope');if(i%3===0)b.lathe([[.02,-.3],[.12,-.2],[.13,-.06],[.03,0]],y,'gold',8,x,z);else if(i%3===1)b.box(x,y-.14,z,.18,.28,.03,'wood',ALL);else b.lathe([[.02,-.24],[.09,-.18],[.03,-.06],[.05,0]],y,'pottery',7,x,z);}
   // What drips from it has made a pool on the boards.
-  const n=fine?28:14,edge=(k:number,r:number):P3=>{const a=k/n*TAU;return [X+Math.cos(a)*r*(1+.10*Math.sin(a*3+1)),.022,Z+Math.sin(a)*r*(1+.12*Math.sin(a*2))];};for(let i=0;i<n;i++)facing(b,'water',[edge(i,2.5),edge(i+1,2.5),[X,.022,Z],[X,.022,Z]],[0,1,0]);
+  const n=fine?28:14,edge=(k:number,r:number):P3=>{const a=k/n*TAU;return [X+Math.cos(a)*r*(1+.10*Math.sin(a*3+1)),.031,Z+Math.sin(a)*r*(1+.12*Math.sin(a*2))];};for(let i=0;i<n;i++)facing(b,'water',[edge(i,2.5),edge(i+1,2.5),[X,.031,Z],[X,.031,Z]],[0,1,0]);
 };
 /** サーカス: the flying act. An empty hoop, two bars, and under them a net with a hole that somebody has gone through. */
 const trapeze:Maker=(kit,b,L,fine)=>{
@@ -80,11 +81,12 @@ const trapeze:Maker=(kit,b,L,fine)=>{
   for(const s of [-.7,.7])cord(b,[X+1.6,h+Math.sqrt(r*r-s*s)+.15,Z+.4+s],[X+.6,13.6,Z+.2+s*.3],.03,'rope');
 };
 /** オーケストラ: the chandelier, half let down and wrapped up, with the winch that holds it. */
-const shrouded:Maker=(kit,b,L,fine)=>{
+const shrouded:Maker=function*(kit,b,L,fine){
   const n=fine?72:27,m=fine?14:7,rows:readonly (readonly [r:number,y:number,fold:number])[]=[[.16,8.55,.2],[.30,8.2,.3],[.52,7.72,.24],[.62,7.6,.2],[1.35,7.1,.16],[2.25,6.45,.12],[2.45,5.9,.13],[2.34,5.15,.18],[2.5,4.5,.24]];
   // A sheet that is only bound at the top falls in nine deep folds, and each of them breaks once more on its way down.
   const cloth=(turn:number,row:number):P3=>{const t=row*(rows.length-1),k=Math.min(rows.length-2,Math.floor(t)),o=t-k,mix=(q:0|1|2)=>rows[k][q]+(rows[k+1][q]-rows[k][q])*o,a=turn*TAU,r=mix(0)*(1+mix(2)*(.62*Math.cos(a*9+row*1.3)+.28*Math.cos(a*5-row*2)+.16*Math.cos(a*18)));return [X+Math.cos(a)*r,mix(1)+(row>.99?.17*Math.sin(a*5):0),Z+Math.sin(a)*r];};
   skin(b,'linen',n,m,cloth);skin(b,'linen',n,m>>1,(t,row)=>{const p=cloth(t,.5+row/2);return [p[0]+(X-p[0])*.02,p[1],p[2]+(Z-p[2])*.02];},true);
+  b.done();yield;
   // Two turns of rope hold the cloth together; under its hem the gilded arms and dead candles come out.
   for(const y of [7.72,7.60])b.lathe([[.62,-.05],[.68,0],[.62,.05]],y,'rope',fine?16:8,X,Z);
   for(let i=0;i<8;i++){const a=i/8*TAU,q=(r:number,y:number):P3=>[X+Math.cos(a)*r,y,Z+Math.sin(a)*r];b.beam(q(.1,4.75),q(1.0,4.12),.07,.09,'gold',false);b.beam(q(1.0,4.12),q(1.75,4.30),.07,.08,'gold',false);b.lathe([[.03,0],[.15,.06],[.16,.10]],4.30,'gold',8,...[q(1.75,0)[0],q(1.75,0)[2]] as const);b.lathe([[.05,.10],[.045,.34]],4.30,'linen',6,...[q(1.75,0)[0],q(1.75,0)[2]] as const);}
@@ -117,15 +119,18 @@ const crystal:Maker=(kit,b,L,fine)=>{
   kit.fixture(X+1.4,5.5,Z+1.4,'#e2b889',4.8,0,6);
 };
 /** 霧嶺: the winding wheel of the pit, with the cage it has not brought up. */
-const wheel:Maker=(kit,b,L,fine)=>{
+const wheel:Maker=function*(kit,b,L,fine){
   const y=8.15,r=2.3,n=fine?36:18,q=(a:number,m:number,o:number):P3=>[X+o,y+Math.sin(a)*m,Z+Math.cos(a)*m];
   for(let i=0;i<n;i++){const a=i/n*TAU,c=(i+1)/n*TAU,m=(a+c)/2,out:P3=[0,Math.sin(m),Math.cos(m)],back:P3=[0,-out[1],-out[2]];for(const s of [-1,1]){facing(b,'rust',[q(a,r-.26,s*.17),q(c,r-.26,s*.17),q(c,r+.10,s*.17),q(a,r+.10,s*.17)],[s,0,0]);facing(b,'rust',[q(a,r+.10,s*.17),q(c,r+.10,s*.17),q(c,r+.10,s*.07),q(a,r+.10,s*.07)],out);}
     facing(b,'steel',[q(a,r-.03,-.07),q(c,r-.03,-.07),q(c,r-.03,.07),q(a,r-.03,.07)],out);facing(b,'rust',[q(a,r-.26,-.17),q(c,r-.26,-.17),q(c,r-.26,.17),q(a,r-.26,.17)],back);}
+  b.done();yield;
   for(let i=0;i<8;i++){const a=i/8*TAU+.2;for(const s of [-1,1])b.beam(q(a,.2,s*.13),q(a,r-.2,s*.10),.07,.12,'rust',false);}
   b.geometry(drum(.32,.62,fine).rotateZ(Math.PI/2).translate(X,y,Z),'steel');b.geometry(drum(.10,2.2,fine).rotateZ(Math.PI/2).translate(X,y,Z),'steel');
+  b.done();yield;
   // Its bearings stand on two girders, and these on four legs that spread to the columns of the void.
   for(const s of [-1,1]){b.box(X+s*.95,y-.42,Z,.3,.5,12,'steel',ALL);b.box(X+s*.95,y-.08,Z,.34,.32,.6,'steel',ALL);for(const e of [-1,1])b.beam([X+s*.95,y-.5,Z+e*1.2],[X+s*3.9,.35+U_EDGE,Z+e*5.85],.26,.28,'wood');}
   const cz=Z+r+.02;b.box(X,(y+6.0)/2,cz,.05,y-6.0,.05,'steel',SIDES);b.beam([X,y+r-.4,Z-r*.55],[X,TOP+.6,Z-5.6],.05,.05,'steel',false);
+  b.done();yield;
   // The cage: four posts, a roof, a floor of planks, a gate that hangs by one hinge.
   const cy=4.65;b.box(X,cy+1.28,cz,1.7,.09,1.5,'roofMetal',ALL);b.box(X,cy-1.15,cz,1.7,.10,1.5,'wood',ALL);for(const s of [-1,1])for(const e of [-1,1])b.box(X+s*.8,cy+.06,cz+e*.7,.08,2.36,.08,'steel',SIDES);
   for(const h of fine?[-.8,-.45,-.1,.25]:[-.6,0])for(const s of [-1,1])b.box(X+s*.8,cy+h,cz,.035,.05,1.4,'rust',ALL);for(const s of [-1,1])b.beam([X+s*.8,cy+1.32,cz],[X,cy+1.9,cz],.06,.06,'steel',false);
@@ -143,4 +148,4 @@ const twins:Maker=(kit,b,L,fine)=>{
   for(const s of [-1,1])streamer(b,X+s*.9,7.4,Z,0,.3);
 };
 const THINGS:Record<Kit['stage'],Maker>={shrine:lantern,outer:clock,abyss:tooth,circus:trapeze,orchestra:shrouded,parallel:balloon,ultrareal:crystal,mountain:wheel,error:twins};
-export function* buildHanging(kit:Kit,L:Look){const b=table(kit);THINGS[kit.stage](kit,b,L,!kit.mobile);b.done();yield;}
+export function* buildHanging(kit:Kit,L:Look){const b=table(kit),slices=THINGS[kit.stage](kit,b,L,!kit.mobile);if(slices)yield* slices;b.done();yield;}

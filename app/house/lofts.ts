@@ -19,7 +19,7 @@ export function loftsOf(kit:Pick<Kit,'layout'|'stage'>):Loft[]{
   const {layout,stage}=kit;if(!roofedStage(stage)||!layout.structures)return [];const gardens=new Map(layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>[code(x,z),g] as const))),used=new Set<string>(),out:Loft[]=[];
   for(const p of layout.structures.placed){
     if(!climbed(p)||p.cells.some(c=>cellUnderDeck(c.x,c.z)))continue;
-    const house=(x:number,z:number)=>layout.grid.has(code(x,z))&&layout.structures.at(x,z)<0&&!cellUnderDeck(x,z)&&!used.has(code(x,z)),cells=new Map<string,readonly [number,number]>();
+    const house=(x:number,z:number)=>layout.grid.has(code(x,z))&&layout.grid.get(code(x,z))!.section!=='bridge'&&layout.structures.at(x,z)<0&&!cellUnderDeck(x,z)&&!used.has(code(x,z)),cells=new Map<string,readonly [number,number]>();
     let rim=p.cells.flatMap(c=>DIR.map(([dx,dz])=>[c.x+dx,c.z+dz] as const));const lids=rim.flatMap(([x,z])=>{const g=gardens.get(code(x,z));return g?[lidOf(kit,g)]:[];});if(!lids.length)continue;
     for(let n=0;n<DEPTH;n++){const next:(readonly [number,number])[]=[];for(const c of rim)if(house(c[0],c[1])&&!cells.has(code(c[0],c[1]))){cells.set(code(c[0],c[1]),c);next.push(...DIR.map(([dx,dz])=>[c[0]+dx,c[1]+dz] as const));}rim=next;}
     if(!cells.size)continue;for(const k of cells.keys())used.add(k);
@@ -43,6 +43,8 @@ export function* raiseLofts(kit:Kit):Generator<void>{
         if(own)wall(2.01,Math.min(floor,crest(layout,x,z)+3.3),floor,true,ROOF[stage]!);
         if(own){f.box(0,floor+.03,1.97,4,.22,.16,'dark',f.IN|f.OUT|PY|NY);continue;}
         wall(1.98,floor-.02,lid,false,WALL[stage]!);
+        // Over a water whose own lid hangs lower, or a bridge, one sees it from outside too.
+        const g=gardens.get(k),low=g?lidOf(kit,g)-.1:layout.grid.get(k)?.section==='bridge'?floor-.3:lid;if(lid-low>.15)wall(2.03,low,lid,true,WALL[stage]!);
         f.box(0,floor+.1,1.92,4,.2,.1,kit.stage==='abyss'?'rock':'dark',f.IN|PY);
         if(kit.hotel)for(let y=floor+1,row=0;y+1.9<lid;y+=2.75,row++)windowBay(kit,f,y,chance(x*3+d,z,row+77)<.4,2.2);
         else if(kit.gothic)folds(kit,f,floor,lid);

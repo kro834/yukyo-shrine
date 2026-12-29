@@ -61,22 +61,5 @@ export function buildCrates(kit:Kit,{x,z,w,d,h,seed}:Stored){
   const upper=Math.min(room,.95),uw=cw*.72,ud=cd*.72;crate(x+(random()-.5)*(cw-uw)*.6,lower+.025,z+(random()-.5)*(cd-ud)*.6,uw,upper,ud,turn);
 }
 
-/** A closed chest with iron bands: long and low, or tall with rows of drawers. */
-export function buildChest(kit:Kit,{x,z,w,d,h}:Stored){
-  const {box}=kit,body=w-.06,deep=d-.06;
-  box(x,.04,z,body-.04,.08,deep-.04,'dark');
-  if(h<1.1){
-    const lid=Math.min(.14,h*.25);box(x,(h-lid+.08)/2,z,body,h-lid-.08,deep,'wood');box(x,h-lid/2,z,body+.05,lid,deep+.05,'dark');
-    for(const side of [-1,1])box(x+side*body*.32,h/2+.03,z,.045,h-.05,deep+.056,'steel');
-    return;
-  }
-  box(x,(h+.03)/2,z,body,h-.13,deep,'wood');box(x,h-.03,z,body+.06,.06,deep+.06,'dark');
-  const rows=Math.max(3,Math.round((h-.3)/.3)),pitch=(h-.24)/rows,columns=body>1.3?3:2,span=(body-.08)/columns;
-  for(const face of [-1,1])for(let r=0;r<rows;r++)for(let c=0;c<columns;c++){
-    const dx=(c-(columns-1)/2)*span,y=.14+pitch*(r+.5);
-    box(x+dx,y,z+face*(deep/2+.006),span-.035,pitch-.035,.02,'dark');box(x+dx,y,z+face*(deep/2+.022),.05,.018,.016,'gold');
-  }
-}
-
 /** Which of these stands in for the second of two equal pieces; `null` keeps the pair. */
 export function secondPiece(number:number):typeof buildShroud|null{return number%2===0?buildShroud:number%4===1?buildCrates:null;}

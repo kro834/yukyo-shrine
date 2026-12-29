@@ -74,7 +74,7 @@ export function rope(r:Setting){
   const {main:c,second:d,middle,fine,high}=r,m=middle(),thick=.30,sides=fine?7:5;
   const [mx,,mz]=c.world([0,0,0]),[ox,,oz]=m.world([0,0,0]),sx=Math.sign(mx-ox),sz=Math.sign(mz-oz),up=high-.40;
   // Three strands laid round each other.
-  const laid=(line:readonly V[],at:typeof c,size:number,twist:number)=>{const run=flowing(line,fine?5:3);for(let k=0;k<3;k++)at.limb(run.map((p,i)=>{const a=i*twist+k*Math.PI*2/3,q=run[Math.min(run.length-1,i+1)],o=run[Math.max(0,i-1)],f=Math.hypot(q[0]-o[0],q[2]-o[2])||1,nx=-(q[2]-o[2])/f,nz=(q[0]-o[0])/f,s=size*.56;return [p[0]+nx*Math.cos(a)*s,p[1]+Math.sin(a)*s,p[2]+nz*Math.cos(a)*s] as V;}),s=>size*(.35+.65*Math.min(1,s*9)),sides,'rope');};
+  const laid=(line:readonly V[],at:Craft,size:number,twist:number)=>{const run=flowing(line,fine?5:3);for(let k=0;k<3;k++)at.limb(run.map((p,i)=>{const a=i*twist+k*Math.PI*2/3,q=run[Math.min(run.length-1,i+1)],o=run[Math.max(0,i-1)],f=Math.hypot(q[0]-o[0],q[2]-o[2])||1,nx=-(q[2]-o[2])/f,nz=(q[0]-o[0])/f,s=size*.56;return [p[0]+nx*Math.cos(a)*s,p[1]+Math.sin(a)*s,p[2]+nz*Math.cos(a)*s] as V;}),s=>size*(.35+.65*Math.min(1,s*9)),sides,'rope');};
   laid([[-sx*5.6,up,-sz*5.6],[-sx*3,up-.05,-sz*3],[0,up-.12,0],[sx*1.5,up-.02,sz*1.5],[sx*3.0,up+.05,sz*3.0],[sx*3.3,up-.12,sz*3.3]],m,thick,.62);
   for(const t of [-4.6,-2.4,0,1.8])m.hoop(thick*1.25,.05,'rope',{x:sx*t,y:up-.05,z:sz*t,rx:Math.PI/2,ry:Math.atan2(sx,sz)},fine?12:8,4);
   for(const t of [-3.6,1.0]){for(const s of [-1,1])m.sheet(1,4,(u,v)=>[sx*t+sz*s*.10+(u-.5)*.26*sx+(Math.round(v*4)%2)*.12*sx,up-.25-v*.5,sz*t-sx*s*.1+(u-.5)*.26*sz+(Math.round(v*4)%2)*.12*sz],'paper');}

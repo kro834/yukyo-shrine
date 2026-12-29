@@ -30,7 +30,7 @@ export function* raiseCeilings(kit:Kit):Generator<void>{
     // Heights above a deck are cut by the kit against the height before the lift, so everything here is written from zero.
     kit.level(0);
     if(rock&&!deck){for(const p of list){rocks(kit,p,y);yield;}continue;}
-    let n=0;for(const r of joined(list.flatMap(p=>[...squaresOf(p,2)]),2)){const s=new Sheet();s.level(r,y,false);s.into(kit,deck?'dark':key,deck?undefined:key==='parallelWindow'?.5:.38);if(++n%10===0)yield;}
+    let n=0;for(const r of [false,true].flatMap(bare=>joined(list.filter(p=>open.has(p.x+','+p.z)===bare).flatMap(p=>[...squaresOf(p,2)]),2))){const s=new Sheet();s.level(r,y,false);s.into(kit,deck?'dark':key,deck?undefined:key==='parallelWindow'?.5:.38);if(++n%10===0)yield;}
     // The roof of a bridge reaches up to where the beams of a deck would hang.
     for(const p of list){if(p.bridge&&deck)continue;if(deck)beams(kit,p);else if(stage==='ultrareal')mullions(kit,p,y);else coffer(kit,p,y);yield;}
   }

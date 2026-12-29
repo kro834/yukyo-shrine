@@ -241,7 +241,7 @@ export function buildCell(kit:Kit,c:Cell){
   const drawn=planned(c),way=drawn?wayOf(kit,c):null;
   // What ends at floor level in the cells of these two places is their floor: a bridge has its own, and a steep climb gets treads of the same stuff.
   const bare=drawn&&(c.section==='bridge'||steep(kit,c)),shell=():Kit['add']=>{let floor=false;return !bare?add:(g,m)=>{g.computeBoundingBox();if(Math.abs(g.boundingBox!.max.y-.02)>.04){add(g,m);return;}g.dispose();if(!floor&&c.section!=='bridge')buildTreads(kit,c,m);floor=true;};};
-  if(hotel){if(bare&&c.section!=='bridge')buildTreads(kit,c,floorOf(hotelArea(c.kind)));raiseHotelCell(kit,c,{open:way?.open,bare,runner:c.section==='bridge'&&!steep(kit,c),ceiling:c.h<8});raiseHotelSides(kit,c.x,c.z);if(way)buildSteps(kit,c,way);return;}
+  if(hotel){if(bare&&c.section!=='bridge')buildTreads(kit,c,floorOf(hotelArea(c.kind)));raiseHotelCell(kit,c,{open:way?.open,bare,ceiling:c.h<8});raiseHotelSides(kit,c.x,c.z);if(way)buildSteps(kit,c,way);return;}
   if(mountain){buildMountainCell(kit,c);return;}
   if(parallel){layCell(kit,c);if(way){buildSteps(kit,c,way);return;}
     // Where a lower room opens into this one, the step between the two ceilings would show the void above it.

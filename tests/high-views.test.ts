@@ -95,7 +95,7 @@ for(const [stage,seed] of VIEWS)test(`from the towers of ${stage} ${seed} nobody
   const {rays,holes,bad}=look(stage,seed),ours=bad.filter(b=>b.startsWith('back')&&b.includes(' mine '));assert.ok(rays>1500,'eyes: '+rays);
   assert.equal(holes,0,bad.find(b=>b.startsWith('hole')));
   // Two walls that meet at a corner stand two centimetres before their edges: a ray in five hundred finds the joint.
-  assert.ok(ours.length<=rays*.002+(stage==='abyss'?rays*.02:0),`${ours.length} of ${rays}: ${ours[0]}`);
+  assert.ok(ours.length<=rays*.002,`${ours.length} of ${rays}: ${ours[0]}`);
 });
 test('the roofs are there for the towers alone: whoever walks below never gets one of them drawn, and they keep their budget',()=>{
   for(const [stage,seed] of [['shrine',1],['error',17],['circus',5],['outer',2],['parallel',1]] as const)for(const mobile of [false,true]){

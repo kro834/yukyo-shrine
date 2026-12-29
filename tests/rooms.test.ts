@@ -41,7 +41,7 @@ test('every sentence takes the crossings that the first furniture took, and noth
   }
 });
 test('a way of a metre and twenty leads from every door to every other and to the middle, in every room',()=>{
-  for(const s of SCENES)for(const size of SIZES){if(s.large&&size[0]+size[1]<7)continue;for(const main of [0,1] as const){const {boxes}=lay(s.stages[0],s.ground,size,s.id,main,true);assert.ok(open(boxes,...size),`${s.id}, ${size.join(' by ')}`);}}
+  for(const s of SCENES)for(const size of SIZES){if(s.large&&size[0]+size[1]<7)continue;for(const main of [0,1] as const){const {boxes}=lay(s.stages[0],s.ground,size,s.id,main,true);assert.ok(open(boxes,size[0],size[1]),`${s.id}, ${size.join(' by ')}`);}}
 });
 test('a room costs no more than nine thousand triangles, on a phone four thousand, and has one lamp',()=>{
   const dear:string[]=[];let sum=0,small=0,n=0;

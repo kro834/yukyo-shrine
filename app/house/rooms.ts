@@ -7,7 +7,7 @@ import {buildMountainRoom} from '../mountain-scenery.ts';
 import {furnishRoom} from '../parallel/room.ts';
 import {buildCircusRoom} from '../circus-rooms.ts';
 import {propFootprint,type ScannedPlacement} from '../scanned-props.ts';
-import {buildChest,secondPiece} from './stores.ts';
+import {secondPiece} from './stores.ts';
 import {furnish} from '../rooms/index.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import type {Kit} from '../build-kit.ts';
@@ -48,6 +48,7 @@ export function buildRoom(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
   if(parallel){furnishRoom(kit,room,altarRoom);return;}
   if(mountain){buildMountainRoom(kit,room,altarRoom);return;}
   if(circus){buildCircusRoom(room,add,block,circusFixture,altarRoom);return;}
+  // Shrine, outer land, abyss and the broken stage tell a sentence in every room; from here on the concert hall furnishes its own.
   if(furnish(kit,room,altarRoom))return;
   if(room.themeId){kit.roomProps=room.themeId.startsWith('orchestra-');buildHorrorArea(room,{box,cylinder,fixture,block,jar,second:(x,z,w,d,h)=>{const number=Number(room.id.slice(-2)),piece=secondPiece(number);piece?.(kit,{x,z,w,d,h,seed:kit.seed^number*7919});return !!piece;}},altarRoom);kit.roomProps=false;if(gothic&&!altarRoom)overhead(kit,room);return;}
   if(altarRoom)return;
@@ -67,11 +68,9 @@ export function buildRoom(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
         const stand=side>0?secondPiece(number):null,size={x,z,w:foot.maxX-foot.minX,d:foot.maxZ-foot.minZ,h:foot.maxY!,seed:kit.seed^number*7919};
         if(kind==='vase')block(x,z,.46,.46,.82);
         obstacles.push(foot);
-        // Carved chairs belong to the concert hall; a storehouse keeps its things in chests and sealed jars.
-        if(kind==='vase'){if(stand)stand(kit,{...size,w:.46,d:.46});else{box(x,.42,z,gothic?.46:.55,.8,gothic?.46:.55,'wood');if(gothic)scannedPlacements.push(placement);else kit.jar(x,1.16,z);}}
+        if(kind==='vase'){if(stand)stand(kit,{...size,w:.46,d:.46});else{box(x,.42,z,.46,.8,.46,'wood');scannedPlacements.push(placement);}}
         else if(stand)stand(kit,size);
-        else if(gothic)scannedPlacements.push(placement);
-        else buildChest(kit,size);
+        else scannedPlacements.push(placement);
         continue;
       }
       const maxY=theme===2?room.h:theme===0?3:theme===5?.8:2.3,stand=side>0&&theme!==2?secondPiece(number):null;

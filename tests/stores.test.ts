@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {buildChest,buildCrates,buildShroud,secondPiece,shroudGeometry,type Stored} from '../app/house/stores.ts';
+import {buildCrates,buildShroud,secondPiece,shroudGeometry,type Stored} from '../app/house/stores.ts';
 import type {Kit} from '../app/build-kit.ts';
 
 const PLACES:Stored[]=[[1.6,.8,1.9],[.9,1.8,2.1],[1.4,1.1,.7],[2.2,.7,1.2],[.75,.75,1.5]].map(([w,d,h],i)=>({x:3+i,z:-7-i*2,w,d,h,seed:41+i*17}));
@@ -11,7 +11,7 @@ const bench=(mobile=false)=>{const parts:THREE.BufferGeometry[]=[],add=(g:THREE.
 const extent=(parts:readonly THREE.BufferGeometry[])=>{const box=new THREE.Box3();for(const g of parts){g.computeBoundingBox();box.union(g.boundingBox!);}return box;};
 
 void test('whatever is put away stays in the box that stops a body and a look',()=>{
- for(const build of [buildShroud,buildCrates,buildChest])for(const p of PLACES)for(const seed of [p.seed,p.seed+1,p.seed+2]){
+ for(const build of [buildShroud,buildCrates])for(const p of PLACES)for(const seed of [p.seed,p.seed+1,p.seed+2]){
   const {parts,kit}=bench();build(kit,{...p,seed});const b=extent(parts),slack=.012;
   assert.ok(b.min.x>=p.x-p.w/2-slack&&b.max.x<=p.x+p.w/2+slack&&b.min.z>=p.z-p.d/2-slack&&b.max.z<=p.z+p.d/2+slack,build.name+' leaves its place');
   assert.ok(b.min.y>=-.001&&b.min.y<.02&&b.max.y<=p.h+.02,build.name+' stands from '+b.min.y+' to '+b.max.y+' of '+p.h);

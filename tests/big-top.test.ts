@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {UNDER_CANVAS} from '../app/corridor-plans.ts';
+import {raiseEaves} from '../app/house/eaves.ts';
 import {raiseBigTop} from '../app/house/big-top.ts';
 import {bays,raiseBackstage} from '../app/house/big-top-backstage.ts';
 import {programme,raiseCrossings} from '../app/house/big-top-ring.ts';
@@ -114,5 +115,12 @@ test('nothing that wears a face or a coat can be taken for somebody: jackets han
     for(const p of red)assert.ok(p.min[1]>1.1,`${seed}: a jacket down to ${p.min[1].toFixed(2)}`);
     const {row}=dollsAt(seed,8),seat=SEATS.row(row).y,wood=raised('circus',seed,kit=>raiseSeats(kit,seed,wedges)).pieces.filter(p=>p.material==='outdoorTimber');assert.equal(wood.length,18);
     for(const p of wood)assert.ok(p.min[1]>seat&&p.max[1]<seat+.72,`${seed}: a doll of ${(p.max[1]-seat).toFixed(2)} m`);
+  }
+});
+test('no roof of a house stands through the cloth of the big top',()=>{
+  // The wall and its hood look out over the gardens; whatever reaches a metre into the tent up there would be seen from the ring.
+  for(const seed of SEEDS)for(const p of raised('circus',seed,raiseEaves).pieces){
+    const x=(p.min[0]+p.max[0])/2,z=(p.min[2]+p.max[2])/2;if(!circusCentral(x,z)||p.max[1]<3)continue;
+    const inside=Math.max(Math.min(Math.abs(p.min[0]),Math.abs(p.max[0])),Math.min(Math.abs(p.min[2]),Math.abs(p.max[2])));assert.ok(inside>32.9,`${seed}: ${p.material} ${p.min.map(v=>v.toFixed(2))} … ${p.max.map(v=>v.toFixed(2))}`);
   }
 });

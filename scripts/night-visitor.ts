@@ -35,6 +35,8 @@ export class Visitor{
   this.random=seededRandom((Math.imul(seed,7919)^0xabc^who.length*0x51d)>>>0);this.last=new Last(this);
  }
  get p():Position{return this.world.camera.position;}
+ /** The room he stands in, by storey and number, as `entered` keeps it. */
+ get inRoom():string|null{return this.room?this.here+':'+this.room:null;}
  /** What he is about, in more words: for the list of stands. */
  get doing(){const e=this.errand,n=e?.route[0],m=n===undefined?e?.end:middle(n);return this.mood+(e?` ${e.kind} ${e.route.length} cells`+(m?` to ${m.x.toFixed(0)},${m.z.toFixed(0)}`:''):'')+(this.feet.stuck>.3?' held':'');}
 

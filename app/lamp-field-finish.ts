@@ -88,6 +88,9 @@ function lightLoop(sag:boolean,lift:number|null){
  // Most lights miss most pixels: skip the reflection model where a light contributes nothing.
  let chunk=begin.split(direct).join('if ( directLight.visible ) { '+direct+' }');
  const must=(from:string,to:string)=>{if(!chunk.includes(from))throw new Error('three light chunk changed: '+from.slice(0,60));chunk=chunk.replace(from,to);};
+ // A joint or a rounded arris can bend a normal past the eye. There the reflection model divides by nothing and one pixel shines like
+ // a lamp: these were the rows of white dots along edges and between paving stones. No surface one sees looks away from the eye.
+ must('normalize( vViewPosition );','normalize( vViewPosition );float lampTurned=dot(geometryNormal,geometryViewDir);if(lampTurned<.08)geometryNormal=normalize(geometryNormal+geometryViewDir*(.08-lampTurned));');
  must('IncidentLight directLight;',`IncidentLight directLight;
  vec3 lampAt=cameraPosition+(vec4(geometryPosition,0.0)*viewMatrix).xyz,lampFace=(vec4(nonPerturbedNormal,0.0)*viewMatrix).xyz,lampFrom=lampAt+lampFace*.36;
  // Read on the lit side of the surface, never inside the wall it belongs to.
@@ -141,7 +144,7 @@ export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/**
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
 export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
- composeFinish(material,'lamp-field-v9'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+ composeFinish(material,'lamp-field-v10'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
   Object.assign(shader.uniforms,uniforms);const kind=sag+'|'+lift;let loop=patched.get(kind);if(!loop)patched.set(kind,loop=lightLoop(sag,lift));
   // A shade finish that ran before this one asks how brightly the lamp inside burns.
   const shade=shader.fragmentShader.includes('LAMP_SHADE');

@@ -6,7 +6,6 @@ import type {StageId} from '../stage-profile.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import {EAVE,buildDeck,buildHood,buildRoof,cellUnderDeck,crest,free,openLane,openSides,roofedCells,roofedStage,sheets,vacant,type HoodEnd,type HoodSkin,type Layout,type OpenEdge,type Point,type RoofSkin} from './bridges.ts';
-import {circusCentral} from '../circus-scenery.ts';
 import {edgeFrame,type EdgeFrame} from './frame.ts';
 export {roofedCells};
 
@@ -45,8 +44,7 @@ export function* raiseRails(kit:Kit):Generator<void>{
       if(edge.bay!=='mouth'||cell.section!=='bridge')buildFoot(kit,bay);
     }
     if(cell.sky&&cell.lamp&&own)buildAndon(kit,edgeFrame(kit,cell.x,cell.z,own[0].dir),own[0].bay==='rail');
-    // Under the big top the canopy is the roof: the ends of another one stood through the cloth as pale corners.
-    if(cover&&!(stage==='circus'&&circusCentral(cell.x*4,cell.z*4)))buildRoof(kit,cover,skin);
+    if(cover)buildRoof(kit,cover,skin);
     kit.level(0);yield;
   }
 }

@@ -137,9 +137,9 @@ function* natural(o:Bow){
   const count=Math.round(L/(fine?.62:1.2)),sides=fine?6:4;
   for(const s of [-1,1])for(let i=0;i<count;i++){
     const tall=random()*random(),wide=random(),inward=random()*.1,turn=random()*2-1;if(wide<.24)continue;
-    const u=-L/2+L*(i+.5)/count+turn*.12,l=.16+wide*wide*.42,d=.15+wide*.1,h=.16+l*.45+tall*.4,z=s*(1.66+inward),y=H(Math.max(-L/2,Math.min(L/2,u)))-.08,ring=(k:number,f:number,up:number):P3=>{const a=k/sides*Math.PI*2+turn;return [u+Math.cos(a)*l*f+(up>.1?turn*.07:0),y+up*(1+.22*Math.sin(a*2+turn*5)),z-Math.sin(a)*d*f];};
-    for(let k=0;k<sides;k++){b.quad('rock',ring(k,1,0),ring(k+1,1,0),ring(k+1,.86,h*.6),ring(k,.86,h*.6));b.quad('rock',ring(k,.86,h*.6),ring(k+1,.86,h*.6),ring(k+1,.42,h),ring(k,.42,h));}
-    for(let k=1;k+1<sides;k+=2)b.quad('rock',ring(0,.42,h),ring(k,.42,h),ring(k+1,.42,h),ring(Math.min(k+2,sides),.42,h));
+    const u=-L/2+L*(i+.5)/count+turn*.12,l=.2+wide*wide*.45,d=.17+wide*.1,h=.1+l*.42+tall*.12,z=s*(1.66+inward),y=H(Math.max(-L/2,Math.min(L/2,u)))-.08,ring=(k:number,f:number,up:number):P3=>{const a=k/sides*Math.PI*2+turn;return [u+Math.cos(a)*l*f+(up>.1?turn*.07:0),y+up*(1+.1*Math.sin(a+turn*5)),z-Math.sin(a)*d*f];};
+    for(let k=0;k<sides;k++){b.quad('rock',ring(k,1,0),ring(k+1,1,0),ring(k+1,.9,h*.62),ring(k,.9,h*.62));b.quad('rock',ring(k,.9,h*.62),ring(k+1,.9,h*.62),ring(k+1,.55,h),ring(k,.55,h));}
+    for(let k=1;k+1<sides;k+=2)b.quad('rock',ring(0,.55,h),ring(k,.55,h),ring(k+1,.55,h),ring(Math.min(k+2,sides),.55,h));
   }
   b.done();yield;lamps(o,'steel','steel','#8fd0c4');if(o.W<-1.2)banks(o,'rock');moat(o,'rock',null);
 }

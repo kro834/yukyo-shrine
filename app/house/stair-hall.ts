@@ -35,7 +35,7 @@ export function* raiseStairHall(kit:Kit){
   yield* buildRailings(kit,L);yield;yield* buildScreens(kit,L,upperPartitions);yield* buildUpperWalls(kit,L);yield;
   for(const s of STAIRS)yield* buildFlight(kit,L,s);
   yield* buildVoidRoof(kit,L);yield* buildHanging(kit,L);
-  buildNeckGate(kit,L);yield;yield* buildGoods(kit,L);buildHallLamps(kit,L);yield;
+  buildNeckGate(kit,L);yield;yield* buildGoods(kit,L);yield* buildHallLamps(kit,L);yield;
   kit.ground=held.ground;kit.floor=held.floor;
 }
 /** The boards of the gallery. The first cell of the way to the decks brings its own. */
