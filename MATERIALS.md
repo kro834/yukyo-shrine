@@ -32,7 +32,7 @@
 
 ## 自作の素材
 
-- `public/cedar.png`、`public/weathered-concrete.png`、`public/rusted-steel.png` は、このゲームのために生成した質感の絵です。梁、石材、設備の金具に使っています。
+- `public/cedar.webp`、`public/weathered-concrete.webp`、`public/rusted-steel.webp` は、このゲームのために生成した質感の絵です。梁、石材、設備の金具に使っています。
 - `public/relics/` と `public/ui/relics.webp` は、`scripts/bake-relics.mjs` が描く勾玉、鈴、御札、鏡、手記の絵と、画面用の肖像です。もとの形と色は `app/relics/` と `scripts/relic-paint.ts` にあり、同じソースからは同じ絵ができます。変更したら必ず焼き直してください。試験がソースのハッシュを照合します。
 - 建物、庭、影の体、顔、衣、空と月と雲は、すべてコードが組み立てる形と陰影です。写真や、ほかのゲームの画像は使っていません。
 - 書体は Noto Sans JP と Noto Serif JP から、使う文字だけを抜き出したものです（SIL Open Font License 1.1）。作り方は [public/fonts/SOURCES.md](public/fonts/SOURCES.md) にあります。文言を足したら `scripts/build-game-fonts.py` で作り直してください。

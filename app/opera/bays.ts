@@ -54,7 +54,7 @@ export function* planBays(kit:Kit):Generator<void>{
   for(const c of layout.cells){
     if(++seen%800===0)yield;if(!c.lamp||!planned(c)||!covered(kit,c)||c.h<3.6||!(c.section==='corridor'||c.section==='climb'||c.section==='lane'||c.section==='gallery'))continue;
     const way=wayOf(kit,c);if(way.lined||way.run<0&&way.out<0||styleOf(seed,buildingAt(c.x,c.z))==='wings')continue;
-    const free=([0,1,2,3] as Dir[]).filter(d=>{const s=sides.get(sideKey(c.x,c.z,d));return !!s&&!ends.has(sideKey(c.x,c.z,d))&&!fitted(s)&&!(s.outer&&litWall(layout,s.w));});
+    const free=([0,1,2,3] as Dir[]).filter(d=>{const s=sides.get(sideKey(c.x,c.z,d));/* A side with a door is a way: nothing hangs before it. */return !!s&&!way.open[d]&&!ends.has(sideKey(c.x,c.z,d))&&!fitted(s)&&!(s.outer&&litWall(layout,s.w));});
     if(free.length)plan.sconces.set(cellKey(c.x,c.z),free[mod(Math.floor((c.x+c.z)/3),free.length)]);
   }
   yield;

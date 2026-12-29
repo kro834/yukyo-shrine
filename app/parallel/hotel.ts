@@ -30,7 +30,7 @@ function porch(f:Face){
   f.wall('parallelVelvet',{w:1.5,y0:0,y1:2.5,d:.40,back:OAK,reveal:OAK});above(f);f.stops(OAK,.16,.014);const d=Math.min(f.deep,.4);
   for(const s of [-1,1]){f.strip(s*1.37,.52,.004,1.24,.92,OAK);f.box(s*1.37,HIP,.03,1.24,.05,.03,OAK,f.IN|4|8);f.strip(s*.79,1.27,.02,.08,2.54,BRASS);}f.strip(0,2.54,.02,1.66,.08,BRASS);
   flushDoor(f,0,-d,OAK,2.16,.98);plate(f,0,1.72,-d+.042);f.box(0,.006,-.02,1.2,.012,.34,'parallelCarpet',4|f.IN);
-  if(f.bay.chance<.5){f.box(.42,.05,-.05,.42,.02,.28,BRASS,4|f.IN);f.put(new THREE.CylinderGeometry(.09,.05,.07,f.fine?12:7),.36,.095,-.17,'hotelPorcelain');f.put(new THREE.CylinderGeometry(.10,.12,.10,f.fine?12:7),.54,.11,-.2,BRASS);}
+  if(f.bay.chance<.5){f.box(.42,.05,-.05,.42,.02,.28,BRASS,4|f.IN);f.put(new THREE.CylinderGeometry(.09,.05,.07,f.fine?12:7),.36,.095,-.17,'parallelCeiling');f.put(new THREE.CylinderGeometry(.10,.12,.10,f.fine?12:7),.54,.11,-.2,BRASS);}
   for(const s of [-1,1])candle(f,s*.62,1.86,-.10);f.glow(-.62,1.98,.24,'#e8c49c');
 }
 /** A mirror over a console. It has gone dim enough to show nothing that stands before it. */
@@ -39,7 +39,7 @@ function mirror(f:Face){
   for(const s of [-1,1]){f.strip(s*1.55,.55,.004,.9,.82,OAK);f.box(s*1.55,HIP,.03,.9,.05,.03,OAK,f.IN|4|8);}
   f.strip(0,1.72,-d+.012,1.36,1.62,BRASS);f.strip(0,1.72,-d+.016,1.22,1.48,faultOf(f.seed)==='turned'?'planks':'hotelGlass');if(faultOf(f.seed)==='turned')for(const s of [-1,1])f.strip(s*.3,1.72,-d+.02,.07,1.48,OAK);
   f.solid(0,.80,-.02,1.9,.05,d-.04,'parallelTiles');f.box(0,.71,-.03,1.8,.12,.02,OAK,f.IN|8);for(const s of [-1,1])f.solid(s*.82,.40,-.06,.05,.76,.05,BRASS);
-  const n=f.fine?14:8;f.put(new THREE.LatheGeometry([[.05,0],[.10,.10],[.07,.22],[.035,.32],[.05,.36]].map(([x,y])=>new THREE.Vector2(x,y)),n),.52,.825,-.18,'hotelPorcelain');
+  const n=f.fine?14:8;f.put(new THREE.LatheGeometry([[.05,0],[.10,.10],[.07,.22],[.035,.32],[.05,.36]].map(([x,y])=>new THREE.Vector2(x,y)),n),.52,.825,-.18,'parallelCeiling');
   f.put(new THREE.CylinderGeometry(.12,.17,.24,n,1,true),-.55,1.24,-.18,'light');f.put(new THREE.CylinderGeometry(.03,.05,.30,n),-.55,.97,-.18,BRASS);f.glow(-.5,1.42,.24,'#e8c49c');
 }
 /** Curtains that do not quite meet. What stands behind them is neither day nor a street lamp. */
@@ -61,7 +61,7 @@ function lift(f:Face){
 function settee(f:Face){
   f.wall('parallelVelvet',{w:2.7,y0:0,y1:2.6,d:.62,back:'parallelVelvet',reveal:OAK});above(f);f.stops(OAK,.16,.014);const d=Math.min(f.deep,.62),n=f.fine?6:3,w=2.5/n;
   f.solid(0,.20,-.05,2.56,.30,d-.08,OAK);f.solid(0,.40,-.03,2.52,.13,d-.06,'circusRed');for(let i=0;i<n;i++)f.solid(-1.25+(i+.5)*w,.80,-d+.13,w-.025,.62,.11,'circusRed');f.solid(0,1.14,-d+.15,2.6,.06,.15,OAK);
-  const back=faultOf(f.seed)==='turned';f.solid(-.25,1.82,-d+.05,1.0,.72,.05,BRASS);f.strip(-.25,1.82,-d+.054,.88,.60,back?'planks':'hotelGlass');if(back){f.strip(-.25,1.82,-d+.058,.05,.60,OAK);f.strip(-.25,1.82,-d+.058,.88,.05,OAK);}
+  const back=faultOf(f.seed)==='turned';f.solid(-.25,1.82,-d+.05,1.0,.72,.05,BRASS);f.strip(-.25,1.82,-d+.054,.88,.60,back?'planks':'black');if(back){f.strip(-.25,1.82,-d+.058,.05,.60,OAK);f.strip(-.25,1.82,-d+.058,.88,.05,OAK);}
   f.put(new THREE.CylinderGeometry(.11,.17,.25,f.fine?14:8,1,true),1.02,1.62,-.28,'light');f.pipe(1.02,1.0,-.28,.014,1.1,false,BRASS);f.glow(1.0,1.80,.22,'#e8c49c');
 }
 /** On a climb, and where the wall is shared: the same cloth, and between two panels a lamp that lies flat. */

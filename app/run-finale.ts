@@ -1,6 +1,7 @@
 import {enemyDirection} from './enemy-direction.ts';
-import {RITE_CALL,ringScale} from './enemy-traits.ts';
+import {RITE_CALL,ringScale,type FinaleKind} from './enemy-traits.ts';
 import {collectionReady} from './goal-rules.ts';
+import type {Position} from './movement.ts';
 import type {Altar} from './run-altar.ts';
 import type {Finds} from './run-finds.ts';
 import type {Ground} from './run-ground.ts';
@@ -9,10 +10,12 @@ import type {RunProgress} from './run-progress.ts';
 import {apart,type Moment,type Place} from './run-state.ts';
 import type {Tools} from './run-tools.ts';
 import {RITE_RADIUS,RITE_SECONDS} from './shrine-goal.ts';
-/** Seconds in which the last pursuer only stirs: the first time, and again once the gate is open. */
+import {dollWaking,type Homeward} from './waking.ts';
+/** Seconds in which the last pursuer only stirs: the first time, and whenever it comes back. */
 const OMEN=6,REARMED=4;
-/** After a capture it stays away for so long. */
-const GRACE=12;
+/** After a capture it stays away for so long: `last` when it was the one that caught him, by the mode of the night. Three of these seconds
+ * lie under the words of the capture. */
+const GRACE={other:12,last:{gallery:0,normal:6,hard:5,nightmare:4}} as const;
 /** So long the pursuer kneels at each breath of the rite. */
 const KNEEL=1.2;
 /** The house opens its doors more slowly than a hand. */
@@ -23,6 +26,10 @@ const NOWHERE={x:10000,z:10000};
 /** The last night: the pursuer that rises with the last bead, the rite in the ring, the open gate. */
 export function createFinale({camera,enemies,goal,mirrors,random,cues,search,works,layout,doors}:Place,now:Moment,{run,ground,night,tools,finds,altar}:{run:RunProgress;ground:Ground;night:RunNight;tools:Tools;finds:Finds;altar:Altar}){
   let grace=0,risen=0,ward=false,wasActive=false;
+  /** Captures in a row in this last night, and the least that was ever left of the way when one happened: it never grows again. */
+  let times=0,left=Infinity,wayHome:((p:Position)=>number)|null=null;
+  /** Metres of the way home from a point, measured from where one offers: the altar's own cell is filled by its body. */
+  const homeFrom=()=>wayHome??=enemies.pathsTo(dollWaking(goal.altar),0);
   const total={blue:0,red:0,gold:0},ring={center:goal.altar,radius:RITE_RADIUS,scale:1,call:1};
   const inRing=()=>Math.abs(now.elevation)<.4&&apart(camera.position,goal.altar)<RITE_RADIUS;
   const complete=()=>{const held=finds.inHand();total.blue=held.blue+goal.blueOffered;total.red=held.red+goal.redOffered;total.gold=held.gold+goal.goldOffered;return collectionReady(total);};
@@ -39,9 +46,12 @@ export function createFinale({camera,enemies,goal,mirrors,random,cues,search,wor
     }
     if(near&&near.distance<LEAF_HEARD)cues.push({kind:'mechanism',house:{what:'leaf',distance:near.distance,angle:near.angle}});
   };
+  /** Whoever rose first comes back for the rest of the night. The number is drawn all the same: two at every rising, as the stream expects. */
+  let foe:FinaleKind|null=null;
   const rise=()=>{
-    const omen=risen++&&goal.unlocked?REARMED:OMEN;
-    cues.push({kind:'finale',foe:enemies.beginFinale(camera.position,now.elevation,random,omen,goal.altar)});
+    let drawn=0;const again=()=>{const n=random();return foe&&!drawn++?foe==='hatred'?0:.99:n;};
+    const omen=risen++&&(goal.unlocked||times)?REARMED:OMEN;
+    foe=enemies.beginFinale(camera.position,now.elevation,again,omen,goal.altar,homeFrom());cues.push({kind:'finale',foe});
     cues.push({kind:'bell',beat:'toll',count:omen>=OMEN?3:2});
     night.finaleBegins();works?.finale();openRooms();mirrors.grant(2);ward=tools.bag.grant('ward')>0;run.settle();altar.sync();finds.finaleBegan();search.finale(camera.position);
   };
@@ -70,14 +80,19 @@ export function createFinale({camera,enemies,goal,mirrors,random,cues,search,wor
       goal.update(dt,now.mode==='gallery'?NOWHERE:camera.position,now.elevation,enemies.finalKind?live:0);ground.refresh();
       if(goal.completed)cues.push({kind:'clear'});
       // The ring outlasts the rite until the visitor is through the gate: it needs a second to open, and most would be caught before it.
-      if(goal.unlocked&&enemies.finalKind){ring.scale=ringScale(enemies.finalKind,enemies.difficulty.speed);ring.call=goal.riteActive?RITE_CALL:1;enemies.ring=ring;}else enemies.ring=null;
+      if(goal.unlocked&&enemies.finalKind){ring.scale=ringScale(enemies.finalKind,enemies.difficulty.speed);ring.call=goal.riteActive&&inRing()?RITE_CALL:1;enemies.ring=ring;}else enemies.ring=null;
       const active=goal.riteActive;
       if(active!==wasActive)cues.push({kind:'rite',beat:active?'start':'complete'});else if(active&&Math.floor(goal.rite)>second)cues.push({kind:'rite',beat:'tick'});
       wasActive=active;
       if(enemies.finalKind&&goal.breath>breath)breathe(goal.breath as 1|2|3);
     },
-    captured(){grace=GRACE;},
-    reset(){grace=risen=0;ward=wasActive=false;},
+    /** `at`: where the last pursuer caught him, null if it was anybody else. What comes back says where he may wake: on the way home. */
+    captured(at:(Position&{floor:number})|null=null):Homeward|null{
+      grace=at?GRACE.last[now.mode]:GRACE.other;if(!at)return null;
+      times++;const walk=homeFrom();if(at.floor<1)left=Math.min(left,walk(at));
+      return {walk,left,reach:at.floor<1?enemies.pathsTo(at,0):null,times,mode:now.mode};
+    },
+    reset(){times=0;left=Infinity;foe=null;grace=risen=0;ward=wasActive=false;},
   };
 }
 export type Finale=ReturnType<typeof createFinale>;

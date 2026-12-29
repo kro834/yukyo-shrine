@@ -7,7 +7,7 @@ function logs(b:Bay,hole?:Hole){
   const {s,low}=b,[a,z]=reach(b),bulge=Math.min(.055,b.u-b.near-.02),n=Math.round(b.top/LOG);
   const wall=(t0:number,t1:number,y0:number,y1:number)=>{
     if(t1-t0<.02||y1-y0<.02)return;if(low){s.face('planks',t0,t1,y0,y1,b.u);return;}
-    for(let i=0;i<n;i++){const lo=Math.max(y0,i*b.top/n),hi=Math.min(y1,(i+1)*b.top/n);if(hi-lo<.03)continue;const m=(lo+hi)/2,c=((i*37+(b.v>>4))%9)/9,k=(t:number)=>.02+(t+2.2)*.21,uv=(e:number,f:number)=>[[k(t0),e],[k(t1),e],[k(t1),f],[k(t0),f]],v=c*.86+.03;
+    for(let i=0;i<n;i++){const lo=Math.max(y0,i*b.top/n),hi=Math.min(y1,(i+1)*b.top/n);if(hi-lo<.03)continue;const m=(lo+hi)/2,c=((i*37+(b.v>>>4))%9)/9,k=(t:number)=>.02+(t+2.2)*.21,uv=(e:number,f:number)=>[[k(t0),e],[k(t1),e],[k(t1),f],[k(t0),f]],v=c*.86+.03;
       s.quad('wood',[t0,lo,b.u],[t1,lo,b.u],[t1,m,b.u-bulge],[t0,m,b.u-bulge],uv(v,v+.045));s.quad('wood',[t0,m,b.u-bulge],[t1,m,b.u-bulge],[t1,hi,b.u],[t0,hi,b.u],uv(v+.045,v+.09));}
   };
   if(!hole){wall(a,z,0,b.top);return;}wall(a,hole[0],0,b.top);wall(hole[1],z,0,b.top);wall(hole[0],hole[1],0,hole[2]);wall(hole[0],hole[1],hole[3],b.top);

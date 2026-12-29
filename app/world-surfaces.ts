@@ -38,9 +38,9 @@ export function dressSurfaces({stage,mats,anisotropy,mobile,lit,lampUniforms,flo
   if(hotel)surfaces.preserveBaseFinish(mats.hotelBulb,mats.hotelLampShade);
   const linenTargets=hotel?[mats.hotelLinen,mats.hotelShade,mats.hotelLampShade]:circus?[mats.circusRed,mats.circusIvory]:gothic?[mats.linen]:[mats.tatamiTrim,mats.linen];
   if(linenTargets.length)surfaces.add('/materials/textile/rough_linen_diff_1k.jpg',linenTargets,{normal:'/materials/textile/rough_linen_nor_gl_1k.jpg',roughness:'/materials/textile/rough_linen_rough_1k.jpg',repeat:[1/.2707081393,1/.2712999880],normalStrength:.4,preserveFinish:true,lowSize:256,ultra:{full:'/materials/textile/rough_linen_diff_2k.jpg',normal:'/materials/textile/rough_linen_nor_gl_2k.jpg',roughness:'/materials/textile/rough_linen_rough_2k.jpg'}});
-  surfaces.add('/cedar.png',[mats.red],{bump:.003,tint:gothic?'#462129':undefined});
-  surfaces.add('/weathered-concrete.png',[mats.stone],{bump:.014,tint:'#aaa9a2'});
-  surfaces.add('/rusted-steel.png',[mats.steel],{bump:.008,tint:stage==='abyss'?'#8e9693':'#aab4b2'});
+  surfaces.add('/cedar.webp',[mats.red],{bump:.003,tint:gothic?'#462129':undefined});
+  surfaces.add('/weathered-concrete.webp',[mats.stone],{bump:.014,tint:'#aaa9a2'});
+  surfaces.add('/rusted-steel.webp',[mats.steel],{bump:.008,tint:stage==='abyss'?'#8e9693':'#aab4b2'});
   const photographic=(id:string,targets:THREE.MeshStandardMaterial[],tint:string|undefined,preserveFinish=false,normalStrength=1)=>surfaces.add('/materials/'+id+'_diff.jpg',targets,{tint,normal:'/materials/'+id+'_nor_gl.jpg',roughness:'/materials/'+id+'_rough.jpg',preserveFinish,normalStrength,ultra:['wood_planks','clay_plaster','rust_coarse_01','cobblestone_floor_001'].includes(id)?{full:'/materials/ultra/'+id+'_diff_2k.jpg',normal:'/materials/ultra/'+id+'_nor_gl_2k.jpg',roughness:'/materials/ultra/'+id+'_rough_2k.jpg'}:undefined});
   mats.planks.color.set('#d8c5ad');mats.wood.color.set('#d9d0c2');mats.dark.color.set('#afa596');
   photographic('wood_planks',[mats.planks,mats.wood,mats.dark,mats.outdoorTimber],gothic?'#847d74':undefined,true,.65);

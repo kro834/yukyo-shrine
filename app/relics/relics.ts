@@ -130,7 +130,7 @@ export function createRelics({stage,phone,lit,offline=false}:{stage:StageId;phon
   },
   step(seconds,e){
    const dt=seconds>last?Math.min(.1,seconds-last):0;last=seconds;eye=e;finds.length=0;
-   shared.relicTime.value=seconds;shared.relicEyes.value=e.eyes;shared.relicPixel.value=relicPixel(e.camera.fov,e.height>0?e.height:720);
+   shared.relicTime.value=seconds;shared.relicEyes.value=e.eyes;shared.relicTorch.value=e.torch;shared.relicPixel.value=relicPixel(e.camera.fov,e.height>0?e.height:720);
    for(const h of hung)show(h,seconds,dt,e);
    if(phone)return;
    for(const l of loose){if(!l.mesh.visible)continue;const near=l.mesh.position.distanceTo(e.camera.position)<(l.near?LOOSE_FAR:LOOSE_NEAR);if(near!==l.near){l.near=near;l.mesh.geometry=relicShape(l.relic,near?'near':'far').ties[l.tie];}}

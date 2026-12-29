@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Enemies,type Enemy,type HearOptions} from '../app/shrine-gameplay.ts';
-import {ATTENTION,fireHear} from '../app/attention.ts';
+import {ATTENTION,FIRE,fireHear} from '../app/attention.ts';
+import {WARDEN_PACE} from '../app/enemy-rules.ts';
 import {freshManner,mannerRules} from '../app/enemy-manner.ts';
 import {bellHear} from '../app/item-bag.ts';
 import type {Cell} from '../app/shrine-layout.ts';
@@ -96,4 +97,7 @@ test('a lit lantern calls one mask, within its reach, and gives it time to arriv
  const e:Enemy=es.actors[1];assert.equal(e.heard,'fire');assert.equal(e.searchBranches,1);assert.ok(Math.abs(e.searchTime-(60/3.3+10))<1e-9);
  assert.equal(call(crowd([130]),fireHear(0,2,1)),0);assert.equal(call(crowd([130]),fireHear(1,2,1)),1);
  assert.equal(call(crowd([10],()=>({kind:'errorWeep'})),fireHear(2,2,1)),0);
+});
+test('whoever stands beside a lantern lets it be: the reading can be read before anybody is there',()=>{
+ const es=crowd([FIRE.least-2,70]);assert.equal(call(es,fireHear(0,2,1)),1);assert.deepEqual(sent(es),[1]);assert.ok(FIRE.least/WARDEN_PACE>=6);
 });

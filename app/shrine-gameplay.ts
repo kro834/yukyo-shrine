@@ -1,4 +1,4 @@
-import {EXTRA_ENEMY_PROFILES,FINALE_BALANCE,FINALE_STUN,RITE_CALL_BEYOND,finaleDistance,finalePhase,finaleSpeed,hatredIntercept,hatredNear,isFinale,stepHatredClock,traitSpeed,type FinaleKind} from './enemy-traits.ts';
+import {EXTRA_ENEMY_PROFILES,FINALE_BALANCE,FINALE_STUN,HUMAN_PACE,RITE_CALL_BEYOND,finaleDistance,finalePhase,finaleSpeed,hatredIntercept,hatredNear,isFinale,stepHatredClock,traitSpeed,type FinaleKind} from './enemy-traits.ts';
 import {BEHIND,GRASP,ROSTER,chaseSpeed,lampEyed,loseSightSeconds,DIP,LISTENER_PACE,RIFT_COOLDOWN,RIFT_SHOWN,SIGNAL,STAND,SWEEP_CONE,SWING,WARDEN_PACE,breakStand,earScale,eyeHeight,flashHeights,foldUp,keepGaze,listenerRound,listening,rushFixed,stepGaze,stopSeconds,swingOver,type Stand} from './enemy-rules.ts';
 import {STARTLE_TURN,freshManner,heading,leaveStop,mannerArrived,mannerLost,mannerSearching,mannerSeen,mannerSpent,mannerSpotted,mannerStands,mannerTired,mannerWeary,stepManner,traceHop,type Manner,type MannerRules} from './enemy-manner.ts';
 import {DIRECTOR,SWEEP_NEAR,type Order} from './encounter-director.ts';
@@ -92,6 +92,8 @@ export const STUN_SECONDS=9;
 export const WAY_PLACES=10000;
 /** Runtime node searches look no farther than this; only one-off setup scans the whole map. */
 export const ROUTE_SEARCH=24;
+/** Metres from the visitor beyond which somebody of the hotel hurries when sent: nobody ever sees them do it. */
+const UNSEEN=40;
 /** Whoever walks so long and so far without leaving a spot of `metres` hangs on a corner, and takes the middle of so many cells to
  * get off it. Seconds alone would turn the slow people of the hotel back before they are clear of the spot, the way alone a
  * final pursuer that rushes against a leaf still opening. */
@@ -102,7 +104,15 @@ const arrives=(e:Enemy,stop:Position,walls:Obstacle[])=>{const d=hypot2(e.positi
 /** Sleepers wake to running or a bell within this distance; a toll never wakes one near or in view of the visitor. */
 export const WAKE_TURN_SECONDS=1,WAKE_HEAR=10,WAKE_CONTACT=1,TOLL_WAKE_DISTANCE=20,HUNT_RADIUS=12;
 /** With a `budget` only so many masks walk toward noise at once; without one every mask in earshot answers. */
-export type HearOptions={radius?:(e:Enemy,rawHearing:number)=>number;scale?:number;limit?:number;search?:(e:Enemy,distance:number)=>number;branches?:number;sameFloor?:boolean;budget?:number;cause?:NoiseCause};
+/** So many metres out of the visitor's way the last pursuer rises. */
+const OFF_WAY=32;
+/** Of the places near him those that are no part of his way home and no short cut to it: whoever goes there and home from there has made a
+ * detour. In a corner of the house there may be none far enough: then the quarter with the longest one. */
+function offTheWay(places:Position[],own:number,left:(p:Position)=>number,reach:(p:Position)=>number):Position[]{
+ const known=places.map(p=>({p,d:reach(p)+left(p)-own})).filter(v=>v.d<Infinity).sort((a,b)=>b.d-a.d),far=known.filter(v=>v.d>=OFF_WAY);
+ return (far.length?far:known.slice(0,Math.ceil(known.length/4))).map(v=>v.p);
+}
+export type HearOptions={/** Metres within which nobody answers. */least?:number;radius?:(e:Enemy,rawHearing:number)=>number;scale?:number;limit?:number;search?:(e:Enemy,distance:number)=>number;branches?:number;sameFloor?:boolean;budget?:number;cause?:NoiseCause};
 export const LOSE_SIGHT_SECONDS=.65;
 /** Writes a point into the one already held: a chase renews its memory sixty times a second. */
 const placed=(into:Position|null|undefined,p:Position):Position=>{if(!into)return {x:p.x,z:p.z};into.x=p.x;into.z=p.z;return into;};
@@ -136,6 +146,12 @@ function rampAt(p:Position,height:number):Transit|undefined{
  for(const s of TRANSITS)if(onRamp(s,p)&&Math.abs(height-(s.low+(p.z-s.minZ)/(s.maxZ-s.minZ)*(s.high-s.low)))<.05)return s;
 }
 function flightOf(p:Position,floor:number):Transit|undefined{for(const s of TRANSITS)if(floor>s.low+1e-6&&floor<s.high-1e-6&&onRamp(s,p))return s;}
+/** Where to for a body whose storey is reached but whose feet still stand in the end of the flight it came by: a step straight on. Otherwise its
+ * own z. To everybody on the storey the flight is a wall, and a body inside of a wall finds neither a way nor a step. */
+function clearOfFlight(p:Position,floor:number):number{
+ for(const s of TRANSITS)if(p.x>s.minX&&p.x<s.maxX){if(floor===s.low&&p.z>s.minZ-RADIUS&&p.z<s.minZ+.1)return s.minZ-1;if(floor===s.high&&p.z<s.maxZ+RADIUS&&p.z>s.maxZ-.1)return s.maxZ+1;}
+ return p.z;
+}
 /** The nearest flight that leads up from, or down from, this storey. */
 function flightFrom(p:Position,floor:number,ascending:boolean):Transit|undefined{
  let best:Transit|undefined,least=Infinity;
@@ -473,7 +489,7 @@ export class Enemies {
       if(e.brain.mode==='stunned'||e.brain.mode==='chase'||e.manner?.phase==='giveup'||mere&&(!engaged(e,nextFloor)&&mannerWeary(e.manner,this.manner,clock)||this.hadEnough(e))||!onLeash(e,position))continue;
       if((opts?.sameFloor||budget!==undefined)&&Math.abs(floorBand(e.floor)-nextFloor)>.3)continue;
       const raw=ENEMY_PROFILES[e.kind].hearing,radius=(opts?.radius?opts.radius(e,raw):raw*balance.sense*(opts?.scale??1))*this.difficulty.sense*this.modifiers.hearing;
-      if(d>radius)continue;
+      if(d>radius||d<(opts?.least??0))continue;
       eligible.push({e,d});
     }
     if(budget!==undefined){
@@ -548,15 +564,16 @@ export class Enemies {
   /** One stunned enemy: the burst body, shared with wards. */
   stunActor(e:Enemy,seconds=STUN_SECONDS){this.den?.leave(e.id);if(e.dormant)this.wake(e);e.brain.stun(seconds);foldUp(e);e.manner=null;e.order=null;e.heard=null;e.riftWindup=0;this.rifts.delete(e.id);e.route=[];e.investigate=null;e.searchBranches=0;e.searchTime=0;e.alert=0;e.suspect=null;e.hunting=0;e.wakeTurn=0;if(isFinale(e.kind)){e.planIn=0;e.waypoint=null;e.flankPoint=null;e.doorWait=0;this.finaleObservation=null;if(e.kind==='wrath')e.traitTime=0;}}
   burst(player:Position&{y?:number},blockers:Obstacle[],floor=0,yaw=0,pitch=0,terrain?:(x:number,z:number)=>number,sleeps=false){let count=0;for(const e of this.actors)if(flashHits({x:player.x,z:player.z,y:player.y??floor+1.5},e.position,floor,e.floor,yaw,pitch,blockers,flashHeights(e.kind),terrain,floor<1&&e.floor<1?this.hill:null)){if(sleeps&&!isFinale(e.kind))this.sleepActor(e);else this.stunActor(e,isFinale(e.kind)?FINALE_STUN:STUN_SECONDS);count++;}return count;}
-  /** An omen delays the pursuer's first move; `avoid` prefers a spawn on the far side from the altar. Two random draws, as before. */
-  beginFinale(player:Position,floor:number,random:()=>number,omenSeconds=0,avoid?:Position){
+  /** An omen delays the pursuer's first move; `avoid` prefers a spawn on the far side from the altar. Two random draws, as before.
+   * `left`: metres of the way home from a point. It rises off that way: on it, or on a short cut to it, he would run into its arms. */
+  beginFinale(player:Position,floor:number,random:()=>number,omenSeconds=0,avoid?:Position,left?:(p:Position)=>number){
     if(this.finalKind)return this.finalKind;
     this.flights.clear();this.finalKind=random()<.5?'hatred':'wrath';this.regularActors=this.actors;
     const level=floorBand(floor),nodes=level>9?this.thirdNodes:level>4?this.upperNodes:this.nodes;
     const all=[...nodes.values()].filter(p=>hypot2(p.x-player.x,p.z-player.z)>=22&&hypot2(p.x-player.x,p.z-player.z)<=38);
     const avoidBearing=avoid?Math.atan2(avoid.x-player.x,avoid.z-player.z):null;
     const away=avoidBearing===null?[]:all.filter(p=>{const b=Math.atan2(p.x-player.x,p.z-player.z);return Math.abs(Math.atan2(Math.sin(b-avoidBearing),Math.cos(b-avoidBearing)))>Math.PI/2;});
-    const candidates=away.length?away:all;
+    const candidates=left&&level<1?offTheWay(all,left(player),left,this.pathsTo(player,level)):away.length?away:all;
     const home=candidates[Math.min(candidates.length-1,Math.floor(random()*candidates.length))]??[...nodes.values()].reduce((a,b)=>hypot2(a.x-player.x,a.z-player.z)>hypot2(b.x-player.x,b.z-player.z)?a:b);
     const boss:Enemy={...this.actors[0],id:12,kind:this.finalKind,home:{...home},position:{...home},homeFloor:level,floor:level,destinationFloor:level,lastSeenFloor:level,brain:new EnemyBrain(),route:[],waypoint:null,investigate:null,searchTime:0,searchBranches:0,planIn:0,traitTime:0,flankPoint:null,visits:new Map(),patrol:null,doorWait:0,lastNode:null,step:0,facing:Math.atan2(player.x-home.x,player.z-home.z),wakeIn:omenSeconds,wakeTurn:0,alertSource:undefined,alert:0,suspect:null,hunting:0,dormant:false,pin:null,detour:false,manner:null,order:null,heard:null,leash:null,sensedAt:undefined,followsSince:undefined,unseenFor:0,heardAt:0,gaze:0,stand:null,dip:-1,swings:0,rushYaw:null,seenLow:false};
     this.finaleObservation=null;this.actors=[boss];this.patrolOwners.clear();this.ownedFor.length=0;return this.finalKind;
@@ -582,6 +599,16 @@ export class Enemies {
   }
   private findWay(e:Enemy,goal:Position,upstairs:number,machines:Obstacle[]){
     const storey=this.storey(upstairs);e.route=storey.route(e.position,goal,ROUTE_SEARCH,machines);this.looked+=storey.spent;e.planIn=isFinale(e.kind)?FINALE_BALANCE[e.kind].replan:.9+e.id*.017;
+    const {investigate:called}=e;if(!e.route.length&&called&&e.brain.mode==='patrol'&&goal.x===called.x&&goal.z===called.z&&hypot2(goal.x-e.position.x,goal.z-e.position.z)>4)this.approach(e,called,upstairs,machines);
+  }
+  /** Called to where no way leads, onto a stair, over a rail, behind a machine: it goes as near as legs can come and looks round there. Without
+   * this it treads to and fro on the spot for as long as the noise goes on. */
+  private approach(e:Enemy,goal:Position,upstairs:number,machines:Obstacle[]){
+    const storey=this.storey(upstairs),metres=this.distancesFrom(e.position,upstairs),{points}=storey;let best=-1,least=Infinity;
+    for(let i=0;i<points.length;i++)if(metres[i]>=0){const d=hypot2(points[i].x-goal.x,points[i].z-goal.z);if(d<least){best=i;least=d;}}
+    if(best>=0&&hypot2(points[best].x-e.position.x,points[best].z-e.position.z)<.6){e.investigate={...points[best]};return;}
+    if(best>=0){e.route=storey.route(e.position,points[best],ROUTE_SEARCH,machines);this.looked+=storey.spent;}
+    if(e.route.length)e.investigate={...points[best]};else{e.investigate=null;e.searchTime=0;e.searchBranches=0;if(e.manner&&this.manner)mannerTired(e.manner,this.patrolClock);}
   }
   /** Those who have waited come first. Whoever did not ask again in the last step needs no way any more. */
   private serveWays(){
@@ -813,7 +840,7 @@ export class Enemies {
         aim.x=(stair.minX+stair.maxX)/2;aim.z=ascending?stair.minZ-1:stair.maxZ+1;
         stairTravel=onStair||hypot2(at.x-aim.x,at.z-aim.z)<1.4&&Math.abs(at.x-aim.x)<.6;
         if(stairTravel)aim.z=ascending?stair.maxZ+1:stair.minZ-1;goal=aim;
-      }
+      }else if(goal&&!omniscient&&(aim.z=clearOfFlight(at,upstairs))!==at.z){aim.x=at.x;stairTravel=true;goal=aim;}
       const errand=goal;
       if(goal){
         e.planIn-=activeDt;const detour=!!e.detour&&e.route.length>0;e.detour=detour;
@@ -850,13 +877,15 @@ export class Enemies {
       if(goal){
         if(graded&&e.kind==='crusher')goal=this.rushLine(e,goal,onStair);
         const gx=goal.x-at.x,gz=goal.z-at.z,len=hypot2(gx,gz);
-        const {order}=e,sweeping=order&&!order.arrived&&e.patrol&&hypot2(e.patrol.point.x-at.x,e.patrol.point.z-at.z)>SWEEP_NEAR?order.pace:0;
+        const {order}=e,sweeping=order&&!order.arrived&&e.patrol&&hypot2(e.patrol.point.x-at.x,e.patrol.point.z-at.z)>SWEEP_NEAR&&(!this.humanMotion||distance>UNSEEN)?order.pace:0;
         const chase=chaseSpeed(e.kind,base.chase,balance.speed,this.difficulty.speed),stroll=Math.max(2.6,base.patrol*movementScale*this.difficulty.speed)*(round?LISTENER_PACE:1);
         let speed:number;
         if(omniscient){
           const kind=e.kind as FinaleKind,fromAltar=this.ring?hypot2(at.x-this.ring.center.x,at.z-this.ring.center.z):0;
           // Hatred's clock also runs backwards, where a distance by time alone would not know which way it went: take the mean of both ends.
-          speed=this.humanMotion?2.75:kind==='hatred'?(finaleSpeed(kind,oldTraitTime,this.difficulty.speed)+finaleSpeed(kind,e.traitTime,this.difficulty.speed))/2:finaleDistance(kind,oldTraitTime,activeDt,this.difficulty.speed)/activeDt;
+          speed=kind==='hatred'?(finaleSpeed(kind,oldTraitTime,this.difficulty.speed)+finaleSpeed(kind,e.traitTime,this.difficulty.speed))/2:finaleDistance(kind,oldTraitTime,activeDt,this.difficulty.speed)/activeDt;
+          // In the hotel everybody runs like people.
+          if(this.humanMotion)speed*=HUMAN_PACE;
           if(this.ring)speed*=fromAltar<this.ring.radius?this.ring.scale:fromAltar>RITE_CALL_BEYOND?this.ring.call??1:1;
         }else if(this.humanMotion){const staff=e.kind==='hotelStaff',run=staff?2.3:2.05;speed=e.brain.mode==='chase'?run:pace!==null?run*pace:e.investigate?1.45:Math.max(staff?1.05:.85,sweeping);}
         else speed=traitSpeed(e.kind,e.brain.mode==='chase',e.traitTime,e.brain.mode==='chase'?chase:pace!==null?chase*pace:e.investigate?(e.kind==='warden'?(graded?WARDEN_PACE:5.1):Math.max(3.6,3.3*movementScale)):Math.max(stroll,sweeping));

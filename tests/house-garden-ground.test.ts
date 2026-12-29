@@ -48,17 +48,19 @@ test('no way leads through water: every wet edge is a bank, a weir or a wall',()
     }
   }
 });
+/** The stepping cells before the mouths of a structure are no building: the ceiling of the garden round them runs on over them. */
+const stepping=(l:{structures:{placed:readonly {mouths:readonly {stub:readonly (readonly [number,number])[]}[]}[]}})=>new Set(l.structures.placed.flatMap(p=>p.mouths.flatMap(m=>m.stub.map(([x,z])=>x+','+z))));
 test('nothing in a garden can be taken for a visitor, and nothing is long, deep under a deck or in the way',()=>{
   for(const stage of GARDENED)for(const [seed,mobile] of [[1,false],[1,true],[2,false]] as const){
-    const {pieces,layout}=seed===1?world(stage,1,mobile):raised(stage,seed,raiseGardenGround),map=survey(layout);
+    const {pieces,layout}=seed===1?world(stage,1,mobile):raised(stage,seed,raiseGardenGround),map=survey(layout),steps=stepping(layout);
     for(const p of pieces){
       const w=p.max[0]-p.min[0],d=p.max[2]-p.min[2],[cx,cz]=middle(p),name=`${stage} ${seed} ${p.material} ${cx},${cz} ${p.min.map(v=>v.toFixed(2))} ${p.max.map(v=>v.toFixed(2))}`;
       assert.ok(w<=7.9&&d<=7.9&&p.max[1]-p.min[1]<=7.9,'long '+name);
       // The mouths of the organ pipes are painted on something that stands from the floor to over every head.
       if(p.garden&&p.material!=='black')assert.ok(p.max[1]<=1.15||p.min[1]>2.6||p.min[1]<1&&p.max[1]>2.6,'height '+name);
       const plot=map.at(cx,cz);if(plot?.deck)assert.ok(p.max[1]+p.lift<=4.56,'deck '+name);
-      const own=layout.structures?.at(cx,cz)??-1;assert.ok(own<0||Math.max(w,d)<=4.1&&p.max[1]<1||p.min[1]+p.lift>3.4&&(layout.structures.placed[own].kind==='court'||OPEN_ABOVE.has(layout.structures.placed[own].kind)),'structure '+name);
-      const cell=layout.grid.get(cx+','+cz);if(cell&&!plot)assert.ok(p.max[1]+p.lift<=layout.land(cx*4,cz*4)+.12,'floor '+name);
+      const own=layout.structures?.at(cx,cz)??-1;assert.ok(own<0||Math.max(w,d)<=4.1&&p.max[1]<1||p.min[1]+p.lift>3.4&&(steps.has(cx+','+cz)||layout.structures.placed[own].kind==='court'||OPEN_ABOVE.has(layout.structures.placed[own].kind)),'structure '+name);
+      const cell=layout.grid.get(cx+','+cz);if(cell&&!plot&&!(cell.section==='structure'&&p.min[1]+p.lift>3.4))assert.ok(p.max[1]+p.lift<=layout.land(cx*4,cz*4)+.12,'floor '+name);
     }
   }
 });
@@ -85,7 +87,7 @@ test('a garden without a sky has a ceiling over every cell, at the height that i
 test('no rock hangs into a bridge or before the face of somebody at a rail, and where it had to go up the walls go with it',()=>{
   let raised_=0;
   for(const [stage,seeds] of [['abyss',[1,2,4,17]],['orchestra',[1,17]],['ultrareal',[1,17]]] as const)for(const seed of seeds){
-    const {pieces,layout,kit}=world(stage,seed),map=survey(layout),lowest=new Map<string,number>(),walls=new Map<string,number>();
+    const {pieces,layout,kit}=world(stage,seed),map=survey(layout),steps=stepping(layout),lowest=new Map<string,number>(),walls=new Map<string,number>();
     for(const p of pieces){
       if(p.garden||p.max[1]+p.lift<(map.at(...middle(p))?.level??-9)+3)continue;const deep=Math.min(p.max[0]-p.min[0],p.max[2]-p.min[2]),flat=deep>.01;
       // A high weir is masonry, no ceiling.
@@ -98,7 +100,7 @@ test('no rock hangs into a bridge or before the face of somebody at a rail, and 
       if(p.bridge)assert.ok(low>=crest(layout,p.x,p.z)+layout.grid.get(p.x+','+p.z)!.h+.5,`${stage} ${seed} bridge ${p.x},${p.z} ${low}`);
       else for(const d of [0,1,2,3] as const){
         const x=p.x+DIR[d][0],z=p.z+DIR[d][1],side=map.side(p,d),k=(p.x*4+DIR[d][0]*1.985).toFixed(1)+','+(p.z*4+DIR[d][1]*1.985).toFixed(1),q=map.at(x,z),top=lidOf(kit,p.garden),house=side==='structure'?layout.structures.placed[layout.structures.at(x,z)]:undefined;
-        if(q&&(q.deck?DECK:lidOf(kit,q.over))<top-.05||house&&!OPEN_ABOVE.has(house.kind)&&(house.level??0)+house.top+.1<top)assert.ok((walls.get(k)??-9)>=top-.001,`${stage} ${seed} open step ${side} ${x},${z}`);
+        if(q&&(q.deck?DECK:lidOf(kit,q.over))<top-.05||house&&!steps.has(x+','+z)&&!OPEN_ABOVE.has(house.kind)&&(house.level??0)+house.top+.1<top)assert.ok((walls.get(k)??-9)>=top-.001,`${stage} ${seed} open step ${side} ${x},${z}`);
         if(side!=='house'&&side!=='mass'&&side!=='grove')continue;
         if(layout.plan.edges.some(e=>e.x===x&&e.z===z&&e.dir===(d^1)&&e.bay==='rail'))assert.ok(low>=crest(layout,x,z)+3.8,`${stage} ${seed} rail ${x},${z} ${low}`);
         const lid=lidOf(kit,p.garden);if(lid<own+.05||layout.grid.has(x+','+z)&&cellUnderDeck(x,z))continue;raised_++;

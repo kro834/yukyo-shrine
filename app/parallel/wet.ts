@@ -25,7 +25,7 @@ function arch(f:Face,y:number,radius:number,r:number,key:'coolLight'|'parallelTi
 function basin(f:Face){
   f.wall(WHITE,{w:1.5,y0:.30,y1:2.30,d:.44,back:WHITE},true);line(f);f.stops(WHITE,.12,.012);const d=Math.min(f.deep,.44),n=f.fine?20:10;
   f.put(new THREE.RingGeometry(.75,.86,n,1,0,Math.PI),0,2.30,.006,'parallelBlue');arch(f,2.30,.75,.004,'coolLight');for(const a of f.fine?[.25,.5,.75]:[.5])f.put(new THREE.PlaneGeometry(.03,.75).translate(0,.375,0).rotateZ((a-.5)*Math.PI),0,2.30,.007,'steel');
-  f.solid(0,.62,-.02,1.46,.30,.10,'hotelPorcelain');f.box(0,.70,-.06,1.44,.01,d-.08,'coolLight',4);f.strip(0,.38,-.03,1.2,.03,'coolLight');
+  f.solid(0,.62,-.02,1.46,.30,.10,'parallelCeiling');f.box(0,.70,-.06,1.44,.01,d-.08,'coolLight',4);f.strip(0,.38,-.03,1.2,.03,'coolLight');
   f.solid(0,1.22,-d+.05,.16,.22,.05,'steel');f.pipe(0,1.18,-d+.12,.022,.16,false,'steel');f.box(0,.94,-d+.13,.014,.42,.014,'coolLight',f.IN|f.SIDES);f.glow(0,2.42,.32,TEAL);
 }
 /** Three showers. One has been left running so finely that one only sees it. */
@@ -85,7 +85,7 @@ function waiting(f:Face){
 /** The gate to the other platform is shut. Over there the light is still on. */
 function grille(f:Face){
   f.wall(WHITE,{w:2.8,y0:0,y1:2.04,d:.88,back:'coolLight',reveal:WHITE},true);platform(f);f.stops(WHITE,.12,.012);const d=Math.min(f.deep,.88),n=f.fine?19:11;
-  for(let i=0;i<n;i++)f.box(-1.4+(i+.5)*2.8/n,1.02,-.06,.026,2.0,.026,'steel',f.IN|f.SIDES);for(const y of [.08,1.02,1.94])f.box(0,y,-.05,2.8,.06,.05,'steel',f.IN|4|8);f.box(0,1.02,-.03,.12,.20,.05,'gold',f.IN|f.SIDES|4|8);
+  for(let i=0;i<n;i++)f.box(-1.4+(i+.5)*2.8/n,1.02,-.06,.026,2.0,.026,'steel',f.IN|f.SIDES);for(const y of [.08,1.02,1.94])f.box(0,y,-.05,2.8,.06,.05,'steel',f.IN|4|8);f.box(0,1.02,-.03,.12,.20,.05,'hotelBrass',f.IN|f.SIDES|4|8);
   // Steps beyond it lead up, and the light comes down over them.
   if(d>.5)for(let i=0;i<4;i++)f.box(0,.13+i*.26,-.34-i*.13,2.8,.26,.13,'concrete',f.IN|4);
   f.solid(0,2.42,.04,1.5,.30,.04,'steel');f.strip(0,2.42,.044,1.42,.22,'coolLight');f.glow(0,2.40,.36,PLATFORM);

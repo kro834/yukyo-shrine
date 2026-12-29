@@ -27,7 +27,7 @@ export function choose(site:Site,style:Style,x:number,z:number,d:number,deep:num
   const first=site.pick(x,z,d);for(let i=0;i<list.length;i++){const s=list[(first+i)%list.length];if(s.deep<=deep+.001)return {letter,special:s};}return {letter:'quiet',special:null};
 }
 /** Room behind a wall, in metres past its plane. */
-export const depthOf=(site:Site,x:number,z:number,d:Dir)=>site.hollow(x,z,d)?site.lined(x,z)?1.08:.96:site.lined(x,z)?.50:0;
+export const depthOf=(site:Site,x:number,z:number,d:Dir)=>site.lined(x,z)?.50:site.hollow(x,z,d)?.96:0;
 /** One side of a cell under a roof. */
 export function raiseBay(kit:Kit,x:number,z:number,d:Dir){
   const site=siteOf(kit),side=site.side(x,z,d);if(side!=='lone'&&side!=='wall')return;
@@ -50,6 +50,8 @@ export const between=(site:Site,x:number,z:number)=>{const closed=(d:number)=>!!
 export function raiseCell(kit:Kit,c:Cell,lit:boolean){
   const {x,z}=c,site=siteOf(kit),style=site.style(x,z),way=between(site,x,z),s=shell(kit,x,z,way<0?0:way as Dir),vault=site.drift(x,z)>=0,lane=site.lined(x,z)&&!site.taken(x,z);
   s.quad(FLOOR[style],[-2,0,-2],[2,0,-2],[2,0,2],[-2,0,2]);
+  // A floor is a piece of its own: with a ceiling of the same rock in one box, nobody could tell where one stands.
+  if(FLOOR[style]===LID[style])s.done();
   if(vault)arch(kit,site,s,style,x,z,way as Dir,(c as PlanCell).section!=='rail');else if(lane){const h=LANE-.02;s.quad(LID[style],[-2,h,1.7],[2,h,1.7],[2,h,-1.7],[-2,h,-1.7]);header(site,s,style,x,z,way);}else lid(kit,site,s,style,c,way);
   if(style==='ore'&&!lane&&skylit(site,x,z,way)&&(lit||c.section==='room'&&site.at(x,z)!==HOUSE))s.lamp(0,3.55,0,'#9fb4c6',lit?8:7);
   else if(lit)hangLamp(kit,site,s,style,x,z,way,lane);

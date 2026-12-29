@@ -4,9 +4,10 @@ import {createHash} from 'node:crypto';
 import {readFileSync,statSync} from 'node:fs';
 import * as THREE from 'three';
 import {RELICS,offeredBead,type Detail,type RelicName} from '../app/relics/geometry.ts';
-import {heldLight} from '../app/relics/finish.ts';
+import {heldLight,relicFinish,relicShared,type RelicOwn,type RelicShared} from '../app/relics/finish.ts';
 import {takeSlots} from '../app/relics/hand.ts';
-import {HANG_HEIGHT,SCALE_CAP,TAKE,noteCover,noteRelic,relicDetail,relicScale,relicSwing,restingPose,takeMode,takePose,type RelicKind,type TakePlan} from '../app/relics/motion.ts';
+import {HANG_HEIGHT,SCALE_CAP,TAKE,noteCover,noteRelic,relicDetail,relicScale,relicSwing,restingPose,showSpot,takeMode,takePose,type RelicKind,type TakePlan} from '../app/relics/motion.ts';
+import {touchLayout} from '../app/touch-layout.ts';
 import {RELIC_NAMES,createRelics,forgeRelics,relicNames,relicShape} from '../app/relics/relics.ts';
 import {bellRadius,ringArm,ringRest} from '../app/relics/ring.ts';
 
@@ -95,6 +96,14 @@ test('the take: ends in the very slot of the interface and never covers the midd
  assert.equal(takeMode({sprinting:false,seen:false,chased:false,finale:false,queued:0}),'calm');assert.equal(takeMode({sprinting:false,seen:true,chased:false,finale:false,queued:0}),'short');
  close(heldLight(42),.06);assert.equal(heldLight(0),heldLight(16),'without a torch nothing is divided by zero');
 });
+test('the show spot: on touch a found thing is looked at clear of the round keys, whatever their size and whichever hand holds them',()=>{
+ const none={top:0,right:0,bottom:0,left:0};
+ for(const [w,h] of [[390,844],[320,568],[360,640],[430,932],[844,390],[568,320],[932,430],[820,1180]])for(const mirror of [false,true])for(const scale of [.8,1,1.3]){
+  const {slots}=touchLayout(w,h,none,{mirror,scale}),round=(['stop','burst','kit','use'] as const).map(id=>slots[id]),keys={left:Math.min(...round.map(k=>k.x-k.r)),top:Math.min(...round.map(k=>k.y-k.r))},s=showSpot(w,h,keys),half=s.size*.6,why=`${w}×${h} ${mirror} ${scale}`;
+  for(const k of round)assert.ok(Math.hypot(Math.max(0,Math.abs(k.x-s.x)-half),Math.max(0,Math.abs(k.y-s.y)-half))>=k.r,why);
+  assert.ok(s.x+half<=w&&s.x-half>=0&&s.y-half>=.2*h,why);
+ }
+});
 test('slots: read from the page as it stands; what has no picture there is not given one',()=>{
  const box=(left:number,top:number,width:number,height=width)=>({getBoundingClientRect:()=>({left,top,width,height}),matches:(q:string)=>q==='button'&&width===50}),asked:string[]=[];
  const page=(rows:Record<string,object|null>)=>takeSlots({querySelector:(q:string)=>{asked.push(q);return Object.entries(rows).find(([k])=>q.includes(k))?.[1]??null;}} as unknown as ParentNode);
@@ -104,6 +113,7 @@ test('slots: read from the page as it stands; what has no picture there is not g
  assert.equal(slots('red',0),null,'no such row yet');assert.equal(slots('scroll1',0),null,'a card that is not laid out');
  // Dock and ring can both be on the page: which one is meant is asked of the hand that plays.
  for(const q of asked.filter(q=>q.includes('data-slot')))assert.match(q,/^\.stage:not\(\[data-device=touch\]\) \.dock .*,\.stage\[data-device=touch\] \.ring /);
+ assert.equal(page({}).keys!(),null,'no keys on a desk');assert.deepEqual(page({'data-slot=stop':box(170,548,52),'data-slot=burst':box(174,610,68),'data-slot=use':box(0,0,0)}).keys!(),{left:170,top:548});
 });
 test('ring: closes in the step in which the ward is armed; the sound of a bell runs out fast and comes to rest',()=>{
  assert.equal(ringArm(.6),0);close(ringArm(.3),.5);assert.equal(ringArm(0),1);assert.equal(ringRest(1.2),1);assert.equal(ringRest(NaN),0);assert.equal(bellRadius(0),0);close(bellRadius(.9),2.6);assert.ok(bellRadius(.45)>1.3);
@@ -123,6 +133,20 @@ test('materials: one program for the desktop and one for phones, and nothing in 
   assert.equal(relics.offered('blue').material,relics.offered('blue').material);relics.dispose();
  }
  assert.equal(keys.size,2,[...keys].join('\n'));
+});
+test('the finish: every piece finds its place in the shader, both stages agree on what passes between them, and the torch is told how strong it is',()=>{
+ for(const phone of [false,true]){
+  const {vertexShader,fragmentShader}=THREE.ShaderLib.standard,shader={vertexShader,fragmentShader,uniforms:{} as Record<string,THREE.IUniform>},m=new THREE.MeshStandardMaterial(),own:RelicOwn={relicBurn:{value:0},relicCall:{value:0},relicHeld:{value:1},relicRest:{value:new THREE.Vector4(0,0,0,1)}};
+  relicFinish(m,{...relicShared(),...own},phone);m.onBeforeCompile(shader as never,null as never);
+  for(const part of ['int kind=int(','float roughnessFactor=clamp(rough','float metalnessFactor=metal','float bore=0.0','float shut=','float beam=','vec3 wn=inverse'])assert.equal(shader.fragmentShader.split(part).length,2,part);
+  const passed=(s:string)=>[...s.matchAll(/((?:centroid )?varying) (\w+) (v(?:Tone|Trait|Aux|Rest|Far|Paint|Turn));/g)].map(a=>a.slice(1).join(' ')).sort();
+  assert.deepEqual(passed(shader.vertexShader),passed(shader.fragmentShader));assert.equal(passed(shader.vertexShader).length,7);
+  // Beside a triangle thinner than a pixel these two would run on below zero, and the cords would have black notches.
+  for(const name of ['vTone','vTrait'])assert.ok(shader.fragmentShader.includes('centroid varying vec4 '+name+';'));
+  for(const name of shader.fragmentShader.matchAll(/uniform \w+ (relic\w+);/g))assert.ok(shader.uniforms[name[1]],name[1]);
+ }
+ const relics=createRelics({stage:'shrine',phone:false,lit(){},offline:true}),camera=new THREE.PerspectiveCamera(),shared:RelicShared=relics.shared;
+ relics.step(1,{camera,sees:()=>true,eyes:1,torch:240,lessMotion:false,height:720});assert.equal(shared.relicTorch.value,240);relics.dispose();
 });
 test('pictures: small enough, and baked from the sources that are here',()=>{
  for(const [file,most] of [['relics/atlas-1024.webp',95000],['relics/atlas-512.webp',36000],['ui/relics.webp',42000]] as const)assert.ok(statSync(new URL('../public/'+file,import.meta.url)).size<=most,file);

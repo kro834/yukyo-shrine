@@ -82,7 +82,10 @@ function steps(kit:Kit,map:ReturnType<typeof survey>,open:ReadonlyMap<string,Plo
   for(const d of [0,1,2,3] as const){
     const nx=p.x+DIR[d][0],nz=p.z+DIR[d][1],q=map.at(nx,nz)??open.get(nx+','+nz),built=(layout.structures?.at(nx,nz)??-1)>=0,way=open.has(p.x+','+p.z),side=way&&built?'structure':map.side(p,d);let low:number;
     // Behind a stepping cell there may be nothing at all.
-    if(way&&!q&&!built&&!layout.grid.has(nx+','+nz))low=layout.relief.lift(p.x*4,p.z*4)+3;else
+    if(way&&!q&&!built){
+      // Before the mouth of a bridge one walks through here: the curtain begins where the ceiling of the house ends, never before a face.
+      const c=layout.grid.get(nx+','+nz);low=c?crest(layout,nx,nz)+c.h-.05:layout.relief.lift(p.x*4,p.z*4)+3;
+    }else
     if(q){low=q.sky?y-.3:heightOver(kit,q);if(low>y-.01)continue;}
     // House walls, galleries and the backs of the mass reach up to the usual height of the ceiling by themselves.
     else if(p.deck)continue;

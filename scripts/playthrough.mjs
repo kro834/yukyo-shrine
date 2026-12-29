@@ -177,10 +177,10 @@ async function play(view,{tour}){
   let hit=await find(list);for(let i=0;!hit&&i<12;i++){await idle(8);await sleep(100);hit=await find(list);}if(!hit)throw new Stop('cannot find '+what);await device.press(hit);await idle(4);return hit;};
 
  // Walking ---------------------------------------------------------------------------------------------------------------
- let paces=0,deaths=0,replans=0;const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ let paces=0,deaths=0,replans=0,lay=0;const given=new Set();const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  const events=async()=>{
   if(s.phase==='cards'){await screen('cards');await declineCards();}
-  if(s.deaths>deaths){deaths=s.deaths;say('caught, '+deaths+' so far');await device.stop();await idle(20);if(!r.screens.caught)await screen('caught');await regain();return 'caught';}
+  if(s.deaths>deaths){deaths=s.deaths;say('caught, '+deaths+' so far');if(lay)for(const id of [...taken])if(!given.has(id))taken.delete(id);lay=s.dropped;await device.stop();await idle(20);if(!r.screens.caught)await screen('caught');await regain();return 'caught';}
   if(s.phase==='pause'||s.phase==='ready')await regain();
   return null;
  };
@@ -274,8 +274,8 @@ async function play(view,{tour}){
    const end=await walk(bead,{near:.9,until:got});if(end==='caught')continue;
    if(!got()&&end==='there'){// Gold has to be taken by hand.
     await face(bead,.3);for(let k=0;k<4&&!got();k++){await device.tap('use');await move({forward:1},5);}await device.stop();}
-   if(got()){if(!bead.dropped)taken.add(bead.id);say('took '+bead.id);await screen('bead-'+color);return true;}
-   if(end==='lost')say('no way to '+bead.id);
+   if(got()){if(!bead.dropped)taken.add(bead.id);else lay=0;say('took '+bead.id);await screen('bead-'+color);return true;}
+   if(end==='lost')say('no way to '+bead.id);taken.add(bead.id);say('gave up on '+bead.id);
   }
   throw new Stop('could not take a '+color+' bead');
  };
@@ -285,7 +285,7 @@ async function play(view,{tour}){
    if(!total())return false;const a=await altar(),end=await walk(a.front,{near:.6});if(end==='caught')return false;if(end==='lost')throw new Stop('no way to the altar');
    // Blue beads come along by themselves, so what the hand holds is counted here and not at the start.
    const before=total();await face(a,.25);for(let k=0;k<5&&total()===before&&s.phase==='play';k++){await device.tap('use');await idle(8);}
-   if(total()<before){say('offered '+(before-total())+', unlocked '+s.unlocked);await screen(s.unlocked?'rite':'offered');await events();return true;}
+   if(total()<before){for(const id of taken)given.add(id);say('offered '+(before-total())+', unlocked '+s.unlocked);await screen(s.unlocked?'rite':'offered');await events();return true;}
   }
   throw new Stop('the altar takes nothing');
  };
@@ -341,7 +341,7 @@ async function play(view,{tour}){
   await step(2,true);if(!await regain())throw new Stop('play does not begin, the phase is '+s.phase);r.reached='play';say('play, seed '+s.seed);
   if(device.kind==='kbm')check('the mouse is captured',s.locked);
   await step(4,true);await step(4,true);deaths=s.deaths;const ready=await page.evaluate(()=>{window.__qa.mark('play');return window.__qa.links.length;});settle(await b.cpu());fresh=false;r.hitches=[];
-  await idle(30);await screen('play');await tools();if(o.hud)await profile();await menus();
+  await qa('beads');await idle(30);await screen('play');await tools();if(o.hud)await profile();await menus();
   if(o.caught)await beCaught();
   if(!tour){
    const lamps=await qa('lanterns');if(lamps.length&&s.mode!=='gallery'){const lamp=lamps.filter(l=>!l.lit).sort((a,b)=>near(a,s)-near(b,s))[0];if(lamp){say('to a lantern, '+Math.round(near(lamp,s))+' m');
@@ -371,6 +371,11 @@ async function play(view,{tour}){
    await page.evaluate(()=>window.__qa.mark('gate'));for(let i=0;i<10&&!s.completed;i++){await idle(20);const a=await altar();if(await walk(a.gate,{near:.3,until:s=>s.completed,open:[a.door]})==='lost')await idle(60);}
    await device.stop();await idle(30);r.finished=check('the result appears',s.completed&&s.phase==='result',s.phase);r.reached=s.phase;await screen('result');
    const buttons=await find(UI.resultButtons);check('the result offers a way on',!!buttons);if(buttons&&device.kind==='pad'){await qa('padSet',{buttons:{[PAD.down]:1}});await step(3);await qa('padSet',{buttons:{[PAD.down]:0}});await step(3);check('the pad moves on the result',await page.evaluate(()=>document.activeElement?.tagName==='BUTTON'));}
+   try{const old=s.seed;await idle(150);if(s.phase==='result')await step(2,true);await screen('result-late');const was=s.phase;
+    if(device.kind==='pad'){await page.evaluate(()=>document.querySelector('[data-first]')?.focus());await qa('padSet',{buttons:{0:1}});await step(3);await qa('padSet',{buttons:{0:0}});await step(3);}else await click([{text:'^次の夜へ'}],'次の夜へ');
+    say('second night from '+was+' -> '+s.phase);await page.evaluate(()=>window.__qa.release());await wait(()=>page.evaluate(()=>['ready','play','fault'].includes(window.__qa.snapshot().phase)),200000,'the second night');await step(3,true);await regain();await idle(20);await screen('second-night');
+    const lit=s.light;await device.tap('light');await idle(8);const x=s.x,z=s.z;await device.drive({forward:1});await step(60);await device.stop();
+    check('the second night is played',s.phase==='play'&&s.seed!==old&&s.deaths===0&&total()===0&&!s.completed&&s.light!==lit&&Math.hypot(s.x-x,s.z-z)>1,JSON.stringify([s.phase,old,s.seed,s.deaths,total(),lit,s.light,Math.hypot(s.x-x,s.z-z)]));say('seed '+s.seed);}catch(e){check('the second night',false,e.message);}
   }else r.finished=true;
   settle(await b.cpu());const links=await page.evaluate(i=>window.__qa.links.slice(i),ready),bad=r.hitches.filter(h=>h.stood);r.links=links;r.drawn=await page.evaluate(()=>{const d=window.__qa.lengths.filter(l=>l.drawn&&!['start','veil'].includes(l.where)).map(l=>l.ms).sort((a,b)=>a-b);return {frames:d.length,p50:d[d.length>>1],p95:d[Math.floor(d.length*.95)]};});
   check('no shader is built after the veil',!links.length,links.length+': '+[...new Set(links.map(l=>l.name))].slice(0,6).join(', '));check('no frame over 50 ms after the veil',!bad.length,bad.length+', worst '+Math.max(0,...bad.map(h=>h.cpu))+' ms, '+[...new Set(bad.map(h=>h.where))].join(', '));

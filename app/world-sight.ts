@@ -17,7 +17,7 @@ const between=(v:number,a:number,b:number)=>v>=a-.01&&v<=b+.01;
 /** The grid the lamp map is baked on: the same walls, or open ground where nothing blocks a lamp. Light goes up as far as the
  * air does; only decks and the upper building have a storey of light of their own. */
 export function createLampSight(stage:StageId,plain:Layout,doors:readonly StoreyDoor[]){
- const layout=withYards(plain),[middle,top]=openAloft(stage,layout),lofts=[{from:0,to:1,cells:middle,loft:true},{from:1,to:2,cells:top,loft:true}];
+ const layout=withYards(plain),[middle,top]=openAloft(stage,layout),airy=unwalled(stage,layout),lofts=[middle,top].flatMap((cells,from)=>[true,false].map(bare=>({from,to:from+1,cells:cells.filter(c=>airy(c)===bare),loft:true,bare})));
  // The parallel world's rails block no view, but its lamps were tuned on walls alone.
  if(stage==='parallel'||stage==='mountain')return new Sightlines([
   {cells:layout.walked,walls:[...layout.walls.filter(high),...layout.structures.walls],enclosed:false},
@@ -44,6 +44,13 @@ export function openAloft(stage:StageId,layout:Pick<Layout,'grid'|'plan'>):reado
   if(!THIRD_DECK.grid.has(k)&&(second?stage==='parallel':ends>BORDERS[1]))out[1].push({x,z});
  }
  return out;
+}
+/** Structures that are one high room from the ground to the roof. Every other lamp above 4.62 m in a structure hangs over a deck or a roof. */
+const HIGH_ROOMS=new Set<string>(['sazae','grand']);
+/** Whether the air above the ground storey lies open there: no wall of a house stands round it any more. */
+function unwalled(stage:StageId,layout:Pick<Layout,'grid'|'plan'|'structures'>){
+ const outdoor=roofless(stage,layout),rooms=new Set(layout.structures.placed.filter(p=>HIGH_ROOMS.has(p.kind)).flatMap(p=>p.cells.map(c=>c.x+','+c.z)));
+ return (at:{x:number;z:number})=>{const k=at.x+','+at.z,c=layout.grid.get(k);return !rooms.has(k)&&(!c||c.section==='structure'||outdoor(at));};
 }
 /** Where moon and sky reach the ground: gardens, bridges and lanes without a roof, and the cells behind an open rail.
  * Null where no garden lies under the sky: without gardens the sky of `sight` alone decides, and under the rock of 深淵 or the

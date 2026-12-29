@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Enemies,Doors,moveFinaleToward,openPursuedDoor} from '../app/shrine-gameplay.ts';
-import {FINALE_BALANCE,finaleDistance,finalePhase,finaleSpeed,hatredIntercept,hatredPressure,type FinaleKind} from '../app/enemy-traits.ts';
+import {FINALE_BALANCE,HUMAN_PACE,finaleDistance,finalePhase,finaleSpeed,hatredIntercept,hatredPressure,type FinaleKind} from '../app/enemy-traits.ts';
 import {SPRINT_SPEED,RADIUS,type Obstacle,type Position} from '../app/movement.ts';
 import {TimeStop} from '../app/time-stop.ts';
 import {createSectorLayout} from '../app/sector-layout.ts';
@@ -118,4 +118,22 @@ void test('gallery disables all boss side effects and reset clears pressure, pha
  assert.ok(enemies.actors.every(e=>e.traitTime===0&&e.flankPoint===null&&e.doorWait===0&&e.planIn===0));
  enemies.beginFinale({x:20,z:20},0,()=>.99);assert.equal(enemies.actors.length,1);assert.equal(enemies.actors[0].traitTime,0);assert.equal(enemies.actors[0].doorWait,0);
  assert.equal(finalePhase('wrath',enemies.actors[0].traitTime),'windup');
+});
+
+void test('it rises off the way home, never on it, and in a corner of the house where the detour is longest',()=>{
+ const way=(a:Position,b:Position)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
+ for(let k=0;k<20;k++)for(const [from,altar,least] of [[{x:0,z:0},{x:80,z:0},32],[{x:-96,z:-96},{x:80,z:-96},32],[{x:-96,z:-96},{x:80,z:80},0]] as const){
+  const enemies=new Enemies(cells,[]);let n=0;enemies.beginFinale(from,0,()=>n++?k/20:0,6,altar,p=>way(p,altar));
+  const {home}=enemies.actors[0],d=Math.hypot(home.x-from.x,home.z-from.z),detour=way(from,home)+way(home,altar)-way(from,altar);
+  assert.equal(n,2);assert.ok(d>=22&&d<=38&&detour>=least,JSON.stringify({from,home,detour}));
+ }
+ const lost=new Enemies(cells,[]);lost.beginFinale({x:0,z:0},0,()=>.5,6,undefined,()=>Infinity);assert.ok(lost.actors[0].home,'no way home known: it rises all the same');
+});
+
+void test('in the hotel both of them run at a pace that a guest can just not keep up',()=>{
+ for(const kind of ['hatred','wrath'] as const){
+  const way=(human:boolean)=>{const {enemies,boss}=arena(kind);enemies.humanMotion=human;advance(enemies,3.05);return boss.position.x;};
+  assert.ok(Math.abs(way(true)/way(false)-HUMAN_PACE)<.01,kind);
+ }
+ assert.ok(FINALE_BALANCE.hatred.startSpeed*HUMAN_PACE>SPRINT_SPEED*.48);
 });

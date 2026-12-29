@@ -18,7 +18,7 @@ function wheel(f:Face,t:number,y:number,r:number,size:number){f.ring(t,y,r,size,
 function serviceQuiet(f:Face){
   chase(f);runs(f);
   if(f.bay.quiet===1&&f.deep>.18){
-    const t=f.bay.chance<.5?-.7:.7;f.solid(t,1.22,-.03,.72,.94,.14,'civicPaint');f.strip(t,1.22,-.026,.62,.84,'steel');f.strip(t+.22,1.22,-.02,.03,.14,'black');f.strip(t-.05,1.50,-.02,.26,.10,'candyYellow');f.pipe(t,1.93,-.10,.02,.5,false,'steel');
+    const t=f.bay.chance<.5?-.7:.7;f.solid(t,1.22,-.03,.72,.94,.14,'civicEnamel');f.strip(t,1.22,-.026,.62,.84,'steel');f.strip(t+.22,1.22,-.02,.03,.14,'black');f.strip(t-.05,1.50,-.02,.26,.10,'candyYellow');f.pipe(t,1.93,-.10,.02,.5,false,'steel');
   }else for(const t of f.fine?[-1.3,-1.18]:[-1.24])f.pipe(t,1.28,-.12,.03,1.8,false,'steel');
 }
 /** Red wheels, one closed for every pipe, and dials over them that agree with each other. */
@@ -30,11 +30,11 @@ function valves(f:Face){
 }
 /** A cabinet whose door has been left open. Small lamps, all of them on, none of them red. */
 function cabinet(f:Face){
-  f.wall('concreteWall',{w:2.5,y0:.12,y1:2.44,d:.42,back:'civicPaint',reveal:'steel'});f.box(0,.12,.03,4,.24,.03,'concrete',f.IN|4);const d=Math.min(f.deep,.42);
-  f.solid(-.62,1.26,-.03,1.16,2.20,.03,'civicPaint');f.strip(-.62,1.26,-.026,1.02,2.06,'steel');f.strip(-.16,1.3,-.02,.03,.18,'black');figures(f,-.62,2.0,-.02,.10,String(numberOf(f.seed,f.c.x,f.c.z)),'parallelCeiling');
+  f.wall('concreteWall',{w:2.5,y0:.12,y1:2.44,d:.42,back:'civicEnamel',reveal:'steel'});f.box(0,.12,.03,4,.24,.03,'concrete',f.IN|4);const d=Math.min(f.deep,.42);
+  f.solid(-.62,1.26,-.03,1.16,2.20,.03,'civicEnamel');f.strip(-.62,1.26,-.026,1.02,2.06,'steel');f.strip(-.16,1.3,-.02,.03,.18,'black');figures(f,-.62,2.0,-.02,.10,String(numberOf(f.seed,f.c.x,f.c.z)),'parallelCeiling');
   const n=f.fine?6:4;for(let j=0;j<n;j++){const y=2.12-j*1.7/n;f.solid(.62,y,-d+.08,1.08,.05,.06,'steel');for(let i=0;i<(f.fine?7:4);i++){const on=chance(f.seed,i+j*9,f.c.x)<.6;f.strip(.62+(i-(f.fine?3:1.5))*.145,y-.09,-d+.03,.07,.05,on?(i%3?'coolLight':'light'):'black');}}
   // The door stands open across the wall beside it, flat against the concrete.
-  f.solid(1.62,1.26,.03,.66,2.2,.03,'steel');f.strip(1.62,1.26,.034,.56,2.06,'civicPaint');f.box(0,2.52,.04,1.2,.10,.12,'steel',f.IN|8|f.SIDES);f.strip(0,2.47,.044,1.1,.05,'light');f.glow(0,2.46,.36,BULB);
+  f.solid(1.62,1.26,.03,.66,2.2,.03,'steel');f.strip(1.62,1.26,.034,.56,2.06,'civicEnamel');f.box(0,2.52,.04,1.2,.10,.12,'steel',f.IN|8|f.SIDES);f.strip(0,2.47,.044,1.1,.05,'light');f.glow(0,2.46,.36,BULB);
 }
 /** A great fan before a lit shaft. It stands still, and one can hear nothing. */
 function fan(f:Face){
@@ -62,10 +62,10 @@ const STREET='#c9d3cf',SIGN=3.02;
 function sign(f:Face,lit:boolean,t=0,w=3.5){f.solid(t,SIGN,.30,w,.42,.30,'steel');f.strip(t,SIGN,.304,w-.10,.32,lit?'coolLight':'parallelCeiling');}
 const front=(f:Face,o:{w:number;y0:number;y1:number;d:number;back:Parameters<Face['box']>[6]|null;t?:number})=>{f.wall('parallelTiles',{...o,reveal:'steel'},true);f.stops('steel',.12,.012);};
 /** The curtain of a shutter from its box down to `low`. */
-function curtain(f:Face,t:number,w:number,low:number,high:number,r:number,key:'civicEnamel'|'parallelBlue'|'civicPaint'){
+function curtain(f:Face,t:number,w:number,low:number,high:number,r:number,key:'civicEnamel'|'parallelBlue'|'parallelCeiling'){
   f.box(t,(low+high)/2,r,w,high-low,.03,key,f.IN|8);const n=Math.max(1,Math.round((high-low)/(f.fine?.17:.34)));for(let i=1;i<n;i++)f.strip(t,low+i*(high-low)/n,r+.004,w,.022,'steel');f.box(t,low+.03,r+.02,w,.06,.05,'steel',f.IN|8);
 }
-const paint=(f:Face)=>(['civicEnamel','parallelBlue','civicPaint'] as const)[Math.floor(chance(f.seed,f.c.x>>1,f.c.z>>1)*3)];
+const paint=(f:Face)=>(['civicEnamel','parallelBlue','parallelCeiling'] as const)[Math.floor(chance(f.seed,f.c.x>>1,f.c.z>>1)*3)];
 function arcadeQuiet(f:Face){
   const q=f.bay.quiet;front(f,{w:3.3,y0:0,y1:2.56,d:.12,back:q?'black':'steel'});const r=-Math.min(f.deep,.12)+.05;curtain(f,0,3.28,.03+(q?f.bay.chance*.22:0),2.5,r,paint(f));
   if(q)f.strip(-.9,1.30,r+.01,.36,.50,'parallelCeiling');sign(f,false);
@@ -78,7 +78,7 @@ function ajar(f:Face){
 /** The one machine that still sells: rows of cans in four colours, and every button lit. */
 function vending(f:Face){
   const t=.72*(f.bay.chance<.5?-1:1);front(f,{t,w:1.5,y0:0,y1:2.2,d:.62,back:'black'});f.box(t,1.02,-.05,1.24,2.04,.5,'candyRed',f.IN|f.SIDES|4);f.strip(t,1.42,-.044,1.10,1.02,'coolLight');
-  const turned=faultOf(f.seed)==='turned',keys=['candyRed','candyYellow','candyBlue','candyPink'] as const,n=f.fine?8:5;
+  const turned=faultOf(f.seed)==='turned',keys=['candyRed','candyYellow','candyBlue','parallelGreen'] as const,n=f.fine?8:5;
   for(let row=0;row<3;row++){const y=1.70-row*.33;f.strip(t,y-.145,-.036,1.10,.045,'steel');for(let i=0;i<n;i++){const at=t+(i-(n-1)/2)*1.04/n;f.box(at,y,-.02,.52/n*1.15,.19,.02,turned?'civicEnamel':keys[Math.floor(chance(f.seed,row*3+(i>>1),4)*4)],f.IN);f.strip(at,y-.145,-.032,.05,.02,row===1&&i===2?'candyRed':'coolLight');}}
   f.strip(t,.38,-.044,.84,.24,'black');f.strip(t+.42,.76,-.044,.16,.14,'black');figures(f,t+.42,.77,-.04,.06,faultOf(f.seed)==='number'?String(numberOf(f.seed,0,0)):'120','coolLight');f.strip(t-.18,.76,-.044,.6,.12,'parallelCeiling');
   curtain(f,-t*1.52,1.3,.05,2.3,.03,paint(f));sign(f,false);f.glow(t,1.75,.32,'#dfe8e2');
@@ -94,9 +94,9 @@ function stand(f:Face){
 function barber(f:Face){
   front(f,{w:2.9,y0:0,y1:2.36,d:.30,back:'washiLit'});const d=Math.min(f.deep,.3);
   for(const t of [-1.42,-.35,.72])f.box(t,1.18,-.03,.07,2.36,.06,'hotelOak',f.IN|f.SIDES);f.box(-.35,2.32,-.03,2.2,.08,.06,'hotelOak',f.IN|8);f.strip(1.10,1.18,-d+.03,.70,2.36,'hotelOak');f.box(-.9,.42,-.05,1.0,.84,.05,'hotelOak',f.IN|4);f.box(.19,.22,-.05,1.0,.44,.05,'hotelOak',f.IN|4);
-  for(let i=0;i<(f.fine?4:2);i++)f.strip(-1.18+i*.62*(f.fine?1:2),1.35+(i&1)*.12,-d+.02,.58,.9,'parallelCeiling');f.solid(.62,1.12,-.02,.03,.34,.03,'gold');
+  for(let i=0;i<(f.fine?4:2);i++)f.strip(-1.18+i*.62*(f.fine?1:2),1.35+(i&1)*.12,-d+.02,.58,.9,'parallelCeiling');f.solid(.62,1.12,-.02,.03,.34,.03,'hotelBrass');
   const n=f.fine?14:8,y0=1.05,rise=1.0;f.pipe(1.10,1.55,-.15,.115,rise,false,'coolLight');for(let i=0;i<(f.fine?6:4);i++){const g=new THREE.PlaneGeometry(.20,.075).rotateZ(.62);f.put(g,1.10,y0+(i+.5)*rise/(f.fine?6:4),-.028,i&1?'candyBlue':'candyRed');}
-  for(const y of [y0-.03,y0+rise+.03])f.put(new THREE.CylinderGeometry(.13,.13,.07,n),1.10,y,-.15,'gold');sign(f,false);f.glow(1.1,1.9,.34,'#e4e2d4');
+  for(const y of [y0-.03,y0+rise+.03])f.put(new THREE.CylinderGeometry(.13,.13,.07,n),1.10,y,-.15,'hotelBrass');sign(f,false);f.glow(1.1,1.9,.34,'#e4e2d4');
 }
 export const ARCADE:Dress={quiet:arcadeQuiet,plain(f){front(f,{w:3.3,y0:0,y1:2.56,d:.0,back:null});curtain(f,0,3.28,.03,2.5,.03,'civicEnamel');},
   sconce(f){front(f,{w:3.3,y0:0,y1:2.56,d:.12,back:'steel'});curtain(f,0,3.28,.03,2.5,-Math.min(f.deep,.12)+.05,paint(f));sign(f,true);f.glow(0,2.92,.48,STREET);},

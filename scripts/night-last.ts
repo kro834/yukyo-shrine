@@ -7,19 +7,21 @@ import {cellOf,middle} from './night-sheet.ts';
 import type {Seen,Visitor} from './night-visitor.ts';
 /** The mark on the map lies at the front edge of the altar, the ring is drawn round its middle. */
 const MARKED=.85;
+/** Metres within which a burning lantern counts for more than the light over the gate. */
+const CLOSE=30;
 export class Last{
  private readonly v:Visitor;private route:number[]=[];private think=0;private spot:Position|null=null;private spotFor=0;private wait=0;private pick=-1;private asked=0;
  /** The gate stands open: told by the end of the rite, and kept over a capture. */
  open=false;
  constructor(v:Visitor){this.v=v;}
- reset(){this.sense=1;this.sawAt=-9;this.route=[];this.think=this.spotFor=this.wait=0;this.spot=null;this.pick=-1;}
+ reset(){this.brave=null;this.past.clear();this.sense=1;this.sawAt=-9;this.route=[];this.think=this.spotFor=this.wait=0;this.spot=null;this.pick=-1;}
  act(dt:number){
   const {v}=this,{w}=v.world,rite=w.riteStatus(),mark=v.sheet.marks(0).find(m=>m.kind==='altar'),altar=mark&&{x:mark.x,z:mark.z+MARKED},it=v.pursuer(5);
   if(w.crouching)w.toggleCrouch();
   if(rite)this.open=false;else if(this.ringing)this.open=true;this.ringing=!!rite;
-  if(it&&it.distance<v.traits.flash+4&&v.turnsOn(it)&&v.defend(dt,it))return;
+  if(it&&it.distance<v.traits.flash+4&&this.turnsOn(it)&&v.defend(dt,it))return;
   if(it&&it.distance<v.traits.stop)v.use('stop');
-  if(altar&&rite&&apart(v.p,altar)<RITE_RADIUS-.6){v.mood='rite';this.circle(dt,altar,it);return;}
+  if(altar&&rite&&apart(v.p,altar)<RITE_RADIUS-.6){v.mood='rite';this.circle(dt,altar,it??this.kneeling());return;}
   if(this.open){this.gate(dt,altar??null);return;}
   if(altar&&!rite&&apart(v.p,altar)<6){
    v.mood='offer';const front={x:altar.x,z:altar.z-1.45},f=w.focus();
@@ -28,6 +30,12 @@ export class Last{
   }
   v.mood='way';this.homeward(dt,altar?{x:altar.x,z:altar.z-1.9}:null,it);
  }
+ /** Lanterns whose word he has followed. */private readonly past=new Set<string>();
+ /** Whether he has the nerve to turn round, once for every attempt. */private brave:boolean|null=null;
+ /** In sight, or close behind and the flash in hand. */
+ private turnsOn(it:Seen){const {v}=this;this.brave??=v.random()<Math.max(.5,v.traits.tools);return it.at===v.t||this.brave&&v.t-it.at<2.5&&it.distance<v.traits.flash&&v.ready();}
+ /** Whom a breath of the rite or the flash holds is still there: he walks round it, not into it. */
+ private kneeling():Seen|null{const {v}=this;for(const s of v.seen.values())if(s.read==='stunned'&&v.t-s.at<6)return s;return null;}
  private ringing=false;private sense=1;private sawAt=-9;
  /** Round the altar, always toward the side where it is not, and never with the back to it. */
  private circle(dt:number,altar:Position,it:Seen|null){
@@ -53,10 +61,15 @@ export class Last{
   if(!near){this.homeward(dt,{x:g.x,z:g.z-2},v.pursuer(5));return;}
   const inside=Math.abs(p.x-g.x)<1.05&&p.z>g.z-1.6;if(!v.feet.go(inside?[{x:g.x,z:g.z+1.5}]:[{x:g.x,z:g.z-1.1}],.2,true,dt)){this.homeward(dt,{x:g.x,z:g.z-2},null);}
  }
- /** Where the lights say that the altar is, if he has not seen it. */
+ /** Where the lights say that the altar is, if he has not seen it. A lantern close by knows the way on foot, the light over the gate only the
+  * straight line through all the walls. */
  private bearing():Position|null{
-  const {v}=this,{torii}=v.world.w.marks();if(torii)return v.along(torii.angle,torii.distance);
-  let best:Position|null=null,near=60;for(const m of v.sheet.marks(0))if(m.kind==='lantern'&&m.lean!==null){const d=apart(m,v.p);if(d<near){near=d;const a=m.lean*Math.PI/4;best={x:m.x+Math.sin(a)*40,z:m.z-Math.cos(a)*40};}}return best;
+  const {v}=this,{torii}=v.world.w.marks();
+  let best:Position|null=null,near=torii?CLOSE:60;
+  for(const m of v.sheet.marks(0))if(m.kind==='lantern'&&m.lean!==null&&!this.past.has(m.kana)){
+   const d=apart(m,v.p),a=m.lean*Math.PI/4,to={x:m.x+Math.sin(a)*28,z:m.z-Math.cos(a)*28};if(apart(v.p,to)<11)this.past.add(m.kana);else if(d<near){near=d;best=to;}
+  }
+  return best??(torii?v.along(torii.angle,torii.distance):null);
  }
  private homeward(dt:number,goal:Position|null,it:Seen|null){
   const {v}=this,{sheet,mine,feet}=v,floor=v.world.w.place().floor,here=cellOf(v.p);

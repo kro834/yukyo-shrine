@@ -102,6 +102,7 @@ export class LampField{
  private column(foot:number){
   const {scratch,area,floors,sight,blocks,fades}=this,total=area*this.layers;scratch.fill(0);let layer=Math.floor(foot/area),eye=EYE;
   for(let at=foot;;){
+   if(eye!==EYE&&this.lamplit(at)){this.weigh(eye);eye=EYE;}
    const own=blocks.get(at);if(own)for(let o=0;o<own.length;o++)scratch[o]+=own[o];
    for(const f of fades){const change=f.change.get(at);if(change)for(let o=0;o<change.length;o++)scratch[o]+=change[o]*f.share;}
    this.resolve(at,scratch,eye);at+=area;if(at>=total||!sight.hangs(at))return;
@@ -109,21 +110,31 @@ export class LampField{
    const rise=floors[layer+1]-floors[layer];layer++;eye-=rise;for(let o=0;o<scratch.length;o+=CHANNELS)scratch[o+3]-=scratch[o]*rise;
   }
  }
+ /** Whether lamps shed light into this very storey of a cell, not only from the storey below. */
+ private lamplit(at:number){if(this.blocks.has(at))return true;for(const f of this.fades)if(f.change.has(at))return true;return false;}
+ /** The lamps of a deck count by what they give at the chest of whoever stands on it. What comes up from the ground was counted
+  * down there, at `eye`: told apart no longer, a lantern on a tower would burn forty times too bright over its own boards. */
+ private weigh(eye:number){
+  const {scratch}=this,S2=LAMP_SOFTNESS**2;
+  for(let o=0;o<scratch.length;o+=CHANNELS){const w=scratch[o];if(w<=1e-5)continue;const flat=(scratch[o+1]/w)**2+(scratch[o+2]/w)**2+S2,h=scratch[o+3]/w,k=(flat+(h-eye)**2)/(flat+(h-EYE)**2);for(let c=0;c<CHANNELS;c++)scratch[o+c]*=k;}
+ }
  private layerOf(floor:number){return Math.min(floor>9?2:floor>4?1:0,this.layers-1);}
  /** Adds what one lamp sheds through the walls and doors as they stand now: `power` for the direction, `colour` in light. */
  private cast(index:number,power:number,colour:Hue,into:Blocks){
   if(!power&&!colour[0]&&!colour[1]&&!colour[2])return;
-  if(this.stand(index))this.sight.each((at,l,cx,cz)=>this.pour(index,power,colour,at,l,cx,cz,into,false));
+  if(!this.stand(index))return;const {sight}=this,open=this.storey(index)>0;
+  // Out in the open no wall stands up there that could keep a lamp out of the upper half of a hall next door: its own walls do.
+  sight.each((at,l,cx,cz)=>{if(!open||!sight.hangs(at)||sight.bare(at))this.pour(index,power,colour,at,l,cx,cz,into,false);});
  }
- /** Looks from a lamp. From exactly on the border of two cells the flood would only leave through one of them. A lamp under the
-  * ceiling of a high hall shines into the air of the whole hall: counted to the upper storey alone, it would light the walls
-  * down to a ruler at 4.62 m and leave the floor below it dark. */
- private stand(index:number){
-  const {sight,lamps}=this,lamp=lamps[index],cell=(Math.round((lamp.z+.01)/SIZE)-sight.minZ)*sight.columns+Math.round((lamp.x+.01)/SIZE)-sight.minX,own=this.layerOf(lamp.floor);let layer=own;while(layer&&sight.hangs(layer*this.area+cell))layer--;
+ /** The storey a lamp is looked from. A lamp under the ceiling of a high hall shines into the air of the whole hall: counted to
+  * the upper storey alone, it would light the walls down to a ruler at 4.62 m and leave the floor below it dark. */
+ private storey(index:number){
+  const {sight,lamps}=this,lamp=lamps[index],cell=(Math.round((lamp.z+.01)/SIZE)-sight.minZ)*sight.columns+Math.round((lamp.x+.01)/SIZE)-sight.minX,own=this.layerOf(lamp.floor);
   // Not so on a tower in the open: there the walls at its foot would cut the light on its deck.
-  if(sight.isOpenAir(layer*this.area+cell))layer=own;
-  sight.look(lamp.x+.01,lamp.z+.01,layer,LAMP_REACH);return !sight.lost;
+  if(sight.bare(own*this.area+cell))return own;let layer=own;while(layer&&sight.hangs(layer*this.area+cell))layer--;return layer;
  }
+ /** Looks from a lamp. From exactly on the border of two cells the flood would only leave through one of them. */
+ private stand(index:number){const {sight}=this,lamp=this.lamps[index];sight.look(lamp.x+.01,lamp.z+.01,this.storey(index),LAMP_REACH);return !sight.lost;}
  /** What a lamp sheds into one cell; with `change` only what it sheds there since the sight was told to keep its last look. */
  private pour(index:number,power:number,colour:Hue,at:number,l:number,cx:number,cz:number,into:Blocks,change:boolean){
   const lamp=this.lamps[index],{sight,texels,floors,ground,width}=this,step=SIZE/texels,R2=LAMP_REACH*LAMP_REACH,under=this.under[index];
@@ -261,7 +272,7 @@ export class LampField{
  private toggle(index:number,open:boolean){
   const door=this.doors[index],{sight,lamps,power}=this,change:Blocks=new Map(),was=door.progress;
   for(let i=0;i<lamps.length;i++){
-   const l=lamps[i];if(!(power[i]>0)||this.layerOf(l.floor)!==0||Math.hypot(l.x-door.spec.x,l.z-door.spec.z)>=LAMP_REACH||!this.stand(i)||!sight.reaches(door.spec))continue;
+   const l=lamps[i];if(!(power[i]>0)||Math.hypot(l.x-door.spec.x,l.z-door.spec.z)>=LAMP_REACH||this.storey(i)||!this.stand(i)||!sight.reaches(door.spec))continue;
    sight.keep();door.progress=open?1:0;this.stand(i);const colour=shed(power[i],this.hues[i]);sight.changed((at,layer,cx,cz)=>this.pour(i,power[i],colour,at,layer,cx,cz,change,true));door.progress=was;
   }
   door.progress=open?1:0;this.begin(change,door.spec.x,door.spec.z,FADE);

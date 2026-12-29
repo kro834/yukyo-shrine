@@ -9,7 +9,7 @@ export type SightDoor={spec:{x:number;z:number;alongX:boolean};progress:number};
 export type SightLayer={cells:readonly {x:number;z:number}[];walls:readonly SightWall[];doors?:readonly SightDoor[];/** Unlisted neighbours are solid. */enclosed:boolean};
 export type SightLink={from:number;to:number;cells:readonly {x:number;z:number}[];/** The other storey only closes this one off: its slab and the edges of it show, and nothing beyond. */slab?:boolean;
  /** The other storey is nothing but the upper half of the same air. Nobody stands there and no beam is followed into it: what
-  * arrives below arrives there too, see `hangs`. */loft?:boolean};
+  * arrives below arrives there too, see `hangs`. */loft?:boolean;/** With `loft`: the walls below end below. Up here is a roof one walks on, a deck of a tower, or nothing. */bare?:boolean};
 const SIZE=4;
 export class Sightlines{
  readonly minX:number;readonly minZ:number;readonly columns:number;readonly rows:number;readonly layers:number;
@@ -46,7 +46,7 @@ export class Sightlines{
    for(const d of l.doors??[]){this.doors.push(d);this.edge(k,d.spec,this.doors.length+1);}
   });
   this.ajar=new Uint8Array(this.doors.length);this.terraces=terraces;
-  for(const link of links)for(const c of link.cells){const i=this.index(c.x,c.z);if(i<0)continue;const from=link.from*area+i,to=link.to*area+i;if(link.loft)this.loft[to]=1;else if(!link.slab)this.links[from]=to;else if(this.links[from]<0)this.links[from]=-2-to;}
+  for(const link of links)for(const c of link.cells){const i=this.index(c.x,c.z);if(i<0)continue;const from=link.from*area+i,to=link.to*area+i;if(link.loft)this.loft[to]=link.bare?2:1;else if(!link.slab)this.links[from]=to;else if(this.links[from]<0)this.links[from]=-2-to;}
  }
  private index(cx:number,cz:number){const i=cx-this.minX,j=cz-this.minZ;return i<0||j<0||i>=this.columns||j>=this.rows?-1:j*this.columns+i;}
  private edge(layer:number,w:SightWall,value:number){
@@ -123,7 +123,9 @@ export class Sightlines{
  /** Calls back for every visible cell with its table index, layer and grid coordinates. */
  each(visit:(at:number,layer:number,cx:number,cz:number)=>void){for(let t=0;t<this.touchedCount;t++){const at=this.touched[t],layer=Math.floor(at/this.area),cell=at-layer*this.area,i=cell%this.columns;visit(at,layer,i+this.minX,(cell-i)/this.columns+this.minZ);}}
  /** Whether a cell is the upper half of the air that stands on the storey below, and takes its light from there. */
- hangs(at:number){return this.loft[at]===1;}
+ hangs(at:number){return this.loft[at]>0;}
+ /** Whether such an upper half stands in the open, over the walls of the storey below instead of between them. */
+ bare(at:number){return this.loft[at]===2;}
  /** How much of a point inside a visible cell the viewer reaches, 0–1, with `soft` metres of penumbra. `dx`,`dz` lead from
   * the viewer to the point in metres. */
  exposure(at:number,dx:number,dz:number,soft:number){return this.through(this.has,this.beam,at,dx,dz,soft);}

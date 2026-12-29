@@ -40,7 +40,7 @@ export function surround(s:Shell,m:MaterialKey,[t0,t1,y0,y1]:Hole,u:number,w:num
 /** A window of small panes: dark glass, now and then one that was mended with paper. */
 export function glazed(s:Shell,[t0,t1,y0,y1]:Hole,u:number,columns:number,rows:number,bars:MaterialKey,v:number,lit:MaterialKey|null=null,proud=.03){
   const w=(t1-t0)/columns,h=(y1-y0)/rows;
-  if(lit)s.face(lit,t0,t1,y0,y1,u);else{s.face('black',t0,t1,y0,y1,u);for(let k=0;k<2;k++){const q=(v>>k*5)%(columns*rows),i=q%columns,j=Math.floor(q/columns);if(k===0||(v&64))s.face('linen',t0+i*w,t0+(i+1)*w,y0+j*h,y0+(j+1)*h,u-.004);}}
+  if(lit)s.face(lit,t0,t1,y0,y1,u);else{s.face('black',t0,t1,y0,y1,u);for(let k=0;k<2;k++){const q=(v>>>k*5)%(columns*rows),i=q%columns,j=Math.floor(q/columns);if(k===0||(v&64))s.face('linen',t0+i*w,t0+(i+1)*w,y0+j*h,y0+(j+1)*h,u-.004);}}
   for(let i=1;i<columns;i++)s.box(bars,t0+i*w,(y0+y1)/2,u-proud/2,.03,y1-y0,proud,s.mobile?F:F|L|R);for(let j=1;j<rows;j++)s.box(bars,(t0+t1)/2,y0+j*h,u-proud/2,t1-t0,.03,proud,s.mobile?F:F|T|U);
 }
 /** A hand wheel that looks into the room. */

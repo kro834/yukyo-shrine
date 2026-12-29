@@ -3,6 +3,8 @@ import {test} from 'node:test';
 import * as THREE from 'three';
 import type {Kit} from '../app/build-kit.ts';
 import {DIR,type Dir} from '../app/corridor-plans.ts';
+import {UNDER_DECK,underUpperDeck} from '../app/ground-clearance.ts';
+import {dirOf} from '../app/house/panels.ts';
 import {raiseGardenGround} from '../app/house/garden-ground.ts';
 import {WATER,survey} from '../app/house/ground-plan.ts';
 import {insideOf} from '../app/house/walls.ts';
@@ -49,6 +51,15 @@ test('nothing on a wall stands in the way, and a bay stays inside its budget',()
     seen++;assert.ok(near>1.64,`${p.material} stands ${(1.85-near).toFixed(2)} out of the wall at ${p.min.map(v=>v.toFixed(2))} ${p.max.map(v=>v.toFixed(2))}`);
   }
   assert.ok(seen>10000);
+});
+test('the shaft over a ladder ends below the floor of the second storey',()=>{
+  let under=0;
+  for(const seed of [3,18])for(const mobile of [false,true]){
+    const {pieces,layout}=raised('orchestra',seed,function*(kit){for(const w of kit.layout.walls){const [cx,cz]=insideOf(w);if(w.open||bayAt(kit,cx,cz,dirOf(-w.insideX,-w.insideZ))?.kind!=='ladder')continue;kit.stand(cx,cz);buildOperaWall(kit,w);yield;}},{mobile});
+    // Only what stands behind the wall can come up through a floor: the wall itself ends under it anyway.
+    for(const p of pieces){const x0=p.min[0]+.02,x1=p.max[0]-.02,z0=p.min[2]+.02,z1=p.max[2]-.02;if(x1<=x0||z1<=z0||layout.grid.has(Math.round((x0+x1)/8)+','+Math.round((z0+z1)/8))||!underUpperDeck(x0,x1,z0,z1))continue;under++;assert.ok(p.max[1]+p.lift<=UNDER_DECK+.01,`${seed} ${p.material} up to ${p.max[1].toFixed(2)} at ${p.min.map(v=>v.toFixed(1))}`);}
+  }
+  assert.ok(under>50,String(under));
 });
 test('the same seed builds the same walls',()=>{const a=raised('orchestra',3,walls),b=raised('orchestra',3,walls);assert.deepEqual(a.pieces,b.pieces);});
 test('the hall over the seats is closed on every side and above, and nothing of it hangs at the height of a head',()=>{

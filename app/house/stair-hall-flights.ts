@@ -62,7 +62,7 @@ const skirt:Filling=f=>{
 /** Panels of oak, and a rack of pigeonholes with keys that nobody has asked for. */
 const panels:Filling=f=>{
   const {L,kit}=f,fine=!kit.mobile;boarded(f,'hotelOak');
-  fields(f,2,4,(z,y,w,h,row)=>{plate(f,z,y+h/2,w-.10,h-.10,.035,'hotelOak');plate(f,z,y+h/2,w-.42,h-.36,.05,row?'hotelShade':'hotelOak');if(fine&&row)plate(f,z,y+h*.42,.05,.16,.075,L.cap);});
+  fields(f,2,4,(z,y,w,h,row)=>{plate(f,z,y+h/2,w-.10,h-.10,.035,'hotelOak');plate(f,z,y+h/2,w-.42,h-.36,.05,row?'hotelLeather':'hotelOak');if(fine&&row)plate(f,z,y+h*.42,.05,.16,.075,L.cap);});
   plate(f,(f.s.minZ+f.s.maxZ)/2,.09,f.s.maxZ-f.s.minZ,.18,.09,'hotelBrass');
 };
 /** Pit props and the lagging of a heading. */

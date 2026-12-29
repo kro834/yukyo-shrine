@@ -49,6 +49,8 @@ const EYES=1.5,LIVE=1e-6;
 /** Lamps on a wall sit a hand deep inside its footprint. A look that comes this close has reached the flame, and no wall is
  * so thin that it could come this close from behind. */
 const GLOBE=.35;
+/** Metres: so near to a box a lamp counts as let into it. */
+const LET_IN=.05;
 const around=(p:Position,half:number):Obstacle=>({minX:p.x-half,maxX:p.x+half,minZ:p.z-half,maxZ:p.z+half});
 /** Rails and machines sweep over ground that looks free while the place is being built. */
 const swept=(plan?:CircusPlan):Obstacle[]=>plan?[...plan.track.map(p=>around(p,.75)),...plan.devices.flatMap(d=>[around(d.position,1.7),around(d.control,.6)]),...plan.stations.map(s=>around(s.exit,.6))]:[];
@@ -96,9 +98,17 @@ export function* raiseSearch(site:SearchSite):Generator<string|undefined,Search>
   const clear=(a:Position,b:Position)=>!segmentHits(walls,a.x,a.z,b.x,b.z);
   /** Lamps that the rule of a structure has turned off. */
   const unlit=new Set<number>();
+  /** What a lamp stands in or is let into, by its number: a cabinet, a hut of paper, the lining of a wall. That is no wall to its own light. */
+  const holders=new Map<number,Obstacle[]>();for(const l of lamps){const {x,y,z}=l.position,own=site.obstacles.filter(o=>x>o.minX-LET_IN&&x<o.maxX+LET_IN&&z>o.minZ-LET_IN&&z<o.maxZ+LET_IN&&y<(o.maxY??3.4)&&y>(o.minY??0));if(own.length)holders.set(l.id,own);}
+  /** Share of the way from the lamp to the eye that lies inside these. */
+  const leaving=(own:readonly Obstacle[],x:number,z:number)=>{
+    const dx=eye.x-x,dz=eye.z-z;let far=0;
+    for(let i=0;i<own.length;i++){const o=own[i],u=dx>0?(o.maxX-x)/dx:dx<0?(o.minX-x)/dx:Infinity,v=dz>0?(o.maxZ-z)/dz:dz<0?(o.minZ-z)/dz:Infinity,out=Math.min(u,v);if(out>far)far=out;}
+    return Math.min(1,far+.02);
+  };
   const shines=(l:FateLamp)=>{
     if(unlit.has(l.id))return false;
-    const {x,y,z}=lamps[l.id].position,way=Math.max(0,1-GLOBE/Math.hypot(x-eye.x,y-eye.y,z-eye.z));
+    const {x,y,z}=lamps[l.id].position,own=holders.get(l.id),way=Math.max(0,1-Math.max(GLOBE/Math.hypot(x-eye.x,y-eye.y,z-eye.z),own?leaving(own,x,z):0));
     flame.x=eye.x+(x-eye.x)*way;flame.y=eye.y+(y-eye.y)*way;flame.z=eye.z+(z-eye.z)*way;return !lightBlocked(eye,flame,walls)&&!(layout.hill&&!band&&l.floor<UPSTAIRS&&layout.hill(eye.x,eye.z,eye.y,flame.x,flame.z,flame.y-(layout.raised(flame.x,flame.z)??0)));
   };
   /** The altar's own lamp burns whatever the night takes, and its body is no wall to it. */

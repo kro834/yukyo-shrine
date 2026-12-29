@@ -7,13 +7,13 @@ import {floorBand} from './vertical-layout.ts';
  * now: only the 24 m district they stood in 12 and 24 live seconds ago. */
 export type Tempo={first:number;quiet:number;second:number;glimpse:number;escape:number;capture:number;near:number;far:number;/** Masks that may answer noise at once: at any time, while one is after the visitor, and in the calm that follows. */hearers:number;hunting:number;resting:number};
 export const TEMPO:Readonly<Record<'normal'|'hard'|'nightmare',Tempo>>={
- normal:{first:35,quiet:20,second:12,glimpse:12,escape:30,capture:45,near:32,far:170,hearers:ATTENTION.normal,hunting:1,resting:0},
- hard:{first:28,quiet:14,second:10,glimpse:8,escape:22,capture:35,near:32,far:180,hearers:ATTENTION.hard,hunting:2,resting:1},
- nightmare:{first:20,quiet:10,second:8,glimpse:5,escape:15,capture:25,near:28,far:190,hearers:ATTENTION.nightmare,hunting:4,resting:1},
+ normal:{first:35,quiet:35,second:12,glimpse:25,escape:45,capture:45,near:32,far:170,hearers:ATTENTION.normal,hunting:1,resting:0},
+ hard:{first:28,quiet:22,second:10,glimpse:14,escape:30,capture:35,near:32,far:180,hearers:ATTENTION.hard,hunting:2,resting:1},
+ nightmare:{first:20,quiet:12,second:8,glimpse:8,escape:20,capture:25,near:28,far:190,hearers:ATTENTION.nightmare,hunting:4,resting:1},
 };
 /** Order pace, held only while farther than SWEEP_NEAR from the stop: nobody ever sees a patrol hurry. */
 export const SWEEP_PACE=4.6,SWEEP_NEAR=24;
-export const DIRECTOR={sector:24,late:12,later:24,cross:56,lead:36,ahead:32,own:.08,min:12,max:72,bright:12,level:.15,stray:80,moved:40,life:150,overdue:2,/** Metres by which a mask that was met lately counts as farther away: somebody else should come. */stale:90,glimpse:1,clear:2,awayFrom:60,awayTo:72,awayWalk:140} as const;
+export const DIRECTOR={sector:24,late:12,later:24,cross:56,lead:36,ahead:32,own:.08,min:12,max:72,bright:12,level:.15,stray:80,moved:40,life:150,overdue:2,/** Metres by which a mask that was met lately counts as farther away: somebody else should come. */stale:90,glimpse:1,clear:2,awayFrom:60,/** Seconds of a calm after which it looks again who is coming near. */watch:6,awayTo:72,awayWalk:140} as const;
 export type DirectorMask={id:number;position:Position;floor:number;free:boolean;arrived:boolean;/** It has just had enough of the visitor. */weary?:boolean};
 export type DirectorStop={id:string;point:Position;floor:number;visits:number};
 /** `contact`: a mask notices the visitor or hunts them. `sighted`: one merely stands in clear line within 28 m,
@@ -34,6 +34,7 @@ export class EncounterDirector{
  private quiet=0;private left=0;private clearFor=0;private sightedFor=0;private chased=false;private met=false;private rest=0;private live=0;private since=0;private round=0;private lent=false;
  private readonly trail:Trail[]=Array.from({length:KEEP},()=>({x:0,z:0,floor:0,known:false}));private head=0;
  private readonly been=new Set<number>();
+ /** Who has been sent away in this calm. */private readonly gone=new Set<number>();private watched=0;
  private readonly sweeps:Sweep[]=[0,1].map(()=>({mask:-1,stop:null,crossing:false,left:0}));
  private readonly notBefore:number;private readonly pace:number;private readonly reach:number;private readonly probe={x:0,z:0};
  private way:{goal:DirectorStop;floor:number;path:(p:Position)=>number}|null=null;
@@ -41,8 +42,8 @@ export class EncounterDirector{
   this.notBefore=Math.max(0,o.firstBeat??0);this.pace=Math.max(.5,o.pace??SWEEP_PACE);this.reach=o.reach??tempo.far;
  }
  get state(){return this.phase;}
- /** What is left of a calm holds even while somebody is in sight: the noise of a flight must not fetch the next one. */
- get hearers(){const {hearers,hunting,resting}=this.tempo;return this.phase==='contact'&&this.chased?hunting:this.phase!=='quiet'&&this.left>0?resting:hearers;}
+ /** Before the first beat of the night nobody listens yet. What is left of a calm holds even while somebody is in sight: the noise of a flight must not fetch the next one. */
+ get hearers(){const {first,hearers,hunting,resting}=this.tempo;return this.phase==='contact'&&this.chased?hunting:this.phase!=='quiet'&&this.left>0||this.live<first&&!this.met?resting:hearers;}
  private ago(seconds:number){const t=this.trail[(this.head-1-seconds+KEEP*2)%KEEP];return t.known?t:null;}
  private forget(){for(const t of this.trail)t.known=false;this.been.clear();this.since=0;}
  private drop(s:Sweep){s.mask=-1;s.stop=null;s.crossing=false;s.left=0;}
@@ -57,10 +58,12 @@ export class EncounterDirector{
   if(this.phase==='contact'){
    this.clearFor+=dt;if(this.clearFor<DIRECTOR.clear)return NONE;
    const chased=this.chased;this.relieve(chased?this.tempo.escape:this.tempo.glimpse);if(chased)this.rest=this.tempo.escape;
-   return this.disperse(i);
+   this.gone.clear();this.watched=0;return this.disperse(i);
   }
   if(i.held)return NONE;
-  if(this.phase==='relief'){if(this.left<=0){this.phase='quiet';this.quiet=this.left=0;}return NONE;}
+  if(this.phase==='relief'){if(this.left<=0){this.phase='quiet';this.quiet=this.left=0;return NONE;}
+   // The rounds of the others lead somebody by all the time: a calm in which the next one looks round the corner is none.
+   if(tick&&++this.watched>=DIRECTOR.watch){this.watched=0;return this.disperse(i);}return NONE;}
   this.quiet+=dt;let orders:Order[]|null=null;
   if(this.lent){for(const s of this.sweeps)if(s.mask>=0){(orders??=[]).push({mask:s.mask,stop:null,pace:0});this.drop(s);}return orders??NONE;}
   const a=this.ago(DIRECTOR.late);if(!a)return NONE;
@@ -82,8 +85,8 @@ export class EncounterDirector{
  /** 立ち姿: somebody stood there and was seen, however far away. That is an encounter, and what follows it is calm. */
  glimpsed(){if(this.phase==='quiet'){this.phase='contact';this.clearFor=0;}}
  /** The bell keeps its own calm after a capture, so nothing is handed to it here. */
- captured(extra=0){for(const s of this.sweeps)this.drop(s);this.forget();this.rest=0;this.relieve(this.tempo.capture+(Number.isFinite(extra)?Math.max(0,extra):0));}
- reset(){for(const s of this.sweeps)this.drop(s);this.forget();this.phase='quiet';this.quiet=this.left=this.clearFor=this.sightedFor=this.rest=this.live=0;this.round=0;this.chased=this.met=this.lent=false;this.way=null;}
+ captured(extra=0){for(const s of this.sweeps)this.drop(s);this.forget();this.gone.clear();this.watched=0;this.rest=0;this.relieve(this.tempo.capture+(Number.isFinite(extra)?Math.max(0,extra):0));}
+ reset(){for(const s of this.sweeps)this.drop(s);this.forget();this.gone.clear();this.watched=0;this.phase='quiet';this.quiet=this.left=this.clearFor=this.sightedFor=this.rest=this.live=0;this.round=0;this.chased=this.met=this.lent=false;this.way=null;}
  private find(masks:readonly DirectorMask[],id:number){for(const m of masks)if(m.id===id)return m;return null;}
  /** One district centre per live second; true on the frame that wrote one. */
  private remember(dt:number,player:Position,floor:number){
@@ -150,11 +153,11 @@ export class EncounterDirector{
   const orders:Order[]=[],a=this.ago(DIRECTOR.late),taken=new Set<DirectorStop>();
   for(const m of i.masks){
    const sweeping=this.sweeps.find(s=>s.mask===m.id);let stop:DirectorStop|null=null;
-   if(a&&m.free&&band(m.floor)===a.floor&&far(m.position,a)<DIRECTOR.awayFrom)for(const s of i.stops){
+   if(a&&m.free&&!(this.gone.has(m.id)&&!m.arrived)&&band(m.floor)===a.floor&&far(m.position,a)<DIRECTOR.awayFrom)for(const s of i.stops){
     if(taken.has(s)||band(s.floor)!==a.floor||far(s.point,a)<=DIRECTOR.awayTo||far(s.point,m.position)>=DIRECTOR.awayWalk)continue;
     if(!stop||s.visits<stop.visits||s.visits===stop.visits&&far(s.point,m.position)<far(stop.point,m.position))stop=s;
    }
-   if(stop){taken.add(stop);orders.push({mask:m.id,stop:stop.id,pace:0});}else if(sweeping)orders.push({mask:m.id,stop:null,pace:0});
+   if(stop){taken.add(stop);this.gone.add(m.id);orders.push({mask:m.id,stop:stop.id,pace:0});}else if(sweeping)orders.push({mask:m.id,stop:null,pace:0});
   }
   for(const s of this.sweeps)this.drop(s);
   return orders;

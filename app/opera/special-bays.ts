@@ -5,7 +5,8 @@ import {turned} from '../house/court-shapes.ts';
 import type {Style} from './bays.ts';
 import {frame,type Joiner,type P3} from './joiner.ts';
 import {CLEAR,RAIL,carcass,plaster,velvet} from './quiet-bays.ts';
-import {cut,type Recess} from './recess.ts';
+import {THICK,cut,type Recess} from './recess.ts';
+import {underUpperDeck,UNDER_DECK} from '../ground-clearance.ts';
 
 const HALF=CLEAR/2;
 const ring=(n:number,at:(a:number)=>P3):P3[]=>Array.from({length:n+1},(_,i)=>at(i/n*Math.PI*2));
@@ -111,9 +112,14 @@ export function cases(j:Joiner,h:number,style:Style,pick:number){
   }
   j.box(0,low+.95,.02,half*2,.07,.05,'wood');j.box(0,low+.03,-.45,half*2,.06,.9,'planks',PY|j.f.IN);
 }
+/** Where the shaft over a ladder ends. Under the second storey it stops below that floor, or its rails would stand in the room above. */
+function shaftTop({f,face}:Joiner,h:number,half:number,deep:number){
+  const a=f.point(-half,face+THICK),b=f.point(half,face+deep),over=underUpperDeck(Math.min(a[0],b[0]),Math.max(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[1],b[1]));
+  return over?Math.min(h+1.9,UNDER_DECK):h+1.9;
+}
 /** The way up into the flies: a ladder, a rope that runs over a wheel nobody sees, and the bag of sand that balances a sky. */
 export function ladder(j:Joiner,h:number,style:Style,pick:number){
-  const half=.62,high=h-.62,top=h+1.9;behind(j,style,h,{dado:false,foot:false},{half,low:.02,high});cut(j,h,{half,low:.02,high,deep:1.0,lining:'planks',shaft:top});frame(j,0,(.02+high)/2,half*2,high-.02,.12,.09,'wood');
+  const half=.62,deep=1.0,high=h-.62,top=shaftTop(j,h,half,deep);behind(j,style,h,{dado:false,foot:false},{half,low:.02,high});cut(j,h,{half,low:.02,high,deep,lining:'planks',shaft:top});frame(j,0,(.02+high)/2,half*2,high-.02,.12,.09,'wood');
   const side=pick&1?1:-1,x=side*-.14,lean=(y:number)=>-.30-.30*y/top;
   for(const s of [-1,1])j.tube([[x+s*.21,.02,lean(0)],[x+s*.21,top-.1,lean(top)]],.032,4,'wood');
   const n=Math.floor((top-.4)/.31);for(let i=0;i<n;i++){if(i===5)continue;const y=.34+i*.31;j.tube([[x-.21,y,lean(y)],[x+.21,y,lean(y)]],.019,j.fine?5:3,'wood');}

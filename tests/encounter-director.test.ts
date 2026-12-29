@@ -75,7 +75,7 @@ test('a first night waits for its own first beat',()=>{
 
 test('relief lasts as long as the mode grants, and in it no more masks listen than the mode allows',()=>{
  for(const mode of MODES)for(const [kind,seconds] of [['glimpse',TEMPO[mode].glimpse],['escape',TEMPO[mode].escape],['capture',TEMPO[mode].capture]] as const){
-  const d=new EncounterDirector(TEMPO[mode]);assert.equal(d.hearers,TEMPO[mode].hearers);
+  const d=new EncounterDirector(TEMPO[mode]);assert.equal(d.hearers,TEMPO[mode].resting,'dusk');for(let t=0;t<TEMPO[mode].first;t+=DT)d.step(input());assert.equal(d.hearers,TEMPO[mode].hearers);
   if(kind==='capture')d.captured();
   else{for(let t=0;t<30;t++)d.step(input({contact:true,chase:kind==='escape'&&t<20}));assert.equal(d.state,'contact');assert.equal(d.hearers,TEMPO[mode][kind==='escape'?'hunting':'hearers']);let quiet=0;while(d.state==='contact'){d.step(input());quiet+=DT;}assert.ok(Math.abs(quiet-2)<=DT+1e-6,'contact ends after two quiet seconds, not '+quiet);}
   assert.equal(d.state,'relief');assert.equal(d.hearers,TEMPO[mode].resting);assert.ok(TEMPO[mode].resting<TEMPO[mode].hearers);
@@ -194,6 +194,11 @@ test('whoever is sent away gets the stop least visited, within a walk of its own
  assert.deepEqual(o([stop('near',90,12,2),stop('seldom',112,12)]),['seldom']);assert.deepEqual(o([stop('near',90,12,2),stop('too far',170,12)]),['near']);assert.deepEqual(o([stop('too close',70,12)]),[]);
 });
 
+test('in a calm whoever comes near on its round is sent away as well, everybody once',()=>{
+ const d=new EncounterDirector(TEMPO.normal),stops=grid(),far=mask(1,300,0),masks=[far];for(let t=0;t<15;t+=DT)d.step(input({contact:true,chase:true,masks,stops}));while(d.state==='contact')assert.equal(d.step(input({masks,stops})).length,0);
+ far.position={x:40,z:20};const log=watch(d,{masks,stops},TEMPO.normal.escape-DT);assert.equal(log.length,1);assert.equal(log[0].mask,1);assert.ok(log[0].at<=DIRECTOR.watch+1);
+ far.arrived=true;for(;d.state==='relief';)d.step(input({masks,stops}));assert.equal(d.state,'quiet');
+});
 test('the calm that was earned holds while somebody is in sight: a flight does not fetch the next one',()=>{
  const d=new EncounterDirector(TEMPO.normal);d.step(input({contact:true,chase:true}));assert.equal(d.hearers,TEMPO.normal.hunting);while(d.state==='contact')d.step(input());
  d.step(input({contact:true}));assert.equal(d.state,'contact');assert.equal(d.hearers,TEMPO.normal.resting);for(let t=0;t<TEMPO.normal.escape;t+=DT)d.step(input({contact:true}));assert.equal(d.hearers,TEMPO.normal.hearers);

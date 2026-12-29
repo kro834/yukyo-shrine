@@ -102,7 +102,7 @@ function buildColumn(kit:Kit,b:Bench,c:Cell,o:Column,h:number){
  * the logs of a row meet end to end, in a drift they lie in the valley between two vaults, elsewhere right under the ceiling. */
 function buildProp(kit:Kit,b:Bench,c:Cell,o:Column,h:number){
   const area=mountainArea(c),open=mountainOutdoor(c),vault=area==='mine'||area==='reservoir',{grid}=kit.layout,alongX=!vault||grid.has((c.x+1)+','+c.z)&&grid.has((c.x-1)+','+c.z);
-  const y=open?2.95:vault?2.44:h-.14,half=open?2:vault?.75:.95,at=(t:number,yy:number):P3=>alongX?[2+t,yy,2]:[2,yy,2+t];
+  const y=open?2.95:h-.14,half=open?2:.95,at=(t:number,yy:number):P3=>alongX?[2+t,yy,2]:[2,yy,2+t];
   b.box(2,(y-.12)/2,2,.30,y-.12,.30,o.shaft,SIDES);b.box(2,.07,2,.36,.14,.36,o.foot,ALL&~NY);b.box(2,y,2,alongX?half*2:.24,.24,alongX?.24:half*2,o.shaft,ALL);
   if(!kit.mobile)for(const s of [-1,1])b.beam(at(s*.15,y-.68),at(s*.58,y-.12),.11,.11,o.shaft,false);
 }

@@ -187,7 +187,7 @@ test('banked capture: offerings stay, held beads drop as a bundle, recover with 
  }finally{w.dispose();}
 });
 
-test('finale re-arm and night clock: a locked gate gets the full 6 s omen and resumes the clock (clearPhase follows the latest finale); an unlocked gate re-arms in 4 s with the clock stopped',async t=>{
+test('finale re-arm and night clock: the first omen lasts 6 s, every later one 4; a locked gate resumes the clock meanwhile, an unlocked one leaves it stopped',async t=>{
  const h=harness(t,17),{w,stand,fraction,step,steps,capture,fallen}=h;
  try{
   w.setMode('normal',{omens:['ushimitsu']});w.drainCues();
@@ -209,48 +209,18 @@ test('finale re-arm and night clock: a locked gate gets the full 6 s omen and re
    steps(100);assert.equal(fraction(),frozen,'the clock is stopped during the finale');
   });
 
-  await t.test('(e)+(d) a capture with the gate locked resumes the clock, and the finale re-arms after 12 s with the full omen',()=>{
-   const dropAt=w.camera.position.clone();
-   assert.equal(capture(),true);assert.equal(w.finale,null);
-   assert.deepEqual(fallen(),{dropped:1,scattered:0});assert.deepEqual([w.collection().gold,w.collection().dropped],[0,1]);
-   assert.equal(fraction(),frozen+CAPTURE,'the capture adds .25 to the resumed clock');assert.equal(w.nightStatus().state,'calm');
-   w.drainCues();
-   stand(dropAt);const before=fraction(),cues=step();
-   assert.deepEqual(ofKind(cues,'recover'),[{kind:'recover',count:1,blue:0,red:0,gold:1}]);
-   assert.equal(ofKind(cues,'pickup').length,0);assert.equal(w.finale,null,'no finale during the 12 s grace');
-   close(fraction()-before,DT/TOLL_SECONDS,1e-9,'the clock runs again');
-   const mid=fraction();steps(100);close(fraction(),mid+100*DT/TOLL_SECONDS,1e-9,'and keeps advancing');
-   const {seconds,cues:rearm}=untilFinale(300),graceSeconds=DT+100*DT+seconds;
-   assert.ok(w.finale,'the held gold re-arms the finale');
-   assert.ok(graceSeconds>12-1e-6&&graceSeconds<12+DT+1e-6,`re-armed ${graceSeconds.toFixed(2)} s after the capture`);
-   assert.equal(ofKind(rearm,'finale').length,1);
-   assert.deepEqual(rearm.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:3}],'a re-arm on a locked gate tolls three times');
-   assert.equal(w.omenRemaining(),6,'a re-arm on a locked gate gets the full six-second omen');
-   assert.equal(w.nightStatus().clearPhase,1);
-   frozen=fraction();steps(40);assert.equal(fraction(),frozen,'the clock stops again');
-  });
-
-  await t.test('(d)+(e) a second locked capture re-arms with the full omen again, and clearPhase follows the latest finale',()=>{
-   const dropAt=w.camera.position.clone();
-   assert.equal(capture(),true);assert.equal(w.finale,null);assert.deepEqual(fallen(),{dropped:1,scattered:0});
-   assert.equal(fraction(),frozen+CAPTURE,'the resumed clock takes the penalty again');
-   const expected=Math.max(CALM_SECONDS+STREAK_SECONDS,(1-WARN_SECONDS/TOLL_SECONDS-fraction())*TOLL_SECONDS)+WARN_SECONDS;
-   w.drainCues();
-   // Leave the gold where it fell: the resumed clock holds calm for 45 s and 15 more for the second capture in a row, warns for 12 s, then tolls into 丑三つ時.
-   let toll:WorldCue|undefined,seconds=0;
-   for(let i=0;i<4000&&!toll;i++){toll=step().find(c=>c.kind==='bell'&&c.beat==='toll');seconds+=DT;}
-   assert.deepEqual(plain(toll),{kind:'bell',beat:'toll',count:3},'the resumed night tolls its third bell');
-   assert.ok(seconds>expected-1e-6&&seconds<expected+2*DT+1e-6,`tolled ${seconds.toFixed(2)} s after the capture`);
-   assert.deepEqual([w.nightStatus().phase,w.nightStatus().clearPhase],[2,1],'clearPhase still records the earlier finale');
-   assert.equal(w.finale,null,'a dropped gold bead does not count toward the finale');
-   stand(dropAt);const cues=step();
-   assert.deepEqual(ofKind(cues,'recover'),[{kind:'recover',count:1,blue:0,red:0,gold:1}]);
-   assert.ok(w.finale,'with the grace long over the recovered gold re-arms at once');
-   assert.equal(ofKind(cues,'finale').length,1);
-   assert.deepEqual(cues.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:3}],'still locked: three tolls');
-   assert.equal(w.omenRemaining(),6,'still locked: the full six-second omen');
-   assert.equal(w.nightStatus().clearPhase,2,'clearPhase is overwritten by the latest finale');
-   frozen=fraction();steps(20);assert.equal(fraction(),frozen,'the clock stops for the new finale');
+  await t.test('(e)+(d) caught with the gate locked: the last pursuer takes no bead, the clock runs through the 6 s it stays away, and it comes back with the short omen',()=>{
+   for(let k=0;k<2;k++){
+    assert.equal(capture(),true);assert.equal(w.finale,null);
+    assert.deepEqual(fallen(),{dropped:0,scattered:0});assert.deepEqual([w.collection().gold,w.collection().dropped],[1,0]);
+    assert.equal(fraction(),frozen+CAPTURE,'the capture adds .25 to the resumed clock');assert.equal(w.nightStatus().state,'calm');
+    w.drainCues();const before=fraction();steps(100);close(fraction()-before,100*DT/TOLL_SECONDS,1e-9,'the clock runs again');assert.equal(w.finale,null);
+    const {seconds,cues:rearm}=untilFinale(300),graceSeconds=100*DT+seconds;
+    assert.ok(w.finale,'the held gold re-arms the finale');assert.ok(graceSeconds>6-1e-6&&graceSeconds<6+DT+1e-6,`re-armed ${graceSeconds.toFixed(2)} s after the capture`);
+    assert.equal(ofKind(rearm,'finale').length,1);assert.deepEqual(rearm.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:2}],'a pursuer that comes back tolls twice');
+    assert.equal(w.omenRemaining(),4,'and stirs for four seconds');assert.equal(w.nightStatus().clearPhase,1);
+    frozen=fraction();steps(40);assert.equal(fraction(),frozen,'the clock stops again');
+   }
   });
 
   await t.test('(e)+(d) a capture with the gate unlocked leaves the clock stopped and re-arms with the 4 s omen',()=>{
@@ -264,7 +234,7 @@ test('finale re-arm and night clock: a locked gate gets the full 6 s omen and re
    w.drainCues();
    const {seconds,cues}=untilFinale(300);
    assert.ok(w.finale,'the offered gold re-arms the finale');
-   assert.ok(seconds>12-1e-6&&seconds<12+DT+1e-6,`re-armed ${seconds.toFixed(2)} s after the capture`);
+   assert.ok(seconds>6-1e-6&&seconds<6+DT+1e-6,`re-armed ${seconds.toFixed(2)} s after the capture`);
    assert.equal(fraction(),frozen,'the clock stayed stopped through the grace');
    assert.deepEqual(cues.filter(c=>c.kind==='bell'),[{kind:'bell',beat:'toll',count:2}],'an unlocked re-arm tolls twice');
    assert.equal(w.omenRemaining(),4,'an unlocked re-arm gets the short omen');

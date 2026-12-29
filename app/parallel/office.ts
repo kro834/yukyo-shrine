@@ -66,7 +66,7 @@ function hatch(f:Face){
   f.wall('parallelPaint',{w:2.0,y0:1.0,y1:2.2,d:.88,back:'washiLit',reveal:'parallelCeiling'});f.strip(0,.05,.004,4,.10,'steel');f.stops('steel',.10,.012);
   const d=Math.min(f.deep,.88);f.solid(0,.98,.04,2.16,.05,Math.min(d,.5),'hotelOak');for(const s of [-1,1])f.box(s*1.03,1.6,.02,.07,1.26,.05,'steel',f.IN|f.SIDES);f.solid(0,2.24,.02,2.13,.08,.05,'steel');
   const n=f.fine?5:3;for(let i=0;i<n;i++)f.box(0,2.18-i*.055,-.03,1.98,.045,.01,'civicEnamel',f.IN|8);
-  f.put(new THREE.SphereGeometry(.055,f.fine?10:6,4,0,Math.PI*2,0,Math.PI/2),.55,1.005,-.12,'gold');
+  f.put(new THREE.SphereGeometry(.055,f.fine?10:6,4,0,Math.PI*2,0,Math.PI/2),.55,1.005,-.12,'hotelBrass');
   if(d>.5){f.solid(-.35,1.36,-.52,.46,.50,.05,'black');f.solid(-.35,1.03,-.42,.05,.2,.05,'steel');f.solid(.42,1.33,-.70,.50,.62,.10,'civicEnamel');f.pipe(.85,1.25,-.6,.02,.5,false,'steel');}
   else f.strip(-.35,1.3,-d+.02,.46,.5,'black');
   f.solid(0,2.46,.03,1.1,.22,.03,'steel');f.strip(0,2.46,.034,1.02,.16,'coolLight');f.glow(0,2.40,.36,'#dcd6b4');

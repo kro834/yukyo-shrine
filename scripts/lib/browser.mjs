@@ -218,7 +218,7 @@ export function probe({seed,scale,clock,storage,blind}){
  /** Beads still lying about. The world tells if it can; its scene knows them by name. */
  const beads=()=>{
   if(world.beads)return [...world.beads].filter(b=>!b.collected&&b.floor<1).map(b=>({id:b.id,color:b.color,dropped:!!b.dropped,x:b.position.x,z:b.position.z}));
-  const out=[];world.scene.traverse(o=>{const m=/^magatama-(?!drop-glow)(.+)$/.exec(o.name);if(!m||!o.visible)return;const v=o.getWorldPosition(o.position.clone()),lift=world.terrainHeight?.(v.z)??0;if(v.y-lift<4)out.push({id:m[1],color:m[1].startsWith('gold')?'gold':m[1].startsWith('red')?'red':'blue',dropped:false,x:v.x,z:v.z});});return out;
+  const out=[];world.scene.traverse(o=>{const m=/^magatama-(?!drop-glow)(.+)$/.exec(o.name);if(!m)return;const v=o.getWorldPosition(o.position.clone()),lift=world.terrainHeight?.(v.z)??0;if(v.y-lift<4)out.push({id:m[1],color:m[1].startsWith('gold')?'gold':m[1].startsWith('red')?'red':'blue',dropped:false,x:v.x,z:v.z});});{const p=world.camera.position;if(!p.__spot){p.__spot={};const set=p.set;p.set=function(x,y,z){if(Math.hypot(x-p.x,z-p.z)>2)Object.assign(p.__spot,{x:p.x,z:p.z});return set.call(p,x,y,z);};}if(p.__spot.x!==undefined&&(call('collection')?.dropped??0)>0)out.push({id:'bundle',color:'gold',dropped:true,x:p.__spot.x,z:p.__spot.z});}return out;
  };
  const foes=()=>{
   const list=(world.enemies??hunters)?.actors;if(list)return list.map(e=>({kind:e.kind,x:e.position.x,z:e.position.z,floor:e.floor,mode:e.brain?.mode,dormant:!!e.dormant})).filter(e=>Math.abs(e.floor-0)<1);

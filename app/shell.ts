@@ -12,7 +12,7 @@ import {createMemory} from './page-memory.ts';
 import {WakeHold,enterFullscreen,guardBack} from './phone-session.ts';
 import {createHands,type Hands,type Leave} from './play-hands.ts';
 import type {Preferences} from './preferences.ts';
-import {drawDusk,raiseNight,type Dusk} from './raise-night.ts';
+import {drawDusk,type Dusk} from './dusk.ts';
 import {paceLine} from './report.ts';
 import {flow,initialFlow,type Flow,type FlowEvent,type Session} from './screen-flow.ts';
 import {createSoundscape,type Mix,type Mood,type SoundFrame,type Soundscape} from './soundscape.ts';
@@ -27,6 +27,8 @@ const PUSHED=.35,WORD=4000,ECHO=250,LONGEST=.15,SILENCE:Mix={master:0,ambience:0
 const pollPads=():Pad[]=>{try{return Array.from(navigator.getGamepads?.()??[]).filter((p):p is Gamepad=>!!p);}catch{return [];}};
 const mixOf=(p:Preferences):Mix=>({master:p.masterVolume,ambience:p.ambienceVolume,effects:p.effectsVolume});
 const far=(x:number,y:number)=>Math.hypot(x,y);
+/** The house with everything in it is ten times as much as the title. It is fetched while somebody reads the title, and whoever is faster than that waits behind the curtain. */
+const theatre=()=>import('./raise-night.ts');
 /** The page behind the pictures: one flow of screens, one night at a time, one loop of frames for both. */
 export function createShell(){
  const page=createStore<PageState>({flow:initialFlow(),run:0,device:'kbm',devices:['kbm'],glass:false,grab:false,wait:0,map:false,ask:null,outcome:null,word:null,halt:null,easy:false});
@@ -65,6 +67,7 @@ export function createShell(){
   due=false;const {signal}=life=new AbortController();
   el.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(phase()==='veil'?NO_PICTURE:BROKEN);},{signal});
   try{
+   const {raiseNight}=await theatre();if(signal.aborted)return;
    const built=await raiseNight(el,page.get().flow.session,dusk!,{root,hands,fingers,store,bus,memory,sound,phone},signal,(share,label)=>{if(!signal.aborted)work={share,label};});
    if(!built)return;night=built;work=null;night.ready(true);send({type:'built'});
   }catch(error){if(signal.aborted)return;console.error(error);fail(NO_PICTURE);}
@@ -157,6 +160,8 @@ export function createShell(){
   document.addEventListener('visibilitychange',()=>{sound.setMix(document.hidden?SILENCE:mixOf(memory.now().prefs));sound.doze(document.hidden);},{signal});
   window.addEventListener('resize',()=>night?.resize(),{signal});
   registerTools(document,assistantTools({prefs:()=>memory.now().prefs,prefer,light:on=>night?.switchLight(on)}),signal);
+  // After the first picture of the title has had the line to itself.
+  const early=setTimeout(()=>void theatre().catch(()=>{}),200);signal.addEventListener('abort',()=>clearTimeout(early),{once:true});
   const pace=paceLine();let before=performance.now(),frame=requestAnimationFrame(function tick(time){
    frame=requestAnimationFrame(tick);const ms=time-before;before=time;pace?.frame(ms);
    try{step(time,ms,Math.max(0,Math.min(ms/1000,LONGEST)));}catch(error){console.error(error);fail(BROKEN);}

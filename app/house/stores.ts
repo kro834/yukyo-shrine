@@ -10,7 +10,7 @@ type Beneath='lid'|'chair'|'mirror';
  * folds that deepen towards the floor; at the corners there is more cloth than side, so the folds stand out there. */
 export function shroudGeometry({w,d,h,seed}:Omit<Stored,'x'|'z'>,segments=60){
   const random=seededRandom(seed>>>0),pick=random(),beneath:Beneath=h<.9||pick<.3?'lid':pick<.65?'chair':'mirror';
-  const phase=[random()*7,random()*7,random()*7],side=random()<.5?-1:1,along=w>=d,fold=Math.min(.075,Math.min(w,d)*.07);
+  const phase=[random()*7,random()*7,random()*7],side=random()<.5?-1:1,along=w>=d,fold=Math.min(.10,Math.min(w,d)*.095);
   const a=w/2-fold-.02,b=d/2-fold-.02,smooth=THREE.MathUtils.smoothstep;
   // How far the top reaches, as shares of the hem, and how high it lies there. A tall mirror leaves only a ridge.
   const reach=beneath==='mirror'?{x:along?.84:.2,z:along?.2:.84}:beneath==='chair'?{x:.8,z:.8}:{x:.9,z:.9};
@@ -22,13 +22,13 @@ export function shroudGeometry({w,d,h,seed}:Omit<Stored,'x'|'z'>,segments=60){
   };
   const inner=[0,.36,.68,.9,1],falls=[.05,.14,.28,.45,.64,.84,1],position:number[]=[],index:number[]=[];
   // Rounded ridges with narrow valleys: cloth never hangs in a sine wave.
-  const ridge=(angle:number)=>[[5,1],[8,.7],[13,.4]].reduce((sum,[k,weight],i)=>sum+weight*(Math.abs(Math.sin(angle*k/2+phase[i]))**.6-.62),0)/1.3;
+  const ridge=(angle:number)=>[[7,.8],[12,1],[19,.6]].reduce((sum,[k,weight],i)=>sum+weight*(Math.abs(Math.sin(angle*k/2+phase[i]))**.6-.62),0)/1.3;
   for(const [r,share] of [...inner.map(s=>[0,s]),...falls.map(f=>[1,f])] as [number,number][])for(let i=0;i<segments;i++){
     const angle=i/segments*Math.PI*2,c=Math.cos(angle),s=Math.sin(angle),n=beneath==='lid'?.32:.5;
     const u=Math.sign(c)*Math.abs(c)**n,v=Math.sign(s)*Math.abs(s)**n,edge=top(u*reach.x,v*reach.z);
     if(!r){position.push(u*share*a*reach.x,top(u*share*reach.x,v*share*reach.z)-.03*share**6,v*share*b*reach.z);continue;}
     // The cloth leaves the edge sideways, then falls; the hem comes to rest on the floor in a slight outward sweep.
-    const out=1-(1-share)**2.4,sweep=1+.05*smooth(share,.8,1),hang=smooth(share,.02,.6),corner=Math.abs(Math.sin(angle*2))**5;
+    const out=1-(1-share)**2.4,sweep=1+.05*smooth(share,.8,1),hang=smooth(share,0,.36),corner=Math.abs(Math.sin(angle*2))**5;
     const x=THREE.MathUtils.lerp(u*a*reach.x,u*a*sweep,out),z=THREE.MathUtils.lerp(v*b*reach.z,v*b*sweep,out),length=Math.hypot(x,z)||1,push=(ridge(angle)*fold+corner*fold*.7)*hang;
     const hem=.012+.035*Math.max(0,Math.sin(angle*3+phase[2]))*(1-corner);
     position.push(THREE.MathUtils.clamp(x+x/length*push,-w/2,w/2),THREE.MathUtils.lerp(edge-.03,hem,share**1.15),THREE.MathUtils.clamp(z+z/length*push,-d/2,d/2));

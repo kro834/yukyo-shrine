@@ -31,7 +31,7 @@ test('finale inventory, freeze, threat and death reset remain synchronized in th
   w.step(.06);assert.equal(calls,beforeCalls+1);assert.equal(w.runStatus().state,'chase');assert.equal(w.abilities().mirror.count,1);
   boss.brain.stun();w.step(.05);assert.equal(w.runStatus().state,'stunned');assert.equal(w.runStatus().pressure,0);
   forceCapture=true;w.step(.05);assert.equal(w.finale,null);assert.equal(enemies!.actors.length,12);
-  const counts=w.collection();assert.equal(counts.blue+counts.red+counts.gold+counts.blueOffered+counts.redOffered,0);
+  const counts=w.collection();assert.deepEqual([counts.blue,counts.red,counts.gold,counts.dropped,counts.blueOffered+counts.redOffered],[0,0,1,0,0],'the last pursuer takes no bead');
   assert.deepEqual(w.abilities().mirror,{count:0,active:0});assert.equal(w.runStatus().pressure,0);assert.equal(w.runStatus().state,'quiet');assert.equal(w.runStatus().deaths,1);
   forceCapture=false;w.step(.05);assert.equal(w.abilities().mirror.count,0);
  }finally{w.dispose();}

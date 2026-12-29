@@ -20,7 +20,7 @@ const keys:Bay=(p,h,lit)=>{
 /** A mirror as high as a door between two lamps: the lobby seems twice as long, and just as empty. */
 const tallMirror:Bay=(p,h,lit)=>{
   const D=Math.min(p.deep,.16);opening(p,-.95,.95,1.0,2.70,'hotelGlass',{w:.12,key:brass,deep:D*.6});if(!p.plain)for(const t of [-.32,.32])p.box(t-.006,t+.006,1.0,2.70,D*.6-.006,D*.6,brass,F);
-  p.box(-1.12,1.12,.90,.95,-.0,PAPER,stone,ALL);for(const s of [-1,1]){p.box(s*.9-.06,s*.9+.06,.30,.90,.02,PAPER,stone,F|L|R);sconce(p,s*1.42,1.92,.10,lit&&s===(h&1?1:-1),SKINS[p.area].lamp,7);}
+  p.box(-1.12,1.12,.90,.95,-.012,PAPER,stone,ALL);for(const s of [-1,1]){p.box(s*.9-.06,s*.9+.06,.30,.90,.02,PAPER,stone,F|L|R);sconce(p,s*1.42,1.92,.10,lit&&s===(h&1?1:-1),SKINS[p.area].lamp,7);}
   dried(p,(h&1?-1:1)*.62,.95,.058,1.05,brass,h);
 };
 /** It stopped at sixteen past two, some year. */
@@ -39,7 +39,7 @@ const cellar:Bay=(p,h,lit)=>{
 };
 /** The shutter between the dining room and the kitchen is half down; plates wait on the sill. */
 const hatch:Bay=(p,h,lit)=>{
-  const D=p.deep,w=1.16,y0=1.0,y1=1.98;opening(p,-w,w,y0,y1,'black',{w:.10,key:oak,lining:steel});p.box(-w-.12,w+.12,y0-.05,y0,-.0,D,steel,ALL);p.box(-w,w,1.60,y1,D*.5,D*.5+.01,steel,F|B);if(!p.plain)for(let i=0;i<6;i++)p.box(-w,w,1.612+i*.062,1.622+i*.062,D*.5-.006,D*.5,steel,F|T|B);
+  const D=p.deep,w=1.16,y0=1.0,y1=1.98;opening(p,-w,w,y0,y1,'black',{w:.10,key:oak,lining:steel});p.box(-w-.125,w+.125,y0-.055,y0+.003,-.012,D,steel,ALL);p.box(-w,w,1.60,y1,D*.5,D*.5+.01,steel,F|B);if(!p.plain)for(let i=0;i<6;i++)p.box(-w,w,1.612+i*.062,1.622+i*.062,D*.5-.006,D*.5,steel,F|T|B);
   const r=Math.min(.115,D/2-.012);for(const [i,t] of [-.80,-.46,.06,.74].entries()){const n=1+(h>>(i*2)&3);p.round(t,y0,y0+n*.022,D/2,r*.7,r,stone,14,false);}if(D>.3)p.put(new THREE.SphereGeometry(.12,12,5,0,Math.PI*2,0,Math.PI/2),.40,y0,.24,steel);
   p.print(0,2.24,.62,.124,.02,PLATES.kitchen);if(lit){p.box(-.9,.9,1.585,1.60,D*.5+.01,D-.01,'coolLight',B|F);p.lamp(0,1.52,'#cfd6cc');}
 };
@@ -51,7 +51,7 @@ const banquette:Bay=(p,h,lit)=>{
 };
 /** Glasses for forty, turned upside down. */
 const sideboard:Bay=(p,h,lit)=>{
-  const D=p.deep,wide=D>.3,w=1.22;opening(p,-w,w,0,2.24,oak,{key:oak});const d=wide?.08:.0;p.box(-w,w,0,.88,d,D,oak,F);p.box(-w,w,.88,.92,Math.max(0,d-.03),D,stone,F|T);for(let i=0;i<4;i++){const a=-w+i*2*w/4;p.box(a+.04,a+2*w/4-.04,.12,.80,d-.012+.012*+(!wide),d+.002,oak,p.plain?F:ALL);p.box(a+w/4-.04,a+w/4+.04,.70,.72,d-.02+.02*+(!wide),d,brass,F|T|B);}
+  const D=p.deep,wide=D>.3,w=1.22;opening(p,-w,w,0,2.24,oak,{key:oak});const d=wide?.08:.014;p.box(-w,w,0,.88,d,D,oak,F);p.box(-w,w,.88,.92,Math.max(0,d-.03),D,stone,F|T);for(let i=0;i<4;i++){const a=-w+i*2*w/4;p.box(a+.04,a+2*w/4-.04,.12,.80,d-.012,d+.002,oak,p.plain?F:ALL);p.box(a+w/4-.04,a+w/4+.04,.70,.72,d-.02,d,brass,F|T|B);}
   for(const y of [1.34,1.74])p.box(-w,w,y-.022,y,D*.35,D,oak,F|T|B);const r=Math.min(.034,D*.2);
   for(const [j,y] of [.92,1.34,1.74].entries()){const n=p.plain?4:9;for(let i=0;i<n;i++){if((Math.imul(h+i*5+j,2654435761)>>>29)<2)continue;const t=-w+(i+.5)*2*w/n;if(j===1)p.round(t,y,y+.13+(i%3)*.05,D*.72,r*1.1,r*.8,i%3?'hotelGlass':brass,8,false);else p.round(t,y,y+.12,D*.72,r*1.05,r*.7,stone,8,false);}}
   if(lit)tableLamp(p,(h&1?-1:1)*.86,.92,wide?.26:.055,true,wide?1:.8);
@@ -121,7 +121,7 @@ const ledgers:Bay=(p,h,lit)=>{
 /** Forty drawers with brass handles; one has been left open. */
 const drawers:Bay=(p,h,lit)=>{
   const D=p.deep,w=1.30,m=p.plain?4:8,n=6,a=2*w/m,b=1.44/n;field(p,-2,-w);field(p,w,2);field(p,-w,w,1.62);conduit(p);p.box(-w,w,0,.14,.02,PAPER,'black',F);p.box(-w-.02,w+.02,1.58,1.62,-.0,PAPER,oak,ALL);
-  for(const s of [-1,1])p.box(s*w-.02,s*w+.02,0,1.58,.0,PAPER,oak,F|L|R);for(let i=0;i<m;i++)for(let j=0;j<n;j++){const t=-w+i*a,y=.14+j*b,out=i===h%m&&j===(h>>4)%n?.018:0;p.box(t+.012,t+a-.012,y+.010,y+b-.010,.030-out,.05,oak,p.plain?F:ALL);p.box(t+a/2-.05,t+a/2+.05,y+b*.62,y+b*.80,.024-out,.03-out,'hotelShade',F);p.box(t+a/2-.035,t+a/2+.035,y+b*.30,y+b*.38,.012-out*.6,.03-out,brass,p.plain?F:F|T|B);}
+  for(const s of [-1,1])p.box(s*w-.02,s*w+.02,0,1.58,.0,PAPER,oak,F|L|R);for(let i=0;i<m;i++)for(let j=0;j<n;j++){const t=-w+i*a,y=.14+j*b,out=i===h%m&&j===(h>>>4)%n?.018:0;p.box(t+.012,t+a-.012,y+.010,y+b-.010,.030-out,.05,oak,p.plain?F:ALL);p.box(t+a/2-.05,t+a/2+.05,y+b*.62,y+b*.80,.024-out,.03-out,'hotelShade',F);p.box(t+a/2-.035,t+a/2+.035,y+b*.30,y+b*.38,.012-out*.6,.03-out,brass,p.plain?F:F|T|B);}
   p.box(-w,w,.14,1.58,.05,.055,'black',F);if(D>.0)tableLamp(p,(h&1?-1:1)*.8,1.62,.052,lit,.9);for(let i=0;i<3;i++)p.box(-.3+i*.012,.12-i*.03,1.62+i*.05,1.665+i*.05,.02,.10,i&1?'hotelShade':'hotelLeather',ALL);
 };
 /** Wire and a padlock. Behind it somebody has kept what was never called for. */
@@ -135,7 +135,7 @@ const cage:Bay=(p,h,lit)=>{
 const window:Bay=(p,h,lit)=>{
   const D=p.deep,w=1.40,y1=2.72;opening(p,-w,w,.30,y1,lit?'parallelWindow':'hotelGlass',{w:.10,key:stone,lining:stone});for(const t of [-.70,0,.70])p.box(t-.022,t+.022,.30,y1,D-.07,D,'steel',F|L|R);for(const y of [.95,1.6,2.25])p.box(-w,w,y-.014,y+.014,D-.05,D,'steel',F|T|B);
   if(!p.plain)for(let i=0;i<14;i++){const t=-1.3+((i*37+h)%53)/53*2.6,y=.5+((i*23+h)%41)/41*1.9;p.box(t-.002,t+.002,y,y+.08+(i%4)*.06,D-.004,D-.002,'hotelShade',F);}
-  for(const s of [-1,1])drape(p,s>0?1.02:-1.44,s>0?1.44:-1.02,.04,y1+.02,D>.3?.14:.06,.07,'hotelLinen',4);p.box(-w-.1,w+.1,y1-.04,y1+.10,.0,.05,stone,ALL);if(lit)p.lamp(0,1.9,SKINS[p.area].lamp,6.5);
+  for(const s of [-1,1])drape(p,s>0?1.02:-1.44,s>0?1.44:-1.02,.04,y1+.02,D>.3?.14:.06,.07,'hotelLinen',4);p.box(-w-.1,w+.1,y1-.04,y1+.10,-.012,.05,stone,ALL);if(lit)p.lamp(0,1.9,SKINS[p.area].lamp,6.5);
 };
 /** Ivy on laths. It has been watered; the can stands in the corner. */
 const trellis:Bay=(p,h,lit)=>{

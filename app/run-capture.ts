@@ -19,7 +19,7 @@ import {segmentBlocked,type Enemy} from './shrine-gameplay.ts';
 import {SPAWN} from './shrine-layout.ts';
 import {pointHits} from './spatial.ts';
 import {floorBand} from './vertical-layout.ts';
-import {CaptureStreak,dollWaking,wakingPoints} from './waking.ts';
+import {CaptureStreak,dollWaking,wakingPoint,type Homeward} from './waking.ts';
 /** The mask that keeps watch over a fallen bundle: from how far it comes, how long it looks about there. */
 const GUARD={within:64,seconds:40,branches:3};
 /** Metres from where the bell found the visitor: beyond the distance the warning asks for, the bell is no longer to blame. */
@@ -53,11 +53,13 @@ export function createCapture({camera,layout,enemies,pursuer,goal,beads,mirrors,
     for(const e of enemies.actors){const d=apart(e.position,bundle);if(e!==pursuer&&!e.dormant&&!isFinale(e.kind)&&Math.abs(floorBand(e.floor)-floor)<.3&&d<nearest){guard=e;nearest=d;}}
     if(guard)enemies.attend(guard,bundle,floor,GUARD.seconds*enemies.difficulty.search,GUARD.branches);
   };
+  /** Where one may be laid down at all. The house does not change, so the list is made once. */
+  let beds:Position[]|null=null;
   /** Exactly one draw, whatever the house looks like: the last night of a seed depends on it. */
-  const wakeSomewhere=(at:Position,bundle:Position|null):Position=>{
+  const wakeSomewhere=(at:Position,bundle:Position|null,home:Homeward|null):Position=>{
     const start=bundle&&nodeNear(bundle,0),walk=start?enemies.pathsTo(start,0):()=>Infinity;
-    const points=wakingPoints({nodes:[...enemies.nodes.values()].filter(p=>!barred(p)),capture:at,homes:enemies.actors.filter(e=>!e.dormant).map(e=>e.home),bundle:start??null,walk,clear:(a,b)=>!segmentBlocked(a,b,ground.visitor),blue:p=>areaAt(p)==='blue',free:p=>!pointHits(ground.visitor,p.x,p.z,BODY)});
-    return points[Math.floor(random()*points.length)]??SPAWN;
+    beds??=[...enemies.nodes.values()].filter(p=>!barred(p));
+    return wakingPoint({nodes:beds,home,capture:at,homes:enemies.actors.filter(e=>!e.dormant).map(e=>e.home),bundle:start??null,walk,clear:(a,b)=>!segmentBlocked(a,b,ground.visitor),blue:p=>areaAt(p)==='blue',free:p=>!pointHits(ground.visitor,p.x,p.z,BODY)},random())??SPAWN;
   };
   return {
     report,
@@ -65,11 +67,12 @@ export function createCapture({camera,layout,enemies,pursuer,goal,beads,mirrors,
       cues.push({kind:'caught'});
       const at={x:camera.position.x,z:camera.position.z},floor=ground.storey,wasFinale=!!enemies.finalKind,doll=now.fx.doll;
       const rung=night.clock.origin;report.cause=captureCause(catcher(),enemies.patrolClock,torch.visible,!rung||apart(rung,at)<=BELL_NEAR);report.items=!doll&&tools.bag.bell+tools.bag.ward+mirrors.count>0;report.dropped=report.scattered=0;
-      let bundle=at;if(doll)altar.spendDoll();else{bundle=drop(at,floor);tools.lose();}
+      // The last pursuer wants the visitor and not what he carries: the beads stay in the hand, or he would have to run back for them.
+      let bundle=at;if(doll)altar.spendDoll();else{if(!wasFinale)bundle=drop(at,floor);tools.lose();}
       hands.reset();body.reset();elevator?.reset();circus?.reset();works?.release();now.elevation=0;run.defeated();enemies.reset();altar.sync();ground.refresh();
-      const calm=streak.add(run.elapsed,now.mode);night.captured(calm,wasFinale&&!goal.unlocked);threat.captured(calm);finale.captured();search.captured();
+      const calm=streak.add(run.elapsed,now.mode);night.captured(calm,wasFinale&&!goal.unlocked);threat.captured(calm);const home=finale.captured(wasFinale?{x:at.x,z:at.z,floor}:null);search.captured();
       if(report.dropped)sendGuard(bundle,floor);
-      const to=doll?dollWaking(goal.altar):wakeSomewhere(at,report.dropped&&floor<1?bundle:null);
+      const to=doll?dollWaking(goal.altar):wakeSomewhere(at,report.dropped&&floor<1?bundle:null,home);
       camera.position.set(to.x,EYES,to.z);camera.rotation.set(0,doll?Math.PI:0,0);
     },
     reset(){streak=new CaptureStreak();report.dropped=report.scattered=0;report.cause='near';report.items=false;},

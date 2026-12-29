@@ -1,6 +1,9 @@
 /** The last night by itself, and the worth of a door: what whole nights show too seldom for a rate. */
 import type {Position} from '../app/movement.ts';
 import {SPRINT_SPEED} from '../app/movement.ts';
+import {collectionReady} from '../app/goal-rules.ts';
+import {cellIndex} from '../app/ink-map.ts';
+import {SPAWN} from '../app/shrine-layout.ts';
 import {openPursuedDoor} from '../app/shrine-gameplay.ts';
 import {seededRandom} from '../app/seeded-random.ts';
 import {segmentHits} from '../app/spatial.ts';
@@ -8,14 +11,30 @@ import {EYES,DT,type World} from './night-world.ts';
 import {Night,type Character} from './night-log.ts';
 export type Foe='hatred'|'wrath';
 export type End={kind:Foe;caught:boolean;where:'way'|'rite'|'gate';t:number;arrived:number|null;closest:number};
-/** Six blue beads are in his hand, he stands where the last of them lay, and he has seen the corridors of the house: the evening behind him is
- * told in one breath. `foe` decides the first number of the last night, everything after it is drawn by the house. */
-export function finale(world:World,foe:Foe,who:Character,flash:boolean,seed=world.seed):End{
- const {w,camera,place}=world,roll=seededRandom(seed*31),blue=place.beads.filter(b=>b.color==='blue'&&b.floor===0),from=blue[Math.floor(roll()*blue.length)];
- blue.slice(0,6).forEach(b=>{b.collected=true;});camera.position.set(from.position.x,EYES,from.position.z);w.travel({x:0,z:0},0,false,0);
- world.next(foe==='hatred'?.25:.75);const {inks}=w.mapSource()!,known:number[]=[];inks[0].plan.room.forEach((r,i)=>{if(!r&&inks[0].plan.edge[i]!==15)known.push(i);});inks[0].copy(known);
+/** How far to both sides of his way he has seen the house, in cells. */
+const SEEN=3;
+/** The evening behind him: from the threshold always to one of the two nearest beads, until the gate would open for them. Where the last one
+ * lay the last night begins, and of the house he knows what lies along that way and no more. */
+function evening(world:World,roll:()=>number):{at:Position;known:Set<number>}{
+ const {enemies:es,beads}=world.place,held={blue:0,red:0,gold:0},known=new Set<number>();let at:Position={...SPAWN},left=beads.filter(b=>b.color!=='gold'&&b.floor===0);
+ const near=(p:Position)=>[...es.nodesNear(p,0,8)].sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+ while(left.length&&!collectionReady(held)){
+  const far=es.pathsTo(at,0),next=left.map(b=>({b,d:far(b.position)})).sort((a,b)=>a.d-b.d)[roll()<.65?0:Math.min(1,left.length-1)].b,to=es.pathsTo(next.position,0);left=left.filter(b=>b!==next);
+  for(let cell=near(at),k=0;cell&&k<400;k++){
+   const x=Math.round(cell.x/4),z=Math.round(cell.z/4);for(let a=-SEEN;a<=SEEN;a++)for(let b=-SEEN;b<=SEEN;b++){const i=cellIndex(x+a,z+b);if(i>=0)known.add(i);}
+   const on:Position|undefined=(es.graph.get(x+','+z)??[]).map(n=>es.nodes.get(n)!).sort((a,b)=>to(a)-to(b))[0];if(!on||!(to(on)<to(cell)))break;cell=on;
+  }
+  next.collected=true;held[next.color]++;at=next.position;
+ }
+ return {at,known};
+}
+/** Begins as last nights do begin (`evening`). `foe` decides the first number of the last night, everything after it is drawn by the house.
+ * `each` looks on, step by step. */
+export function finale(world:World,foe:Foe,who:Character,flash:boolean,seed=world.seed,each?:(night:Night)=>void):End{
+ const {w,camera,place}=world,{at,known:seen}=evening(world,seededRandom(seed*31));camera.position.set(at.x,EYES,at.z);w.travel({x:0,z:0},0,false,0);
+ world.next(foe==='hatred'?.25:.75);const {inks}=w.mapSource()!,known:number[]=[];inks[0].plan.room.forEach((r,i)=>{if(!r&&seen.has(i)&&inks[0].plan.edge[i]!==15)known.push(i);});inks[0].copy(known);
  const night=new Night(world,who,flash,seed);let arrived:number|null=null,closest=Infinity,rite=false;
- while(night.t<180&&!night.step()&&!night.caught.length){rite=!!w.riteStatus();if(rite)arrived??=night.t;const boss=place.enemies.actors[0];if(!w.riding&&(boss.wakeIn??0)<=0&&boss.brain.mode!=='stunned'&&Math.abs(boss.floor-world.rules.view.elevation)<2)closest=Math.min(closest,Math.hypot(boss.position.x-camera.position.x,boss.position.z-camera.position.z));}
+ while(night.t<180&&!night.step()&&!night.caught.length){each?.(night);rite=!!w.riteStatus();if(rite)arrived??=night.t;const boss=place.enemies.actors[0];if(!w.riding&&(boss.wakeIn??0)<=0&&boss.brain.mode!=='stunned'&&Math.abs(boss.floor-world.rules.view.elevation)<2)closest=Math.min(closest,Math.hypot(boss.position.x-camera.position.x,boss.position.z-camera.position.z));}
  return {kind:foe,caught:night.caught.length>0,where:arrived===null?'way':rite?'rite':'gate',t:+night.t.toFixed(1),arrived:arrived===null?null:+arrived.toFixed(1),closest:+closest.toFixed(2)};
 }
 /** Two bodies run through one door: how many metres farther behind is the mask if the leaf was drawn shut? One number for each door that has

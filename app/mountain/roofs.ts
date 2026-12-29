@@ -77,7 +77,7 @@ export function raiseHouseRoof(kit:Kit,r:Room){
   for(const e of [-1,1]){const t=e*(a+.02),q:P[]=[[t,y-.12,-b-.05],[t,y-.12,b+.05],[t,ridge,0]];s.quad(m,...((e>0?[q[0],q[1],q[2],q[2]]:[q[1],q[0],q[2],q[2]]) as [P,P,P,P]));
     const o=e>0?e1:-e0;for(const sgn of [-1,1]){const f=sgn<0?f0:f1,p:P[]=[[o,ridge-f*slope-.13,sgn*f],[o,ridge-.13,0],[o,ridge+.03,0],[o,ridge-f*slope+.03,sgn*f]];s.quad(beam,...((e*sgn<0?p:[p[1],p[0],p[3],p[2]]) as [P,P,P,P]));}
     if(!low){s.box(beam,t+e*.03,y+rise*.42,0,.05,.55,.62,(e>0?R:L)|T|F|B);s.box('black',t+e*.06,y+rise*.42,0,.02,.40,.46,e>0?R:L);}}
-  if(k==='ridge'){for(let i=0;i<(low?4:14);i++){const v=chance(kit.seed,r.x1*3+i,r.z1,6),t=-e0+.5+(v%97)/97*(w-1),u=((v>>8)%91/91-.5)*2*(b-.4);s.box('rock',t,ridge-Math.abs(u)*slope+.08,u,.30+(v&3)*.05,.20,.28,F|B|L|R|T);}s.bar('steel',[a*.45,ridge-1.2,.9],[a*.45,ridge+.95,.9],.10,low?5:8);s.bar('steel',[a*.45,ridge+.98,.9],[a*.45,ridge+1.12,.9],.20,low?5:8,.03);}
+  if(k==='ridge'){for(let i=0;i<(low?4:14);i++){const v=chance(kit.seed,r.x1*3+i,r.z1,6),t=-e0+.5+(v%97)/97*(w-1),u=((v>>>8)%91/91-.5)*2*(b-.4);s.box('rock',t,ridge-Math.abs(u)*slope+.08,u,.30+(v&3)*.05,.20,.28,F|B|L|R|T);}s.bar('steel',[a*.45,ridge-1.2,.9],[a*.45,ridge+.95,.9],.10,low?5:8);s.bar('steel',[a*.45,ridge+.98,.9],[a*.45,ridge+1.12,.9],.20,low?5:8,.03);}
   else{const l=a*.55;s.box('roofMetal',0,ridge+.24,0,l*2,.52,1.1,F|B|L|R|T);s.box('black',0,ridge+.26,0,l*2-.3,.26,1.12,F|B);s.box('steel',0,ridge+.52,0,l*2+.3,.06,1.5,SHOWN|B);}
   s.done();
 }

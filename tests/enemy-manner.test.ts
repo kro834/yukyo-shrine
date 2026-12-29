@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {RESTARTLE,SWEEP,enemyRead,freshManner,heading,leaveStop,mannerArrived,mannerLost,mannerRules,mannerSearching,mannerSeen,mannerSpent,mannerSpotted,mannerStands,mannerWeary,startleSeconds,stepManner,traceHop} from '../app/enemy-manner.ts';
+import {RESTARTLE,SWEEP,enemyRead,freshManner,heading,leaveStop,mannerArrived,mannerLost,mannerRules,mannerSearching,mannerSeen,mannerSpent,mannerSpotted,mannerStands,mannerTired,mannerWeary,startleSeconds,stepManner,traceHop} from '../app/enemy-manner.ts';
+import {CHASE_CAP} from '../app/enemy-rules.ts';
+import {traitSpeed} from '../app/enemy-traits.ts';
+import {SPRINT_SPEED} from '../app/movement.ts';
 const MODES=['normal','hard','nightmare'] as const,close=(a:number,b:number,e=1e-9)=>assert.ok(Math.abs(a-b)<=e,`${a} is not ${b}`);
 
 test('the pose lasts longer the closer it happens',()=>{
@@ -64,4 +67,17 @@ test('what a mask is doing reads the same for poses, bar and director',()=>{
  const at=(mode:string,phase:string|null,more={})=>enemyRead({investigate:null,brain:{mode},manner:phase?{...freshManner(),phase:phase as 'none'}:null,...more});
  assert.equal(at('patrol',null),'patrol');assert.equal(at('patrol',null,{alert:.35}),'suspect');assert.equal(at('patrol','none',{investigate:{x:0,z:0}}),'search');assert.equal(at('patrol','look',{investigate:{x:0,z:0}}),'look');assert.equal(at('patrol','trace',{alert:.5}),'trace');assert.equal(at('patrol','giveup'),'giveup');
  assert.equal(at('chase','startle'),'startle');assert.equal(at('chase','none'),'chase');assert.equal(at('chase','none',{trail:2}),'suspect','a follower that has not shown itself hunts nobody yet');assert.equal(at('stunned','trace'),'stunned');assert.equal(at('chase','startle',{dormant:true}),'sleep');
+});
+
+test('nobody outruns a runner in a straight lane, neither at the ceiling of the chase nor in the slide of 圧壊: what catches is hesitation, a corner, a dead end',()=>{
+ for(const [kind,cap] of Object.entries(CHASE_CAP))assert.ok(cap<SPRINT_SPEED,kind);
+ /** Least distance over twenty seconds, if he runs `late` seconds after it has begun to slide up. */
+ const least=(gap:number,late:number)=>{let near=gap;for(let t=0;t<20;t+=1/60){gap+=((t>=late?SPRINT_SPEED:0)-traitSpeed('crusher',true,t,CHASE_CAP.crusher))/60;near=Math.min(near,gap);}return near;};
+ // Its 12.4 m/s stand over the ceiling on purpose: 1.3 s of warning before them and 2.7 s of rest after them, 4.6 m/s in the mean.
+ for(let gap=3;gap<=20;gap++)assert.ok(least(gap,.3)>.8,'from '+gap+' m');
+ assert.ok(least(12,2)<.8,'whoever stands and stares is reached from twelve metres');
+});
+test('the seconds of weariness, of following noise and of keenness go with the mode',()=>{
+ const [n,h,x]=MODES.map(mannerRules);assert.ok(n.weary>h.weary&&h.weary>x.weary);assert.ok(n.follow<h.follow&&h.follow<x.follow);assert.ok(n.keen<h.keen&&h.keen<x.keen);
+ const m=freshManner();assert.equal(mannerWeary(m,n,5),false);mannerTired(m,5);assert.equal(mannerWeary(m,n,5+n.weary-1),true);assert.equal(mannerWeary(m,n,5+n.weary+1),false);assert.equal(m.phase,'none');
 });

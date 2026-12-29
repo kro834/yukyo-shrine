@@ -27,15 +27,25 @@ export const followBearing=(now:number,target:number,dt:number)=>now+Math.atan2(
 // ------------------------------------------------------------------------------------------------ the take
 export const TAKE={depth:-.34,calm:{part:.09,drawn:.30,seen:.42,away:.62},short:{part:.04,drawn:.16,seen:.16,away:.30},count:{calm:.56,short:.26},dipPx:5} as const;
 export type TakeMode='calm'|'short';
-export type TakePlan={mode:TakeMode;/** camera space, metres */from:readonly [number,number,number];/** pictures are higher than the thing in them: by how much */room?:number;/** world height of the object when it was touched */size0:number;/** slot centre, CSS px */slot:readonly [number,number];/** picture height in the slot, CSS px */icon:number;w:number;h:number;/** vertical, degrees */fov:number};
+export type TakePlan={mode:TakeMode;/** camera space, metres */from:readonly [number,number,number];/** pictures are higher than the thing in them: by how much */room?:number;/** world height of the object when it was touched */size0:number;/** slot centre, CSS px */slot:readonly [number,number];/** picture height in the slot, CSS px */icon:number;w:number;h:number;/** vertical, degrees */fov:number;/** the round keys of a touch screen, which nothing may rise behind */keys?:KeyRim|null};
 export type TakePose={x:number;y:number;z:number;size:number;turn:number;done:boolean};
 /** Short in danger: sprinting, seen, chased, finale, or another object waiting. */
 export const takeMode=(s:{sprinting:boolean;seen:boolean;chased:boolean;finale:boolean;queued:number}):TakeMode=>s.sprinting||s.seen||s.chased||s.finale||s.queued>0?'short':'calm';
-export const showSpot=(w:number,h:number)=>w>=h?{x:.61*w,y:.65*h,size:Math.min(.20*h,170)}:{x:.68*w,y:.60*h,size:.28*w};
+/** What the keys under the thumb take up: how high and how far to the left they reach, CSS px. */
+export type KeyRim={left:number;top:number};
+/** Half the picture, which has air around the thing, and a little distance to the next key. */
+const SHOWN_HALF=.6,KEY_GAP=8;
+/** Where a found thing is looked at: beside the middle of the picture, on touch clear of the keys: above them on a tall screen,
+ * inwards of them on a flat one. */
+export function showSpot(w:number,h:number,keys?:KeyRim|null,out={x:0,y:0,size:0}){
+ if(w>=h){out.size=Math.min(.20*h,170);out.y=.65*h;out.x=Math.min(.61*w,keys&&keys.left>w/2?keys.left-SHOWN_HALF*out.size-KEY_GAP:w);return out;}
+ out.size=.28*w;out.x=.72*w;out.y=Math.min(.50*h,(keys?keys.top:h)-SHOWN_HALF*out.size-KEY_GAP);return out;
+}
+const spot={x:0,y:0,size:0};
 export const restingPose=():TakePose=>({x:0,y:0,z:TAKE.depth,size:0,turn:0,done:false});
 /** Camera-space pose at `t` seconds. Allocates nothing; `size` is the wanted world height of the object. */
 export function takePose(t:number,p:TakePlan,out:TakePose=restingPose()){
- const k=TAKE[p.mode],Z=TAKE.depth,half=Math.tan(p.fov*Math.PI/360)*-Z,wide=half*p.w/p.h,px=2*half/p.h,s=showSpot(p.w,p.h);
+ const k=TAKE[p.mode],Z=TAKE.depth,half=Math.tan(p.fov*Math.PI/360)*-Z,wide=half*p.w/p.h,px=2*half/p.h,s=showSpot(p.w,p.h,p.keys,spot);
  const rx=(s.x/p.w*2-1)*wide,ry=(1-s.y/p.h*2)*half,big=(p.mode==='short'?Math.min(s.size,.12*p.h):s.size)*(p.room??1)*px,small=p.icon*px;
  // Things touched at the feet start no lower than just under the frame, and always on the show side.
  const depth=-p.from[2],fx=p.from[0]/depth,fy=p.from[1]/depth,H=Math.tan(p.fov*Math.PI/360),sx=Math.max(fx,.22*H*p.w/p.h)*depth,sy=Math.max(fy,-1.24*H)*depth;
@@ -43,7 +53,7 @@ export function takePose(t:number,p:TakePlan,out:TakePose=restingPose()){
  if(t<k.part){const u=t/k.part,e=u*u*(3-2*u);out.x=sx;out.y=sy+.05*e;out.z=p.from[2];out.size=p.size0*(1+.06*e);out.turn=0;return out;}
  if(t<k.drawn){const u=(t-k.part)/(k.drawn-k.part),e=1-(1-u)**3;out.x=sx+(rx-sx)*e;out.y=sy+(ry-sy)*e+.05*(1-e)-.035*Math.sin(Math.PI*u);out.z=p.from[2]+(Z-p.from[2])*e;out.size=p.size0*1.06+(big-p.size0*1.06)*e;out.turn=e;return out;}
  if(t<k.seen){const u=(t-k.drawn)/(k.seen-k.drawn);out.x=rx;out.y=ry;out.z=Z;out.size=big;out.turn=1+.12*u;return out;}
- const u=clamp((t-k.seen)/(k.away-k.seen)),e=u**1.7,mx=((p.slot[0]<p.w/2?.24:.80)*2-1)*wide,my=(1-.68*2)*half,tx=(p.slot[0]/p.w*2-1)*wide,ty=(1-p.slot[1]/p.h*2)*half,a=(1-e)*(1-e),b=2*e*(1-e),c=e*e;
+ const u=clamp((t-k.seen)/(k.away-k.seen)),e=u**1.7,left=p.slot[0]<p.w/2,tall=p.h>p.w,mx=((left?tall?.62:.24:.80)*2-1)*wide,my=(1-(tall?(s.y+(p.slot[1]-s.y)*.8)/p.h:.68)*2)*half,tx=(p.slot[0]/p.w*2-1)*wide,ty=(1-p.slot[1]/p.h*2)*half,a=(1-e)*(1-e),b=2*e*(1-e),c=e*e;
  out.x=a*rx+b*mx+c*tx;out.y=a*ry+b*my+c*ty;out.z=Z;out.size=big+(small-big)*(1-(1-u)**1.6);out.turn=1.12-.12*u;return out;
 }
 /** Frame of the small picture of each thing in the interface: how many metres are as high as the picture, and how high its

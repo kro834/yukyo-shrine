@@ -69,7 +69,7 @@ const curtain:Bay=(p,h,lit)=>{
   const D=p.deep,w=1.24,top=2.46,wide=D>.3;opening(p,-w,w,0,top,lit?'parallelWindow':'hotelGlass',{w:.09,key:oak,lining:'hotelShade'});
   for(const t of [-.41,.41])p.box(t-.02,t+.02,.10,top,D-.05,D,brass,F|L|R);for(const y of [.10,1.02,1.78])p.box(-w,w,y-.02,y+.02,D-.045,D,brass,F|T|B);
   const d=wide?.17:.062,g=wide?.12:.07,open=h%3===0?.34:.52;for(const s of [-1,1]){const a=s*(w+.05),b=s*(open+(s>0?.12:0));drape(p,Math.min(a,b),Math.max(a,b),.02,top-.05,d,g,h%5<3?'hotelLinen':'parallelVelvet',s>0?5:6);if(!p.plain)p.box(Math.min(a,b),Math.max(a,b),.98,1.03,d-g/2-.012,d-g/2-.002,brass,F|T|B);}
-  p.box(-w-.12,w+.12,top-.16,top+.10,-.0,.05,oak,ALL);if(lit)p.lamp(0,1.95,'#9fb6cc');
+  p.box(-w-.12,w+.12,top-.16,top+.10,-.012,.05,oak,ALL);if(lit)p.lamp(0,1.95,'#9fb6cc');
 };
 /** A seat for whoever waits. Somebody has read here. */
 const settee:Bay=(p,h,lit)=>{
@@ -100,7 +100,7 @@ const suite:Bay=(p,h,lit)=>{
 const vitrine:Bay=(p,h,lit)=>{
   const D=p.deep,w=1.02;opening(p,-w,w,.72,2.18,lit?'hotelShade':'parallelVelvet',{w:.10,key:oak,lining:oak});for(const t of [-w/3,w/3])p.box(t-.011,t+.011,.72,2.18,.03,.05,brass,F|L|R);for(const y of [1.18,1.64])p.box(-w,w,y-.012,y,.05,D,'hotelGlass',F|T|B);
   p.box(-w,w,2.13,2.18,.05,D*.6,lit?'hotelBulb':'hotelShade',B|F);const r=Math.min(.10,D/2-.02);
-  for(const [j,y] of [.72,1.18,1.64].entries())for(let i=0;i<3;i++){if((h>>4)%9===j*3+i)continue;const t=(i-1)*w*2/3,k=(h>>(i+j*3))&3,key:MaterialKey=(i+j)%3===1?'parallelBlue':stone;
+  for(const [j,y] of [.72,1.18,1.64].entries())for(let i=0;i<3;i++){if((h>>>4)%9===j*3+i)continue;const t=(i-1)*w*2/3,k=(h>>(i+j*3))&3,key:MaterialKey=(i+j)%3===1?'parallelBlue':stone;
     if(D<.3&&k<2||k===0){p.put(new THREE.CylinderGeometry(.13,.08,.018,p.plain?8:16).rotateX(Math.PI/2-.14),t,y+.145,D-.035,key);if(!p.plain)p.put(new THREE.TorusGeometry(.10,.006,4,14).rotateX(-.14),t,y+.147,D-.05,brass);}
     else turned(p,k===1?[[r*.5,0],[r*.95,.05],[r*.7,.14],[r*.3,.22],[r*.42,.27]]:k===2?[[r*.45,0],[r*.5,.03],[r,.10],[r*1.02,.13]]:[[r*.55,0],[r*.8,.09],[r*.95,.18],[r*.5,.26],[r*.5,.29]],t,y,D*.55,key);}
   if(lit)p.lamp(0,1.98,SKINS[p.area].lamp);
@@ -114,7 +114,7 @@ const upholstery:Bay=(p,h,lit)=>{
 };
 const books:Bay=(p,h,lit)=>{
   const D=Math.min(p.deep,.34),w=1.34;opening(p,-w,w,.24,2.36,oak,{w:.09,key:oak,deep:D});for(const t of [-.45,.45])p.box(t-.02,t+.02,.24,2.36,.02,D,oak,F|L|R);
-  for(let j=0;j<5;j++){const y=.24+j*.424;if(j)p.box(-w,w,y-.028,y,.02,D,oak,F|T|B);for(let i=0;i<3;i++){const t=(i-1)*.895;if((h>>5)%15===j*3+i){dried(p,t,y,Math.min(D/2,.10),.8,brass,h);continue;}const cut=((h>>(j+i))&3)*30;p.print(t,y+.16,.80,.31,D*.45,[SPINES[0]+cut,SPINES[1],150,SPINES[3]],.75);p.box(t-.40,t+.40,y+.31,y+.312,D*.45,D,'black',T);}}
-  if(lit){p.box(-.5,.5,2.40,2.425,-.0,.05,brass,ALL);p.box(-.48,.48,2.388,2.40,.01,.04,'hotelBulb',F|B);p.lamp(0,2.30,SKINS[p.area].lamp);}
+  for(let j=0;j<5;j++){const y=.24+j*.424;if(j)p.box(-w,w,y-.028,y,.02,D,oak,F|T|B);for(let i=0;i<3;i++){const t=(i-1)*.895;if((h>>>5)%15===j*3+i){dried(p,t,y,Math.min(D/2,.10),.8,brass,h);continue;}const cut=((h>>(j+i))&3)*30;p.print(t,y+.16,.80,.31,D*.45,[SPINES[0]+cut,SPINES[1],150,SPINES[3]],.75);p.box(t-.40,t+.40,y+.31,y+.312,D*.45,D,'black',T);}}
+  if(lit){p.box(-.5,.5,2.46,2.485,-.0,.05,brass,ALL);p.box(-.48,.48,2.448,2.46,.01,.04,'hotelBulb',F|B);p.lamp(0,2.30,SKINS[p.area].lamp);}
 };
 export const GUEST_BAYS:Readonly<Record<string,Bay>>={doors,console:consoleBay,curtain,settee,linen,suite,vitrine,upholstery,books};

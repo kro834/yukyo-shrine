@@ -26,7 +26,7 @@ const PIECES:Partial<Record<ParallelArea,Piece>>={
   /** Two desks back to back. Every screen is on and shows the same three figures. */
   office:{size:[2.15,1.1,.85],build(p){
     const seed=p.kit.seed,turned=faultOf(seed)==='turned';p.box(0,.72,0,2.1,.05,1.06,'hotelOak');p.box(0,1.0,0,2.1,.52,.04,'civicEnamel');for(const s of [-1,1])p.box(s*1.0,.35,0,.05,.70,1.0,'steel',p.ROUND);
-    for(const t of [-.52,.52])for(const v of p.fine?[1]:[1]){p.box(t,.96,v*.22,.44,.36,.30,'civicPaint');p.strip(t,.97,v*.375,.37,.27,'coolLight');p.box(t,.755,v*.46,.42,.02,.13,'black',PY|p.FRONT);figures({strip:(a,y,_r,w,h,key)=>p.strip(a,y,.381,w,h,key)},t,.97,0,.11,String(numberOf(seed,0,0)),'black');}
+    for(const t of [-.52,.52])for(const v of p.fine?[1]:[1]){p.box(t,.96,v*.22,.44,.36,.30,'civicEnamel');p.strip(t,.97,v*.375,.37,.27,'coolLight');p.box(t,.755,v*.46,.42,.02,.13,'black',PY|p.FRONT);figures({strip:(a,y,_r,w,h,key)=>p.strip(a,y,.381,w,h,key)},t,.97,0,.11,String(numberOf(seed,0,0)),'black');}
     for(const t of [-.52,.52]){const v=.64;p.box(t,.46,v,.42,.06,.40,'black');p.box(t,.76,v+(turned?-.20:.18),.40,.40,.05,'black');p.box(t,.24,v,.05,.42,.05,'steel',p.ROUND);}
     p.box(.98,.80,-.2,.24,.10,.32,'parallelCeiling');p.lamp(0,1.25,.62,'#cfe0dc',2.4);}},
   /** A sofa in the light of a standing lamp, a table with one cup. */
@@ -43,7 +43,7 @@ const PIECES:Partial<Record<ParallelArea,Piece>>={
     p.box(0,2.06,.46,1.62,.24,.10,'steel');p.strip(0,2.06,.515,1.52,.17,'coolLight');p.lamp(0,2.06,.75,'#c4d2d6',4.5);}},
   /** A generator under its bonnet. The dial says what all of them say. */
   service:{size:[1.7,.9,2.3],build(p){
-    const n=p.fine?18:10;p.box(0,.14,0,1.7,.28,.88,'concreteWall');p.box(-.32,.82,0,.92,1.06,.70,'civicPaint');for(let i=0;i<(p.fine?6:3);i++)p.strip(-.32,.50+i*(p.fine?.13:.26),.355,.70,.04,'black');p.put(cylinder(.32,.36,n).rotateZ(Math.PI/2),.42,.86,0,'rust');p.box(.42,.42,0,.30,.30,.5,'steel',p.ROUND);
+    const n=p.fine?18:10;p.box(0,.14,0,1.7,.28,.88,'concreteWall');p.box(-.32,.82,0,.92,1.06,.70,'civicEnamel');for(let i=0;i<(p.fine?6:3);i++)p.strip(-.32,.50+i*(p.fine?.13:.26),.355,.70,.04,'black');p.put(cylinder(.32,.36,n).rotateZ(Math.PI/2),.42,.86,0,'rust');p.box(.42,.42,0,.30,.30,.5,'steel',p.ROUND);
     p.put(cylinder(.07,1.05,p.fine?10:6),-.55,1.80,-.1,'rust');p.box(.35,1.62,-.30,.86,.92,.10,'steel');for(let i=0;i<2;i++){p.put(new THREE.CircleGeometry(.14,n),.14+i*.40,1.80,-.243,'parallelCeiling');p.put(new THREE.PlaneGeometry(.02,.13).translate(0,.05,0).rotateZ(2.2+chance(p.kit.seed,5,5)*2),.14+i*.40,1.80,-.238,'candyRed');}
     p.strip(.35,1.42,-.243,.6,.06,'light');p.lamp(.35,1.6,.2,'#e6bf84',4);}},
   /** A table laid for four, and the lamp drawn down over it. Nobody has begun. */
@@ -54,7 +54,7 @@ const PIECES:Partial<Record<ParallelArea,Piece>>={
       p.put(cylinder(.12,.12,n,.09),0,.77,0,'rust');for(const s of [-1,1]){p.box(s*1.0,.42,0,.36,.05,.40,'hotelOak');p.box(s*(faultOf(p.kit.seed)==='turned'?.84:1.17),.70,0,.04,.52,.40,'hotelOak');}
       p.put(cylinder(.05,.20,n,.24,true),0,1.72,0,'light');p.put(cylinder(.006,1.38,4),0,2.5,0,'black');p.lamp(0,1.60,0,'#f0c896',6);
     }else{
-      p.box(0,.26,-.1,1.7,.46,.52,'hotelOak');p.box(-.12,.80,-.1,.84,.62,.48,'hotelOak');p.strip(-.22,.82,.145,.56,.46,'coolLight');p.strip(.18,.82,.145,.13,.46,'black');p.put(cylinder(.025,.03,8).rotateX(Math.PI/2),.18,.95,.15,'gold');for(const s of [-1,1])p.put(cylinder(.006,.44,4).rotateZ(s*.5),-.12+s*.1,1.30,-.1,'steel');
+      p.box(0,.26,-.1,1.7,.46,.52,'hotelOak');p.box(-.12,.80,-.1,.84,.62,.48,'hotelOak');p.strip(-.22,.82,.145,.56,.46,'coolLight');p.strip(.18,.82,.145,.13,.46,'black');p.put(cylinder(.025,.03,8).rotateX(Math.PI/2),.18,.95,.15,'hotelBrass');for(const s of [-1,1])p.put(cylinder(.006,.44,4).rotateZ(s*.5),-.12+s*.1,1.30,-.1,'steel');
       p.box(.62,.62,-.1,.26,.26,.24,'candyYellow');p.box(-.55,.07,.35,.55,.10,.40,'circusRed');p.box(.45,.07,.35,.55,.10,.40,'circusRed');p.lamp(-.2,1.0,.52,'#c9d6e0',3);
     }}},
   /** A market stall under its awning, swept and empty but for the scales. */
@@ -87,7 +87,7 @@ const CROWNS:Partial<Record<ParallelArea,(kit:Kit,x:number,z:number,h:number)=>v
     const fine=!kit.mobile;for(const [s,r,key] of [[-1.2,.21,'rust'],[-.55,.15,'steel'],[1.1,.22,'steel']] as const)kit.add(new THREE.CylinderGeometry(r,r,8,fine?14:8,1,true).rotateZ(Math.PI/2).translate(x,h-.06-r,z+s),key);
     const n=fine?12:7;for(const s of [-1,1]){kit.add(new THREE.CylinderGeometry(.07,.26,.16,n,1,true).translate(x+s*2.2,2.96,z+.2),'steel');kit.add(new THREE.SphereGeometry(.09,8,6).translate(x+s*2.2,2.90,z+.2),'light');kit.box(x+s*2.2,(3.04+h)/2,z+.2,.02,h-3.04,.02,'black',PX|NX|PZ|NZ);}kit.fixture(x+2.2,2.86,z+.2,'#e6bf84',0,.05,9);},
   home(kit,x,z,h){
-    const n=kit.mobile?16:28;kit.box(x,.006,z,4.6,.012,4.6,'black',PY);kit.box(x,.011,z,4.44,.014,4.44,'parallelCarpet',PY);kit.add(new THREE.TorusGeometry(.34,.04,kit.mobile?5:7,n).rotateX(Math.PI/2).translate(x,2.98,z),'light');kit.add(new THREE.TorusGeometry(.22,.034,kit.mobile?5:7,n).rotateX(Math.PI/2).translate(x,3.0,z),'light');kit.box(x,3.09,z,.62,.05,.62,'hotelOak',ALL);kit.box(x,(3.1+h)/2,z,.03,h-3.1,.03,'black',PX|NX|PZ|NZ);kit.box(x+.05,2.89,z,.008,.16,.008,'linen');kit.fixture(x,2.9,z,'#f0c896',0,.05,8);},
+    const n=kit.mobile?16:28;kit.box(x,.006,z,4.6,.012,4.6,'black',PY);kit.box(x,.011,z,4.44,.014,4.44,'parallelCarpet',PY);kit.add(new THREE.TorusGeometry(.34,.04,kit.mobile?5:7,n).rotateX(Math.PI/2).translate(x,2.98,z),'light');kit.add(new THREE.TorusGeometry(.22,.034,kit.mobile?5:7,n).rotateX(Math.PI/2).translate(x,3.0,z),'light');kit.box(x,3.09,z,.62,.05,.62,'hotelOak',ALL);kit.box(x,(3.1+h)/2,z,.03,h-3.1,.03,'black',PX|NX|PZ|NZ);kit.box(x+.05,2.89,z,.008,.16,.008,'parallelCeiling');kit.fixture(x,2.9,z,'#f0c896',0,.05,8);},
   arcade(kit,x,z){
     // Paper globes on a wire from wall to wall. One of them has gone out.
     const n=kit.mobile?8:12,dead=Math.floor(chance(kit.seed,x,z)*7);for(let i=0;i<7;i++){const t=-4.2+i*1.4,y=3.12+t*t*.014;kit.add(new THREE.SphereGeometry(.17,n,n>>1).translate(x+t,y,z),i===dead?'parallelWindow':'light');if(i<6){const u=t+.7,w=3.12+u*u*.014+.18;kit.box(x+u,w,z,1.42,.014,.014,'black',ALL);}}kit.fixture(x,2.94,z,'#f0dcb4',0,.05,10);},

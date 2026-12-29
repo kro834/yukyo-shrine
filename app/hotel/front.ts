@@ -7,7 +7,7 @@ import type {MaterialKey} from '../world-materials.ts';
  * Called by `fill` of facades.ts for the bay letters `h` (window), `n` (blind bay between two piers). */
 export function hotelFront({bar,kit:{mobile},SIDES}:Plate,bay:string,t:number,w:number,top:number,n:number){
   const stone:MaterialKey='hotelPorcelain',wall:MaterialKey='concrete',k=((n*7)%14+14)%14,high=Math.min(top-.34,2.46);
-  bar(t,(top+.16)/2,.006,w,top-.16,wall);bar(t,.31,.05,w,.34,'stone');bar(t,.50,.075,w,.05,stone);
+  bar(t,(top+.16)/2,.006,w,top-.16,wall);/* The posts of the bay round the corner come out to .05. */bar(t,.31,.042,w,.34,'stone');bar(t,.50,.075,w,.05,stone);
   for(const s of [-1,1]){bar(s*1.56,(top+.52)/2,.045,.30,top-.52,wall,mobile?0:SIDES);if(!mobile)bar(s*1.56,.66,.06,.36,.26,stone,SIDES);}
   if(bay==='n'){if(!mobile)for(const [y,h] of [[1.05,.86],[2.02,.80]])bar(0,y,.030,2.3,h,wall,SIDES);return;}
   const lit=k===0;bar(0,(high+.56)/2,.010,2.5,high-.56,lit?'washiLit':'hotelGlass');

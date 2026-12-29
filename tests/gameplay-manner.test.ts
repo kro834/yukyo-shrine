@@ -8,6 +8,7 @@ import {FINALE_STUN,HATRED_CLOCK,RITE_CALL,finaleSpeed,ringScale} from '../app/e
 import {SUSPECT_AT} from '../app/notice.ts';
 import {noiseHear} from '../app/attention.ts';
 import {noticeRules} from '../app/play-mode.ts';
+import {STAIRS} from '../app/annex.ts';
 import type {Cell} from '../app/shrine-layout.ts';
 import type {Obstacle,Position} from '../app/movement.ts';
 
@@ -227,4 +228,21 @@ test('what was sensed long ago is not found by touch: a mask that only looks abo
  const {es,e,step}=night({position:{x:0,z:0}});Object.assign(es,{notice:noticeRules('normal')});
  for(let t=0;t<1;t+=DT)step({x:12,z:0});for(let t=0;t<2.2;t+=DT)step({x:20,z:60},false);assert.notEqual(e.brain.mode,'chase');
  const spot={x:e.position.x+.5,z:e.position.z};let caught=false;for(let t=0;t<4;t+=DT)caught=step(spot,false)||caught;assert.equal(caught,false);
+});
+
+test('whoever comes down a flight walks on from its foot',()=>{
+ const s=STAIRS[0],x=(s.minX+s.maxX)/2,floor:Cell[]=[];for(let i=8;i<=20;i++)for(let k=-6;k<=9;k++)floor.push({x:i,z:k,h:4,kind:'hall'});
+ for(const dt of [1/60,.05]){
+  const es=new Enemies(floor,[...STAIRS]),e=es.actors[0];es.actors=[e];Object.assign(e,{homeFloor:0,floor:4.8,destinationFloor:0,position:{x,z:s.maxZ+1},investigate:{x,z:s.minZ-14},searchTime:60,searchBranches:0});e.brain.reacquireDelay=99;
+  let t=0;for(;t<25&&e.investigate;t+=dt)es.update(dt,{x:-1000,z:-1000},[...STAIRS]);assert.ok(t<20,`stands at ${e.position.z.toFixed(2)} on ${e.floor.toFixed(1)}`);assert.ok(Math.abs(e.floor)<1e-9);assert.ok(e.position.z<-6);
+ }
+});
+test('called to where no way leads it comes as near as legs can and does not tread on the spot',()=>{
+ // The visitor runs about on a flight of stairs: no cell of the storey is in clear line of him.
+ const s=STAIRS[0],x=(s.minX+s.maxX)/2,floor:Cell[]=[];for(let i=2;i<=20;i++)for(let k=-6;k<=9;k++)floor.push({x:i,z:k,h:4,kind:'factory'});
+ const rails=[...STAIRS,{minX:s.minX-.1,maxX:s.minX+.1,minZ:s.minZ,maxZ:s.maxZ},{minX:s.maxX-.1,maxX:s.maxX+.1,minZ:s.minZ,maxZ:s.maxZ}];
+ const es=new Enemies(floor,rails),e=es.actors[0];es.actors=[e];es.manner=rules;es.addPatrolTargets([]);Object.assign(e,{kind:'normal',homeFloor:0,floor:0,destinationFloor:0,position:{x:12,z:-20},home:{x:12,z:-20}});e.brain.reacquireDelay=0;
+ const start={...e.position};let trodden=0,near=Infinity,was={...e.position},since=0;
+ for(let t=0;t<14;t+=DT){es.hear({x,z:s.minZ+9+Math.sin(t)},0,noiseHear('steps',2,1));es.update(DT,{x:-1000,z:-1000},rails);near=Math.min(near,gap(e.position,{x,z:s.minZ+9}));since+=DT;if(gap(was,e.position)>1.5){was={...e.position};since=0;}trodden=Math.max(trodden,since);}
+ assert.ok(gap(start,e.position)>10,'it never left');assert.ok(near<11,'it came as near as '+near);assert.ok(trodden<5,'on one spot for '+trodden);
 });

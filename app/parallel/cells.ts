@@ -58,7 +58,8 @@ function barrel(l:Lay,base:number,rise:number,key:MaterialKey,ribs:MaterialKey|n
   for(let i=0;i<=n;i++){const [s,y]=arc(i),a=Math.PI*(1-i/n),nx=-Math.cos(a)*rise,ny=-Math.sin(a)*2,k=Math.hypot(nx,ny);for(const v of [-2,2]){p.push(s,y,v);nn.push(nx/k,ny/k,0);uv.push(i/n*5.0*.5,v*.5);}}
   for(let i=0;i<n;i++){const k=i*2;ix.push(k,k+2,k+1,k+1,k+2,k+3);}
   l.put(mesh(p,nn,uv,ix),key);
-  if(ribs){const r:number[]=[],m:number[]=[],w:number[]=[],j:number[]=[];for(const v of l.fine?[-1,1]:[0])for(let i=0;i<n;i++){const A=arc(i,.05),B=arc(i+1,.05),k=r.length/3,a=Math.PI*(1-(i+.5)/n);for(const [q,e] of [[A,-.09],[A,.09],[B,-.09],[B,.09]] as const){r.push(q[0],q[1],v+e);m.push(-Math.cos(a),-Math.sin(a),0);w.push(0,0);}j.push(k,k+2,k+1,k+1,k+2,k+3);}l.put(mesh(r,m,w,j),ribs);}
+  // The ribs need a real grain: where all corners share one point of the picture, its relief has no direction and turns black.
+  if(ribs){const r:number[]=[],m:number[]=[],w:number[]=[],j:number[]=[];for(const v of l.fine?[-1,1]:[0])for(let i=0;i<n;i++){const A=arc(i,.05),B=arc(i+1,.05),k=r.length/3,a=Math.PI*(1-(i+.5)/n);for(const [q,e] of [[A,-.09],[A,.09],[B,-.09],[B,.09]] as const){r.push(q[0],q[1],v+e);m.push(-Math.cos(a),-Math.sin(a),0);w.push(e*.5,(q===A?i:i+1)*.12);}j.push(k,k+2,k+1,k+1,k+2,k+3);}l.put(mesh(r,m,w,j),ribs);}
   // Towards a flat, higher ceiling the end of the barrel is a wall with a round hole.
   const {layout}=l.kit;for(const side of [-1,1]){
     const [dx,dz]=l.bay.run===1?[side,0]:[0,side],o=layout.grid.get((l.c.x+dx)+','+(l.c.z+dz));if(!o||parallelOpen(o.kind)||parallelHeight(o.kind)<4)continue;const b=bayAt(layout,l.kit.seed,o);if(vaulted(o,b)&&b.run===l.bay.run)continue;

@@ -2,6 +2,7 @@ import type {HotelArea} from '../hotel-layout.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import {B,F,L,PAPER,R,T,type BayPen,type Dye} from './pen.ts';
 import {PICTURES} from './papers.ts';
+import {floorOf} from './cells.ts';
 
 /** One layer of a dressed wall. */
 type Row={y0:number;y1:number;/** Its front, behind the front of the posts. */d:number;key?:MaterialKey;dye?:Dye;/** Upper and lower edge that somebody sees. */edge?:number};
@@ -39,11 +40,14 @@ export function field(p:BayPen,t0:number,t1:number,y0=0,y1=p.h){
 }
 /** The casing round an opening, from its inner edge outwards: it covers every row of the wall that ends here. */
 export function casing(p:BayPen,a:number,b:number,y0:number,y1:number,w=.10,key:MaterialKey=SKINS[p.area].post,sill=true){
-  const d=PAPER*p.press+.004;p.box(a-w,a,y0>0?y0-w*.6:0,y1+w,0,d,key,F|L|R);p.box(b,b+w,y0>0?y0-w*.6:0,y1+w,0,d,key,F|L|R);p.box(a,b,y1,y1+w,0,d,key,F|T|B);if(y0>0&&sill)p.box(a-w-.02,b+w+.02,y0-.05,y0,-.0,d,key,F|T|B|L|R);
+  const d=PAPER*p.press+.004;p.box(a-w,a,y0>0?y0-w*.6:0,y1+w,0,d,key,F|L|R);p.box(b,b+w,y0>0?y0-w*.6:0,y1+w,0,d,key,F|L|R);p.box(a,b,y1,y1+w,0,d,key,F|T|B);if(y0>0&&sill)p.box(a-w-.02,b+w+.02,y0-.05,y0,-.004,d,key,F|T|B|L|R);
 }
 /** A hollow behind the casing: its two sides, what is over and under it, and its back. */
 export function hollow(p:BayPen,a:number,b:number,y0:number,y1:number,back:MaterialKey,lining:MaterialKey=back,deep=p.deep){
-  const e=.02;p.box(a-e,a,y0,y1,.02,deep,lining,R);p.box(b,b+e,y0,y1,.02,deep,lining,L);p.box(a,b,y1,y1+e,.02,deep,lining,B);if(y0>0)p.box(a,b,y0-e,y0,.02,deep,lining,T);p.box(a,b,y0,y1,deep,deep+e,back);
+  // The casing has reveals of its own: the lining begins behind them, or two materials would fight for one plane.
+  const e=.02,from=PAPER*p.press+.004;if(deep>from){p.box(a-e,a,y0,y1,from,deep,lining,R);p.box(b,b+e,y0,y1,from,deep,lining,L);p.box(a,b,y1,y1+e,from,deep,lining,B);if(y0>0)p.box(a,b,y0-e,y0,from,deep,lining,T);}p.box(a,b,y0,y1,deep,deep+e,back);
+  // The floor of a cell ends at two metres from its middle; a deeper recess goes on over nothing.
+  const edge=2-p.front;if(y0<=0&&deep>edge+.005)p.box(a,b,-.02,0,edge,deep,floorOf(p.area),T);
 }
 /** A bay with one opening in its middle: the wall round it, its casing, its hollow. */
 export function opening(p:BayPen,a:number,b:number,y0:number,y1:number,back:MaterialKey,{w=.10,key,lining,deep}:{w?:number;key?:MaterialKey;lining?:MaterialKey;deep?:number}={}){

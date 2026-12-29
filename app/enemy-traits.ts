@@ -39,7 +39,10 @@ export function finalePeakSpeed(kind:FinaleKind,difficulty=1){const d=Math.max(.
  * for breath as wrath does, so the ring has to hold it back harder for the same chance. */
 const RING:Readonly<Record<FinaleKind,number>>={hatred:.45,wrath:.6};
 export const ringScale=(kind:FinaleKind,difficulty=1)=>Math.min(RING[kind],.97*SPRINT_SPEED/finalePeakSpeed(kind,difficulty));
-/** Seconds a flash holds a finale pursuer; and its haste toward the altar bell while it is farther away than this. */
+/** In the hotel the visitor runs with .48 of his pace (run-body.ts); the last pursuer keeps a little more of its own, or nobody there would ever
+ * hear it gain. */
+export const HUMAN_PACE=.52;
+/** Seconds a flash holds a finale pursuer; and its haste while the visitor stands in the ring and it is still farther from the altar than this. */
 export const FINALE_STUN=4,RITE_CALL=1.6,RITE_CALL_BEYOND=20;
 /** Hatred counts as near within `close` metres, or in clear line within `sight`. */
 export const HATRED_CLOCK={cruise:6,close:14,sight:40,gather:2,hold:1.5,fade:1.5} as const;

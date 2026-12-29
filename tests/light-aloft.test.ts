@@ -5,6 +5,7 @@ import {withYards} from '../app/house/yards.ts';
 import {LampField,type FieldLamp} from '../app/lamp-field.ts';
 import {createSectorLayout} from '../app/sector-layout.ts';
 import {createLampSight,openAloft} from '../app/world-sight.ts';
+import {Sightlines} from '../app/sightlines.ts';
 import {SECOND_DECK,THIRD_DECK} from '../app/vertical-layout.ts';
 import type {StageId} from '../app/stage-profile.ts';
 const STAGES:readonly StageId[]=['shrine','abyss','outer','orchestra','circus','error','parallel','mountain','ultrareal'];
@@ -72,4 +73,40 @@ test('a lamp on a tower lights its deck on all sides, whatever walls stand at th
  const layout=createSectorLayout(1,'shrine'),sight=createLampSight('shrine',layout,[]),tower=layout.structures.placed.find(p=>p.kind==='shoro')!,mid=tower.cells[tower.cells.length>>1];
  const lamp:FieldLamp={x:mid.x*4,y:6.6,z:mid.z*4,floor:4.8,color:[1,1,1],power:6},map=new LampField(sight,[lamp],[],TEXELS,0,undefined,layout.ground);
  for(const c of tower.cells){const q=((c.z-sight.minZ)*TEXELS+1)*map.width+(c.x-sight.minX)*TEXELS+1;assert.ok(read(map,1,q,5.4)>.02,`${c.x},${c.z}`);}
+});
+
+test('a lamp on a tower is as strong on its deck as it burns, with and without a lamp on the ground below it',()=>{
+ const layout=createSectorLayout(1,'shrine'),sight=createLampSight('shrine',layout,[]),tower=layout.structures.placed.find(p=>p.kind==='shoro')!,mid=tower.cells[tower.cells.length>>1];
+ const high:FieldLamp={x:mid.x*4,y:6.6,z:mid.z*4,floor:4.8,lift:layout.ground(mid.x*4,mid.z*4),color:[1,1,1],power:6},low:FieldLamp={...high,y:2.6,floor:0,power:7},build=(lamps:FieldLamp[])=>new LampField(sight,lamps,[],TEXELS,0,undefined,layout.ground);
+ const alone=build([high]),both=build([high,low]),ground=build([low]),q=((mid.z-sight.minZ)*TEXELS+1)*alone.width+(mid.x-sight.minX)*TEXELS+1,chest=4.8+1.1;
+ const texel=(v:number)=>alone.minX+(v+.5)*4/TEXELS,dx=texel(q%alone.width)-high.x,dz=alone.minZ+(Math.floor(q/alone.width)+.5)*4/TEXELS-high.z,flat=dx*dx+dz*dz,due=6*(1-(flat/169)**2)**2/(flat+(high.y-chest)**2+.24**2);
+ const near=(got:number,want:number,what:string)=>assert.ok(Math.abs(got/want-1)<.05,`${what}: ${got.toFixed(2)} instead of ${want.toFixed(2)}`);
+ near(read(alone,1,q,chest),due,'alone');near(read(both,1,q,chest),due+read(ground,1,q,chest),'with the lamp below');near(read(both,0,q,1.1),read(ground,0,q,1.1),'on the ground');
+});
+
+/** The light above 4.62 m of a lamp in the middle of one structure, over its own floor. */
+const aloft=(stage:StageId,seed:number)=>{
+ const layout=createSectorLayout(seed,stage),sight=createLampSight(stage,layout,[]);
+ return {layout,sight,towers:layout.structures.placed.map(tower=>{const m=tower.cells[tower.cells.length>>1],x=m.x*4+.3,z=m.z*4+.2;return {tower,map:new LampField(sight,[{x,y:6.6,z,floor:4.8,lift:layout.ground(x,z),color:[1,1,1],power:7}],[],2,0,undefined,layout.ground)};})};
+};
+const lightIn=(map:LampField,sight:Sightlines,x:number,z:number)=>{let lit=0;for(let n=0;n<4;n++)if(read(map,1,((z-sight.minZ)*2+(n>>1))*map.width+(x-sight.minX)*2+(n&1),5.9)>.002)lit++;return lit/4;};
+
+test('a lamp on a stage or a mill in the open lights no hall, room or gallery next door through its walls',()=>{
+ const {layout,sight,towers}=aloft('outer',1);let halls=0;
+ for(const {tower,map} of towers)if(tower.kind!=='sazae'&&tower.kind!=='grand')for(const c of layout.cells)if(c.section!=='structure'&&!c.sky&&c.h>4.7&&!SECOND_DECK.grid.has(c.x+','+c.z)&&Math.abs(c.x-tower.cells[0].x)<9&&Math.abs(c.z-tower.cells[0].z)<9){halls++;assert.equal(lightIn(map,sight,c.x,c.z),0,`${tower.kind} into ${c.section} ${c.x},${c.z}`);}
+ assert.ok(halls>10,halls+' halls near by');
+});
+
+test('the roof one walks on is lit under a lid of rock as under the sky: the house below does not cut its lamp',()=>{
+ for(const [stage,seed] of [['abyss',1],['orchestra',1]] as const){
+  const {sight,towers}=aloft(stage,seed),{tower,map}=towers.find(t=>t.tower.kind==='yane')!;
+  const share=tower.cells.reduce((n,c)=>n+lightIn(map,sight,c.x,c.z),0)/tower.cells.length;assert.ok(share>.7,`${stage}: ${(share*100).toFixed(0)} % of the roof`);
+ }
+});
+
+test('a lamp under the ceiling of a hall shines out through a door that opens, as in a new map with that door open',()=>{
+ const cells=[0,1,2,3].map(x=>({x,z:0})),walls=[...cells.flatMap(c=>[-2,2].map(z=>({x:c.x*4,z,alongX:true}))),{x:-2,z:0,alongX:false},{x:14,z:0,alongX:false}],build=(progress:number)=>{
+  const doors=[{spec:{x:6,z:0,alongX:false},progress}];return new LampField(new Sightlines([{cells,walls,doors,enclosed:false},{cells:[],walls:[],enclosed:false}],[{from:0,to:1,cells:cells.slice(0,2),loft:true}]),[{x:2.5,y:5.4,z:.3,floor:4.8,color:[1,1,1],power:7}],doors,TEXELS);};
+ const map=build(0),fresh=build(1);assert.equal(map.levelAt(8,0,0),0);for(let t=0;t<60;t++)map.follow([{progress:1}],{x:6,z:0},1/30);
+ assert.ok(map.levelAt(8,0,0)>.02);for(const x of [1,5,8,11])assert.ok(Math.abs(map.levelAt(x,0,0)-fresh.levelAt(x,0,0))<1e-4,'at '+x);
 });
