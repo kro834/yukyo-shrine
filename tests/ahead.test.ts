@@ -34,7 +34,8 @@ test('shapes made ahead come in small pieces, are not made twice, and stop when 
 test('the mountains round the place cost what can be seen of them: no hole within sight, nothing inside the rock',()=>{
  for(const seed of [5,17]){
   const layout=atOnce(raiseSectorLayout(seed,'mountain')),all:THREE.BufferGeometry[]=[];atOnce(buildMountainLandscape(layout.grid,(g=>{all.push(g);}) as Parameters<typeof buildMountainLandscape>[1],seed));
-  const land=all.filter(g=>g.type!=='IcosahedronGeometry'),count=land.reduce((n,g)=>n+g.index!.count/3,0);assert.ok(count<19000,count+' triangles');
+  // Beside a path the ground stays even where the ridge covers it: from below the ridge cannot be seen, and there would be a hole.
+  const land=all.filter(g=>g.type!=='IcosahedronGeometry'),count=land.reduce((n,g)=>n+g.index!.count/3,0);assert.ok(count<20500,count+' triangles');
   for(const g of land){const n=g.getAttribute('normal'),p=g.getAttribute('position');assert.equal(n.count,p.count);for(const i of g.index!.array)assert.ok(i<p.count);}
   // Straight down from the sky there is ground everywhere up to the foot of the mountains, except under floors.
   const ground=land.map(g=>new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}))),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),holds=(x:number,z:number)=>layout.grid.has(Math.round(x/4)+','+Math.round(z/4));
