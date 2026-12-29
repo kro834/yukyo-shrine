@@ -9,6 +9,7 @@ import {ALL,NY,PY} from '../static-batch.ts';
 import {buildErrorCeiling} from '../error-stage.ts';
 import {dealScenes,groundsOf,type Deal,type RoomSize} from './plan.ts';
 import {setting,type Scene} from './setting.ts';
+import {dress} from './dressing.ts';
 import {clogs,dolls,hearth,litter,loom} from './feast.ts';
 import {bedding,bells,cranes,drum,hut,rope,sleeve,trap,well} from './house-scenes.ts';
 import {barber,float,mill,phone,post,silk,tickets,umbrellas} from './town-scenes.ts';
@@ -104,6 +105,7 @@ export function furnish(kit:Kit,room:Room,reserved:boolean,deal=scenesOf(kit.sta
   const r=setting(kit,room,deal,roofed(kit.layout.grid,kit.stage,room)),x=(room.x1+room.x2)*2,z=(room.z1+room.z2)*2,y=matOf(room);
   layFloor(kit,x,z,(room.x2-room.x1+1)*4-RIM,(room.z2-room.z1+1)*4-RIM,y,scene.floor);
   if(kit.stage==='error')buildErrorCeiling(kit,room);
-  if(reserved)r.andon(r.corners()[0],-1.1,-1.1,{tall:.9,wide:.34});else scene.build(r);
+  if(reserved)r.andon(r.corners()[0],-1.1,-1.1,{tall:.9,wide:.34});
+  else{const before=kit.obstacles.length;scene.build(r);dress(kit,r,room,deal,scene.floor,kit.obstacles.slice(before));}
   r.done();return true;
 }

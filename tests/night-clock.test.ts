@@ -19,14 +19,14 @@ function harness(config:NightConfig=EXACT,dt=.5){
 }
 const at=(log:{t:number;event:NightEvent}[],kind:NightEvent['kind'])=>log.filter(l=>l.event.kind===kind).map(l=>l.t);
 test('night config: toll period, hunters and wake batches per mode; omens scale only the night',()=>{
- const expected={normal:[190,2,[3,2],45,.25],hard:[160,3,[2,2],35,.35],nightmare:[130,4,[2,1],25,.45]} as const;
+ const expected={normal:[190,2,[3,2],45,.25],hard:[160,3,[2,2],35,.35],nightmare:[150,3,[2,1],45,.35]} as const;
  for(const [mode,[toll,hunters,sleepers,calm,capture]] of Object.entries(expected) as [keyof typeof expected,(typeof expected)[keyof typeof expected]][]){
   const c=nightConfig(mode);assert.equal(c.tollSeconds,toll);assert.equal(c.hunters,hunters);assert.deepEqual(c.sleepers,sleepers);
   assert.deepEqual({warn:c.warnSeconds,hunt:c.huntSeconds,lull:c.lullSeconds,defer:c.deferMax,first:c.firstWarningAfter,calm:c.calmAfterCapture,capture:c.capture,start:c.startTolls},{warn:12,hunt:35,lull:20,defer:30,first:25,calm,capture,start:0});
   assert.deepEqual(c.pickup,{blue:.1,red:.25});assert.deepEqual(c.purify,{blue:.15,red:.4});assert.deepEqual(c.blueBalance,[0,.25,.55]);assert.deepEqual(c.fog,[1,1.2,1.45]);
  }
- near(nightConfig('normal',{tollScale:1.25}).tollSeconds,237.5);near(nightConfig('normal',{tollScale:.8}).tollSeconds,152);near(nightConfig('nightmare',{tollScale:.8}).tollSeconds,104);
- const longNight=nightConfig('nightmare',{tollScale:1.4,extraHunters:1});near(longNight.tollSeconds,182);assert.equal(longNight.hunters,5);
+ near(nightConfig('normal',{tollScale:1.25}).tollSeconds,237.5);near(nightConfig('normal',{tollScale:.8}).tollSeconds,152);near(nightConfig('nightmare',{tollScale:.8}).tollSeconds,120);
+ const longNight=nightConfig('nightmare',{tollScale:1.4,extraHunters:1});near(longNight.tollSeconds,210);assert.equal(longNight.hunters,4);
  assert.deepEqual(nightConfig('normal',{extraSleepers:1}).sleepers,[3,3]);assert.deepEqual(nightConfig('nightmare',{extraSleepers:1}).sleepers,[2,2]);
  assert.deepEqual(nightConfig('normal',{extraSleepers:-1,startTolls:1}).sleepers,[2,2]);assert.deepEqual(nightConfig('nightmare',{extraSleepers:-1}).sleepers,[1,1]);
  assert.deepEqual(nightConfig('nightmare',{extraSleepers:-4}).sleepers,[0,0]);

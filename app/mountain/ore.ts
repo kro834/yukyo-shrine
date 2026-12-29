@@ -17,6 +17,8 @@ function dado(b:Bay,hole?:Hole){
 }
 /** Foot, iron, and an angle along the ceiling that hides where the waves end. */
 function clad(b:Bay,hole?:Hole){dado(b,hole);sheets(b,DADO,b.top,hole);const [a,z]=reach(b);b.s.box('steel',(a+z)/2,b.top-.07,b.u-.045,z-a,.14,.09,F|U);}
+/** Over a door: the iron comes down to a channel that carries it. */
+function over(b:Bay,from:number){const {s}=b;sheets(b,from,b.top,[-2,2,0,from]);s.box('steel',0,b.top-.07,b.u-.045,4,.14,.09,F|U);s.box('steel',0,from+.09,b.u-.055,4,.18,.09,F|T|U);if(!b.low)for(let i=0;i<8;i++)s.box('rust',-1.75+i*.5,from+.09,b.u-.104,.035,.035,.014,F|T|U);}
 function quiet(b:Bay,other:boolean){clad(b);const [a,z]=reach(b),{s}=b;s.box('steel',(a+z)/2,2.32,b.u-.05,z-a,.12,.07,F|T|U);if(other&&!b.low){s.bar('rust',[-2,1.18,b.near+.06],[2,1.18,b.near+.06],.045,6);for(const t of [-1.2,1.2])s.box('steel',t,1.18,b.near+.09,.05,.16,.10,F|L|R);}}
 /** A column of the frame, flanges and web, with the plate that carries the truss. */
 function column(b:Bay){
@@ -50,4 +52,4 @@ function switches(b:Bay){
 /** Drums that were never collected. */
 function drums(b:Bay){const {s,v}=b,h:Hole=[-.94,.94,0,2.05],u=b.u,d=Math.min(b.deep,.92);clad(b,h);hollow(s,h,u,u+d,'concreteWall');surround(s,'steel',h,u-.02,.09,.08,false);drum(s,-.55,u+.40,.29,.88);drum(s,.12,u+.50,.29,.88,v&1?'steel':'rust');if(v&2)drum(s,.66,u+.34,.25,.70,'steel');drum(s,-.20,u+.48,.27,.80,'steel',.88);}
 export const ORE:Works={style:'ore',post:'steel',quiet,frame:column,
-  specials:[{id:'hopper',deep:.9,make:hopper},{id:'windows',deep:0,make:windows},{id:'belt',deep:.9,make:belt},{id:'switches',deep:0,make:switches},{id:'drums',deep:.85,make:drums}]};
+  over,specials:[{id:'hopper',deep:.9,make:hopper},{id:'windows',deep:0,make:windows},{id:'belt',deep:.9,make:belt},{id:'switches',deep:0,make:switches},{id:'drums',deep:.85,make:drums}]};

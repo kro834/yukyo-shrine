@@ -48,10 +48,10 @@ test('nobody follows a noise at dusk and while a capture is still fresh, and as 
   step(20*70);assert.deepEqual(sprint(4),[ATTENTION.normal]);
  }finally{enemies.hear=hear;}
 });
-test('captures in quick succession earn more calm each time, but not in a nightmare',()=>{
- for(const [mode,least] of [['normal',74],['nightmare',0]] as const){
+test('captures in quick succession earn more calm each time, in a nightmare too',()=>{
+ for(const mode of ['normal','nightmare'] as const){
   begin(mode);let calm=0;for(let i=0;i<5;i++){capture();calm=w.nightStatus().warningIn;step(20);}
-  if(least)assert.ok(calm>=least&&calm<=76,'calm after the fifth: '+calm);else assert.ok(calm<=26,'calm after the fifth: '+calm);
+  assert.ok(calm>=74&&calm<=76,mode+', calm after the fifth: '+calm);
  }
 });
 test('the nearest mask is sent to the fallen bundle, but never the one that keeps the gold; without a bundle nobody is',()=>{

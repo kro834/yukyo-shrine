@@ -8,9 +8,14 @@ import {PIER,SKINS,brass,conduit,field,hang,oak,opening,pier,pipes,rail,sconce,s
 import {GUEST_BAYS} from './guest-bays.ts';
 import {HOUSE_BAYS} from './house-bays.ts';
 
+/** The oak of the executive floor swallows what its lamps give. Between the frames of the lower panels lies pale damask, and a brass line
+ * runs along the rail from lamp to lamp: so one sees the way without one light more. */
+function inlay(p:BayPen){
+  if(p.area!=='executive'||p.mode==='flat')return;const q=p.press;p.paper(-2,2,.34,1.02,PAPER*q-.004,'sand');p.box(-2,2,1.055,1.085,.042*q,.05*q-.0015,brass,p.plain?F:F|T|B);if(!p.plain)p.box(-2,2,.345,.357,.044*q,.05*q-.0015,brass,F|T);
+}
 /** Plain wall. It is quiet, but nobody may take it for the last one: every second has a picture. */
 function quiet(p:BayPen,h:number){
-  field(p,-2,2);if(p.mode==='flat')return;
+  field(p,-2,2);if(p.mode==='flat')return;inlay(p);
   switch(p.area){
     case 'guest':case 'restaurant':if(h%2===0)hang(p,h%3?-.55:.35,1.68,h>>>3);else if(h%5===1){hang(p,-.5,1.7,3,.8);hang(p,.32,1.7,4,.8);}return;
     case 'executive':if(h%3===0)hang(p,0,1.72,h>>>3,.95);return;
@@ -23,7 +28,7 @@ function quiet(p:BayPen,h:number){
   }
 }
 function frame(p:BayPen,h:number){
-  field(p,-2,-PIER/2);field(p,PIER/2,2);pier(p,0,PIER);if(p.mode==='flat')return;
+  field(p,-2,-PIER/2);field(p,PIER/2,2);pier(p,0,PIER);if(p.mode==='flat')return;inlay(p);
   if(p.area==='service'){rail(p);pipes(p);}else if(p.area==='archive')conduit(p);
   else if(p.area==='guest'||p.area==='restaurant'||p.area==='executive')sconce(p,0,1.86,.03,false);
   else if(p.area==='lobby'&&!p.plain&&h%2)p.box(-.05,.05,1.6,2.2,.0,.018,brass,F|L|R|T|B);

@@ -57,7 +57,7 @@ test('orders name existing stops and free masks on the visitor\'s storey, and no
  }finally{Math.random=drawn;}
 });
 
-test('the first mask arrives on the beat of the mode: 35, 28, 20 seconds',()=>{
+test('the first mask arrives on the beat of the mode: 35 seconds, and 28 where it is harder',()=>{
  for(const mode of MODES)for(const away of [70,120]){
   const stops=grid(8,12),masks=[mask(3,0,-away)],orders=new Map<number,Order>(),d=new EncounterDirector(TEMPO[mode]);let at=Infinity;
   for(let t=0;t<90&&at===Infinity;t+=DT){obey(orders,d.step(input({masks,stops})));walk(masks,stops,orders,DT);if(Math.hypot(masks[0].position.x-12,masks[0].position.z-12)<=DIRECTOR.cross)at=t;}

@@ -25,7 +25,7 @@ export type PageState={flow:Flow;/** Counts the nights of this visit: each has a
 /** The night is a file of its own, a megabyte on its way while the title is read. It can be lost on a train, and a new edition of the game takes the
  * file of the old one off the shelf. Not every browser asks twice for a file it did not get: the way on is to open the page anew. */
 export const NOT_HERE='夜を読み込めませんでした。通信を見直して、もう一度開いてください。';
-const NO_PICTURE='3D表示を開始できませんでした。',BROKEN='3D描画が中断されました。',LOST_PAD='コントローラーの接続が切れました',DRAG='ドラッグで見回す';
+const NO_PICTURE='3D表示を開始できませんでした。',BROKEN='3D描画が中断されました。',LOST_PAD='コントローラーの接続が切れました',READY='画質が整いました',readying=(share:number)=>'画質を整えています（'+Math.min(9,Math.floor(share*9)+1)+'/9）',DRAG='ドラッグで見回す';
 const PUSHED=.35,WORD=4000,ECHO=250,LONGEST=.15,SILENCE:Mix={master:0,ambience:0,effects:0};
 const pollPads=():Pad[]=>{try{return Array.from(navigator.getGamepads?.()??[]).filter((p):p is Gamepad=>!!p);}catch{return [];}};
 const mixOf=(p:Preferences):Mix=>({master:p.masterVolume,ambience:p.ambienceVolume,effects:p.effectsVolume});
@@ -38,7 +38,7 @@ export function createShell(){
  const store=createStore(INITIAL_HUD),bus=createMotionBus(),memory=createMemory(),menu=new MenuInput(),fingers:{current:TouchLayerHandle|null}={current:null},canvas:{current:HTMLCanvasElement|null}={current:null};
  const phase=()=>page.get().flow.phase,open=()=>phase()==='play'||phase()==='ready';
  let hands:Hands,sound:Soundscape,wake:WakeHold,back:ReturnType<typeof guardBack>,root:HTMLElement,phone=false;
- let night:Night|null=null,life:AbortController|null=null,dusk:Dusk|null=null,due=false,work:{share:number;label:string}|null=null,knocked=false,dragged=false,wordTimer=0;
+ let night:Night|null=null,life:AbortController|null=null,dusk:Dusk|null=null,due=false,work:{share:number;label:string}|null=null,knocked=false,dragged=false,wordTimer=0,early=new AbortController(),remade=false;
  const say=(word:string)=>{clearTimeout(wordTimer);page.set({word});wordTimer=window.setTimeout(()=>page.set({word:null}),WORD);};
  /** The only door between two screens. What is held down stays behind it. */
  const send=(e:FlowEvent,patch?:Partial<PageState>)=>{
@@ -47,7 +47,7 @@ export function createShell(){
   page.set({...patch,flow:next});return true;
  };
  /** Takes down the night, or what stands of it. */
- const drop=()=>{if(night)memory.learn(night.loop.guidance);night=null;due=false;work=null;life?.abort();life=null;fingers.current?.clear();hands.reset();hands.unlock();};
+ const drop=()=>{if(night)memory.learn(night.loop.guidance);night=null;due=false;work=null;remade=false;life?.abort();life=null;fingers.current?.clear();hands.reset();hands.unlock();};
  /** No night any more: the screen may dim, and the back gesture is the browser's again. */
  const release=()=>{back.disarm();wake.set(false);};
  const fail=(text:string)=>{if(!send({type:'fault',text},{map:false,ask:null,wait:0}))return;drop();release();};
@@ -59,6 +59,7 @@ export function createShell(){
  };
  const start=(wish:Session)=>{
   const session={...wish,seed:wish.seed??Math.floor(Math.random()*0xffffffff)},easy=session.mode!=='gallery'&&!session.replay&&memory.now().guidance.nights===0;
+  early.abort();
   // A second press on 踏み入れる finds the curtain already down.
   if(!send({type:'start',session},{run:page.get().run+1,easy,outcome:null,map:false,wait:0,word:null}))return;
   drop();if(!session.replay||dusk?.seed!==session.seed)dusk=drawDusk(session,session.seed,memory.now());
@@ -88,7 +89,14 @@ export function createShell(){
   pause(why==='pad'?LOST_PAD:null);
  };
  const ready=()=>{if(send({type:'resume'},{wait:0}))night!.ready(false);};
- const resume=()=>{if(phase()!=='pause'||page.get().wait>0)return;sound.ui('close');const wait=settle();if(wait>0)page.set({wait});else ready();};
+ const resume=()=>{if(phase()!=='pause'||page.get().wait>0)return;sound.ui('close');const wait=settle();if(wait>0||making())page.set({wait:wait||1});else ready();};
+ /** Whether another quality is still being made ready. The line at the head of the book tells how far it is. The picture must not be drawn meanwhile: each
+  * shader that is not there yet would hold the page, the pointer and the book with it. */
+ const making=()=>{
+  const share=night?.world.preparing??null;
+  if(share!==null){remade=true;const halt=readying(share);if(page.get().halt!==halt)page.set({halt});return true;}
+  if(remade){remade=false;page.set({halt:READY});}return false;
+ };
  const ask=()=>{if(!send({type:'cards'},{ask:night!.world.pact().ask,map:false}))return;hands.unlock();night!.rest();};
  const answer=(id:PactId|null)=>{if(phase()!=='cards')return;night!.world.pact().answer(id);hands.lock();send({type:'answered'},{ask:null});night!.rest();};
  const finish=()=>{
@@ -96,7 +104,7 @@ export function createShell(){
   if(!session.replay)memory.cleared(records,run.road);
   send({type:'cleared'},{outcome,map:false});drop();release();
  };
- const prefer=(patch:Partial<Preferences>)=>{const p=memory.prefer(patch);night?.tune();sound.setMix(mixOf(p));return p;};
+ const prefer=(patch:Partial<Preferences>)=>{const p=memory.prefer(patch);night?.tune();if(phase()==='pause')making();sound.setMix(mixOf(p));return p;};
  const bind=(b:Bindings)=>{memory.bind(b);hands.bind(b);};
  /** A press that comes from the page and not from a hand: a screen reader, a script. */
  const press=(a:ActionId)=>{if(phase()!=='play')return;if(a==='menu')pause();else night!.perform(a);};
@@ -134,7 +142,7 @@ export function createShell(){
     if(hands.gated)night!.idle(time,ms,'play');
     else switch(night!.play(time,ms,dt)){case 'menu':pause();break;case 'cards':ask();break;case 'cleared':finish();break;}
     break;}
-   case 'cards':case 'pause':if(now==='pause'&&page.get().wait>0&&hands.flow.state!=='wanted')ready();night!.idle(time,ms,'paused');break;
+   case 'cards':case 'pause':if(making())break;if(now==='pause'&&page.get().wait>0&&hands.flow.state!=='wanted')ready();night!.idle(time,ms,'paused');break;
    default:hum(now==='result'?'clear':'title');
   }
   hands.done();
@@ -166,7 +174,8 @@ export function createShell(){
   window.addEventListener('resize',()=>night?.resize(),{signal});
   registerTools(document,assistantTools({prefs:()=>memory.now().prefs,prefer,light:on=>night?.switchLight(on)}),signal);
   // After the first picture of the title has had the line to itself.
-  const early=setTimeout(()=>void theatre().catch(()=>{}),200);signal.addEventListener('abort',()=>clearTimeout(early),{once:true});
+  // Then what the last place needs in every one of its nights, for as long as nobody has pressed anything.
+  early=new AbortController();const soon=setTimeout(()=>void theatre().then(house=>{const {last,prefs}=memory.now();if(!early.signal.aborted)house.lookAhead(last.stage,prefs.quality,early.signal);},()=>{}),200);signal.addEventListener('abort',()=>{clearTimeout(soon);early.abort();},{once:true});
   const pace=paceLine();let before=performance.now(),frame=requestAnimationFrame(function tick(time){
    frame=requestAnimationFrame(tick);const ms=time-before;before=time;pace?.frame(ms);
    try{step(time,ms,Math.max(0,Math.min(ms/1000,LONGEST)));}catch(error){console.error(error);fail(BROKEN);}

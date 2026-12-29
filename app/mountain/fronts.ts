@@ -1,5 +1,5 @@
 import {DIR,type Dir} from '../corridor-plans.ts';
-import {siteOf,chance,HOUSE} from './site.ts';
+import {siteOf,chance,HOUSE,OPEN} from './site.ts';
 import {F,L,R,SHOWN,T,U,letters,shell,type P} from './shell.ts';
 import {dial,glazed,hollow,pane,surround,wheel,type Bay,type Hole} from './bays.ts';
 import {CEILING,fitting,pierAt} from './inside.ts';
@@ -55,6 +55,11 @@ export function raiseFront(kit:Kit,x:number,z:number,d:Dir){
   const b:Bay={s,v:chance(kit.seed,x,z,d+5),u:1.955,near:1.835,deep:0,top:TOP,vault:false,l:'on',r:'on',along:d<2?z*4:x*4,line:0,low:kit.mobile},letter=site.letter(x,z,d);
   foot(b,k);if(letter==='special')FACES[k][site.pick(x,z,d)%FACES[k].length].make(b);else if(letter==='frame')studs(b,k);else skin(b,k);
   for(const e of [-1,1] as const)if(site.turn(x,z,d,e)!=='on')pierAt(kit,x,z,d,e,CEILING,CORNER[k]);s.done();
+}
+/** The wall of a house over its own door. */
+export function raiseOverDoor(kit:Kit,x:number,z:number,d:Dir,from:number){
+  const site=siteOf(kit),[dx,dz]=DIR[d];if(site.at(x,z)!==OPEN||site.at(x+dx,z+dz)!==HOUSE)return;const k=frontOf(site.area(x+dx,z+dz)),s=shell(kit,x,z,d);
+  skin({s,v:chance(kit.seed,x,z,d+5),u:1.955,near:1.835,deep:0,top:TOP,vault:false,l:'on',r:'on',along:d<2?z*4:x*4,line:0,low:kit.mobile},k,[-2,2,FOOT[k],from]);s.done();
 }
 /** 庇: a small roof over a door that leads out of the weather, and the board that says whose door it is. */
 export function raiseCanopy(kit:Kit,x:number,z:number,d:Dir){

@@ -7,7 +7,7 @@ import {SPRINT_SPEED} from '../app/movement.ts';
 const MODES=['normal','hard','nightmare'] as const,close=(a:number,b:number,e=1e-9)=>assert.ok(Math.abs(a-b)<=e,`${a} is not ${b}`);
 
 test('the pose lasts longer the closer it happens',()=>{
- MODES.forEach((mode,i)=>{const r=mannerRules(mode);close(startleSeconds(r,3.5),[.955,.805,.685][i]);close(startleSeconds(r,12),[.55,.4,.28][i]);close(startleSeconds(r,NaN),r.startle);assert.ok(startleSeconds(r,0)<=1.1);});
+ MODES.forEach((mode,i)=>{const r=mannerRules(mode);close(startleSeconds(r,3.5),[.955,.805,.805][i]);close(startleSeconds(r,12),[.55,.4,.4][i]);close(startleSeconds(r,NaN),r.startle);assert.ok(startleSeconds(r,0)<=1.1);});
  assert.equal(startleSeconds(mannerRules('normal'),0),1.1);
 });
 

@@ -26,7 +26,8 @@ const LOOKS:Record<StageId,Own>={
  orchestra:{lamp:'#FFC98E',lamps:2.2,above:'#5F6A8E',below:'#1C1620',ambient:5.5,fog:'#0C0E18',density:.028,exposure:1.08,contrast:1.14,satLo:.74,satHi:1,shadow:[-.001,-.003,.014],high:[.012,0,-.008],vignette:.34,accent:'#6E1420'},
  circus:{lamp:'#FFC670',lamps:1.8,above:'#5A62A4',below:'#241428',ambient:5.5,fog:'#130F1E',density:.022,exposure:1,contrast:1.18,satLo:.9,satHi:1.14,shadow:[-.008,.007,.008],high:[.014,.002,-.01],vignette:.34,accent:'#2F7F7A'},
  error:{lamp:'#F2DCC4',lamps:2.2,above:'#6E6C7A',below:'#26080C',ambient:4.6,fog:'#110C0F',density:.028,exposure:.94,contrast:1.28,satLo:.55,satHi:.8,shadow:[-.002,.003,.003],high:[.012,-.004,-.006],vignette:.42,accent:'#C4161C'},
- parallel:{lamp:'#E4F0C4',lamps:1.5,above:'#6C7090',below:'#262230',ambient:2.4,fog:'#1A1B28',density:.01,exposure:.86,contrast:1.18,satLo:.78,satHi:.92,shadow:[-.006,.007,.004],high:[.002,.004,-.003],vignette:.28,accent:'#E0663A'},
+ // Under its motorways hangs no lamp, and asphalt gives nothing back: with the share of the other places those halls were a black screen.
+ parallel:{lamp:'#E4F0C4',lamps:1.5,above:'#6C7090',below:'#262230',ambient:3.3,eye:2.7,fog:'#1A1B28',density:.01,exposure:.86,contrast:1.18,satLo:.78,satHi:.92,shadow:[-.006,.007,.004],high:[.002,.004,-.003],vignette:.28,accent:'#E0663A'},
  mountain:{lamp:'#FFDCA6',lamps:2.8,above:'#7C90B0',below:'#26241F',ambient:3,fog:'#1E2A34',density:.03,exposure:.92,contrast:1.16,satLo:.7,satHi:.95,shadow:[-.008,.002,.018],high:[.01,.002,-.006],vignette:.28,accent:'#8F4A28'},
  ultrareal:{lamp:'#FFD4A2',lamps:1.05,above:'#567098',below:'#1E1A24',ambient:2.8,fog:'#12161C',density:.012,exposure:1,contrast:1.2,satLo:.9,satHi:1,shadow:[-.004,.001,.008],high:[.006,.001,-.004],vignette:.34,accent:'#3FA36B'},
 };

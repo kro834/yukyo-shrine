@@ -22,6 +22,7 @@ import {maskPace} from './structures/crouch.ts';
 import {fallHeight} from './structures/ride.ts';
 import type {Signals} from './world-contract.ts';
 import {CueQueue} from './world-cues.ts';
+import {breath,shown} from './warm-up.ts';
 import {createRules} from './world-rules.ts';
 import {raiseSearch} from './world-search.ts';
 import {openStage,raiseView,type Stage} from './world-view.ts';
@@ -52,6 +53,18 @@ function vacate({hotelBeds,scannedProps,shrubs}:House){for(const late of [hotelB
 /** Takes down a world that was called off half-way. Nothing of it was drawn yet, so the graphics card only holds the picture
  * that surfaces reflect; the canvas gives its context back at once. */
 function abandon({environment,renderer,offline}:Pick<Stage,'renderer'|'offline'>&Partial<Pick<Stage,'environment'>>){environment?.dispose();renderer.dispose();if(!offline)renderer.forceContextLoss();}
+/** The picture of the world, and whether its shaders and pictures are being made ready right now. Whoever draws it meanwhile, or lets
+ * the visitor walk, makes the page wait for each of them in turn. */
+function readied<V extends {prepare(report?:(share:number)=>void):Promise<void>}>(view:V){
+  const {prepare}=view;let works=0,share=1,calls=0;
+  return Object.defineProperties(view,{
+    prepare:{value:async(report?:(share:number)=>void)=>{works++;share=0;const call=++calls;try{
+      // In the middle of a night somebody has just pressed something and must see that it was heard; of two presses the later one counts.
+      if(call>1){await shown();if(call!==calls)return;}
+      await prepare(done=>{share=done;report?.(done);});}finally{works--;}}},
+    /** Null when everything is ready, otherwise how far it has come. */preparing:{get:()=>works?share:null,enumerable:true,configurable:true},
+  }) as V&{readonly preparing:number|null};
+}
 /** Builds the place piece by piece, then the rules of a run and the picture of it. Every `yield` is a point where the
  * browser may draw a frame before going on, or where the whole thing may be called off. */
 export function* raiseWorld(canvas:HTMLCanvasElement,rendererOverride:THREE.WebGLRenderer|undefined,seed:number,stage:StageId){
@@ -67,7 +80,7 @@ export function* raiseWorld(canvas:HTMLCanvasElement,rendererOverride:THREE.WebG
     yield;const torch=new Torch(scene);yield;const rules=createRules({...place,camera,mirrors:new MirrorInventory(mirrorPickups),torch,circus});
     yield 'rules';
     const view=yield* raiseView({...place,house,open,rules,torch,circus});
-    finished=true;return joined({renderer,scene,camera,layout:place.layout,stage,ground:place.layout.ground},rules.surface,view);
+    finished=true;return joined({renderer,scene,camera,layout:place.layout,stage,ground:place.layout.ground},rules.surface,readied(view));
   }finally{if(!finished){if(house)vacate(house);abandon(open);}}
 }
 /** The whole place at once. */
@@ -77,14 +90,14 @@ export function createWorld(canvas:HTMLCanvasElement,rendererOverride?:THREE.Web
 export type ShrineWorld=ReturnType<typeof createWorld>;
 type BuildOptions={seed?:number;stage?:StageId;/** Asked between two slices. */cancelled?:()=>boolean;/** Milliseconds of work between two frames. */slice?:number;/** How far the work has come, 0–1, and which part of it is being done. */report?:(share:number,step:string)=>void};
 /** The same place, built between frames: the page keeps moving and may change its mind. Resolves to null when cancelled. */
-export async function buildWorld(canvas:HTMLCanvasElement,{seed=Math.floor(Math.random()*0xffffffff),stage='shrine',cancelled=()=>false,slice=14,report}:BuildOptions={}){
+export async function buildWorld(canvas:HTMLCanvasElement,{seed=Math.floor(Math.random()*0xffffffff),stage='shrine',cancelled=()=>false,slice=10,report}:BuildOptions={}){
   const work=raiseWorld(canvas,undefined,seed,stage),progress=new BuildProgress();let from=performance.now();
   // However this ends, a place that is not finished is taken down; for a finished one there is nothing left to do.
   try{
     for(;;){
       const step=work.next();if(step.done){try{report?.(1,progress.part);}catch(error){step.value.dispose();step.value.renderer.forceContextLoss();throw error;}return step.value;}
       progress.step(step.value);if(performance.now()-from<slice)continue;
-      report?.(progress.share,progress.part);await new Promise<void>(resolve=>setTimeout(resolve,0));
+      report?.(progress.share,progress.part);await breath();
       if(cancelled())return null;from=performance.now();
     }
   }finally{work.return(undefined as never);}

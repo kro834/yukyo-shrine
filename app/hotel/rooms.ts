@@ -3,10 +3,12 @@ import type {Room} from '../shrine-layout.ts';
 import type {HotelRoom} from '../hotel-layout.ts';
 import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
-import {box,hotelLamp,hotelSofa,pile,turned,type HotelAdd,type HotelBed,type HotelFixture} from './furniture.ts';
-import {CLOCK,LABELS,NEWSPAPER,SPINES,type Print,SHEET} from './papers.ts';
+import {box,hotelLamp,pile,turned,type HotelAdd,type HotelBed,type HotelFixture} from './furniture.ts';
+import {dressRoom} from './room-dressing.ts';
+import {CLOCK,NEWSPAPER,type Print,SHEET} from './papers.ts';
 import {sheet,type Dye} from './pen.ts';
 import {HEM,WIDE,rug} from './cells.ts';
+import {placeHash} from './plan.ts';
 
 type Block=(x:number,z:number,w:number,d:number,h?:number)=>void;
 type P=(x:number,y:number,z:number,w:number,h:number,d:number,m:MaterialKey,round?:number)=>void;
@@ -25,7 +27,7 @@ function carpet({kit}:Place,x:number,z:number,w:number,d:number,dye:Dye){
 }
 const BEDS=new Set(['single','double','twin','suite','executive','penthouse']);
 function bedroom(o:Place,type:HotelRoom,beds:HotelBed[]){
-  const {add,fixture,block,p,cx,cz,hx,hz,x,z}=o,width=type==='single'||type==='twin'?1.05:1.65,sites=type==='twin'?[x,x+2.7]:[x],silk:MaterialKey=type==='executive'||type==='penthouse'?'parallelVelvet':'hotelShade';
+  const {add,block,p,cx,cz,hx,hz,x,z}=o,width=type==='single'||type==='twin'?1.05:1.65,sites=type==='twin'?[x,x+2.1]:[x],silk:MaterialKey=type==='executive'||type==='penthouse'?'parallelVelvet':'hotelShade';
   for(const bx of sites){
     beds.push({x:bx,z,yaw:0,width});block(bx,z,width+.25,2.45,1.13);
     // A quilted head to lean against, framed in oak.
@@ -33,15 +35,16 @@ function bedroom(o:Place,type:HotelRoom,beds:HotelBed[]){
     if(bx>x)continue;
     // Twin beds share the table between them: a second one would stand right behind the door in the middle of the wall.
     const tx=bx+width/2+.52;p(tx,.29,z-.65,.62,.46,.56,'hotelOak',.012);p(tx,.54,z-.65,.70,.035,.65,'hotelOak',.012);for(const y of [.18,.40]){p(tx,y,z-.362,.54,.17,.012,'hotelOak',.006);p(tx,y,z-.345,.10,.018,.022,'hotelBrass');}
-    hotelLamp(add,tx,.56,z-.72,fixture);block(tx,z-.65,.75,.72,.57);p(tx+.20,.578,z-.55,.15,.03,.21,'hotelLeather',.006);p(tx-.21,.60,z-.50,.055,.08,.055,'hotelGlass');
+    /* Its light is cast from higher up, by the dressing of the room: from between the pillows it would only find the ceiling. */hotelLamp(add,tx,.56,z-.72,()=>{});block(tx,z-.65,.75,.72,.57);p(tx+.20,.578,z-.55,.15,.03,.21,'hotelLeather',.006);p(tx-.21,.60,z-.50,.055,.08,.055,'hotelGlass');
   }
   desk(o,type);
-  if(type==='suite'||type==='executive'||type==='penthouse'){hotelSofa(add,cx+hx-2,0,cz-hz+2.5,2.3);block(cx+hx-2,cz-hz+2.5,2.4,1,1);for(const s of [-1,1])p(cx+hx-2+s*.72,.60,cz-hz+2.52,.36,.34,.12,s>0?'parallelVelvet':'hotelShade',.05);}
+  // The long seat of the better rooms has been turned to the wall and covered; the dressing of the room lays the sheet.
+  if(type==='suite'||type==='executive'||type==='penthouse')block(cx+hx-2,cz-hz+2.5,2.4,1,1);
 }
 /** The desk of every bedroom, and on it the one thing that makes this room somebody's. */
 function desk(o:Place,type:HotelRoom){
   const {p,block,cx,cz,hx,hz,add}=o,x=cx+hx-2,z=cz+hz-1.25;p(x,.735,z,2.5,.05,.74,'hotelOak',.012);p(x-.02,.665,z,2.3,.09,.62,'hotelOak');for(const s of [-1,1])for(const d of [-.28,.28])p(x+s*1.12,.355,z+d,.045,.71,.045,'hotelOak');p(x+.75,.42,z,.62,.40,.60,'hotelOak',.01);for(const y of [.30,.46,.56])p(x+.75,y,z-.31,.12,.016,.02,'hotelBrass');
-  block(x,z,2.6,.82,1.4);p(x-.45,1.02,z+.20,.92,.54,.035,'black',.01);p(x-.45,.775,z+.20,.30,.03,.18,'black');p(x+.83,.765,z+.20,.30,.012,.24,'hotelLeather');card(o,NEWSPAPER,x+.30,.763,z-.06,.26,.35,.3,true);
+  block(x,z,2.6,.82,1.4);p(x-.45,1.12,z+.28,.80,.66,.012,'hotelGlass');for(const s of [-1,1]){p(x-.45+s*.42,1.12,z+.27,.05,.76,.035,'hotelBrass',.01);p(x-.45,1.12+s*.355,z+.27,.80,.05,.035,'hotelBrass',.01);}p(x+.83,.765,z+.20,.30,.012,.24,'hotelLeather');card(o,NEWSPAPER,x+.30,.763,z-.06,.26,.35,.3,true);
   switch(type){
     case 'single':// Somebody has called, or wanted to: the receiver lies beside its cradle.
       p(x+.83,.79,z-.02,.24,.05,.20,'black',.015);for(const dx of [-.04,0,.04])for(const dz of [-.035,0,.035])p(x+.83+dx,.818,z-.05+dz,.022,.007,.02,'hotelShade');p(x+.52,.785,z-.24,.24,.045,.055,'black',.018);for(const s of [-1,1])p(x+.52+s*.09,.775,z-.24,.055,.03,.06,'black',.012);for(let i=0;i<7;i++)p(x+.64+i*.022,.767,z-.21+Math.sin(i*1.4)*.025,.024,.010,.014,'black');break;
@@ -55,16 +58,9 @@ function desk(o:Place,type:HotelRoom){
     default:{turned(add,x+.62,.76,z-.06,[[.06,0],[.10,.08],[.07,.20],[.03,.27],[.05,.31]],'parallelBlue',14);for(let i=0;i<8;i++){const a=i*2.4;add(new THREE.CylinderGeometry(.002,.003,.34,3).translate(0,.17,0).rotateX(Math.sin(a)*.42).rotateZ(Math.cos(a)*.42).translate(x+.62,1.05,z-.06),'earth');}}
   }
 }
-/** Where one ate, drank or waited. */
+/** The counter where one asked for a key or for a last glass. Tables, seats and cases are set by the dressing of the room. */
 function salon(o:Place,type:HotelRoom){
-  const {add,fixture,block,p,cx,cz,hx,hz,x,z,kit}=o;
-  for(const side of [-1,1]){
-    const bx=cx+side*(hx-2.2),bz=cz+side*(hz-2);hotelSofa(add,bx,0,bz,2.4);block(bx,bz,2.5,1,1);block(bx,bz-1.3,1.5,.70,.5);
-    p(bx,.425,bz-1.3,1.45,.035,.65,'hotelOak',.012);p(bx,.20,bz-1.3,1.25,.02,.48,'hotelOak');for(const a of [-1,1])for(const d of [-.24,.24])p(bx+a*.62,.21,bz-1.3+d,.04,.42,.04,'hotelBrass');hotelLamp(add,bx-.42,.44,bz-1.3,fixture);
-    if(type==='lounge')for(let i=0;i<9;i++){const a=i*1.3;p(bx+.12+Math.cos(a)*.16*(i%3)*.5,.447+i*.0008,bz-1.3+Math.sin(a)*.10,.062,.0012,.088,i%2?'hotelLinen':'parallelVelvet');}
-    else if(type==='breakfast'){turned(add,bx+.22,.443,bz-1.3,[[0,.0],[.15,.008],[.17,.02]],'hotelPorcelain',16);add(new THREE.SphereGeometry(.13,14,6,0,Math.PI*2,0,Math.PI/2).translate(bx+.22,.458,bz-1.3),'steel');}
-    else{turned(add,bx+.16,.443,bz-1.36,[[.032,0],[.034,.07],[.012,.17],[.013,.24]],'hotelGlass',9);for(const s of [0,1])turned(add,bx+.34+s*.10,.443,bz-1.22-s*.07,[[.028,0],[.033,.08]],'hotelGlass',8);}
-  }
+  const {add,block,p,x,z,kit}=o;
   if(type==='lobby'||type==='bar'){
     // The counter: fluted oak under stone, a brass rail at foot height, and behind it nobody.
     p(x,.55,z+.02,3.3,1.06,.78,'hotelOak');const n=kit?.mobile?9:22;for(let i=0;i<n;i++)p(x-1.62+(i+.5)*3.24/n,.60,z+.42,3.24/n*.62,.90,.03,'hotelOak');p(x,.06,z+.03,3.34,.12,.84,'black');p(x,1.13,z,3.5,.05,.98,'hotelPorcelain',.015);p(x,1.09,z+.44,3.42,.025,.03,'hotelBrass');p(x,.22,z+.50,3.3,.03,.03,'hotelBrass');block(x,z,3.6,1.1,1.3);
@@ -73,10 +69,6 @@ function salon(o:Place,type:HotelRoom){
       for(const s of [-1,1]){const g=new THREE.BoxGeometry(.24,.018,.34).rotateZ(s*-.05).translate(x-.25+s*.125,1.172,z+.12);add(g,'hotelLinen');}p(x-.25,1.160,z+.12,.52,.008,.36,'hotelLeather');p(x+.02,1.19,z+.12,.012,.012,.15,'black');
       for(let i=0;i<4;i++)p(x+1.05+i*.10,1.17,z+.20,.03,.012,.10,'hotelBrass');
     }else{for(let i=0;i<7;i++)turned(add,x-1.2+i*.17,1.155,z-.16,[[.03,0],[.032,.09],[.026,.10]],'hotelGlass',8);for(let i=0;i<5;i++)turned(add,x+.45+i*.17,1.155,z-.24+(i%2)*.06,[[.036,0],[.038,.16],[.013,.23],[.014,.30]],i%2?'parallelGreen':'hotelGlass',9);p(x+.05,1.160,z+.18,.34,.008,.20,'hotelLinen');}
-    card(o,type==='bar'?LABELS:SPINES,x,1.50,z-.50,2.4,.30,Math.PI);
-  }
-  if(type==='cloak'){// Forty numbers and nothing hanging from them.
-    p(cx,2.02,cz-hz+.42,2*Math.min(hx-2.6,2),.04,.04,'hotelBrass');for(let i=0;i<14;i++){const px=cx-Math.min(hx-2.6,2)+(i+.5)*Math.min(hx-2.6,2)/7;p(px,1.965,cz-hz+.42,.008,.09,.008,'steel');p(px,1.90,cz-hz+.42,.34*.12,.012,.34,'hotelOak');if(i%3)p(px,1.84,cz-hz+.30,.05,.09,.006,'hotelLinen');}
   }
 }
 function bathing(o:Place,type:HotelRoom){
@@ -100,26 +92,26 @@ function garden(o:Place,type:HotelRoom){
 }
 /** Back of house: two racks, and what each of them is for. */
 function stores(o:Place,type:HotelRoom){
-  const {add,block,p,cx,cz,hx,hz,kit}=o,mobile=!!kit?.mobile;
+  const {add,block,p,cx,cz,hx,hz,kit}=o,mobile=!!kit?.mobile,jar=(x:number,y:number,z:number,outline:readonly (readonly [number,number])[],m:MaterialKey,sides=14)=>turned(add,x,y,z,outline,m,mobile?6:sides);
   for(const side of [-1,1]){
     const bx=cx+side*(hx-1.5),bz=cz+side*(hz-1.5);block(bx,bz,2.3,1,2.1);
     if(type==='laundry'){// Three drums in a row. The last one stands open.
-      for(let i=0;i<3;i++){const mx=bx-.74+i*.74;p(mx,.52,bz,.70,1.04,.72,'hotelShade',.02);p(mx,.95,bz-.365,.62,.12,.012,'steel');for(const s of [-1,0,1])p(mx+s*.12,.95,bz-.376,.03,.03,.014,'black');add(new THREE.CircleGeometry(.20,18).rotateY(Math.PI).translate(mx,.52,bz-.366),'hotelGlass');if(!(i===2&&side>0))add(new THREE.TorusGeometry(.215,.028,6,20).translate(mx,.52,bz-.375),'steel');else add(new THREE.TorusGeometry(.215,.028,6,20).rotateY(1.45).translate(mx+.23,.52,bz-.42),'steel');}
-      p(bx,1.62,bz+.20,2.2,.04,.42,'steel');for(const t of [-.8,-.1,.62])pile(add,bx+t,1.64,bz+.20,.42,.34,2+(t>0?1:0));continue;
+      for(let i=0;i<3;i++){const mx=bx-.74+i*.74;p(mx,.52,bz,.70,1.04,.72,'hotelShade',.02);p(mx,.95,bz-.365,.62,.12,.012,'steel');for(const s of [-1,0,1])p(mx+s*.12,.95,bz-.376,.03,.03,.014,'black');add(new THREE.CircleGeometry(.20,18).rotateY(Math.PI).translate(mx,.52,bz-.366),'hotelGlass');if(!(i===2&&side>0))add(new THREE.TorusGeometry(.215,.028,5,mobile?10:14).translate(mx,.52,bz-.375),'steel');else add(new THREE.TorusGeometry(.215,.028,5,mobile?10:14).rotateY(1.45).translate(mx+.23,.52,bz-.42),'steel');}
+      p(bx,1.62,bz+.20,2.2,.04,.42,'steel');for(const t of [-.8,-.1,.62])pile(add,bx+t,1.64,bz+.20,.42,.34,mobile?1:2+(t>0?1:0));continue;
     }
     if(type==='security'){// Nine screens. What they would show is switched off, but one of them still glows from it.
       p(bx,.74,bz-.10,2.2,.05,.78,'steel');for(const s of [-1,1])p(bx+s*1.02,.36,bz-.10,.06,.72,.70,'steel');for(let i=0;i<9;i++){const mx=bx-.70+(i%3)*.70,my=1.02+Math.floor(i/3)*.40;p(mx,my,bz+.20,.64,.37,.32,'black',.015);p(mx,my+.01,bz+.036,.50,.28,.01,i===4&&side>0?'parallelWindow':'hotelGlass');}p(bx-.3,.775,bz-.30,.44,.02,.16,'hotelShade');card(o,CLOCK,bx,2.35,bz+.34,.30,.30);continue;
     }
     if(type==='kitchen'){
-      if(side<0){p(bx,.45,bz,2.2,.90,.86,'steel',.012);for(let i=0;i<4;i++){const a=bx-.75+i*.5;add(new THREE.TorusGeometry(.13,.014,5,16).rotateX(Math.PI/2).translate(a,.915,bz),'black');p(a,.80,bz-.44,.05,.05,.03,'black');}turned(add,bx-.75,.92,bz,[[.17,0],[.18,.24],[.19,.25]],'steel',16);turned(add,bx+.25,.92,bz,[[.12,0],[.13,.12],[.14,.125]],'rust',14);for(const s of [-1,1])p(bx+s*.55,.42,bz-.435,1.0,.52,.012,'black');for(const s of [-1,1])p(bx+s*.55,.70,bz-.46,.80,.022,.022,'steel');p(bx,2.03,bz+.05,2.2,.10,.90,'steel');continue;}
-      p(bx,.88,bz,2.2,.05,.86,'steel',.01);p(bx,.30,bz,2.1,.03,.76,'steel');for(const s of [-1,1])for(const d of [-1,1])p(bx+s*1.03,.44,bz+d*.36,.05,.88,.05,'steel');for(let i=0;i<4;i++)turned(add,bx-.7+i*.44,.315,bz,[[.13,0],[.15,.22+(i%2)*.06]],'steel',12);p(bx-.4,.925,bz-.10,.46,.035,.30,'hotelOak',.01);p(bx+.02,.945,bz-.12,.26,.004,.035,'steel');for(let i=0;i<5;i++)turned(add,bx+.62,.905+i*.022,bz,[[0,.0],[.12,.006],[.14,.018]],'hotelPorcelain',14);continue;
+      if(side<0){p(bx,.45,bz,2.2,.90,.86,'steel',.012);for(let i=0;i<4;i++){const a=bx-.75+i*.5;add(new THREE.TorusGeometry(.13,.014,5,16).rotateX(Math.PI/2).translate(a,.915,bz),'black');p(a,.80,bz-.44,.05,.05,.03,'black');}jar(bx-.75,.92,bz,[[.17,0],[.18,.24],[.19,.25]],'steel',16);jar(bx+.25,.92,bz,[[.12,0],[.13,.12],[.14,.125]],'rust',14);for(const s of [-1,1])p(bx+s*.55,.42,bz-.435,1.0,.52,.012,'black');for(const s of [-1,1])p(bx+s*.55,.70,bz-.46,.80,.022,.022,'steel');p(bx,2.03,bz+.05,2.2,.10,.90,'steel');continue;}
+      p(bx,.88,bz,2.2,.05,.86,'steel',.01);p(bx,.30,bz,2.1,.03,.76,'steel');for(const s of [-1,1])for(const d of [-1,1])p(bx+s*1.03,.44,bz+d*.36,.05,.88,.05,'steel');for(let i=0;i<4;i++)jar(bx-.7+i*.44,.315,bz,[[.13,0],[.15,.22+(i%2)*.06]],'steel',12);p(bx-.4,.925,bz-.10,.46,.035,.30,'hotelOak',.01);p(bx+.02,.945,bz-.12,.26,.004,.035,'steel');for(let i=0;i<5;i++)jar(bx+.62,.905+i*.022,bz,[[0,.0],[.12,.006],[.14,.018]],'hotelPorcelain',14);continue;
     }
     const wood=type==='linen'||type==='archive',frame:MaterialKey=wood?'hotelOak':'steel';for(const a of [-1.08,0,1.08])for(const d of [-.36,.36])p(bx+a,1.02,bz+d,.045,2.04,.045,frame);for(const y of [.14,.62,1.10,1.58,2.02])p(bx,y,bz,2.2,.03,.80,frame);
     for(const [j,y] of [.155,.635,1.115,1.595].entries())for(let i=0;i<4;i++){
       const mx=bx-.82+i*.54+(i>1?.04:0),v=(i*5+j*3+(side>0?2:0))%7;if(v===0)continue;
       if(type==='linen'){pile(add,mx,y,bz,.44,.60,mobile?1:2+v%3,v%3?'hotelLinen':'hotelShade',mobile?.26:.085);}
       else if(type==='archive'){if(mobile||v<3)p(mx,y+.15,bz,.44,.30,.58,v%2?'hotelLeather':'hotelShade',.01);else for(let k=0;k<5;k++)p(mx-.18+k*.09,y+.16+(k%2)*.012,bz-.02,.078,.32+(k%2)*.024,.50,k%2?'hotelLeather':'parallelVelvet');p(mx,y+.16,bz-.30,.12,.07,.006,'hotelLinen');}
-      else if(v%3===0)p(mx,y+.13,bz,.46,.26,.52,'hotelOak',.012);else if(v%3===1){add(new THREE.SphereGeometry(.21,10,7).scale(1,.72,1).translate(mx,y+.13,bz),'hotelLinen');}else for(let k=0;k<(mobile?1:3);k++)turned(add,mx-.14+k*.14,y,bz-.10+(k%2)*.16,[[.062,0],[.062,.20],[.05,.22],[.05,.24]],k%2?'steel':'hotelPorcelain',10);
+      else if(v%3===0)p(mx,y+.13,bz,.46,.26,.52,'hotelOak',.012);else if(v%3===1){add(new THREE.SphereGeometry(.21,10,7).scale(1,.72,1).translate(mx,y+.13,bz),'hotelLinen');}else for(let k=0;k<(mobile?1:2);k++)jar(mx-.12+k*.20,y,bz-.10+(k%2)*.16,[[.062,0],[.062,.20],[.05,.22],[.05,.24]],k%2?'steel':'hotelPorcelain',10);
     }
   }
 }
@@ -132,5 +124,8 @@ export function buildHotelRoom(r:Room,add:HotelAdd,fixture:HotelFixture,block:Bl
   else if(type==='bath'||type==='spa')bathing(o,type);
   else if(type==='atrium'||type==='conservatory')garden(o,type);
   else stores(o,type);
-  if(kit&&(BEDS.has(type)||type==='lounge'))carpet(o,cx,cz,hx*2-1.1,hz*2-1.1,BEDS.has(type)?'wine':'night');
+  if(!kit)return;
+  // A carpet that ends a good step before the walls: its hem is the line along which one reads how large the room is.
+  if(BEDS.has(type)||type==='lounge'||type==='lobby'||type==='cloak')carpet(o,cx,cz,hx*2-2.2,hz*2-2.2,(['rose','sand','sage','ochre'] as const)[placeHash(kit.seed,r.x1,r.z1,92)%4]);
+  dressRoom(kit,r,type);
 }

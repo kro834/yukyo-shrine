@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type * as THREE from 'three';
 import {createBuildKit,type Site} from '../app/build-kit.ts';
 import {FLAT} from '../app/relief.ts';
 import type {Obstacle} from '../app/movement.ts';
@@ -9,6 +10,10 @@ import type {StageId} from '../app/stage-profile.ts';
 import {SCENES,furnish,sceneName,scenesOf} from '../app/rooms/index.ts';
 import {answers,firstBoxes,groundsOf,houseSeed,mainOf} from '../app/rooms/plan.ts';
 import {matOf} from '../app/room-mats.ts';
+import {craft} from '../app/rooms/craft.ts';
+import {DIVIDERS,WARES,type Ware} from '../app/rooms/wares.ts';
+import {GROUND,ISLES,OPEN_FLOOR,type Isle} from '../app/rooms/islands.ts';
+import {seededRandom} from '../app/seeded-random.ts';
 import {withoutStructures} from '../app/structures/index.ts';
 import {layoutOf} from './house-bench.ts';
 
@@ -44,12 +49,12 @@ test('every sentence takes the crossings that the first furniture took, and noth
 test('a way of a metre and twenty leads from every door to every other and to the middle, in every room',()=>{
   for(const s of SCENES)for(const size of SIZES){if(s.large&&size[0]+size[1]<7)continue;for(const main of [0,1] as const){const {boxes}=lay(s.stages[0],s.ground,size,s.id,main,true);assert.ok(open(boxes,size[0],size[1]),`${s.id}, ${size.join(' by ')}`);}}
 });
-test('a room costs no more than nine thousand triangles, on a phone four thousand, and has one lamp',()=>{
+test('a room costs no more than fifteen thousand triangles, on a phone four and a half, and has one lamp',()=>{
   const dear:string[]=[];let sum=0,small=0,n=0;
   for(const s of SCENES)for(const size of s.large?[SIZES[3]]:[SIZES[0],SIZES[3]])for(const mobile of [false,true]){
-    const {triangles,lamps}=lay(s.stages[0],s.ground,size,s.id,0,mobile);if(triangles>(mobile?4000:9000))dear.push(`${s.id} ${size.join(' by ')} ${mobile?'phone ':''}${triangles}`);assert.equal(lamps.length,1,s.id);if(mobile)small+=triangles;else{sum+=triangles;n++;}
+    const {triangles,lamps}=lay(s.stages[0],s.ground,size,s.id,0,mobile);if(triangles>(mobile?4500:15000))dear.push(`${s.id} ${size.join(' by ')} ${mobile?'phone ':''}${triangles}`);assert.equal(lamps.length,1,s.id);if(mobile)small+=triangles;else{sum+=triangles;n++;}
   }
-  assert.deepEqual(dear,[]);assert.ok(sum/n<6500&&small/n<3000,`${sum/n} ${small/n}`);
+  assert.deepEqual(dear,[]);assert.ok(sum/n<13500&&small/n<4100,`${sum/n} ${small/n}`);
 });
 test('nothing leaves its room, and over the ways nothing hangs lower than a raised arm',()=>{
   const under:string[]=[];
@@ -76,4 +81,40 @@ test('no two neighbours tell the same, every place knows at least eight sentence
     for(const r of rooms){const {taken,free}=groundsOf(r,stage);assert.equal(taken.length+free.length,4);}
   }
   assert.notEqual(houseSeed(layoutOf('shrine',1).rooms),houseSeed(layoutOf('shrine',2).rooms));
+});
+
+test('what is told to stand at a wall stands at it: nothing in the wall, nothing beyond its own breadth, and what one could run into is within its box',()=>{
+  const wrong:string[]=[],measure=(make:(c:ReturnType<typeof craft>,k:never)=>void,mobile:boolean,seed:number)=>{
+    const random=seededRandom(seed),low=[9,9,9],high=[-9,-9,-9];let solid=0;
+    const kit={mobile,box(){},block(){},add(g:THREE.BufferGeometry){const p=g.getAttribute('position');for(let i=0;i<p.count;i++){[p.getX(i),p.getY(i),p.getZ(i)].forEach((v,k)=>{low[k]=Math.min(low[k],v);high[k]=Math.max(high[k],v);});if(p.getY(i)>.5&&p.getY(i)<1.7)solid=Math.min(solid,p.getZ(i));}}};
+    const c=craft(kit as never,0,0);c.pose({},()=>make(c,{random,between:(a:number,b:number)=>a+(b-a)*random(),chance:(p:number)=>random()<p,high:3.3} as never));c.done();return {low,high,solid,triangles:c.triangles};
+  };
+  for(const mobile of [false,true])for(let seed=1;seed<9;seed++){
+    for(const [name,ware] of Object.entries(WARES) as [string,Ware][]){const {low,high,solid,triangles}=measure(ware.make as never,mobile,seed*977),wide=Math.max(-low[0],high[0]);
+      if(high[2]>.04||low[2]<-1.1||wide>ware.w/2+.12||-solid>(ware.d||.33)+.04||triangles>(mobile?1250:3300))wrong.push(`${name} ${low.map(v=>v.toFixed(2))} ${high.map(v=>v.toFixed(2))} ${solid.toFixed(2)} ${triangles}`);}
+    for(const [name,make] of Object.entries(DIVIDERS)){const {low,high}=measure(make as never,mobile,seed);if(Math.max(-low[0],high[0])>.66||Math.max(-low[2],high[2])>.16||high[1]>1.72)wrong.push(name);}
+  }
+  assert.deepEqual([...new Set(wrong)],[]);
+});
+
+test('an island lies between the ways: low enough to step over in its middle, a body only between two views, and it costs what it says',()=>{
+  const wrong:string[]=[];
+  for(const [name,isle] of Object.entries(ISLES) as [string,Isle][]){
+    // From the middle to each crossing runs a view as broad as a body; a finger stays free, or the last digit would decide.
+    for(const [x,z,w,d] of isle.bodies){const side=Math.abs(z)>Math.abs(x),half=(side?w:d)/2,near=(side?Math.abs(z)-d/2:Math.abs(x)-w/2);if(near-half<.845||Math.max(Math.abs(x)+w/2,Math.abs(z)+d/2)>1.575)wrong.push(`${name}: a body at ${x} ${z}`);}
+    for(const mobile of [false,true])for(const soft of [false,true])for(let seed=1;seed<6;seed++){
+      const random=seededRandom(seed*977),kit={mobile,box(){},block(){wrong.push(`${name} blocks by itself`);},add(g:THREE.BufferGeometry){const p=g.getAttribute('position');for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),far=Math.max(Math.abs(x),Math.abs(z)),on=isle.bodies.some(([a,b,w,d])=>Math.abs(x-a)<w/2+.14&&Math.abs(z-b)<d/2+.16);if(!Number.isFinite(x+y+z)||y<-.01||far>1.72||far>GROUND+.02&&y>.2&&!on||y>.45&&!on)wrong.push(`${name} ${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`);}}};
+      const c=craft(kit as never,0,0);c.pose({},()=>isle.make(c,{random,between:(a,b)=>a+(b-a)*random(),chance:p=>random()<p,high:3.3},soft));c.done();if(c.triangles>isle.cost[mobile?1:0])wrong.push(`${name} ${mobile?'phone ':''}${c.triangles}`);
+    }
+  }
+  assert.deepEqual([...new Set(wrong)].slice(0,12),[]);for(const stage of STAGES)assert.ok(OPEN_FLOOR[stage]!.some(n=>!(ISLES[n] as Isle).bodies.length||ISLES[n].cost[1]<450),stage);
+});
+test('nearly every room has something on its open floor',()=>{
+  const bare:string[]=[];let n=0;for(const s of SCENES)for(const size of s.large?[SIZES[3]]:SIZES)for(const mobile of [false,true]){
+    const {around,room}=lay(s.stages[0],s.ground,size,s.id,0,mobile),floor=matOf(room),[hw,hd]=[size[0]*2,size[1]*2];n++;let most=0;
+    // Where four cells meet, except in the middle and at the furniture of the sentence.
+    for(let x=4-hw;x<hw-3;x+=4)for(let z=4-hd;z<hd-3;z+=4){if(x*z>0||!x&&!z)continue;let k=0;for(let i=0;i<around.length;i+=3)if(Math.abs(around[i]-x)<1.15&&Math.abs(around[i+2]-z)<1.15&&around[i+1]>floor+.012&&around[i+1]<floor+1.7)k++;most=Math.max(most,k);}
+    if(most<120)bare.push(`${s.id} ${size.join(' by ')}${mobile?' phone':''}`);
+  }
+  assert.ok(bare.length<n*.06,`${bare.length} of ${n}: ${bare.join(', ')}`);
 });

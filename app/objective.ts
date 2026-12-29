@@ -10,7 +10,8 @@ const kanji=(n:number)=>COUNT_WORDS[n-1]??String(n);
 export function objective(mode:PlayMode,c:ObjectiveInput):{step:'explore'|'collect'|'offer'|'gate';title:string;detail:string}{
  if(mode==='gallery')return {step:'explore',title:'自由に歩く',detail:'影はいない。封門は開いている'};
  const foe=c.finale?ENEMY_NAMES[c.finale]:'';
- if(c.omen)return {step:c.unlocked?'gate':'offer',title:'祭壇へ走れ',detail:(foe||'影')+'が目を覚ます'};
+ // Whoever has offered already stands where he has to be: the breaths begin when it has risen.
+ if(c.omen)return {step:c.unlocked?'gate':'offer',title:c.rite?'輪の中で待て':'祭壇へ走れ',detail:(foe||'影')+'が目を覚ます'};
  if(c.rite){const remaining=c.rite.remaining??RITE_SECONDS*(1-c.rite.progress);return {step:'gate',title:'輪の中で耐えろ',detail:'あと '+Math.max(0,Math.ceil(remaining-1e-9))+' 秒'};}
  if(c.unlocked)return {step:'gate',title:'封門をくぐれ',detail:'祭壇の奥へ'};
  if(collectionReady({blue:c.blue+c.blueOffered,red:c.red+c.redOffered,gold:c.gold}))return {step:'offer',title:'祭壇へ捧げろ',detail:foe?foe+'が追ってくる':'勾玉は揃った'};

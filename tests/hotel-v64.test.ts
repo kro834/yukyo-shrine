@@ -9,6 +9,12 @@ import {movePlayer} from '../app/movement.ts';
 import {cast,Figure,type Being} from '../app/figures/figure.ts';
 import {bodyOf} from '../app/figures/company.ts';
 import {readFileSync} from 'node:fs';
+import {createBuildKit,type Site} from '../app/build-kit.ts';
+import {buildHotelRoom} from '../app/hotel/rooms.ts';
+import {hotelPlan} from '../app/hotel/plan.ts';
+import type {Obstacle} from '../app/movement.ts';
+import {pointHits,segmentHits} from '../app/spatial.ts';
+import {layoutOf} from './house-bench.ts';
 
 test('hotel elevator rides through all floors without teleporting or moving while paused',()=>{
  for(const dt of [1/30,1/60,1/144]){
@@ -59,5 +65,42 @@ test('both people of the house are human-sized and have no glowing face',()=>{
   for(let i=1;i<=30;i++)figure.animate(e,1000+i*16);figure.root.updateMatrixWorld(true);const bounds=new THREE.Box3(),count=figure.mesh.geometry.getAttribute('position').count;for(let i=0;i<count;i++)bounds.expandByPoint(figure.mesh.getVertexPosition(i,v).applyMatrix4(figure.mesh.matrixWorld));
   const size=bounds.getSize(new THREE.Vector3());/* One of the guests is a small woman. */assert.ok(size.y>(kind==='hotelStaff'?1.6:1.5)&&size.y<1.9,`${kind} ${n}: ${size.y} m high`);assert.ok(size.x<.8,`${kind} ${n}: ${size.x} m wide`);assert.ok(bounds.min.y>=-.02);
   assert.equal(figure.uniforms.ember.value,0);assert.equal(figure.material.emissive.getHex(),0);assert.equal(figure.root.getObjectsByProperty('isLight',true).length,0);figure.dispose();
+ }
+});
+
+/** Every furnished room of a night, each built alone: what it stands on, what it costs, what it is lit by. */
+function* rooms(seed:number,mobile=false){
+ const layout=layoutOf('ultrareal',seed);hotelPlan({layout,seed});
+ for(const room of layout.rooms){
+  if(!room.themeId||(layout.structures?.at(Math.round((room.x1+room.x2)/2),Math.round((room.z1+room.z2)/2))??-1)>=0)continue;
+  const obstacles:Obstacle[]=[],around:number[]=[],kit=createBuildKit({stage:'ultrareal',seed,layout,mobile,obstacles,site:{} as Site});let triangles=0;
+  buildHotelRoom(room,kit.add,(x,y,z,color)=>kit.fixture(x,y,z,color,0,0,6.5),kit.block,[],false,kit);const cx=(room.x1+room.x2)*2,cz=(room.z1+room.z2)*2;
+  for(const b of kit.batch.build()){if(!b)continue;const p=b.geometry.getAttribute('position'),n=b.geometry.getAttribute('normal');triangles+=b.geometry.index!.count/3;for(let i=0;i<p.count;i++){assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<.03,`${room.id}: a normal without direction in ${b.material}`);around.push(p.getX(i)-cx,p.getY(i),p.getZ(i)-cz);}b.geometry.dispose();}
+  const lamps=kit.lamps().length;kit.dispose();yield {room,obstacles,around,triangles,lamps,cx,cz,hw:(room.x2-room.x1+1)*2,hd:(room.z2-room.z1+1)*2,doors:layout.doors.filter(d=>(d.rooms??[d.room]).includes(room.id))};
+ }
+}
+test('the dressing of a room leaves every crossing but the two old ones free, and the ways between them, from every door to every other and to the middle',()=>{
+ for(const seed of [1,5,17])for(const {room,obstacles,hw,hd,cx,cz,doors} of rooms(seed)){
+  const name=`seed ${seed} ${room.themeId} ${room.id}`,free=(x:number,z:number)=>!pointHits(obstacles,cx+x,cz+z,.85),seats=['hotel-suite','hotel-executive','hotel-penthouse'].includes(room.themeId!);
+  assert.ok(free(0,0),name+': the middle');
+  for(let x=2-hw;x<hw;x+=4)for(let z=2-hd;z<hd;z+=4){
+   const full=x===2-hw&&z===2-hd||x===hw-2&&z===hd-2||seats&&x===hw-2&&z===2-hd;if(full){assert.ok(pointHits(obstacles,cx+x,cz+z,.42),`${name}: the first furniture has left ${x},${z}`);continue;}
+   assert.ok(!pointHits(obstacles,cx+x,cz+z,.43),`${name}: something stands on the crossing ${x},${z}`);
+   for(const [dx,dz] of [[4,0],[0,4]])if(x+dx<hw&&z+dz<hd&&!(x+dx===hw-2&&z+dz===hd-2)&&!(seats&&x+dx===hw-2&&z+dz===2-hd))assert.ok(!segmentHits(obstacles.map(o=>({minX:o.minX-.6,maxX:o.maxX+.6,minZ:o.minZ-.6,maxZ:o.maxZ+.6})),cx+x,cz+z,cx+x+dx,cz+z+dz),`${name}: the way from ${x},${z} by ${dx},${dz}`);
+  }
+  for(const d of doors)for(const u of [.6,1.2,1.8]){const x=d.x+(d.alongX?0:Math.sign(cx-d.x)*u),z=d.z+(d.alongX?Math.sign(cz-d.z)*u:0);assert.ok(!pointHits(obstacles,x,z,.6),`${name}: before the door at ${d.x-cx},${d.z-cz}`);}
+ }
+});
+test('a room has its lamp, and where one sat in company or the bed is far a second, stays inside its walls, hangs nothing into a way and costs no more than fifteen thousand triangles, on a phone four and a half',()=>{
+ for(const mobile of [false,true]){
+  const dear:string[]=[],low:string[]=[];let sum=0,n=0;
+  for(const {room,obstacles,around,triangles,lamps,hw,hd,cx,cz} of rooms(5,mobile)){
+   sum+=triangles;n++;if(triangles>(mobile?4500:15000))dear.push(`${room.themeId} ${room.id}: ${triangles}`);const large=['single','double','twin','suite','executive','penthouse'].includes(room.themeId!.slice(6))&&hw+hd>12;assert.equal(lamps,large||['lounge','lobby','cloak','restaurant','bar','breakfast'].includes(room.themeId!.slice(6))?2:1,`${room.themeId} ${room.id}`);let least=9;
+   for(let i=0;i<around.length;i+=3){const [x,y,z]=[around[i],around[i+1],around[i+2]];assert.ok(Math.abs(x)<=hw+.02&&Math.abs(z)<=hd+.02,`${room.themeId} ${room.id}: something at ${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`);
+    // The ways from crossing to crossing, as broad as a body with its elbows; the outermost lie beside the walls. Between the things of a full corner nobody walks.
+    const on=(v:number,h:number)=>{for(let c=2-h;c<h;c+=4)if(Math.abs(v-c)<.6)return true;return false;};const full=(x*Math.sign(z)>hw-3.5&&Math.abs(z)>hd-3.5);if(y>.30&&!full&&(on(x,hw)&&Math.abs(z)<hd-2||on(z,hd)&&Math.abs(x)<hw-2)&&!pointHits(obstacles,cx+x,cz+z,.12))least=Math.min(least,y);}
+   if(least<2.3)low.push(`${room.themeId} ${room.id}: ${least.toFixed(2)}`);
+  }
+  if(process.env.TELL)console.log(mobile?'phone':'desktop',Math.round(sum/n),low);assert.deepEqual(dear,[]);assert.deepEqual(low,[]);
  }
 });

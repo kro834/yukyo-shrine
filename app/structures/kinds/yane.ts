@@ -136,7 +136,7 @@ function feet({b,look,fine}:Work){
 }
 /** 太鼓楼: four posts, a lattice, and the drum as a black disc before the light. */
 function turret(work:Work){
-  const {b,look,fine}=work,foot=CROWN-.12,sill=5.75,{head}=look,top=head==='shaft'?8.9:head==='box'?8.2:8.5;
+  const {b,kit,look,fine}=work,foot=CROWN-.12,sill=5.75,{head}=look,top=head==='shaft'?8.9:head==='box'?8.2:8.5;
   sides((f,k)=>{
     const face=(s0:number,s1:number,y0:number,y1:number,out:number,key:MaterialKey)=>b.quad(key,f(s0,out,y0),f(s1,out,y0),f(s1,out,y1),f(s0,out,y1)),w=TURRET-.12;
     face(-w,w,foot,sill,w-.02,look.post);face(-w,w,sill,top-.55,w-.10,look.turret);face(-w,w,top-.55,top+(head==='box'||head==='shaft'?0:.42),w-.02,look.turret==='plaster'?'dark':look.turret);
@@ -151,7 +151,9 @@ function turret(work:Work){
     }
     if(fine&&head!=='box')b.lattice(f(-.98,w+.01,sill+.12),f(.98,w+.01,sill+.12),top-.85-sill,.28,.045,look.post,true);
   });
-  b.fixture(0,7.4,0,look.light,5);b.done();
+  // The tiles one walks on climb from 3.6 m to 5.1 m, through the line where one storey of the lamp map ends and the next begins. A lamp
+  // that belonged to the upper one lit a ring round the turret, cut off as with a ruler: counted to the ground, it shines up and down.
+  const [lx,,lz]=b.at([0,0,0]);kit.fixture(lx,7.4,lz,look.light,0,0,look.vault?15:6);b.done();
   if(head==='shaft')return;
   if(head==='box'){
     // A machine room, and what grows on every flat roof of such a town.

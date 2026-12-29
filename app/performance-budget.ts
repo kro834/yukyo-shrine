@@ -1,6 +1,11 @@
 import type {GraphicsQuality} from './preferences.ts';
 import {FrameGovernor} from './frame-governor.ts';
 export type DeviceHints={touch?:boolean;cores?:number;memory?:number};
+/** What the browser tells about the machine, for work that begins before there is a night with a budget of its own. */
+export function deviceHints():DeviceHints{
+ const d=typeof navigator!=='undefined'?navigator as Navigator&{deviceMemory?:number}:undefined;
+ return {touch:(d?.maxTouchPoints??0)>1||/Android|iPhone|iPad/i.test(d?.userAgent??''),cores:d?.hardwareConcurrency,memory:d?.deviceMemory};
+}
 export class PerformanceBudget {
  readonly mobile:boolean;readonly constrained:boolean;
  private readonly governor:FrameGovernor;

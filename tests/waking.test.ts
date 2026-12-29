@@ -52,8 +52,10 @@ test('last night: he wakes on the way home, never farther from the altar than he
  const nodes=line(...Array.from({length:120},(_,i)=>i*4)),beds=(times:number,left:number,mode?:Homeward['mode'])=>xs({nodes,capture:{x:left,z:0},home:night(times,left,mode)});
  for(const times of [1,2]){const all=beds(times,240);assert.ok(all.every(x=>x>=168&&x<=240)&&all.length>12,all.join());}
  assert.ok(beds(3,240).every(x=>x<=156&&x>=109));assert.ok(beds(4,240).every(x=>x<=108));assert.deepEqual(beds(9,240),beds(4,240));
- // The harder, the later: but whoever is caught again and again comes nearer everywhere, or the night would never end.
- const farthest=(times:number,mode:Homeward['mode'])=>Math.max(...beds(times,240,mode));assert.equal(farthest(2,'nightmare'),240);for(const n of [3,4,5])assert.ok(farthest(n,'normal')<farthest(n,'hard')&&farthest(n,'hard')<farthest(n,'nightmare'),'capture '+n);assert.equal(farthest(5,'nightmare'),144);
+ // The harder, the later: but whoever is caught again and again comes nearer everywhere, or the night would never end. In a nightmare,
+ // where nobody runs farther than 73 m, that begins with the second capture and does not stop before he can reach the altar in one breath.
+ const farthest=(times:number,mode:Homeward['mode'])=>Math.max(...beds(times,240,mode));assert.equal(farthest(2,'hard'),240);for(const n of [3,4,5])assert.ok(farthest(n,'normal')<farthest(n,'hard'),'capture '+n);
+ assert.deepEqual([1,2,3,4,5,6,9].map(n=>Math.round(homewardBand({left:400,times:n,mode:'nightmare'})[1])),[400,320,220,160,120,80,64]);
  // Caught in the ring he is put outside of it, a short run away.
  assert.ok(beds(1,4).every(x=>x>=36&&x<=64));assert.deepEqual(homewardBand({left:Infinity,times:1,mode:'normal'}),[...HOMEWARD.least],'caught upstairs');
  // Not before the feet of a mask that goes home meanwhile, unless there is no other bed.
@@ -70,7 +72,6 @@ test('a capture asks few dear questions, whatever the house looks like',()=>{
 test('a doll wakes its visitor at the altar, within reach of it',()=>{
  for(const [x,z] of [[0,0],[-80,40]]){const g=new ShrineGoal({x,z},.7),p=dollWaking(g.altar);assert.ok(Math.abs(apart(p,g.altar)-1.8)<1e-9);assert.equal(g.nearAltar(p,Math.PI,0,g.walls),true);}
 });
-test('captures in quick succession lengthen the calm by 15, then 30 s; nightmare shows no mercy',()=>{
- const s=new CaptureStreak();assert.deepEqual([100,280,300,400,900,1000].map(t=>s.add(t,'normal')),[0,15,30,30,0,15]);assert.equal(s.add(5,'normal'),0,'a new run');assert.equal(s.add(NaN,'hard'),15);
- const n=new CaptureStreak();assert.deepEqual([10,20,30].map(t=>n.add(t,'nightmare')),[0,0,0]);
+test('captures in quick succession lengthen the calm by 15, then 30 s',()=>{
+ const s=new CaptureStreak();assert.deepEqual([100,280,300,400,900,1000].map(t=>s.add(t)),[0,15,30,30,0,15]);assert.equal(s.add(5),0,'a new run');assert.equal(s.add(NaN),15);
 });

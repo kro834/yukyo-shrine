@@ -29,7 +29,7 @@ test('from a corridor or from upstairs only the altar room opens, and it is not 
 /** Seconds until it is back, and how long it stirs then. */
 function until(n:ReturnType<typeof lastNight>){let t=0;while(!n.enemies.finalKind&&t<30){n.finale.stepOmen(.05);t+=.05;}return [Math.round(t*10)/10,n.enemies.omen];}
 test('caught by the last pursuer: it is back soon, and what is left of the way home never grows',()=>{
- for(const [mode,wait] of [['normal',6],['hard',5],['nightmare',4]] as const){
+ for(const [mode,wait] of [['normal',6],['hard',5],['nightmare',5]] as const){
   const n=lastNight();n.now.mode=mode;assert.equal(until(n)[1],6);
   n.enemies.finalKind=null;const first=n.finale.captured({x:200,z:0,floor:0})!;assert.deepEqual([first.left,first.times,first.mode,first.walk({x:7,z:0})],[200,1,mode,7]);
   const back=until(n);assert.ok(Math.abs(back[0]-wait)<.11,mode+' '+back[0]);assert.equal(back[1],4,'the short omen, also before the offering');
@@ -42,4 +42,10 @@ test('whoever rose first comes back, and every rising takes two numbers from the
  const draws=[.2,.5,.9,.5,.9,.5,.9,.5],n=lastNight(undefined,0,draws);until(n);
  for(const left of [4,2]){assert.equal(n.enemies.finalKind,'hatred');n.enemies.finalKind=null;n.finale.captured({x:50,z:0,floor:0});until(n);assert.equal(draws.length,left);}
  n.finale.reset();n.enemies.finalKind=null;until(n);assert.equal(n.enemies.finalKind,'wrath','a new night draws anew');
+});
+test('in a nightmare it stays away longer with every capture in a row, but never as long as after a capture by anybody else',()=>{
+ for(const [mode,waits] of [['nightmare',[5,7,9,11,11]],['hard',[5,5,5]],['normal',[6,6,6]]] as const){
+  const n=lastNight();n.now.mode=mode;until(n);
+  for(const wait of waits){n.enemies.finalKind=null;n.finale.captured({x:200,z:0,floor:0});const back=until(n);assert.ok(Math.abs(back[0]-wait)<.11,mode+' '+back[0]);}
+ }
 });

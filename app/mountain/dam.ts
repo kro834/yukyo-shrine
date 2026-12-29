@@ -11,6 +11,8 @@ function poured(b:Bay,hole?:Hole,foot=.34){
   if(b.vault){pane(b,'concreteWall',open?0:foot,2.42,hole);s.quad('concreteWall',[a,2.42,b.u],[z,2.42,b.u],[z,top,SPRING.u],[a,top,SPRING.u]);}else pane(b,'concreteWall',open?0:foot,top,hole);
 }
 const joint=(b:Bay,y:number)=>{const [a,z]=reach(b);b.s.box('black',(a+z)/2,y,b.u-.002,z-a,.022,.012,F);};
+/** Over a door: a lintel poured first, and the wall that was poured on top of it. */
+function over(b:Bay,from:number){const {s,v}=b;pane(b,'concreteWall',from,b.top);s.box('concreteWall',0,from+.13,b.near+.05,4,.26,.12,F|T|U);s.box('black',0,from+.275,b.u-.002,4,.022,.012,F);letters(s,['一','二','三','上','下','中'][v%6],-1.2+(v>>4&3)*.8,from+.58,b.u-.008,.26);}
 function quiet(b:Bay,other:boolean){
   const {s,low}=b;poured(b);joint(b,1.28);if(!other){for(const t of low?[]:[-1.3,0,1.3])for(const y of [.82,1.86])s.disc('black',t,y,b.u-.006,.035,5);return;}
   // Two cables from box to box, and where they come from.
@@ -60,4 +62,4 @@ function hatch(b:Bay){
   s.face('black',-.36,.36,y0,y1,b.u-.006);surround(s,'steel',[-.36,.36,y0,y1],b.u-.03,.07,.05);board(s,'steel',[.42,y1-.04,b.u-.05],[.95,y1-.16,b.u-.10],.10);
 }
 export const DAM:Works={style:'dam',post:'concreteWall',quiet,frame:rib,
-  specials:[{id:'penstock',deep:.9,make:penstock},{id:'gauges',deep:0,make:gauges},{id:'basin',deep:.9,make:basin},{id:'weeping',deep:0,make:weeping},{id:'gate',deep:.25,make:gate},{id:'hatch',deep:0,make:hatch}]};
+  over,specials:[{id:'penstock',deep:.9,make:penstock},{id:'gauges',deep:0,make:gauges},{id:'basin',deep:.9,make:basin},{id:'weeping',deep:0,make:weeping},{id:'gate',deep:.25,make:gate},{id:'hatch',deep:0,make:hatch}]};

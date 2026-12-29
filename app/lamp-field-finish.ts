@@ -57,10 +57,26 @@ const MOON={garden:'0.8',boards:'vec3(6.0,8.8,13.6)',bridge:'vec3(2.8,4.0,6.0)'}
 const DUSK='.45';
 /** Metres that a ray towards the moon climbs and drifts west for every metre it goes north. */
 const CLIMB=N.y/-N.z,DRIFT=N.x/N.z,HIGH=(lip:number,eaves:number)=>(lip-eaves*CLIMB).toFixed(3);
+/** The cell a surface belongs to is the one it looks into. The rock of a cave bulges up to half a metre behind the border of its cell, and there
+ * a hand's width before the surface is still the hill: read from that, the ground lay metres lower, the lamp was looked for on the storey above,
+ * and black patches with an edge as if cut out lay on walls and vaults. */
+const ROOM='floor(cell+lampFace.xz*.06)';
 /** Between a garden and a roof the map would mix two grounds, up to three metres apart, and the first hand of boards behind
  * a rail would lie in moonlight. So the last quarter of a metre before the border of a cell is read from within that cell. Only
  * the height of a ground that climbs evenly from one cell into the next keeps the mixture, or lamplight would step on every slope. */
-const OWN_CELL=(lift:number)=>`{vec2 cells=.25/lampGrid.zw,cell=(lampFrom.xz-lampGrid.xy)*.25,rim=.5*cells/vec2(textureSize(lampField,0).xy),off=.5-abs(fract(cell)-.5);lampBrink=4.0*min(off.x,off.y);if(any(lessThan(off,rim))){vec4 own=textureLod(lampField,vec3((floor(cell)+clamp(fract(cell),rim,1.0-rim))/cells,${lift.toFixed(1)}),0.0);lampEarth=vec4(abs(own.r-lampEarth.r)<.13?lampEarth.r:own.r,own.gba);}}`;
+const OWN_CELL=(lift:number)=>`{vec2 cells=.25/lampGrid.zw,cell=(lampFrom.xz-lampGrid.xy)*.25,rim=.5*cells/vec2(textureSize(lampField,0).xy),off=.5-abs(fract(cell)-.5);lampBrink=4.0*min(off.x,off.y);if(any(lessThan(off,rim))){vec2 room=${ROOM};vec4 own=textureLod(lampField,vec3((room+clamp(cell-room,rim,1.0-rim))/cells,${lift.toFixed(1)}),0.0);lampEarth=vec4(abs(own.r-lampEarth.r)<.13?lampEarth.r:own.r,own.gba);}}`;
+/** The map ends no texel at a wall: the last hand of floor before it, and whatever stands in that hand, mixed in the light of the room
+ * behind. In a dark room that was a bright hair along every skirting, corner post and door frame. Within one room the light never leaps
+ * by half from one texel to the next, so where the far side of a border is that much brighter, a wall stands on it, and the place is
+ * read from within its own cell. A darker neighbour may stay: it only draws a soft shade into the corner. */
+const OWN_ROOM=`{vec2 cells=.25/lampGrid.zw,cell=(lampFrom.xz-lampGrid.xy)*.25,rim=.5*cells/vec2(textureSize(lampField,0).xy),off=.5-abs(fract(cell)-.5);
+  if(any(lessThan(off,rim))){
+   vec2 room=${ROOM};vec3 homeUv=vec3((room+clamp(cell-room,rim,1.0-rim))/cells,lampUv.z);vec4 home=textureLod(lampField,homeUv,0.0);
+   // What arrives there from a lamp two metres and more above the texel; where no lamp reaches, nothing over nearly nothing.
+   float here=lampSample.w*lampSample.w*lampSample.w/(dot(lampSample.xyz,lampSample.xyz)+4.0*lampSample.w*lampSample.w+1e-9),there=home.w*home.w*home.w/(dot(home.xyz,home.xyz)+4.0*home.w*home.w+1e-9);
+   if(here>there*1.12+1e-5){float leap=smoothstep(1.12,1.3,here/max(there,1e-7));lampSample=mix(lampSample,home,leap);lampHue=vec4(mix(lampHue.rgb,textureLod(lampTint,homeUv,0.0).rgb,leap),lampHue.a);}
+  }
+ }`;
 /** Moon and open sky at a surface, from what `LampField.light` says about the ground below it: over the rail, under the
  * eaves and between the posts, at the height where the surface is. What faces the sky from the top of a roof lies outside. */
 const NIGHT=`
@@ -96,7 +112,7 @@ function lightLoop(sag:boolean,lift:number|null){
  vec3 lampAt=cameraPosition+(vec4(geometryPosition,0.0)*viewMatrix).xyz,lampFace=(vec4(nonPerturbedNormal,0.0)*viewMatrix).xyz,lampFrom=lampAt+lampFace*.36;
  // Read on the lit side of the surface, never inside the wall it belongs to.
  ${lift===null?'float lampLow=0.0;':`float lampBrink=2.0;vec4 lampEarth=textureLod(lampField,vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0);${OWN_CELL(lift)}float lampLow=lampEarth.r;`}vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
- vec4 lampSample=textureLod(lampField,lampUv,0.0),lampHue=textureLod(lampTint,lampUv,0.0);
+ vec4 lampSample=textureLod(lampField,lampUv,0.0),lampHue=textureLod(lampTint,lampUv,0.0);${OWN_ROOM}
  float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x,lampMoon=lampOpen,lampAir=lampOpen;vec3 lampBounce=vec3(0.0),lampSilver=vec3(1.0);${lift===null?'':NIGHT}
  if(lampLit>.0005){
   vec3 lampOffset=lampSample.xyz/lampSample.w,lampPlace=vec3(lampFrom.x+lampOffset.x,lampLow+lampUv.z*4.8+lampOffset.z,lampFrom.z+lampOffset.y),lampVector=lampPlace-lampAt;

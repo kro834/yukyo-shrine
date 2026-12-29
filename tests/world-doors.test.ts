@@ -70,6 +70,8 @@ test('furnished random worlds collect and offer either route, then allow entry t
    const gate=world.goalPosition,sealed=()=>world.obstacles.some(o=>Math.abs(o.minZ-(gate.z-.1))<1e-6&&Math.abs(o.maxZ-(gate.z+.15))<1e-6&&Math.abs((o.minX+o.maxX)/2-gate.x)<1e-6);
    assert.ok(world.finale,`${color} route began the finale`);assert.deepEqual(world.riteStatus(),{progress:0,remaining:8,breath:0},'the unlocking offering demands the rite');
    assert.equal(sealed(),true,'the gate is sealed right after the unlocking offering');assert.equal(world.completed,false);
+   // Nobody moves here, so nobody rises either, and the rite waits for that.
+   actual.actors[0].wakeIn=0;
    for(let i=0;i<100;i++)world.step(.05);
    assert.ok(Math.abs(world.riteStatus()!.progress-.625)<1e-9,'five live seconds into the rite');assert.equal(sealed(),true,'the gate stays sealed until the rite completes');
    world.camera.position.set(gate.x,1.68,gate.z-1.5);

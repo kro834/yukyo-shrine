@@ -7,6 +7,8 @@ import {buildYokochoFront} from '../yokocho-front.ts';
 import {outdoorTimberBay} from '../outdoor-timber.ts';
 import {buildOperaWall} from '../opera/wall.ts';
 import {buildMountainWall} from '../mountain-scenery.ts';
+import {raiseLintel} from '../mountain/inside.ts';
+import {raiseOverDoor} from '../mountain/fronts.ts';
 import {dressWall as dressParallelWall} from '../parallel/dress.ts';
 import {buildCircusWall} from '../circus-scenery.ts';
 import type {createWallPostCollector} from '../wall-posts.ts';
@@ -164,7 +166,8 @@ export function buildTransoms(kit:Kit){
     const sides=[side(1),side(-1)],drawn=hotel||parallel||mountain?0:Math.max(...sides),field=sides.some(h=>h===PRECINCT);
     const top=field&&!hotel&&!parallel&&!mountain&&!gothic?drawn:Math.max(drawn,...layout.rooms.filter(r=>(d.rooms??[d.room]).includes(r.id)).map(r=>r.h));
     const foot=frameTop(kit.stage);if(top<=foot+.01)continue;
-    kit.level(layout.land(d.x,d.z));box(d.x,(top+foot)/2,d.z,d.alongX?4:.30,top-foot,d.alongX?.30:4,parallel?'parallelPaint':gothic?'concrete':'dark');
+    kit.level(layout.land(d.x,d.z));const deep=mountain?.06:.30;box(d.x,(top+foot)/2,d.z,d.alongX?4:deep,top-foot,d.alongX?deep:4,parallel?'parallelPaint':gothic?'concrete':'dark');
+    if(mountain)for(const s of [1,-1]){const x=Math.round((d.x+(d.alongX?0:s*2))/4),z=Math.round((d.z+(d.alongX?s*2:0))/4),way=dirOf(d.alongX?0:-s,d.alongX?-s:0);raiseLintel(kit,x,z,way,foot);raiseOverDoor(kit,x,z,way,foot);}
     // Over the door of a high hall the plaster of its walls goes on.
     if(!hotel&&!parallel&&!mountain&&!gothic)for(const [i,s] of [1,-1].entries()){const h=sides[i];if(h<4)continue;const f=edgeFrame(kit,Math.round((d.x+(d.alongX?0:s*2))/4),Math.round((d.z+(d.alongX?s*2:0))/4),dirOf(d.alongX?0:-s,d.alongX?-s:0)),p=plate(f,1.85);p.bar(0,(3.52+h-.34)/2,.02,BAY,h-.34-3.52,'plaster');p.bar(0,h-.2,.06,BAY,.28,'dark',NY);if(h>5)p.bar(0,4.2,.06,BAY,.16,'dark',NY);}
     if(field&&!gothic&&kit.stage!=='abyss')laneCoping(kit,{x:d.x,z:d.z,alongX:d.alongX,insideX:d.alongX?0:1,insideZ:d.alongX?1:0,h:top},top);

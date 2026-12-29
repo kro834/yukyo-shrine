@@ -7,10 +7,12 @@ export const PHASE_NAMES=['宵の刻','夜半の刻','丑三つ時'] as const;
 export type NightConfig={tollSeconds:number;warnSeconds:number;huntSeconds:number;lullSeconds:number;hunters:number;sleepers:readonly [number,number];blueBalance:readonly [number,number,number];fog:readonly [number,number,number];pickup:{blue:number;red:number};capture:number;calmAfterCapture:number;purify:{blue:number;red:number};deferMax:number;firstWarningAfter:number;startTolls:number};
 export type NightInput={liveDt:number;elapsed:number;chasing:boolean;riding:boolean;player:Position;floor:number};
 export type NightEvent=|{kind:'warning';origin:Position;floor:number;first:boolean}|{kind:'toll';tolls:number;phase:NightPhase;origin:Position;floor:number;wake:number}|{kind:'hunt-end';survived:boolean}|{kind:'lull-end'};
-/** What the mode decides of the bell. */
-export const MODE_NIGHT={normal:{tollSeconds:190,hunters:2,sleepers:[3,2]},hard:{tollSeconds:160,hunters:3,sleepers:[2,2]},nightmare:{tollSeconds:130,hunters:4,sleepers:[2,1]}} as const;
-/** Harder nights burn more incense for a capture and leave less time to get away from it. */
-const MODE_CAPTURE={normal:{capture:.25,calmAfterCapture:45},hard:{capture:.35,calmAfterCapture:35},nightmare:{capture:.45,calmAfterCapture:25}} as const;
+/** What the mode decides of the bell. A nightmare has the sharpest senses, two omens and hardly any breath; were the bell also to call the most
+ * and to ring the most often, one hunt would run into the next and nobody would ever stand still. */
+export const MODE_NIGHT={normal:{tollSeconds:190,hunters:2,sleepers:[3,2]},hard:{tollSeconds:160,hunters:3,sleepers:[2,2]},nightmare:{tollSeconds:150,hunters:3,sleepers:[2,1]}} as const;
+/** Harder nights burn more incense for a capture and leave less time to get away from it. Not so a nightmare: whoever has eight seconds of
+ * breath and no bell in his hand needs the whole pause of an ordinary night, or the next capture is only the end of this one. */
+const MODE_CAPTURE={normal:{capture:.25,calmAfterCapture:45},hard:{capture:.35,calmAfterCapture:35},nightmare:{capture:.35,calmAfterCapture:45}} as const;
 const MAX_FRACTION=.999,CAPTURE_CEILING=.95,BURN_HOLD=10,EPSILON=1e-9;
 export function nightConfig(mode:PlayMode,omen:Partial<Pick<NightConfig,'tollSeconds'|'hunters'|'startTolls'>>&{tollScale?:number;extraHunters?:number;extraSleepers?:number;firstWarningAfter?:number}={}):NightConfig{
  const shared={warnSeconds:12,huntSeconds:35,lullSeconds:20,blueBalance:[0,.25,.55] as const,fog:[1,1.2,1.45] as const,pickup:{blue:.1,red:.25},purify:{blue:.15,red:.4},deferMax:30,firstWarningAfter:Number.isFinite(omen.firstWarningAfter)?Math.max(0,omen.firstWarningAfter!):25};

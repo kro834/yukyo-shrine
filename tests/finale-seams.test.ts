@@ -10,7 +10,8 @@ import {raisedRun,type RaisedRun} from './raised-run.ts';
 function lastNights(run:RaisedRun,seed:number,nights:number){
  const {place:{goal,beads},w,camera,enemies:es}=run,left=es.pathsTo(dollWaking(goal.altar),0),from=[...es.nodes.values()].filter(p=>left(p)<Infinity),roll=seededRandom(seed);let slowest=0;
  const put=(p:Position)=>{camera.position.set(p.x,1.68,p.z);w.travel({x:0,z:0},0,false,0);},apart=(p:Position)=>Math.hypot(p.x-camera.position.x,p.z-camera.position.z);
- const steps=(seconds:number,holdsStill=false)=>{for(let t=0;t<seconds;t+=.05){if(holdsStill&&es.finalKind)es.actors[0].wakeIn=9;w.step(.05);}};
+ // On its feet, but held: while it only rises the rite does not count.
+ const steps=(seconds:number,holdsStill=false)=>{for(let t=0;t<seconds;t+=.05){if(holdsStill&&es.finalKind){const [boss]=es.actors;boss.wakeIn=0;boss.brain.stun(9);}w.step(.05);}};
  const hand=()=>{const {blue,red,gold,dropped,blueOffered,redOffered,goldOffered}=w.collection();return [blue,red,gold,dropped,blueOffered,redOffered,goldOffered];};
  const back=()=>{let t=0;while(!es.finalKind&&t<20){w.step(.05);t+=.05;}return t;};
  const seize=(why:string)=>{

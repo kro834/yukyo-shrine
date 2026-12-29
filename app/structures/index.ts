@@ -6,6 +6,7 @@ import {bench,type P3} from './joinery.ts';
 import {belowUpperDeck} from '../ground-clearance.ts';
 import {lidOf} from '../house/ground-above.ts';
 import {OPEN_ABOVE} from '../house/yards.ts';
+import {crest} from '../house/bridges.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import {placeStructures,raisePlaces,type PlaceInput} from './place.ts';
 import {turned} from './lift.ts';
@@ -71,6 +72,8 @@ export const mapPlates=(plan:Pick<StructurePlan,'stage'|'placed'>):MapPlate[]=>p
 const OVERHEAD:Partial<Record<StageId,MaterialKey>>={abyss:'rock',orchestra:'dark',ultrareal:'parallelWindow'};
 /** Rock hangs so far below the height that is given for it. */
 const LUMPS=1.5;
+/** Up to here the sides of a structure are closed by themselves. */
+const WALL=3.3;
 /** The ceiling leaves out the cells of a building, and past its eaves one looked through that hole into the night sky. So a
  * building brings its own piece: a shaft up from the ceiling round it, closed over its highest point. Seen from within only. */
 function hood(kit:Kit,p:Placed,key:MaterialKey){
@@ -78,13 +81,21 @@ function hood(kit:Kit,p:Placed,key:MaterialKey){
   const xs=p.cells.map(c=>c.x*SIZE),zs=p.cells.map(c=>c.z*SIZE);if(belowUpperDeck(Math.min(...xs)-2,Math.max(...xs)+2,Math.min(...zs)-2,Math.max(...zs)+2))return;
   const own=new Set(p.cells.map(c=>c.x+','+c.z)),beside=kit.layout.plan.gardens.filter(g=>g.cells.some(([x,z])=>DIR.some(([dx,dz])=>own.has((x+dx)+','+(z+dz))))),level=p.level??0,lids=beside.map(g=>lidOf(kit,g)-level);
   if(!lids.length)return;
-  const low=Math.min(...lids)-LUMPS,high=Math.max(...lids,p.top)+.05,b=bench(kit,0,0,0);
-  for(const c of p.cells){
+  const wall:MaterialKey=kit.gothic?'parallelVelvet':kit.hotel?'parallelPaint':key,low=Math.min(...lids)-LUMPS,high=Math.max(...lids,p.top)+.05,b=bench(kit,0,0,0);
+  // A stepping cell between two houses has no garden beside it whose ceiling would run on over it: the shaft is wide enough for it.
+  const under=new Set(kit.layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>x+','+z))),bare=p.mouths.flatMap(m=>m.stub.map(([x,z])=>({x,z}))),reached=(c:{x:number;z:number})=>DIR.some(([dx,dz])=>under.has((c.x+dx)+','+(c.z+dz)));
+  for(let on=true;on;){on=false;for(const c of bare)if(!under.has(c.x+','+c.z)&&reached(c)){under.add(c.x+','+c.z);on=true;}}
+  const shaft=[...p.cells,...bare.filter(c=>!under.has(c.x+','+c.z))];for(const c of shaft)own.add(c.x+','+c.z);
+  for(const c of shaft){
     const x=c.x*SIZE,z=c.z*SIZE;b.quad(key,[x-2,high,z-2],[x+2,high,z-2],[x+2,high,z+2],[x-2,high,z+2]);
     for(const [dx,dz] of DIR){
       if(own.has((c.x+dx)+','+(c.z+dz)))continue;
       // From left to right for whoever stands inside and looks at this side.
-      const at=(s:number,y:number):P3=>[x+dx*2-dz*2*s,y,z+dz*2+dx*2*s];b.quad(key,at(-1,low),at(1,low),at(1,high),at(-1,high));
+      const at=(s:number,y:number):P3=>[x+dx*2-dz*2*s,y,z+dz*2+dx*2*s];
+      // A garden brings its own ceiling up to here. A house ends four metres lower, and between its roof and this shaft whoever stood upstairs looked
+      // past the edge of the world: towards a house the shaft comes down to where its ceiling ends, and where nothing stands at all to the height of a wall.
+      const k=(c.x+dx)+','+(c.z+dz),house=kit.layout.grid.get(k),foot=under.has(k)?low:Math.min(low,house?crest(kit.layout,c.x+dx,c.z+dz)+house.h-.05-level:WALL);
+      b.quad(under.has(k)?key:wall,at(-1,foot),at(1,foot),at(1,high),at(-1,high));
     }
   }
   b.done();

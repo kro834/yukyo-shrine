@@ -78,8 +78,17 @@ function crag(x:number,z:number,h:number,seed:number){
  }
  g.userData.surfaceUV='authored';g.userData.mountainTerrain=true;return g;
 }
+/** The mountains all round: rows from the foot in the valley over the crest, `rr` metres from the middle of the place. */
+const ANGLES=256,RINGS=12,/** Beyond its crest the ridge falls away from everybody who will ever stand here, so it ends two rows behind it. */CREST=8;
+const profileOf=(r:number)=>Math.sin(Math.PI*r/RINGS)**1.5,bulge=(a:number,r:number)=>Math.sin(a*7)*8*Math.sin(Math.PI*r/RINGS);
+const ridgeHeight=(a:number,r:number,seed:number)=>{const profile=profileOf(r),peaks=75+25*Math.sin(a*5+.8)+17*Math.sin(a*11+seed*.1)+8*Math.sin(a*23+2),fracture=Math.sin(a*37+r*1.8)*2.3+Math.cos(a*53-r*.6)*1.4;return -15+profile*peaks+fracture*profile;};
+/** Whether the ground at this place lies inside the mountains, with some metres to spare for the flat stones between their points. */
+function buried(x:number,y:number,z:number,seed:number){
+ const far=Math.hypot(x,z);if(far<210)return false;const a=Math.atan2(z,x),near=(far-192)/13,r=(far-bulge(a,near)-192)/13;if(r>=CREST-1)return true;
+ let least=Infinity;for(const row of [Math.floor(r-.3),Math.floor(r),Math.ceil(r)])for(const turn of [-.025,0,.025])least=Math.min(least,ridgeHeight(a+turn,Math.max(0,row),seed));return y<least-1;
+}
 /** Squares of ground in one piece, along each side. */
-const FIELD=10;
+const FIELD=10,/** Metres by which a point may miss the plane of its neighbours before anybody could tell. */EVEN=.45;
 /** Eight ways to look for the next cell of the house. */
 const AROUND=[[0,1],[0,-1],[1,0],[-1,0],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]] as const;
 export function* buildMountainLandscape(grid:Map<string,Cell>,add:Add,seed:number){
@@ -95,13 +104,26 @@ export function* buildMountainLandscape(grid:Map<string,Cell>,add:Add,seed:numbe
  }}
  yield;
  // Its light and its height are worked out for the whole, and then it is cut into fields of forty metres: so the camera draws only those
- // it looks at, and no seam shows. What lies wholly under floors is not kept at all.
+ // it looks at, and no seam shows. What lies wholly under floors or inside the mountains is not kept at all.
  for(let iz=0;iz<n;iz++)for(let ix=0;ix<n;ix++){const a=iz*(n+1)+ix;indices.push(a,a+n+1,a+1,a+1,a+n+1,a+n+2);}
  const whole=new THREE.BufferGeometry();whole.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));whole.setIndex(indices);mountainGeometry(whole);yield;
- const p=whole.getAttribute('position').array,normals=whole.getAttribute('normal').array,floor=new Uint8Array((n+1)**2);for(let i=0;i<floor.length;i++)floor[i]=+occupied((i%(n+1)-n/2)*step,(Math.floor(i/(n+1))-n/2)*step);
+ const p=whole.getAttribute('position').array,normals=whole.getAttribute('normal').array,floor=new Uint8Array((n+1)**2),under=floor.map((_,i)=>+buried(positions[i*3],positions[i*3+1],positions[i*3+2],seed));for(let i=0;i<floor.length;i++)floor[i]=+occupied((i%(n+1)-n/2)*step,(Math.floor(i/(n+1))-n/2)*step);
+ const gone=(a:number)=>!!(floor[a]&&floor[a+1]&&floor[a+n+1]&&floor[a+n+2]||under[a]&&under[a+1]&&under[a+n+1]&&under[a+n+2]);
+ // Four squares that are as good as one are one: its light still comes from all nine points. Where the neighbour is finer the point between
+ // them stays, so that no crack opens.
+ const half=n/2,row=n+1,even=new Uint8Array(half*half),y=(i:number)=>p[i*3+1],off=(i:number,a:number,b:number)=>Math.abs(y(i)-(y(a)+y(b))/2)<EVEN;
+ for(let bz=0;bz<half;bz++)for(let bx=0;bx<half;bx++){const a=bz*2*row+bx*2,b=a+2,c=a+row*2,d=c+2,m=a+row;
+  even[bz*half+bx]=+(!gone(a)&&!gone(a+1)&&!gone(m)&&!gone(m+1)&&off(a+1,a,b)&&off(m,a,c)&&off(m+2,b,d)&&off(c+1,c,d)&&off(m+1,a,d));}
+ yield;
  for(let fz=0;fz<n;fz+=FIELD){for(let fx=0;fx<n;fx+=FIELD){
   const index:number[]=[],use=new Map<number,number>(),own=(i:number)=>{let k=use.get(i);if(k===undefined)use.set(i,k=use.size);return k;};
-  for(let iz=fz;iz<Math.min(n,fz+FIELD);iz++)for(let ix=fx;ix<Math.min(n,fx+FIELD);ix++){const a=iz*(n+1)+ix;if(floor[a]&&floor[a+1]&&floor[a+n+1]&&floor[a+n+2])continue;for(const i of [a,a+n+1,a+1,a+1,a+n+1,a+n+2])index.push(own(i));}
+  for(let iz=fz;iz<Math.min(n,fz+FIELD);iz++)for(let ix=fx;ix<Math.min(n,fx+FIELD);ix++){const a=iz*row+ix,bx=ix>>1,bz=iz>>1;if(gone(a))continue;
+   if(even[bz*half+bx]){
+    if(ix&1||iz&1)continue;const fine=(dx:number,dz:number)=>{const x=bx+dx,z=bz+dz;return x>=0&&z>=0&&x<half&&z<half&&!even[z*half+x];},c=a+row*2,edge=[a];
+    if(fine(-1,0))edge.push(a+row);edge.push(c);if(fine(0,1))edge.push(c+1);edge.push(c+2);if(fine(1,0))edge.push(a+row+2);edge.push(a+2);if(fine(0,-1))edge.push(a+1);
+    for(let k=1;k+1<edge.length;k++)index.push(own(a),own(edge[k]),own(edge[k+1]));continue;
+   }
+   for(const i of [a,a+n+1,a+1,a+1,a+n+1,a+n+2])index.push(own(i));}
   if(!index.length)continue;const pos=new Float32Array(use.size*3),nor=new Float32Array(use.size*3),tex=new Float32Array(use.size*2);
   for(const [i,k] of use){pos.set([p[i*3],p[i*3+1],p[i*3+2]],k*3);nor.set([normals[i*3],normals[i*3+1],normals[i*3+2]],k*3);tex.set([uv[i*2],uv[i*2+1]],k*2);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(tex,2));g.setIndex(index);g.userData.surfaceUV='authored';g.userData.mountainTerrain=true;add(g,'rock');yield;
@@ -116,17 +138,22 @@ add(crag(x,z,8+9*(.5+.5*Math.sin(x*.1-z*.17)),seed),'rock');if(++teeth%8===0)yie
  }
  yield;
  // A continuous fractured ridgeline avoids isolated cone-shaped mountains.
- const ridgeP:number[]=[],ridgeUV:number[]=[],ridgeI:number[]=[],angles=256,rings=12;
+ // Its light is worked out for the whole and then it is cut like a cake: whoever looks at one side of the valley does not pay for the other.
+ const ridgeP:number[]=[],ridgeUV:number[]=[],ridgeI:number[]=[],angles=ANGLES,rings=RINGS,SLICE=16;
  for(let r=0;r<=rings;r++)for(let j=0;j<=angles;j++){
-  const a=j/angles*Math.PI*2,rr=192+r*13;
-  const profile=Math.sin(Math.PI*r/rings)**1.5;
-  const peaks=75+25*Math.sin(a*5+.8)+17*Math.sin(a*11+seed*.1)+8*Math.sin(a*23+2);
-  const fracture=Math.sin(a*37+r*1.8)*2.3+Math.cos(a*53-r*.6)*1.4;
-  const radius=rr+Math.sin(a*7)*8*Math.sin(Math.PI*r/rings);
-  ridgeP.push(Math.cos(a)*radius,-15+profile*peaks+fracture*profile,Math.sin(a)*radius);
+  const a=j/angles*Math.PI*2,radius=192+r*13+bulge(a,r);
+  ridgeP.push(Math.cos(a)*radius,ridgeHeight(a,r,seed),Math.sin(a)*radius);
   // Seen from two hundred metres a picture two metres wide turns into a weave: here one stone is a cliff, and the rows wander.
   ridgeUV.push(j/angles*72+.4*Math.sin(a*9+r*.9),r*.75+.5*Math.sin(a*13));
  }
  for(let r=0;r<rings;r++)for(let j=0;j<angles;j++){const i=r*(angles+1)+j;ridgeI.push(i,i+1,i+angles+1,i+1,i+angles+2,i+angles+1);}
- const ridge=new THREE.BufferGeometry();ridge.setAttribute('position',new THREE.Float32BufferAttribute(ridgeP,3));ridge.setAttribute('uv',new THREE.Float32BufferAttribute(ridgeUV,2));ridge.setIndex(ridgeI);ridge.computeVertexNormals();ridge.userData.surfaceUV='authored';add(ridge,'rock');
+ const ridge=new THREE.BufferGeometry();ridge.setAttribute('position',new THREE.Float32BufferAttribute(ridgeP,3));ridge.setIndex(ridgeI);mountainGeometry(ridge);yield;
+ const top=ridge.getAttribute('position').array,light=ridge.getAttribute('normal').array;
+ for(let from=0;from<angles;from+=SLICE){
+  const pos:number[]=[],nor:number[]=[],tex:number[]=[],index:number[]=[],row=SLICE+1;
+  for(let r=0;r<=CREST;r++)for(let j=from;j<=from+SLICE;j++){const i=r*(angles+1)+j;for(let k=0;k<3;k++){pos.push(top[i*3+k]);nor.push(light[i*3+k]);}tex.push(ridgeUV[i*2],ridgeUV[i*2+1]);}
+  for(let r=0;r<CREST;r++)for(let j=0;j<SLICE;j++){const i=r*row+j;index.push(i,i+1,i+row,i+1,i+row+1,i+row);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(tex,2));g.setIndex(index);g.userData.surfaceUV='authored';g.userData.mountainTerrain=true;add(g,'rock');
+ }
+ ridge.dispose();
 }

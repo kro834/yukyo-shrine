@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {WebGLLights} from 'three/src/renderers/webgl/WebGLLights.js';
 import {WebGLPrograms} from 'three/src/renderers/webgl/WebGLPrograms.js';
-import {warmUp,type WarmUp} from '../app/warm-up.ts';
+import {breath,warmUp,type WarmUp} from '../app/warm-up.ts';
 import {SurfaceLibrary,type SurfaceOptions} from '../app/surface-library.ts';
 import {lampFieldFinish,lampFieldUniforms} from '../app/lamp-field-finish.ts';
 import {agedFinish} from '../app/surface-finish.ts';
@@ -59,6 +59,15 @@ test('cancelled at any moment it uploads nothing more, draws no frame and leaves
  }
 });
 
+test('shadows are built as they will be drawn: without fog, turned as the maps turn them, and the fog is back at once',async()=>{
+ const scene=new THREE.Scene(),fog=scene.fog=new THREE.FogExp2('#000000',.03),picture=new THREE.Texture(),box=new THREE.BoxGeometry(),own=new THREE.MeshDepthMaterial(),seen:string[]=[];
+ const cast=(m:THREE.Material,custom?:THREE.Material)=>{const o=new THREE.Mesh(box,m);o.castShadow=true;if(custom)o.customDepthMaterial=custom;scene.add(o);};
+ cast(new THREE.MeshStandardMaterial());cast(new THREE.MeshStandardMaterial({map:picture,side:THREE.DoubleSide}));cast(new THREE.MeshStandardMaterial({map:picture}),own);scene.add(new THREE.Mesh(box,new THREE.MeshStandardMaterial()));
+ const renderer={shadowMap:{enabled:true,autoUpdate:true},getRenderTarget:()=>null,setRenderTarget(){},properties:{get:()=>({})},render(){},compile(some:THREE.Object3D,_:unknown,lit:THREE.Scene){some.traverse(o=>{const m=(o as THREE.Mesh).material as THREE.MeshDepthMaterial;if(m.isMeshDepthMaterial){assert.equal(lit.fog,null);seen.push((m===own?'own ':'plain ')+m.side+(m.map?' map':''));}else assert.equal(lit.fog,fog);});return new Set();}} as unknown as THREE.WebGLRenderer;
+ await warmUp({renderer,scene,camera:new THREE.Camera(),target:null,arrived:Promise.resolve(),pictures:()=>[],frame(){},cancelled:()=>false});
+ assert.equal(scene.fog,fog);assert.deepEqual(seen,['plain '+THREE.BackSide,'plain '+THREE.DoubleSide+' map','own '+THREE.BackSide+' map']);
+});
+
 test('a visitor who leaves while the driver builds takes the materials along, and nobody asks for them again',async()=>{
  let gone=false,asked=0;const never={currentProgram:{isReady(){assert.equal(gone,false,'asked after the materials were given back');asked++;return false;}}};
  const renderer={getRenderTarget:()=>null,setRenderTarget(){},properties:{get:(m:object)=>m},compile:()=>new Set([never])} as unknown as THREE.WebGLRenderer;
@@ -67,7 +76,7 @@ test('a visitor who leaves while the driver builds takes the materials along, an
 });
 
 test('uploading pauses every few milliseconds so that the page keeps breathing, and no oftener',async t=>{
- let clock=0,turn=0,alive=true;t.mock.method(performance,'now',()=>clock);const beat=()=>{turn++;if(alive)setTimeout(beat,0);};beat();
+ let clock=0,turn=0,alive=true;t.mock.method(performance,'now',()=>clock);const beat=()=>{turn++;if(alive)void breath().then(beat);};beat();
  const perTurn=new Map<number,number>(),{log,done}=prepare({pictures:()=>Array.from({length:60},(_,i)=>picture(String(i)))},l=>{if(l.at(-1)!.startsWith('upload')){clock+=5;perTurn.set(turn,(perTurn.get(turn)??0)+1);}});
  await done;alive=false;assert.equal(log.filter(e=>e.startsWith('upload')).length,60);assert.ok(Math.max(...perTurn.values())*5<=20&&perTurn.size<=30,[...perTurn.values()].join());
 });

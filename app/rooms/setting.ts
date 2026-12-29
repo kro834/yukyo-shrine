@@ -12,8 +12,6 @@ import {WALL,groundsOf,type Card,type Deal,type Spot} from './plan.ts';
 export type Scene=Card&{name:string;floor:'planks'|'tatami'|'stone';build:(r:Setting)=>void};
 /** A corner between two walls: both lie at 0, the room towards −x and −z. `deep`: how far something may stand out from a wall. */
 export type Nook=Craft&{deep:number;/** Whether the wall along x (that at z 0) and the one along z have room for something. */x:boolean;z:boolean};
-/** Metres of a wall, from the corner on, that belong to no door. */
-export const STRETCH=3.7;
 /** Rock stands out from the line of the wall, and never evenly. */
 const ROCK=.42;
 /** What the beams and pipes of a wing take from the height under its ceiling. */
@@ -40,7 +38,7 @@ export function setting(kit:Kit,room:Room,deal:Deal,roofed:boolean){
   const lit=(c:Craft,p:readonly [number,number,number],power:number,drop=0)=>{lamps++;const [x,y,z]=c.world(p);kit.fixture(x,y,z,undefined,kit.floor,drop,power);};
   return {kit,room,random,roofed,cave,fine:!kit.mobile,kind,
     /** How high a thing may reach without touching a beam, and where the ceiling itself is: ropes and chains go on up to it. */
-    high,top,
+    high,top,/** Height of what lies on the ground. */floor,
     /** The large piece and its answer in the corner across: both stand in the middle of a square `half` metres each way, the walls behind them towards +x and +z. */
     main:at(taken[deal.main]),second:at(taken[1-deal.main]),
     /** The two corners without furniture, and the two behind it. */

@@ -7,10 +7,12 @@ import {floorBand} from './vertical-layout.ts';
  * now: only the 24 m district they stood in 12 and 24 live seconds ago (4 and 16 if they
  * have been alone for long). */
 export type Tempo={first:number;quiet:number;second:number;glimpse:number;escape:number;capture:number;near:number;far:number;/** Masks that may answer noise at once: at any time, while one is after the visitor, and in the calm that follows. */hearers:number;hunting:number;resting:number};
+/** A nightmare comes in waves: it meets him as soon as a hard night and calls more of them to a noise, but after an escape and after a capture
+ * it leaves him longer alone, because he cannot run for longer than eight seconds. */
 export const TEMPO:Readonly<Record<'normal'|'hard'|'nightmare',Tempo>>={
  normal:{first:35,quiet:25,second:12,glimpse:25,escape:45,capture:45,near:32,far:170,hearers:ATTENTION.normal,hunting:1,resting:0},
  hard:{first:28,quiet:22,second:10,glimpse:14,escape:30,capture:35,near:32,far:180,hearers:ATTENTION.hard,hunting:2,resting:1},
- nightmare:{first:20,quiet:12,second:8,glimpse:8,escape:20,capture:25,near:28,far:190,hearers:ATTENTION.nightmare,hunting:4,resting:1},
+ nightmare:{first:28,quiet:22,second:10,glimpse:14,escape:36,capture:45,near:32,far:180,hearers:ATTENTION.nightmare,hunting:2,resting:1},
 };
 /** Order pace, held only while farther than SWEEP_NEAR from the stop: nobody ever sees a patrol hurry. */
 export const SWEEP_PACE=4.6,SWEEP_NEAR=24;
