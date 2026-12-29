@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>幽境｜一晩の記録</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;background:#101718;color:#f6eedf;font:16px/1.65 system-ui,sans-serif}
+body{margin:0;background:linear-gradient(155deg,#25322e,transparent 30rem);min-height:100vh}
+main{max-width:720px;margin:auto;padding:max(24px,env(safe-area-inset-top)) max(6%,env(safe-area-inset-right)) max(42px,env(safe-area-inset-bottom)) max(6%,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #71664e;color:#e0c391;padding-bottom:12px}
+header b,h1,h2{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:500;letter-spacing:.1em}
+header b{font-size:24px}header small{font-size:12px;letter-spacing:.16em}
+h1{font-size:clamp(25px,5vw,36px);margin:28px 0 2px}h2{font-size:21px;margin:0 0 8px}
+p{margin:8px 0 16px}aside,small,.hint{font-size:14px;color:#c0c9c3}aside{margin-top:18px;overflow-wrap:anywhere}
+section{padding:22px 0;border-bottom:1px solid #45504b}section:first-of-type{padding-top:4px}
+a,button{display:block;text-align:center;font:600 17px/1.5 system-ui;color:#1b231f;background:#e3c590;text-decoration:none;padding:13px;border:0;cursor:pointer}
+a,button,input,select,textarea{width:100%;border-radius:5px}a:hover,button:hover{background:#ffe5b6}
+:focus-visible{outline:3px solid #9fdbce;outline-offset:3px}
+input,select,textarea{display:block;min-width:0;margin:4px 0 0;border:1px solid #5c706c;padding:11px 9px;background:#172322;color:#fff;font:inherit}
+textarea{resize:vertical}label{display:block;color:#e8d9bc;min-width:0}form{display:grid;gap:12px;margin-top:14px}
+.grid,dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+dl{margin:14px 0}dl>div{padding:10px 12px;background:#202d2b}dt{font-size:14px;color:#bfcac2}dd{margin:0;color:#f2daae;font-size:21px;font-variant-numeric:tabular-nums}
+#state{color:#f1d59d}button{margin-top:6px}button:disabled{background:#46504e;color:#ced5d1;cursor:default}
+[hidden]{display:none}@media(max-width:370px){.grid,dl{grid-template-columns:1fr}}@media(min-width:720px){main{padding-inline:40px}}
+</style>
+<main>
+<header><b>幽境</b><small>YUKYO　／　実機確認版</small></header>
+<h1>一晩の記録</h1>
+<section>
+<p>祭殿回廊　／　ノーマル　／　種 17</p>
+<p>新しいタブで「はじめる」を押してください。結果が出たら、このタブに戻ります。途中で記録するには、いったん休止します。</p>
+<a id="start" href="/?seed=17" target="_blank" rel="noopener">一晩を始める　↗</a>
+<aside>ほかの端末でも同じ Wi-Fi から開けます。<br><strong id="address"></strong></aside>
+</section>
+<section>
+<h2>この端末の計測</h2>
+<div id="state" role="status">まだ記録がありません。</div>
+<div id="readings" hidden>
+<dl id="numbers"></dl>
+<p id="prefs" class="hint"></p>
+<small>計測はプレイ中のみ。約30秒ずつ区切り、最初と直近の完了した区間を比べます。2区間に満たない場合、直近は空欄です。</small>
+</div>
+</section>
+<section>
+<h2>遊んだ感触</h2>
+<small>体感は自分で記入します。数値から発熱を推定することはできません。</small>
+<form id="notes">
+<label>機種とブラウザ<input name="機種" placeholder="例　iPhone・Safari" autocomplete="off"></label>
+<div class="grid">
+<label>動き<select name="動き"><option>未確認</option><option>滑らか</option><option>時々止まる</option><option>常に重い</option></select></label>
+<label>発熱<select name="発熱"><option>未確認</option><option>気にならない</option><option>温かい</option><option>熱い</option></select></label>
+<label>文字<select name="文字"><option>未確認</option><option>読みやすい</option><option>小さい</option><option>大きい</option><option>重なる</option></select></label>
+<label>音量<select name="音量"><option>未確認</option><option>ちょうどよい</option><option>小さい</option><option>大きい</option><option>鳴らない</option></select></label>
+<label>暗さ<select name="暗さ"><option>未確認</option><option>見分けられる</option><option>暗すぎる</option><option>明るすぎる</option></select></label>
+</div>
+<label>気づいたこと<textarea name="メモ" rows="3" placeholder="気になった場所や操作、音を聞いた環境など"></textarea></label>
+<button id="download" type="button">記録を端末に保存</button>
+<small>保存形式はテキストです。記録は自動送信されません。次の夜を始める前に保存してください。</small>
+</form>
+</section>
+</main>
+<script>
+const el=id=>document.getElementById(id),key='yukyo-device-v1';
+el('address').textContent=location.origin+'/';
+if(['localhost','127.0.0.1'].includes(location.hostname))el('address').parentElement.textContent='このパソコンだけで確認しています。';
+const fields=[['プレイ時間','seconds',' 秒'],['平均','fps',' fps'],['最初の区間','first',' fps'],['直近の区間','latest',' fps'],['50 ms 超','slow',' 回'],['最長の間隔','worst',' ms']];
+const value=(n,unit)=>Number.isFinite(n)?n+unit:'—';
+let lines=[];
+function update(){
+ let r;lines=[];el('readings').hidden=true;
+ try{r=JSON.parse(localStorage.getItem(key));}
+ catch{el('state').textContent='このブラウザでは計測値を読み出せません。体感だけ記録できます。';return;}
+ if(!r){el('state').textContent='まだ記録がありません。';return;}
+ const name=r.stage==='shrine'&&r.mode==='normal'&&r.seed===17?'祭殿回廊・ノーマル':'別の条件　'+r.stage+' / '+r.mode;
+ const status={pause:'休止中の記録',result:'踏破',fault:'中断'}[r.phase];
+ el('state').textContent=status+'　'+new Date(r.time).toLocaleString('ja-JP')+'　'+name+'　種 '+r.seed;
+ el('numbers').replaceChildren();lines=[el('state').textContent];
+ for(const [label,id,unit] of fields){
+  const box=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+  dt.textContent=label;dd.textContent=value(r[id],unit);box.append(dt,dd);el('numbers').append(box);
+  lines.push(label+'　'+dd.textContent);
+ }
+ const quality={low:'低',medium:'中',high:'高',ultra:'最高'}[r.quality];
+ el('prefs').textContent=r.width+' × '+r.height+'　画質設定 '+quality+'　文字 '+Math.round(r.textScale*100)+'%　明るさ '+r.brightness+'　全体音量 '+Math.round(r.masterVolume*100)+'%';
+ lines.push(el('prefs').textContent);el('readings').hidden=false;
+}
+el('start').addEventListener('click',()=>{
+ try{localStorage.removeItem(key);}catch{}
+ update();
+});
+window.addEventListener('storage',update);window.addEventListener('pageshow',update);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)update();});update();
+el('download').addEventListener('click',()=>{
+ update();
+ const text=['幽境　実機確認版',...(lines.length?lines:['計測値なし']),'',...Array.from(new FormData(el('notes')),([k,v])=>k+'　'+(v||'未記入'))].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+ a.download='YUKYO-'+Date.now()+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+});
+</script>
+</html>

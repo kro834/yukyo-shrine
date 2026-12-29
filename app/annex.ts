@@ -30,12 +30,16 @@ export const upperRims:Obstacle[]=[
   ...STAIRS.map(s=>({minX:s.minX,maxX:s.maxX,minZ:s.minZ-.1,maxZ:s.minZ+.1})),
 ];
 export const upperBarriers:Obstacle[]=[...upperRims,...voidRails];
+/** Both storeys ask once for every moving body. Avoid making a predicate for each one. */
+function stairAt(stairs:readonly Obstacle[],p:Position){
+  for(let i=0;i<stairs.length;i++){const s=stairs[i];if(p.x>=s.minX&&p.x<=s.maxX&&p.z>=s.minZ&&p.z<=s.maxZ)return s;}
+}
 export function floorHeightAt(p:Position,previous:number){
-  const high=HIGH_STAIRS.find(s=>previous>=4.5&&p.x>=s.minX&&p.x<=s.maxX&&p.z>=s.minZ&&p.z<=s.maxZ);
+  const high=previous>=4.5&&stairAt(HIGH_STAIRS,p);
   if(high)return 4.8+(p.z-high.minZ)/(high.maxZ-high.minZ)*4.8;
   if(previous>=9.3&&deckContains(p,2))return 9.6;
   if(previous>=4.5&&deckContains(p,1))return 4.8;
-  const stair=STAIRS.find(s=>p.x>=s.minX&&p.x<=s.maxX&&p.z>=s.minZ&&p.z<=s.maxZ);
+  const stair=stairAt(STAIRS,p);
   if(stair)return (p.z-stair.minZ)/(stair.maxZ-stair.minZ)*UPPER_HEIGHT;
   return previous>UPPER_HEIGHT-.3&&p.x>=ANNEX.minX&&p.x<=ANNEX.maxX&&p.z>=ANNEX.minZ&&p.z<=ANNEX.maxZ&&!overVoid(p)?UPPER_HEIGHT:0;
 }

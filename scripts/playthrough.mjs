@@ -43,6 +43,7 @@ const FULL=['1280x720','390x844','844x390'],TOUR=['1920x1080','320x568','568x320
 const args=process.argv.slice(2),flag=n=>args.includes('--'+n),opt=(n,d)=>{const i=args.indexOf('--'+n);return i<0||i+1>=args.length?d:args[i+1];};
 if(flag('help')){console.log('See the head of scripts/playthrough.mjs.');process.exit(0);}
 const o={base:opt('base',process.env.BASE??'http://localhost:5176').replace(/\/$/,''),stage:opt('stage','shrine'),mode:opt('mode','normal'),route:opt('route','gold'),device:opt('device',null),change:opt('switch','').split(',').filter(Boolean),caught:flag('caught'),tour:flag('tour'),hud:flag('hud'),text:Number(opt('text','1')),quality:opt('quality',null),seed:Number(opt('seed','17')),out:opt('out',path.join(process.cwd(),'work','playthrough')),budget:Number(opt('budget','330')),pictures:opt('pictures','on')!=='off'&&!flag('blind')};
+if(flag('seed')&&(!/^\d{1,10}$/.test(opt('seed',''))||o.seed>0xffffffff)){console.error('Use an integer seed from 0 to 4294967295.');process.exit(2);}
 const views=flag('all')?[...FULL,...TOUR]:opt('view','1280x720').split(',');
 for(const d of [o.device,...o.change])if(d&&!['kbm','pad','touch'].includes(d)){console.error('Unknown device '+d+'.');process.exit(2);}
 if(!['gold','red','blue'].includes(o.route)){console.error('Unknown route '+o.route+'.');process.exit(2);}
@@ -319,7 +320,7 @@ async function play(view,{tour}){
   // The game looks for a glass once, at the start: whoever touches later must have had one all along. The browser's own emulation
   // would take the mouse away with it, as on a phone, so it only runs while the fingers do.
   if(first!=='touch'&&o.change.includes('touch'))await page.addInitScript(()=>Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,get:()=>5}));
-  await page.goto(b.base+'/',{waitUntil:'load',timeout:900000});
+  await page.goto(b.base+'/'+(flag('seed')?'?seed='+o.seed:''),{waitUntil:'load',timeout:900000});
   // The title comes from the server and looks finished before anything on it answers; React marks what it has taken over.
   await wait(()=>page.evaluate(()=>!!window.__qa&&Object.keys(document.querySelector('button')??{}).some(k=>k.startsWith('__reactProps'))&&['title','select'].includes(window.__qa.snapshot().phase)),90000,'the title');r.reached='title';say('title');
   await page.evaluate(()=>document.fonts.ready);
@@ -337,8 +338,10 @@ async function play(view,{tour}){
    await wait(()=>page.evaluate(()=>['ready','play','fault'].includes(window.__qa.snapshot().phase)),150000,'the end of the veil');
    const long=await page.evaluate(i=>Math.max(0,...window.__qa.tasks.slice(i).map(t=>t.ms)),tasks);r.veil={seconds:round((Date.now()-pressed)/1000,1),longest:Math.round(long),load:round(loadavg()[0],1)};
    check('no task over 50 ms behind the veil',long<=50||loadavg()[0]>5,Math.round(long)+' ms at load '+r.veil.load);await step(2,true);await screen('ready');
+   check('the lifting curtain leaves the controls and invitation clear',await page.evaluate(()=>!document.querySelector('.veil[data-lifting] :is(button,input,.veil-tale,.veil-work,.veil-place)')));
   }
-  await step(2,true);if(!await regain())throw new Stop('play does not begin, the phase is '+s.phase);r.reached='play';say('play, seed '+s.seed);
+  await step(2,true);if(!await regain())throw new Stop('play does not begin, the phase is '+s.phase);r.reached='play';say('play, seed '+s.seed);r.seed=s.seed;
+  if(flag('seed')&&!check('the requested night is played',s.seed===o.seed,'expected '+o.seed+', got '+s.seed))throw new Stop('wrong seed');
   if(device.kind==='kbm')check('the mouse is captured',s.locked);
   await step(4,true);await step(4,true);deaths=s.deaths;const ready=await page.evaluate(()=>{window.__qa.mark('play');return window.__qa.links.length;});settle(await b.cpu());fresh=false;r.hitches=[];
   await qa('beads');await idle(30);await screen('play');await tools();if(o.hud)await profile();await menus();
