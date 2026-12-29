@@ -1,4 +1,5 @@
 import {hotelArea,hotelRoomHeight} from '../hotel-layout.ts';
+import {THIRD_HEIGHT} from '../vertical-layout.ts';
 import type {Kit} from '../build-kit.ts';
 import type {Dir} from '../corridor-plans.ts';
 import {B,F,L,O,PAPER,PROUD,R,T,bayPen,type BayPen,type Mode} from './pen.ts';
@@ -79,4 +80,20 @@ export function raiseHotelSides(kit:Kit,cx:number,cz:number){const {sides}=hotel
 /** A wall of the upper storeys. `cx`,`cz`: the cell one looks from. */
 export function raiseUpperSide(kit:Kit,cx:number,cz:number,dir:Dir,kind:string,floor:number,storey:number,mode:Mode='thin'){
   const area=hotelArea(kind),p=bayPen(kit,cx,cz,dir,{mode,area,h:hotelRoomHeight(kind),floor});dress(p,upperBay(kit.seed,cx,cz,dir,area,storey),placeHash(kit.seed,cx,cz,dir+32));
+}
+/** The stairs have no ceiling. Close the void between the two rows of bays at the full width
+ * of the flight. At a landing the exposed edge of the upper slab already closes the last 20 cm. */
+export function lineHotelStair(kit:Kit,cx:number,cz:number,floor:number,open:readonly boolean[],foot:boolean){
+  const h=hotelRoomHeight('passage'),top=THIRD_HEIGHT-floor;
+  for(const dir of [0,1,3] as const){
+    if(dir===3&&!foot)continue;
+    const p=bayPen(kit,cx,cz,dir,{mode:'thin',area:'guest',h,floor});
+    p.box(-2,2,h,open[dir]?top-.20:top,PROUD,PROUD+.02,'parallelPaint');
+    if(!open[dir]){
+      // The cornice and the skirting stand forward of the wall. Their backs show on the way down and up.
+      p.box(-2,2,h-.02,h,0,PROUD,'parallelCeiling',T);
+      // The sill across the foot already covers the first 10 cm of the underside on both sides.
+      p.box(foot&&dir===0?-1.9:-2,foot&&dir===1?1.9:2,top,top+.02,0,PROUD,oak,B);
+    }
+  }
 }

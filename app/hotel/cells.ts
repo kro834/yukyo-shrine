@@ -1,3 +1,4 @@
+import {BufferAttribute,CylinderGeometry} from 'three';
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../static-batch.ts';
 import {DIR,key as cellKey} from '../corridor-plans.ts';
 import {hotelArea,hotelRoomHeight,hotelShaftCell,type HotelArea} from '../hotel-layout.ts';
@@ -9,7 +10,7 @@ import {beat,hotelPlan,sideKey} from './plan.ts';
 
 type CellLike={x:number;z:number;kind:string;section?:string;h?:number};
 /** What the cell is told about itself by whoever builds the storey. */
-export type Storey={/** Height of the floor. */floor?:number;/** Where the floor goes on: east, west, south, north. */open?:readonly boolean[];/** Others lay the floor: planks of a bridge, treads of a steep climb, the hole of a stair. */bare?:boolean;/** Whether the carpet that leads on lies here. */runner?:boolean;ceiling?:boolean;/** Burns although no plan of the ground storey knows it. */lit?:boolean};
+export type Storey={/** Height of the floor. */floor?:number;/** Faces of an upper slab, including the edges of stair openings. */floorFaces?:number;/** Where the floor goes on: east, west, south, north. */open?:readonly boolean[];/** Others lay the floor: planks of a bridge, treads of a steep climb, the hole of a stair. */bare?:boolean;/** Whether the carpet that leads on lies here. */runner?:boolean;ceiling?:boolean;/** Burns although no plan of the ground storey knows it. */lit?:boolean};
 export const floorOf=(area:HotelArea):MaterialKey=>({guest:'parallelCarpet',executive:oak,lobby:stone,restaurant:'parallelCarpet',spa:'tile',kitchen:'parallelTiles',service:'concrete',archive:'concrete',atrium:'stone'} as const)[area];
 const FACE=[PX,NX,PZ,NZ] as const;
 /** Lower and upper edge of the runner's border on its picture, and of the field between. */
@@ -22,7 +23,7 @@ export function rug(kit:Kit,x1:number,x2:number,z1:number,z2:number,y:number,alo
 export function runner(kit:Kit,x:number,z:number,y:number,open:readonly boolean[],dye:Dye){
   const r=WIDE/2;
   if(open[0]&&open[1]&&!open[2]&&!open[3]){rug(kit,x-2,x+2,z-r,z+r,y,true,0,1,dye);return;}if(open[2]&&open[3]&&!open[0]&&!open[1]){rug(kit,x-r,x+r,z-2,z+2,y,false,0,1,dye);return;}
-  const w=HEM*WIDE,e=open.map((o,i)=>o?r:r-w);if(!open.some(Boolean))return;
+  const w=HEM*WIDE,e=open.map(o=>o?r:r-w);if(!open.some(Boolean))return;
   rug(kit,x-e[1],x+e[0],z-e[3],z+e[2],y,true,HEM,1-HEM,dye);
   if(open[0])rug(kit,x+r,x+2,z-r,z+r,y,true,0,1,dye);else rug(kit,x+r-w,x+r,z-r,z+r,y,false,0,HEM,dye);
   if(open[1])rug(kit,x-2,x-r,z-r,z+r,y,true,0,1,dye);else rug(kit,x-r,x-r+w,z-r,z+r,y,false,HEM,0,dye);
@@ -35,7 +36,7 @@ function pattern(kit:Kit,area:HotelArea,x:number,z:number,y:number,open:readonly
   const lift=y+.006,edge=(u:number,w:number,key:MaterialKey,rise=lift)=>DIR.forEach(([dx,dz],d)=>{if(!wall[d])return;const a=wall[dx?3:1]?u:2,b=wall[dx?2:0]?u:2,m=(b-a)/2,l=a+b;plane(kit,key,x+dx*u+(dx?0:m),z+dz*u+(dx?m:0),dx?w:l,dx?l:w,rise);});
   switch(area){
     case 'guest':if(!room)runner(kit,x,z,y+.010,open,'sand');return;
-    case 'executive':if(!room)runner(kit,x,z,y+.010,open,'wine');else edge(1.62,.05,brass);return;
+    case 'executive':if(!room)runner(kit,x,z,y+.010,open,'russet');else edge(1.62,.05,brass);return;
     case 'restaurant':for(let i=0;i<3;i++)rug(kit,x-2,x+2,z-2+i*4/3,z-2+(i+1)*4/3,y+.008,true,HEM,1-HEM,'ochre');edge(1.66,.34,oak,y+.012);return;
     case 'lobby':{
       // Pale slabs a metre wide; where four of them meet lies a dark one the size of a hand.
@@ -66,9 +67,26 @@ function ringLamp(kit:Kit,x:number,z:number,h:number,floor:number,lit:boolean){
   for(const [dx,dz] of [[1,0],[0,1]])kit.box(x,y,z,dx?r*2:.018,.02,dz?r*2:.018,brass);
   if(lit)kit.fixture(x,y-.12,z,SKINS.lobby.lamp,floor||kit.floor,0,7.5);
 }
+/** The back of a flush mount is buried in the ceiling or its surround. Keep the cylinder's
+ * separate rim and underside UVs. A few sizes serve the whole hotel, each cut just once. */
+function flushMount(r:number,h:number){
+  const n=12,g=new CylinderGeometry(r,r,h,n),[,top,bottom]=g.groups,index=g.index!.array;
+  const sides=2*(n+1),cap=(g.attributes.position.count-sides)/2;
+  g.setIndex([...index.subarray(0,top.start),...index.subarray(bottom.start).map(i=>i-cap)]);g.clearGroups();
+  for(const [name,{array,itemSize}] of Object.entries(g.attributes)){
+    const end=(sides+cap)*itemSize;
+    array.copyWithin(sides*itemSize,end);g.setAttribute(name,new BufferAttribute(array.subarray(0,end),itemSize));
+  }
+  // The batch copies immediately. Neither a previous translation nor a material's UV scale may carry over.
+  const {position,normal,uv}=g.attributes,p=position.array.slice(),nrm=normal.array.slice(),tex=uv.array.slice();
+  return (kit:Kit,x:number,y:number,z:number,key:MaterialKey)=>{
+    position.array.set(p);normal.array.set(nrm);uv.array.set(tex);kit.add(g.translate(x,y,z),key);
+  };
+}
+const spaRim=flushMount(.20,.024),spaGlass=flushMount(.15,.024),bowlBase=flushMount(.15,.04);
 /** A bowl of milk glass close under the ceiling. */
 function bowl(kit:Kit,x:number,z:number,h:number,floor:number,lit:boolean,color:string){
-  const y=floor+h;kit.cylinder(x,y-.02,z,.15,.04,brass);kit.cylinder(x,y-.12,z,.21,.15,lit?'hotelLampShade':'hotelShade',.13);kit.cylinder(x,y-.21,z,.03,.03,brass);if(lit)kit.fixture(x,y-.42,z,color,floor||kit.floor,.10,6);
+  const y=floor+h;bowlBase(kit,x,y-.02,z,brass);kit.cylinder(x,y-.12,z,.21,.15,lit?'hotelLampShade':'hotelShade',.13);kit.cylinder(x,y-.21,z,.03,.03,brass);if(lit)kit.fixture(x,y-.42,z,color,floor||kit.floor,.10,6);
 }
 /** A tube in its tray, hung out of the middle: whoever works below it has it beside him. */
 function tube(kit:Kit,x:number,z:number,h:number,floor:number,alongX:boolean,lit:boolean,color:string){
@@ -89,7 +107,7 @@ function ceiling(kit:Kit,c:CellLike,area:HotelArea,h:number,floor:number,open:re
       if(step!==2||lamp){coffer(kit,x,z,y,1.22,1.22,.24,lamp,oak);if(lamp)kit.fixture(x,y-.42,z,color,floor||kit.floor,0,6);}else flat();return;
     case 'lobby':{
       const hall=c.section==='hall'||c.section==='room';if(step===0||lamp)coffer(kit,x,z,y,1.45,1.45,.22,false);else flat();if(!hall&&step===1&&straight)beam(.36,.30,'parallelPaint');if(lamp)ringLamp(kit,x,z,h,floor,true);return;}
-    case 'spa':flat();if(step!==1||lamp){const lit=lamp;for(const [i,j] of kit.mobile?[[0,0]]:[[-.85,-.85],[.85,-.85],[-.85,.85],[.85,.85],[0,0]]){kit.cylinder(x+i,y-.012,z+j,.20,.024,stone);kit.cylinder(x+i,y-.020,z+j,.15,.024,lit?'washiLit':'hotelShade');}if(lit)kit.fixture(x,y-.45,z,color,floor||kit.floor,.05,6.5);}return;
+    case 'spa':flat();if(step!==1||lamp){const lit=lamp;for(const [i,j] of kit.mobile?[[0,0]]:[[-.85,-.85],[.85,-.85],[-.85,.85],[.85,.85],[0,0]]){spaRim(kit,x+i,y-.012,z+j,stone);spaGlass(kit,x+i,y-.020,z+j,lit?'washiLit':'hotelShade');}if(lit)kit.fixture(x,y-.45,z,color,floor||kit.floor,.05,6.5);}return;
     case 'service':case 'kitchen':case 'archive':{
       flat(area==='archive'?'concrete':'parallelCeiling');const o=alongX?-1:1;
       // What the guests never see: the duct that breathes for them.
@@ -100,12 +118,12 @@ function ceiling(kit:Kit,c:CellLike,area:HotelArea,h:number,floor:number,open:re
   }
 }
 /** Floor and ceiling of one cell of the hotel, on whatever storey. */
-export function raiseHotelCell(kit:Kit,c:CellLike,{floor=0,open=[true,true,true,true],bare=false,runner:lay=true,ceiling:closed=true,lit}:Storey={}){
+export function raiseHotelCell(kit:Kit,c:CellLike,{floor=0,floorFaces=ALL,open=[true,true,true,true],bare=false,runner:lay=true,ceiling:closed=true,lit}:Storey={}){
   const area=hotelArea(c.kind),h=hotelRoomHeight(c.kind),x=c.x*4,z=c.z*4,key=floorOf(area),grid=kit.layout.grid,room=c.section==='room';
   if(hotelShaftCell(c)){if(floor>0)rim(kit,x,z,floor-.10,1.6,2,.20,key);else if(!bare)kit.box(x,floor-.10,z,4,.20,4,key);rim(kit,x,z,floor+h+.10,1.6,2,.20,'parallelCeiling');return;}
   const plan=floor?null:hotelPlan(kit),walls=[0,1,2,3].map(d=>plan?plan.sides.has(sideKey(c.x,c.z,d)):!open[d]);
   if(!bare){
-    const border=floor?ALL:PY|DIR.reduce((f,[dx,dz],d)=>grid.has(cellKey(c.x+dx,c.z+dz))?f:f|FACE[d],0);kit.box(x,floor-.10,z,4,.20,4,key,border);pattern(kit,area,x,z,floor,open,walls,room||!lay);
+    const border=floor?floorFaces:PY|DIR.reduce((f,[dx,dz],d)=>grid.has(cellKey(c.x+dx,c.z+dz))?f:f|FACE[d],0);kit.box(x,floor-.10,z,4,.20,4,key,border);pattern(kit,area,x,z,floor,open,walls,room||!lay);
   }
   if(closed)ceiling(kit,c,area,h,floor,open,lit??(plan?plan.hanging.has(cellKey(c.x,c.z)):false),beat(c.x,c.z),walls);
 }

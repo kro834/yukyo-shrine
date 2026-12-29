@@ -105,10 +105,41 @@ const vitrine:Bay=(p,h,lit)=>{
     else turned(p,k===1?[[r*.5,0],[r*.95,.05],[r*.7,.14],[r*.3,.22],[r*.42,.27]]:k===2?[[r*.45,0],[r*.5,.03],[r,.10],[r*1.02,.13]]:[[r*.55,0],[r*.8,.09],[r*.95,.18],[r*.5,.26],[r*.5,.29]],t,y,D*.55,key);}
   if(lit)p.lamp(0,1.98,SKINS[p.area].lamp);
 };
+/** The backing already fills the recess. One piece of cloth covers all the pads, pulled down at the seams.
+ * Each pad needs a face and four sloping edges. The weave runs unbroken across them. */
+function quilt(p:BayPen,w:number,depth:number){
+  const cols=4,rows=p.plain?3:5,a=2*w/cols,b=2.22/rows,n=cols*rows;
+  const xyz=new Float32Array(n*8*3),normals=new Float32Array(xyz.length),uv=new Float32Array(n*8*2);
+  const index=new Uint16Array(n*30);
+  for(let k=0;k<n;k++){
+    const x=-w+(k%cols+.5)*a,y=.22+(Math.floor(k/cols)+.5)*b,start=8*k;
+    for(let j=0;j<4;j++){
+      const sx=j===0||j===3?-1:1,sy=j<2?-1:1;
+      for(let ring=0;ring<2;ring++){
+        const v=start+ring*4+j,inset=ring?.035:.003;
+        const u=x+sx*(a/2-inset),t=y+sy*(b/2-inset);
+        xyz[3*v]=u;xyz[3*v+1]=t;xyz[3*v+2]=ring?.055:.002;
+        normals[3*v]=ring?0:sx*.6;normals[3*v+1]=ring?0:sy*.6;normals[3*v+2]=ring?1:Math.sqrt(.28);
+        uv[2*v]=u/.6;uv[2*v+1]=t/.6;
+      }
+      const l=start+j,r=start+(j+1)%4;
+      index.set([l,r,r+4,l,r+4,l+4],k*30+j*6);
+    }
+    const f=start+4;
+    index.set([f,f+1,f+2,f,f+2,f+3],k*30+24);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(xyz,3));
+  g.setAttribute('normal',new THREE.BufferAttribute(normals,3));
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  g.setIndex(new THREE.BufferAttribute(index,1));
+  g.userData.surfaceUV='authored';
+  p.put(g,0,0,depth,'parallelVelvet');
+}
 /** Quilted silk from the dado to the cornice, and one picture under its own small lamp. */
 const upholstery:Bay=(p,h,lit)=>{
-  const w=1.30,D=Math.min(p.deep,.13);opening(p,-w,w,.22,2.44,'parallelVelvet',{w:.07,key:brass,lining:oak,deep:D});const n=4,m=p.plain?3:5,a=2*w/n,b=2.22/m;
-  for(let i=0;i<n;i++)for(let j=0;j<m;j++)soft(p,-w+i*a+.004,-w+(i+1)*a-.004,.22+j*b+.004,.22+(j+1)*b-.004,D-.055,D,'parallelVelvet',.022);
+  const w=1.30,D=Math.min(p.deep,.13);opening(p,-w,w,.22,2.44,'parallelVelvet',{w:.07,key:brass,lining:oak,deep:D});
+  quilt(p,w,D);
   p.print(0,1.62,.86,.573,.035,PICTURES[h&1]);for(const [c,d,e,f] of [[-.49,.49,1.9065,1.965],[-.49,.49,1.275,1.3335],[-.49,-.43,1.3335,1.9065],[.43,.49,1.3335,1.9065]])p.box(c,d,e,f,.012,D-.05,brass,ALL);
   p.box(-.18,.18,2.05,2.075,-.0,.03,brass,ALL);p.box(-.012,.012,1.96,2.06,.02,.035,brass,F|L|R);p.box(-.16,.16,2.038,2.05,.004,.026,lit?'hotelBulb':'hotelShade',F|B);if(lit)p.lamp(0,1.96,SKINS[p.area].lamp);
 };
