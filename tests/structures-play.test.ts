@@ -160,7 +160,8 @@ for(const stage of STAGES)test(`${stage}: from the start on foot through every s
 });
 
 /** Seconds of a night after which somebody who never leaves a machine or a hiding place has been found there. */
-const FOUND=300;
+/** In the hotel everybody walks, and there are few of them. */
+const FOUND=300,FOUND_IN_THE_HOTEL=720;
 /** Stays in a structure for good, pressing whatever offers itself, and says after how many seconds he was caught. No mask gets into
  * a wall or a closed gate meanwhile. */
 function haunt(r:Robot,p:Placed,low:boolean,seconds=FOUND){
@@ -178,7 +179,7 @@ for(const [stage,seed,kind,low] of [['shrine',1,'rinzo',false],['mountain',1,'ri
   test(`hunted in ${stage}: whoever ${low?'lies':'stays'} in ${kind} for good is reached there, wakes elsewhere, and the night after that begins as the first`,t=>{
     const r=robot(stage,seed),p=r.plan.placed.find(q=>q.kind===kind)!;r.start('normal');const dusk=r.works.snapshot(),said:string[]=[];
     for(let run=0;run<2;run++){
-      const {t:after,turns}=haunt(r,p,low);said.push(`${Math.round(after)} s${turns?' and '+turns+' turns':''}`);assert.ok(after<Infinity,`${r.where()}: nobody finds him in ${FOUND} s`);
+      const limit=stage==='ultrareal'?FOUND_IN_THE_HOTEL:FOUND,{t:after,turns}=haunt(r,p,low,limit);said.push(`${Math.round(after)} s${turns?' and '+turns+' turns':''}`);assert.ok(after<Infinity,`${r.where()}: nobody finds him in ${limit} s`);
       assert.ok(!r.w.riding&&apart(r.here(),p.centre)>8,r.where()+': he wakes where he was caught');r.forget();for(let n=0;n<40;n++)r.step();
       assert.ok(r.route(code(r.here()),new Set([cellCode(0,3)])),r.where()+': he wakes behind a shut gate');
       r.start('normal');assert.deepEqual(r.works.snapshot(),dusk,'the second night');

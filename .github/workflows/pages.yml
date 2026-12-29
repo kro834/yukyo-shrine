@@ -3,6 +3,9 @@ name: Publish game
 on:
   push:
     branches: [main]
+  # A pull request is tested and built like the real thing, so that nobody has to merge to find out; it publishes nothing.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -59,9 +62,11 @@ jobs:
       - name: Prepare subdirectory assets and app icons
         run: node scripts/prepare-pages.mjs
       - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           path: dist/client
   deploy:
+    if: github.event_name != 'pull_request'
     needs: [build, tests]
     runs-on: ubuntu-latest
     timeout-minutes: 10
