@@ -35,7 +35,7 @@ function card(multi=true){
 }
 
 type Piece={box:THREE.Box3;corners:THREE.Vector3[];cells:number[];wide:boolean};
-type Part={mesh:THREE.Mesh;ranges:readonly Range[];pieces:Piece[]};
+type Part={mesh:THREE.Mesh;ranges:readonly (Range&{corners?:THREE.Vector3[]})[];pieces:Piece[]};
 const cellKey=(storey:number,x:number,z:number)=>(storey*1000+x+500)*1000+z+500,storeyOf=(y:number)=>y>9?2:y>4?1:0;
 const cornersOf=({min,max}:{min:THREE.Vector3;max:THREE.Vector3})=>[0,1,2,3,4,5,6,7].map(i=>new THREE.Vector3(i&1?max.x:min.x,i&2?max.y:min.y,i&4?max.z:min.z));
 const gap=({min,max}:{min:Spot;max:Spot},x:number,z:number)=>Math.hypot(Math.max(min.x-x,0,x-max.x),Math.max(min.z-z,0,z-max.z));
@@ -45,7 +45,14 @@ const ground=({min,max}:Region)=>({min:{x:min[0],z:min[2]},max:{x:max[0],z:max[2
 function assemble(batch:StaticBatch,reach:(material:string)=>number=()=>FOG){
  const field=new StaticField(batch.regions),parts=batch.build().map(({material,geometry,ranges}):Part=>{
   const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial()),p=geometry.getAttribute('position');mesh.name=material;field.add(mesh,ranges,()=>reach(material));
-  return {mesh,ranges,pieces:Array.from({length:p.count/24},(_,i)=>{
+  // Measure each clipped range from the indices sent to the card, independently of the batch's bounds.
+  const measured=ranges.map(r=>{
+   if(!r.clip)return r;
+   const box=new THREE.Box3(),v=new THREE.Vector3();
+   for(let i=r.start;i<r.start+r.count;i++)box.expandByPoint(v.fromBufferAttribute(p,geometry.index!.getX(i)));
+   return {...r,corners:cornersOf(box.expandByScalar(.005))};
+  });
+  return {mesh,ranges:measured,pieces:Array.from({length:p.count/24},(_,i)=>{
    const box=new THREE.Box3();for(let v=i*24;v<i*24+24;v++)box.expandByPoint(new THREE.Vector3().fromBufferAttribute(p,v));const {min,max}=box,cells:number[]=[];
    for(let x=Math.round((min.x+.01)/4);x<=Math.round((max.x-.01)/4);x++)for(let z=Math.round((min.z+.01)/4);z<=Math.round((max.z-.01)/4);z++)cells.push(cellKey(storeyOf(min.y),x,z));
    return {box,corners:cornersOf(box),cells,wide:max.x-min.x>8.1||max.z-min.z>8.1};
@@ -72,12 +79,12 @@ const inFrame=({x,y,z,w}:THREE.Vector4)=>Math.abs(x)<w&&Math.abs(y)<w&&Math.abs(
 const beside=(points:THREE.Vector4[])=>(['x','y','z'] as const).some(a=>points.every(p=>p[a]>p.w)||points.every(p=>p[a]<-p.w));
 /** How many of the twelve triangles of each box arrived. */
 const arrived=({mesh,pieces}:Part,sent:readonly Sent[])=>{const n=new Uint8Array(pieces.length),index=mesh.geometry.index!;for(const {start,count} of sent)for(let i=start;i<start+count;i+=3)n[Math.floor(index.getX(i)/24)]++;return n;};
-/** Every wanted box in the frame has arrived once; and of all tiles exactly those that are kept and not wholly beside the frame. */
+/** Every wanted box in the frame has arrived once. Both its tile and its material's range must meet the frame. */
 function judge(regions:readonly Region[],part:Part,sent:readonly Sent[],eye:THREE.Camera,wanted:(p:Piece)=>boolean,kept:(r:Region)=>boolean,where:string){
  const n=arrived(part,sent),at=lens(eye),index=part.mesh.geometry.index!;let total=0;
  part.pieces.forEach((p,i)=>{if(wanted(p)&&p.corners.some(c=>inFrame(at(c))))assert.equal(n[i],12,`a ${part.mesh.name} at ${p.box.min.toArray()} is missing${where}`);});
- for(const {region,start,count} of part.ranges){
-  const r=regions[region],drawn=kept(r)&&!beside(cornersOf({min:new THREE.Vector3(...r.min),max:new THREE.Vector3(...r.max)}).map(at));if(drawn)total++;
+ for(const {region,start,count,corners} of part.ranges){
+  const r=regions[region],drawn=kept(r)&&!beside(cornersOf({min:new THREE.Vector3(...r.min),max:new THREE.Vector3(...r.max)}).map(at))&&(!corners||!beside(corners.map(at)));if(drawn)total++;
   for(let i=start;i<start+count;i+=36)assert.equal(n[Math.floor(index.getX(i)/24)],drawn?12:0,`${part.mesh.name} tile ${r.tileX},${r.tileZ} level ${r.level}${where}`);
  }
  return total;
@@ -152,6 +159,18 @@ test('every pass gets its own tiles, whatever went before: another camera, a tur
   assert.equal(views[3],views[0],'shut again');if(views[1]!==views[0])revealed++;
  }
  assert.ok(revealed>10,'doors that open on something new: '+revealed);
+});
+
+void test('one visible tile keeps only the materials in each camera’s frame, with room for moving leaves',()=>{
+ const batch=new StaticBatch(TILE);
+ // Looking towards -z, the far plane is at z=3. The edge falls just 3 mm beyond it.
+ for(const [name,z] of [['near',4],['rear',8],['far',1],['edge',2.747],['foliage',10]] as const)batch.box(name,6,1,z,.5,.5,.5,null);
+ const {field,parts}=assemble(batch),{picture,shadow}=card(),eye=camera(6,1,6,0,0,70,3),lamp=camera(6,1,6,Math.PI,0,70,3);
+ assert.equal(field.regions.length,1);field.look(null,TILE,6,6,FOG);
+ const drawn=(send:typeof picture,view:THREE.Camera)=>parts.filter(p=>send(p.mesh,view).length).map(p=>p.mesh.name).sort();
+ assert.deepEqual(drawn(picture,eye),['edge','foliage','near']);
+ assert.deepEqual(drawn(shadow,lamp),['foliage','rear']);
+ assert.equal(parts.find(p=>p.mesh.name==='foliage')!.ranges[0].clip,undefined);
 });
 
 test('the tiles for a camera are picked once, not again for every material',()=>{

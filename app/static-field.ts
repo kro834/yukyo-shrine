@@ -2,8 +2,25 @@ import * as THREE from 'three';
 import type {Range,Region} from './static-batch.ts';
 import type {Sightlines} from './sightlines.ts';
 
-type Part={mesh:THREE.Mesh;regions:Int32Array;start:Int32Array;count:Int32Array;bytes:number;type:number;reach:number};
+type Part={mesh:THREE.Mesh;regions:Int32Array;start:Int32Array;count:Int32Array;clip:(THREE.Box3|undefined)[];bytes:number;type:number;reach:number};
 const TRIANGLES=4;
+/** Only planes crossing the whole tile can remove a smaller part of it. Test the
+ * corner nearest the outside for the tile and the opposite one for the part. */
+function cuts(planes:readonly THREE.Plane[],{min,max}:THREE.Box3){
+ let mask=0;
+ for(let i=0;i<6;i++){
+  const {normal:{x,y,z},constant}=planes[i];
+  if(x*(x>0?min.x:max.x)+y*(y>0?min.y:max.y)+z*(z>0?min.z:max.z)+constant<0)mask|=1<<i;
+ }
+ return mask;
+}
+function outside(planes:readonly THREE.Plane[],mask:number,{min,max}:THREE.Box3){
+ for(let i=0;mask;i++,mask>>=1)if(mask&1){
+  const {normal:{x,y,z},constant}=planes[i];
+  if(x*(x>0?max.x:min.x)+y*(y>0?max.y:min.y)+z*(z>0?max.z:min.z)+constant<0)return true;
+ }
+ return false;
+}
 /** A nearby lamp may throw shadows from round the corner: up to here a mesh takes part without being in sight. */
 const LAMP_SHADOWS=28;
 /** Draws the static world with one call per material. Each mesh holds a material's whole-world geometry, and before
@@ -12,6 +29,7 @@ const LAMP_SHADOWS=28;
 export class StaticField{
  readonly meshes:THREE.Mesh[]=[];
  private parts=new Map<THREE.Mesh,Part>();private boxes:THREE.Box3[];private shown:Uint8Array;private distance:Float32Array;
+ private planes:Uint8Array;
  private frustum=new THREE.Frustum();private matrix=new THREE.Matrix4();private last=new Float64Array(33);private order:number[]=[];
  private starts:Int32Array;private counts:Int32Array;private drawn=0;
  /** Cameras that look from the viewer's own position, so what the viewer cannot see they cannot either. */
@@ -21,13 +39,14 @@ export class StaticField{
  /** How far, in metres, the dressing of the gardens is worth drawing. */
  gardens=56;
  constructor(regions:readonly Region[]){
+  this.planes=new Uint8Array(regions.length);
   this.regions=regions;this.boxes=regions.map(r=>new THREE.Box3(new THREE.Vector3(...r.min),new THREE.Vector3(...r.max)));
   this.shown=new Uint8Array(regions.length).fill(1);this.distance=new Float32Array(regions.length);this.starts=new Int32Array(regions.length+1);this.counts=new Int32Array(regions.length+1);
  }
  /** `reach` is how far, in metres, this material stays visible through the fog. */
  add(mesh:THREE.Mesh,ranges:readonly Range[],reach=()=>110){
-  const index=mesh.geometry.index!,wide=index.array instanceof Uint32Array,part:Part={mesh,regions:Int32Array.from(ranges,r=>r.region),start:new Int32Array(this.regions.length),count:new Int32Array(this.regions.length),bytes:wide?4:2,type:wide?5125:5123,get reach(){return reach();}};
-  for(const r of ranges){part.start[r.region]=r.start;part.count[r.region]=r.count;}
+  const index=mesh.geometry.index!,wide=index.array instanceof Uint32Array,part:Part={mesh,regions:Int32Array.from(ranges,r=>r.region),start:new Int32Array(this.regions.length),count:new Int32Array(this.regions.length),clip:Array.from({length:this.regions.length},()=>undefined),bytes:wide?4:2,type:wide?5125:5123,get reach(){return reach();}};
+  for(const r of ranges){part.start[r.region]=r.start;part.count[r.region]=r.count;part.clip[r.region]=r.clip;}
   this.parts.set(mesh,part);this.meshes.push(mesh);mesh.frustumCulled=false;
   mesh.onBeforeRender=(_renderer,_scene,camera,geometry)=>this.begin(part,camera,true,geometry);
   mesh.onAfterRender=renderer=>this.finish(part,renderer);
@@ -63,14 +82,20 @@ export class StaticField{
   if(same)return;
   for(let i=0;i<16;i++){this.last[i]=p[i];this.last[i+16]=w[i];}this.last[32]=key;
   this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth);
-  this.order.length=0;for(let i=0;i<this.regions.length;i++)if((!sighted&&this.regions[i].level<3||this.shown[i])&&this.frustum.intersectsBox(this.boxes[i]))this.order.push(i);
+  this.order.length=0;
+  for(let i=0;i<this.regions.length;i++)if((!sighted&&this.regions[i].level<3||this.shown[i])&&this.frustum.intersectsBox(this.boxes[i])){
+   this.planes[i]=cuts(this.frustum.planes,this.boxes[i]);this.order.push(i);
+  }
   const distance=this.distance;this.order.sort((a,b)=>distance[a]-distance[b]||a-b);
  }
  private begin(part:Part,camera:THREE.Camera,sighted:boolean,geometry:THREE.BufferGeometry){
   if(this.whole){this.drawn=1;geometry.setDrawRange(0,3);return;}
   this.select(camera,sighted);let n=0;const {starts,counts}=this,limit=part.reach**2;
   for(const region of this.order){
-   const count=part.count[region];if(!count||sighted&&this.distance[region]>limit)continue;const start=part.start[region];
+   const count=part.count[region];if(!count||sighted&&this.distance[region]>limit)continue;
+   const mask=this.planes[region],clip=part.clip[region];
+   if(mask&&clip&&outside(this.frustum.planes,mask,clip))continue;
+   const start=part.start[region];
    if(n&&starts[n-1]+counts[n-1]===start)counts[n-1]+=count;else{starts[n]=start;counts[n]=count;n++;}
   }
   this.drawn=n;geometry.setDrawRange(n?starts[0]:0,n?counts[0]:0);
