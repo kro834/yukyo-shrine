@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {joinCode} from '../scripts/devices/join.mjs';
 import {firstSeed,NightMeter} from '../app/device-check.ts';
 
 void test('only a valid unsigned seed can pin the first visit, never the next night',()=>{
@@ -20,4 +21,14 @@ void test('the last complete block is separate from the first and ignores a shor
  m.interrupt();for(let t=90000;t<=120000;t+=40)m.picture(t);
  m.picture(120200);
  assert.deepEqual(m.summary(),{seconds:60,fps:37.4,first:50,latest:25,slow:1,worst:200});
+});
+
+void test('the invitation encodes only the local launcher address, with the expected QR modules',()=>{
+ // Independent reference: qrcode 1.5.4, byte mode, version 2-L, mask 0. One 25-bit number per row.
+ const matrix=joinCode('http://192.168.50.19:4173/');
+ assert.ok(matrix);
+ assert.equal(matrix.map(row=>row.reduce((n:number,black:boolean)=>n*2+Number(black),0).toString(16)).join(' '),
+  '1fc4f7f 1048641 175255d 174935d 174935d 1047b41 1fd557f 12f00 1df1cc4 149b461 18e7577 152ddf2 1f67f6b f264e9 17f0db7 d25aea 1273ff8 14d1f 1fd8353 1050b1b 1750df0 1744f94 1750799 1055d9a 1fd4de3');
+ assert.equal(joinCode('http://192.168.50.19:4173/?seed=17'),null);
+ assert.equal(joinCode('https://example.org/'),null);
 });
