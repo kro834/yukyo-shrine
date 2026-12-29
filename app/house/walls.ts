@@ -3,20 +3,18 @@ import type {Wall} from '../shrine-layout.ts';
 import type {StageId} from '../stage-profile.ts';
 import {ALL,NY,PY} from '../static-batch.ts';
 import {DIR} from '../corridor-plans.ts';
-import {underUpperDeck,UNDER_DECK} from '../ground-clearance.ts';
 import {buildYokochoFront} from '../yokocho-front.ts';
 import {outdoorTimberBay} from '../outdoor-timber.ts';
-import {buildGothicWall} from '../gothic-architecture.ts';
-import {buildHotelWall} from '../hotel-scenery.ts';
+import {buildOperaWall} from '../opera/wall.ts';
 import {buildMountainWall} from '../mountain-scenery.ts';
-import {buildParallelWall} from '../parallel-world.ts';
+import {dressWall as dressParallelWall} from '../parallel/dress.ts';
 import {buildCircusWall} from '../circus-scenery.ts';
 import type {createWallPostCollector} from '../wall-posts.ts';
 import type {Kit} from '../build-kit.ts';
 import {openLane,openSides} from './bridges.ts';
 import {PRECINCT,fieldWall,laneCoping} from './facades.ts';
 import {edgeFrame} from './frame.ts';
-import {BAY,POST,WALL_HALF,dressWall,letterOf,lined,variationOf} from './interior.ts';
+import {BAY,POST,WALL_HALF,dressWall as dressTimber,letterOf,lined,variationOf} from './interior.ts';
 import {LIT,dirOf,firstFront,insideOf,litPanels,litWall,plate} from './panels.ts';
 export {insideOf};
 
@@ -28,25 +26,20 @@ const ceilingOf=({layout}:Kit,c:Cell)=>openSides(layout).covers.get(c.x+','+c.z)
 /** Lit paper on a wall that its stage builds in a manner of its own. */
 function litOver(kit:Kit,w:Wall,rise:number){
   if(!litWall(kit.layout,w)||!w.twoSided)return;const [x,z]=insideOf(w),f=edgeFrame(kit,x-w.insideX,z-w.insideZ,dirOf(w.insideX,w.insideZ));
-  litPanels(plate(f,2-rise),{...LIT,frame:kit.gothic?'stone':kit.circus?'circusDark':'hotelOak'});
+  litPanels(plate(f,2-rise),{...LIT,frame:kit.circus?'circusDark':'hotelOak'});
 }
 /** One bay of wall with everything fixed to it. */
 export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostCollector>){
   const {seed,layout,mobile,hotel,mountain,parallel,circus,gothic,add,box,boards,rock,fixture,site}=kit;
   const {cave,landforms}=site;
-  if(hotel){const kind=w.kind??'hall',end=layout.plan?.ends.some(e=>e.x*4+DIR[e.dir][0]*2===w.x&&e.z*4+DIR[e.dir][1]*2===w.z);buildHotelWall(end?{...w,twoSided:true}:w,kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));if(w.twoSided)buildHotelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));litOver(kit,w,.15);return;}
-  if(parallel){const cell=layout.grid.get(Math.round((w.x+w.insideX*2)/4)+','+Math.round((w.z+w.insideZ*2)/4));const kind=cell?.kind??'hall';buildParallelWall(w,kind,add);if(w.twoSided)buildParallelWall({...w,insideX:-w.insideX,insideZ:-w.insideZ},kind,add);return;}
-  if(mountain){buildMountainWall(w,w.kind??'hall',add);return;}
+  // The hotel dresses its walls cell by cell, from its own plan.
+  if(hotel)return;
+  if(parallel){dressParallelWall(kit,w);return;}
+  if(mountain){buildMountainWall(kit,w);return;}
   if(circus){buildCircusWall(w,add,mobile);litOver(kit,w,.12);return;}
   const [inner,outer]=cellsAt(kit,w),bridge=inner?.section==='bridge'&&openSides(layout).covers.has(inner.x+','+inner.z);
   const kind=bridge&&(w.kind==='field'||w.kind==='yokocho')?'passage':w.kind??'hall';
-  if(gothic){
-    box(w.x,w.h/2,w.z,w.alongX?4:.3,w.h,w.alongX?.3:4,'concrete');
-    const top=underUpperDeck(w.x-2,w.x+2,w.z-2,w.z+2)?Math.min(w.h,UNDER_DECK):w.h;
-    buildGothicWall({...w,h:top},add,box);
-    if(w.twoSided)buildGothicWall({...w,h:top,insideX:-w.insideX,insideZ:-w.insideZ},add,box);
-    litOver(kit,w,.185);return;
-  }
+  if(gothic){buildOperaWall(kit,w);return;}
   if(kind==='yokocho'){
     const adjacent=!!inner&&lined(kit,inner.x,inner.z);
     const v=(Math.imul(Math.round(w.x),73856093)^Math.imul(Math.round(w.z),19349663)^seed)>>>0;
@@ -94,7 +87,9 @@ export function buildWall(kit:Kit,w:Wall,posts:ReturnType<typeof createWallPostC
   if(kind==='factory'||kind==='bath'||kind==='cistern'){
     const bath=kind==='bath',factory=kind==='factory',h=w.h,post=factory?'steel':'concrete',face=plate(edgeFrame(kit,...insideOf(w),dirOf(-w.insideX,-w.insideZ)),1.85);
     box(w.x,h/2,w.z,w.alongX?4:.3,h,w.alongX?.3:4,bath?'tile':'concrete',ROUND);
-    face.bar(0,.55,.065,4,1.1,bath?'tile':factory?'rust':'steel',PY);for(const t of [-1.9,1.9])face.bar(t,h/2,.12,.18,h,post,face.SIDES);
+    face.bar(0,.55,.065,4,1.1,bath?'tile':'steel',PY);
+    // The iron of a works rusts where the floor is swept with water, not over its whole face.
+    if(factory)for(const [t,l,y] of [[0,4,.05],[-1,.10,.30],[1,.10,.24]] as const)if(!t||!mobile)face.bar(t,t?.1+y/2:y,.075,l,t?y:y*2,'rust',PY);for(const t of [-1.9,1.9])face.bar(t,h/2,.12,.18,h,post,face.SIDES);
     // A high hall gets a second belt where its lower neighbours end.
     if(h>4)face.bar(0,3.3,.09,4,.18,post,PY|NY);
     if(factory){
@@ -142,10 +137,10 @@ function timberWall(kit:Kit,w:Wall,inner:Cell|undefined,outer:Cell|undefined,kin
   kit.box(w.x,h/2,w.z,w.alongX?4:WALL_HALF*2,h,w.alongX?WALL_HALF*2:4,'dark',f0(kit,w));
   posts.add({...w,h},layout.relief.flat?undefined:layout.relief.plane(cx,cz));
   // Whoever is in a lit room sees its paper from behind.
-  dressWall(plate(edgeFrame(kit,cx,cz,dir),2-WALL_HALF),{h:own,letter:lit?'S':letterOf(kit,cx,cz,w.alongX,kind,inner?.section==='room'),stone:kind==='stone',lit:null,variation});
+  dressTimber(plate(edgeFrame(kit,cx,cz,dir),2-WALL_HALF),{h:own,letter:lit?'S':letterOf(kit,cx,cz,w.alongX,kind,inner?.section==='room'),stone:kind==='stone',lit:null,variation});
   if(!w.twoSided)return;
   const ox=cx-w.insideX,oz=cz-w.insideZ;
-  if(other&&!lined(kit,ox,oz))dressWall(plate(edgeFrame(kit,ox,oz,dirOf(w.insideX,w.insideZ)),2-WALL_HALF),{h:other,letter:letterOf(kit,ox,oz,w.alongX,outer!.kind,false),stone:outer!.kind==='stone',lit:shine,variation:variation+3});
+  if(other&&!lined(kit,ox,oz))dressTimber(plate(edgeFrame(kit,ox,oz,dirOf(w.insideX,w.insideZ)),2-WALL_HALF),{h:other,letter:letterOf(kit,ox,oz,w.alongX,outer!.kind,false),stone:outer!.kind==='stone',lit:shine,variation:variation+3});
   if(open&&outer&&openLane(kit.stage,outer))laneCoping(kit,w,h);
 }
 
@@ -177,20 +172,44 @@ export function buildTransoms(kit:Kit){
   kit.level(0);
 }
 
+/** A number for a place and a piece, the same in every night: nothing on a shelf is dealt from a stream that others read. */
+const pick=(x:number,z:number,i:number,n:number)=>((Math.imul(Math.round(x*4)+i*31,73856093)^Math.imul(Math.round(z*4)-i*17,19349663))>>>7)%n;
+/** What was sold in the alley: a counter with its board, and on it jars of dark glass, each filled as high as somebody left it, under wooden lids. */
+function counter(kit:Kit,w:Wall,x:number,z:number){
+  const {box,add,mobile}=kit,n=mobile?6:9,along=(a:number,d:number)=>[x+(w.alongX?a:w.insideX*d),z+(w.alongX?w.insideZ*d:a)] as const,size=(l:number,d:number)=>w.alongX?[l,d] as const:[d,l] as const;
+  const [bw,bd]=size(2.7,.47),[tw,td]=size(2.8,.55),[fw,fd]=size(2.8,.55);box(x,.49,z,bw,.82,bd,'wood');box(x,.06,z,fw,.12,fd,'dark',ALL&~NY);box(x,.97,z,tw,.14,td,'dark');
+  const FOOT=1.04,gap=pick(x,z,9,5);
+  for(let i=0;i<5;i++){
+    // One is missing, and none stands quite in line.
+    if(i===gap)continue;const big=pick(x,z,i,3),r=.115+big*.017,h=.30+pick(x,z,i+5,4)*.045,full=h*(.35+pick(x,z,i+11,5)*.12),[px,pz]=along((i-2)*.49+(pick(x,z,i+3,7)-3)*.012,-.02+(pick(x,z,i+7,5)-2)*.022);
+    add(new THREE.CylinderGeometry(r-.012,r-.02,full,n).translate(px,FOOT+full/2+.004,pz),'wood');
+    add(new THREE.LatheGeometry([[r-.01,0],[r,.03],[r,h*.78],[r*.74,h]].map(([a,y])=>new THREE.Vector2(a,y)),n).translate(px,FOOT+.002,pz),'glass');
+    add(new THREE.CylinderGeometry(r*.80,r*.84,.045,n).translate(px,FOOT+h+.022,pz),'wood');if(!mobile)add(new THREE.CylinderGeometry(.018,.026,.035,5,1).translate(px,FOOT+h+.06,pz),'dark');
+  }
+}
+/** A boiler on a foot of its own: sheet iron in three rounds, and a hoop over each seam where the rust came through. */
+function boiler(kit:Kit,x:number,z:number,alongX:boolean){
+  const {cylinder,box}=kit;cylinder(x,.06,z,.34,.12,'concrete');cylinder(x,1.13,z,.28,2.02,'steel');for(const y of [.2,.78,1.46,2.1])cylinder(x,y,z,.295,.055,'rust');cylinder(x,2.2,z,.2,.14,'steel',.28);
+  box(x,1.12,z,alongX?.8:.45,.09,alongX?.45:.8,'steel');
+}
+/** A trough of the bath house: the water lies a hand below its rim. */
+function trough({box}:Kit,x:number,z:number,alongX:boolean){
+  const at=(a:number,d:number,y:number,l:number,h:number,t:number,m:'tile'|'water',faces=ALL&~NY)=>box(x+(alongX?a:d),y,z+(alongX?d:a),alongX?l:t,h,alongX?t:l,m,faces);
+  at(0,0,.38,1.6,.76,.5,'tile');at(0,0,.815,1.48,.015,.38,'water',PY);for(const s of [-1,1]){at(0,s*.22,.835,1.6,.15,.06,'tile');at(s*.77,0,.835,.06,.15,.38,'tile');}
+}
 /** Counters, drums and basins that stand against the walls of their wing. */
 export function buildWallFittings(kit:Kit){
-  const {layout,hotel,mountain,parallel,circus,mobile,add,box,cylinder,block}=kit;
+  const {layout,hotel,mountain,parallel,circus,block}=kit;
   // What closes a long view belongs to somebody else, and in a lining there is no room.
   const ends=new Set(layout.plan.ends.map(e=>(e.x*4+DIR[e.dir][0]*2)+','+(e.z*4+DIR[e.dir][1]*2)));
   for(const w of circus||parallel||mountain||hotel?[]:layout.walls){if(w.open||w.twoSided||Math.abs(Math.round((w.x+w.z)/2))%7!==0||ends.has(w.x+','+w.z)||lined(kit,...insideOf(w)))continue;const x=w.x+w.insideX*.35,z=w.z+w.insideZ*.35,kind=w.kind;
     kit.stand(...insideOf(w));
     if(kind==='shop'){
-      box(x,.52,z,w.alongX?2.8:.55,1.04,w.alongX?.55:2.8,'wood');block(x,z,w.alongX?2.8:.55,w.alongX?.55:2.8,1.04);
-      for(let j=-2;j<=2;j++){const px=x+(w.alongX?j*.47:0),pz=z+(w.alongX?0:j*.47);add(new THREE.CylinderGeometry(.14,.14,.42,mobile?6:9,1,true).translate(px,1.28,pz),'glass');add(new THREE.CylinderGeometry(.15,.15,.035,mobile?6:9).translate(px,1.5,pz),'gold');box(px,1.1,pz,.2,.07,.2,(['candyRed','candyYellow','candyBlue','candyPink'] as const)[(j+2)%4]);}
+      counter(kit,w,x,z);block(x,z,w.alongX?2.8:.55,w.alongX?.55:2.8,1.04);
     }else if(kind==='factory'||kind==='cistern'){
-      cylinder(x,1.1,z,.28,2.2,'rust');cylinder(x,2.25,z,.31,.1,'steel');box(x,1.1,z,w.alongX?.8:.45,.12,w.alongX?.45:.8,'steel');block(x,z,.65,.65,2.3);
+      boiler(kit,x,z,w.alongX);block(x,z,.65,.65,2.3);
     }else if(kind==='bath'){
-      box(x,.45,z,w.alongX?1.6:.5,.9,w.alongX?.5:1.6,'tile');box(x,.91,z,w.alongX?1.4:.42,.015,w.alongX?.42:1.4,'water');block(x,z,w.alongX?1.6:.5,w.alongX?.5:1.6,.93);
+      trough(kit,x,z,w.alongX);block(x,z,w.alongX?1.6:.5,w.alongX?.5:1.6,.93);
     }
   }
   kit.level(0);

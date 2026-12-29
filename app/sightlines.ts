@@ -7,7 +7,9 @@
 export type SightWall={x:number;z:number;alongX:boolean};
 export type SightDoor={spec:{x:number;z:number;alongX:boolean};progress:number};
 export type SightLayer={cells:readonly {x:number;z:number}[];walls:readonly SightWall[];doors?:readonly SightDoor[];/** Unlisted neighbours are solid. */enclosed:boolean};
-export type SightLink={from:number;to:number;cells:readonly {x:number;z:number}[];/** The other storey only closes this one off: its slab and the edges of it show, and nothing beyond. */slab?:boolean};
+export type SightLink={from:number;to:number;cells:readonly {x:number;z:number}[];/** The other storey only closes this one off: its slab and the edges of it show, and nothing beyond. */slab?:boolean;
+ /** The other storey is nothing but the upper half of the same air. Nobody stands there and no beam is followed into it: what
+  * arrives below arrives there too, see `hangs`. */loft?:boolean};
 const SIZE=4;
 export class Sightlines{
  readonly minX:number;readonly minZ:number;readonly columns:number;readonly rows:number;readonly layers:number;
@@ -17,7 +19,7 @@ export class Sightlines{
  lost=true;
  private readonly area:number;private readonly east:Uint16Array;private readonly south:Uint16Array;private readonly doors:SightDoor[]=[];
  /** Per cell the cell of another storey: seen through when 0 or more, −2 − index when only its slab shows. */
- private readonly links:Int32Array;private readonly sky:Uint8Array;
+ private readonly links:Int32Array;private readonly sky:Uint8Array;private readonly loft:Uint8Array;
  // Interval arriving through a west/east edge (0–3) and through a north/south edge (4–7): left x, left z, right x, right z.
  private readonly beam:Float32Array;private readonly has:Uint8Array;private readonly queued:Uint8Array;private readonly queue:Int32Array;private touched:Int32Array;private touchedCount=0;
  private more:{each(visit:(x:number,z:number)=>void):void}|null=null;
@@ -33,7 +35,7 @@ export class Sightlines{
   for(const l of layers)for(const c of l.cells){x1=Math.min(x1,c.x);x2=Math.max(x2,c.x);z1=Math.min(z1,c.z);z2=Math.max(z2,c.z);}
   this.minX=x1-margin;this.minZ=z1-margin;this.columns=x2-x1+1+margin*2;this.rows=z2-z1+1+margin*2;this.layers=layers.length;
   const area=this.area=this.columns*this.rows,total=area*this.layers;
-  this.seen=new Uint8Array(total);this.near=new Uint8Array(total);this.east=new Uint16Array(total);this.south=new Uint16Array(total);this.links=new Int32Array(total).fill(-1);this.sky=new Uint8Array(total);
+  this.seen=new Uint8Array(total);this.near=new Uint8Array(total);this.east=new Uint16Array(total);this.south=new Uint16Array(total);this.links=new Int32Array(total).fill(-1);this.sky=new Uint8Array(total);this.loft=new Uint8Array(total);
   this.beam=new Float32Array(total*8);this.has=new Uint8Array(total);this.queued=new Uint8Array(total);this.queue=new Int32Array(total*4);this.touched=new Int32Array(total);
   layers.forEach((l,k)=>{
    const base=k*area,present=new Uint8Array(area);
@@ -44,7 +46,7 @@ export class Sightlines{
    for(const d of l.doors??[]){this.doors.push(d);this.edge(k,d.spec,this.doors.length+1);}
   });
   this.ajar=new Uint8Array(this.doors.length);this.terraces=terraces;
-  for(const link of links)for(const c of link.cells){const i=this.index(c.x,c.z);if(i<0)continue;const from=link.from*area+i,to=link.to*area+i;if(!link.slab)this.links[from]=to;else if(this.links[from]<0)this.links[from]=-2-to;}
+  for(const link of links)for(const c of link.cells){const i=this.index(c.x,c.z);if(i<0)continue;const from=link.from*area+i,to=link.to*area+i;if(link.loft)this.loft[to]=1;else if(!link.slab)this.links[from]=to;else if(this.links[from]<0)this.links[from]=-2-to;}
  }
  private index(cx:number,cz:number){const i=cx-this.minX,j=cz-this.minZ;return i<0||j<0||i>=this.columns||j>=this.rows?-1:j*this.columns+i;}
  private edge(layer:number,w:SightWall,value:number){
@@ -120,8 +122,8 @@ export class Sightlines{
  get count(){return this.touchedCount;}
  /** Calls back for every visible cell with its table index, layer and grid coordinates. */
  each(visit:(at:number,layer:number,cx:number,cz:number)=>void){for(let t=0;t<this.touchedCount;t++){const at=this.touched[t],layer=Math.floor(at/this.area),cell=at-layer*this.area,i=cell%this.columns;visit(at,layer,i+this.minX,(cell-i)/this.columns+this.minZ);}}
- /** Whether a cell is the upper half of a room that stands on the storey below: light comes up into it, and nobody walks there. */
- hangs(at:number){const below=at-this.area;return below>=0&&this.links[below]===at&&this.links[at]<0;}
+ /** Whether a cell is the upper half of the air that stands on the storey below, and takes its light from there. */
+ hangs(at:number){return this.loft[at]===1;}
  /** How much of a point inside a visible cell the viewer reaches, 0–1, with `soft` metres of penumbra. `dx`,`dz` lead from
   * the viewer to the point in metres. */
  exposure(at:number,dx:number,dz:number,soft:number){return this.through(this.has,this.beam,at,dx,dz,soft);}

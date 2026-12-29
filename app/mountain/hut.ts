@@ -1,7 +1,7 @@
 import {F,L,R,SHOWN,T,U,letters,type P} from './shell.ts';
 import {board,glazed,hollow,reach,surround,type Bay,type Hole,type Works} from './bays.ts';
 
-const LOG=.262;
+const LOG=.32;
 /** Logs laid one on the other: every one bulges a little and throws its shadow on the next. */
 function logs(b:Bay,hole?:Hole){
   const {s,low}=b,[a,z]=reach(b),bulge=Math.min(.055,b.u-b.near-.02),n=Math.round(b.top/LOG);
@@ -39,13 +39,13 @@ function stove(b:Bay){
 }
 /** What climbers leave: a coil of rope, two axes, and the names of their party. */
 function gear(b:Bay){
-  const {s,v,low}=b,u=b.near+.05;logs(b);s.box('wood',0,2.06,u+.02,2.5,.12,.05,F|T|U);s.disc('linen',-.80,1.58,u-.006,.27,low?8:14,.17);s.disc('rope',-.76,1.55,u-.016,.24,low?8:14,.19);s.box('steel',-.80,2.02,u-.02,.03,.03,.07,SHOWN);
+  const {s,v,low}=b,u=b.near+.05;logs(b);s.box('wood',0,2.06,u+.02,2.5,.12,.05,F|T|U);s.disc('linen',-.80,1.58,u-.006,.27,low?8:14,.17);s.disc('planks',-.76,1.55,u-.016,.24,low?8:14,.19);s.box('steel',-.80,2.02,u-.02,.03,.03,.07,SHOWN);
   for(const [t,k] of [[.02,.05],[.34,-.04]] as const){s.bar('wood',[t+k,1.06,u],[t,1.98,u],.018,5);board(s,'steel',[t-.20,1.90,u-.005],[t+.16,1.99,u-.005],.045,.02);}
   s.box('planks',.98,1.55,u+.02,.56,.72,.03,F|T|U|L|R);for(let i=0;i<(low?2:4);i++)s.quad('linen',...([[.75+(v>>i&1)*.03,1.27+i*.155,u],[1.17,1.26+i*.155,u],[1.17,1.37+i*.155,u],[.75+(v>>i&1)*.03,1.38+i*.155,u]] as [P,P,P,P]));
 }
 /** 登山届: the board with the slips of those who went up. */
 function register(b:Bay){
-  const {s,v,low}=b,u=b.near+.05,h:Hole=[-.85,.85,1.05,2.02];logs(b);s.face('planks',-.85,.85,1.05,2.02,u+.02);surround(s,'wood',h,u+.01,.08,.07);letters(s,'入山'.slice(0,1),-.58,1.66,u+.008,.30);letters(s,'山',-.58,1.32,u+.008,.30);
+  const {s,v,low}=b,u=b.near+.05,h:Hole=[-.85,.85,1.05,2.02];logs(b);s.face('planks',-.85,.85,1.05,2.02,u+.02);surround(s,'wood',h,u+.01,.08,.07);letters(s,'入',-.58,1.66,u+.008,.30);letters(s,'山',-.58,1.32,u+.008,.30);
   const n=low?3:7;for(let i=0;i<n;i++){const t=-.22+(i%4)*.29,y=1.72-Math.floor(i/4)*.42,k=((v>>i*2)&3)*.012;s.quad('linen',[t-.11+k,y-.17,u+.006],[t+.11+k,y-.17,u+.006],[t+.11,y+.16,u+.006],[t-.11,y+.16,u+.006]);if(!low)s.box('black',t,y+.05,u+.002,.13,.012,.002,F);}
 }
 export const HUT:Works={style:'hut',post:'wood',quiet,frame:timber,

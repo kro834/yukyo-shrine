@@ -20,8 +20,6 @@ const BEYOND=40,EVERY=4;
 const SLICE=4;
 /** Rows of texels, and cells full of questions to the night, that are done without looking at the clock. */
 const ROWS=64,ASK=8;
-/** The whole sky, as the map writes it. */
-const OPEN_SKY=DataUtils.toHalfFloat(1);
 type Hue=readonly [number,number,number];
 type Blocks=Map<number,Float32Array>;
 /** A difference on its way in. `lamp` is −1 for a door; otherwise the lamp goes `from` one power `to` another. */
@@ -90,37 +88,53 @@ export class LampField{
    yield;
   }
   for(let i=0;i<lamps.length;i++){this.cast(i,this.power[i],shed(this.power[i],this.hues[i]),this.blocks);yield;}
-  for(const [at,block] of this.blocks){this.resolve(at,block);yield;}
+  for(const at of new Set([...this.blocks.keys()].map(k=>this.foot(k)))){this.column(at);yield;}
   yield* this.sky(night?1:0);if(night)yield* this.night(night);yield* this.wear();for(let i=0;i<lamps.length;i++)if(!this.power[i]){this.shade(i);yield;}
  }
- /** The height, over the floor of its storey, at which the virtual lamp of a cell is exact: the chest of whoever stands there.
-  * The upper half of a high room keeps to the floor the room stands on. Its walls run on from one storey of the map into the
-  * other, and with a height of its own the lamps between which a wall lies would weigh more there: a straight bright edge. */
- private exact(at:number,layer:number){return EYE-(this.sight.hangs(at)?this.floors[layer]-this.floors[layer-1]:0);}
+ /** The storey on which the air over a cell stands. */
+ private foot(at:number){while(this.sight.hangs(at))at-=this.area;return at;}
+ /** Works out what the shader reads in a cell and in all the air above it. A wall that runs on from one storey of the map into
+  * the next is lit by the same lamps from the same places: every other answer up there is a straight edge across the wall. */
+ private column(foot:number){
+  const {scratch,area,floors,sight,blocks,fades}=this,total=area*this.layers;scratch.fill(0);let layer=Math.floor(foot/area),eye=EYE;
+  for(let at=foot;;){
+   const own=blocks.get(at);if(own)for(let o=0;o<own.length;o++)scratch[o]+=own[o];
+   for(const f of fades){const change=f.change.get(at);if(change)for(let o=0;o<change.length;o++)scratch[o]+=change[o]*f.share;}
+   this.resolve(at,scratch,eye);at+=area;if(at>=total||!sight.hangs(at))return;
+   // The same lamps, measured from the next floor.
+   const rise=floors[layer+1]-floors[layer];layer++;eye-=rise;for(let o=0;o<scratch.length;o+=CHANNELS)scratch[o+3]-=scratch[o]*rise;
+  }
+ }
  private layerOf(floor:number){return Math.min(floor>9?2:floor>4?1:0,this.layers-1);}
  /** Adds what one lamp sheds through the walls and doors as they stand now: `power` for the direction, `colour` in light. */
  private cast(index:number,power:number,colour:Hue,into:Blocks){
   if(!power&&!colour[0]&&!colour[1]&&!colour[2])return;
   if(this.stand(index))this.sight.each((at,l,cx,cz)=>this.pour(index,power,colour,at,l,cx,cz,into,false));
  }
- /** Looks from a lamp. From exactly on the border of two cells the flood would only leave through one of them. */
- private stand(index:number){const {sight}=this,lamp=this.lamps[index];sight.look(lamp.x+.01,lamp.z+.01,this.layerOf(lamp.floor),LAMP_REACH);return !sight.lost;}
+ /** Looks from a lamp. From exactly on the border of two cells the flood would only leave through one of them. A lamp under the
+  * ceiling of a high hall shines into the air of the whole hall: counted to the upper storey alone, it would light the walls
+  * down to a ruler at 4.62 m and leave the floor below it dark. */
+ private stand(index:number){
+  const {sight,lamps}=this,lamp=lamps[index],cell=(Math.round((lamp.z+.01)/SIZE)-sight.minZ)*sight.columns+Math.round((lamp.x+.01)/SIZE)-sight.minX;let layer=this.layerOf(lamp.floor);while(layer&&sight.hangs(layer*this.area+cell))layer--;
+  sight.look(lamp.x+.01,lamp.z+.01,layer,LAMP_REACH);return !sight.lost;
+ }
  /** What a lamp sheds into one cell; with `change` only what it sheds there since the sight was told to keep its last look. */
  private pour(index:number,power:number,colour:Hue,at:number,l:number,cx:number,cz:number,into:Blocks,change:boolean){
   const lamp=this.lamps[index],{sight,texels,floors,ground,width}=this,step=SIZE/texels,R2=LAMP_REACH*LAMP_REACH,under=this.under[index];
-  const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);const eye=this.exact(at,l);
+  const flatH=lamp.y-floors[l],x0=cx*SIZE-SIZE/2+step/2-lamp.x,z0=cz*SIZE-SIZE/2+step/2-lamp.z,row=((cz-sight.minZ)*width+cx-sight.minX)*texels;let block=into.get(at);
   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
    const dx=x0+i*step,dz=z0+j*step,flat=dx*dx+dz*dz;if(flat>R2)continue;
    const window=1-(flat/R2)**2,seen=(sight.seen[at]?sight.exposure(at,dx,dz,.3):0)-(change?sight.exposedBefore(at,dx,dz,.3):0);if(change?Math.abs(seen)<1e-6:seen<=0)continue;
    if(!block)into.set(at,block=this.spare.pop()?.fill(0)??new Float32Array(texels*texels*CHANNELS));
    // Uphill of the texel a lamp hangs higher over it than over its own feet.
-   const h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-eye)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
+   const h=ground?flatH+under-ground[row+j*width+i]:flatH,k=seen*window*window/(flat+(h-EYE)**2+LAMP_SOFTNESS**2),w=power*k,o=(j*texels+i)*CHANNELS;
    block[o]+=w;block[o+1]-=w*dx;block[o+2]-=w*dz;block[o+3]+=w*h;block[o+4]+=k*colour[0];block[o+5]+=k*colour[1];block[o+6]+=k*colour[2];
   }
  }
- /** Turns the sums of one cell into the virtual lamp the shader reads. */
- private resolve(at:number,block:ArrayLike<number>){
-  const {texels,width,height,light,tint}=this,layer=Math.floor(at/this.area),cell=at-layer*this.area,ci=cell%this.sight.columns,cj=(cell-ci)/this.sight.columns,half=(v:number)=>DataUtils.toHalfFloat(Math.max(-60000,Math.min(60000,v))),eye=this.exact(at,layer);
+ /** Turns the sums of one cell into the virtual lamp the shader reads. It is exact at one height over the floor of the storey:
+  * at the chest of whoever stands there. */
+ private resolve(at:number,block:ArrayLike<number>,eye:number){
+  const {texels,width,height,light,tint}=this,layer=Math.floor(at/this.area),cell=at-layer*this.area,ci=cell%this.sight.columns,cj=(cell-ci)/this.sight.columns,half=(v:number)=>DataUtils.toHalfFloat(Math.max(-60000,Math.min(60000,v)));
   for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
    const o=(j*texels+i)*CHANNELS,w=block[o],p=(layer*height*width+(cj*texels+j)*width+ci*texels+i)*4;if(w<=1e-5){light[p]=light[p+1]=light[p+2]=light[p+3]=0;continue;}
    const x=block[o+1]/w,z=block[o+2]/w,h=block[o+3]/w,strength=w*(x*x+z*z+(h-eye)**2+LAMP_SOFTNESS**2);
@@ -141,10 +155,9 @@ export class LampField{
    }
   }}
  }
- /** Moon and sky over the ground storey, for every height at once. A texel beside a wall is mixed with the one behind it, so
-  * the first row behind the wall carries on what lies before it: all of it into the mass of a house; into a room only the
-  * height of the shadow, and to the south, where the light under the eaves ends at the wall, its upper bound as well. Open
-  * sky is never carried under a roof: it would lie on the boards as a bright seam behind every lattice. */
+ /** Moon and sky over the ground storey, for every height at once. The shader never mixes two cells here, but the coping of a
+  * garden wall lies a hand beyond the border of its garden: the first row of texels in the mass of a house carries on what
+  * lies before it. Nothing is ever carried under a roof. */
  private *night(night:Night):Generator<void>{
   const {sight,texels,width,height,light,tint,ground}=this,{columns,rows}=sight,step=SIZE/texels,base=this.layers*height*width*4,here={low:0,high:0,sky:0},most=NIGHT_BOUNDS.most;
   const half=(v:number)=>DataUtils.toHalfFloat(Math.max(NIGHT_BOUNDS.least,Math.min(most,v))),asked=new Uint8Array(columns*rows);
@@ -154,15 +167,17 @@ export class LampField{
    const whole=!asked[cj*columns+ci];if(whole)night.read(cx*SIZE,cz*SIZE,here);else if(++done%ASK===0)yield;
    for(let j=0;j<texels;j++)for(let i=0;i<texels;i++){
     const q=(cj*texels+j)*width+ci*texels+i,p=base+q*4,h=ground![q];if(!whole)night.read(this.minX+(ci*texels+i+.5)*step,this.minZ+(cj*texels+j+.5)*step,here);
-    light[p+1]=half(here.low-h);light[p+2]=half(here.high-h);light[p+3]=DataUtils.toHalfFloat(here.sky);
+    // Where the moon only shines below the boards it does not shine. Said by a border under the floor, the next texel would lift
+    // both borders over the floor on its way to open ground: a pale line along the foot of a wall.
+    const low=here.high<h?Math.max(here.low,h+NIGHT_BOUNDS.indoors):here.low;
+    light[p+1]=half(low-h);light[p+2]=half(here.high-h);light[p+3]=DataUtils.toHalfFloat(here.sky);
     if(here.sky)tint[q*4+3]=Math.round(nightShare(here,h+.02)*255);
    }
   }yield;}
   const copy=(ci:number,cj:number,di:number,dj:number)=>{
-   const a=ci+di,b=cj+dj;if(a<0||b<0||a>=columns||b>=rows||asked[b*columns+a])return;const solid=night.solid(a+sight.minX,b+sight.minZ),run=(d:number)=>d?1:texels;
+   const a=ci+di,b=cj+dj;if(a<0||b<0||a>=columns||b>=rows||asked[b*columns+a]||!night.solid(a+sight.minX,b+sight.minZ))return;const run=(d:number)=>d?1:texels;
    for(let n=0;n<run(dj);n++)for(let m=0;m<run(di);m++){
-    const i=di<0?0:di>0?texels-1:m,j=dj<0?0:dj>0?texels-1:n,from=(cj*texels+j)*width+ci*texels+i,to=from+dj*width+di,f=base+from*4,t=base+to*4;if(!solid&&light[f+3]===OPEN_SKY)continue;
-    light[t+1]=light[f+1];if(solid||dj>0&&!di)light[t+2]=light[f+2];if(solid){light[t+3]=light[f+3];tint[to*4+3]=tint[from*4+3];}
+    const i=di<0?0:di>0?texels-1:m,j=dj<0?0:dj>0?texels-1:n,from=(cj*texels+j)*width+ci*texels+i,to=from+dj*width+di;for(let k=1;k<4;k++)light[base+to*4+k]=light[base+from*4+k];tint[to*4+3]=tint[from*4+3];
    }
   };
   // Straight neighbours last: what stands right before a wall counts for more than what stands round its corner.
@@ -222,12 +237,15 @@ export class LampField{
   const read=(b:Float32Array|undefined)=>b?b[o]*.2126+b[o+1]*.7152+b[o+2]*.0722:0;let sum=read(this.blocks.get(at));for(const f of this.fades)sum+=read(f.change.get(at))*f.share;return Math.max(0,sum);
  }
  private begin(change:Blocks,x:number,z:number,seconds:number,lamp=-1,from=0,to=0){
-  const boxes:Region[]=[],{columns}=this.sight,t=this.texels;
+  const boxes:Region[]=[],{columns}=this.sight,t=this.texels,total=this.area*this.layers;
   for(const [at,block] of change){
    // Most cells around a door see the same lamps as before.
    let peak=0;for(let o=0;o<block.length;o+=CHANNELS)peak=Math.max(peak,Math.abs(block[o]),Math.abs(block[o+4]),Math.abs(block[o+5]),Math.abs(block[o+6]));if(peak<1e-4&&lamp<0){change.delete(at);this.spare.push(block);continue;}
-   const layer=Math.floor(at/this.area),cell=at-layer*this.area,ci=cell%columns,cj=(cell-ci)/columns,b=boxes.find(o=>o.layer===layer);
-   if(!b)boxes.push({layer,x1:ci*t,z1:cj*t,x2:(ci+1)*t,z2:(cj+1)*t});else{b.x1=Math.min(b.x1,ci*t);b.z1=Math.min(b.z1,cj*t);b.x2=Math.max(b.x2,(ci+1)*t);b.z2=Math.max(b.z2,(cj+1)*t);}
+   // The air above changes with it.
+   for(let up=at;up===at||up<total&&this.sight.hangs(up);up+=this.area){
+    const layer=Math.floor(up/this.area),cell=up-layer*this.area,ci=cell%columns,cj=(cell-ci)/columns,b=boxes.find(o=>o.layer===layer);
+    if(!b)boxes.push({layer,x1:ci*t,z1:cj*t,x2:(ci+1)*t,z2:(cj+1)*t});else{b.x1=Math.min(b.x1,ci*t);b.z1=Math.min(b.z1,cj*t);b.x2=Math.max(b.x2,(ci+1)*t);b.z2=Math.max(b.z2,(cj+1)*t);}
+   }
   }
   if(change.size||lamp>=0)this.fades.push({change,boxes,at:0,seconds,share:0,lamp,from,to,x,z});
  }
@@ -265,23 +283,19 @@ export class LampField{
    if(distant&&best<Infinity)this.wait=EVERY;
   }
   if(!this.fades.length||!(dt>0))return false;
-  const {touched,blocks,scratch}=this;touched.clear();
+  const {touched,blocks}=this;touched.clear();
   for(let i=this.fades.length-1;i>=0;i--){
    // Out of sight nothing needs to fade, and a dozen distant lamps must not cost a dozen uploads a frame.
    const f=this.fades[i];f.at=f.seconds>0&&Math.hypot(f.x-viewer.x,f.z-viewer.z)<FAR?Math.min(1,f.at+dt/f.seconds):1;f.share=fadeShare(f.at,f.seconds,f.lamp>=0&&f.to<f.from);
    for(const [at,change] of f.change){
-    touched.add(at);if(f.at<1)continue;const block=blocks.get(at);
+    touched.add(this.foot(at));if(f.at<1)continue;const block=blocks.get(at);
     if(block){for(let o=0;o<block.length;o++)block[o]+=change[o];this.spare.push(change);}else blocks.set(at,change);
    }
    for(const b of f.boxes)noteRegion(this.dirty,b);
    if(f.lamp>=0)this.shade(f.lamp);
    if(f.at>=1)this.fades.splice(i,1);
   }
-  for(const at of touched){
-   const block=blocks.get(at);if(block)scratch.set(block);else scratch.fill(0);
-   for(const f of this.fades){const change=f.change.get(at);if(change)for(let o=0;o<change.length;o++)scratch[o]+=change[o]*f.share;}
-   this.resolve(at,scratch);
-  }
+  for(const at of touched)this.column(at);
   return true;
  }
 }

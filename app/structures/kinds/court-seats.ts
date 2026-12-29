@@ -7,6 +7,7 @@ import type {Placed,Plan,Skin} from '../types.ts';
 import {bellRule,courtHour,type CourtView} from '../water.ts';
 import type {Court,CourtSite} from './court.ts';
 import {depth} from './court-tower.ts';
+import {auditorium} from '../../opera/auditorium.ts';
 
 /** Two rows to a bank, ten seats to a side: a hundred and twenty in three pairs of banks. */
 const ROWS=6,SIDE=10,WIDE=.62,HINGE=.44,TOP=.98;
@@ -50,28 +51,6 @@ function seat(b:ReturnType<typeof bench>,s:Seat,fine:boolean){
     b.quad('dark',f(u-a,h+.03,.38),f(u+a,h+.03,.38),f(u+a,h+.03,-.06),f(u-a,h+.03,-.06));b.quad('dark',f(u-a,h-.02,.38),f(u+a,h-.02,.38),f(u+a,h+.03,.38),f(u-a,h+.03,.38));
   }
 }
-/** The boxes with a light on behind them, by tier: without any the two tiers were a black board in the sky. */
-const TAKEN=[[0,1,3,6],[2,3,5]] as const;
-/** Two tiers of seven boxes over the far gallery. Nobody can get there; it is only that one looks up. */
-function loges(b:ReturnType<typeof bench>,north:number,fine:boolean){
-  const z=north-.7,w=1.96,deep=1.1;
-  for(const [lo,hi] of [[4.6,7.2],[7.4,10]] as const)for(let i=0;i<7;i++){
-    const x=(i-3)*w,l=x-w/2,r=x+w/2,rail=lo+.95,spring=hi-.95,n=fine?4:1;
-    // Breast of the box, swelling a little toward the hall, with a gilt line under the rest.
-    b.quad('dark',[l,lo,z],[r,lo,z],[r,lo+.5,z+(fine?.16:0)],[l,lo+.5,z+(fine?.16:0)]);if(fine){b.quad('dark',[l,lo+.5,z+.16],[r,lo+.5,z+.16],[r,rail,z+.05],[l,rail,z+.05]);b.quad('gold',[l+.12,rail-.14,z+.10],[r-.12,rail-.14,z+.10],[r-.12,rail-.10,z+.10],[l+.12,rail-.10,z+.10]);}
-    b.quad('red',[l,rail,z+(fine?.05:0)],[r,rail,z+(fine?.05:0)],[r,rail,z-.16],[l,rail,z-.16]);
-    b.quad((TAKEN[lo<6?0:1] as readonly number[]).includes(i)?'washiLit':'black',[l,lo,z-deep],[r,lo,z-deep],[r,hi,z-deep],[l,hi,z-deep]);
-    // Posts and a flat arch.
-    b.quad('dark',[l-.09,rail,z],[l+.09,rail,z],[l+.09,hi,z],[l-.09,hi,z]);if(i===6)b.quad('dark',[r-.09,rail,z],[r+.09,rail,z],[r+.09,hi,z],[r-.09,hi,z]);
-    for(let k=0;k<n;k++){const u=(q:number)=>l+.09+(w-.18)*q,y=(q:number)=>n===1?hi-.35:spring+.62*Math.sin(Math.PI*q),q0=k/n,q1=(k+1)/n;b.quad('dark',[u(q0),y(q0),z],[u(q1),y(q1),z],[u(q1),hi,z],[u(q0),hi,z]);if(fine)b.quad('gold',[u(q0),y(q0),z+.02],[u(q1),y(q1),z+.02],[u(q1),y(q1)+.045,z+.02],[u(q0),y(q0)+.045,z+.02]);}
-    if(fine)for(const s of [-1,1]){const u=x+s*(w/2-.10),v=x+s*(w/2-.46),d=z-.12;if(s<0)b.quad('red',[u,rail,d],[u+.20,rail,d],[v,hi,d],[u,hi,d]);else b.quad('red',[u-.20,rail,d],[u,rail,d],[u,hi,d],[v,hi,d]);}
-    // Laid out as one, a tier would be longer than a corridor tile.
-    if(i%3===2)b.done();
-  }
-  const l=-3.5*w-.09,r=-l;for(const [lo,hi] of [[4.6,7.4],[7.4,10.15]] as const){b.quad('dark',[l,lo,z-deep],[l,lo,z],[l,hi,z],[l,hi,z-deep]);b.quad('dark',[r,lo,z],[r,lo,z-deep],[r,hi,z-deep],[r,hi,z]);b.quad('dark',[r,lo,z-deep-.02],[l,lo,z-deep-.02],[l,hi,z-deep-.02],[r,hi,z-deep-.02]);
-    b.quad('dark',[l,hi-.2,z+.06],[r,hi-.2,z+.06],[r,hi,z+.06],[l,hi,z+.06]);b.quad('dark',[l,lo,z-deep],[r,lo,z-deep],[r,lo,z],[l,lo,z]);}
-  b.quad('dark',[l,10.15,z+.06],[r,10.15,z+.06],[r,10.15,z-deep-.02],[l,10.15,z-deep-.02]);
-}
 function* build(kit:Kit,p:Placed,skin:Skin){
   const b=bench(kit,p.centre.x,p.centre.z,p.turn),rows=depth(p),lift=planLift(p.plan),south=rows*2,{fine}=skin;
   // ---- floor: boards that go down and up again; the runner in the aisle is cloth and comes with the seats ----
@@ -89,7 +68,7 @@ function* build(kit:Kit,p:Placed,skin:Skin){
   }
   // Their light is counted from a little above and before the shells, where the first row would catch it.
   for(const s of [-1,1])b.fixture(s*4.1,1.05,south-1.1,'#ffbe78',5);
-  loges(b,-south,fine);b.done();yield;
+  b.done();yield;yield* auditorium(b,rows,fine);
   const all=seatsOf(p),[c]=all.filter(ELEVEN),f=inSeat(c);
   // The one number that can still be read.
   b.quad('gold',f(-.085,.74,-.008),f(.085,.74,-.008),f(.085,.86,-.036),f(-.085,.86,-.036));
@@ -133,7 +112,7 @@ function* folding({scene,placed,fine,finish}:CourtSite):Generator<void,CourtView
     dispose(){mesh.removeFromParent();for(const g of hours)g.dispose();cloth.dispose();}};
 }
 const seats:Court={
-  name:'空の客席',plan:hall(4),plans:[hall(5),hall(4)],top:10.2,tris:{high:8000,phone:4000,crown:700},
+  name:'空の客席',plan:hall(4),plans:[hall(5),hall(4)],top:10.2,tris:{high:13500,phone:6500,crown:6500},
   mark:['............','.##########.','#..........#','............','..########..','.#........#.','............','...######...','..#......#..','............','.....##.....','............'],
   build,rule:bellRule,view:folding,
 };

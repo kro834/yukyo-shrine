@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import {DIR,type Dir,type Garden} from '../corridor-plans.ts';
 import {NY,PY} from '../static-batch.ts';
 import type {Kit} from '../build-kit.ts';
-import {boulder,limb,set} from './court-shapes.ts';
+import {limb,set} from './court-shapes.ts';
 import {edgeFrame} from './frame.ts';
-import {tuft} from './ground-dry.ts';
+import {raiseHotelCourt} from '../hotel/courts.ts';
+import {raiseWell} from '../opera/wells.ts';
 import {Sheet,dealt,joined,squaresOf,survey,type Plot} from './ground-plan.ts';
 /** The courts of the houses that have a roof over everything: the light wells of the opera and those of the hotel. */
 const WELLS=0x5e08b7;
@@ -70,12 +71,9 @@ export function* raiseLight(kit:Kit,garden:Garden,cast:Cast):Generator<void>{
   let n=0;for(const r of joined(plots.flatMap(p=>[...squaresOf(p,2)]),2)){s.level(r,0);s.into(kit,kit.hotel?'parallelTiles':'stone',kit.hotel?1/1.9:.3);if(++n%8===0)yield;}yield;
   const mx=plots.reduce((v,p)=>v+p.x*4,0)/plots.length,mz=plots.reduce((v,p)=>v+p.z*4,0)/plots.length,heart=plots.reduce((a,b)=>Math.hypot(b.x*4-mx,b.z*4-mz)<Math.hypot(a.x*4-mx,a.z*4-mz)-.01?b:a),x=heart.x*4,z=heart.z*4;kit.air='garden';
   if(kit.hotel){
-    // The lamp court of a hotel: a pot with a fern that nobody waters, and the drain beside it.
-    kit.add(set(new THREE.CylinderGeometry(.24,.17,.4,kit.mobile?8:14,1,true),x,.2,z),'parallelPaint');kit.add(set(new THREE.CircleGeometry(.225,kit.mobile?8:14).rotateX(-Math.PI/2),x,.36,z),'earth');
-    for(const g of tuft('fern',.36,.64,random()*6,kit.mobile?3:5,.55))kit.add(set(g,x,.34,z),'foliage');
-    kit.box(x+.9,.008,z+.6,.3,.016,.3,'steel',PY);kit.add(set(boulder(.3,.07,.26,random,6,2),x+.36,-.01,z+.2,random()*6),'earth');
+    yield* raiseHotelCourt(kit,plots,heart,random);
   }else if(garden===cast.chairs){let k=0;for(const seat of cast.seats){chair(kit,seat,random()<.12?(random()-.5)*.7:(random()-.5)*.06);if(++k%4===0){yield;kit.air='garden';}}}
   else if(garden===cast.pipes?.garden){organ(kit,cast.pipes);yield;kit.air='garden';if(plots.length>4)musicStand(kit,x,z,random()*6);}
-  else musicStand(kit,x,z,random()*6);
+  else yield* raiseWell(kit,garden);
   kit.air=null;yield;
 }

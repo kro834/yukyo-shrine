@@ -16,16 +16,19 @@ function dusk(v:number,s:number):Rgb{
   return mixed(base,[.55,.24,.10],band*.75);
 }
 export function* raiseDock(scene:Scene):Generator<void>{
-  const {kit,walls,high,heart}=scene,fine=!kit.mobile,wide=walls.find(w=>w.length>=2&&w.every(b=>b.blind))??walls.find(w=>w.length>=2)??walls[0],top=Math.min(high-.8,10.5);
+  const {kit,walls,high,heart}=scene,fine=!kit.mobile,wide=walls.find(w=>w.length>=2&&w.every(b=>b.blind))??walls.find(w=>w.length>=2)??walls[0],top=Math.min(high-1,12);
   // The evening hangs where nothing stands before it; its bays share one picture.
   if(wide){const cloth=wide.slice(0,4);for(const [i,b] of cloth.entries()){evening(kit,b,i*4,cloth.length*4,b.narrow?Math.min(top,7):top);yield;}moon(kit,cloth,high,top);yield;}
+  // Across from it, or wherever there is room, the old pine that belongs behind every stage.
+  const second=high>7.5?walls.filter(w=>w!==wide&&w.length>=2).sort((a,b)=>+(b[0].d===(wide?.[0].d??0)^1)-+(a[0].d===(wide?.[0].d??0)^1)||b.length-a.length)[0]:undefined;
+  if(second){pine(kit,second.slice(0,3),second.every(b=>b.blind&&!b.narrow)?.5:4,Math.min(high-.9,10));yield;}
   let n=0;
   for(const w of walls){
-    if(w===wide)continue;
+    if(w===wide||w===second)continue;
     for(const b of w){
       const roll=chance(b.p.x*3+b.d,b.p.z,17);if(b.narrow){n++;continue;}
-      if(!b.blind){if(high>6.5)ropes(kit,b,high,fine);}
-      else if(roll<.62)flats(kit,b,Math.min(high-1.2,5.2+roll*3),n,fine);else ropes(kit,b,high,fine);
+      if(!b.blind){if(high>6.5&&roll<.5)ropes(kit,b,high,fine);}
+      else if(roll<.66)flats(kit,b,Math.min(high-1.2,5.2+roll*3),n,fine);else ropes(kit,b,high,fine);
       n++;yield;
     }
   }
@@ -51,6 +54,25 @@ function moon(kit:Kit,cloth:readonly Bay[],high:number,top:number){
   for(const s of [-.72,.72]){const from=y+Math.sqrt(R*R-(R*s)**2)-.05;f.box(t+s*R,(from+high)/2,u,.03,high-from,.03,'rope');}
   // It is the lamp behind it that makes a moon of it.
   f.fixture(t,y,u-.9,'#e8c792',0,16);
+}
+/** 松羽目: an old pine on a ground of tarnished gold, three storeys wide. One tree grows through all the lengths of the cloth. */
+function pine(kit:Kit,bays:readonly Bay[],low:number,top:number){
+  const U=1.5,W=bays.length*4,H=top-low,fine=!kit.mobile,disc=(x:number,y:number,rx:number,ry:number,z:number,ink:Rgb)=>{
+    const i=Math.max(0,Math.min(bays.length-1,Math.floor((x+W/2)/4))),t=x+W/2-i*4-2,g=new THREE.CircleGeometry(1,fine?14:7).scale(rx,ry,1).translate(t,y,-U+z);bays[i].f.put(dyed(g,()=>ink),'outdoorTimber');};
+  for(const [i,{f}] of bays.entries()){
+    const g=new THREE.PlaneGeometry(4,H,fine?4:2,fine?6:3).translate(0,low+H/2,-U),p=g.getAttribute('position'),c=new Float32Array(p.count*3);
+    for(let k=0;k<p.count;k++){const v=(p.getY(k)-low)/H,s=p.getX(k)+i*4,worn=.75+.25*Math.sin(s*1.7+v*5)*Math.sin(s*.6-v*3);c.set(dyedAt([.40*worn,.245*worn,.075*worn*(1-.3*v)]),k*3);}
+    g.setAttribute('color',new THREE.BufferAttribute(c,3));f.put(g,'outdoorTimber');f.box(0,top+.05,U+.02,4,.14,.1,'wood',f.IN|NY|PY);f.box(0,low-.05,U,4,.1,.07,'wood',f.IN|PY|NY);
+    for(const t of fine?[-1.3,1.3]:[0])f.box(t,top+.9,U,.025,1.7,.025,'rope',f.IN|f.LEFT|f.RIGHT);
+  }
+  // The trunk, a thick line that bends twice, then boughs with clouds of needles.
+  const x=(v:number)=>W*(-.12+.16*Math.sin(v*3.6)-.05*v),y=(v:number)=>low+H*(.02+.8*v),n=fine?16:9;
+  for(let i=0;i<n;i++){const v=i/(n-1);disc(x(v),y(v),(.42-.26*v)*(W/9),H*.8/n*.8,.012+i*.0006,[.050,.026,.014]);}
+  const boughs=[[.34,-.27,.50],[.45,.24,.52],[.62,-.22,.70],[.74,.27,.74],[.86,-.10,.87],[.98,.08,.93],[.60,.40,.60],[.52,-.40,.56]] as const;
+  for(const [k,[v,dx,h]] of boughs.entries()){
+    const bx=x(v)+dx*W*.72,by=low+H*h,r=(1.35-.07*k)*Math.min(1,W/11),steps=fine?5:3;for(let i=1;i<steps;i++){const t=i/steps;disc(x(v)+(bx-x(v))*t,y(v)+(by-y(v))*t,.22,.09,.024,[.050,.026,.014]);}
+    for(const [ox,oy,s] of fine?[[0,0,1],[-.62,-.1,.62],[.66,-.06,.58],[.1,.24,.6]]:[[0,0,1.1]])disc(bx+ox*r,by+oy*r,r*s*.86,r*s*.36,.034+k*.003+s*.001,[.016+.008*s,.052+.018*s,.030]);
+  }
 }
 /** Flats lean against the wall one before the other: the last one shows its back, laths, corner blocks and a number. */
 function flats(kit:Kit,{f}:Bay,height:number,n:number,fine:boolean){

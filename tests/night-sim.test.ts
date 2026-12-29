@@ -40,9 +40,10 @@ test('a mask that opens a door towards itself is not held behind the leaf',()=>{
 });
 test('a mask that is called over a rail to where no way leads does not dance on the spot until it forgets',()=>{
  const cells=[{x:20,z:20,kind:'hall' as const},{x:20,z:21,kind:'hall' as const}];for(let x=-6;x<=6;x++)for(let z=-6;z<=6;z++)cells.push({x,z,kind:'hall' as const});
- const rail=[{minX:70,maxX:90,minZ:85.4,maxZ:85.6}],es=new Enemies(cells as never,rail),e=es.actors.find(a=>a.homeFloor===0&&!a.leash)!;es.actors=[e];es.addPatrolTargets([]);let longest=0;
- for(let k=0;k<40;k++){
-  Object.assign(e,{position:{x:80,z:80+k*.1},floor:0,dormant:false,investigate:{x:80,z:94},destinationFloor:0,searchTime:60,searchBranches:0,planIn:k*.13%.9,route:[],waypoint:null,pin:null,stand:null});
+ const rail=[{minX:70,maxX:90,minZ:85.4,maxZ:85.6}],es=new Enemies(cells as never,rail),company=es.actors.filter(a=>a.homeFloor===0&&!a.leash);es.addPatrolTargets([]);let longest=0;
+ for(const e of company)for(let k=0;k<4;k++){
+  es.actors=[e];
+  Object.assign(e,{position:{x:80,z:80+k*.7},floor:0,dormant:false,investigate:{x:80,z:94},destinationFloor:0,searchTime:60,searchBranches:0,planIn:0,route:[],waypoint:null,pin:null,stand:null});
   let from={...e.position},since=0;for(let t=0;t<14&&e.investigate;t+=.05){es.update(.05,{x:-1000,z:-1000},rail);since+=.05;if(Math.hypot(e.position.x-from.x,e.position.z-from.z)>.8){from={...e.position};since=0;}longest=Math.max(longest,since);}
  }
  assert.ok(longest<4,`on one spot for ${longest.toFixed(1)} s`);

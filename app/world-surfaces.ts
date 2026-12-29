@@ -49,7 +49,9 @@ export function dressSurfaces({stage,mats,anisotropy,mobile,lit,lampUniforms,flo
   const interior=(id:string,targets:THREE.MeshStandardMaterial[],normalStrength:number,tint:string)=>surfaces.add('/materials/interior/'+id+'/'+id+'_diff_1k.jpg',targets,{tint,normal:'/materials/interior/'+id+'/'+id+'_nor_gl_1k.jpg',roughness:'/materials/interior/'+id+'/'+id+'_rough_1k.jpg',normalStrength,lowSize:256});
   interior('decrepit_wallpaper',[mats.paper],.35,'#d7cdb9');
   interior('tatami_mat',[mats.tatami],.45,'#d2c8a7');
-  mats.rust.color.set('#d0b8a3');photographic('rust_coarse_01',[mats.rust,mats.roofMetal],undefined,false,.7);
+  mats.rust.color.set(stage==='abyss'?'#74685f':'#d0b8a3');photographic('rust_coarse_01',[mats.rust,mats.roofMetal],undefined,false,.7);
+  // The jars of the old shops are the glass of medicine bottles, not of a window.
+  if(!parallel&&!mountain&&!hotel){mats.glass.color.set('#41392a');mats.glass.opacity=.55;}
   mats.pavement.color.set('#9caaa4');
   photographic('cobblestone_floor_001',[mats.pavement],undefined,true,.9);
   photographic('concrete_floor_worn_001',[mats.concrete],gothic?'#898893':'#c1c1b7',false,.7);

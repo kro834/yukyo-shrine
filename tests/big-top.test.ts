@@ -3,10 +3,11 @@ import test from 'node:test';
 import {UNDER_CANVAS} from '../app/corridor-plans.ts';
 import {raiseBigTop} from '../app/house/big-top.ts';
 import {bays} from '../app/house/big-top-backstage.ts';
-import {programme} from '../app/house/big-top-ring.ts';
+import {programme,raiseCrossings} from '../app/house/big-top-ring.ts';
+import {ARCH,raiseRigging} from '../app/house/big-top-rigging.ts';
 import {SEATS,dollsAt} from '../app/house/big-top-seats.ts';
 import {billPicture,billText} from '../app/house/big-top-bills.ts';
-import {circusCentral} from '../app/circus-scenery.ts';
+import {circusCentral,circusRoofHeight} from '../app/circus-scenery.ts';
 import type {Obstacle} from '../app/movement.ts';
 import {SPAWN} from '../app/shrine-layout.ts';
 import {segmentBlocked} from '../app/shrine-gameplay.ts';
@@ -77,7 +78,8 @@ test('nothing over a way is lower than 3.2 m, everything stays under the cloth, 
       for(const v of [...p.min,...p.max])assert.ok(Number.isFinite(v),p.material);assert.ok(circusCentral((p.min[0]+p.max[0])/2,(p.min[2]+p.max[2])/2)&&p.max[1]<12);
       // Tall pieces are never hidden by a wall; everything else is, tile by tile.
       if(p.max[1]<=3.4)assert.ok(Math.max(p.max[0]-p.min[0],p.max[2]-p.min[2])<=7.9,`${p.material} is longer than a tile`);
-      if(p.min[1]>=3.15)continue;
+      // Over the heads, or paint on the boards.
+      if(p.min[1]>=3.15||p.max[1]<.012)continue;
       for(let x=Math.round(p.min[0]/4)-1;x<=Math.round(p.max[0]/4)+1;x++)for(let z=Math.round(p.min[2]/4)-1;z<=Math.round(p.max[2]/4)+1;z++){
         // A lined way is narrower than its cell, and so is where its bills hang.
         const lined=layoutOf('circus',seed).narrows.some(n=>n.x===x*4&&n.z===z*4),free=lined?1.2:1.72;
@@ -86,4 +88,17 @@ test('nothing over a way is lower than 3.2 m, everything stays under the cloth, 
     }
     assert.ok(r.total<(mobile?22000:30000),`${seed}: ${r.total} triangles`);assert.ok(r.slices>40);assert.equal(r.lamps.length,0,'no light of its own');
   }
+});
+test('the first picture: the arch stands clear of the screen and of the lamp before it, and the circle goes on over the alleys',()=>{
+  // Seen from the start, a thing at z hides everything lower than this at the arch.
+  const at=-14.46,hidden=(y:number,z:number)=>EYE+(y-EYE)*(SPAWN.z-at)/(SPAWN.z-z),height=ARCH.width*352/1024;
+  assert.ok(ARCH.low>hidden(2.28,2),'the turning screen stands before the arch');
+  // The lowest stroke of the name lies 222 of 352 points under the top of the picture; the lamp ends 3.62 m above the floor.
+  assert.ok(ARCH.low+height*(1-222/352)>hidden(3.62,0),'the lamp hangs before the name');
+  for(const mobile of [false,true]){
+    const arch=raised('circus',17,raiseRigging,{mobile}).pieces.filter(p=>p.material==='circusBill'&&p.max[0]-p.min[0]>5);
+    assert.equal(arch.length,2);for(const p of arch)assert.ok(Math.abs(p.min[1]-ARCH.low)<.01&&p.max[1]<circusRoofHeight(0,at)-.65,'the arch touches the cloth');
+  }
+  const paint=raised('circus',17,raiseCrossings).pieces;assert.equal(paint.length,36);
+  for(const p of paint){assert.ok(p.min[1]>.004&&p.max[1]<.012);const r=Math.hypot((p.min[0]+p.max[0])/2,(p.min[2]+p.max[2])/2);assert.ok(Math.abs(r-9.3)<.1);assert.ok(Math.min(Math.abs(p.min[0]+p.max[0]),Math.abs(p.min[2]+p.max[2]))/2<2);}
 });

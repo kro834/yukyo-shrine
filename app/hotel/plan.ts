@@ -39,7 +39,7 @@ function settle(layout:Layout,seed:number):HotelPlan{
   const grid=layout.grid,sides=new Map<string,Side>(),gardens=new Set(layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>key(x,z)))),lined=new Set(layout.narrows.map(n=>key(Math.round(n.x/4),Math.round(n.z/4)))),ends=new Set(layout.plan.ends.map(e=>sideKey(e.x,e.z,e.dir)));
   // The cage of the lift stands behind its walls, and structures reach under the ground of their neighbours.
   const solid=(x:number,z:number)=>!grid.has(key(x,z))&&!gardens.has(key(x,z))&&(layout.structures?.at(x,z)??-1)<0;
-  const add=(x:number,z:number,dir:Dir,role:Role,mode:Mode,tall=0)=>{const c=grid.get(key(x,z));if(!c||c.section==='structure'||hotelShaftCell(c)||sides.has(sideKey(x,z,dir)))return;
+  const add=(x:number,z:number,dir:Dir,role:Role,mode:Mode,tall=0)=>{const c=grid.get(key(x,z));if(!c||hotelShaftCell(c)||sides.has(sideKey(x,z,dir)))return;if(c.section==='structure'){role='end';mode='flat';}
     sides.set(sideKey(x,z,dir),{cx:x,cz:z,dir,area:hotelArea(c.kind),role,mode,lined:false,room:c.section==='room',bay:'',lit:false,h:hotelRoomHeight(c.kind),tall,ends:['in','in'],posts:[]});};
   for(const d of layout.doors){if(d.floor)continue;for(const s of [-1,1]){const x=Math.round((d.x+(d.alongX?0:s*2))/4),z=Math.round((d.z+(d.alongX?s*2:0))/4);add(x,z,d.alongX?s>0?3:2:s>0?1:0,'door','flat');}}
   for(const w of layout.walls){

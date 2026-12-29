@@ -9,7 +9,7 @@
  .ring .spot{position:absolute;display:grid;place-items:center;width:var(--d);height:var(--d);min-width:0;min-height:0;margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);padding:0;border:0;border-radius:50%;background:none;color:inherit;font:inherit;letter-spacing:0;pointer-events:none;appearance:none;-webkit-appearance:none;outline:0;transition:opacity .16s,visibility 0s}
  .ring .spot[data-off],.ring[data-shown=ready] .spot:not([data-slot=menu]),.ring[data-shown=ready] .stick,.ring:not([data-wheel]) .petal{opacity:0;visibility:hidden;transition:opacity .16s,visibility 0s .16s}
 
- /* A thin ground lets the night through; the dark line round gold and words is what holds on snow and lamplight. */
+ /* A thin ground lets the night through; the dark line round gold and words holds on snow and lamplight. */
  .ring .plate{position:absolute;inset:0;border-radius:50%;background:var(--ground);border:1.4px solid var(--gilt);box-shadow:var(--edge);transition:transform var(--t-answer)}
  .ring .seal-word{position:relative;display:flex;align-items:baseline;justify-content:center;font:600 calc(var(--d)*var(--word))/1 var(--serif);white-space:nowrap}.ring :is(.seal-word,.seal-left){-webkit-text-stroke:3px var(--under);paint-order:stroke}
  .ring .seal-word small{font-size:max(12px,.56em);font-weight:600}
@@ -34,13 +34,13 @@
  .ring [data-state=empty] .relic,.ring:not([data-pictures]) [data-state=empty] .seal-word{opacity:.4}
  .ring [data-state=lit]{color:var(--gilt-hi)}.ring [data-state=lit] .plate{border-color:var(--gilt-hi);background:linear-gradient(var(--gilt-veil) 0 0),var(--ground)}
  .ring [data-state=low] .plate{border-color:var(--frost)}
- /* The one gold leaf of the night: 使う, while there is something to use. The worn rim of the sheet stays outside. */
+ /* The one gold leaf of the night: 使う, while there is something to use. Its worn rim stays outside. */
  .ring [data-state=call]{color:var(--on-leaf)}.ring [data-state=call] .plate{border-color:var(--leaf);background:var(--tex-leaf,none) 50%/auto 140%,var(--leaf);box-shadow:var(--edge),inset 0 0 0 2.6px var(--leaf),inset 0 0 0 3.8px var(--on-leaf-line)}.ring [data-state=call] .seal-word{-webkit-text-stroke:0}
 
- /* The thing itself, not a sign for it. Its word stands in until the pictures are there. */
+ /* The thing itself. Its word stands in until the pictures are there. */
  .ring .relic{position:relative;display:none;width:calc(var(--d)*.86);height:calc(var(--d)*.86)}
  .ring[data-pictures] .relic{display:block}.ring[data-pictures] :not(.petal)>.relic+.seal-word{display:none}
- /* On the open wheel three things lie side by side under a moving finger: there the word stays, on the upper rim. */
+ /* On the open wheel three things lie under a moving finger: there the word stays, on the upper rim. */
  .ring[data-pictures] .petal .seal-word{position:absolute;top:-.55em;font-size:max(13px,calc(var(--d)*var(--word)*.66))}.ring[data-pictures] .petal .seal-word small{font-size:1em}.ring[data-mirror] .petal .seal-count{right:auto;left:0}
  .ring .relic[data-relic=mirror]{background-position:100% 0}.ring .relic[data-relic=bell]{background-position:0 50%}.ring .relic[data-relic=ward]{background-position:33.333% 50%}
  .ring .seal-count{position:absolute;right:0;bottom:0;display:grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.75em;background:var(--konshi-0);font:600 12px/1 var(--sans);font-variant-numeric:tabular-nums}
@@ -62,7 +62,7 @@
  .ring[data-wheel] .spot:not(.petal,[data-slot=kit],[data-slot=menu]){opacity:.15}
  .ring[data-wheel] .spot[data-off]{opacity:0}
 
- /* The stick: where the thumb landed, how far it is, and at 76 points the arc that means running. */
+ /* The stick: where the thumb landed, how far it is, and from 76 points the arc of running. */
  .stick{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;transition:opacity .16s}
  .stick-base{position:absolute;inset:-48px auto auto -48px;width:96px;height:96px;border-radius:50%;border:1.4px solid var(--washi);box-shadow:var(--edge),inset 0 0 0 1.5px var(--under);opacity:.5}
  .stick-knob{position:absolute;inset:-26px auto auto -26px;width:52px;height:52px;border-radius:50%;background:var(--ground);border:1.4px solid var(--washi);box-shadow:var(--edge);will-change:transform}
@@ -75,9 +75,10 @@
  .stick[data-near] .stick-run{opacity:.8}.stick[data-run] .stick-run{opacity:1}.stick[data-run] .stick-run>i,.stick[data-run] .stick-run>i::before,.stick[data-run] .stick-run>i::after{border-top-color:var(--gilt-hi)}
  .stick[data-run] .stick-knob{background:linear-gradient(var(--gilt-veil) 0 0),var(--ground)}
 
- /* Held low and left-handed, the goal and the slip change sides with the keys. */
+ /* Held low and left-handed: goal and slip change sides, the place goes under the beads. */
  @container stage (height>=480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-shown]) .place{right:calc(max(var(--safe-r),12px) + 60px)}}
- @container stage (height<480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-mirror]) :is(.goal,.note-card){left:auto;right:calc(max(var(--safe-r),12px) + 8px)}.stage:has(.ring[data-mirror]) .goal{top:57px}}
+ @container stage (height<480px) and (aspect-ratio>=3/4){.stage:has(.ring[data-mirror]) :is(.goal,.note-card){left:auto;right:calc(max(var(--safe-r),12px) + 8px)}
+  .stage:has(.ring[data-mirror]) .place{inset:50px auto auto calc(max(var(--safe-l),12px) - 2px);display:grid;gap:0 .8em}.stage:has(.ring[data-mirror]) .place b{grid-column:1/3}}
 
  /* When the flash or the hour is back, its rim takes the light once. */
  .stage:not([data-still]) .ring :is([data-slot=burst],[data-slot=stop])[data-state=ready] .plate::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--gilt-hi);opacity:0;animation:ring-back .5s ease-out}

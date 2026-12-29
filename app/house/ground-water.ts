@@ -6,12 +6,13 @@ import type {Kit} from '../build-kit.ts';
 import type {MaterialKey} from '../world-materials.ts';
 import {boulder,limb,set} from './court-shapes.ts';
 import {edgeFrame,type EdgeFrame} from './frame.ts';
+import {occupied,raiseWaters} from '../opera/wells.ts';
 import {Sheet,WATER,chance,dealt,joined,squaresOf,survey,type Plot,type Survey} from './ground-plan.ts';
 /** Black water: the moat between the houses and the ponds under the planks, held by stone on every side. */
 const BANKS=0x51ab07,POSTS=0x2f60c3,PONDS=0x4ad91e,REEDS=0x6b3f27;
 /** How far the foot of a stone goes below the ground: deeper than anybody can see through black water. */
 const FOOT=-.42;
-const stoneOf=(kit:Kit):MaterialKey=>kit.stage==='abyss'?'rock':kit.hotel?'parallelTiles':'stone';
+const stoneOf=(kit:Kit):MaterialKey=>kit.stage==='abyss'?'rock':'stone';
 
 /** The surfaces, joined over cells, gardens and bridges that share a level. */
 export function* raiseWater(kit:Kit):Generator<void>{
@@ -104,13 +105,14 @@ export function* raisePosts(kit:Kit):Generator<void>{
   const map=survey(kit.layout),random=dealt(kit,POSTS),set:Plot[]=[];
   for(const p of map.plots.values()){
     if(p.garden.motif!=='moat'||p.bridge||p.deck)continue;const wants=random()<.09,a=random(),b=random(),h=.5+random()*.36,lean=.05+random()*.12,turn=random()*Math.PI*2;
-    if(!wants||set.some(o=>(o.x===p.x||o.z===p.z)&&Math.abs(o.x-p.x)+Math.abs(o.z-p.z)<14||Math.hypot(o.x-p.x,o.z-p.z)<4))continue;set.push(p);
+    if(!wants||set.some(o=>(o.x===p.x||o.z===p.z)&&Math.abs(o.x-p.x)+Math.abs(o.z-p.z)<14||Math.hypot(o.x-p.x,o.z-p.z)<4))continue;set.push(p);if(kit.gothic&&occupied(kit,p))continue;
     const x=p.x*4-1.2+a*2.4,z=p.z*4-1.2+b*2.4,dx=Math.cos(turn)*lean,dz=Math.sin(turn)*lean,sides=kit.mobile?5:7,at=(y:number):[number,number,number]=>[x+dx*(y+.5)/1.3,y,z+dz*(y+.5)/1.3];
     kit.level(p.level);kit.air='garden';
     kit.add(limb([at(-.5),at(h*.6),at(h)],i=>[.095,.088,.07][i],sides,{plank:a},true),'wood');
     if(!kit.mobile){kit.add(limb([at(h*.62),at(h*.62+.05),at(h*.62+.1)],i=>i===1?.112:.094,sides,{coat:'metre'}),'rope');}
     kit.air=null;yield;
   }
+  if(kit.gothic)yield* raiseWaters(kit);
 }
 const FLAGS=5,STRIDE=.74;
 /** Where the stones of a building begin: at a rail, so that whoever leans on it sees the row start at his own feet, and

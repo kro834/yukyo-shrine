@@ -4,17 +4,22 @@ import {STAIRS} from '../annex.ts';
 import {underUpperDeck} from '../ground-clearance.ts';
 import {fieldGround} from '../field-ground.ts';
 import {gothicArch} from '../gothic-architecture.ts';
-import {buildHotelCell} from '../hotel-scenery.ts';
+import {floorOf,raiseHotelCell} from '../hotel/cells.ts';
+import {raiseHotelSides} from '../hotel/lanes.ts';
 import {buildMountainCell} from '../mountain-scenery.ts';
-import {buildParallelCell,parallelHeight,parallelOpen} from '../parallel-world.ts';
+import {layCell} from '../parallel/cells.ts';
+import {parallelHeight,parallelOpen} from '../parallel-world.ts';
 import {buildCircusCell,circusCeiling,circusCentral} from '../circus-scenery.ts';
-import {hotelRoomHeight} from '../hotel-layout.ts';
+import {hotelArea,hotelRoomHeight} from '../hotel-layout.ts';
 import {mountainOutdoor} from '../mountain-plan.ts';
 import {DIR,type Dir} from '../corridor-plans.ts';
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../static-batch.ts';
 import {bench,type Bench} from '../structures/joinery.ts';
 import type {Kit} from '../build-kit.ts';
+import {sconceAt} from '../opera/bays.ts';
+import {hangSconce,hangingLamp} from '../opera/lamps.ts';
 import {openSides} from './bridges.ts';
+import {buildHallCell,hallCell} from './stair-hall.ts';
 import type {MaterialKey} from '../world-materials.ts';
 
 const narrowSets=new WeakMap<object,Set<string>>(),wallSets=new WeakMap<object,Set<string>>(),fieldSets=new WeakMap<object,(x:number,z:number)=>boolean>();
@@ -146,7 +151,7 @@ export function lampPlace(c:Cell,w:Way):readonly [x:number,z:number]{
 /** A lantern on its cord, beside the middle where the ceiling is low and over it where there is room. */
 export function hangLantern(kit:Kit,c:Cell,w:Way,top:number,o:{y?:number;power?:number;middle?:boolean}={}){
   const middle=o.middle??top>=3.8,y=o.y??Math.min(3.4,top-(middle?.66:.68)),power=o.power??(middle?8:7),[u,v]=middle?[0,0]:lampPlace(c,w),x=c.x*4+u,z=c.z*4+v,b=bench(kit,x,z);
-  if(kit.gothic){b.lathe([[.15,-.17],[.11,-.125],[.11,-.125]],y,'gold',8);b.lathe([[.11,-.125],[.11,.125]],y,'light',10);b.lathe([[.18,.13],[.05,.2]],y,'dark',10);b.box(0,(y+.2+top)/2,0,.018,top-y-.2,.018,'dark',ALL&~PY&~NY);b.done();kit.fixture(x,y-.18,z,undefined,0,.10,power);return;}
+  if(kit.gothic){hangingLamp(b,y,top,0,0,!kit.mobile);b.done();kit.fixture(x,y-.18,z,undefined,0,.10,power);return;}
   kit.lantern(x,y,z,false,power);if(top>y+.34)b.box(0,(y+.32+top)/2,0,.02,top-y-.32,.02,'gold',ALL&~PY&~NY);b.done();
 }
 /** Works: a tube in a steel tray over the walk, or a caged lamp on the wall where the ceiling is low. */
@@ -186,7 +191,8 @@ function buildPlanned(kit:Kit,c:Cell){
       if(w.out>=0||s==='bridge')for(const v of [-1,1])b.box(w.out>=0?.04:0,h-.09,v,3.7,.18,.22,'stone',NY|PZ|NZ);
       // Halfway between two lamps, so that every vault frames a pool of light.
       else if(w.run>=0&&((c.x+c.z)%3+3)%3===1&&!underUpperDeck(x-2,x+2,z-2,z+2)&&s!=='torii'){const [ax,,az]=b.at([0,0,2-4*(w.turn&1)]),across=!(w.turn&1);if(borne(kit,ax,az,across))gothicArch(ax,az,across,4,h,add);}}
-    if(lamp&&!w.lined)hangLantern(kit,c,w,h,{middle:h>=3.8});
+    // In front of the house and in the chapel the lamp of a straight piece hangs on its wall.
+    if(lamp&&!w.lined){const side=sconceAt(kit,c.x,c.z);if(side===undefined)hangLantern(kit,c,w,h,{middle:h>=3.8});else hangSconce(kit,c.x,c.z,side);}
   }else if(kind==='cave'){
     const boards=veranda(kit,c),[u,v]=lampPlace(c,w),top=boards?seam(kit,c):Math.min(site.cave.heightAt(x+u,z+v)+.02,h+.9);
     if(boards){
@@ -226,14 +232,15 @@ export function frieze(kit:Kit,c:Cell,h:number){
 
 /** Floor, ceiling, beams and lamp of one ground cell. */
 export function buildCell(kit:Kit,c:Cell){
+  if(hallCell(c)){buildHallCell(kit,c);return;}
   const {stage,seed,layout,hotel,mountain,parallel,circus,gothic,add,box,cylinder,fixture,circusFixture,lantern,site}=kit;
   const {cave,landforms,civic:civicSites}=site,narrow=narrowCells(kit),isFieldCell=fieldCells(kit);
   const drawn=planned(c),way=drawn?wayOf(kit,c):null;
   // What ends at floor level in the cells of these two places is their floor: a bridge has its own, and a steep climb gets treads of the same stuff.
   const bare=drawn&&(c.section==='bridge'||steep(kit,c)),shell=():Kit['add']=>{let floor=false;return !bare?add:(g,m)=>{g.computeBoundingBox();if(Math.abs(g.boundingBox!.max.y-.02)>.04){add(g,m);return;}g.dispose();if(!floor&&c.section!=='bridge')buildTreads(kit,c,m);floor=true;};};
-  if(hotel){buildHotelCell(c,layout.grid,shell(),(x,y,z,color)=>fixture(x,y,z,color,0,.08,4),0,false,c.h>=8);if(way)buildSteps(kit,c,way);return;}
-  if(mountain){buildMountainCell(c,layout.grid,add,(x,y,z,color)=>fixture(x,y,z,color,0,.12,6));return;}
-  if(parallel){buildParallelCell(c,layout.grid,shell(),(x,y,z,color)=>fixture(x,y,z,color,0,.05,6));if(way){buildSteps(kit,c,way);return;}
+  if(hotel){if(bare&&c.section!=='bridge')buildTreads(kit,c,floorOf(hotelArea(c.kind)));raiseHotelCell(kit,c,{open:way?.open,bare,runner:c.section==='bridge'&&!steep(kit,c),ceiling:c.h<8});raiseHotelSides(kit,c.x,c.z);if(way)buildSteps(kit,c,way);return;}
+  if(mountain){buildMountainCell(kit,c);return;}
+  if(parallel){layCell(kit,c);if(way){buildSteps(kit,c,way);return;}
     // Where a lower room opens into this one, the step between the two ceilings would show the void above it.
     const h=parallelHeight(c.kind);if(!parallelOpen(c.kind))for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=layout.grid.get((c.x+dx)+','+(c.z+dz)),low=n&&!parallelOpen(n.kind)?parallelHeight(n.kind):h;if(low<h)box(c.x*4+dx*2.08,(h+low)/2+.08,c.z*4+dz*2.08,dx?.16:4.2,h-low+.16,dx?4.2:.16,'parallelPaint');}
     return;}
@@ -254,8 +261,7 @@ export function buildCell(kit:Kit,c:Cell){
     const underDeck=underUpperDeck(x-2,x+2,z-2,z+2),nearStair=STAIRS.some(s=>x+2>s.minX-.6&&x-2<s.maxX+.6&&z+2>s.minZ-1.5&&z-2<s.maxZ+1.5);
     // Halfway between two arches, so that every vault frames a pool of light.
     if(!nearStair&&Math.abs(c.x+c.z)%4===2){
-      const y=Math.min(c.h-.6,3.65);cylinder(x,y,z,.11,.25,'light');cylinder(x,y+.16,z,.18,.06,'dark');cylinder(x,y-.17,z,.16,.08,'gold');
-      box(x,(y+.19+c.h)/2,z,.018,c.h-y-.19,.018,'dark');fixture(x,y-.18,z,undefined,0,.10);
+      const y=Math.min(c.h-.6,3.65),b=bench(kit,x,z);hangingLamp(b,y,c.h,0,0,!kit.mobile);b.done();fixture(x,y-.18,z,undefined,0,.10);
     }
     return;
   }

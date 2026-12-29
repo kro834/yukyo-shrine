@@ -44,9 +44,11 @@ export function bayPen(kit:Kit,cx:number,cz:number,dir:Dir,{mode,area,h,floor=0,
   const press=mode==='flat'?.28:1,normal:V3=[-dx||0,0,-dz||0];
   const at=(t:number,y:number,d:number):[number,number,number]=>[X+rx*t+dx*(front+d),floor+y,Z+rz*t+dz*(front+d)];
   const pen={
-    kit,cx,cz,dir,area,mode,h,floor,front,press,at,lined,room,tall,plain:kit.mobile,/** How far it goes back. */deep:DEPTH[mode],
+    kit,cx,cz,dir,area,mode,h,floor,front,press,at,lined,room,tall,plain:kit.mobile,/** How far it goes back. */deep:DEPTH[mode] as number,
     /** From the left to the right, from below to above, from the front to the back. */
     box(t0:number,t1:number,y0:number,y1:number,d0:number,d1:number,key:MaterialKey,faces=F){
+      // Below a raised hand nothing comes farther into the way than the wall that a body stops at.
+      if(y0<2.8)d0=Math.max(d0,lined?-.006:-.022);if(d1<=d0)d1=d0+.004;
       const t=(t0+t1)/2,u=front+(d0+d1)/2,w=t1-t0,d=d1-d0;if(w<=0||y1-y0<=0)return;kit.box(X+rx*t+dx*u,floor+(y0+y1)/2,Z+rz*t+dz*u,dx?d:w,y1-y0,dx?w:d,key,map(faces));
     },
     /** Paper by the metre. The pattern runs through from bay to bay. */

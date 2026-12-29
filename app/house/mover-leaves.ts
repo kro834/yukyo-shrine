@@ -148,12 +148,14 @@ const MOON=BEGIN+` float mvArris=0.0;
    vec2 d=(at-vec2(0.0,${1.72.toFixed(2)}))/.34;float r=length(d),soft=max(mvFoot/.34,.004),disc=1.0-smoothstep(1.0-soft,1.0+soft,r);
    if(r<1.12){
     float share=.10+.90*phase,edge=(1.0-2.0*share)*sqrt(max(0.0,1.0-d.y*d.y)),lit=disc*smoothstep(-soft,soft,d.x-edge+.012*(mvNoise(at*90.0)-.5));
-    // Leaf metal comes in squares that overlap a little and never lie quite flat.
-    vec2 q=at/.106+vec2(.5,.27),id=floor(q),f=abs(fract(q)-.5);float seam=smoothstep(.470,.495,max(f.x,f.y)+.018*mvNoise(at*70.0)),tilt=mvHash(id+phase*37.0),rub=mvNoise(at*17.0+phase*11.0)*.6+mvNoise(at*61.0)*.4,bare=smoothstep(.66,.80,rub+.10*seam);
-    vec3 metal=front>0.0?mvMoon*(.74+.30*tilt+.14*seam):mix(mvTarnish*(.62+.34*tilt),vec3(.030,.034,.044),smoothstep(.38,.74,mvNoise(at*5.0-phase*13.0)*.7+rub*.3));
-    float keep=lit*(1.0-.8*bare);diffuseColor.rgb=mix(diffuseColor.rgb,metal,keep);mvMetal=mix(mvMetal,front>0.0?.42:.36,keep);mvRough=mix(mvRough,(front>0.0?.36:.50)+.14*tilt,keep);mvBend=mix(mvBend,(vec2(tilt,mvHash(id.yx+5.0))-.5)*.16,keep);
+    // Leaf metal is laid in squares, but what one sees is the moon: the joints are hairlines, the squares differ by a breath, and
+    // where the metal has rubbed off, the loss follows the hands and the damp and never the squares.
+    vec2 q=at/.106+vec2(.5,.27),id=floor(q),f=abs(fract(q)-.5);float seam=(1.0-smoothstep(.0,.012+mvFoot/.106,.5-max(f.x,f.y)))*(1.0-smoothstep(.0015,.006,mvFoot)),tilt=mvHash(id+phase*37.0),seas=mvNoise(at*7.0+phase*5.0)*.62+mvNoise(at*19.0-phase*3.0)*.38,rub=mvNoise(at*11.0+phase*11.0)*.50+mvNoise(at*43.0)*.30+mvNoise(at*131.0)*.20,bare=smoothstep(.64,.82,rub);
+    // Seas like clouds and a brighter limb: a ball of light, not a disc cut from foil. Behind it the same moon in old silver.
+    float body=(1.10-.34*smoothstep(.42,.74,seas)+.10*smoothstep(.4,1.0,r)+.05*(tilt-.5))*(1.0+.10*seam);vec3 metal=front>0.0?mvMoon*body*.92:mvTarnish*mix(vec3(1.0),vec3(.80,.84,.92),seas)*body*.66;
+    float keep=lit*(1.0-.45*bare);diffuseColor.rgb=mix(diffuseColor.rgb,metal,keep);mvMetal=mix(mvMetal,front>0.0?.42:.36,keep);mvRough=mix(mvRough,(front>0.0?.44:.54)+.10*seas,keep);mvBend=mix(mvBend,(vec2(tilt,mvHash(id.yx+5.0))-.5)*.035,keep);
     // The dark of the moon: a breath of silver and a hair of metal round it.
-    float rest=disc*(1.0-lit);diffuseColor.rgb+=mvTarnish*.020*rest;float line=(1.0-smoothstep(.006,.006+2.0*soft,abs(r-.985)))*(1.0-lit);diffuseColor.rgb=mix(diffuseColor.rgb,metal*.40,line*.45);mvGlow=mvMoon*vec3(1.25,.80,.50)*.045*keep*step(0.0,front);
+    float rest=disc*(1.0-lit);diffuseColor.rgb+=mvTarnish*.020*rest;float line=(1.0-smoothstep(.006,.006+2.0*soft,abs(r-.985)))*(1.0-lit);diffuseColor.rgb=mix(diffuseColor.rgb,metal*.40,line*.45);mvGlow=mvMoon*vec3(1.25,.80,.50)*.075*body*keep*step(0.0,front);
     mvArris*=1.0-disc;
    }
   }
@@ -229,7 +231,7 @@ const SURFACE:Record<Look,string>={moon:MOON,gate:GATE,blind:BLIND_SURFACE,plate
 export function leafSurface(look:Look,stage:StageId,finish?:(m:THREE.MeshStandardMaterial)=>void){
   const skin=skinOf(stage),blind=look==='blind',m=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1,metalness:1,side:blind?THREE.DoubleSide:THREE.FrontSide});m.name='mover-'+look;
   const paint={mvLacquer:skin.lacquer,mvNight:skin.night,mvMoon:skin.moon,mvTarnish:skin.tarnish,mvLime:skin.lime,mvTimber:skin.timber,mvChar:skin.char,mvIron:skin.iron,mvSlat:skin.slat,mvSilk:skin.silk,mvCord:skin.cord},used=Object.entries(paint).filter(([k])=>SURFACE[look].includes(k)),shine=new THREE.Vector2(...skin.shine);
-  composeFinish(m,'house-mover-v1-'+look,shader=>{
+  composeFinish(m,'house-mover-v2-'+look,shader=>{
     const put=(text:string,from:string,to:string)=>{if(!text.includes(from))throw new Error('three shader changed: '+from);return text.replace(from,to);};
     for(const [k,c] of used)shader.uniforms[k]={value:new THREE.Color(c)};shader.uniforms.mvShine={value:shine};
     let v=put(shader.vertexShader,'#include <common>','#include <common>\n'+(blind?VERTEX.replace('attribute vec2 aPart;','const vec2 aPart=vec2(0.0);')+'\n'+HANG:VERTEX));

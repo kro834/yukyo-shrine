@@ -15,7 +15,8 @@ import type {Dir,Kind,KindId,Placed,Plan,StructurePlan} from './types.ts';
 /** What placing asks of a layout before its walls are raised. Cells of 4 m; only `spawn` is in metres. */
 export type PlaceInput={stage:StageId;seed:number;salt:number;/** Every walked cell. `section` 'stair' and 'rail' are left alone together with what lies beside a railway. */grid:ReadonlyMap<string,Cell&{section?:string}>;
   /** Ground nobody walks on: court, moat, grove, mass. */free:(x:number,z:number)=>boolean;rooms:readonly Room[];/** Neither built on nor joined. */avoid:(x:number,z:number)=>boolean;spawn:Position;budget:number;
-  /** Which garden a cell belongs to, −1 for mass. Without it every free cell counts as open ground. */garden?:(x:number,z:number)=>number};
+  /** Which garden a cell belongs to, −1 for mass. Without it every free cell counts as open ground. */garden?:(x:number,z:number)=>number;
+  /** Ground in front of the open rails of a great court. Whoever leans there came for the court: nothing is set before him. */view?:(x:number,z:number)=>boolean};
 
 const PLACE_STREAM=0x5c0e7a,REACH=49;
 /** Longest straight way through a mouth, least distance of two centres, farthest detour that is still measured; in cells. */
@@ -69,12 +70,12 @@ const linesOf=(offset:number)=>Math.round(offset/SPAN);
 /** Byte tables of one layout and the questions placing asks them. */
 class Ground{
   /** 1: free, 2: free and with nothing above it. */
-  readonly free=new Uint8Array(SPAN*SPAN);readonly lane=new Uint8Array(SPAN*SPAN);readonly garden=new Int16Array(SPAN*SPAN).fill(-1);readonly gardens:boolean;
+  readonly free=new Uint8Array(SPAN*SPAN);readonly lane=new Uint8Array(SPAN*SPAN);readonly garden=new Int16Array(SPAN*SPAN).fill(-1);readonly gardens:boolean;private readonly view=new Uint8Array(SPAN*SPAN);
   private readonly size=new Map<number,number>();private readonly mark=new Int32Array(SPAN*SPAN);private serial=0;
   private readonly steps=new Int16Array(SPAN*SPAN);private readonly queue=new Int32Array(SPAN*SPAN);private readonly room=new Uint8Array(SPAN*SPAN);
   private readonly low=new Board();private readonly high=new Board();private readonly lanes=new Board();
   constructor(readonly input:PlaceInput){
-    const {stage,grid,rooms,free,avoid,garden}=input,taken=new Uint8Array(SPAN*SPAN);
+    const {stage,grid,rooms,free,avoid,garden,view}=input,taken=new Uint8Array(SPAN*SPAN);
     for(const r of rooms)for(let x=r.x1;x<=r.x2;x++)for(let z=r.z1;z<=r.z2;z++)if(inSpan(x,z))this.room[cellCode(x,z)]=1;
     for(const c of grid.values()){
       if(!inSpan(c.x,c.z))continue;const i=cellCode(c.x,c.z);taken[i]=1;
@@ -92,6 +93,7 @@ class Ground{
     }
     this.low.fill(this.free,1);this.high.fill(this.free,2);this.lanes.fill(this.lane,1);
     this.gardens=[...this.size.keys()].some(g=>g>=0);
+    if(view)for(let x=-REACH;x<=REACH;x++)for(let z=-REACH;z<=REACH;z++)if(view(x,z))this.view[cellCode(x,z)]=1;
   }
   /** Every position in which the whole body lies on free ground and enough mouths look at a lane. Thirty-two positions at a
    * time: a hundred plans in ten thousand places are too many to try one by one. */
@@ -153,6 +155,8 @@ class Ground{
     const part=new Map<number,number>();for(const o of lay.body){const g=this.garden[base+o];if(g>=0)part.set(g,(part.get(g)??0)+1);}
     for(const [g,n] of part)if(n*2>lay.body.length&&n>this.size.get(g)!*.6)return true;return false;
   }
+  /** Would it stand before the rails of a great court? */
+  blocks(s:Site){return s.lay.body.some(o=>this.view[s.base+o]);}
   detail(lay:Lay,base:number):Site|null{
     const {plan}=lay;
     if(plan.water&&this.gardens){// A bridge has open water on both sides of its middle.
@@ -233,12 +237,13 @@ export function* raisePlaces(input:PlaceInput,kinds:readonly Kind[]):Generator<v
     const close=(base:number)=>(xOf(base)-spawn.x)**2+(zOf(base)-spawn.z)**2<=reach;
     const list=(yield* pool(kind,o.plans?o.plans.map(n=>kind.plans[n]).filter(Boolean):kind.plans)).map(p=>o.within?{...p,bases:p.bases.filter(close)}:p).filter(p=>p.bases.length);if(!list.length)return false;
     const lanes=o.seen?walkable(ground,cellCode(spawn.x,spawn.z),14):[];let best:Site|null=null,most=-1,met=0;
-    for(let n=0;n<(o.seen?GREETING_DRAWS:DRAWS)&&met<(o.seen?1:CHOICE);n++){
+    for(let n=0;n<(o.seen?GREETING_DRAWS:DRAWS)&&(met<(o.seen?1:CHOICE)||!best);n++){
       if(n%AT_A_TIME===AT_A_TIME-1)yield;
       const {lay,bases}=list[Math.floor(random()*list.length)],base=bases[Math.floor(random()*bases.length)],x=xOf(base)+lay.mx,z=zOf(base)+lay.mz;
       if(Math.hypot(x-spawn.x,z-spawn.z)<5||!clear(x,z))continue;
       const site=ground.detail(lay,base);if(!site||o.seen&&!lanes.some(l=>ground.sees(l,site.x,site.z,kind.top,2.5)))continue;
-      met++;const views=ground.views(site,kind.top);if(views>most){most=views;best=site;}
+      // Asked of the sites that were drawn and not of the ground: a world in which nothing stood in the way stays as it was.
+      met++;const views=ground.views(site,kind.top);if(views>most&&!ground.blocks(site)){most=views;best=site;}
     }
     if(!best)return false;family.add(id);return add(kind,best.lay.plan,{x:xOf(best.base),z:zOf(best.base),turn:best.lay.turn,met:best.met,way:best.way});
   };

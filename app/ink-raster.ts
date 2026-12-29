@@ -143,6 +143,12 @@ let view_=PLAIN,cos=1,sin=0;
 const lay=(v:MapView)=>{view_=v;cos=Math.cos(v.turn);sin=Math.sin(v.turn);taken.n=fixed.n=spots.n=holes.n=0;};
 /** From cells to the canvas, into `spot`. */
 const at=(x:number,z:number)=>{const a=(x-view_.x)*view_.cell,b=(z-view_.z)*view_.cell;spot.x=view_.cx+a*cos-b*sin;spot.y=view_.cy+a*sin+b*cos;return spot;};
+/** A sign keeps its place, but one's own arrow would lie on the name one is looking for: next to it the sign stands a little off, always on the side where the lantern is. */
+const signAt=(m:{x:number;z:number},me:MapSay['me']):boolean=>{
+ at(m.x/4,m.z/4);if(!me)return false;const far=view_.pin*1.3,dx=spot.x-me.x,dy=spot.y-me.y,d=Math.hypot(dx,dy);if(d>=far)return false;
+ if(d<1){spot.x=me.x+(cos+sin)*far*.7072;spot.y=me.y+(sin-cos)*far*.7072;}else{spot.x=me.x+dx/d*far;spot.y=me.y+dy/d*far;}
+ return true;
+};
 const inside=(margin:number)=>spot.x>-margin&&spot.y>-margin&&spot.x<view_.width+margin&&spot.y<view_.height+margin;
 /** Away from one mark may be onto the next, so it looks again, three times at most. Every push turns with the sheet, otherwise a turn of the head would make things jump. */
 function aside(/** Pixels by which it is wider than a thing. */own=0){
@@ -170,7 +176,9 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
  for(const m of marks)if(m.kind==='toll'){
   const {x,y}=at(m.x/4,m.z/4),r=m.radius/4*view.cell;if(!inside(r))continue;
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.globalAlpha=.16;ctx.fillStyle=skin.danger;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=skin.danger;ctx.lineWidth=Math.max(1.5,pin*.1);ctx.setLineDash([pin*.42,pin*.22]);ctx.stroke();ctx.setLineDash([]);
- }else if(m.kind==='lantern'||m.kind==='clue'){at(m.x/4,m.z/4);fixed.add(spot.x,spot.y,pin*1.25);if(m.kind==='lantern')stroke(m,fixed,pin*.85);}
+ }else if(m.kind==='lantern'||m.kind==='clue'){
+  // The place it leaves belongs to the arrow, not to the next thing that steps aside.
+  if(signAt(m,say.me))fixed.add(say.me!.x,say.me!.y,pin*.8);fixed.add(spot.x,spot.y,pin*1.25);if(m.kind==='lantern')stroke(m,fixed,pin*.85);}
  if(say.north)taken.add(say.north.x,say.north.y,pin*.75);
  // The stones of the bell gates step aside for nothing: where they lie is what they say. So everything else does.
  if(sketch)for(const m of sketch.marks)if(m.kind==='gate'&&shown(ink,m)){at(m.x,m.z);if(inside(pin))fixed.add(spot.x,spot.y,stone*1.3+pin*.55);}
@@ -181,7 +189,7 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
   aside(box*.6-pin*.5);spots.x[spots.n-1]=spot.x;spots.y[spots.n-1]=spot.y;fixed.add(spot.x,spot.y,box*.6+pin*.6);taken.add(spot.x,spot.y,box*.6);
  }
  for(let i=0;i<marks.length;i++){
-  const m=marks[i];if(m.kind==='toll'||m.kind==='plate')continue;at(m.x/4,m.z/4);if(!inside(whole))continue;
+  const m=marks[i];if(m.kind==='toll'||m.kind==='plate')continue;if(m.kind==='lantern'||m.kind==='clue')signAt(m,say.me);else at(m.x/4,m.z/4);if(!inside(whole))continue;
   if(m.kind==='lantern')taken.add(spot.x,spot.y,pin*.72);
   else if(m.kind==='clue'){if(!marks.some(l=>l.kind==='lantern'&&l.kana===m.kana))taken.add(spot.x,spot.y,pin*.72);}
   else{aside();fixed.add(spot.x,spot.y,pin*.7);taken.add(spot.x,spot.y,(m.kind==='altar'?1.15:m.kind==='bead'?.86:1)*pin*.5);}
@@ -201,7 +209,7 @@ export function paintMarks(ctx:CanvasRenderingContext2D,marks:readonly MapMark[]
   holes.add(x,y,r);
  }
  // Words come last of all that looks for a place: a way that is open is worth more than a name. They keep clear of the flames of a lantern and of its stroke, too.
- for(const m of marks)if(m.kind==='lantern'&&m.count!==null){at(m.x/4,m.z/4);taken.add(spot.x,spot.y+pin*.82,pin*.3);stroke(m,taken,pin*.34);}
+ for(const m of marks)if(m.kind==='lantern'&&m.count!==null){signAt(m,say.me);taken.add(spot.x,spot.y+pin*.82,pin*.3);stroke(m,taken,pin*.34);}
  marks.forEach((m,i)=>{if(m.kind==='plate'&&m.name&&!Number.isNaN(spots.x[i]))caption(ctx,spots.x[i],spots.y[i],m,box,skin,say);});
  if(sketch){
   for(const n of sketch.names)if(ink.level[n.by])house(ctx,n,skin,say);

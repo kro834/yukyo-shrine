@@ -30,7 +30,7 @@ export function floorMirrorUniforms():FloorMirrorUniforms{const t=new THREE.Data
 /** Wet and polished floors: puddles flatten the stone, and the room is seen upside down in both. */
 export function floorSheen(material:THREE.MeshStandardMaterial,uniforms:FloorMirrorUniforms,mirror:boolean){
  const sheen=FLOOR_SHEEN[material.name];if(!sheen)return false;const f=(v:number)=>v.toFixed(3);
- return composeFinish(material,'floor-sheen-v2-'+(mirror?'m':'d')+[sheen.polish,sheen.blur,sheen.puddles].join('-'),shader=>{
+ return composeFinish(material,'floor-sheen-v3-'+(mirror?'m':'d')+[sheen.polish,sheen.blur,sheen.puddles].join('-'),shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.fragmentShader=shader.fragmentShader
    .replace('#include <common>',`#include <common>
@@ -43,13 +43,21 @@ float floorPatch(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix
    .replace('#include <clearcoat_normal_fragment_begin>',`#include <clearcoat_normal_fragment_begin>
  vec3 floorAt=cameraPosition+(vec4(-vViewPosition,0.0)*viewMatrix).xyz;
  float floorUp=smoothstep(.97,.995,(vec4(nonPerturbedNormal,0.0)*viewMatrix).y),floorWet=0.0;
- ${sheen.puddles>0?`if(floorUp>0.0){
+ ${sheen.puddles>0?`vec2 floorStep=fwidth(floorAt.xz);if(floorUp>0.0){
   float pool=floorPatch(floorAt.xz*.31)*.62+floorPatch(floorAt.xz*.83+7.3)*.27+floorPatch(floorAt.xz*2.9)*.11;
   // Water gathers where the stone already lies low.
-  floorWet=floorUp*smoothstep(${f(1-sheen.puddles)},${f(1-sheen.puddles+.10)},pool+.06*(1.0-diffuseColor.g));
-  diffuseColor.rgb*=mix(1.0,.52,floorWet);roughnessFactor=mix(roughnessFactor,.07,floorWet);normal=normalize(mix(normal,nonPerturbedNormal,floorWet*.96));
+  pool+=.06*(1.0-diffuseColor.g);
+  // The stone round a puddle is soaked: dark, and dull still. The water itself begins within two hands, for whatever lies between
+  // dull and mirror catches every lamp in the room and would draw a glowing line round the puddle.
+  float damp=floorUp*smoothstep(${f(1-sheen.puddles-.07)},${f(1-sheen.puddles+.04)},pool),shore=.016+.45*max(floorStep.x,floorStep.y);
+  floorWet=floorUp*smoothstep(0.0,shore,pool-${f(1-sheen.puddles+.03)});
+  diffuseColor.rgb*=mix(1.0,.55,damp)*mix(1.0,.42,floorWet);roughnessFactor=mix(roughnessFactor,.07,floorWet*floorWet);normal=normalize(mix(normal,nonPerturbedNormal,max(damp*.5,floorWet*.98)));
  }`:''}
  ${sheen.polish>0?`roughnessFactor=mix(roughnessFactor,roughnessFactor*${f(1-sheen.polish*.55)},floorUp);`:''}`);
+  // The map knows one lamp a place, standing between the real ones. Where the water shows the room itself, that lamp must not shine back
+  // from it as well: a second picture of something that is not there. Nor may the last hair of the shore shine, for the reason above.
+  if(sheen.puddles>0)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+ {float shore=4.0*floorWet*(1.0-floorWet),still=(1.0-.97*shore)*(1.0-${mirror?'.9*floorWet*floorPlane.y':'0.0'});material.specularColor*=still;material.specularColorBlended*=still;material.specularF90*=still;}`);
   if(mirror)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`{
   float held=floorUp*floorPlane.y*(1.0-smoothstep(.10,.22,abs(floorAt.y-floorPlane.x)));
   if(held>0.0){

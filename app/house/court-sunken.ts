@@ -54,13 +54,25 @@ export function* vermilion(court:Court):Generator<void>{
   // It fell away from the others, on its back, and is whole: only here one sees how large they all are.
   const p=file.at[4],g=redGate(file.half,height,fine,true,-1),along=(file.alongX?file.way>0?-Math.PI/2:Math.PI/2:file.way>0?Math.PI:0)+wave(.24),back=-height*.42;
   for(const q of g)kit.add(set(q.translate(0,back,0).rotateX(-Math.PI/2+.05).rotateZ(.035),p.x,rise(p.x,p.z)*.6+.13,p.z,along),'outdoorTimber');yield;
-  yield* ferns(court,rise,file.at,fine?14:6);kit.air=null;
+  yield* ferns(court,rise,file.at,fine?9:5);kit.air=null;
 }
-/** Ferns at the feet of things: crossed cards, never higher than a knee. */
+/** One front of a fern: the painted fan, bent outward over its whole length, so that its tips hang where the light from above
+ * finds them. Its upper side is the outer one. `lean` is how far it leans at the root, `bend` how much more at the tips. */
+export function frond(w:number,l:number,lean:number,bend:number,parts=3):THREE.BufferGeometry{
+  const card=leafCard('fern',1,1),uv=card.getAttribute('uv'),u0=uv.getX(0),u1=uv.getX(1),v1=uv.getY(0),v0=uv.getY(2),p:number[]=[],n:number[]=[],t:number[]=[],index:number[]=[];card.dispose();
+  for(let j=0,y=0,z=0;j<=parts;j++){
+    const a=lean+bend*j/parts,s=Math.sin(a),c=Math.cos(a),k=j/parts,half=w/2*(.72+.28*k);
+    for(const x of [-half,half]){p.push(x,y,z);n.push(0,s,-c);t.push(x<0?u0:u1,v0+(v1-v0)*k);}
+    const m=a+bend/parts/2;y+=Math.cos(m)*l/parts;z+=Math.sin(m)*l/parts;if(j){const o=j*2;index.push(o-2,o,o-1,o-1,o,o+1);}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(t,2));g.setIndex(index);g.userData.surfaceUV='authored';return g;
+}
+/** Ferns at the feet of things: few and broad, each a loose round of fronts that fall outward and never meet in one tip. */
 export function* ferns({kit,random,clear}:Court,rise:Swell,around:readonly Spot[],count:number):Generator<void>{
   for(let i=0;i<count;i++){
-    const s=around[i%around.length],a=random()*Math.PI*2,d=.9+random()*1.3,x=s.x+Math.cos(a)*d,z=s.z+Math.sin(a)*d,h=.34+random()*.22;if(clear(x,z)<.5)continue;
-    for(const turn of [0,Math.PI/2])kit.add(set(leafCard('fern',h*1.5,h),x,rise(x,z)-.03,z,a+turn),'foliage');
+    const s=around[i%around.length],a=random()*Math.PI*2,d=.9+random()*1.3,x=s.x+Math.cos(a)*d,z=s.z+Math.sin(a)*d,size=.34+random()*random()*.42;if(clear(x,z)<.5)continue;
+    const n=kit.mobile?3:4+Math.round(size*3),y=rise(x,z)-.03;
+    for(let k=0;k<n;k++){const l=size*(.75+.5*((k*3+i)%n)/n),turn=a+k/n*Math.PI*2+((k*7+i*3)%5-2)*.12;kit.add(set(frond(l*1.05,l*1.35,.35+.10*((k+i)%3),.95+.12*((k*2+i)%4),kit.mobile?2:3),x+Math.sin(turn)*.04,y,z+Math.cos(turn)*.04,turn),'foliage');}
   }
   yield;
 }

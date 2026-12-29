@@ -50,23 +50,31 @@ export const SAG=`float lampVoltage(vec3 at){float s=abs(floor((at.x+2.)/16.)+fl
  * There it is bluer as well, because brown wood turns the colour of the moon into grey. Chosen by pictures under a cloud that left
  * .40 of the light (garden 2, boards 15 22 34), written here for the clear moon under which a night begins. */
 const MOON={garden:'0.8',boards:'vec3(6.0,8.8,13.6)'};
+/** Metres of height over which the edge of a moon shadow fades. Every roof is a box to the map; a softer edge hides its corners. */
+const DUSK='.24';
 /** Metres that a ray towards the moon climbs and drifts west for every metre it goes north. */
 const CLIMB=N.y/-N.z,DRIFT=N.x/N.z,HIGH=(lip:number,eaves:number)=>(lip-eaves*CLIMB).toFixed(3);
 /** Between a garden and a roof the map would mix two grounds, up to three metres apart, and the first hand of boards behind
- * a rail would lie in moonlight. Where a reading is such a mixture it is taken again from within the surface's own cell. */
-const OWN_CELL=(lift:number)=>`if(lampEarth.a>${(N.inner+.01).toFixed(2)}&&lampEarth.a<.99){vec2 cells=.25/lampGrid.zw,cell=(lampFrom.xz-lampGrid.xy)*.25,rim=.5*cells/vec2(textureSize(lampField,0).xy);lampEarth=textureLod(lampField,vec3((floor(cell)+clamp(fract(cell),rim,1.0-rim))/cells,${lift.toFixed(1)}),0.0);}`;
+ * a rail would lie in moonlight. So the last quarter of a metre before the border of a cell is read from within that cell. Only
+ * the height of a ground that climbs evenly from one cell into the next keeps the mixture, or lamplight would step on every slope. */
+const OWN_CELL=(lift:number)=>`{vec2 cells=.25/lampGrid.zw,cell=(lampFrom.xz-lampGrid.xy)*.25,rim=.5*cells/vec2(textureSize(lampField,0).xy),off=.5-abs(fract(cell)-.5);lampBrink=4.0*min(off.x,off.y);if(any(lessThan(off,rim))){vec4 own=textureLod(lampField,vec3((floor(cell)+clamp(fract(cell),rim,1.0-rim))/cells,${lift.toFixed(1)}),0.0);lampEarth=vec4(abs(own.r-lampEarth.r)<.13?lampEarth.r:own.r,own.gba);}}`;
 /** Moon and open sky at a surface, from what `LampField.light` says about the ground below it: over the rail, under the
  * eaves and between the posts, at the height where the surface is. What faces the sky from the top of a roof lies outside. */
 const NIGHT=`
  if(lampMix.x>0.0&&lampEarth.a>=0.0){
   // The map is read a little off the surface; along the ray to the moon that place lies higher or lower.
   float nightY=lampAt.y-lampLow+${(.36*CLIMB).toFixed(4)}*-lampFace.z,nightTop=step(max(${NIGHT_BOUNDS.indoors.toFixed(1)},lampEarth.g),nightY)*smoothstep(.2,.3,lampFace.y);
-  lampAir=max(lampEarth.a,nightTop);lampMoon=smoothstep(-.09,.09,nightY-lampEarth.g)*max(nightTop,1.0-smoothstep(-.09,.09,nightY-lampEarth.b));
+  lampAir=max(lampEarth.a,nightTop);lampMoon=smoothstep(-${DUSK},${DUSK},nightY-lampEarth.g)*max(nightTop,1.0-smoothstep(-${DUSK},${DUSK},nightY-lampEarth.b));
+  // Between a rail and the hood over it the moon sometimes finds a slit of a hand's width. On the boards that is a pale line, not light.
+  lampMoon*=max(nightTop,smoothstep(.3,.8,lampEarth.b-lampEarth.g));
   if(lampMoon>0.0&&lampAir<.9){
    float back=mod(lampFrom.z+2.0,4.0),rise=lampEarth.b+back*${CLIMB.toFixed(4)};
    if(min(abs(rise-${HIGH(N.lip,N.eaves)}),abs(rise-${HIGH(N.hallLip,N.hallEaves)}))<.15){float post=abs(mod(lampAt.x-(lampAt.z-lampFrom.z+back)*${DRIFT.toFixed(4)},2.0)-1.0);lampMoon*=smoothstep(.07-back*.008,.09+back*.012,post);}
   }
   lampOpen=min(1.0,${N.sky}*lampAir+${(1-N.sky).toFixed(2)}*lampMoon);lampSilver=mix(${MOON.boards},vec3(${MOON.garden}),smoothstep(.4,.9,lampAir));
+  // Posts, window frames and the ends of planks stand on the border of their cell and look along it. They are garden wood like the
+  // face beside them; with the strength of the boards inside each of them was a white line one pixel wide.
+  if(abs(lampFace.y)<.5)lampSilver=mix(vec3(${MOON.garden}),lampSilver,smoothstep(.12,.26,lampBrink));
  }`;
 /** A lamp under a roof reaches the garden over the sill of a window or a rail, and the map knows no heights. Close to the house what
  * stands upright lies in the shadow of the wall below that sill: there the lamp is seen steeper than .66 in 1, or one metre and a half
@@ -79,7 +87,7 @@ function lightLoop(sag:boolean,lift:number|null){
  must('IncidentLight directLight;',`IncidentLight directLight;
  vec3 lampAt=cameraPosition+(vec4(geometryPosition,0.0)*viewMatrix).xyz,lampFace=(vec4(nonPerturbedNormal,0.0)*viewMatrix).xyz,lampFrom=lampAt+lampFace*.36;
  // Read on the lit side of the surface, never inside the wall it belongs to.
- ${lift===null?'float lampLow=0.0;':`vec4 lampEarth=textureLod(lampField,vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0);${OWN_CELL(lift)}float lampLow=lampEarth.r;`}vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
+ ${lift===null?'float lampLow=0.0;':`float lampBrink=2.0;vec4 lampEarth=textureLod(lampField,vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,${lift.toFixed(1)}),0.0);${OWN_CELL(lift)}float lampLow=lampEarth.r;`}vec3 lampUv=vec3((lampFrom.xz-lampGrid.xy)*lampGrid.zw,lampStorey(lampFrom.y-lampLow));
  vec4 lampSample=textureLod(lampField,lampUv,0.0),lampHue=textureLod(lampTint,lampUv,0.0);
  float lampOpen=lampMix.x>0.0?lampHue.a:1.0,lampLit=lampSample.w*lampMix.x,lampMoon=lampOpen,lampAir=lampOpen;vec3 lampBounce=vec3(0.0),lampSilver=vec3(1.0);${lift===null?'':NIGHT}
  if(lampLit>.0005){
@@ -129,7 +137,7 @@ export type LampFinishOptions={/** The hotel's voltage curve. */sag?:boolean;/**
 /** The single lighting model for every material: every lamp through the map, bounced light, open sky, and the reflections
  * of far lamps on floors. */
 export function lampFieldFinish(material:THREE.MeshStandardMaterial,uniforms:LampFieldUniforms,{sag=false,lift=null}:LampFinishOptions={}):void{
- composeFinish(material,'lamp-field-v7'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
+ composeFinish(material,'lamp-field-v8'+(sag?'-sag':'')+(lift===null?'':'-lift'+lift),shader=>{
   Object.assign(shader.uniforms,uniforms);const kind=sag+'|'+lift;let loop=patched.get(kind);if(!loop)patched.set(kind,loop=lightLoop(sag,lift));
   // A shade finish that ran before this one asks how brightly the lamp inside burns.
   const shade=shader.fragmentShader.includes('LAMP_SHADE');

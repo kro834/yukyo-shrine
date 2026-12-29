@@ -3,19 +3,21 @@ import {NY,PY} from '../static-batch.ts';
 import type {Kit} from '../build-kit.ts';
 import {seededRandom} from '../seeded-random.ts';
 import {boulder,limb,set,turned} from './court-shapes.ts';
+import type {EdgeFrame} from './frame.ts';
 import {Sheet,WATER,chance,joined,squaresOf,survey} from './ground-plan.ts';
 import {sceneOf,type Bay,type Scene} from './yard-bays.ts';
 import {raiseDock} from './yard-dock.ts';
 import {DOCK,SERVICE,type Yard} from './yards.ts';
 /** What stands round the towers of the stages without a sky. Their water, walls and lids come from the builders of the gardens; here is what makes a place of them:
  * a sunken cavern with a shrine to which no way leads, the scenery dock of the opera, the light court of the hotel. */
-const THINGS=0x2b91d7;
+const THINGS=0x2b91d7,/** Cells that make a yard worth furnishing. */ROOM=7;
 export function* raiseYardThings(kit:Kit):Generator<void>{
   for(const g of kit.layout.plan?.gardens??[]){
     if(!('towers' in g))continue;const yard=g as Yard,plots=survey(kit.layout).of.get(yard.id)??[];if(!plots.length)continue;
     kit.level(plots[0].level);
     if(yard.motif===DOCK||yard.motif===SERVICE){const s=new Sheet();let n=0;for(const r of joined(plots.flatMap(p=>[...squaresOf(p,2)]),2)){s.level(r,0);s.into(kit,yard.motif===DOCK?'planks':'parallelTiles',yard.motif===DOCK?1/1.5:1/1.9);if(++n%8===0)yield;}yield;}
-    const scene=sceneOf(kit,yard);yield;if(!scene)continue;const random=seededRandom(kit.seed^THINGS^Math.imul(yard.id+1,0x9e3779b1));
+    // A gap of a few cells beside a mouth is no place: ground, walls and what hangs over it are enough.
+    const scene=plots.length<ROOM?null:sceneOf(kit,yard);yield;if(!scene){kit.level(0);continue;}const random=seededRandom(kit.seed^THINGS^Math.imul(yard.id+1,0x9e3779b1));
     yield* yard.motif===DOCK?raiseDock(scene):yard.motif===SERVICE?raiseCourt(scene,random):raiseCavern(scene,random);
     kit.level(0);yield;
   }
@@ -28,7 +30,7 @@ function* raiseCourt({kit,walls,high,heart}:Scene,random:()=>number):Generator<v
   const fine=!kit.mobile;let door:Bay|undefined,n=0;
   for(const w of walls)for(const b of w){
     // The storeys above: as many rows as fit under the glass.
-    for(let y=4.15,row=0;y+1.9<high;y+=2.75,row++)window(kit,b,y,awake(b,row),fine);
+    for(let y=4.15,row=0;y+1.9<high;y+=2.75,row++)windowBay(kit,b.f,y,awake(b,row));
     if(b.blind&&!b.narrow){
       const roll=chance(b.p.x,b.p.z,b.d+3);if(!door&&w.length>1){door=b;laundry(kit,b,random,fine);}else if(roll<.4)machine(kit,b,high,fine);else if(roll<.62)pipes(kit,b,high,fine);
     }
@@ -41,8 +43,9 @@ function* raiseCourt({kit,walls,high,heart}:Scene,random:()=>number):Generator<v
 }
 /** About one window in four, in ragged groups: whoever sleeps here does not sleep. */
 const awake=({p,d}:Bay,row:number)=>chance(p.x*2+d,p.z*3,row+51)<.27;
-function window(kit:Kit,{f}:Bay,y:number,lit:boolean,fine:boolean){
-  const U=1.77,W=2.3,H=1.55;f.box(0,y+H/2,U,W,H,.03,lit?'light':'hotelGlass',f.IN);
+/** One window of the upper floors, its sill at `y`. */
+export function windowBay(kit:Kit,f:EdgeFrame,y:number,lit:boolean,W=2.3){
+  const U=1.77,H=1.55,fine=!kit.mobile;f.box(0,y+H/2,U,W,H,.03,lit?'light':'hotelGlass',f.IN);
   for(const s of [-1,1])f.box(s*(W/2+.05),y+H/2,U-.03,.1,H+.2,.1,'hotelOak',f.IN|f.LEFT|f.RIGHT);f.box(0,y+H+.05,U-.03,W,.1,.1,'hotelOak',f.IN|NY);f.box(0,y-.05,U-.07,W+.3,.1,.2,'concrete',f.IN|PY|NY|f.LEFT|f.RIGHT);
   f.box(0,y+H/2,U-.03,.07,H,.06,'hotelOak',fine?f.IN|f.LEFT|f.RIGHT:f.IN);if(!fine)return;
   // A drawn curtain on one side, never the shape of anybody.

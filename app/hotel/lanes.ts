@@ -3,7 +3,7 @@ import type {Kit} from '../build-kit.ts';
 import type {Dir} from '../corridor-plans.ts';
 import {B,F,L,O,PAPER,PROUD,R,T,bayPen,type BayPen,type Mode} from './pen.ts';
 import {PLATES,numberOf} from './papers.ts';
-import {hotelPlan,placeHash,sideKey,type Side} from './plan.ts';
+import {hotelPlan,placeHash,sideKey,upperBay,type Side} from './plan.ts';
 import {PIER,SKINS,brass,conduit,field,hang,oak,opening,pier,pipes,rail,sconce,stone} from './wall.ts';
 import {GUEST_BAYS} from './guest-bays.ts';
 import {HOUSE_BAYS} from './house-bays.ts';
@@ -69,12 +69,12 @@ function dress(p:BayPen,{role,bay,lit}:Drawn,h:number){
   if(role==='door')door(p,h,lit);else if(role==='frame')frame(p,h);else if(role==='veil')veil(p);else if(role==='special')(GUEST_BAYS[bay]??HOUSE_BAYS[bay])(p,h,lit);else quiet(p,h);
 }
 /** One side of a cell of the ground storey, as the plan of the hotel wants it. */
-export function raiseSide(kit:Kit,s:Side){
+function raiseSide(kit:Kit,s:Side){
   const p=bayPen(kit,s.cx,s.cz,s.dir,s);dress(p,s,placeHash(kit.seed,s.cx,s.cz,s.dir+16));endings(p,s);upper(p);
 }
-/** The side a wall, a door or the lining of a lane belongs to, or undefined where nobody looks at it. */
-export const sideOf=(kit:Kit,cx:number,cz:number,dir:number)=>hotelPlan(kit).sides.get(sideKey(cx,cz,dir));
+/** All sides of one cell: walls, doors, and the lining of a tight lane. `kit.stand` has been called for the cell. */
+export function raiseHotelSides(kit:Kit,cx:number,cz:number){const {sides}=hotelPlan(kit);for(let d=0;d<4;d++){const s=sides.get(sideKey(cx,cz,d));if(s)raiseSide(kit,s);}}
 /** A wall of the upper storeys. `cx`,`cz`: the cell one looks from. */
-export function raiseUpperSide(kit:Kit,cx:number,cz:number,dir:Dir,kind:string,floor:number,drawn:Drawn,mode:Mode='thin'){
-  const area=hotelArea(kind),p=bayPen(kit,cx,cz,dir,{mode,area,h:hotelRoomHeight(kind),floor});dress(p,drawn,placeHash(kit.seed,cx,cz,dir+32));
+export function raiseUpperSide(kit:Kit,cx:number,cz:number,dir:Dir,kind:string,floor:number,storey:number,mode:Mode='thin'){
+  const area=hotelArea(kind),p=bayPen(kit,cx,cz,dir,{mode,area,h:hotelRoomHeight(kind),floor});dress(p,upperBay(kit.seed,cx,cz,dir,area,storey),placeHash(kit.seed,cx,cz,dir+32));
 }

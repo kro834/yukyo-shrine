@@ -1,9 +1,8 @@
 import {buildYokochoFront} from '../yokocho-front.ts';
 import {buildNarrowInterior,NARROW_LAMP,NICHE} from '../narrow-interior.ts';
 import {buildGothicWall,gothicArch} from '../gothic-architecture.ts';
-import {buildHotelWall} from '../hotel-scenery.ts';
-import {buildMountainWall} from '../mountain-scenery.ts';
-import {buildParallelWall,parallelHeight} from '../parallel-world.ts';
+import {buildMountainLane} from '../mountain-scenery.ts';
+import {dressLining} from '../parallel/dress.ts';
 import {buildCircusWall,circusCeiling} from '../circus-scenery.ts';
 import {ALL,NX,NY,NZ,PX,PY,PZ} from '../static-batch.ts';
 import {BOAT,boatCeiling,lid} from './cells.ts';
@@ -23,9 +22,10 @@ export const lampSide=(cx:number,cz:number)=>(cx+cz)&1?1:-1;
 export function buildNarrow(kit:Kit,n:Narrow){
   const {seed,layout,stage,mobile,hotel,mountain,parallel,circus,gothic,add,box,boards,fixture,lantern}=kit;
   const cx=Math.round(n.x/4),cz=Math.round(n.z/4),cell=layout.grid.get(cx+','+cz),planned=!!cell?.section;
-  if(hotel){for(const sign of [-1,1])buildHotelWall({x:n.x+(n.alongX?0:sign*1.51),z:n.z+(n.alongX?sign*1.51:0),alongX:n.alongX,h:3.1,insideX:n.alongX?0:-sign,insideZ:n.alongX?-sign:0,twoSided:true},'passage',add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5));return;}
-  if(parallel){const kind=cell?.kind??'hall';for(const sign of [-1,1]){const x=n.x+(n.alongX?0:sign*1.51),z=n.z+(n.alongX?sign*1.51:0);buildParallelWall({x,z,h:parallelHeight(kind),alongX:n.alongX,insideX:n.alongX?0:-sign,insideZ:n.alongX?-sign:0,twoSided:true},kind,add);}return;}
-  if(mountain){for(const sign of [-1,1])buildMountainWall({x:n.x+(n.alongX?0:sign*1.51),z:n.z+(n.alongX?sign*1.51:0),alongX:n.alongX,h:3.8,insideX:n.alongX?0:-sign,insideZ:n.alongX?-sign:0},'hall',add);return;}
+  // The lining belongs to the bays of the hotel's own plan.
+  if(hotel)return;
+  if(parallel){if(cell)dressLining(kit,cell,n.alongX);return;}
+  if(mountain){buildMountainLane(kit,n);return;}
   // Where a boat's bottom hangs over the way, sections.ts has drawn it, and the wall ends under its edge.
   const side=planned&&cell.lamp?lampSide(cx,cz):0,boat=planned&&boatCeiling(kit,cell)?(circus?circusCeiling(cell):cell.h)-BOAT.drop:0;
   if(circus){buildTentLining(kit,n,boat?boat+.12:planned?circusCeiling(cell):3.6);return;}

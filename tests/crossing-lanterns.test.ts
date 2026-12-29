@@ -102,7 +102,7 @@ void test('broken clocks change nothing',()=>{
 });
 void test('the light of a lantern follows its flames',()=>{
  const blue=lanternLight('lit',{colour:'blue',count:2,lean:null,upstairs:false});assert.equal(blue.power,LANTERN_LAMP.power);assert.ok(blue.color[2]>blue.color[0]);
- const want=new THREE.Color(FLAME.blue).lerp(new THREE.Color(1,1,1),LANTERN_LAMP.pale);assert.ok(Math.abs(want.r-blue.color[0])<1e-3&&Math.abs(want.b-blue.color[2])<1e-3);
+ const want=new THREE.Color(FLAME.blue).lerp(new THREE.Color(1,1,1),LANTERN_LAMP.pale).multiplyScalar(LANTERN_LAMP.paper);assert.ok(Math.abs(want.r-blue.color[0])<1e-3&&Math.abs(want.b-blue.color[2])<1e-3);
  for(const s of ['unlit','lighting','snuffed'] as const)assert.equal(lanternLight(s,null).power,0);assert.ok(lanternLight('lit',{colour:'red',count:0,lean:1,upstairs:false}).power<LANTERN_LAMP.power);
 });
 void test('all lanterns are few draws of few triangles, drawn only where they are seen',()=>{

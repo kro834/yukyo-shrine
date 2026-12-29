@@ -144,7 +144,7 @@ const trellis:Bay=(p,h,lit)=>{
 };
 /** Leaves in front of the wall, thick below and thin above. Each is one bent square. */
 function ivy(p:BayPen,t0:number,t1:number,y0:number,y1:number,d:number,n:number,h:number){
-  const position=new Float32Array(n*12),normal=new Float32Array(n*12),uv=new Float32Array(n*8),index:number[]=[];let v=h>>>0;const next=()=>{v=Math.imul(v^v>>>15,0x2c1b3c6d)+0x6D2B79F5>>>0;return (v^v>>>13)/4294967296%1;};
+  const position=new Float32Array(n*12),normal=new Float32Array(n*12),uv=new Float32Array(n*8),index:number[]=[];let v=h>>>0;const next=()=>{v=Math.imul(v^v>>>15,0x2c1b3c6d)+0x6D2B79F5>>>0;return ((v^v>>>13)>>>0)/4294967296;};
   for(let i=0;i<n;i++){
     const strand=Math.floor(next()*6),y=y0+(y1-y0)*next()**1.5,x=t0+(t1-t0)*(strand+.5+Math.sin(y*3+strand*2)*.32+(next()-.5)*.5)/6,s=.045+next()*.04,a=next()*6.28,tilt=next()*.6-.3,c=Math.cos(a)*s,e=Math.sin(a)*s,z=next()*.022;
     for(const [k,[px,py]] of [[c,e],[-e,c],[-c,-e],[e,-c]].entries()){const o=(i*4+k)*3;position[o]=x+px;position[o+1]=y+py;position[o+2]=z+(k&1?.008:-.004);const l=Math.hypot(tilt,.35,1);normal[o]=tilt/l;normal[o+1]=.35/l;normal[o+2]=1/l;uv[(i*4+k)*2]=(k&1)*.2;uv[(i*4+k)*2+1]=(k>>1)*.2;}

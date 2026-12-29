@@ -127,13 +127,20 @@ function* earthen(o:Bow){
   const reeds=fine?L*7:L*2.4;for(let i=0;i<reeds;i++){const s=i&1?1:-1,u=(random()-.5)*(L+.6),z=s*(1.6+random()*.32),l=.55+random()*.75,lean=(random()-.5)*.4,y=H(Math.max(-L/2,Math.min(L/2,u)))-.1,p:P3=[u-.02,y,z],q:P3=[u+.02,y,z],t:P3=[u+lean,y+l,z+s*.12];b.quad('rope',p,q,t,t);b.quad('rope',q,p,t,t);}
   b.done();yield;lamps(o,'wood','rope');moat(o,'earth',null);
 }
-/** 深淵: what the water left standing of a wall of rock. Two rows of teeth keep feet from the edge. */
+/** 深淵: what the water left standing of a wall of rock. Boulders on both sides keep feet from the edge. */
 function* natural(o:Bow){
   const {b,L,H,fine,random}=o,n=fine?14:8,ring=fine?7:5,rough=Array.from({length:(n+1)*ring},()=>random());
   const at=(i:number,k:number):P3=>{const u=-L/2+L*i/n,a=Math.PI*k/(ring-1),r=rough[i*ring+k],edge=k===0||k===ring-1,deep=.55+1.5*Math.pow(Math.abs(2*u/L),3);return [u+(edge||!i||i===n?0:(r-.5)*.5),edge?H(u)-.02:H(u)-Math.sin(a)*deep*(.8+r*.45),-Math.cos(a)*(1.78+(edge?0:r*.3))];};
   skinOf(o,1.8,0,'rock');for(let i=0;i<n;i++)for(let k=0;k+1<ring;k++)b.quad('rock',at(i+1,k),at(i+1,k+1),at(i,k+1),at(i,k));
   b.done();yield;
-  const teeth=Math.round(L/(fine?.62:1.2));for(const s of [-1,1])for(let i=0;i<teeth;i++){const u=-L/2+L*(i+.5)/teeth,h=.28+random()*random()*.8,r=.16+random()*.14,z=s*(1.66+random()*.1),y=H(u)-.06,t:P3=[u+(random()-.5)*.2,y+h,z],c=[0,1,2,3].map((k):P3=>[u+Math.cos(k*Math.PI/2)*r,y,z-Math.sin(k*Math.PI/2)*r]);for(let k=0;k<4;k++)b.quad('rock',c[k],c[(k+1)%4],t,t);}
+  // Boulders that came to rest along the edge, no two of a size and with gaps between them: a row of equal points would be the back of a dragon.
+  const count=Math.round(L/(fine?.62:1.2)),sides=fine?6:4;
+  for(const s of [-1,1])for(let i=0;i<count;i++){
+    const tall=random()*random(),wide=random(),inward=random()*.1,turn=random()*2-1;if(wide<.24)continue;
+    const u=-L/2+L*(i+.5)/count+turn*.12,l=.16+wide*wide*.42,d=.15+wide*.1,h=.16+l*.45+tall*.4,z=s*(1.66+inward),y=H(Math.max(-L/2,Math.min(L/2,u)))-.08,ring=(k:number,f:number,up:number):P3=>{const a=k/sides*Math.PI*2+turn;return [u+Math.cos(a)*l*f+(up>.1?turn*.07:0),y+up*(1+.22*Math.sin(a*2+turn*5)),z-Math.sin(a)*d*f];};
+    for(let k=0;k<sides;k++){b.quad('rock',ring(k,1,0),ring(k+1,1,0),ring(k+1,.86,h*.6),ring(k,.86,h*.6));b.quad('rock',ring(k,.86,h*.6),ring(k+1,.86,h*.6),ring(k+1,.42,h),ring(k,.42,h));}
+    for(let k=1;k+1<sides;k+=2)b.quad('rock',ring(0,.42,h),ring(k,.42,h),ring(k+1,.42,h),ring(Math.min(k+2,sides),.42,h));
+  }
   b.done();yield;lamps(o,'steel','steel','#8fd0c4');if(o.W<-1.2)banks(o,'rock');moat(o,'rock',null);
 }
 /** サーカス: a ringmaster's plank way; over it the frame of a tightrope, its rope still taut. */

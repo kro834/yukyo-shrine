@@ -1,7 +1,7 @@
 import type {createSectorLayout} from './sector-layout.ts';
 import type {StageId} from './stage-profile.ts';
 import {atOnce} from './build-progress.ts';
-import {raiseNight,type Night} from './open-air.ts';
+import {NIGHT_LIGHT,raiseNight,type Night,type NightAt} from './open-air.ts';
 import {Sightlines,type SightDoor} from './sightlines.ts';
 import {HIGH_STAIRS,SECOND_DECK,THIRD_DECK} from './vertical-layout.ts';
 import {STAIRS,VOID_CELLS} from './annex.ts';
@@ -13,27 +13,81 @@ type Layout=ReturnType<typeof createSectorLayout>;
 type Wall=Layout['walls'][number];
 type StoreyDoor=SightDoor&{spec:{floor?:number}};
 const between=(v:number,a:number,b:number)=>v>=a-.01&&v<=b+.01;
-/** The grid the lamp map is baked on: the same walls, or open ground where nothing blocks a lamp. */
-export function createLampSight(stage:StageId,layout:Layout,doors:readonly StoreyDoor[]){
+/** The grid the lamp map is baked on: the same walls, or open ground where nothing blocks a lamp. Light goes up as far as the
+ * air does; only decks and the upper building have a storey of light of their own. */
+export function createLampSight(stage:StageId,plain:Layout,doors:readonly StoreyDoor[]){
+ const layout=withYards(plain),[middle,top]=openAloft(stage,layout),lofts=[{from:0,to:1,cells:middle,loft:true},{from:1,to:2,cells:top,loft:true}];
  // The parallel world's rails block no view, but its lamps were tuned on walls alone.
- return stage==='parallel'||stage==='mountain'?new Sightlines([
+ if(stage==='parallel'||stage==='mountain')return new Sightlines([
   {cells:layout.walked,walls:[...layout.walls.filter(high),...layout.structures.walls],enclosed:false},
-  {cells:SECOND_DECK.cells,walls:[],enclosed:false},{cells:THIRD_DECK.cells,walls:[],enclosed:false}],[],()=>true):grid(stage,layout,doors,high,true);
+  {cells:SECOND_DECK.cells,walls:[],enclosed:false},{cells:THIRD_DECK.cells,walls:[],enclosed:false}],lofts,()=>true);
+ const lower=[...well(STAIRS),...VOID_CELLS],upper=well(HIGH_STAIRS),outdoor=roofless(stage,layout);
+ return new Sightlines([groundOf(stage,layout,doors,high),{cells:[...SECOND_DECK.cells,...ANNEX_CELLS],walls:[],enclosed:true},{cells:THIRD_DECK.cells,walls:[],enclosed:true}],
+  [{from:0,to:1,cells:lower},{from:1,to:0,cells:lower},{from:1,to:2,cells:upper},{from:2,to:1,cells:upper},...lofts],(c,layer)=>layer===0&&(stage==='circus'||!sealed(stage)&&outdoor(c)));
 }
 /** The upper building over the great stair, in cells. */
-const ANNEX={x1:12,x2:23,z1:0,z2:8};
+const ANNEX={x1:12,x2:23,z1:0,z2:8},ANNEX_CELLS=Array.from({length:(ANNEX.x2-ANNEX.x1+1)*(ANNEX.z2-ANNEX.z1+1)},(_,i)=>({x:ANNEX.x1+Math.floor(i/(ANNEX.z2-ANNEX.z1+1)),z:ANNEX.z1+i%(ANNEX.z2-ANNEX.z1+1)}));
+/** From these heights on a surface asks the next storey of the lamp map; `lampLevelGLSL` holds the same two. */
+const BORDERS=[4.62,9.42] as const;
+/** Cells whose air goes on through each of the two borders between the storeys of the lamp map: gardens and whatever yard
+ * takes their place, lanes under the sky, towers, caves, high halls. Said the other way round, because the rest of the world is
+ * the shorter list: everywhere but under a deck and under a ceiling that hangs lower. */
+export function openAloft(stage:StageId,layout:Pick<Layout,'grid'|'plan'>):readonly [readonly {x:number;z:number}[],readonly {x:number;z:number}[]]{
+ const outdoor=roofless(stage,layout),out:[{x:number;z:number}[],{x:number;z:number}[]]=[[],[]],annex=new Set(ANNEX_CELLS.map(c=>c.x+','+c.z));
+ for(let x=-WORLD;x<=WORLD;x++)for(let z=-WORLD;z<=WORLD;z++){
+  const k=x+','+z,c=layout.grid.get(k),second=SECOND_DECK.grid.has(k)||annex.has(k),
+   // The vault of a cave is modelled up to its rock, whatever its height is given as; the last hand of a wall under a ceiling at 4.7 m still asks the storey above.
+   ends=!c||c.section==='structure'||c.kind==='cave'||outdoor(c)?Infinity:c.h+.12;
+  if(!second&&ends>BORDERS[0])out[0].push({x,z});
+  // The decks of the parallel world are terraces: the light of their lamps goes up as well.
+  if(!THIRD_DECK.grid.has(k)&&(second?stage==='parallel':ends>BORDERS[1]))out[1].push({x,z});
+ }
+ return out;
+}
 /** Where moon and sky reach the ground: gardens, bridges and lanes without a roof, and the cells behind an open rail.
  * Null where no garden lies under the sky: without gardens the sky of `sight` alone decides, and under the rock of 深淵 or the
  * ceilings of オーケストラ and ウルトラリアル there is none. */
 export const nightOver=(layout:Layout,sight:Sightlines):Night|null=>atOnce(raiseNightOver(layout,sight));
-export function* raiseNightOver(layout:Layout,sight:Sightlines):Generator<void,Night|null>{
- const index=(x:number,z:number)=>(z-sight.minZ)*sight.columns+x-sight.minX,{plan}=layout;
+export function* raiseNightOver(plain:Layout,sight:Sightlines):Generator<void,Night|null>{
+ const layout=withYards(plain),index=(x:number,z:number)=>(z-sight.minZ)*sight.columns+x-sight.minX,{plan}=layout;
  // A cloth hangs over the alleys and fields of サーカス.
- return plan.gardens.some(g=>g.sky)?yield* raiseNight(plan,layout.relief,{structures:layout.structures.placed,open:(x,z)=>{const c=layout.grid.get(x+','+z);return !!c&&layout.stage!=='circus'&&skyAbove(layout.stage,c);},
+ if(!plan.gardens.some(g=>g.sky))return null;
+ const night=yield* raiseNight(plan,layout.relief,{structures:layout.structures.placed,open:(x,z)=>{const c=layout.grid.get(x+','+z);return !!c&&layout.stage!=='circus'&&skyAbove(layout.stage,c);},
   // A door is no wider than a man and stands under a lintel: for the moon it is wall like the rest.
   wall:(x,z,d)=>d===3?sight.walledSouth(index(x,z-1)):sight.walledEast(index(x-1,z)),
-  deck:(x,z)=>x>=ANNEX.x1&&x<=ANNEX.x2&&z>=ANNEX.z1&&z<=ANNEX.z2||underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2)}):null;
+  deck:(x,z)=>x>=ANNEX.x1&&x<=ANNEX.x2&&z>=ANNEX.z1&&z<=ANNEX.z2||underUpperDeck(x*4-2,x*4+2,z*4-2,z*4+2)});yield;return throughEnds(night,layout,sight);
 }
+/** The open end of a roofed way. `raiseNight` lets the moon in over rails only, so a covered bridge that runs on without a roof
+ * began to be dark along a ruler, with nothing there to throw that shadow. Under the edge of a roof moon and sky go on: as far as
+ * the edge lets the ray in, and as far as whatever shades the open boards before it. */
+function throughEnds(night:Night,{grid,relief}:Pick<Layout,'grid'|'relief'>,sight:Sightlines):Night{
+ const L=NIGHT_LIGHT,flat=Math.hypot(L.x,L.z),hx=L.x/flat,hz=L.z/flat,climb=L.y/flat,far:NightAt={low:0,high:0,sky:0},open=new Set<string>(),ends=new Map<string,number[]>(),reached=new Set<string>();
+ const index=(x:number,z:number)=>(z-sight.minZ)*sight.columns+x-sight.minX,way=(d:number)=>d<2?hx:hz,wall=(x:number,z:number,d:number)=>d===0?sight.walledEast(index(x,z)):d===1?sight.walledEast(index(x-1,z)):d===2?sight.walledSouth(index(x,z)):sight.walledSouth(index(x,z-1));
+ for(const c of grid.values())if(night.asked(c.x,c.z)&&night.read(c.x*4,c.z*4,far).sky===1)open.add(c.x+','+c.z);
+ const covered=(x:number,z:number)=>{const c=grid.get(x+','+z);return !!c&&c.section!=='room'&&c.section!=='structure'&&!open.has(x+','+z)&&night.read(x*4,z*4,far).low!==Infinity;};
+ for(const k of open){const [x,z]=k.split(',').map(Number);STEPS.forEach(([dx,dz],d)=>{
+  // Seen from the open cell; the covered one looks back.
+  if(!covered(x+dx,z+dz)||wall(x,z,d))return;const own=(x+dx)+','+(z+dz),list=ends.get(own);if(list)list.push(d^1);else ends.set(own,[d^1]);reached.add(own);if(covered(x+2*dx,z+2*dz)&&!wall(x+dx,z+dz,d))reached.add((x+2*dx)+','+(z+2*dz));
+ });}
+ const read=(x:number,z:number,out:NightAt)=>{
+  night.read(x,z,out);let cx=Math.round(x/4),cz=Math.round(z/4);const key=cx+','+cz;if(!reached.has(key))return out;
+  for(const d of ends.get(key)??[]){const off=2-(x-cx*4)*STEPS[d][0]-(z-cz*4)*STEPS[d][1];out.sky=Math.max(out.sky,UNDER_EDGE*(1-Math.min(1,off/L.reach))**2);}
+  // Rails have been asked already.
+  if(out.high!==-Infinity)return out;
+  for(let n=0;n<3;n++){
+   const sx=((cx+Math.sign(hx)*.5)*4-x)/hx,sz=((cz+Math.sign(hz)*.5)*4-z)/hz,s=Math.min(sx,sz),d=sx<sz?hx>0?0:1:hz>0?2:3,u=cx+STEPS[d][0],v=cz+STEPS[d][1];if(wall(cx,cz,d))break;
+   if(open.has(u+','+v)){
+    const hall=grid.get(cx+','+cz)!.section==='hall';night.read(x+hx*(s+.05),z+hz*(s+.05),far);
+    out.low=far.low-s*climb;out.high=relief.lift(cx*4,cz*4)+(hall?L.hallLip:L.lip)-(s+(hall?L.hallEaves:L.eaves)/Math.abs(way(d)))*climb;break;
+   }
+   if(!covered(u,v))break;cx=u;cz=v;
+  }
+  return out;
+ };
+ return {...night,asked:(x,z)=>night.asked(x,z)||reached.has(x+','+z),read};
+}
+/** East, west, south, north; and how much of the sky is left right under the edge of a roof. */
+const STEPS=[[1,0],[-1,0],[0,1],[0,-1]] as const,UNDER_EDGE=.8;
 /** The stage's walls, doors and stair wells as an occlusion grid. Null where the view is open in every direction. */
 export function createSight(stage:StageId,layout:Layout,doors:readonly StoreyDoor[]):Sightlines|null{
  // Mountain slopes rise above any wall in front of them.
@@ -55,37 +109,36 @@ function closes(stage:StageId,layout:Layout){
   return w.h>=Math.min(top(cellAt(w,1)),top(cellAt(w,-1)))-.08;
  };
 }
-const high=(w:Wall)=>w.h>=2.6,SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const;
-const skyAbove=(stage:StageId,c:{x:number;z:number;kind:string})=>stage!=='abyss'&&stage!=='orchestra'&&stage!=='ultrareal'&&(c.kind==='yokocho'||c.kind==='field')&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2);
-function grid(stage:StageId,plain:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean,lamps=false){
+const high=(w:Wall)=>w.h>=2.6;
+const skyAbove=(stage:StageId,c:{x:number;z:number;kind:string})=>!sealed(stage)&&(c.kind==='yokocho'||c.kind==='field')&&!underUpperDeck(c.x*4-2,c.x*4+2,c.z*4-2,c.z*4+2);
+/** Stages without a sky: rock, opera ceiling, hotel. */
+const sealed=(stage:StageId)=>stage==='abyss'||stage==='orchestra'||stage==='ultrareal',WORLD=50;
+const well=(list:readonly {minX:number;maxX:number;minZ:number;maxZ:number}[])=>{const cells=[];for(let x=-WORLD;x<=WORLD;x++)for(let z=-WORLD;z<=WORLD;z++)if(list.some(s=>between(x*4,s.minX,s.maxX)&&between(z*4,s.minZ-2,s.maxZ+2)))cells.push({x,z});return cells;};
+/** Whether nothing hangs over a cell but the night or the lid of its garden's sky. */
+function roofless(stage:StageId,layout:Pick<Layout,'grid'|'plan'>){
+ const sky=new Map(layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>[x+','+z,g.sky] as const)));
+ return ({x,z}:{x:number;z:number})=>{const k=x+','+z,c=layout.grid.get(k);return c?c.sky===true||(stage==='parallel'?parallelOpen(c.kind):stage!=='circus'&&skyAbove(stage,c)):sky.get(k)??true;};
+}
+/** The ground storey. Eyes and lamps reach into the gardens over the rails, and end at their far sides. A circus has no transoms
+ * above its doors, so an opening there never blocks the view. */
+const groundOf=(stage:StageId,layout:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean)=>({cells:[...layout.walked,...layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>({x,z})))],
+ walls:[...layout.walls.filter(solid),...layout.backs.filter(b=>!b.open),...layout.structures.walls],doors:doors.filter(d=>!d.spec.floor&&(stage!=='circus'||!('id' in d.spec))),enclosed:false});
+function grid(stage:StageId,plain:Layout,doors:readonly StoreyDoor[],solid:(w:Wall)=>boolean){
  // What stands in the mass of a stage without a sky has a yard round it, which eyes and lamps reach like a garden.
- const layout=withYards(plain);
- const parallel=stage==='parallel',covered=stage==='abyss'||stage==='orchestra'||stage==='ultrareal',annex=[];for(let x=ANNEX.x1;x<=ANNEX.x2;x++)for(let z=ANNEX.z1;z<=ANNEX.z2;z++)annex.push({x,z});
- const well=(list:readonly {minX:number;maxX:number;minZ:number;maxZ:number}[])=>{const cells=[];for(let x=-50;x<=50;x++)for(let z=-50;z<=50;z++)if(list.some(s=>between(x*4,s.minX,s.maxX)&&between(z*4,s.minZ-2,s.maxZ+2)))cells.push({x,z});return cells;};
- const lower=[...well(STAIRS),...VOID_CELLS],upper=well(HIGH_STAIRS);
- // Eyes and lamps reach into the gardens over the rails, and end at their far sides.
- const sky=new Map(layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>[x+','+z,g.sky] as const))),gardens=layout.plan.gardens.flatMap(g=>g.cells.map(([x,z])=>({x,z})));
- const outdoor=({x,z}:{x:number;z:number})=>{const k=x+','+z,c=layout.grid.get(k);return c?c.sky===true||(parallel?parallelOpen(c.kind):stage!=='circus'&&skyAbove(stage,c)):sky.get(k)??true;};
+ const layout=withYards(plain),parallel=stage==='parallel',lower=[...well(STAIRS),...VOID_CELLS],upper=well(HIGH_STAIRS),outdoor=roofless(stage,layout);
  // Under a deck a room of 4.5 m and more, or one without a roof, ends at the slab above; beside a deck it shows the edge.
  const beside=(c:{x:number;z:number})=>{for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(SECOND_DECK.grid.has((c.x+dx)+','+(c.z+dz)))return true;return false;};
- // The lamp map switches storeys at 4.62 m: under every ceiling above that, the light of its own floor is needed there.
  const tall=layout.cells.filter(c=>!outdoor(c)&&(c.h>5.8||c.h>(c.kind==='cave'?4:layout.plan.edges.length?4.5:5.8)&&!beside(c)));
- // A hall right beside a deck shares that storey with it. Its own lamps go on up there all the same, shut off from the deck; the eye sees the edge of the slab instead.
- const decked=(x:number,z:number)=>SECOND_DECK.grid.has(x+','+z),rim=lamps&&layout.plan.edges.length?layout.cells.filter(c=>!outdoor(c)&&c.h>4.62&&c.h<=5.8&&c.kind!=='cave'&&beside(c)&&!decked(c.x,c.z)):[];
- const slab=rim.flatMap(c=>SIDES.filter(([dx,dz])=>decked(c.x+dx,c.z+dz)).map(([dx,dz])=>({x:c.x*4+dx*2,z:c.z*4+dz*2,alongX:dz!==0})));
- // Between two such rooms the wall goes on above: where it reaches the ceiling, and over every door and gate. In a cave it does neither for
- // the eye; for the lamps it does, or the light from next door would begin on rock and vault in a straight line where the storeys of the map meet.
- const loft=new Set([...tall,...rim].map(c=>c.x+','+c.z)),sides=(w:{x:number;z:number;alongX:boolean})=>(w.alongX?[[w.x,w.z-2],[w.x,w.z+2]]:[[w.x-2,w.z],[w.x+2,w.z]]).map(([x,z])=>Math.round(x/4)+','+Math.round(z/4)),cave=(k:string)=>layout.grid.get(k)?.kind==='cave';
- const aloft=parallel?[]:[...layout.walls.filter(solid),...stage==='circus'?[]:doors.flatMap(d=>d.spec.floor||!lamps&&sides(d.spec).every(cave)?[]:[d.spec])].filter(w=>sides(w).every(k=>loft.has(k)));
+ // Between two such rooms the wall goes on above: where it reaches the ceiling, and over every door and gate; in a cave it does neither.
+ const loft=new Set(tall.map(c=>c.x+','+c.z)),sides=(w:{x:number;z:number;alongX:boolean})=>(w.alongX?[[w.x,w.z-2],[w.x,w.z+2]]:[[w.x-2,w.z],[w.x+2,w.z]]).map(([x,z])=>Math.round(x/4)+','+Math.round(z/4)),cave=(k:string)=>layout.grid.get(k)?.kind==='cave';
+ const aloft=parallel?[]:[...layout.walls.filter(solid),...stage==='circus'?[]:doors.flatMap(d=>d.spec.floor||sides(d.spec).every(cave)?[]:[d.spec])].filter(w=>sides(w).every(k=>loft.has(k)));
  const under=layout.cells.filter(c=>c.kind!=='cave'&&(c.h>=4.5||c.kind==='yokocho'||c.kind==='field')&&beside(c));
  return new Sightlines([
-  // A circus has no transoms above its doors, so an opening there never blocks the view.
-  {cells:[...layout.walked,...gardens],walls:[...layout.walls.filter(solid),...layout.backs.filter(b=>!b.open),...layout.structures.walls],doors:doors.filter(d=>!d.spec.floor&&(stage!=='circus'||!('id' in d.spec))),enclosed:false},
-  {cells:[...SECOND_DECK.cells,...annex,...tall,...rim],walls:[...aloft,...slab],enclosed:!parallel},
+  groundOf(stage,layout,doors,solid),
+  {cells:[...SECOND_DECK.cells,...ANNEX_CELLS,...tall],walls:aloft,enclosed:!parallel},
   {cells:THIRD_DECK.cells,walls:[],enclosed:!parallel},
- // The eye looks down again on the other side of a low partition; the light of a lamp stays up there.
- ],[{from:0,to:1,cells:[...lower,...tall,...rim]},{from:1,to:0,cells:lamps?lower:[...lower,...tall]},{from:1,to:2,cells:upper},{from:2,to:1,cells:upper},{from:0,to:1,cells:under,slab:true}],
- (c,layer)=>layer===0?stage==='circus'||!covered&&outdoor(c):parallel,2,parallel?[1,2]:[]);
+ ],[{from:0,to:1,cells:[...lower,...tall]},{from:1,to:0,cells:[...lower,...tall]},{from:1,to:2,cells:upper},{from:2,to:1,cells:upper},{from:0,to:1,cells:under,slab:true}],
+ (c,layer)=>layer===0?stage==='circus'||!sealed(stage)&&outdoor(c):parallel,2,parallel?[1,2]:[]);
 }
 /** Lamps and lit paper outshine the haze that has already swallowed a wall. */
 const BRIGHT=new Set(['light','coolLight','washiLit','lightSpill','circusGlow','hotelBulb','hotelLampShade']);

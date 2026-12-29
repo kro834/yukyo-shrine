@@ -14,12 +14,11 @@ const TILE:Partial<Record<MaterialKey,number>>={rock:1/2.7,concreteWall:1/2.16,c
 type Pile={position:number[];uv:number[];index:number[]};
 /** How finely a face is cut where the ground climbs: twenty-metre slopes bend, and a longer plank would hang in the air at both ends. */
 const BEND=2.05;
-const TRIANGLE=[[0,1,2],[0,2,3]] as const;
 /** Collects the faces of one bay and hands them to the kit as one piece for every material. A bay of old was thirty boxes with all
  * their backs; here only what somebody can see is written, and nothing has to be lifted, measured and copied thirty times. */
-export function shell(kit:Kit,cx:number,cz:number,dir:Dir=3){
+export function shell(kit:Kit,cx:number,cz:number,dir:Dir=3,half=2.4){
   const [dx,dz]=DIR[dir],x=cx*4,z=cz*4,rx=-dz||0,rz=dx,piles=new Map<MaterialKey,Pile>();
-  const climbs=[z-2.4,z,z+2.4].some(v=>mountainGrade(v)>0);
+  const climbs=Array.from({length:Math.ceil(half/2.4)*2+1},(_,i)=>z-half+i*half/Math.ceil(half/2.4)).some(v=>mountainGrade(v)>0);
   const at=([t,y,u]:P):[number,number,number]=>[x+rx*t+dx*u,y,z+rz*t+dz*u];
   const pile=(m:MaterialKey)=>{let p=piles.get(m);if(!p)piles.set(m,p={position:[],uv:[],index:[]});return p;};
   /** Pictures lie on a face by its world place, so that a wall runs on from bay to bay. */
@@ -37,13 +36,14 @@ export function shell(kit:Kit,cx:number,cz:number,dir:Dir=3){
       }
     }
     const o=pile(m),n=o.position.length/3;for(let i=0;i<4;i++){o.position.push(p[i][0],p[i][1],p[i][2]);o.uv.push(uv[i][0],uv[i][1]);}
-    for(const t of TRIANGLE)for(const i of t)o.index.push(n+i);
+    // Two corners in one place make a triangle.
+    if(p[0]!==p[1])o.index.push(n,n+1,n+2);if(p[2]!==p[3])o.index.push(n,n+2,n+3);
   };
   const s={
     kit,cx,cz,dir,at,climbs,mobile:kit.mobile,
     /** Four corners against the clock for whoever sees the face. */
     quad(m:MaterialKey,a:P,b:P,c:P,d:P,uv?:readonly (readonly number[])[]){
-      const p=[at(a),at(b),at(c),at(d)];
+      const p=[at(a),at(b),at(c),at(d)];if(a===b)p[1]=p[0];if(c===d)p[3]=p[2];
       if(!uv){const [a0,b0,c0,d0]=p,ex=c0[0]-a0[0],ey=c0[1]-a0[1],ez=c0[2]-a0[2],fx=d0[0]-b0[0],fy=d0[1]-b0[1],fz=d0[2]-b0[2],nx=ey*fz-ez*fy,ny=ez*fx-ex*fz,nz=ex*fy-ey*fx;uv=p.map(q=>picture(m,q,nx,ny,nz));}
       write(m,p,uv);
     },

@@ -55,8 +55,9 @@ function weeping(b:Bay){
 }
 /** 昇降口: rungs in the wall up to a hatch that is open. */
 function hatch(b:Bay){
-  const {s,low}=b,u=b.near+.05;poured(b);for(let i=0;i<9;i++){const y=.34+i*.29;s.box('rust',0,y,u,.44,.028,.028,F|T|U);if(!low)for(const t of [-.21,.21])s.box('rust',t,y,(u+b.u)/2,.028,.028,b.u-u,F|U|(t<0?R:L));}
-  const y=b.vault?2.62:3.30;if(b.vault)return;s.face('black',-.36,.36,y-.36,y+.36,b.u-.006);surround(s,'steel',[-.36,.36,y-.36,y+.36],b.u-.03,.07,.05);board(s,'steel',[.42,y+.34,b.u-.05],[.95,y+.22,b.u-.12],.10);
+  // In a gallery the way up goes through the wall, below where the vault begins.
+  const {s,low}=b,u=b.near+.05,[y0,y1]=b.vault?[1.92,2.40]:[2.94,3.66],n=Math.round((y0-.30)/.29);poured(b);for(let i=0;i<n;i++){const y=.34+i*.29;s.box('rust',0,y,u,.44,.028,.028,F|T|U);if(!low)for(const t of [-.21,.21])s.box('rust',t,y,(u+b.u)/2,.028,.028,b.u-u,F|U|(t<0?R:L));}
+  s.face('black',-.36,.36,y0,y1,b.u-.006);surround(s,'steel',[-.36,.36,y0,y1],b.u-.03,.07,.05);board(s,'steel',[.42,y1-.04,b.u-.05],[.95,y1-.16,b.u-.10],.10);
 }
 export const DAM:Works={style:'dam',post:'concreteWall',quiet,frame:rib,
   specials:[{id:'penstock',deep:.9,make:penstock},{id:'gauges',deep:0,make:gauges},{id:'basin',deep:.9,make:basin},{id:'weeping',deep:0,make:weeping},{id:'gate',deep:.25,make:gate},{id:'hatch',deep:0,make:hatch}]};

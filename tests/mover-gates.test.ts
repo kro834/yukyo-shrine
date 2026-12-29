@@ -117,3 +117,16 @@ test('stopped time holds a gate that is shutting as well as one that is opening,
  wait(2.6,.05);was=shares();assert.equal(run.open,'black');assert.ok(run.gates.some(q=>q.gate.colour==='white'&&q.pair.p>0&&q.pair.p<GATE.free),'the old one is on its way');wait(3,0);assert.deepEqual(shares(),was,'while the old one shuts');
  wait(9,.05);const q=run.gates.find(q=>q.gate.colour==='white')!,{x,z,out}=q.gate;wait(.8,0,{x:x-out[0],z:z-out[1],vx:out[0]*3,vz:out[1]*3,visitor:true});assert.equal(q.pair.p,1);wait(2,0);assert.equal(q.pair.p,0);
 });
+
+test('a mask that only strolls never sets out for a shut bridge, whichever bank it starts from',()=>{
+ const {actor,enemies,movers,plan,passageOf,put,settled,play}=scene('shrine',17);let steps=0;enemies.addPatrolTargets=()=>{};enemies.patrolTargets.length=0;
+ for(const tolls of [0,1]){
+  const run=settled(tolls);assert.notEqual(run.open,'both');
+  for(const pair of movers.pairs){const bridge=plan.bridges[run.open==='white'?pair.black:pair.white];
+   for(const bank of [bridge.from,bridge.to])for(let n=0;n<4;n++){put(bank[0]+','+bank[1]);
+    play(run,FAR,{seconds:6,tolls,until:()=>{const goal=actor.waypoint;if(goal){steps++;const p=passageOf(goal as Position);assert.ok(p<0||!passageShut(p,run.open),`from ${bank} it sets out for ${cellOf(goal as Position)}`);}return false;}});
+   }
+  }
+ }
+ assert.ok(steps>500,'it strolls: '+steps);
+});

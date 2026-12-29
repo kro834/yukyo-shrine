@@ -16,11 +16,11 @@ const PLAIN_WEAR:EdgeWear={radius:.005,tone:[1.1,1.1,1.1],amount:.25,rough:0};
 const glsl=(v:number)=>v.toFixed(4);
 
 /** Rounded arrises, worn corners and the dark joints between boards, resolved per pixel from the outline that
- * StaticBatch writes. It replaces bevel geometry (96 vertices a beam, 20 a floorboard) and fades out by pixel footprint
- * instead of shimmering. Meshes without the attribute read zero and are left alone. */
+ * StaticBatch writes. It replaces bevel geometry (96 vertices a beam, 20 a floorboard) and is gone before it is thinner than
+ * a pixel: a worn arris that is only hit now and then is a row of white dashes along every beam. Meshes without the attribute read zero and are left alone. */
 export function edgeFinish(material:MeshStandardMaterial){
  const known=EDGE_WEAR[material.name],wear=known??PLAIN_WEAR;
- composeFinish(material,'edge-v1-'+(known?material.name:'plain'),shader=>{
+ composeFinish(material,'edge-v2-'+(known?material.name:'plain'),shader=>{
   shader.vertexShader='attribute vec4 aEdge;\nattribute vec4 aBox;\nvarying vec4 vEdge;\nflat varying vec3 vBox;\nvarying vec3 vBoxWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvEdge=aEdge;vBox=floor(aBox.xyz*255.0+.5);vBoxWorld=transformed;');
   shader.fragmentShader=`varying vec4 vEdge;
 flat varying vec3 vBox;
@@ -41,10 +41,10 @@ float boxNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(m
      diffuseColor.rgb*=(1.0-.86*joint)*(1.0-.16*shade*shade*(1.0-smoothstep(.004,.02,max(boxPixel.x,boxPixel.y))));boxRough+=.3*joint;
     }else{
      float radius=min(${glsl(wear.radius)},.22*min(boxHalf.x,boxHalf.y));
-     vec2 near=clamp(1.0-boxGap/radius,0.0,1.0)*(1.0-smoothstep(vec2(.5),vec2(1.6),boxPixel/radius));
+     vec2 near=clamp(1.0-boxGap/radius,0.0,1.0)*(1.0-smoothstep(vec2(.35),vec2(1.0),boxPixel/radius));
      boxBend=near*near*sign(boxAt);
      vec2 along=vBoxWorld.xz*7.0+vBoxWorld.y*vec2(5.3,6.1);
-     float scuff=boxNoise(along)*.65+boxNoise(along*4.7)*.35,reach=1.0-smoothstep(0.0,radius*(1.2+2.6*scuff),min(boxGap.x,boxGap.y)),footprint=1.0-smoothstep(1.0,5.0,max(boxPixel.x,boxPixel.y)/radius);
+     float scuff=boxNoise(along)*.65+boxNoise(along*4.7)*.35,reach=1.0-smoothstep(0.0,radius*(1.2+2.6*scuff),min(boxGap.x,boxGap.y)),footprint=1.0-smoothstep(.45,1.5,max(boxPixel.x,boxPixel.y)/radius);
      float worn=reach*smoothstep(.38,.72,scuff)*footprint*${glsl(wear.amount)};
      diffuseColor.rgb*=mix(vec3(1.0),vec3(${wear.tone.map(glsl).join(',')}),worn);boxRough+=${glsl(wear.rough)}*worn;
     }

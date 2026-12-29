@@ -3,7 +3,7 @@ import type {Room} from '../shrine-layout.ts';
 import {buildHorrorArea} from '../horror-areas.ts';
 import {buildHotelRoom,type HotelBed} from '../hotel-scenery.ts';
 import {buildMountainRoom} from '../mountain-scenery.ts';
-import {buildParallelRoom} from '../parallel-world.ts';
+import {furnishRoom} from '../parallel/room.ts';
 import {buildCircusRoom} from '../circus-rooms.ts';
 import {propFootprint,type ScannedPlacement} from '../scanned-props.ts';
 import {buildChest,secondPiece} from './stores.ts';
@@ -42,9 +42,9 @@ export function buildAltar(kit:Kit,x:number,z:number,scale=1){
 export function buildRoom(kit:Kit,room:Room,altarRoom:boolean,out:Furnishings){
   const {hotel,mountain,parallel,circus,gothic,obstacles,add,box,cylinder,jar,block,fixture,circusFixture,lantern}=kit;
   const {scanned:scannedPlacements,beds:hotelBedSites}=out;
-  if(hotel){buildHotelRoom(room,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5),block,hotelBedSites,altarRoom);return;}
-  if(parallel){buildParallelRoom(room,add,block,altarRoom);return;}
-  if(mountain){buildMountainRoom(room,add,block,altarRoom);return;}
+  if(hotel){buildHotelRoom(room,add,(x,y,z,color)=>fixture(x,y,z,color,0,0,6.5),block,hotelBedSites,altarRoom,kit);return;}
+  if(parallel){furnishRoom(kit,room,altarRoom);return;}
+  if(mountain){buildMountainRoom(kit,room,altarRoom);return;}
   if(circus){buildCircusRoom(room,add,block,circusFixture,altarRoom);return;}
   if(room.themeId){kit.roomProps=room.themeId.startsWith('orchestra-');buildHorrorArea(room,{box,cylinder,fixture,block,jar,second:(x,z,w,d,h)=>{const number=Number(room.id.slice(-2)),piece=secondPiece(number);piece?.(kit,{x,z,w,d,h,seed:kit.seed^number*7919});return !!piece;}},altarRoom);kit.roomProps=false;return;}
   if(altarRoom)return;

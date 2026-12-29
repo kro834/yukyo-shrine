@@ -29,7 +29,7 @@ export type Face=ReturnType<typeof faceOf>;
 export function faceOf(kit:Kit,c:Cell,dir:Dir,bay:Bay,lining=false){
   const {layout,seed}=kit,f=edgeFrame(kit,c.x,c.z,dir),[dx,dz]=DIR[dir],edge=bay.edges[dir],U=lining?PLANE.lining:PLANE.wall,h=parallelHeight(c.kind),outer=!lining&&edge==='wall';
   const deep=bay.ends[dir]?0:lining?PLANE.wall-PLANE.lining:edge!=='wall'?0:hollow(layout,c.x+dx,c.z+dz)?DEEPEST:SLIM-.02,fine=!kit.mobile,{IN,OUT,LEFT,RIGHT}=f;
-  const proud=lining?.006:.04,shell=vaulted(c,bay)?SPRING+.12:h,/** What hangs lower than a head keeps out of the way. */held=(r:number,bottom:number)=>bottom<2.8?Math.min(r,proud):r;
+  const proud=lining?.006:.04,shell=vaulted(c,bay)?lining?SPRING+.99:SPRING+.12:h,/** What hangs lower than a head keeps out of the way. */held=(r:number,bottom:number)=>bottom<2.8?Math.min(r,proud):r;
   let tiles:{p:number[];n:number[];uv:number[];i:number[]}|null=null;
   const face={
     kit,c,dir,bay,f,U,h,deep,fine,seed,lining,IN,OUT,LEFT,RIGHT,SIDES:LEFT|RIGHT,
@@ -47,7 +47,7 @@ export function faceOf(kit:Kit,c:Cell,dir:Dir,bay:Bay,lining=false){
     pipe(t:number,y:number,r:number,radius:number,length:number,along:boolean,key:MaterialKey){
       const g=new THREE.CylinderGeometry(radius,radius,length,fine?8:5,1,true);if(along)g.rotateZ(Math.PI/2);face.put(g,t,y,r,key);},
     disc(t:number,y:number,r:number,radius:number,key:MaterialKey,n=fine?20:12){face.put(new THREE.CircleGeometry(radius,n),t,y,r,key);},
-    ring(t:number,y:number,r:number,radius:number,thick:number,key:MaterialKey){face.put(new THREE.TorusGeometry(radius,thick,fine?6:4,fine?18:10),t,y,r,key);},
+    ring(t:number,y:number,r:number,radius:number,thick:number,key:MaterialKey){face.put(new THREE.TorusGeometry(radius,thick,fine?5:4,fine?16:9),t,y,r,key);},
     /** Small upright tiles, a quarter of a metre each. The photograph has them standing on their corners: it is turned back. */
     tiles(a0:number,a1:number,b0:number,b1:number,at:number,side:Side='in',size=TILE){
       tiles??={p:[],n:[],uv:[],i:[]};const o=tiles,k=o.p.length/3;
@@ -76,6 +76,8 @@ export function faceOf(kit:Kit,c:Cell,dir:Dir,bay:Bay,lining=false){
       if(!o||d<=SLIM){skin(-2,2,0,h);return;}
       const l=t-o.w/2,r=t+o.w/2;skin(-2,l,0,h);skin(r,2,0,h);skin(l,r,o.y1,h);skin(l,r,0,o.y0);
     },
+    /** The outer side alone. */
+    skin(){f.box(0,h/2,SKIN-.01,4,h,.02,'concreteWall',OUT);},
     /** What ends the wall where nothing goes on in its plane: a post with a front and two sides. No dado and no rail stops in the air. */
     stops(key:MaterialKey,w=.14,r=.02,top=shell){
       r=Math.min(r,proud);for(const s of [-1,1] as const){
@@ -85,6 +87,8 @@ export function faceOf(kit:Kit,c:Cell,dir:Dir,bay:Bay,lining=false){
     },
     /** The lamp of this stretch, if it is this bay's to hang: `r` in front of the wall, where one sees something burn. */
     glow(t:number,y:number,r:number,color:string,power=6){if(bay.lit&&face.main)f.fixture(t,y,U-r,color,.05,power);},
+    /** What closes a house off against the sky: a kerb round its roof, seen from the open walks. */
+    coping(){if(outer)f.box(0,h+.09,SKIN+.02,4.2,.34,.32,'concrete',OUT|PY|(fine?NY:0));},
     done(){if(!tiles)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(tiles.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(tiles.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(tiles.uv,2));g.setIndex(tiles.i);g.userData.surfaceUV='authored';f.put(g,'parallelTiles');tiles=null;},
   };
   return face;
@@ -92,7 +96,7 @@ export function faceOf(kit:Kit,c:Cell,dir:Dir,bay:Bay,lining=false){
 /** Seven strokes of a figure, from the top clockwise and the middle one last, as a number plate or a lift would show it. */
 const STROKES=[0b0111111,0b0000110,0b1011011,0b1001111,0b1100110,0b1101101,0b1111101,0b0000111,0b1111111,0b1101111];
 /** Writes figures out of plain strips: no picture is loaded for a room number. */
-export function figures(f:Face,t:number,y:number,r:number,size:number,text:string,key:MaterialKey){
+export function figures(f:Pick<Face,'strip'>,t:number,y:number,r:number,size:number,text:string,key:MaterialKey){
   const w=size*.5,s=size*.13,step=w+size*.28;
   [...text].forEach((ch,i)=>{
     const at=t+(i-(text.length-1)/2)*step;if(ch===':'){for(const v of [-.2,.2])f.strip(at,y+size*v,r,s,s,key);return;}

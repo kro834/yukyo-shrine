@@ -9,6 +9,7 @@ import {cellUnderDeck,crest,openLane,openSides,roofedStage,sheets,type Point} fr
 import {bayOf,buildEnd,buildFoot,buildFront,buildPrecinctFront,facadeSkin,FACE,PRECINCT,type End,type Front} from './facades.ts';
 import {edgeFrame} from './frame.ts';
 import type {Yard} from './yards.ts';
+import {YOUNG,eyeTo} from './roofs-eyes.ts';
 import {dirOf,firstFront,insideOf,litWall} from './panels.ts';
 export {litWall} from './panels.ts';
 
@@ -120,16 +121,16 @@ const facing=(g:THREE.BufferGeometry,dx:number,dz:number)=>{const n=g.getAttribu
 /** Where the moat ends in the dark between four houses: two cedars a side on a bank, and behind them the wood as one black shape against the night. */
 function grove(kit:Kit,sides:Sides,o:Side){
   const {layout,mobile}=kit,f=edgeFrame(kit,o.x,o.z,o.dir),deal=dealer(kit),roll=(n:number)=>deal(o.x*31+o.dir*7+n,o.z*17+n*5)/4096,ground=groundOf(kit,o);
-  const out=sheets(kit),P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},look:Point=[f.dx,0,f.dz],HILL=.5,DEEP=-1.9;
+  const out=sheets(kit),P=(t:number,y:number,u:number):Point=>{const [x,z]=f.point(t,u);return [x,y,z];},look:Point=[f.dx,0,f.dz],HILL=.5,DEEP=-1.9,young=eyeTo(layout,o.x,o.z)<YOUNG?.46:1;
   kit.level(ground);
   out.face('earth',[P(-2,-.3,2.05),P(2,-.3,2.05),P(2,HILL,1.35),P(-2,HILL,1.35)],look);out.face('earth',[P(-2,HILL,1.35),P(2,HILL,1.35),P(2,HILL+.3,DEEP),P(-2,HILL+.3,DEEP)],[0,1,0]);
   // Tree tops of the wood: their heights belong to the points between the bays, so the line never breaks.
-  const line=(t:number)=>{const [x,z]=f.point(t,DEEP);return 6.6+Math.sin(x*.83+z*.57)*.55+Math.sin(x*.31-z*.71)*.5;},teeth=mobile?2:4;
-  for(let i=0;i<teeth;i++){const a=-2+4*i/teeth,b=a+4/teeth,m=(a+b)/2;out.face('black',[P(a,.3,DEEP),P(b,.3,DEEP),P(b,line(b)-.5,DEEP),P(m,line(m)+.75,DEEP),P(a,line(a)-.5,DEEP)],look);}
+  const line=(t:number)=>{const [x,z]=f.point(t,DEEP);return (6.6+Math.sin(x*.83+z*.57)*.55+Math.sin(x*.31-z*.71)*.5)*young;},teeth=mobile?2:4;
+  for(let i=0;i<teeth;i++){const a=-2+4*i/teeth,b=a+4/teeth,m=(a+b)/2;out.face('black',[P(a,.3,DEEP),P(b,.3,DEEP),P(b,line(b)-.5,DEEP),P(m,line(m)+.75*young,DEEP),P(a,line(a)-.5,DEEP)],look);}
   for(const s of [-1,1] as const){
     const e=endAt(kit,sides,o,s),[dx,dz]=DIR[o.dir],n=e.turn==='on'?sides.get(sideKey(o.x+(-dz||0)*s,o.z+dx*s,o.dir)):undefined;if(e.turn==='out'||n?.what==='grove')continue;
     // A finger inside the line of the bay, in which the gable of the house next door may stand.
-    const t=s*1.97;out.face('black',[P(t,-.3,2.05),P(t,-.3,DEEP),P(t,line(s*2)-.5,DEEP),P(t,5.4,2.05)],[(dz||0)*s,0,-dx*s]);
+    const t=s*1.97;out.face('black',[P(t,-.3,2.05),P(t,-.3,DEEP),P(t,line(s*2)-.5,DEEP),P(t,5.4*young,2.05)],[(dz||0)*s,0,-dx*s]);
   }
   out.done();kit.air='garden';
   for(const [i,side] of [-1,1].entries()){
@@ -137,9 +138,9 @@ function grove(kit:Kit,sides:Sides,o:Side){
     const [ox,oz]=DIR[o.dir],nx=o.x+(-oz||0)*side,nz=o.z+ox*side,way=layout.grid.has(cellKey(nx,nz))||layout.grid.has(cellKey(nx+ox,nz+oz)),slim=way?.7:1;
     const [x,z]=f.point(side*(way?.35+roll(i)*.25:.75+roll(i)*.6),.8-roll(i+2)*.8),lean=roll(i+4),tiers=mobile?3:5;
     // A trunk is a pillar of seven metres whose lowest boughs begin over a man's head.
-    kit.add(new THREE.CylinderGeometry(.1,.19,6.9,mobile?5:6,1,true).translate(x,3.45+.2,z),'wood');
+    kit.add(new THREE.CylinderGeometry(.1,.19,6.9*young,mobile?5:6,1,true).translate(x,3.45*young+.2,z),'wood');
     for(let k=0;k<tiers;k++){
-      const share=k/(tiers-1),width=(3.3-2.1*share+roll(i*8+k)*.4)*slim,height=mobile?2.4:1.75,y=2.85+share*4.05;
+      const share=k/(tiers-1),width=(3.3-2.1*share+roll(i*8+k)*.4)*slim*(young<1?.7:1),height=(mobile?2.4:1.75)*(young<1?.62:1),y=(2.85+share*4.05)*young;
       for(const turn of [0,Math.PI/2])kit.add(leafCard('cedar',width,height).rotateY(turn+k*.9+lean*3).translate(x,y,z),'foliage');
     }
   }

@@ -10,10 +10,10 @@ import {edgeFrame,type EdgeFrame} from './frame.ts';
 export {roofedCells};
 
 /** What the open sides of a stage are made of. In every one of them the rail is closed to the floor: it hides a crouching body. */
-type Skin=RoofSkin&HoodSkin&{/** Boards of the rail, in turns. */boards:readonly MaterialKey[];pitch:number;post:MaterialKey;/** Radius of the posts and how many sides they have. */girth:number;sides:number;cap:MaterialKey;knob:MaterialKey;outside:MaterialKey;lintel:MaterialKey;fill:MaterialKey;foot:MaterialKey;stilt:MaterialKey;/** Closes the side of a house up to the roof over a garden. */upper:MaterialKey;/** A wooden hood with rafters, or only a ledge. */hood:boolean};
+type Skin=RoofSkin&HoodSkin&{/** Boards of the rail, in turns. */boards:readonly MaterialKey[];pitch:number;post:MaterialKey;/** Radius of the posts and how many sides they have. */girth:number;sides:number;cap:MaterialKey;knob:MaterialKey;outside:MaterialKey;lintel:MaterialKey;fill:MaterialKey;foot:MaterialKey;stilt:MaterialKey;/** Closes the side of a house up to the roof over a garden. */upper:MaterialKey;/** A wooden hood with rafters, or only a ledge. */hood:boolean;/** Iron that holds the boards, and what the water has made of it at the foot and at the joints. */iron?:{band:MaterialKey;rust:MaterialKey}};
 const TIMBER:Skin={boards:['wood'],pitch:.364,post:'wood',girth:.08,sides:6,cap:'wood',knob:'gold',outside:'dark',lintel:'dark',fill:'plaster',foot:'stone',stilt:'dark',upper:'plaster',hood:true,roof:'stone',rows:true,gable:'plaster',soffit:'dark',top:'wood',under:'wood',rafter:'dark'};
 const SKINS:Partial<Record<StageId,Skin>>={
-  abyss:{...TIMBER,boards:['rust'],pitch:1,post:'steel',girth:.06,cap:'steel',knob:'steel',outside:'steel',fill:'stone',foot:'rock',stilt:'steel',upper:'rock',roof:'rock',rows:false,gable:'dark'},
+  abyss:{...TIMBER,boards:['steel'],pitch:1,iron:{band:'steel',rust:'rust'},post:'steel',girth:.06,cap:'steel',knob:'steel',outside:'steel',fill:'stone',foot:'rock',stilt:'steel',upper:'rock',roof:'rock',rows:false,gable:'dark'},
   orchestra:{...TIMBER,boards:['dark'],pitch:.5,post:'stone',girth:.11,cap:'stone',lintel:'stone',fill:'concrete',foot:'concrete',stilt:'stone',upper:'parallelVelvet',hood:false,roof:'roofMetal',rows:false,gable:'concrete'},
   circus:{...TIMBER,boards:['circusPaint','circusIvoryPaint'],post:'circusPaint',cap:'circusBrass',knob:'circusBrass',outside:'circusDark',lintel:'circusDark',fill:'circusIvoryPaint',foot:'circusDark',stilt:'circusDark',upper:'circusIvoryPaint',roof:'circusRed',rows:false,gable:'circusIvoryPaint',soffit:'circusDark',top:'circusRed',under:'circusIvoryPaint',rafter:'circusDark'},
   ultrareal:{...TIMBER,pitch:.8,cap:'hotelBrass',knob:'hotelBrass',fill:'parallelPaint',foot:'parallelTiles',upper:'parallelTiles',hood:false,roof:'concrete',rows:false,gable:'parallelPaint'}};
@@ -74,9 +74,19 @@ function buildRail(kit:Kit,bay:Bay,lacquer:boolean){
   const {frame:f,skin}=bay,{IN,OUT}=f,cap=beamOf(bay,.08),face=faceOf(bay,.03),plank=faceOf(bay,-.03),pitch=kit.mobile?skin.pitch*2:skin.pitch,key=lacquer?'vermilion':skin.cap;
   if(skin.boards.length>1){const n=Math.round(4/pitch),w=plank.w/n;for(let i=0;i<n;i++)f.boards(plank.t-plank.w/2+(i+.5)*w,1.97,w,0,1.02,w,i+f.cx*3+f.cz,skin.boards[i%skin.boards.length]);}
   else f.boards(plank.t,1.97,plank.w,0,1.02,pitch,f.cx*3+f.cz*5+f.dir,skin.boards[0]);
+  if(skin.iron)irons(kit,bay,skin.iron);
   f.box(face.t,(1.02-SILL)/2,2.01,face.w,1.02+SILL,.04,skin.outside,OUT|(stops(bay.ends[0])?f.LEFT:0)|(stops(bay.ends[1])?f.RIGHT:0));
   // It stands out over the boards: whoever crouches at the rail, or looks up from a lower terrace, sees it from below.
   f.box(cap.t,RAIL-.045,2,cap.w,.09,.16,key,IN|OUT|PY|NY|tipsOf(bay));
+}
+/** 深淵: plates of iron with a flat bar over their joints and an angle along the floor. The rust sits where the water stands: along the floor, and up each bar as far as it has climbed there. */
+function irons(kit:Kit,bay:Bay,{band,rust}:NonNullable<Skin['iron']>){
+  const {frame:f}=bay,{IN,LEFT,RIGHT}=f,foot=faceOf(bay,-.055);
+  f.box(foot.t,.035,1.957,foot.w,.07,.025,rust,IN|PY);
+  for(const [i,t] of (kit.mobile?[-1,1]:[-1,0,1]).entries()){
+    const eaten=.13+.07*(((f.cx*5+f.cz*11+f.dir*3+i*7)%6+6)%6);
+    f.box(t,(eaten+1.02)/2,1.956,.075,1.02-eaten,.026,band,kit.mobile?IN:IN|LEFT|RIGHT);f.box(t,(eaten+.07)/2,1.953,.095,eaten-.07,.032,rust,kit.mobile?IN:IN|LEFT|RIGHT|PY);
+  }
 }
 /** A side under the open sky: the rail alone, and every four metres and at each turn a short post with its knob. */
 function buildParapet(kit:Kit,bay:Bay){

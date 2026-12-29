@@ -27,7 +27,7 @@ const LOOSE=[[-3.1,4.9],[4.7,2.3],[2.9,-5.1],[-4.9,-2.6]] as const;
 /** What the same roof is made of in each house. `vault`: no sky over it but a second roof, and boards instead of tiles. */
 type Look={skin:MaterialKey;edge:MaterialKey;rib:MaterialKey|null;timber:MaterialKey;post:MaterialKey;wall:MaterialKey;glow:MaterialKey;rail:MaterialKey;tread:MaterialKey;turret:MaterialKey;light:string;
   head:'drum'|'tent'|'cabin'|'box'|'shaft';vault?:MaterialKey};
-const TILED:Look={skin:'tile',edge:'dark',rib:'tile',timber:'wood',post:'wood',wall:'plaster',glow:'washiLit',rail:'red',tread:'planks',turret:'plaster',light:'#ffb066',head:'drum'};
+const TILED:Look={skin:'stone',edge:'dark',rib:'tile',timber:'wood',post:'wood',wall:'plaster',glow:'washiLit',rail:'red',tread:'planks',turret:'plaster',light:'#ffb066',head:'drum'};
 const LOOKS:Partial<Record<Skin['stage'],Look>>={
   outer:{...TILED,skin:'roofMetal',rib:'dark',wall:'wood',rail:'wood',turret:'wood',light:'#ffc184'},
   abyss:{...TILED,skin:'planks',rib:null,wall:'stone',rail:'steel',turret:'dark',light:'#8fd0c4',head:'shaft',vault:'rock'},

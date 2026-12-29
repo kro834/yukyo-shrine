@@ -31,15 +31,17 @@ export function numberOf(seed:number,x:number,z:number){const own=(faultOf(seed)
 export const minuteOf=(seed:number)=>Math.floor(chance(seed,3,9)*720);
 const coprime=(n:number,seed:number)=>{const steps:number[]=[];for(let s=1;s<n;s++){let a=n,b=s;while(b)[a,b]=[b,a%b];if(a===1)steps.push(s);}return steps[Math.floor(chance(seed,n,5)*steps.length)];};
 
-type Survey={bays:Map<string,Bay>;walls:Map<string,Wall>;doors:Set<string>;lined:Set<string>;ends:Set<string>};
+type Survey={bays:Map<string,Bay>;walls:Map<string,Wall>;doors:Set<string>;lined:Map<string,boolean>;ends:Set<string>};
 const surveys=new WeakMap<object,Survey>();
 function survey(layout:Layout):Survey{
   let s=surveys.get(layout);if(s)return s;
-  s={bays:new Map(),walls:new Map(layout.walls.map(w=>[w.x+','+w.z,w])),doors:new Set(layout.doors.map(d=>d.x+','+d.z)),lined:new Set(layout.narrows.map(n=>Math.round(n.x/4)+','+Math.round(n.z/4))),ends:new Set(layout.plan.ends.map(e=>e.x+','+e.z+','+e.dir))};
+  s={bays:new Map(),walls:new Map(layout.walls.map(w=>[w.x+','+w.z,w])),doors:new Set(layout.doors.map(d=>d.x+','+d.z)),lined:new Map(layout.narrows.map(n=>[Math.round(n.x/4)+','+Math.round(n.z/4),n.alongX])),ends:new Set(layout.plan.ends.map(e=>e.x+','+e.z+','+e.dir))};
   surveys.set(layout,s);return s;
 }
 export const wallAt=(layout:Layout,x:number,z:number,dir:Dir)=>survey(layout).walls.get((x*4+DIR[dir][0]*2)+','+(z*4+DIR[dir][1]*2));
 export const isLined=(layout:Layout,x:number,z:number)=>survey(layout).lined.has(x+','+z);
+/** Whether an inner lining stands before this side of the cell. */
+export const linedAt=(layout:Layout,x:number,z:number,dir:Dir)=>{const along=survey(layout).lined.get(x+','+z);return along!==undefined&&(along?dir>=2:dir<2);};
 /** Nothing of the house stands in this square: the mass behind a wall, into which a recess may reach. */
 export const hollow=(layout:Layout,x:number,z:number)=>!layout.grid.has(x+','+z)&&!layout.plan.gardens.some(g=>g.cells.some(([a,b])=>a===x&&b===z))&&layout.structures.at(x,z)<0;
 function edgeOf(layout:Layout,c:Cell,dir:Dir):Edge{

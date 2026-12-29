@@ -29,6 +29,11 @@ export type Site={cave:ReturnType<typeof createCaveSurfaces>;landforms?:ReturnTy
 export type KitOptions={stage:StageId;seed:number;layout:ReturnType<typeof createSectorLayout>;mobile:boolean;obstacles:Obstacle[];site:Site};
 
 const EVEN=[0,0] as const;
+/** Leaves only the asked faces of a box, which come in the order of the batch: pictures have been laid by then, and the backs that lie on a wall are not worth lifting. */
+function keepFaces(g:THREE.BufferGeometry,faces:number){
+  const kept=[0,1,2,3,4,5].filter(f=>faces>>f&1);for(const [name,size] of [['position',3],['normal',3],['uv',2]] as const){const a=g.getAttribute(name).array,out=new Float32Array(kept.length*4*size);kept.forEach((f,i)=>out.set(a.subarray(f*4*size,(f+1)*4*size),i*4*size));g.setAttribute(name,new THREE.BufferAttribute(out,size));}
+  g.setIndex(kept.flatMap((_,i)=>[0,2,1,2,3,1].map(k=>i*4+k)));
+}
 /** Takes any geometry and lets it go. `slab` is for plain boxes, which need none of their own. */
 type Add=((g:THREE.BufferGeometry,key:MaterialKey)=>void)&{slab?:(x:number,y:number,z:number,w:number,h:number,d:number,key:MaterialKey)=>void};
 /** Everything a piece of architecture needs: solid shapes, lamps and collision. A piece is written as if the floor were
@@ -77,6 +82,7 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
       }
     }
     const uv=metreUV[m];if(uv&&g.userData.surfaceUV!=='authored')surfaceUV(g,uv.scale,uv.grain);
+    if(g.userData.faces)keepFaces(g,g.userData.faces);
     if(mountain){if(!g.index)g.setIndex(Array.from({length:g.getAttribute('position').count},(_,i)=>i));mountainGeometry(g);}
     g.computeBoundingBox();batch.geometry(m,g);g.dispose();
   };
@@ -103,7 +109,7 @@ export function createBuildKit({stage,seed,layout,mobile,obstacles,site}:KitOpti
         box(x,y-TATAMI.maxRise/2,z,w,Math.max(.002,h-TATAMI.maxRise),d,'wood',ALL&~NY);return;
       }
     }
-    if(mountain){add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),key);return;}
+    if(mountain){if(!faces)return;const g=new THREE.BoxGeometry(w,h,d).translate(x,y,z);if(faces!==ALL)g.userData.faces=faces;add(g,key);return;}
     let m=finish(key);if(!gothic&&m==='concrete'&&h>.6&&Math.min(w,d)<1.25)m='concreteWall';
     if(kit.ground&&finishedY>UNDER_DECK&&underUpperDeck(x-w/2,x+w/2,z-d/2,z+d/2)){
       const bottom=y-h/2;if(bottom>=UNDER_DECK)return;

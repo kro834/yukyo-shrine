@@ -156,12 +156,12 @@ export class CrossingLanterns{
 }
 
 /** The lantern as a lamp of the light field. */
-export const LANTERN_LAMP={power:9,faint:5,y:1.42,/** Share of the way from its corner to the middle of the crossing. */forward:.45,/** How far its colour is pulled to white. */pale:.25} as const;
+export const LANTERN_LAMP={power:13,faint:6,y:1.42,/** Share of the way from its corner to the middle of the crossing. */forward:.45,/** How far its colour is pulled to white. */pale:.25,/** Brightness of the paper. One of these stands beside every start, and the goal far off has to win against it. */paper:.5} as const;
 /** Where the lantern shines from. In the corner itself its light would burn out both walls, the flames in front of them
  * would vanish and little would reach the crossing. */
 export const lanternLamp=(s:Site)=>({x:s.corner.x+(s.position.x-s.corner.x)*LANTERN_LAMP.forward,y:LANTERN_LAMP.y,z:s.corner.z+(s.position.z-s.corner.z)*LANTERN_LAMP.forward,floor:0});
 const linear=(hex:string)=>[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
-const light=(hex:string):readonly [number,number,number]=>{const [r,g,b]=linear(hex).map(v=>v+(1-v)*LANTERN_LAMP.pale);return [r,g,b];};
+const light=(hex:string):readonly [number,number,number]=>{const [r,g,b]=linear(hex).map(v=>(v+(1-v)*LANTERN_LAMP.pale)*LANTERN_LAMP.paper);return [r,g,b];};
 const LIGHTS={blue:light(FLAME.blue),red:light(FLAME.red),gold:light(FLAME.gold),none:light(FLAME.none)};
 /** Power in candela and linear colour of a lantern in the light field right now. */
 export function lanternLight(state:SiteState,reading:Reading|null):{power:number;color:readonly [number,number,number]}{

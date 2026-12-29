@@ -61,7 +61,7 @@ function winze(b:Bay){
 /** 鑿岩: the face as the last shift left it, drilled and never fired. */
 function drilled(b:Bay){
   const {s,v}=b;rockWall(b);const at=(t:number,y:number)=>relief(b,t,y)-.012;
-  for(const [i,[t,y]] of ([[-1.1,2.1],[-.35,2.2],[.4,2.05],[1.1,2.15],[-1.0,1.35],[-.3,1.45],[.45,1.3],[1.05,1.4],[-.6,.7],[.7,.65]] as const).entries())if(!b.low||i&1)s.disc('black',t+((v>>i)&3)*.05,y,at(t,y)-.03,.042,6);
+  for(const [i,[t,y]] of ([[-1.1,2.1],[-.35,2.2],[.4,2.05],[1.1,2.15],[-1.0,1.35],[-.3,1.45],[.45,1.3],[1.05,1.4],[-.6,.7],[.7,.65]] as const).entries())if(!b.low||i&1)s.disc('black',t+((v>>i)&3)*.05,y,Math.max(b.near,at(t,y)-.03),.042,6);
   for(const [t,l,k] of [[1.42,1.9,.10],[1.55,1.6,-.04],[1.66,2.1,.05]] as const)s.bar('rust',[t,0,b.near+.03],[t+k,l,b.near+.10],.02,4);
 }
 /** 石英脈: a white vein in the dark rock, for which all of this was dug. */
