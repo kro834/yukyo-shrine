@@ -75,10 +75,12 @@ function firstCourt({layout}:Kit):Plot[]{
   const {structures}=layout,index=structures?.placed.find(p=>p.kind==='court')?.index??-1,own=index<0?undefined:layout.plan.gardens.find(g=>g.cells.some(([x,z])=>structures.at(x,z)===index));if(!own||own.sky)return [];
   return structures.placed[index].cells.map(({x,z})=>({x,z,garden:own,over:own,bridge:false,wet:false,mine:false,level:layout.relief.gardens[own.id].ground,sky:false,deck:cellUnderDeck(x,z)}));
 }
+// Keep the curtain clear of the building's own inward-facing hood.
+const INSET=.015;
 /** Where the ceiling next door hangs lower, or there is none at all behind a bridge, an upright face closes the gap. */
 function steps(kit:Kit,map:ReturnType<typeof survey>,open:ReadonlyMap<string,Plot>,p:Plot,rock:boolean){
   const {layout}=kit;
-  const y=heightOver(kit,p),n=kit.mobile?1:2,wall:MaterialKey=rock?'rock':kit.gothic?'parallelVelvet':kit.hotel?'parallelPaint':'dark';
+  const y=heightOver(kit,p),wall:MaterialKey=rock?'rock':kit.gothic?'parallelVelvet':kit.hotel?'parallelPaint':'dark';
   for(const d of [0,1,2,3] as const){
     const nx=p.x+DIR[d][0],nz=p.z+DIR[d][1],q=map.at(nx,nz)??open.get(nx+','+nz),built=(layout.structures?.at(nx,nz)??-1)>=0,way=open.has(p.x+','+p.z),side=way&&built?'structure':map.side(p,d);let low:number;
     // Behind a stepping cell there may be nothing at all.
@@ -94,12 +96,33 @@ function steps(kit:Kit,map:ReturnType<typeof survey>,open:ReadonlyMap<string,Plo
       if(cellUnderDeck(x,z))low=DECK-.06;else if(y<own+.02)continue;else low=layout.plan.edges.some(e=>e.x===x&&e.z===z&&e.dir===(d^1))?Math.max(own-.5,crest(layout,x,z)+c!.h-.05):own-.5;}
     else low=side==='structure'?roofOf(kit,p.x+DIR[d][0],p.z+DIR[d][1]):kit.layout.relief.lift(p.x*4,p.z*4)+kit.layout.grid.get(p.x+','+p.z)!.h-.1;
     if(low>y-.02)continue;
-    const f=edgeFrame(kit,p.x,p.z,d),s=new Sheet(),drop=(x:number,z:number)=>rock&&q&&!q.deck&&!q.sky?lump(x,z):0;
-    // It stands a finger inside the edge: the slab of a deck may end exactly on it.
-    for(let i=0;i<n;i++){const [x1,z1]=f.point(-2+4*i/n,1.985),[x2,z2]=f.point(-2+4*(i+1)/n,1.985),[a1,b1]=f.point(-2+4*i/n,2),[a2,b2]=f.point(-2+4*(i+1)/n,2),nx=-f.dx||0,nz=-f.dz||0;
-      s.face(s.point(x1,low-drop(a1,b1),z1,nx,0,nz),s.point(x2,low-drop(a2,b2),z2,nx,0,nz),s.point(x2,y,z2,nx,0,nz),s.point(x1,y,z1,nx,0,nz));
+    const f=edgeFrame(kit,p.x,p.z,d),s=new Sheet();
+    // Around a projecting tower each face must reach the other face's inset. A straight joint needs no overlap.
+    const end=(sign:number)=>{
+      if(side!=='structure'||q)return sign*2;
+      const tx=-f.dz*sign,tz=f.dx*sign,x=nx+tx,z=nz+tz,stub=open.get(x+','+z),next=stub??map.at(x,z);
+      if(!next||next.deck||next.sky||next.bridge&&!stub||low>heightOver(kit,next)-.02)return sign*2;
+      // An overhang under a deck costs the whole face. Beside a higher lid it would lie on top of the step.
+      // In either case turn the last finger of wall back to the actual corner, within this cell.
+      const a=p.x+tx,b=p.z+tz,corner=map.at(a,b)??open.get(a+','+b);
+      if(cellUnderDeck(a,b)||corner&&heightOver(kit,corner)>Math.min(y,heightOver(kit,next))){
+        const edge=f.point(sign*2,2-INSET),tip=f.point(sign*2,2);
+        s.upright(...edge,...tip,low,y);s.upright(...tip,...edge,low,y);
+        return sign*2;
+      }
+      return sign*(2+INSET);
+    };
+    // Only a lumpy lower edge needs the same intermediate samples as the cave ceiling.
+    const bent=rock&&q&&!q.deck&&!q.sky,n=bent&&!kit.mobile?2:1;
+    for(let i=0;i<n;i++){
+      const t1=i?0:end(-1),t2=i+1<n?0:end(1),[x1,z1]=f.point(t1,2-INSET),[x2,z2]=f.point(t2,2-INSET);
+      if(bent){
+        const h1=low-lump(...f.point(t1,2)),h2=low-lump(...f.point(t2,2)),dx=-f.dx||0,dz=-f.dz||0;
+        s.face(s.point(x1,h1,z1,dx,0,dz),s.point(x2,h2,z2,dx,0,dz),s.point(x2,y,z2,dx,0,dz),s.point(x1,y,z1,dx,0,dz));
+      }else s.upright(x1,z1,x2,z2,low,y);
       // Past the eaves of a building one sees the curtain on its far side from behind.
-      if(side==='structure')s.face(s.point(x2,low,z2,-nx,0,-nz),s.point(x1,low,z1,-nx,0,-nz),s.point(x1,y,z1,-nx,0,-nz),s.point(x2,y,z2,-nx,0,-nz));}
+      if(side==='structure')s.upright(x2,z2,x1,z1,low,y);
+    }
     s.into(kit,wall,kit.gothic?1/.6:kit.hotel?.5:undefined);
   }
 }
