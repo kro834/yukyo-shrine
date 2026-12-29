@@ -350,7 +350,14 @@ async function play(view,{tour}){
    const lamps=await qa('lanterns');if(lamps.length&&s.mode!=='gallery'){const lamp=lamps.filter(l=>!l.lit).sort((a,b)=>near(a,s)-near(b,s))[0];if(lamp){say('to a lantern, '+Math.round(near(lamp,s))+' m');
     // It stands in a corner of its crossing: beside it one may be behind the wall, from the middle nothing is in between.
     const middle={x:Math.round(lamp.x/4)*4,z:Math.round(lamp.z/4)*4},there=await walk(middle,{near:.6})==='there'&&await face(lamp,.2);await device.stop();await step(4);
-    if(there){const aim=s.focus;await device.tap('use');await idle(100);const now=(await qa('lanterns')).sort((a,b)=>near(a,lamp)-near(b,lamp))[0];check('the lantern answers',now?.lit||s.told,round(near(lamp,s),1)+' m away, in reach: '+aim);await screen('lantern');}}}
+    if(check('the crossing can be reached and the lantern faced',there)){
+     // A stop within 60 cm of the middle can still leave the corner just outside the 2.4 m reach. Walk the last part, then press once.
+     for(let i=0;i<3&&near(lamp,s)>2.4;i++){await move({forward:1},6);await device.stop();await step(5);}
+     const aim=s.focus,away=near(lamp,s);await device.tap('use');await idle(100);
+     const now=(await qa('lanterns')).sort((a,b)=>near(a,lamp)-near(b,lamp))[0];
+     check('the lantern answers',now?.lit||s.told,round(away,4)+' m away, in reach: '+aim);await screen('lantern');
+    }
+   }}
    const changes=[...o.change],change=async()=>{const next=changes.shift();if(!next)return;say('now with '+next);const lost=device.kind==='pad';await use(next);
      if(lost){check('a pad that is gone opens the pause book',s.phase==='pause','the phase is '+s.phase);await regain();}
      // One press, nothing before it: a game that swallows the first input of a new device fails here. Only fingers have to wake
