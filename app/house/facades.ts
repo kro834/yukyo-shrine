@@ -40,8 +40,10 @@ const EAVE=.08,RIDGE=1.47,OVER=.35,HOOD={root:3.45,reach:.9,drop:.7},CORNER=4-FA
 
 /** Where a front has its end posts: the one round an outer corner covers both sides, in an inner corner the other wall stands before it. */
 const postAt=(e:End,s:number)=>s*(e.turn==='in'?CORNER-.07:e.turn==='out'?1.97:1.93);
-/** Panels run to the middle of the shared post, round an outer corner up to the face of the other side. */
-const spanOf=([l,r]:Front['ends'])=>{const a=l.turn==='out'?-FACE:-2,b=r.turn==='out'?FACE:2;return {t:(a+b)/2,w:b-a};};
+/** Panels run to the middle of the shared post, round an outer corner up to the face of the other side. That face is plaster or boards and lies
+ * up to eight millimetres before the plane: whoever stops at the plane leaves a crack, and the lamp behind it draws a white hair from the eaves
+ * to the water. */
+const REACH=FACE+.008,spanOf=([l,r]:Front['ends'])=>{const a=l.turn==='out'?-REACH:-2,b=r.turn==='out'?REACH:2;return {t:(a+b)/2,w:b-a};};
 
 export function buildFront(kit:Kit,o:Front){
   const p=plate(o.f,FACE,true);
@@ -211,8 +213,9 @@ export function fieldWall(kit:Kit,w:Wall){
   kit.level(level);
   for(const [x,z,s] of sides){
     const c=layout.grid.get(key(x,z));if(!c)continue;const f=edgeFrame(kit,x,z,dirOf(-w.insideX*s,-w.insideZ*s)),floor=layout.relief.plane(x,z),low=Math.max(0,level-Math.min(floor(...f.point(-2,1.9)),floor(...f.point(2,1.9))));
-    // Round the free end of a wall its two faces meet in the line of the corner: they are longer there by the half of its thickness.
-    const [dx,dz]=DIR[f.dir],free=(e:number)=>{const rx=(-dz||0)*e,rz=dx*e;return layout.grid.has(key(x+rx,z+rz))&&layout.grid.has(key(x+rx+dx,z+rz+dz))&&!shut(layout).has((w.x+rx*4)+','+(w.z+rz*4))?.14:0;},a=free(-1),b=free(1);
+    // Round the free end of a wall its two faces meet in the line of the corner: they are longer there by the half of its thickness,
+    // to the millimetre: four less, and the lamps behind the corner shine through the crack.
+    const [dx,dz]=DIR[f.dir],free=(e:number)=>{const rx=(-dz||0)*e,rz=dx*e;return layout.grid.has(key(x+rx,z+rz))&&layout.grid.has(key(x+rx+dx,z+rz+dz))&&!shut(layout).has((w.x+rx*4)+','+(w.z+rz*4))?.144:0;},a=free(-1),b=free(1);
     earthFace(plate(f,1.86),(b-a)/2,4+a+b,low,rocky?Math.max(c.h,w.h):PRECINCT,rocky,'dark');
   }
   if(!rocky)laneCoping(kit,w,PRECINCT);
